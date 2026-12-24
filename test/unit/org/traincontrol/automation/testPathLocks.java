@@ -120,6 +120,43 @@ public class testPathLocks
     }
 
     /**
+     * A lock that fails before it takes any track, as the train is moved to the copy it sets off from, gives up the
+     * train's trip: it can be sent again.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, take out `else owner.journeys().endTrip(loc, mine)`.
+     */
+    @Test
+    public void testALockThatFailsBeforeAnyTrackEndsTheTrip() throws Exception
+    {
+        Layout layout = aLineAcrossOneSwitch(new HashMap<>());
+        Locomotive train = new MarklinLocomotive(null, 3, MarklinLocomotive.decoderType.MM2, "Train");
+        IllegalStateException failure = new IllegalStateException("deliberate");
+        Point stood = new Point("North turned", true, "1")
+        {
+            @Override
+            public String getArrivedFrom()
+            {
+                throw failure;
+            }
+        };
+        Trip trip = new Trip(java.util.Collections.singletonList(layout.createEdge("Middle", "North")), null);
+
+        stood.reserve(train);
+
+        try
+        {
+            layout.locks().configureAndLockPath(trip, train, stood);
+            fail("precondition: the lock did not fail");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "precondition: the lock failed for another reason");
+        }
+
+        assertFalse(layout.runs().isAlreadyUnderway(train), "the train is still out on a trip that never began");
+    }
+
+    /**
      * Only a green command to a signal protecting an occupied platform takes protection off it.
      *
      * MUTATION: drop `commandingGreen &&` in PathLocks.clearsProtection and this fails: setting the signal red asks.

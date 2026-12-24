@@ -1065,6 +1065,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
 
+        // The keys Quick Find has shown
+        this.lastResults = this.lastResults.stream().filter(key -> key.getPage() != number)
+            .map(key -> key.getPage() < number ? key : new LocomotiveButtonSlot(key.getPage() - 1, key.getButton()))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+
         // Once the page in its place is shown
         SwingUtilities.invokeLater(() ->
         {
@@ -13728,10 +13733,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // One event-thread pass for everything cheap enough to share one.
                 CoalescedWorker.singlePass(() ->
                 {
+                    // First, so a list that throws leaves no item gray
+                    setLocomotiveWorkInFlight(false);
+
                     this.routeListPanel.refreshRouteList();
                     this.selector.refreshLocSelectorList();
-
-                    setLocomotiveWorkInFlight(false);
                 });
 
                 followIfReadAgain(before);

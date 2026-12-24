@@ -394,6 +394,7 @@ final class EditorSignals
         if (typed == null || editor.refusedWhileRunning(window)) return;
 
         List<String> notNumbers = new ArrayList<>();
+        List<String> outOfRange = new ArrayList<>();
         List<Integer> addresses = new ArrayList<>();
         List<Accessory.accessoryDecoderType> protocols = new ArrayList<>();
 
@@ -413,7 +414,7 @@ final class EditorSignals
             }
             catch (NumberFormatException e)
             {
-                if (!piece.isEmpty()) notNumbers.add(piece);
+                if (!piece.isEmpty()) (piece.matches("[-+]?\\d+") ? outOfRange : notNumbers).add(piece);
                 // Keeps its place, or its protocol would go to the address before it
                 addresses.add(null);
             }
@@ -424,7 +425,6 @@ final class EditorSignals
         // a row of them to dismiss before seeing whether anything worked.  A signal found and refused is said too (MT-505).
         List<String> trouble = new ArrayList<>();
         if (!notNumbers.isEmpty()) trouble.add(I18n.f("autosetup.ui.errorSignalAddressNotANumber", joined(notNumbers)));
-        List<String> outOfRange = new ArrayList<>();
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {

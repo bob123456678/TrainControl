@@ -264,15 +264,16 @@ public class RouteEditorWindow extends JFrame
         stayOn(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen));
     }
 
-    /** No taller than the screen without its taskbar, the tables giving way, and nowhere off it (OB-673). */
+    /** No taller or wider than the screen without its taskbar, the tables giving way, and nowhere off it (OB-673). */
     private void stayOn(Rectangle screen, Insets taskbar)
     {
         int top = screen.y + taskbar.top;
         int left = screen.x + taskbar.left;
         int room = screen.height - taskbar.top - taskbar.bottom;
+        int across = screen.width - taskbar.left - taskbar.right;
 
-        setMinimumSize(new Dimension(getMinimumSize().width, Math.min(getMinimumSize().height, room)));
-        setSize(getWidth(), Math.min(getHeight(), room));
+        setMinimumSize(new Dimension(Math.min(getMinimumSize().width, across), Math.min(getMinimumSize().height, room)));
+        setSize(Math.min(getWidth(), across), Math.min(getHeight(), room));
         setLocation(Math.max(left, Math.min(getX(), screen.x + screen.width - taskbar.right - getWidth())),
             Math.max(top, Math.min(getY(), top + room - getHeight())));
     }
@@ -847,7 +848,7 @@ public class RouteEditorWindow extends JFrame
     private JPanel header()
     {
         // No leading gap: FlowLayout puts its hgap before the first component too, so struts separate the fields.
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        JPanel row = new TopLine();
 
         row.setBackground(Color.WHITE);
 
@@ -878,6 +879,23 @@ public class RouteEditorWindow extends JFrame
         showSensorIfAutomatic();
 
         return row;
+    }
+
+    /** Two lines high on a screen too narrow for one, where the last fields go under the first. */
+    private static final class TopLine extends JPanel
+    {
+        TopLine()
+        {
+            super(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        }
+
+        @Override
+        public Dimension getPreferredSize()
+        {
+            Dimension one = super.getPreferredSize();
+
+            return getWidth() > 0 && getWidth() < one.width ? new Dimension(one.width, 2 * one.height - 4) : one;
+        }
     }
 
     /**

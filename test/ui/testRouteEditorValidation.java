@@ -1482,10 +1482,11 @@ public class testRouteEditorValidation
 
     /**
      * On a screen with less room than the window asks for, it stands clear of the taskbar with Save and Cancel whole and
-     * both tables still showing; where it fits, its size and place are left alone (OB-673).
+     * both tables still showing; where it fits, its size and place are left alone (OB-673).  On a narrow one the fields of
+     * the top line that do not fit beside the others stand under them.
      *
      * MUTATION: drop the `setMinimumSize`, the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, its
-     * `taskbar.top` or `taskbar.left`, or its call from the constructor.
+     * `taskbar.top` or `taskbar.left`, or its call from the constructor; or `getPreferredSize` from `TopLine`.
      */
     @Test
     public void testTheWindowStaysClearOfTheTaskbar() throws Exception
@@ -1510,12 +1511,14 @@ public class testRouteEditorValidation
 
             javax.swing.SwingUtilities.invokeAndWait(() -> frame.setVisible(true));
 
-            for (int screen : new int[] {720, 672})
+            for (int[] size : new int[][] {{1366, 720}, {1366, 672}, {1024, 720}})
             {
+                final int wide = size[0], screen = size[1];
+
                 support.Components.onTheEventThread(() ->
                 {
                     frame.setLocation(20, 200);
-                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, 1366, screen), taskbar);
+                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, wide, screen), taskbar);
                     frame.validate();
                     return null;
                 });
@@ -1526,6 +1529,7 @@ public class testRouteEditorValidation
                 {
                     java.awt.Rectangle now = frame.getBounds();
 
+                    assertTrue(now.x >= 0 && now.x + now.width <= wide, "the window is wider than the screen: " + now);
                     assertTrue(now.y >= 0 && now.y + now.height <= screen - 48, "the window reaches behind the taskbar of a "
                         + screen + " pixel screen: " + now);
 
@@ -1537,6 +1541,15 @@ public class testRouteEditorValidation
 
                         assertTrue(at.height >= button.getPreferredSize().height && at.y + at.height
                             <= now.height - frame.getInsets().bottom, key + " is cut off: " + at + " in " + now);
+                    }
+
+                    java.awt.Container top = (java.awt.Container) Reflect.get(
+                        org.traincontrol.gui.route.RouteEditorWindow.class, frame, "topLine");
+
+                    for (java.awt.Component field : top.getComponents())
+                    {
+                        assertTrue(field.getX() + field.getWidth() <= top.getWidth() && field.getY() + field.getHeight()
+                            <= top.getHeight(), "a field of the top line is cut off: " + field + " in " + top.getSize());
                     }
 
                     for (javax.swing.JTable table : new javax.swing.JTable[] {conditionTable(frame),

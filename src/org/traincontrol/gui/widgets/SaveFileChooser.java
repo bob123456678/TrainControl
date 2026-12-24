@@ -45,20 +45,17 @@ public final class SaveFileChooser
     }
 
     /**
-     * @param extension without the dot; added when the user's name lacks it
      * @param whyNot the message for a write of this file that failed
      * @return the file written, or null when the user canceled
      */
-    public static File save(Component parent, JFileChooser fc, ViewListener model, byte[] bytes, String extension,
-        String suggestedName, BiFunction<File, IOException, String> whyNot)
+    public static File save(Component parent, JFileChooser fc, ViewListener model, byte[] bytes, String suggestedName,
+        BiFunction<File, IOException, String> whyNot)
     {
         fc.setSelectedFile(new File(suggestedName));
 
         while (fc.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION)
         {
             File chosen = fc.getSelectedFile();
-
-            if (!chosen.getName().toLowerCase(java.util.Locale.ROOT).endsWith("." + extension)) chosen = new File(chosen.getPath() + "." + extension);
 
             try
             {

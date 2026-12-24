@@ -727,6 +727,39 @@ public class testMappingPagesAndLocomotiveDoors
     }
 
     /**
+     * Find Similar over the current page, least used first, finds its trains with a key on the page cleared (OB-653).
+     *
+     * MUTATION: in `LocomotiveActions.findSimilarLocs`, take out the `Objects::nonNull` filter.
+     */
+    @Test
+    public void testFindSimilarOnAPageWithAClearedKey() throws Exception
+    {
+        // Cleared as Delete clears it, which keeps the key's place
+        Keys.press(keyboard(), KeyEvent.VK_D);
+        Keys.press(keyboard(), KeyEvent.VK_DELETE);
+        assertTrue(waitFor(() -> ui.currentLocMapping().containsValue(null)), "precondition: no key on the page is cleared");
+
+        AbstractButton item = findSimilarOnTheNotesTab(KeyEvent.VK_A);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+        {
+            for (String choice : new String[] {"search.ui.checkboxOnlySearchCurrentPage", "search.ui.radioLeastUsed"})
+            {
+                AbstractButton box = Components.withText(dialog.getContentPane(), I18n.t(choice));
+
+                if (box != null) box.setSelected(true);
+            }
+        }))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+
+            assertTrue(answering.awaitAsked(2, WAIT), "Find Similar showed no answer: " + answering.asked());
+            assertTrue(answering.asked().get(1).startsWith(I18n.t("search.ui.labelTargetLocomotive")),
+                "Find Similar did not answer: " + answering.asked().get(1));
+        }
+    }
+
+    /**
      * Find Similar searches with the years typed on the Notes tab, unsaved (OB-477), names the train by the name typed,
      * and Cancel still keeps the old ones.
      *

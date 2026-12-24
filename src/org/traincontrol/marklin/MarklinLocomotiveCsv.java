@@ -7,6 +7,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -809,14 +810,14 @@ public final class MarklinLocomotiveCsv
         bad.add(new String[] {header.get(column.get(key)).replace("\ufeff", "").trim(), field(record, column, key).trim()});
     }
 
-    /** The words a decoder cell may hold for a multi-unit in any language, and the patterns for a linked locomotive. */
-    private static final Set<String> MULTI_UNIT_LABELS = new HashSet<>();
+    /** A decoder cell's words for a multi-unit, in any language and version, and the patterns for a linked one. */
+    private static final Set<String> MULTI_UNIT_LABELS = new HashSet<>(Arrays.asList("multi_unit", "multi unit", "multi-unit",
+        "multitraktion", "mehrfachtraktion", "tracci\u00f3n m\u00faltiple", "unit\u00e9 multiple", "trazione multipla",
+        "meervoudige tractie", "trakcja wielokrotna", "multipelkoppling"));
     private static final List<Pattern> LINKED_LABELS = new ArrayList<>();
 
     static
     {
-        MULTI_UNIT_LABELS.add("multi_unit");
-
         for (String language : new String[] {"", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
         {
             ResourceBundle bundle = ResourceBundle.getBundle("org.traincontrol.resources.messages",

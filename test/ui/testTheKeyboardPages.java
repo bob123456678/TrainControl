@@ -531,16 +531,17 @@ public class testTheKeyboardPages
 
     /**
      * Asking again with nothing typed repeats the search and goes to the next key holding the locomotive, in page
-     * order, round to the first again; the key it is on is never the answer unless it is the only one.
+     * order, round to the first again; the key it is on is never the answer unless it is the only one.  A page deleted
+     * in between leaves the keys already visited visited (OB-653).
      *
      * MUTATION: delete the second `this.lastResults.clear();` in `jumpToLocomotive`, and the search stops after one
-     * round.
+     * round; leave `lastResults` as it is in `removePage`, and it goes back to B.
      */
     @Test
     public void testAskingAgainVisitsEachKeyInTurn() throws Exception
     {
         put(1, KeyEvent.VK_A, one);
-        put(2, KeyEvent.VK_B, one);
+        put(3, KeyEvent.VK_B, one);
         put(5, KeyEvent.VK_C, one);
 
         turnTo(1);
@@ -548,11 +549,14 @@ public class testTheKeyboardPages
 
         search("kp one");
 
-        assertVisited(2, KeyEvent.VK_B);
+        assertVisited(3, KeyEvent.VK_B);
 
         search("");
 
         assertVisited(5, KeyEvent.VK_C);
+
+        turnTo(2);
+        deleteThroughTheMenu(2);
 
         search("");
 

@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
@@ -495,7 +496,7 @@ public final class LocomotiveActions
                         .collect(Collectors.toList());
 
             List<Locomotive> sourceLocs = currentPageOnly.isSelected()
-                ? this.ui.currentLocMapping().values().stream().map(ll -> (Locomotive) ll).collect(Collectors.toList())
+                ? this.ui.currentLocMapping().values().stream().filter(Objects::nonNull).map(ll -> (Locomotive) ll).collect(Collectors.toList())
                 : this.ui.getModel().getLocomotives().stream().map(ll -> (Locomotive) ll).collect(Collectors.toList());
 
             // Narrow to what's on the graph

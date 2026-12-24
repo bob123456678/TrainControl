@@ -820,6 +820,46 @@ public class testDrivingFromTheKeyboard
     }
 
     /**
+     * The menu items grayed for a sync come back though the list it refreshes fails (OB-653).
+     *
+     * MUTATION: in `doSync`, call `setLocomotiveWorkInFlight(false)` after the two lists.
+     */
+    @Test
+    public void testTheItemsComeBackWhenAListFailsAfterASync() throws Exception
+    {
+        AbstractButton[] waiting = waiting();
+        final Object real = field0("model");
+        final java.util.concurrent.atomic.AtomicBoolean synced = new java.util.concurrent.atomic.AtomicBoolean(),
+            failed = new java.util.concurrent.atomic.AtomicBoolean();
+
+        failing(asked ->
+        {
+            if (asked.equals("syncWithCS2")) synced.set(true);
+
+            boolean fails = asked.equals("getRouteList") && synced.get() && SwingUtilities.isEventDispatchThread();
+
+            if (fails) failed.set(true);
+
+            return fails;
+        });
+
+        try
+        {
+            ((java.util.concurrent.atomic.AtomicBoolean) field0("syncOwed")).set(true);
+            SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+            assertTrue(waitFor(failed::get), "precondition: the route list was not refreshed");
+            Components.settle();
+            assertTrue(waitFor(() -> lit(waiting)), "the menu items are still gray after the sync");
+        }
+        finally
+        {
+            Reflect.set(TrainControlUI.class, ui, "model", real);
+            support.FaultWatch.takeExpected("as a failure would");
+        }
+    }
+
+    /**
      * Turn On All Lights lights the mapped trains when a key was cleared, and the menu items grayed for it come back
      * (OB-641); they come back too when Turn Off All Functions fails.
      *
@@ -829,8 +869,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheLightsGoOnPastAClearedKeyAndTheItemsComeBack() throws Exception
     {
-        AbstractButton[] waiting = {(AbstractButton) field0("syncMenuItem"), (AbstractButton) field0("turnOnLightsMenuItem"),
-            (AbstractButton) field0("turnOffFunctionsMenuItem"), (AbstractButton) field0("syncFullLocStateMenuItem")};
+        AbstractButton[] waiting = waiting();
         final Object real = field0("model");
         final JButton cleared = letters().get(twoKey);
 
@@ -851,13 +890,7 @@ public class testDrivingFromTheKeyboard
                 "Turn On All Lights lit nothing with a key cleared: " + wire.since(mark));
             assertTrue(waitFor(() -> lit(waiting)), "the menu items are still gray after Turn On All Lights");
 
-            Reflect.set(TrainControlUI.class, ui, "model", java.lang.reflect.Proxy.newProxyInstance(
-                getClass().getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class}, (proxy, method, args) ->
-                {
-                    if (method.getName().equals("allFunctionsOff")) throw new IllegalStateException("as a failure would");
-
-                    return method.invoke(real, args);
-                }));
+            failing("allFunctionsOff"::equals);
 
             Thread failing = Components.onTheEventThread(() ->
             {
@@ -876,6 +909,28 @@ public class testDrivingFromTheKeyboard
             Reflect.set(TrainControlUI.class, ui, "model", real);
             put(twoKey, two);
         }
+    }
+
+    /** The menu items grayed while the locomotives are read or switched. */
+    private static AbstractButton[] waiting()
+    {
+        return new AbstractButton[] {(AbstractButton) field0("syncMenuItem"), (AbstractButton) field0("turnOnLightsMenuItem"),
+            (AbstractButton) field0("turnOffFunctionsMenuItem"), (AbstractButton) field0("syncFullLocStateMenuItem")};
+    }
+
+    /** Has the window's model throw at each method the test says yes to. */
+    private static void failing(java.util.function.Predicate<String> fails) throws Exception
+    {
+        final Object real = field0("model");
+
+        Reflect.set(TrainControlUI.class, ui, "model", java.lang.reflect.Proxy.newProxyInstance(
+            testDrivingFromTheKeyboard.class.getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class},
+            (proxy, method, args) ->
+            {
+                if (fails.test(method.getName())) throw new IllegalStateException("as a failure would");
+
+                return method.invoke(real, args);
+            }));
     }
 
     /** Whether every one of these is offered. */
