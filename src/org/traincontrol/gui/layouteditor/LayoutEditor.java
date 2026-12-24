@@ -535,9 +535,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         if (parent == null) return;
 
-        // Closed now, so what still holds its squares drops them (OB-683)
-        parent.getModel().updateDiagramTiles();
-        parent.getDiagramTileRegistry().forgetClosedWindows();
+        parent.forgetClosedWindows();
 
         // And Edit asked again
         parent.editorWindowClosed();
