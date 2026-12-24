@@ -1,40 +1,51 @@
 package regression;
 
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Window;
+import java.awt.datatransfer.Clipboard;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.AbstractButton;
-import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JMenu;
-import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
 import javax.swing.SwingUtilities;
-import javax.swing.event.MenuListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.DialogWatch;
+import support.EditorWindow;
+import support.MainWindow;
 import support.Menus;
-import support.Reflect;
+import support.Mouse;
+import support.OwnClipboard;
+import support.RouteEditing;
 import support.SandboxedWindow;
 import support.SourceOf;
 
@@ -55,51 +66,35 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
     private static final String DIVIDER = "---";
 
+    /** The Autonomy menu of the menu bar. */
+    private static final String AUTONOMY = "autosetup.ui.menuAutonomy";
+
     /** The page the editor is opened on. */
     private static final String PAGE = "1 - Main";
 
     /** One claim's window over its own copy of the frozen railway, with a configuration loaded. */
-    private interface Claim
+    private static void onItsOwnWindow(SandboxedWindow.OnTheWindow claim) throws Exception
     {
-        void on(TrainControlUI ui) throws Exception;
-    }
-
-    private static void onItsOwnWindow(Claim claim) throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-            TrainControlUI ui = sandboxed.hold(SandboxedWindow.openSettled());
-
             assertNotNull(ui.getAutonomySession(), "precondition: the window has no autonomy session");
 
             String kept = ui.getAutonomySession().getStore().getActiveConfiguration();
 
             assertNotNull(kept, "precondition: the frozen railway has no configuration");
 
-            if (ui.getActiveDiagramConfiguration() == null)
-            {
-                SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(kept, false));
-            }
+            if (ui.getActiveDiagramConfiguration() == null) load(ui, kept);
 
             assertTrue(Components.waitFor(() -> ui.getActiveDiagramConfiguration() != null, 30000),
                 "precondition: no configuration is loaded");
 
-            claim.on(ui);
-        }
-        finally
+            claim.run(ui);
+        }, ui ->
         {
-            support.Mouse.closeMenus();
+            Mouse.closeMenus();
 
-            support.EditorWindow.closeAll();
-
-            sandboxed.close();
-        }
+            EditorWindow.closeAll();
+        });
     }
 
     // ---------------------------------------------------------------- one Manage list
@@ -128,7 +123,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             tab.addAll(Arrays.asList(DIVIDER, t("autosetup.ui.menuExportRawGraph")));
 
-            assertEquals(shape(theTabsManageList(ui).getComponents()), tab,
+            assertEquals(shape(MainWindow.manageList(ui).getComponents()), tab,
                 "the Autonomy tab's Manage button is not the same list, with the debug export after it (D50)");
         });
     }
@@ -189,32 +184,38 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                     assertTrue(session.getStore().getConfigurationNames().containsAll(Arrays.asList(loaded, SPARE)),
                         "a question closed unanswered deleted a configuration: " + doors.seen);
 
-                    // STOP USING AUTONOMY, then loaded again for the next list
-                    final JMenuItem stop = manageItem(ui, where, "autosetup.ui.menuUnloadAutonomy");
+                    assertStopUnloads(ui, where, loaded);
 
-                    SwingUtilities.invokeLater(stop::doClick);
-
-                    assertTrue(Components.waitFor(() -> ui.getActiveDiagramConfiguration() == null, 30000),
-                        said + "Stop Using Autonomy did not unload " + loaded);
-
-                    // WITH NONE LOADED, Save As is grayed and says why; the tab's button is back after its rebuild
-                    assertTrue(Components.waitFor(() -> Components.withText(ui.getAutonomyViewerPanel(),
-                        t("autosetup.ui.btnManage")) != null, 30000), said + "the Manage button did not come back");
-
-                    JMenuItem saveAs = manageItem(ui, where, "autosetup.ui.menuSaveAsConfiguration");
-
-                    assertFalse(saveAs.isEnabled(), said + "Save As... is enabled with no configuration loaded");
-
-                    assertTrue(String.valueOf(saveAs.getToolTipText()).contains(t("autosetup.ui.tooltipNeedsLoaded")),
-                        said + "Save As... does not say a configuration must be loaded first");
-
-                    SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(loaded, false));
+                    // For the next list
+                    load(ui, loaded);
 
                     assertTrue(Components.waitFor(() -> loaded.equals(ui.getActiveDiagramConfiguration()), 30000),
                         "precondition: " + loaded + " would not load again");
                 }
             }
         });
+    }
+
+    /** Stop Using Autonomy unloads the configuration, and Save As... is grayed from then on, saying why. */
+    private static void assertStopUnloads(TrainControlUI ui, String where, String loaded) throws Exception
+    {
+        String said = "the " + where + "'s ";
+
+        Components.press(manageItem(ui, where, "autosetup.ui.menuUnloadAutonomy"));
+
+        assertTrue(Components.waitFor(() -> ui.getActiveDiagramConfiguration() == null, 30000),
+            said + "Stop Using Autonomy did not unload " + loaded);
+
+        // The tab is built again without a configuration
+        assertTrue(Components.waitFor(() -> Components.withText(ui.getAutonomyViewerPanel(),
+            t("autosetup.ui.btnManage")) != null, 30000), said + "the Manage button did not come back");
+
+        JMenuItem saveAs = manageItem(ui, where, "autosetup.ui.menuSaveAsConfiguration");
+
+        assertFalse(saveAs.isEnabled(), said + "Save As... is enabled with no configuration loaded");
+
+        assertTrue(String.valueOf(saveAs.getToolTipText()).contains(t("autosetup.ui.tooltipNeedsLoaded")),
+            said + "Save As... does not say a configuration must be loaded first");
     }
 
     /**
@@ -240,19 +241,11 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             {
                 for (final String name : new String[] {SPARE, loaded})
                 {
-                    JMenuItem choice = null;
+                    JMenuItem choice = Menus.direct(theConfigurationSubmenu(ui), name);
 
-                    for (Component part : theConfigurationSubmenu(ui).getMenuComponents())
-                    {
-                        if (part instanceof JRadioButtonMenuItem && name.equals(((JMenuItem) part).getText()))
-                        {
-                            choice = (JMenuItem) part;
-                        }
-                    }
+                    assertTrue(choice instanceof JRadioButtonMenuItem, "the Configuration submenu has no " + name);
 
-                    assertNotNull(choice, "the Configuration submenu has no " + name);
-
-                    SwingUtilities.invokeLater(choice::doClick);
+                    Components.press(choice);
 
                     assertTrue(Components.waitFor(() -> name.equals(ui.getActiveDiagramConfiguration()), 30000),
                         "choosing " + name + " in the Configuration submenu did not load it: "
@@ -296,7 +289,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 expected.add(page.getName());
             }
 
-            assertOffers(theAutonomyMenu(ui).getMenuComponents(), expected, "the Autonomy menu");
+            assertOffers(MainWindow.openMenu(ui, AUTONOMY).getMenuComponents(), expected, "the Autonomy menu");
         });
     }
 
@@ -323,7 +316,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             expected.add(t("autosetup.ui.menuUnloadAutonomy"));
             expected.add(t("autosetup.ui.menuDeleteSetup"));
 
-            assertOffers(theTabsManageList(ui).getComponents(), expected, "the Autonomy tab's Manage button");
+            assertOffers(MainWindow.manageList(ui).getComponents(), expected, "the Autonomy tab's Manage button");
         });
     }
 
@@ -341,7 +334,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         onItsOwnWindow(ui ->
         {
-            JMenu routes = menuCalled(ui, "ui.main.toolbar.routes");
+            JMenu routes = MainWindow.menu(ui, "ui.main.toolbar.routes");
 
             assertEquals(shape(routes.getMenuComponents()), Arrays.asList(t("route.ui.menuNewRoute"),
                 t("route.ui.menuFindRoute"), DIVIDER, t("ui.main.toolbar.export"), t("ui.main.toolbar.tooltip.import")),
@@ -356,38 +349,27 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             assertOffers(routes.getMenuComponents(), expected, "the Routes menu");
 
             // EXPORT AND IMPORT ARE THE GENERATED ITEMS, whose handlers nothing here touched
-            assertTrue(itemCalled(routes, t("ui.main.toolbar.export"))
-                == Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem"), "Export Routes... is not the item"
-                + " that exports the routes");
+            assertSame(Menus.find(routes, t("ui.main.toolbar.export")), MainWindow.part(ui, "exportRoutesMenuItem"),
+                "Export Routes... is not the item that exports the routes");
 
-            assertTrue(itemCalled(routes, t("ui.main.toolbar.tooltip.import"))
-                == Reflect.get(TrainControlUI.class, ui, "importRoutesMenuItem"), "Import Routes... is not the item"
-                + " that imports them");
+            assertSame(Menus.find(routes, t("ui.main.toolbar.tooltip.import")), MainWindow.part(ui, "importRoutesMenuItem"),
+                "Import Routes... is not the item that imports them");
 
             try (Doors doors = new Doors())
             {
-                assertEquals(doors.click(itemCalled(routes, t("route.ui.menuFindRoute"))),
+                assertEquals(doors.click(Menus.find(routes, t("route.ui.menuFindRoute"))),
                     t("route.ui.menuFindRoute") + " | " + t("route.ui.promptFindRoute") + " | null",
                     "Find Route... does not ask for a name");
 
                 // NEW ROUTE..., AS THE ADD ROUTE BUTTON
-                SwingUtilities.invokeLater(itemCalled(routes, t("route.ui.menuNewRoute"))::doClick);
-
-                assertTrue(Components.waitFor(() -> aRouteEditorTitled(t("route.ui.dialogAddNewRoute")), 20000),
+                assertTrue(opensANewRoute(Menus.find(routes, t("route.ui.menuNewRoute"))),
                     "New Route... did not open the route editor on a new route: " + doors.seen);
-
-                support.RouteEditing.closeEditors();
 
                 AbstractButton add = Components.withText(ui, t("ui.main.addRoute"));
 
                 assertNotNull(add, "precondition: the Routes tab has no Add Route button");
 
-                SwingUtilities.invokeLater(add::doClick);
-
-                assertTrue(Components.waitFor(() -> aRouteEditorTitled(t("route.ui.dialogAddNewRoute")), 20000),
-                    "precondition: Add Route did not open the route editor on a new route");
-
-                support.RouteEditing.closeEditors();
+                assertTrue(opensANewRoute(add), "precondition: Add Route did not open the route editor on a new route");
             }
         });
     }
@@ -408,11 +390,9 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         onItsOwnWindow(ui ->
         {
-            JMenu layouts = menuCalled(ui, "ui.main.toolbar.layouts");
+            JMenu layouts = MainWindow.openMenu(ui, "ui.main.toolbar.layouts");
 
-            open(layouts);
-
-            java.util.Map<JMenuItem, String> tipsAtRest = new java.util.IdentityHashMap<>();
+            Map<JMenuItem, String> tipsAtRest = new IdentityHashMap<>();
 
             for (Component part : layouts.getMenuComponents())
             {
@@ -421,95 +401,87 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             openTheEditor(ui);
 
-            final LayoutEditor editor = support.EditorWindow.editorOn(PAGE);
+            final LayoutEditor editor = EditorWindow.editorOn(PAGE);
 
-            String why = t("autosetup.ui.tooltipCloseTheEditor");
+            assertLeadsBackTo(editor, layouts, false);
+            assertLeadsBackTo(editor, MainWindow.menu(ui, AUTONOMY), true);
 
-            for (JMenu menu : new JMenu[] {layouts, theAutonomyMenu(ui)})
-            {
-                open(menu);
+            assertNull(Menus.find(MainWindow.openMenu(ui, AUTONOMY), t("ui.menu.autonomyGuide")), "the Autonomy menu offers"
+                + " the guide, which is in Help only (OB-468)");
 
-                List<Component> shown = new ArrayList<>();
-
-                for (Component part : menu.getMenuComponents()) if (part.isVisible()) shown.add(part);
-
-                String name = menu.getText();
-
-                assertTrue(shown.get(0) instanceof JMenuItem && t("autosetup.ui.menuGoToOpenEditor")
-                    .equals(((JMenuItem) shown.get(0)).getText()) && shown.get(0).isEnabled(), name + " does not start"
-                    + " with Go to the Opened Editor: " + shape(menu.getMenuComponents()));
-
-                assertTrue(shown.get(1) instanceof JSeparator, name + " has no divider under Go to the Opened Editor");
-
-                boolean autonomy = menu != layouts;
-                int grayed = 0;
-
-                for (Component part : shown.subList(1, shown.size()))
-                {
-                    if (!(part instanceof JMenuItem)) continue;
-
-                    if (autonomy)
-                    {
-                        assertFalse(part.isEnabled(), name + "'s " + ((JMenuItem) part).getText() + " is live with an"
-                            + " editor open");
-                    }
-
-                    if (part.isEnabled() || part.getFont().isBold()) continue;
-
-                    grayed++;
-
-                    assertTrue(String.valueOf(((JMenuItem) part).getToolTipText()).contains(why), name + "'s grayed "
-                        + ((JMenuItem) part).getText() + " does not say why: " + ((JMenuItem) part).getToolTipText());
-                }
-
-                assertTrue(grayed > 0, name + " grays nothing with an editor open: " + shape(menu.getMenuComponents()));
-
-                // IT BRINGS THE EDITOR BACK
-                SwingUtilities.invokeAndWait(() -> editor.setVisible(false));
-
-                SwingUtilities.invokeLater(((JMenuItem) shown.get(0))::doClick);
-
-                assertTrue(Components.waitFor(editor::isVisible, 10000), name + "'s Go to the Opened Editor did not"
-                    + " bring the editor back");
-            }
-
-            assertNull(itemCalled(theAutonomyMenu(ui), t("ui.menu.autonomyGuide")), "the Autonomy menu offers the guide,"
-                + " which is in Help only (OB-468)");
-
-            // NEW ROUTE... OPENS THE ROUTE EDITOR AS ADD ROUTE DOES (Adam: "Allow the route editor while the autonomy
-            // editor is open")
-            SwingUtilities.invokeLater(itemCalled(menuCalled(ui, "ui.main.toolbar.routes"), t("route.ui.menuNewRoute"))::doClick);
-            assertTrue(Components.waitFor(() -> aRouteEditorTitled(t("route.ui.dialogAddNewRoute")), 20000),
+            // Adam: "Allow the route editor while the autonomy editor is open"
+            assertTrue(opensANewRoute(Menus.find(MainWindow.menu(ui, "ui.main.toolbar.routes"), t("route.ui.menuNewRoute"))),
                 "with an editor open, New Route... did not open the route editor");
-            support.RouteEditing.closeEditors();
 
             // CLOSED: the two hidden, and every tooltip back
-            SwingUtilities.invokeAndWait(editor::dispose);
+            Components.run(editor::dispose);
 
             assertTrue(Components.waitFor(() -> !ui.editorWindows().isLayoutEditorOpen(), 10000), "precondition: the editor would not"
                 + " close");
 
-            open(layouts);
+            Menus.open(layouts);
 
-            List<String> shown = new ArrayList<>();
-
-            for (Component part : layouts.getMenuComponents())
-            {
-                if (part.isVisible() && part instanceof JMenuItem) shown.add(((JMenuItem) part).getText());
-            }
-
-            assertFalse(shown.contains(t("autosetup.ui.menuGoToOpenEditor")), "Go to the Opened Editor stays after the"
-                + " editor closed");
+            assertFalse(shape(shown(layouts)).contains(t("autosetup.ui.menuGoToOpenEditor")), "Go to the Opened Editor stays"
+                + " after the editor closed");
 
             assertFalse(layouts.getMenuComponent(0).isVisible() || layouts.getMenuComponent(1).isVisible(),
                 "Go to the Opened Editor or its divider stays after the editor closed");
 
-            for (java.util.Map.Entry<JMenuItem, String> was : tipsAtRest.entrySet())
+            for (Map.Entry<JMenuItem, String> was : tipsAtRest.entrySet())
             {
                 assertEquals(was.getKey().getToolTipText(), was.getValue(), was.getKey().getText() + " did not get its"
                     + " own tooltip back once the editor closed");
             }
         });
+    }
+
+    /**
+     * With this editor open, the menu starts with Go to the Opened Editor and a divider, says why each item is gray, and
+     * brings the editor back; where nothing below the divider may be used, each item is gray.
+     */
+    private static void assertLeadsBackTo(LayoutEditor editor, JMenu menu, boolean nothingBelowIsLive)
+    {
+        Menus.open(menu);
+
+        String name = menu.getText();
+        Component[] shown = shown(menu);
+
+        assertTrue(shown[0] instanceof JMenuItem && t("autosetup.ui.menuGoToOpenEditor")
+            .equals(((JMenuItem) shown[0]).getText()) && shown[0].isEnabled(), name + " does not start"
+            + " with Go to the Opened Editor: " + shape(menu.getMenuComponents()));
+
+        assertTrue(shown[1] instanceof JSeparator, name + " has no divider under Go to the Opened Editor");
+
+        int grayed = 0;
+
+        for (Component part : Arrays.asList(shown).subList(1, shown.length))
+        {
+            if (!(part instanceof JMenuItem)) continue;
+
+            JMenuItem item = (JMenuItem) part;
+
+            if (nothingBelowIsLive)
+            {
+                assertFalse(item.isEnabled(), name + "'s " + item.getText() + " is live with an editor open");
+            }
+
+            // A bold one is a heading
+            if (item.isEnabled() || item.getFont().isBold()) continue;
+
+            grayed++;
+
+            assertTrue(String.valueOf(item.getToolTipText()).contains(t("autosetup.ui.tooltipCloseTheEditor")), name
+                + "'s grayed " + item.getText() + " does not say why: " + item.getToolTipText());
+        }
+
+        assertTrue(grayed > 0, name + " grays nothing with an editor open: " + shape(menu.getMenuComponents()));
+
+        Components.run(() -> editor.setVisible(false));
+
+        Components.press((JMenuItem) shown[0]);
+
+        assertTrue(Components.waitFor(editor::isVisible, 10000), name + "'s Go to the Opened Editor did not"
+            + " bring the editor back");
     }
 
     /**
@@ -563,15 +535,15 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         final List<String> seen = Collections.synchronizedList(new ArrayList<>());
 
         /** Where a Save window saves; null cancels every file window. */
-        volatile java.io.File saveInto;
+        volatile File saveInto;
 
         private final AtomicBoolean going = new AtomicBoolean(true);
 
         Doors()
         {
-            final Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            final Set<Object> handled = Collections.newSetFromMap(new IdentityHashMap<>());
 
-            Thread watching = new Thread(() -> support.DialogWatch.until(going::get, 50, (JDialog dialog) ->
+            Thread watching = new Thread(() -> DialogWatch.until(going::get, 50, dialog ->
             {
                 final JFileChooser chooser = Components.inside(dialog.getContentPane(), JFileChooser.class);
 
@@ -580,7 +552,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                     if (!handled.add(chooser)) return;
 
                     final boolean saving = chooser.getDialogType() == JFileChooser.SAVE_DIALOG;
-                    final java.io.File into = saveInto;
+                    final File into = saveInto;
 
                     seen.add(saving ? "save a file" : "open a file");
 
@@ -624,7 +596,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             final int before = seen.size();
 
-            SwingUtilities.invokeLater(item::doClick);
+            Components.press(item);
 
             assertTrue(Components.waitFor(() -> seen.size() > before, 20000), item.getText() + " showed nothing");
 
@@ -651,11 +623,16 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         return new ArrayList<>(session.getStore().getConfigurationNames());
     }
 
-    private static void openTheEditor(TrainControlUI ui) throws Exception
+    private static void load(TrainControlUI ui, String configuration)
     {
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(PAGE, false, null));
+        Components.run(() -> ui.getAutonomyViewerPanel().load(configuration, false));
+    }
 
-        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(PAGE) != null, 20000),
+    private static void openTheEditor(TrainControlUI ui)
+    {
+        Components.run(() -> ui.openLayoutEditor(PAGE, false, null));
+
+        assertTrue(Components.waitFor(() -> EditorWindow.editorOn(PAGE) != null, 20000),
             "precondition: the editor did not open on " + PAGE);
     }
 
@@ -703,104 +680,59 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         assertEquals(leaves, wanted, what + " offers something lost, added or doubled");
     }
 
-    private static JMenuItem itemCalled(JMenu menu, String text)
+    /** The parts of a menu that show. */
+    private static Component[] shown(JMenu menu)
     {
-        return Menus.find(menu, text);
-    }
-
-    private static JMenu menuCalled(TrainControlUI ui, String key) throws Exception
-    {
-        JMenuBar bar = (JMenuBar) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
-
-        for (int i = 0; i < bar.getMenuCount(); i++)
-        {
-            if (bar.getMenu(i) != null && t(key).equals(bar.getMenu(i).getText())) return bar.getMenu(i);
-        }
-
-        throw new AssertionError("precondition: the menu bar has no " + t(key));
-    }
-
-    /** Opens the menu as the user does, so it is built and guarded as they see it. */
-    private static void open(final JMenu menu) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-        });
-    }
-
-    private static JMenu theAutonomyMenu(TrainControlUI ui) throws Exception
-    {
-        JMenu menu = menuCalled(ui, "autosetup.ui.menuAutonomy");
-
-        open(menu);
-
-        return menu;
+        return Arrays.stream(menu.getMenuComponents()).filter(Component::isVisible).toArray(Component[]::new);
     }
 
     private static JMenu submenuCalled(JMenu menu, String text)
     {
-        for (Component part : menu.getMenuComponents())
-        {
-            if (part instanceof JMenu && text.equals(((JMenu) part).getText())) return (JMenu) part;
-        }
+        JMenuItem found = Menus.direct(menu, text);
+
+        if (found instanceof JMenu) return (JMenu) found;
 
         throw new AssertionError("the " + menu.getText() + " menu has no " + text + ": " + shape(menu.getMenuComponents()));
     }
 
-    private static JMenu theManageSubmenu(TrainControlUI ui) throws Exception
+    private static JMenu theManageSubmenu(TrainControlUI ui)
     {
-        return submenuCalled(theAutonomyMenu(ui), t("autosetup.ui.btnManage"));
+        return submenuCalled(MainWindow.openMenu(ui, AUTONOMY), t("autosetup.ui.btnManage"));
     }
 
-    private static JMenu theConfigurationSubmenu(TrainControlUI ui) throws Exception
+    private static JMenu theConfigurationSubmenu(TrainControlUI ui)
     {
-        return submenuCalled(theAutonomyMenu(ui), I18n.f("autosetup.ui.menuConfigurations",
+        return submenuCalled(MainWindow.openMenu(ui, AUTONOMY), I18n.f("autosetup.ui.menuConfigurations",
             ui.getActiveDiagramConfiguration()));
     }
 
-    /**
-     * The list the Autonomy tab's Manage button shows, from the method its press calls: the panel is built, as the
-     * home of the menu's actions, but no longer shown, so the button cannot be pressed on screen.
-     */
-    private static JPopupMenu theTabsManageList(TrainControlUI ui) throws Exception
-    {
-        final AbstractButton manage = Components.withText(ui.getAutonomyViewerPanel(), t("autosetup.ui.btnManage"));
-
-        assertNotNull(manage, "the Autonomy tab has no Manage button");
-
-        final java.lang.reflect.Method shown = Reflect.method(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class,
-            "manageMenu");
-
-        return Components.onTheEventThread(() -> (JPopupMenu) shown.invoke(ui.getAutonomyViewerPanel()));
-    }
-
     /** The item of this text on the Autonomy menu's Manage list, or on the tab's. */
-    private static JMenuItem manageItem(TrainControlUI ui, String where, String key) throws Exception
+    private static JMenuItem manageItem(TrainControlUI ui, String where, String key)
     {
-        Component[] parts = "menu".equals(where) ? theManageSubmenu(ui).getMenuComponents()
-            : theTabsManageList(ui).getComponents();
+        Container list = "menu".equals(where) ? theManageSubmenu(ui) : MainWindow.manageList(ui);
+        JMenuItem found = Menus.direct(list, t(key));
 
-        for (Component part : parts)
-        {
-            if (part instanceof JMenuItem && t(key).equals(((JMenuItem) part).getText())) return (JMenuItem) part;
-        }
+        if (found == null) throw new AssertionError("the " + where + "'s Manage list has no " + t(key) + ": "
+            + Menus.texts(list));
 
-        throw new AssertionError("the " + where + "'s Manage list has no " + t(key) + ": " + shape(parts));
+        return found;
     }
 
-    private static boolean aRouteEditorTitled(final String title)
+    /** Whether pressing the item opens the route editor on a new route; the editor is closed again. */
+    private static boolean opensANewRoute(AbstractButton item)
     {
-        return Components.onTheEventThread(() ->
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof org.traincontrol.gui.route.RouteEditorWindow && window.isShowing()
-                    && title.equals(((java.awt.Frame) window).getTitle())) return true;
-            }
+        Components.press(item);
 
-            return false;
-        });
+        boolean opened = Components.waitFor(() ->
+        {
+            RouteEditorWindow editor = RouteEditing.editorShowing();
+
+            return editor != null && t("route.ui.dialogAddNewRoute").equals(editor.getTitle());
+        }, 20000);
+
+        RouteEditing.closeEditors();
+
+        return opened;
     }
 
     /**
@@ -821,17 +753,17 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
         onItsOwnWindow(ui ->
         {
-            final JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem");
+            final JMenuItem door = MainWindow.part(ui, "exportRoutesMenuItem");
             final String json = ui.getModel().exportRoutes();
-            final java.io.File folder = java.nio.file.Files.createTempDirectory("tc-export-routes").toFile();
-            final java.io.File into = new java.io.File(folder, "routes.json");
+            final File folder = Files.createTempDirectory("tc-export-routes").toFile();
+            final File into = new File(folder, "routes.json");
 
-            final java.awt.datatransfer.Clipboard clipboard = support.OwnClipboard.take();
+            final Clipboard clipboard = OwnClipboard.take();
 
             try (Doors doors = new Doors())
             {
                 doors.saveInto = into;
-                SwingUtilities.invokeLater(door::doClick);
+                Components.press(door);
 
                 assertTrue(Components.waitFor(() -> json.equals(textOf(into)), 30000),
                     "the Save window did not write the routes' JSON: " + doors.seen);
@@ -843,7 +775,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
                 doors.saveInto = null;
                 final int asked = doors.seen.size();
-                SwingUtilities.invokeLater(door::doClick);
+                Components.press(door);
 
                 assertTrue(Components.waitFor(() -> doors.seen.size() > asked, 30000), "Export Routes opened no Save window");
                 assertEquals(doors.seen.get(asked), "save a file", "Export Routes did not open its Save window");
@@ -852,12 +784,12 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 assertFalse(Components.waitFor(() -> doors.seen.size() > asked + 1 || aWindowShows(JsonExportPanel.class),
                     1000), "a panel followed Cancel: " + doors.seen);
 
-                assertFalse(json.equals(support.OwnClipboard.text(clipboard)),
+                assertFalse(json.equals(OwnClipboard.text(clipboard)),
                     "Export Routes copied the routes' JSON to the clipboard");
             }
             finally
             {
-                support.OwnClipboard.giveBack();
+                OwnClipboard.giveBack();
                 into.delete();
                 folder.delete();
             }
@@ -865,13 +797,13 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     }
 
     /** The file's text, or null while it cannot be read. */
-    private static String textOf(java.io.File file)
+    private static String textOf(File file)
     {
         try
         {
-            return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
         }
-        catch (java.io.IOException notYet)
+        catch (IOException notYet)
         {
             return null;
         }
@@ -882,7 +814,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
                 if (window.isShowing() && Components.inside(window, type) != null) return true;
             }

@@ -1,13 +1,18 @@
 package regression;
 
+import java.awt.event.MouseListener;
 import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.function.Function;
 import javax.swing.JButton;
 import javax.swing.JMenuItem;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
@@ -23,47 +28,105 @@ import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.route.RouteListPanel;
+import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.Scenario;
 
 /**
  * The route, app and autonomy run features reach the window only as their `Main`, and the controls they draw on are handed over
  * once (FR-339): each holds the window itself and the window's own controls.
+ *
+ * One window for the class, which the claims read and leave as it was.
  */
 public class testTheFeaturesHoldTheirWindow
 {
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
+
+    private static TrainControlUI ui;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception
+    {
+        Display.needed("the features are on the window");
+
+        WINDOW.hold(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
+
+        ui = WINDOW.hold(SandboxedWindow.openSettled());
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass() throws Exception
+    {
+        WINDOW.close();
+    }
+
+    /** A row: the feature, how many controls it is handed, their class, and where the window holds the feature. */
+    @DataProvider
+    public static Object[][] features()
+    {
+        return new Object[][] {
+            row("the route list", 4, RouteListPanel.Controls.class, TrainControlUI::routeListPanel),
+            row("the keyboard pages", 4, LocomotiveKeyboardPages.Controls.class, TrainControlUI::locMappingPages),
+            row("the autonomy run's lifecycle", 12, AutonomyLifecycle.Controls.class, TrainControlUI::autonomyLifecycle),
+            row("Return Home", 3, ReturnHomeController.Controls.class, TrainControlUI::returnHomeController),
+            row("the timetable", 2, TimetableTab.Controls.class, TrainControlUI::timetableTab),
+            row("the Auto tab's settings", 15, AutonomySettingsTab.Controls.class, TrainControlUI::autonomySettingsTab),
+            row("the Layouts menu", 13, LayoutMenus.Controls.class, TrainControlUI::layoutMenus)};
+    }
+
+    private static Object[] row(String feature, int controls, Class<?> type, Function<TrainControlUI, Object> from)
+    {
+        return new Object[] {feature, controls, type, from};
+    }
+
     /**
-     * Every control the route list holds is the window's control of the same name, so a stray one cannot gray, select
-     * or fill the wrong thing.
+     * A feature holds the window as its Main, and each control it is handed is the window's of the same name: most are of
+     * a few types, so two swapped in the window's constructor would still compile, and gray, select or fill the wrong thing.
      *
-     * MUTATION: hand `new javax.swing.JMenuItem()` for `importRoutesMenuItem` in the window's constructor.
+     * MUTATION: in the window's constructor, hand `new javax.swing.JMenuItem()` for the route list's `importRoutesMenuItem`
+     * or `new javax.swing.JMenu()` for the keyboard pages' `locomotiveControlMenu`; or swap `timetablePanel` and
+     * `autoSettingsPanel` of the lifecycle, `maxDelay` and `minDelay` of the settings, or `switchCSLayoutMenuItem` and
+     * `downloadCSLayoutMenuItem` of the Layouts menu.  That row fails.
+     */
+    @Test(dataProvider = "features")
+    public void testAFeatureHoldsTheWindowsOwnControls(String feature, int controls, Class<?> type,
+        Function<TrainControlUI, Object> from) throws Exception
+    {
+        Object holder = from.apply(ui);
+
+        assertHoldsTheWindow(holder.getClass(), holder, feature + "'s Main is not the window");
+
+        Object held = Reflect.get(holder.getClass(), holder, "controls");
+        int checked = 0;
+
+        for (Field field : type.getDeclaredFields())
+        {
+            if (field.isSynthetic()) continue;
+
+            Object control = Reflect.get(type, held, field.getName());
+
+            assertNotNull(control, feature + " was handed " + field.getName() + " as null");
+            assertSame(control, MainWindow.part(ui, field.getName()), feature + "'s " + field.getName() + " is not the window's");
+            checked++;
+        }
+
+        assertEquals(checked, controls, feature + " holds another number of controls than it is handed");
+    }
+
+    /**
+     * The run Return Home works on is the lifecycle's, not one of its own.
+     *
+     * MUTATION: have `ReturnHomeController.run` answer a new `AutonomyRun`.
      */
     @Test
-    public void testTheRouteListHoldsTheWindowsOwnControls() throws Exception
+    public void testReturnHomeWorksOnTheLifecyclesRun()
     {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-        {
-            RouteListPanel routes = ui.routeListPanel();
-            Object controls = Reflect.get(RouteListPanel.class, routes, "controls");
-            int checked = 0;
-
-            for (Field field : RouteListPanel.Controls.class.getDeclaredFields())
-            {
-                if (field.isSynthetic()) continue;
-
-                field.setAccessible(true);
-
-                Object held = field.get(controls);
-
-                assertNotNull(held, field.getName() + " was handed over as null");
-                assertSame(held, Reflect.get(TrainControlUI.class, ui, field.getName()),
-                    "the route list's " + field.getName() + " is not the window's");
-                checked++;
-            }
-
-            assertEquals(checked, 4, "the route list holds another number of controls than the four it is handed");
-            assertSame(Reflect.get(RouteListPanel.class, routes, "ui"), ui,
-                "the route list's Main is not the window");
-        });
+        assertSame(Reflect.call(ReturnHomeController.class, ui.returnHomeController(), "run"), ui.autonomyLifecycle().run(),
+            "the run's state is not the lifecycle's");
     }
 
     /**
@@ -74,53 +137,19 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheBackupAndTheUpdateHoldTheirMenuItems() throws Exception
     {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-        {
-            Object backup = Reflect.get(TrainControlUI.class, ui, "backupAction");
-            Object update = Reflect.get(TrainControlUI.class, ui, "updateFlow");
-            Object backupItem = Reflect.get(TrainControlUI.class, ui, "backupDataMenuItem");
-            Object updateItem = Reflect.get(TrainControlUI.class, ui, "downloadUpdateMenuItem");
+        Object backup = MainWindow.part(ui, "backupAction");
+        Object update = MainWindow.part(ui, "updateFlow");
+        Object backupItem = MainWindow.part(ui, "backupDataMenuItem");
+        Object updateItem = MainWindow.part(ui, "downloadUpdateMenuItem");
 
-            assertNotNull(backupItem, "precondition: the window has its Backup item");
-            assertNotNull(updateItem, "precondition: the window has its Download Update item");
-            assertSame(Reflect.get(BackupAction.class, backup, "backupDataMenuItem"), backupItem,
-                "the backup grays another item than File > Backup TrainControl Data");
-            assertSame(Reflect.get(UpdateFlow.class, update, "downloadUpdateMenuItem"), updateItem,
-                "the update shows its progress on another item than Help > Download Update");
-            assertSame(Reflect.get(BackupAction.class, backup, "ui"), ui, "the backup's Main is not the window");
-            assertSame(Reflect.get(UpdateFlow.class, update, "ui"), ui, "the update's Main is not the window");
-        });
-    }
-
-    /**
-     * The keyboard's pages label, retitle and extend the window's own page label, tabs and menu.
-     *
-     * MUTATION: hand `new javax.swing.JMenu()` for `locomotiveControlMenu` in the window's constructor.
-     */
-    @Test
-    public void testTheKeyboardPagesHoldTheWindowsOwnControls() throws Exception
-    {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-        {
-            Object controls = Reflect.get(LocomotiveKeyboardPages.class, ui.locMappingPages(), "controls");
-            int checked = 0;
-
-            for (Field field : LocomotiveKeyboardPages.Controls.class.getDeclaredFields())
-            {
-                if (field.isSynthetic()) continue;
-
-                field.setAccessible(true);
-                assertNotNull(field.get(controls), field.getName() + " was handed over as null");
-                assertSame(field.get(controls), Reflect.get(TrainControlUI.class, ui, field.getName()),
-                    "the keyboard pages' " + field.getName() + " is not the window's");
-                checked++;
-            }
-
-            assertEquals(checked, 4,
-                "the keyboard pages hold another number of controls than the four they are handed");
-            assertSame(Reflect.get(LocomotiveKeyboardPages.class, ui.locMappingPages(), "ui"), ui,
-                "the keyboard pages' Main is not the window");
-        });
+        assertNotNull(backupItem, "precondition: the window has its Backup item");
+        assertNotNull(updateItem, "precondition: the window has its Download Update item");
+        assertSame(Reflect.get(BackupAction.class, backup, "backupDataMenuItem"), backupItem,
+            "the backup grays another item than File > Backup TrainControl Data");
+        assertSame(Reflect.get(UpdateFlow.class, update, "downloadUpdateMenuItem"), updateItem,
+            "the update shows its progress on another item than Help > Download Update");
+        assertHoldsTheWindow(BackupAction.class, backup, "the backup's Main is not the window");
+        assertHoldsTheWindow(UpdateFlow.class, update, "the update's Main is not the window");
     }
 
     /**
@@ -132,30 +161,23 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheKeysAndTheDatabaseHoldTheWindow() throws Exception
     {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-        {
-            JButton key = ui.keyButtons().iterator().next();
-            LocomotiveButtonContextMenu menu = null;
+        JButton key = ui.keyButtons().iterator().next();
+        MouseListener menu = Arrays.stream(key.getMouseListeners())
+            .filter(each -> each instanceof LocomotiveButtonContextMenu).findFirst().orElse(null);
 
-            for (java.awt.event.MouseListener listener : key.getMouseListeners())
-                if (listener instanceof LocomotiveButtonContextMenu) menu = (LocomotiveButtonContextMenu) listener;
+        assertNotNull(menu, "the key has no locomotive menu");
+        assertHoldsTheWindow(LocomotiveButtonContextMenu.class, menu, "the key menu's Main is not the window");
+        assertHoldsTheWindow(LocomotiveButtonTransferHandler.class, key.getTransferHandler(),
+            "the key's drag and drop does not reach the window");
 
-            assertNotNull(menu, "the key has no locomotive menu");
-            assertSame(Reflect.get(LocomotiveButtonContextMenu.class, menu, "ui"), ui,
-                "the key menu's Main is not the window");
-            assertSame(Reflect.get(LocomotiveButtonTransferHandler.class, key.getTransferHandler(), "ui"), ui,
-                "the key's drag and drop does not reach the window");
+        JMenuItem change = Components.onTheEventThread(() ->
+            (JMenuItem) ((LocomotiveButtonContextMenu) menu).locomotiveMenu(null, null).getComponent(0));
 
-            LocomotiveButtonContextMenu built = menu;
-            JMenuItem[] change = new JMenuItem[1];
+        assertEquals(change.getAccelerator(), TrainControlUI.KeyShortcuts.named("choose a locomotive").stroke(),
+            "Change Locomotive shows another key than the shortcut table's");
 
-            SwingUtilities.invokeAndWait(() -> change[0] = (JMenuItem) built.locomotiveMenu(null, null).getComponent(0));
-            assertEquals(change[0].getAccelerator(), TrainControlUI.KeyShortcuts.named("choose a locomotive").stroke(),
-                "Change Locomotive shows another key than the shortcut table's");
-
-            assertNotNull(ui.getLocSelector(), "precondition: the window has its locomotive database");
-            assertSame(ui.getLocSelector().getUI(), ui, "the locomotive database's Main is not the window");
-        });
+        assertNotNull(ui.getLocSelector(), "precondition: the window has its locomotive database");
+        assertSame(ui.getLocSelector().getUI(), ui, "the locomotive database's Main is not the window");
     }
 
     /**
@@ -168,77 +190,25 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheRouteEditorOpensThroughTheWindow() throws Exception
     {
-        support.SandboxedWindow.with("live-snapshot", ui ->
+        ui.routeListPanel().addRoute();
+
+        assertTrue(Components.waitFor(() -> ui.routeEditorOpen() != null, 10000),
+            "Add Route opened no route editor that the window keeps");
+
+        RouteEditorWindow editor = ui.routeEditorOpen();
+
+        try
         {
-            ui.routeListPanel().addRoute();
-
-            assertTrue(support.Settle.until(() -> ui.routeEditorOpen() != null, 10000),
-                "Add Route opened no route editor that the window keeps");
-
-            RouteEditorWindow editor = ui.routeEditorOpen();
-
-            try
-            {
-                assertSame(Reflect.get(TrainControlUI.class, ui, "routeEditor"), editor,
-                    "the window keeps another route editor than the one showing");
-                assertSame(ui.frame(), ui, "the features' dialogs hang off another frame than the window");
-                assertSame(Reflect.get(RouteEditorWindow.class, editor, "parent"), ui,
-                    "the editor's Main is not the window");
-            }
-            finally
-            {
-                SwingUtilities.invokeAndWait(editor::dispose);
-            }
-        });
-    }
-
-    /**
-     * The autonomy run's lifecycle, Return Home and the timetable each hold the window as their Main and the window's
-     * own controls, under the form's names; the run's state is one object, the lifecycle's.
-     *
-     * MUTATION: swap `timetablePanel` and `autoSettingsPanel` in the window's `AutonomyLifecycle.Controls`.
-     */
-    @Test
-    public void testTheAutonomyRunHoldsTheWindowsOwnControls() throws Exception
-    {
-        support.SandboxedWindow.with("live-snapshot", ui ->
+            assertSame(MainWindow.part(ui, "routeEditor"), editor,
+                "the window keeps another route editor than the one showing");
+            assertSame(ui.frame(), ui, "the features' dialogs hang off another frame than the window");
+            assertSame(Reflect.get(RouteEditorWindow.class, editor, "parent"), ui,
+                "the editor's Main is not the window");
+        }
+        finally
         {
-            assertEquals(holdsTheWindowsControls(ui, ui.autonomyLifecycle(), AutonomyLifecycle.Controls.class), 12,
-                "the lifecycle holds another number of controls than the twelve it is handed");
-            assertEquals(holdsTheWindowsControls(ui, ui.returnHomeController(), ReturnHomeController.Controls.class), 3,
-                "Return Home holds another number of controls than the three it is handed");
-            assertEquals(holdsTheWindowsControls(ui, ui.timetableTab(), TimetableTab.Controls.class), 2,
-                "the timetable holds another number of controls than the two it is handed");
-            assertSame(Reflect.run(ui), ui.autonomyLifecycle().run(), "the run's state is not the lifecycle's");
-        });
-    }
-
-    /**
-     * The Auto tab's settings hold the window as their Main and the fifteen controls of the form, each under its own
-     * name: seven are sliders, so two swapped in the window's constructor would still compile.
-     *
-     * MUTATION: swap `maxDelay` and `minDelay` in the window's `AutonomySettingsTab.Controls`.
-     */
-    @Test
-    public void testTheAutoSettingsHoldTheWindowsOwnControls() throws Exception
-    {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-            assertEquals(holdsTheWindowsControls(ui, ui.autonomySettingsTab(), AutonomySettingsTab.Controls.class), 15,
-                "the Auto tab holds another number of controls than the fifteen it is handed"));
-    }
-
-    /**
-     * The Layouts menu holds the window as its Main and the thirteen controls of the form it works on, each under its
-     * own name: eight are menu items, so two swapped in the window's constructor would still compile.
-     *
-     * MUTATION: swap `switchCSLayoutMenuItem` and `downloadCSLayoutMenuItem` in the window's `LayoutMenus.Controls`.
-     */
-    @Test
-    public void testTheLayoutsMenuHoldsTheWindowsOwnControls() throws Exception
-    {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-            assertEquals(holdsTheWindowsControls(ui, ui.layoutMenus(), LayoutMenus.Controls.class), 13,
-                "the Layouts menu holds another number of controls than the thirteen it is handed"));
+            Components.run(editor::dispose);
+        }
     }
 
     /**
@@ -250,37 +220,16 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheLayoutFileActionsHoldCreateNewLayout() throws Exception
     {
-        support.SandboxedWindow.with("live-snapshot", ui ->
-        {
-            Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
+        Object actions = MainWindow.part(ui, "layoutFileActions");
 
-            assertSame(Reflect.get(LayoutFileActions.class, actions, "ui"), ui, "the file actions' Main is not the window");
-            assertSame(Reflect.get(LayoutFileActions.class, actions, "initializeLocalLayoutMenuItem"),
-                Reflect.get(TrainControlUI.class, ui, "initializeLocalLayoutMenuItem"),
-                "Create New Layout grays another item than the window's own while the new layout unpacks");
-        });
+        assertHoldsTheWindow(LayoutFileActions.class, actions, "the file actions' Main is not the window");
+        assertSame(Reflect.get(LayoutFileActions.class, actions, "initializeLocalLayoutMenuItem"),
+            MainWindow.part(ui, "initializeLocalLayoutMenuItem"),
+            "Create New Layout grays another item than the window's own while the new layout unpacks");
     }
 
-    /** How many controls `feature` holds, each the window's of the same name, with the window as its Main. */
-    private static int holdsTheWindowsControls(TrainControlUI ui, Object feature, Class<?> type) throws Exception
+    private static void assertHoldsTheWindow(Class<?> type, Object feature, String failure) throws Exception
     {
-        Object controls = Reflect.get(feature.getClass(), feature, "controls");
-        Field[] fields = java.util.Arrays.stream(type.getDeclaredFields()).filter(f -> !f.isSynthetic())
-            .toArray(Field[]::new);
-
-        assertSame(Reflect.get(feature.getClass(), feature, "ui"), ui,
-            feature.getClass().getSimpleName() + "'s Main is not the window");
-
-        for (Field field : fields)
-        {
-            field.setAccessible(true);
-
-            Object held = field.get(controls);
-
-            assertTrue(held != null && held == Reflect.get(TrainControlUI.class, ui, field.getName()),
-                type.getName() + "'s " + field.getName() + " is null or not the window's");
-        }
-
-        return fields.length;
+        assertSame(Reflect.get(type, feature, "ui"), ui, failure);
     }
 }

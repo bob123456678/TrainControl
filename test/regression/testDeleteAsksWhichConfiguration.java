@@ -1,30 +1,29 @@
 package regression;
 
-import java.awt.Component;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.swing.JMenu;
-import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
-import javax.swing.event.MenuListener;
+import javax.swing.JTabbedPane;
+import javax.swing.event.ChangeListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import support.Answering;
+import support.Components;
+import support.MainWindow;
 import support.Menus;
-import support.Reflect;
+import support.Questions;
 import support.SandboxedWindow;
 
 /**
@@ -50,30 +49,15 @@ public class testDeleteAsksWhichConfiguration
     @Test
     public void testANotLoadedConfigurationCanBeChosenAndDeleted() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        AtomicBoolean going = new AtomicBoolean(true);
-
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
-
             // NOTHING LOADED, as after a configuration whose setup would not load
-            final boolean[] unloaded = new boolean[1];
+            assertTrue(Components.onTheEventThread(() -> ui.autonomyLifecycle().unloadAutonomy()),
+                "precondition: autonomy could not be unloaded");
 
-            SwingUtilities.invokeAndWait(() -> unloaded[0] = ui[0].autonomyLifecycle().unloadAutonomy());
+            assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration is still loaded");
 
-            assertTrue(unloaded[0], "precondition: autonomy could not be unloaded");
-
-            assertNull(ui[0].getActiveDiagramConfiguration(), "precondition: a configuration is still loaded");
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             assertNotNull(session, "precondition: the window has no autonomy session for the railway");
 
@@ -85,98 +69,45 @@ public class testDeleteAsksWhichConfiguration
             session.getStore().save();
 
             // THE MENU OFFERS DELETE
-            final JMenu menu = theAutonomySlot(ui[0]);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-            });
-
-            final JMenuItem delete = Menus.find(menu, I18n.t("autosetup.ui.menuDeleteConfiguration"));
+            JMenuItem delete = Menus.find(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"),
+                I18n.t("autosetup.ui.menuDeleteConfiguration"));
 
             assertNotNull(delete, "the Autonomy menu has no Delete");
 
             assertTrue(delete.isEnabled(), "with nothing loaded, Delete is greyed, so a configuration that cannot be"
                 + " loaded cannot be deleted (OB-319)");
 
-            // IT ASKS WHICH
-            final List<List<Object>> offered = Collections.synchronizedList(new ArrayList<List<Object>>());
-            final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
+            // IT ASKS WHICH: the spare is chosen, and anything else asked gets its first button
+            String which = I18n.t("autosetup.ui.promptWhichConfigurationToDelete");
 
-            answering(going, offered, asked);
+            List<List<Object>> offered = Collections.synchronizedList(new ArrayList<>());
 
-            SwingUtilities.invokeLater(delete::doClick);
+            try (Answering answering = Answering.start(message -> which.equals(message) ? Answering.type(SPARE) : null)
+                .looking(question ->
+                {
+                    Object[] choices = Questions.pane(question).getSelectionValues();
 
-            for (long end = System.currentTimeMillis() + 60000; session.getStore().getConfigurationNames().contains(SPARE)
-                && System.currentTimeMillis() < end; ) Thread.sleep(100);
+                    if (choices != null) offered.add(Arrays.asList(choices));
+                }))
+            {
+                Components.press(delete);
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+                Components.waitFor(() -> !session.getStore().getConfigurationNames().contains(SPARE), 60000);
 
-            assertEquals(offered.size(), 1, "Delete did not ask once which configuration: " + asked);
+                Components.settle();
 
-            assertTrue(offered.get(0).containsAll(Arrays.asList(kept, SPARE)), "Delete's question does not offer both"
-                + " configurations: " + offered.get(0));
+                assertEquals(offered.size(), 1, "Delete did not ask once which configuration: " + answering.asked());
 
-            assertFalse(session.getStore().getConfigurationNames().contains(SPARE), "the configuration chosen was not"
-                + " deleted (OB-319): " + asked);
+                assertTrue(offered.get(0).containsAll(Arrays.asList(kept, SPARE)), "Delete's question does not offer both"
+                    + " configurations: " + offered.get(0));
+
+                assertFalse(session.getStore().getConfigurationNames().contains(SPARE), "the configuration chosen was not"
+                    + " deleted (OB-319): " + answering.asked());
+            }
 
             assertTrue(session.getStore().getConfigurationNames().contains(kept), "Delete deleted " + kept + ", which was"
                 + " not the one chosen");
-        }
-        finally
-        {
-            going.set(false);
-
-            sandboxed.close();
-        }
-    }
-
-    /**
-     * Answers every question until `going` is lowered: a choice from a list with the spare configuration, anything else
-     * with its first button - and the choices offered and the words of each.
-     */
-    private static void answering(final AtomicBoolean going, final List<List<Object>> offered, final List<String> asked)
-    {
-        Thread answering = new Thread(() ->
-        {
-            java.util.Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-            support.DialogWatch.until(going::get, 150, dialog ->
-            {
-                for (Component c : dialog.getContentPane().getComponents())
-                {
-                    if (!(c instanceof JOptionPane) || !handled.add(c)) continue;
-
-                    final JOptionPane pane = (JOptionPane) c;
-
-                    asked.add(String.valueOf(pane.getMessage()));
-
-                    if (pane.getWantsInput() && pane.getSelectionValues() != null)
-                    {
-                        offered.add(new ArrayList<>(Arrays.asList(pane.getSelectionValues())));
-                    }
-
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        if (pane.getWantsInput())
-                        {
-                            pane.setInputValue(SPARE);
-                            pane.setValue(Integer.valueOf(JOptionPane.OK_OPTION));
-                        }
-                        else
-                        {
-                            Object[] options = pane.getOptions();
-
-                            pane.setValue(options != null && options.length > 0 ? options[0]
-                                : Integer.valueOf(JOptionPane.OK_OPTION));
-                        }
-                    });
-                }
-            });
-        }, "delete door answerer");
-
-        answering.setDaemon(true);
-        answering.start();
+        });
     }
 
     /**
@@ -212,102 +143,80 @@ public class testDeleteAsksWhichConfiguration
     {
         final String spare = "OB-510 spare";
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-        final javax.swing.JTabbedPane[] pane = new javax.swing.JTabbedPane[1];
-        final AtomicBoolean armed = new AtomicBoolean();
-
-        // Stands for any failure in what follows the parse, after the railway has changed
-        final Runnable fail = () ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            if (armed.getAndSet(false)) throw new IllegalStateException("OB-510 probe: a failure after the parse");
-        };
-        final javax.swing.event.ChangeListener selected = e -> fail.run();
-        final java.awt.event.ContainerAdapter changed = new java.awt.event.ContainerAdapter()
-        {
-            @Override
-            public void componentRemoved(java.awt.event.ContainerEvent e)
-            {
-                fail.run();
-            }
-
-            @Override
-            public void componentAdded(java.awt.event.ContainerEvent e)
-            {
-                fail.run();
-            }
-        };
-
-        try
-        {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
-
-            final AutonomySession session = ui[0].getAutonomySession();
-            final String running = ui[0].getActiveDiagramConfiguration();
+            final AutonomySession session = ui.getAutonomySession();
+            final String running = ui.getActiveDiagramConfiguration();
 
             assertNotNull(running, "precondition: nothing is loaded on the frozen railway");
 
             session.getStore().configurationFiles().createConfiguration(spare, running);
             session.getStore().save();
 
-            final Object before = ui[0].getModel().getAutoLayoutIfLoaded();
+            final Object before = ui.getModel().getAutoLayoutIfLoaded();
 
-            pane[0] = (javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui[0], tabs);
+            assertTrue(failsAsItChanges(MainWindow.part(ui, tabs), () -> ui.getAutonomyViewerPanel().load(spare, false)),
+                "precondition: the load never changed " + tabs + ", so nothing failed");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                pane[0].setSelectedIndex(0);
-                pane[0].addChangeListener(selected);
-                pane[0].addContainerListener(changed);
-                armed.set(true);
-            });
-
-            try
-            {
-                SwingUtilities.invokeAndWait(() -> ui[0].getAutonomyViewerPanel().load(spare, false));
-            }
-            finally
-            {
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    pane[0].removeChangeListener(selected);
-                    pane[0].removeContainerListener(changed);
-                });
-            }
-
-            assertFalse(armed.get(), "precondition: the load never changed " + tabs + ", so nothing failed");
-            assertNotSame(ui[0].getModel().getAutoLayoutIfLoaded(), before, "precondition: the railway was not replaced");
-            assertEquals(ui[0].getActiveDiagramConfiguration(), spare, "a load that failed after its railway was built"
+            assertNotSame(ui.getModel().getAutoLayoutIfLoaded(), before, "precondition: the railway was not replaced");
+            assertEquals(ui.getActiveDiagramConfiguration(), spare, "a load that failed after its railway was built"
                 + " left the window's record on " + running + " while the railway runs " + spare + " (OB-510)");
 
             assertEquals(session.getStore().getActiveConfiguration(), spare, "a load that failed after its railway was"
                 + " built put the store back on " + running + " while the railway runs " + spare + ": the captions read"
                 + " the other configuration's setup and the next start resumes it (OB-510)");
+        });
+    }
+
+    /**
+     * Runs `load` with an exception thrown out of the first change it makes to this tab pane, standing for any failure
+     * in what follows the parse; whether it was thrown.
+     */
+    private static boolean failsAsItChanges(JTabbedPane tabs, Components.Action load)
+    {
+        final AtomicBoolean armed = new AtomicBoolean();
+
+        final Runnable fail = () ->
+        {
+            if (armed.getAndSet(false)) throw new IllegalStateException("OB-510 probe: a failure after the parse");
+        };
+        final ChangeListener selected = e -> fail.run();
+        final ContainerAdapter changed = new ContainerAdapter()
+        {
+            @Override
+            public void componentRemoved(ContainerEvent e)
+            {
+                fail.run();
+            }
+
+            @Override
+            public void componentAdded(ContainerEvent e)
+            {
+                fail.run();
+            }
+        };
+
+        Components.run(() ->
+        {
+            tabs.setSelectedIndex(0);
+            tabs.addChangeListener(selected);
+            tabs.addContainerListener(changed);
+            armed.set(true);
+        });
+
+        try
+        {
+            Components.run(load);
         }
         finally
         {
-            sandboxed.close();
-        }
-    }
-
-    /** Whatever stands in the menu bar's Autonomy slot. */
-    private static JMenu theAutonomySlot(TrainControlUI ui) throws Exception
-    {
-        JMenuBar bar = (JMenuBar) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
-
-        String heading = I18n.t("autosetup.ui.menuAutonomy");
-
-        for (int i = 0; i < bar.getMenuCount(); i++)
-        {
-            JMenu menu = bar.getMenu(i);
-
-            if (menu != null && heading.equals(menu.getText())) return menu;
+            Components.run(() ->
+            {
+                tabs.removeChangeListener(selected);
+                tabs.removeContainerListener(changed);
+            });
         }
 
-        throw new AssertionError("precondition: the menu bar has no Autonomy menu at all");
+        return !armed.get();
     }
 }

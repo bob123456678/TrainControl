@@ -1,33 +1,40 @@
 package regression;
 
-import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import javax.swing.JFileChooser;
+import java.util.stream.Collectors;
 import javax.swing.JMenu;
-import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import javax.swing.event.MenuListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyReport;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import support.Reflect;
+import support.Answering;
+import support.Components;
+import support.Display;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Menus;
+import support.ProgramConstants;
+import support.Questions;
+import support.SandboxedWindow;
+import support.Scenario;
+import support.TestStation;
 
 /**
  * His setup, exported from the frozen copy of his railway, imported onto the one-page layout MT-380 ships - through the
@@ -41,8 +48,8 @@ import support.Reflect;
  */
 public class testASetupMovesToAOnePageLayout
 {
-    /** The layout MT-380's files ship, with one page, 1 - Main. */
-    private static final File ONE_PAGE = support.Scenario.folderFor("one-page");
+    /** The one page of the layout MT-380's files ship. */
+    private static final String PAGE = "1 - Main";
 
     /**
      * MT-512: on the one-page layout with nothing set up, the Autonomy menu offers Import... live.  MT-513: importing his
@@ -55,357 +62,170 @@ public class testASetupMovesToAOnePageLayout
     @Test
     public void testHisSetupGoesOntoTheOnePageLayout() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        Display.needed("the window needs a display");
 
-        assertTrue(new File(ONE_PAGE, "config/gleisbild.cs2").isFile(), "precondition: MT-380's one-page layout is not in"
-            + " test/layouts");
+        assertTrue(new File(Scenario.folderFor("one-page"), "config/gleisbild.cs2").isFile(), "precondition: MT-380's"
+            + " one-page layout is not in test/layouts");
 
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        File exported = File.createTempFile("tc-his-setup", ".json");
-
-        List<String> hisPages = new ArrayList<>();
-
-        support.LayoutSandbox sandbox = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        Answerer answerer = null;
+        final File exported = File.createTempFile("tc-his-setup", ".json");
 
         try
         {
-            // STEP 1: HIS EXPORT, as Autonomy > Export writes it - the configuration in use, bundled, as indented JSON.
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            final List<String> hisPages = exportHisSetup(exported);
 
-            MarklinControlStation his = support.TestStation.simulated();
+            assertTrue(hisPages.contains(PAGE) && hisPages.size() == 5, "precondition: the frozen railway does not"
+                + " have the five pages the steps assume: " + hisPages);
+
+            // Every question gets its first button, the configuration's name as suggested, and the file is his
+            SandboxedWindow.with("one-page", ui ->
+            {
+                try (Answering answering = Answering.start(message -> null).choosing(exported))
+                {
+                    importFromTheMenu(ui, answering);
+
+                    assertWarnedOnceOf(hisPages, answering);
+
+                    openTheEditorTwice(ui, answering);
+                }
+            });
+        }
+        finally
+        {
+            if (!exported.delete()) exported.deleteOnExit();
+        }
+    }
+
+    /** His configuration in use, written to the file as Autonomy > Export writes it; the names of his pages. */
+    private static List<String> exportHisSetup(File file) throws Exception
+    {
+        final LayoutSandbox sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+
+        try
+        {
+            MarklinControlStation his = TestStation.simulated();
 
             try
             {
                 AutonomySession session = new AutonomySession(sandbox.getFolder());
 
-                session.open(support.LayoutSandbox.wiredPages(his));
-
-                for (org.traincontrol.base.LayoutDiagram page : session.getPages()) hisPages.add(page.getName());
+                session.open(LayoutSandbox.wiredPages(his));
 
                 org.json.JSONObject bundle = session.getStore().bundles().exportBundle(session.getStore().getActiveConfiguration());
 
                 assertNotNull(bundle, "precondition: the frozen railway's configuration in use could not be exported");
 
-                Files.write(exported.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
+                Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
+
+                return session.getPages().stream().map(LayoutDiagram::getName).collect(Collectors.toList());
             }
             finally
             {
                 his.stop();
             }
-
-            sandbox.close();
-
-            sandbox = null;
-
-            assertTrue(hisPages.contains("1 - Main") && hisPages.size() == 5, "precondition: the frozen railway does not"
-                + " have the five pages the steps assume: " + hisPages);
-
-            // AND THE ONE-PAGE LAYOUT AS THE LOCAL LAYOUT - a copy of it.
-            sandbox = support.LayoutSandbox.open(ONE_PAGE);
-
-            ui[0] = openTheWindow();
-
-            answerer = new Answerer(exported);
-
-            Thread answering = new Thread(answerer, "one-page import answerer");
-
-            answering.setDaemon(true);
-            answering.start();
-
-            // MT-512: THE AUTONOMY MENU, opened.
-            final JMenu menu = theAutonomySlot(ui[0]);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-            });
-
-            JMenuItem importItem = null;
-            List<String> items = new ArrayList<>();
-
-            for (int i = 0; i < menu.getItemCount(); i++)
-            {
-                JMenuItem item = menu.getItem(i);
-
-                if (item == null) continue;
-
-                items.add(item.getText());
-
-                if (I18n.t("autosetup.ui.btnImportConfiguration").equals(item.getText())) importItem = item;
-            }
-
-            assertNotNull(importItem, "on a layout with nothing set up, the Autonomy menu has no Import... (MT-512): "
-                + items);
-
-            assertTrue(importItem.isEnabled(), "on a layout with nothing set up, the Autonomy menu's Import... is greyed"
-                + " (MT-512)");
-
-            // MT-513: IMPORT..., his file.
-            final JMenuItem importing = importItem;
-
-            SwingUtilities.invokeLater(importing::doClick);
-
-            String imported = I18n.t("autosetup.ui.infoImported");
-
-            imported = imported.substring(0, imported.indexOf('{'));
-
-            for (long end = System.currentTimeMillis() + 180000; !answerer.saidStarting(imported)
-                && System.currentTimeMillis() < end; ) Thread.sleep(100);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            assertTrue(answerer.chose && answerer.named, "precondition: the import did not show the file chooser and ask"
-                + " for a name");
-
-            assertTrue(answerer.saidStarting(imported), "the import never said it had imported: " + answerer.described());
-
-            List<String> warnings = answerer.titled(I18n.t("autosetup.ui.titleImportPagesNotHere"));
-
-            assertEquals(warnings.size(), 1, "importing his five-page setup onto the one-page layout did not warn exactly"
-                + " once (MT-513): " + answerer.described());
-
-            List<String> notHere = new ArrayList<>(hisPages);
-
-            notHere.remove("1 - Main");
-
-            for (String page : notHere)
-            {
-                assertTrue(warnings.get(0).contains(page), "the warning does not name " + page + ", a page this layout"
-                    + " does not have (MT-513): " + warnings.get(0));
-            }
-
-            assertFalse(warnings.get(0).contains("1 - Main"), "the warning names 1 - Main, the page this layout has"
-                + " (MT-513): " + warnings.get(0));
-
-            String leftAlone = I18n.t("autosetup.ui.titleSetupNotTidied");
-
-            assertTrue(answerer.titled(leftAlone).isEmpty(), "the import said the setup was left alone: " + answerer.described());
-
-            // MT-514: THE AUTONOMY EDITOR OPENED, CLOSED AND OPENED AGAIN - with what has been said forgotten first, so a
-            // warning already given once in this run cannot be what stays quiet.
-            forgetWhatWasSaid();
-
-            for (int opening = 1; opening <= 2; opening++)
-            {
-                openAndCloseTheEditor(ui[0], "1 - Main");
-
-                assertTrue(answerer.titled(leftAlone).isEmpty(), "opening the autonomy editor after the import (time "
-                    + opening + ") said the setup was left alone (MT-514): " + answerer.described());
-            }
         }
         finally
         {
-            if (answerer != null) answerer.running = false;
-
-            if (folderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folderWas);
-
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
-
-            if (!exported.delete()) exported.deleteOnExit();
+            sandbox.close();
         }
     }
 
-    // ---------------------------------------------------------------- the doors
-
-    /** Autonomy > Edit Autonomy > the page, then the editor's own close box. */
-    private static void openAndCloseTheEditor(TrainControlUI ui, String page) throws Exception
+    /** MT-512 and the import of MT-513: Import... is there and live on the Autonomy menu, and says it has imported. */
+    private static void importFromTheMenu(TrainControlUI ui, Answering answering)
     {
-        SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(page));
+        final JMenu menu = MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy");
+        final JMenuItem importing = Menus.direct(menu, I18n.t("autosetup.ui.btnImportConfiguration"));
 
-        Window editor = null;
+        assertNotNull(importing, "on a layout with nothing set up, the Autonomy menu has no Import... (MT-512): "
+            + Menus.texts(menu));
 
-        for (long end = System.currentTimeMillis() + 60000; editor == null && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
+        assertTrue(importing.isEnabled(), "on a layout with nothing set up, the Autonomy menu's Import... is greyed"
+            + " (MT-512)");
 
-            for (Window window : Window.getWindows())
-            {
-                if (window.isShowing() && "LayoutEditor".equals(window.getClass().getSimpleName())) editor = window;
-            }
-        }
+        Components.press(importing);
 
-        assertNotNull(editor, "the autonomy editor did not open on " + page);
+        final String imported = Questions.before(I18n.t("autosetup.ui.infoImported"), "{");
 
-        for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+        final boolean said = Components.waitFor(() -> answering.asked().stream().anyMatch(each -> each.startsWith(imported)),
+            180000);
 
-        Thread.sleep(500);
+        Components.settle();
 
-        final Window closing = editor;
+        assertTrue(!answering.choosers().isEmpty() && answering.asked().contains(I18n.t("autosetup.ui.promptImportName")),
+            "precondition: the import did not show the file chooser and ask for a name");
 
-        SwingUtilities.invokeAndWait(() -> closing.dispatchEvent(
-            new java.awt.event.WindowEvent(closing, java.awt.event.WindowEvent.WINDOW_CLOSING)));
-
-        for (long end = System.currentTimeMillis() + 30000; closing.isShowing() && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-        }
-
-        assertFalse(closing.isShowing(), "the autonomy editor did not close");
-
-        for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+        assertTrue(said, "the import never said it had imported: " + described(answering));
     }
 
-    /** The "left alone" message is said once per set of pages per run; forgotten, so the next opening can say it. */
+    /** MT-513: one warning, naming each of his pages this layout does not have and not the one it has. */
+    private static void assertWarnedOnceOf(List<String> hisPages, Answering answering)
+    {
+        final List<String> warnings = titled(answering, "autosetup.ui.titleImportPagesNotHere");
+
+        assertEquals(warnings.size(), 1, "importing his five-page setup onto the one-page layout did not warn exactly"
+            + " once (MT-513): " + described(answering));
+
+        for (String page : hisPages)
+        {
+            if (page.equals(PAGE)) continue;
+
+            assertTrue(warnings.get(0).contains(page), "the warning does not name " + page + ", a page this layout"
+                + " does not have (MT-513): " + warnings.get(0));
+        }
+
+        assertFalse(warnings.get(0).contains(PAGE), "the warning names " + PAGE + ", the page this layout has"
+            + " (MT-513): " + warnings.get(0));
+
+        assertTrue(leftAlone(answering).isEmpty(), "the import said the setup was left alone: " + described(answering));
+    }
+
+    /**
+     * MT-514: the autonomy editor opened, closed and opened again, with what has been said forgotten first, so a warning
+     * already given once in this run cannot be what stays quiet.
+     */
     @SuppressWarnings("unchecked")
-    private static void forgetWhatWasSaid() throws Exception
+    private static void openTheEditorTwice(TrainControlUI ui, Answering answering)
     {
-        java.lang.reflect.Field said = Class.forName("org.traincontrol.gui.autonomy.AutonomyReport").getDeclaredField("ALREADY_SAID");
+        ((Set<String>) ProgramConstants.get(AutonomyReport.class, "ALREADY_SAID")).clear();
 
-        said.setAccessible(true);
+        for (int opening = 1; opening <= 2; opening++)
+        {
+            SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(PAGE));
 
-        ((Set<String>) said.get(null)).clear();
+            assertTrue(Components.waitFor(() -> EditorWindow.editorOn(PAGE) != null, 60000),
+                "the autonomy editor did not open on " + PAGE);
+
+            // What opening it says comes within half a second
+            Components.waitFor(() -> !leftAlone(answering).isEmpty(), 500);
+
+            final LayoutEditor editor = EditorWindow.editorOn(PAGE);
+
+            Components.run(() -> editor.dispatchEvent(new WindowEvent(editor, WindowEvent.WINDOW_CLOSING)));
+
+            assertTrue(Components.waitFor(() -> !editor.isShowing(), 30000), "the autonomy editor did not close");
+
+            Components.settle();
+
+            assertTrue(leftAlone(answering).isEmpty(), "opening the autonomy editor after the import (time "
+                + opening + ") said the setup was left alone (MT-514): " + described(answering));
+        }
     }
 
-    private static TrainControlUI openTheWindow() throws Exception
+    /** What was said under "left alone", which the import and the editor must not say. */
+    private static List<String> leftAlone(Answering answering)
     {
-        MarklinControlStation model = support.TestStation.simulatedInDebug();
-
-        final TrainControlUI[] made = new TrainControlUI[1];
-
-        SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-
-        support.SandboxedWindow.wire(made[0], model);
-
-        final CountDownLatch settled = new CountDownLatch(1);
-
-        made[0].whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        return made[0];
+        return titled(answering, "autosetup.ui.titleSetupNotTidied");
     }
 
-    /** Whatever stands in the menu bar's Autonomy slot. */
-    private static JMenu theAutonomySlot(TrainControlUI ui) throws Exception
+    /** What was said so far in the dialogs of this title. */
+    private static List<String> titled(Answering answering, String title)
     {
-        JMenuBar bar = (JMenuBar) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
-
-        String heading = I18n.t("autosetup.ui.menuAutonomy");
-
-        for (int i = 0; i < bar.getMenuCount(); i++)
-        {
-            JMenu menu = bar.getMenu(i);
-
-            if (menu != null && heading.equals(menu.getText())) return menu;
-        }
-
-        throw new AssertionError("precondition: the menu bar has no Autonomy menu at all");
+        return answering.questions().stream().filter(each -> I18n.t(title).equals(each.title))
+            .map(each -> each.message).collect(Collectors.toList());
     }
 
-    /** Answers every dialog as it appears - the file, the name as suggested, the first button - and remembers them. */
-    private static final class Answerer implements Runnable
+    /** Every dialog so far, for a failure to show. */
+    private static List<String> described(Answering answering)
     {
-        private final File file;
-        private final List<String[]> seen = Collections.synchronizedList(new ArrayList<>());
-        private final Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        private volatile boolean running = true;
-        private volatile boolean chose = false;
-        private volatile boolean named = false;
-
-        Answerer(File file)
-        {
-            this.file = file;
-        }
-
-        @Override
-        public void run()
-        {
-            support.DialogWatch.until(() -> running, 150, dialog ->
-            {
-                final JFileChooser chooser = support.Components.inside(dialog.getContentPane(), JFileChooser.class);
-
-                if (chooser != null)
-                {
-                    if (!handled.add(chooser)) return;
-
-                    chose = true;
-
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        chooser.setSelectedFile(file);
-                        chooser.approveSelection();
-                    });
-
-                    return;
-                }
-
-                final JOptionPane pane = support.Components.inside(dialog.getContentPane(), JOptionPane.class);
-
-                if (pane == null || !handled.add(pane)) return;
-
-                String text = String.valueOf(pane.getMessage());
-
-                seen.add(new String[] {String.valueOf(dialog.getTitle()), text});
-
-                if (I18n.t("autosetup.ui.promptImportName").equals(text))
-                {
-                    named = true;
-
-                    // THE NAME AS SUGGESTED, pressing OK.
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        pane.setInputValue(pane.getInitialSelectionValue());
-                        pane.setValue(Integer.valueOf(JOptionPane.OK_OPTION));
-                    });
-
-                    return;
-                }
-
-                final Object[] options = pane.getOptions();
-
-                SwingUtilities.invokeLater(() -> pane.setValue(options != null && options.length > 0 ? options[0]
-                    : Integer.valueOf(JOptionPane.OK_OPTION)));
-            });
-        }
-
-        /** Every dialog seen, as "title: message", for a failure to show. */
-        String described()
-        {
-            List<String> out = new ArrayList<>();
-
-            synchronized (seen)
-            {
-                for (String[] one : seen) out.add(one[0] + ": " + one[1]);
-            }
-
-            return out.toString();
-        }
-
-        List<String> titled(String title)
-        {
-            List<String> out = new ArrayList<>();
-
-            synchronized (seen)
-            {
-                for (String[] one : seen) if (title.equals(one[0])) out.add(one[1]);
-            }
-
-            return out;
-        }
-
-        boolean saidStarting(String start)
-        {
-            synchronized (seen)
-            {
-                for (String[] one : seen) if (one[1].startsWith(start)) return true;
-            }
-
-            return false;
-        }
+        return answering.questions().stream().map(each -> each.title + ": " + each.message).collect(Collectors.toList());
     }
 }
