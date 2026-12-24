@@ -492,6 +492,76 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * The page turned while a key's picture loads: the same locomotive on that key of the second page still gets it
+     * (OB-708).
+     *
+     * MUTATION: in `repaintIcon`'s late half, ask for the same page number too: red.
+     */
+    @Test
+    public void testALatePictureReachesItsLocomotiveOnThePageTurnedTo() throws Exception
+    {
+        aLatePicture((slow, key) ->
+        {
+            Components.onTheEventThread(() ->
+            {
+                ui.switchLocMapping(2);
+
+                return null;
+            });
+            Components.settle();
+            release.countDown();
+            settleTheKeys();
+
+            assertNotNull(key.getIcon(), "the key on the page turned to stays without the picture");
+        });
+    }
+
+    /** Runs `then` with a locomotive on the A key of pages 1 and 2, page 1 showing and its picture being waited for. */
+    private static void aLatePicture(LateClaim then) throws Exception
+    {
+        MarklinLocomotive slow = model.newMM2Locomotive("Slow key UI", 73);
+        JButton key = (JButton) Reflect.get(TrainControlUI.class, ui, "AButton");
+        Locomotive first = ui.locMapping(1).get(key), second = ui.locMapping(2).get(key);
+
+        asked = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+
+        try
+        {
+            slow.setImageURL(picture("slow", 40, 10));
+            Components.onTheEventThread(() ->
+            {
+                ui.locMapping(1).put(key, slow);
+                ui.locMapping(2).put(key, slow);
+                ui.switchLocMapping(1);
+
+                return null;
+            });
+            assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the key never asked for the picture");
+
+            then.run(slow, key);
+        }
+        finally
+        {
+            release.countDown();
+            ui.locMapping(1).put(key, first);
+            ui.locMapping(2).put(key, second);
+            Components.onTheEventThread(() ->
+            {
+                ui.switchLocMapping(1);
+
+                return null;
+            });
+            model.deleteLoc("Slow key UI");
+        }
+    }
+
+    private interface LateClaim
+    {
+        void run(MarklinLocomotive slow, JButton key) throws Exception;
+    }
+
+    /**
      * A key's picture carries the key's own letter as its shadow after the keyboard layout changes.
      *
      * MUTATION: in `applyKeyboardType`, put the five `repaintIcon` calls back before the loop that sets the letters.

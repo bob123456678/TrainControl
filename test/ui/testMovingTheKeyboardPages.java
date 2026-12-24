@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.AbstractButton;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -24,7 +23,6 @@ import javax.swing.JTabbedPane;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
@@ -138,23 +136,15 @@ public class testMovingTheKeyboardPages
 
     /**
      * A tab dragged past others takes its page's trains and name there, those between move up by one, an unnamed page is
-     * worded by its new number, and the page dragged is the one showing, under its new number everywhere.  Its keys'
-     * pictures are asked for again, as one still loading was asked for under the old number.
+     * worded by its new number, and the page dragged is the one showing, under its new number everywhere.
      *
      * MUTATION: in `LocomotiveKeyboardPages.movePage`, leave out `renumber(from, to)`, and the names stay behind; leave out
-     * `ui.switchLocMapping(showing)`, and another page shows; in `TrainControlUI.movePage`, leave out the
-     * `repaintMappings(null, true)`, and the stale picture stays.
+     * `ui.switchLocMapping(showing)`, and another page shows.
      */
     @Test
     public void testADraggedTabTakesItsPageAlong() throws Exception
     {
         turnTo(2);
-        ImageIcon stale = new ImageIcon();
-        Components.onTheEventThread(() ->
-        {
-            key(KeyEvent.VK_A).setIcon(stale);
-            return null;
-        });
 
         press(over(2, 0.5));
         drag(over(5, 0.8));
@@ -172,7 +162,6 @@ public class testMovingTheKeyboardPages
         assertEquals(((JTabbedPane) field("KeyboardTab")).getToolTipTextAt(0),
             I18n.f("loc.ui.tooltip.locomotiveControlPage", 5), "the keyboard's tab");
         assertEquals(Components.onTheEventThread(() -> tabs.getToolTipTextAt(4)), I18n.f("page.ui.pageNo", 5), "tooltip");
-        assertNotSame(key(KeyEvent.VK_A).getIcon(), stale, "a key keeps a picture asked for under the old number");
     }
 
     /**

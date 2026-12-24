@@ -1089,8 +1089,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             .collect(Collectors.toCollection(LinkedHashSet::new));
 
         if (this.selector != null) this.selector.refreshToolTips();
-        // The pictures again: one still loading was asked for under the old number and is dropped
-        repaintMappings(null, true);
         SwingUtilities.invokeLater(this::repaintLoc);
     }
 
@@ -6276,10 +6274,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             final ImageIcon shown = ic;
 
-            // On the event thread (OB-598), and only while the page and the button's locomotive are the same
+            // On the event thread (OB-598), and only while the button's locomotive is the same, on any page (OB-708)
             SwingUtilities.invokeLater(() ->
             {
-                if (this.locMappingNumber != correspondingLocMappingNumber || !l.equals(this.getButtonLocomotive(b))) return;
+                if (!l.equals(this.getButtonLocomotive(b))) return;
 
                 if (shown == null)
                 {
