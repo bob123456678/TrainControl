@@ -187,7 +187,7 @@ public class MarklinAccessory extends Accessory
 
                 // Answers the oldest change commanded if it shows that one's position: `commanded` when the count is odd
                 int left = this.unanswered.get();
-                boolean oldest = left % 2 == 1 ? this.commanded : !this.commanded;
+                boolean oldest = left % 2 != 0 ? this.commanded : !this.commanded;
                 if (left > 0 && this.switched == oldest) this.unanswered.compareAndSet(left, left - 1);
 
                 // Wakes path validation; its own monitor, so Locomotive.accessoryMonitor's waiters are undisturbed.

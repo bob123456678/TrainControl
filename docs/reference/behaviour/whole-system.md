@@ -320,7 +320,7 @@ quiet for two periods, once; behind a station busy with other switches the journ
 change unanswered for 60 s no longer counts. Known limits, as before the rule: a throw from the
 station's own keyboard or another program is unknown until the station shows it, so a journey can start ahead of one still
 queued there; and an echo names no sender, so two or more such throws, there and back, queued ahead of TrainControl's own
-there and back, can pass for them. One alone cannot.
+there and back, can pass for them. One alone cannot, unless TrainControl threw the switch the same way twice around it.
 `core.testAutonomyPathValidation.testASwitchJustThrownIsConfirmedOnlyByItsLastThrow`,
 `testALostEchoOfAThrowJustBeforeHoldsThePathOnlySoLong`.
 
