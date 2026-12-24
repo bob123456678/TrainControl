@@ -33,6 +33,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
@@ -355,6 +356,57 @@ public class testMovingTheKeyboardPages
 
         release(over(5, 0.8));
         assertEquals(titles(), were, "the page moved");
+    }
+
+    /**
+     * The other button pressed during a drag puts the tab down: the page stays where it is when the first is let go.
+     *
+     * MUTATION: in `KeyboardPageDrag.mousePressed`, leave out `end()`, and the bar stays.
+     */
+    @Test
+    public void testARightClickDuringADragPutsTheTabDown() throws Exception
+    {
+        List<String> were = titles();
+        press(over(3, 0.5));
+        drag(over(5, 0.8));
+        assertEquals(marks().size(), 1, "precondition: no bar shows the drag");
+
+        mouse(MouseEvent.MOUSE_PRESSED, over(5, 0.8), InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK,
+            MouseEvent.BUTTON3);
+        assertEquals(marks().size(), 0, "the bar is still there");
+        release(over(5, 0.8));
+        assertEquals(titles(), were, "the page moved");
+    }
+
+    /**
+     * The locomotive list says which key and page a locomotive is on after its page moved.
+     *
+     * MUTATION: in `TrainControlUI.movePage`, leave out `selector.refreshToolTips()`, and it names the old page.
+     */
+    @Test
+    public void testTheLocomotiveListNamesTheNewPage() throws Exception
+    {
+        ui.getLocSelector().refreshLocSelectorList();
+        assertTrue(Components.waitFor(() -> mappedTo("2").equals(listed()), WAIT), "precondition: the list says " + listed());
+
+        press(over(2, 0.5));
+        drag(over(5, 0.8));
+        release(over(5, 0.8));
+        assertSame(on(5, KeyEvent.VK_A), shunter, "precondition: the page did not move");
+        assertTrue(Components.waitFor(() -> mappedTo("5").equals(listed()), WAIT), "the list says " + listed());
+    }
+
+    private static String mappedTo(String page)
+    {
+        return I18n.f("loc.ui.tooltip.mappedTo", I18n.f("loc.ui.buttonPageLabel", "A", page));
+    }
+
+    /** The shunter's tooltip in the locomotive list. */
+    private static String listed()
+    {
+        return Components.onTheEventThread(() -> Components.all(ui.getLocSelector(), LocomotiveSelectorItem.class,
+            each -> SHUNTER.equals(each.getText())).stream().map(LocomotiveSelectorItem::getToolTipText).findFirst()
+            .orElse(null));
     }
 
     /**
