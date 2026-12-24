@@ -1,13 +1,14 @@
 package regression;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -17,7 +18,11 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.Components;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import static org.testng.Assert.*;
 
 /**
  * PROOF OF CONCEPT for the Layout.activeLocomotives concurrency race.
@@ -127,11 +132,8 @@ public class testAutoLayoutRace
         writer.start();
         poller.start();
 
-        long endAt = System.currentTimeMillis() + RUN_MILLIS;
-        while (System.currentTimeMillis() < endAt && race.get() == null)
-        {
-            Thread.sleep(10);
-        }
+        // The whole time, unless they collide before
+        Components.waitFor(() -> race.get() != null, RUN_MILLIS);
 
         stop.set(true);
         writer.join(2000);
@@ -189,15 +191,12 @@ public class testAutoLayoutRace
 
         dispatcher.start();
 
-        while (!holding.get())
-        {
-            Thread.sleep(1);
-        }
+        assertTrue(Settle.until(holding::get, Settle.PATIENCE_MS), "precondition: the dispatcher never took the monitor");
 
         // And what a locomotive already under way does immediately before waiting for its next sensor
         long began = System.currentTimeMillis();
 
-        pendingS88(layout, loc, "Race sensor");
+        Reflect.call(Layout.class, layout, "updatePendingS88", loc, "Race sensor");
 
         long took = System.currentTimeMillis() - began;
 
@@ -227,7 +226,7 @@ public class testAutoLayoutRace
 
         final AtomicBoolean arrived = new AtomicBoolean(false);
 
-        final java.util.List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<String> said = Collections.synchronizedList(new ArrayList<>());
 
         // Records what it would have told the operator, rather than telling them
         final MarklinLocomotive dispatched = new MarklinLocomotive(model, 1,
@@ -240,52 +239,38 @@ public class testAutoLayoutRace
             }
         };
 
-        try
+        Thread waiting = new Thread(() ->
         {
-            Thread waiting = new Thread(() ->
-            {
-                // The three-argument wait, which is the one the dispatch loop uses
-                dispatched.waitForOccupiedFeedback(sensor.getName(), 0, 200);
+            // The three-argument wait, which is the one the dispatch loop uses
+            dispatched.waitForOccupiedFeedback(sensor.getName(), 0, 200);
+            arrived.set(true);
+        }, "waiting-for-a-train-that-is-not-coming");
+        waiting.setDaemon(true);
+        waiting.start();
 
-                arrived.set(true);
-            }, "waiting-for-a-train-that-is-not-coming");
+        // Well past the threshold, and still nothing has happened on the railway
+        Thread.sleep(1500);
 
-            waiting.setDaemon(true);
-            waiting.start();
+        assertFalse(arrived.get(),
+            "the wait ended without the sensor being occupied, which would mean a train was "
+            + "assumed to have arrived somewhere it had not");
+        assertTrue(waiting.isAlive(), "the waiting thread gave up, which it must never do");
+        assertEquals(said, Arrays.asList(sensor.getName()),
+            "the operator was told " + said + " - it should be the sensor, exactly once.  A train "
+            + "that never starts otherwise just stops being mentioned");
 
-            // Well past the threshold, and still nothing has happened on the railway
-            Thread.sleep(1500);
-
-            assertFalse(arrived.get(),
-                "the wait ended without the sensor being occupied, which would mean a train was "
-                + "assumed to have arrived somewhere it had not");
-
-            assertTrue(waiting.isAlive(), "the waiting thread gave up, which it must never do");
-
-            assertEquals(said, java.util.Arrays.asList(sensor.getName()),
-                "the operator was told " + said + " - it should be the sensor, exactly once.  A train "
-                + "that never starts otherwise just stops being mentioned");
-
-            // and it is still released by the thing that is supposed to release it
-            model.setFeedbackState(sensor.getName(), true);
-
-            synchronized (Locomotive.monitor)
-            {
-                Locomotive.monitor.notifyAll();
-            }
-
-            waiting.join(5000);
-
-            assertEquals(said.size(), 1, "it said so more than once");
-
-            assertTrue(arrived.get(),
-                "the sensor came on and the wait did not end - the poll added for the advisory has "
-                + "broken the wait it was supposed to leave alone");
-        }
-        finally
+        // and it is still released by the thing that is supposed to release it
+        model.setFeedbackState(sensor.getName(), true);
+        synchronized (Locomotive.monitor)
         {
-            // nothing to put back: the threshold is passed in rather than set globally
+            Locomotive.monitor.notifyAll();
         }
+        waiting.join(5000);
+
+        assertEquals(said.size(), 1, "it said so more than once");
+        assertTrue(arrived.get(),
+            "the sensor came on and the wait did not end - the poll added for the advisory has "
+            + "broken the wait it was supposed to leave alone");
     }
 
     /**
@@ -299,8 +284,7 @@ public class testAutoLayoutRace
     {
         // Power believed OFF, the state a tile click that has to turn the power on first is in.  Set directly: whether
         // a STOP echoes back at all is what is being simulated away.
-        java.lang.reflect.Field field = Reflect.field(MarklinControlStation.class, "powerState");
-        field.setBoolean(model, false);
+        Reflect.set(MarklinControlStation.class, model, "powerState", false);
 
         long began = System.currentTimeMillis();
 
@@ -314,18 +298,10 @@ public class testAutoLayoutRace
             "waited " + took + "ms for a deadline of 400ms");
     }
 
-    /** updatePendingS88 is private bookkeeping; reached the way testImportRename reaches its internals. */
-    private static void pendingS88(Layout layout, Locomotive loc, String s88) throws Exception
-    {
-        java.lang.reflect.Method method =
-            Reflect.method(Layout.class, "updatePendingS88", Locomotive.class, String.class);
-        method.invoke(layout, loc, s88);
-    }
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        testAutoLayoutRace.model = support.TestStation.simulatedInDebug();
+        testAutoLayoutRace.model = TestStation.simulatedInDebug();
         model.stop();
 
         model.newMM2Locomotive("Race loc A", 2);
