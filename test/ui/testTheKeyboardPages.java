@@ -356,6 +356,7 @@ public class testTheKeyboardPages
             Components.settle();
             if (onKey(2, KeyEvent.VK_D) != one) lost.append(' ').append(KeyEvent.getKeyText(again[0]));
 
+            put(2, KeyEvent.VK_D, one);
             copyTheKey(2, KeyEvent.VK_D);
             choose(KeyEvent.VK_E);
             Keys.press(keyboard(), again[0], again[1]);
@@ -473,7 +474,7 @@ public class testTheKeyboardPages
             turnTo(2);
             turnTo(1);
             assertTrue(Components.waitFor(() -> key(KeyEvent.VK_S).getIcon() != null, WAIT),
-                "precondition: S shows no picture");
+                "S does not show the picture of page 1's locomotive");
             turnTo(2);
             assertTrue(Components.waitFor(() -> key(KeyEvent.VK_S).getIcon() == null, WAIT),
                 "S shows the picture of page 1's locomotive");

@@ -470,7 +470,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private Locomotive copyTarget = null;
     private JButton copyTargetButton = null;
     private int copyTargetPage = 0;
-
     // The locomotive each key was last drawn for
     private final Map<JButton, Locomotive> drawnOnKey = new HashMap<>();
     
@@ -13250,7 +13249,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             row("clear the button", Held.NOT_CONTROL.on(KeyEvent.VK_DELETE), key ->
             {
                 if (key.ui.wouldLoseTheCut()) return;
-
                 // This is the same as clearing the button
                 key.ui.setCopyTarget(key.ui.currentButton, true);
                 key.ui.setCopyTarget(key.ui.currentButton, true);

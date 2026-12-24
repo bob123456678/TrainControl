@@ -24,7 +24,6 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
 {
     /** How often the tabs scroll on while the pointer rests past those in view, in milliseconds. */
     private static final int SCROLL_DELAY = 300;
-
     private static final int MARK_WIDTH = 3;
 
     private final LocomotiveKeyboardPages pages;
@@ -162,13 +161,11 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
     {
         pressedAt = null;
         if (pointer == null) return;
-
         pointer = null;
         scroller.stop();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(this);
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removePropertyChangeListener("activeWindow", away);
         tabs.setCursor(null);
-
         Container layer = mark.getParent();
         if (layer == null) return;
         layer.remove(mark);

@@ -143,7 +143,6 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
                 item.setEnabled(false);
                 item.setToolTipText(I18n.t(atTheEnd));
             }
-
             add(item);
         }
     }
