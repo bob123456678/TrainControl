@@ -1069,7 +1069,10 @@ public class testLeavingWithUnsavedWork extends EditedPages
                 final int asked = Collections.frequency(answering.asked(), theQuestion());
 
                 if (Components.onTheEventThread(ui::closeTheEditors)
-                    || Collections.frequency(answering.asked(), theQuestion()) != asked + 1) faults.add(door.getKey() + " left closing without its question");
+                    || Collections.frequency(answering.asked(), theQuestion()) != asked + 1)
+                {
+                    faults.add(door.getKey() + " left closing without its question");
+                }
             }
 
             final Object left = Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString());
@@ -2649,8 +2652,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
             final String page = PAGES.get(words[1]);
             final boolean setup = words[0].equals("setup");
 
-            try (Answering answering = Answering.start(message -> message.startsWith(theQuestion()) ? Answering.press(I18n.t(words[0].equals("throw")
-                ? DISCARD : SAVE)) : null))
+            try (Answering answering = Answering.start(message -> message.startsWith(theQuestion())
+                ? Answering.press(I18n.t(words[0].equals("throw") ? DISCARD : SAVE)) : null))
             {
                 SwingUtilities.invokeLater(() -> EditorWindow.switchTo(window, page, setup));
                 assertTrue(Components.waitFor(() -> editor.shows(page) && window.isAutonomyMode() == setup, 15000), page + " did not open: " + answering.asked());

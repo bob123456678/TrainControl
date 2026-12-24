@@ -461,7 +461,8 @@ public class testATrainDragsFromStationToStation extends FrozenWindowTest
 
         aClosingClickChangesNothing(f, "after Test a Path");
 
-        assertEquals(AutonomyPanel.<AutonomyEditorPanel.Tool>part(panel, "tool"), AutonomyEditorPanel.Tool.NONE, "the right-click did not end Test a Path");
+        assertEquals(AutonomyPanel.<AutonomyEditorPanel.Tool>part(panel, "tool"), AutonomyEditorPanel.Tool.NONE,
+            "the right-click did not end Test a Path");
 
         AutonomyPanel.pickATailFor(panel, f.from);
 
@@ -792,7 +793,7 @@ public class testATrainDragsFromStationToStation extends FrozenWindowTest
      * Let go on plain track, back on the square it came from, or outside the diagram: nothing changes and no dialog
      * says anything.
      *
-     * MUTATION: dropping `isStation(to)` from `canDropTrain` puts the train on the plain track square.
+     * MUTATION: in `AutonomyEditorPanel.dropTrain`, place the train where `canDropTrain` says no.
      */
     @Test(timeOut = 120000)
     public void testARefusedReleaseChangesAndSaysNothing() throws Exception
@@ -1031,7 +1032,8 @@ public class testATrainDragsFromStationToStation extends FrozenWindowTest
             assertUnchanged("a train carried when a run began landed");
 
             // A run already holding the setup: the train is still drawn there, and is not picked up
-            assertTrue(Components.onTheEventThread(() -> f.fromLabel.trainDrawnAt(center(f.fromLabel))), "precondition: the train is no longer drawn under the press, so nothing is tested");
+            assertTrue(Components.onTheEventThread(() -> f.fromLabel.trainDrawnAt(center(f.fromLabel))),
+                "precondition: the train is no longer drawn under the press, so nothing is tested");
 
             liftAndCarry(f);
 
@@ -1844,7 +1846,8 @@ public class testATrainDragsFromStationToStation extends FrozenWindowTest
 
         for (Map.Entry<TileKey, String> placed : session.trains().placementsAutonomyWillWrite().entrySet())
         {
-            assertEquals(railwaySquareOf(placed.getValue()), placed.getKey(), "precondition: after putting the setup back, the railway has "
+            assertEquals(railwaySquareOf(placed.getValue()), placed.getKey(),
+                "precondition: after putting the setup back, the railway has "
                 + placed.getValue() + " elsewhere than the setup says");
         }
     }

@@ -1383,7 +1383,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
             + roadNames);
 
         assertTrue(findings(session, AutonomyChecks.FACING_IMPOSSIBLE, BETA).stream()
-            .anyMatch(finding -> finding.getSeverity() == AutonomyChecks.Severity.ERROR), "the train recorded on Beta, which no copy of it can hold, is not reported as an error: "
+            .anyMatch(finding -> finding.getSeverity() == AutonomyChecks.Severity.ERROR),
+            "the train recorded on Beta, which no copy of it can hold, is not reported as an error: "
             + session.checks().check());
     }
 
@@ -1529,7 +1530,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
         runningWithTheMoverOn(session, "Gamma (eastbound)");
 
         assertEquals(findings(session, AutonomyChecks.NO_TRAIN_LENGTH, GAMMA).stream()
-            .map(AutonomyChecks.Finding::getSubject).collect(Collectors.toList()), Collections.singletonList(MOVED), "the no-length notice on Gamma, where " + MOVED + " stands, does not name it");
+            .map(AutonomyChecks.Finding::getSubject).collect(Collectors.toList()), Collections.singletonList(MOVED),
+            "the no-length notice on Gamma, where " + MOVED + " stands, does not name it");
     }
 
     /** What the setup's checks say of this kind about this square. */
