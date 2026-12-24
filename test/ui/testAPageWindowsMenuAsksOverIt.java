@@ -319,6 +319,34 @@ public class testAPageWindowsMenuAsksOverIt
         return new Window[] {ui, page};
     }
 
+    /**
+     * A right-click on a page link opens the square's menu, as on every other square, and the window stays on its page
+     * (OB-651).
+     *
+     * MUTATION: in `LayoutLabel`, follow the link on a right-click too.
+     */
+    @Test
+    public void testARightClickOnAPageLinkOpensItsMenu() throws Exception
+    {
+        TileKey link = null;
+
+        for (org.traincontrol.base.LayoutDiagramComponent tile : model.getLayout(mainB.getPage()).getAll())
+        {
+            if (tile.isLink()) link = new TileKey(mainB.getPage(), tile.getX(), tile.getY());
+        }
+
+        assertNotNull(link, "precondition: " + mainB.getPage() + " has no page link");
+
+        for (Window window : bothWindows())
+        {
+            menuOn(window, link);
+            support.Mouse.closeMenus();
+            Components.settle();
+
+            assertNotNull(AskingWindows.tileIn(ui, window, link), "the right-click changed the page");
+        }
+    }
+
     // ---------------------------------------------------------------- the run doors
 
     /**
@@ -765,9 +793,9 @@ public class testAPageWindowsMenuAsksOverIt
 
     /**
      * And refused for those trains standing off any station, each homed on a free station: the "name (Heimat home)"
-     * pairs, each name whole on a line.
+     * pairs, each name whole on a line, with the reason the log gives (OB-677).
      *
-     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`; and this fails.
+     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`, or the reason; and this fails.
      */
     @Test
     public void testReturnHomeKeepsEachNameWholeBesideItsHomeInGerman() throws Exception
@@ -784,7 +812,7 @@ public class testAPageWindowsMenuAsksOverIt
         final List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
         final java.lang.reflect.Method reserve = Reflect.method(Point.class, "reserve", Locomotive.class);
         final List<String> asked = new ArrayList<>();
-        String sentence = null;
+        String sentence = null, why = null;
 
         offerReturnHome();
         JMenuItem home = AskingWindows.itemOf(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
@@ -816,6 +844,7 @@ public class testAPageWindowsMenuAsksOverIt
             });
             I18n.setLocale(java.util.Locale.GERMAN);
             sentence = I18n.t(key);
+            why = I18n.t("autolayout.whyHomeStartNotAStation");
             try (Answering answering = Answering.start(m -> null).looking(dialog ->
             {
                 for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
@@ -854,6 +883,9 @@ public class testAPageWindowsMenuAsksOverIt
 
         assertTrue(asked.size() == 1 && asked.get(0).startsWith(sentence.substring(0, sentence.indexOf("{0}"))),
             "precondition: not the German refusal " + key + ": " + asked);
+        // Each with the reason the log has (OB-677)
+        if (homed) assertEquals(asked.get(0).split(java.util.regex.Pattern.quote(why.substring(why.indexOf("{0}") + 3)), -1)
+            .length - 1, names.length, "the refusal does not say why for each train: " + asked.get(0));
         assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
         for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
             + " splits " + name + " across two lines: " + String.join(" | ", lines));

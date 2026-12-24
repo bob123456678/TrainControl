@@ -276,7 +276,9 @@ public final class ReturnHomeController extends SettledQuestion
      */
     private String describeStagingPlan(HomeStaging.Plan plan)
     {
-        return describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
+        return plan.getOutcome() == HomeStaging.Outcome.IMPOSSIBLE
+            ? I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(plan))
+            : describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
     }
 
     /**
@@ -604,7 +606,7 @@ public final class ReturnHomeController extends SettledQuestion
                     I18n.t("ui.main.gracefulStop"));
 
             case IMPOSSIBLE:
-                return I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(blocked, shown));
+                return I18n.f("autolayout.ui.errorCannotReachHome", namesOf(blocked, shown));
 
             // Its own sentence: a plan almost certainly exists but nobody can say where the train is
             case POSITION_AMBIGUOUS:
@@ -616,26 +618,30 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /**
-     * The blocked locomotives with the station each could not reach (OB-206), or the locomotive alone when no home is
-     * named.
+     * The blocked locomotives, a line for each reason, with the station each could not reach (OB-206), or the locomotive
+     * alone when no home is named.
      */
-    private String namesWithHomes(List<Locomotive> blocked, UnaryOperator<String> shown)
+    private String namesWithHomes(HomeStaging.Plan plan)
     {
+        final UnaryOperator<String> shown = WrappingOptionPaneUI::unbroken;
+
         java.util.Map<Locomotive, Point> homes =
             this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
                 ? this.ui.getModel().getAutoLayout().getHomeStations() : null;
 
         List<String> named = new ArrayList<>();
 
-        for (Locomotive l : (blocked == null ? new ArrayList<Locomotive>() : blocked))
+        for (Locomotive l : plan.getBlocked())
         {
             Point home = homes == null ? null : homes.get(l);
 
-            named.add(home == null ? shown.apply(l.getName())
-                : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home))));
+            String name = home == null ? shown.apply(l.getName())
+                : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home)));
+
+            for (String why : plan.getReasons().get(l)) named.add(I18n.f("autolayout.infoReturnToHomeWhy", name, why));
         }
 
-        return String.join(", ", named);
+        return String.join("\n", named);
     }
 
     /** What to call a home station in a sentence: the base name, as the copy's name carries the arrival side. */
