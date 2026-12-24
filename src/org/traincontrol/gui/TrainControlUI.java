@@ -2196,7 +2196,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void forgetClosedWindows()
     {
-        this.popups.removeIf(popup -> !popup.isVisible());
+        this.popups.removeIf(popup -> !popup.isDisplayable());
         this.model.updateDiagramTiles();
         this.diagramTileRegistry.forgetClosedWindows();
     }
@@ -14863,8 +14863,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
                 catch (RuntimeException notDrawn)
                 {
-                    // Once the others show: a window not shown yet counts as closed
-                    if (popup != null) SwingUtilities.invokeLater(popup::dispose);
+                    if (popup != null) popup.dispose();
                     failed = notDrawn;
                 }
             }
