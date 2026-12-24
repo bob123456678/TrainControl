@@ -395,9 +395,10 @@ public class testAClosedWindowAndItsStationLetGo
             closed.put("page changed", openAndCloseAPage(railway.ui, page, window -> window.goToLayoutPage(1)));
             closed.put("redraw to come", openAndCloseAPage(railway.ui, page, null));
 
-            assertAllGone(closed);
-
+            // Opened first: Java itself holds the window active last until another one is
             final LayoutPopupWindow last = openAPage(railway.ui, page, 60);
+
+            assertAllGone(closed);
 
             assertTrue(Components.onTheEventThread(() ->
             {
