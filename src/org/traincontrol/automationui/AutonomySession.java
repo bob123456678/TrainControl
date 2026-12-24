@@ -236,6 +236,7 @@ public class AutonomySession
     {
         this.pagesStale = false;
         this.squaresMoved = false;
+        this.turned.clear();
 
         this.pages = diagrams == null ? new ArrayList<LayoutDiagram>() : new ArrayList<>(diagrams);
 
@@ -329,8 +330,10 @@ public class AutonomySession
         // A square brought to its arrows is written back to the setup (OB-351), as is each square of a run (OB-361)
         Map<TileKey, Map<RouteId, Direction>> brought = graph.getNormalizedToArms();
 
-        for (Map<TileKey, Map<RouteId, Direction>> run : graph.getNormalizedRuns().values()) brought.putAll(run);
-        if (halfWayRound) brought.clear();
+        for (Map.Entry<TileKey, Map<TileKey, Map<RouteId, Direction>>> run : graph.getNormalizedRuns().entrySet())
+        {
+            if (Collections.disjoint(graph.runOf(run.getKey()).getTiles(), turned)) brought.putAll(run.getValue());
+        }
 
         for (Map.Entry<TileKey, Map<RouteId, Direction>> square : brought.entrySet())
         {
@@ -522,6 +525,8 @@ public class AutonomySession
         // The railway's squares and the carry's memory move with the setup's (`SessionEdits.Remembered`)
         if (moved)
         {
+            for (TileKey square : new ArrayList<>(turned)) turned.add(moves.getOrDefault(square, square));
+
             if (edits().asTheEditBegan == null) edits().asTheEditBegan = edits().remembered();
 
             edits().squareMovedInTheEdit = true;
@@ -563,27 +568,19 @@ public class AutonomySession
      */
     public boolean turnTiles(Map<TileKey, Integer> turns)
     {
+        turned.addAll(turns.keySet());
+
         if (!store.turnTiles(turns)) return false;
 
         squaresMoved = true;
         edits().turnTheRailway(turns);
-
-        // A piece half way round may lie against other track, whose direction it must not take
-        halfWayRound = true;
-        try
-        {
-            touched();
-        }
-        finally
-        {
-            halfWayRound = false;
-        }
+        touched();
 
         return true;
     }
 
-    /** Whether `rebuild` leaves the directions as stored. */
-    private volatile boolean halfWayRound;
+    /** Squares turned since the pages were read: maybe half way round, so `rebuild` gives their runs no direction (OB-721). */
+    private final Set<TileKey> turned = new LinkedHashSet<>();
 
     /** Squares just built over, which take their runs' direction silently (OB-361). */
     Set<TileKey> joiningTheirRuns = Collections.emptySet();

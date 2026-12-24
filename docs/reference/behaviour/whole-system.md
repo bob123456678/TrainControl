@@ -181,7 +181,9 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
   the sides closed to arrivals, the facing and the side come in by of the train there, and its home's facing. Four
   turns, or a turn and an undo, are the way back; a straight's second turn is too (OB-689). While the piece lies
   turned, a train's two ways are those of the railway's copies, which turned along. A closed side that meets no track
-  stays closed while the piece has it (OB-704).
+  stays closed while the piece has it (OB-704). A one-way or closed road turned against other track gives that track no
+  direction until the pages are read again, at Save: then the run runs one way, as any other, and the log says so
+  (OB-721).
 - Track cut on one page and pasted on another brings its settings as on one page (FR-352). Until the paste they stay
   with the squares emptied, which count as there for every save (`AutonomySession.squaresThere`), and the railway folds no
   train meanwhile, as after a move; the editor holds the cut and is asked. Once it is pasted, let go of, or the editor

@@ -1539,8 +1539,8 @@ public class testTheTrackEditorByHand
      *
      * MUTATION: in `LayoutEditorUndo.turnTiles`, tell the setup nothing, and the rows that end turned fail; in
      * `TilePorts.quarterTurns`, answer 1 always, and those that end where they began do; in `LayoutEditorSelection`, leave
-     * `turnTiles` out of the paste, the fill or the copy, and the rows named so do; in `AutonomySession.rebuild`, keep what a turn
-     * brought in line, and the one-way road's does.
+     * `turnTiles` out of the paste, the fill or the copy, and the rows named so do; in `AutonomySession.rebuild`, store
+     * every run's direction, and the one-way road's do.
      */
     @Test(dataProvider = "turns")
     public void testATurnTakesWhatIsKeptBySideAlong(String what, boolean curve, String steps, String sides) throws Exception
@@ -1556,9 +1556,9 @@ public class testTheTrackEditorByHand
                 LayoutDiagram page = editor.getMarklinLayout();
                 if (curve) page.addComponent(LayoutDiagramComponent.componentType.FEEDBACK_CURVE, 7, 3, 0, 0, 12, 24,
                     org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
-                // A one-way road the straight above it joins while turned
-                page.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, 2, 4, 1, 0, 0, 0,
-                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
+                // A one-way road the straight above it joins while turned, and one it joins itself
+                for (int x = 1; x < 3; x++) page.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, x, 4, x - 1, 0, 0,
+                    0, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
                 return null;
             });
             inTheSetup(setup ->
@@ -1663,6 +1663,7 @@ public class testTheTrackEditorByHand
             {"a curve, half round", true, "rotate 7,3, rotate 7,3", "N W N E"},
             {"a curve round", true, round, ""},
             {"a group beside a one-way road and back", false, "pick 7,3, pick 2,3, rotate, rotate", ""},
+            {"a one-way road, another edit between", false, "rotate 2,4, copy 8,3, paste 8,9, delete 8,9, rotate 2,4", ""},
             {"its turned copy pasted on", false, "copy 7,3, rotate 7,3, undo, paste 7,3", "N S N S"},
             {"filled with its turned copy", false, "copy 7,3, rotate 7,3, undo, pick 7,3, fill", "N S N S"},
             {"its group pasted back", false, "pick 7,3, pick 8,3, copy, rotate, paste 7,3", ""},
