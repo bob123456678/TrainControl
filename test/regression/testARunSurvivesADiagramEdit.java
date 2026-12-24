@@ -1,23 +1,34 @@
 package regression;
-
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.LayoutPageEdit;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.Components;
 import support.Display;
+import static support.LayoutSandbox.pagesIn;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Reflect;
 import support.SourceOf;
+import support.Teardown;
+import support.TestStation;
 import support.Trees;
-import static support.LayoutSandbox.pagesIn;
 
 /**
  * What a run did is folded into the setup BEFORE the editor snapshots it, not after (OB-144).
@@ -62,7 +73,7 @@ public class testARunSurvivesADiagramEdit
 {
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -75,21 +86,17 @@ public class testARunSurvivesADiagramEdit
         // the guard doing exactly its job, and the reason the answer is a sandbox rather than a bigger
         // number. The fixture this test actually reads is a temp copy of test/test_layout made below; the
         // sandbox is about what `init` opens behind it.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            model.clearAutoLayout();
-            model.stop();
-        }
+        if (model != null) model.clearAutoLayout();
 
-        if (sandbox != null) sandbox.close();
+        Teardown.close(sandbox, model);
     }
 
     /**
@@ -207,7 +214,7 @@ public class testARunSurvivesADiagramEdit
     private List<LayoutDiagram> pages;
     private AutonomySession session;
     private String active;
-    private org.traincontrol.automation.Layout layout;
+    private Layout layout;
     private String movedName;
     private String destination;
 
@@ -235,21 +242,17 @@ public class testARunSurvivesADiagramEdit
         assertNotNull(layout, "the configuration did not build");
 
         // Moving the locomotive between two Points is what a completed path leaves behind.
-        org.traincontrol.automation.Point from = occupiedPoint(layout);
+        Point from = occupiedPoint(layout);
 
         assertNotNull(from, "no locomotive is placed in this configuration, so no run can be modelled");
 
-        org.traincontrol.automation.Point to = emptyPoint(layout);
+        Point to = emptyPoint(layout);
 
         assertNotNull(to, "every point is occupied, so there is nowhere for a train to have gone");
 
-        org.traincontrol.base.Locomotive moved = from.getCurrentLocomotive();
-
-        movedName = moved.getName();
+        movedName = from.getCurrentLocomotive().getName();
         destination = to.getName();
-
-        from.setLocomotive(null);
-        to.setLocomotive(moved);
+        to.setLocomotive(leave(from));
 
         assertFalse(layout.isRunning(), "the fixture must be stopped before " + stoppedBefore);
     }
@@ -273,7 +276,7 @@ public class testARunSurvivesADiagramEdit
 
         // THE EDITOR OPENING.  Its constructor snapshots the setup for Cancel to restore; whatever the
         // setup says at this instant is what Save will eventually write.
-        org.json.JSONObject asOpened = session.edits().snapshotSetup();
+        JSONObject asOpened = session.edits().snapshotSetup();
 
         assertNotNull(asOpened, "the editor's undo point is empty, so this is not modelling an open");
 
@@ -284,21 +287,10 @@ public class testARunSurvivesADiagramEdit
         // every placement from the file.
         model.parseAuto(session.buildConfiguration());
 
-        org.traincontrol.automation.Layout rebuilt = model.getAutoLayout();
-
+        Layout rebuilt = model.getAutoLayout();
         assertNotNull(rebuilt, "the configuration did not rebuild after the save");
 
-        for (org.traincontrol.automation.Point point : rebuilt.getPoints())
-        {
-            if (point.getCurrentLocomotive() == null) continue;
-
-            if (movedName.equals(point.getCurrentLocomotive().getName()))
-            {
-                return destination.equals(point.getName()) ? "kept" : "lost";
-            }
-        }
-
-        return "lost";
+        return destination.equals(nameOf(whereItStands(rebuilt, movedName))) ? "kept" : "lost";
     }
 
     /**
@@ -339,7 +331,7 @@ public class testARunSurvivesADiagramEdit
         {
             if (!movedName.equals(placed.getValue())) continue;
 
-            String at = after.stations().pointNameForTile(parse(placed.getKey()));
+            String at = after.stations().pointNameForTile(AutonomyCompanionStore.parseTileKey(placed.getKey()));
 
             if (destination.equals(at)) return "kept";
         }
@@ -362,56 +354,23 @@ public class testARunSurvivesADiagramEdit
     {
         Display.needed("captureRunningLayout is a method on the window");
 
-        File folder = aWorkingCopy("tc-run-edit");
+        aRun("tc-run-edit", "the window's capture");
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pagesIn(model, folder));
-
-        String active = session.getStore().getActiveConfiguration();
-
-        assertNotNull(active, "the sample setup has no active configuration");
-
-        model.parseAuto(session.buildConfiguration());
-
-        org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-        assertNotNull(layout, "the configuration did not build");
-
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(
-            () -> ui[0] = new org.traincontrol.gui.TrainControlUI());
+        final TrainControlUI ui = Components.onTheEventThread(() -> new TrainControlUI());
 
         try
         {
             // THE MODEL TOO, which the guard reads first: a bare window has none (setViewListener wires it), and the
             // field is what captureRunningLayout asks, so it is what this sets.
-            set(ui[0], "model", model);
-            set(Reflect.run(ui[0]), "autonomySession", session);
-            set(Reflect.run(ui[0]), "activeDiagramConfiguration", active);
+            MainWindow.set(ui, "model", model);
+            Reflect.setRun(ui, "autonomySession", session);
+            Reflect.setRun(ui, "activeDiagramConfiguration", active);
 
-            org.traincontrol.gui.autonomy.AutonomyLifecycle.Main capture = ui[0];
-
-            // The run: a train ends up somewhere it did not start.
-            org.traincontrol.automation.Point from = occupiedPoint(layout);
-            org.traincontrol.automation.Point to = emptyPoint(layout);
-
-            assertNotNull(from, "no locomotive is placed, so no run can be modelled");
-            assertNotNull(to, "every point is occupied, so there is nowhere for a train to have gone");
-
-            org.traincontrol.base.Locomotive moved = from.getCurrentLocomotive();
-
-            String movedName = moved.getName();
-            String destination = to.getName();
-
-            from.setLocomotive(null);
-            to.setLocomotive(moved);
-
-            assertFalse(layout.isRunning(), "precondition: the layout must be stopped for the capture");
+            AutonomyLifecycle.Main capture = ui;
 
             capture.captureRunningLayout();
 
-            assertEquals(whereItIsAfterARebuild(session, movedName), destination,
+            assertEquals(whereItIsAfterARebuild(), destination,
                 "the window's capture did not fold the run into the setup, so the next rebuild puts "
                 + "the train back where it started - which is OB-144, through the method every door "
                 + "that fixes it calls");
@@ -419,28 +378,18 @@ public class testARunSurvivesADiagramEdit
             // and NOT while the railway is moving.  Re-read the layout: whereItIsAfterARebuild calls parseAuto, which
             // REPLACES the Layout object, so a flag set on the old one is invisible to the window and the assertion
             // would pass whatever the guard does.
-            org.traincontrol.automation.Layout current = model.getAutoLayout();
+            Layout current = model.getAutoLayout();
 
             assertNotNull(current, "the rebuild left no layout");
 
-            org.traincontrol.automation.Point at = null;
-
-            for (org.traincontrol.automation.Point point : current.getPoints())
-            {
-                if (point.getCurrentLocomotive() != null
-                    && movedName.equals(point.getCurrentLocomotive().getName()))
-                {
-                    at = point;
-                    break;
-                }
-            }
+            Point at = whereItStands(current, movedName);
 
             assertNotNull(at, "the rebuilt layout has the locomotive nowhere");
 
             assertEquals(at.getName(), destination,
                 "precondition: the rebuild should have it where the capture put it");
 
-            org.traincontrol.automation.Point moveTo = emptyPoint(current);
+            Point moveTo = emptyPoint(current);
 
             assertNotNull(moveTo, "nowhere left to model a second move");
 
@@ -448,8 +397,7 @@ public class testARunSurvivesADiagramEdit
 
             assertNotEquals(second, destination, "the second move has to go somewhere new");
 
-            at.setLocomotive(null);
-            moveTo.setLocomotive(moved);
+            moveTo.setLocomotive(leave(at));
 
             setRunning(current, true);
 
@@ -462,67 +410,67 @@ public class testARunSurvivesADiagramEdit
                 setRunning(current, false);
             }
 
-            assertEquals(whereItIsAfterARebuild(session, movedName), destination,
+            assertEquals(whereItIsAfterARebuild(), destination,
                 "the capture ran while autonomy was going.  A snapshot of a moving railway is a "
                 + "snapshot of a state that is not true by the time it lands, which is why the guard "
                 + "is there");
         }
         finally
         {
-            if (ui[0] != null) javax.swing.SwingUtilities.invokeLater(() -> ui[0].dispose());
+            Components.run(ui::dispose);
         }
     }
 
-    /**
-     * Where the setup says a locomotive is, asked as the editor's close asks it: by rebuilding the running layout.
-     *
-     * @param session the setup
-     * @param locName the locomotive
-     * @return the point's name, or null if it is on none
-     */
-    private String whereItIsAfterARebuild(AutonomySession session, String locName) throws Exception
+    /** Where the setup says the train is, asked as the editor's close asks it, by a rebuild: the point's name, or null. */
+    private String whereItIsAfterARebuild() throws Exception
     {
         model.parseAuto(session.buildConfiguration());
 
-        org.traincontrol.automation.Layout rebuilt = model.getAutoLayout();
+        Layout rebuilt = model.getAutoLayout();
 
         assertNotNull(rebuilt, "the configuration did not rebuild");
 
-        for (org.traincontrol.automation.Point point : rebuilt.getPoints())
-        {
-            if (point.getCurrentLocomotive() == null) continue;
+        return nameOf(whereItStands(rebuilt, movedName));
+    }
 
-            if (locName.equals(point.getCurrentLocomotive().getName())) return point.getName();
+    /** Turns the layout's running flag, which has no setter: the dispatch loop sets it. */
+    private static void setRunning(Layout layout, boolean running) throws Exception
+    {
+        Reflect.set(Layout.class, layout, "running", running);
+    }
+
+    // the running layout
+
+    /** The point this train stands on, or null. */
+    private static Point whereItStands(Layout layout, String train)
+    {
+        for (Point point : layout.getPoints())
+        {
+            if (point.getCurrentLocomotive() != null && train.equals(point.getCurrentLocomotive().getName())) return point;
         }
 
         return null;
     }
 
-    /** Sets a private field on the window, which is how the running application wires these two. */
-    private static void set(Object on, String field, Object value) throws Exception
+    private static String nameOf(Point point)
     {
-        Reflect.set(on.getClass(), on, field, value);
+        return point == null ? null : point.getName();
     }
 
-    /**
-     * Turns the layout's running flag, which has no setter - it is set by the dispatch loop.
-     *
-     * @param layout the layout
-     * @param running what to say
-     */
-    private static void setRunning(org.traincontrol.automation.Layout layout, boolean running)
-        throws Exception
+    /** Takes the train off this point, as a path that has moved on does; the train. */
+    private static Locomotive leave(Point point)
     {
-        java.lang.reflect.Field f = Reflect.field(org.traincontrol.automation.Layout.class, "running");
-        f.setBoolean(layout, running);
+        Locomotive leaving = point.getCurrentLocomotive();
+
+        point.setLocomotive(null);
+
+        return leaving;
     }
 
-    // the running layout
-
-    private static org.traincontrol.automation.Point occupiedPoint(
-        org.traincontrol.automation.Layout layout)
+    private static Point occupiedPoint(
+        Layout layout)
     {
-        for (org.traincontrol.automation.Point point : layout.getPoints())
+        for (Point point : layout.getPoints())
         {
             if (point.isOccupied() && point.getCurrentLocomotive() != null) return point;
         }
@@ -530,10 +478,10 @@ public class testARunSurvivesADiagramEdit
         return null;
     }
 
-    private static org.traincontrol.automation.Point emptyPoint(
-        org.traincontrol.automation.Layout layout)
+    private static Point emptyPoint(
+        Layout layout)
     {
-        for (org.traincontrol.automation.Point point : layout.getPoints())
+        for (Point point : layout.getPoints())
         {
             if (point.isDestination() && !point.isOccupied()) return point;
         }
@@ -551,19 +499,19 @@ public class testARunSurvivesADiagramEdit
 
         if (active == null) return out;
 
-        org.json.JSONObject configuration = session.getStore().getConfiguration(active);
+        JSONObject configuration = session.getStore().getConfiguration(active);
 
         if (configuration == null || !configuration.has("points")) return out;
 
-        org.json.JSONObject points = configuration.getJSONObject("points");
+        JSONObject points = configuration.getJSONObject("points");
 
         for (String key : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(key);
+            JSONObject extras = points.optJSONObject(key);
 
             if (extras == null) continue;
 
-            org.json.JSONObject standing = extras.optJSONObject("loc");
+            JSONObject standing = extras.optJSONObject("loc");
 
             if (standing == null) continue;
 
@@ -574,16 +522,6 @@ public class testARunSurvivesADiagramEdit
         }
 
         return out;
-    }
-
-    private static org.traincontrol.automationui.TileGraph.TileKey parse(String key)
-    {
-        int colon = key.lastIndexOf(':');
-
-        String[] xy = key.substring(colon + 1).split(",");
-
-        return new org.traincontrol.automationui.TileGraph.TileKey(key.substring(0, colon),
-            Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
     }
 
     private static String aPageWithSettings(AutonomySession session, List<LayoutDiagram> pages)

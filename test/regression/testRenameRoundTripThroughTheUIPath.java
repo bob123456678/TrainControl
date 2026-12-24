@@ -1,21 +1,26 @@
 package regression;
-
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.LayoutPageEdit;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import support.Trees;
 import static support.LayoutSandbox.pagesIn;
+import support.Teardown;
+import support.TestStation;
+import support.Trees;
 
 /**
  * A whole setup, renamed and renamed back through the same call the menu makes (Adam: *"Do you have tests that try to
@@ -32,7 +37,13 @@ public class testRenameRoundTripThroughTheUIPath
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass() throws Exception
+    {
+        Teardown.close(null, model);
     }
 
     /**
@@ -46,9 +57,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
+        AutonomySession session = open(folder, pages);
         String page = aPageWithSettings(session, pages);
 
         // What the setup holds for that page, before anything happens to it.
@@ -73,8 +82,7 @@ public class testRenameRoundTripThroughTheUIPath
         // The mutation, through the same call the menu makes.
         String renamed = page + " Renamed";
 
-        LayoutPageEdit.renameOrDuplicate(namesOf(pages), diagram(pages, page),
-            folder.getAbsolutePath(), page, renamed, true, false, false, session, model);
+        rename(session, folder, pages, page, renamed);
 
         // The load: a fresh session over the folder as it now stands on disk, exactly as restarting the application
         // would give.
@@ -85,7 +93,7 @@ public class testRenameRoundTripThroughTheUIPath
             + "settings are keyed by square, the squares are keyed by page, and a page that changed "
             + "its name without telling the setup reads as a page that was deleted");
 
-        assertEquals(squareSettings(settingsOn(after, page, pages, renamed)), noSettings(),
+        assertEquals(squareSettings(settingsOn(after, page, pages, renamed)), Collections.<String, String>emptyMap(),
             "settings are still filed under the OLD page name, so the rename copied rather than "
             + "moved and the next reconcile will prune one of the two");
 
@@ -103,8 +111,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         List<LayoutDiagram> nowPages = pagesIn(model, folder);
 
-        LayoutPageEdit.renameOrDuplicate(namesOf(nowPages), diagram(nowPages, renamed),
-            folder.getAbsolutePath(), renamed, page, true, false, false, back, model);
+        rename(back, folder, nowPages, renamed, page);
 
         AutonomySession finished = reopened(folder);
 
@@ -131,30 +138,22 @@ public class testRenameRoundTripThroughTheUIPath
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
+        AutonomySession session = open(folder, pages);
         String page = aPageWithSettings(session, pages);
 
         int filesBefore = pagesIn(model, folder).size();
 
-        LayoutPageEdit.renameOrDuplicate(namesOf(pages), diagram(pages, page),
-            folder.getAbsolutePath(), page, page + " Moved", true, false, false, session, model);
+        rename(session, folder, pages, page, page + " Moved");
 
         List<LayoutDiagram> now = pagesIn(model, folder);
 
         assertEquals(now.size(), filesBefore,
             "the page count changed over a RENAME, so a copy was left behind or one went missing");
 
-        List<String> names = new ArrayList<>();
-
-        for (LayoutDiagram one : now) names.add(one.getName());
-
+        List<String> names = namesOf(now);
         assertTrue(names.contains(page + " Moved"), "the renamed page is not there.  Got: " + names);
         assertFalse(names.contains(page), "the old page is still there too.  Got: " + names);
     }
-
-    // what the setup holds
 
     /**
      * The whole gesture, including what the window does AFTER the rename (MT-171, MT-135: *"renaming a page MOVES
@@ -169,9 +168,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
+        AutonomySession session = open(folder, pages);
         String page = aPageWithSettings(session, pages);
         String renamed = page + "2";
 
@@ -179,7 +176,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         assertNotNull(active, "the sample setup has no active configuration to capture into");
 
-        int errorsBefore = errorCount(session);
+        int errorsBefore = session.checks().errorCount();
         int placedBefore = placements(session).size();
 
         assertTrue(placedBefore > 0,
@@ -192,8 +189,7 @@ public class testRenameRoundTripThroughTheUIPath
         assertNotNull(model.getAutoLayout(), "the configuration did not build into a layout");
 
         // THE MUTATION, through the menu's own call.
-        LayoutPageEdit.renameOrDuplicate(namesOf(pages), diagram(pages, page),
-            folder.getAbsolutePath(), page, renamed, true, false, false, session, model);
+        rename(session, folder, pages, page, renamed);
 
         // And what the window does next, on the same session: resetAutonomySession captures the running layout's state
         // before letting the session go. This is the step that did the damage.
@@ -202,7 +198,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         // THE LOAD.
         AutonomySession after = reopened(folder);
-
+        int errorsAfter = after.checks().errorCount();
         Map<String, String> placedAfter = placements(after);
 
         assertEquals(placedAfter.size(), placedBefore,
@@ -215,11 +211,13 @@ public class testRenameRoundTripThroughTheUIPath
             "a locomotive is recorded in two places at once, which makes autonomy refuse the whole "
             + "setup - \"a locomotive can only be in one place\" (MT-135)");
 
-        assertEquals(errorCount(after), errorsBefore,
-            "renaming a page added " + (errorCount(after) - errorsBefore) + " errors to a setup that "
+        assertEquals(errorsAfter, errorsBefore,
+            "renaming a page added " + (errorsAfter - errorsBefore) + " errors to a setup that "
             + "had " + errorsBefore + ".  This is what Adam sees: the page is renamed and the setup "
             + "will no longer run");
     }
+
+    // what the setup holds
 
     /** tile -> locomotive, out of the active configuration, which is where placements live. */
     private static Map<String, String> placements(AutonomySession session)
@@ -230,19 +228,19 @@ public class testRenameRoundTripThroughTheUIPath
 
         if (active == null) return out;
 
-        org.json.JSONObject configuration = session.getStore().getConfiguration(active);
+        JSONObject configuration = session.getStore().getConfiguration(active);
 
         if (configuration == null || !configuration.has("points")) return out;
 
-        org.json.JSONObject points = configuration.getJSONObject("points");
+        JSONObject points = configuration.getJSONObject("points");
 
         for (String key : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(key);
+            JSONObject extras = points.optJSONObject(key);
 
             if (extras == null) continue;
 
-            org.json.JSONObject standing = extras.optJSONObject("loc");
+            JSONObject standing = extras.optJSONObject("loc");
 
             if (standing == null) continue;
 
@@ -287,11 +285,6 @@ public class testRenameRoundTripThroughTheUIPath
         }
 
         return out.toString();
-    }
-
-    private static int errorCount(AutonomySession session)
-    {
-        return session.checks().errorCount();
     }
 
     /**
@@ -376,24 +369,19 @@ public class testRenameRoundTripThroughTheUIPath
         return out;
     }
 
-    private static Map<String, String> noSettings()
-    {
-        return new LinkedHashMap<>();
-    }
-
     /**
      * JSON as text with its object keys in a fixed order: org.json.JSONObject is a HashMap whose key order is not
      * stable across two objects holding identical data.
      */
     private static String canonical(Object value)
     {
-        if (value instanceof org.json.JSONObject)
+        if (value instanceof JSONObject)
         {
-            org.json.JSONObject object = (org.json.JSONObject) value;
+            JSONObject object = (JSONObject) value;
 
             List<String> keys = new ArrayList<>(object.keySet());
 
-            java.util.Collections.sort(keys);
+            Collections.sort(keys);
 
             StringBuilder out = new StringBuilder("{");
 
@@ -405,9 +393,9 @@ public class testRenameRoundTripThroughTheUIPath
             return out.append("}").toString();
         }
 
-        if (value instanceof org.json.JSONArray)
+        if (value instanceof JSONArray)
         {
-            org.json.JSONArray array = (org.json.JSONArray) value;
+            JSONArray array = (JSONArray) value;
 
             StringBuilder out = new StringBuilder("[");
 
@@ -517,13 +505,26 @@ public class testRenameRoundTripThroughTheUIPath
 
     // fixtures
 
-    private static AutonomySession reopened(File folder) throws Exception
+    private static AutonomySession open(File folder, List<LayoutDiagram> pages) throws Exception
     {
         AutonomySession session = new AutonomySession(folder);
-
-        session.open(pagesIn(model, folder));
+        session.open(pages);
 
         return session;
+    }
+
+    /** The folder as a restart would read it. */
+    private static AutonomySession reopened(File folder) throws Exception
+    {
+        return open(folder, pagesIn(model, folder));
+    }
+
+    /** Renames a page through the call the menu makes. */
+    private static void rename(AutonomySession session, File folder, List<LayoutDiagram> pages, String page, String renamed)
+        throws Exception
+    {
+        LayoutPageEdit.renameOrDuplicate(namesOf(pages), diagram(pages, page), folder.getAbsolutePath(), page, renamed, true,
+            false, false, session, model);
     }
 
     /** A whole copy of the sample layout (diagram files, index and setup), because these tests write. */
