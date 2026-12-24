@@ -1,14 +1,17 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -348,6 +351,116 @@ public class testATailFollowsTheRouteItCameIn
             run.interrupt();
 
             model.setFeedbackState(milestone.getS88(), false);
+        }
+    }
+
+    /** {atomic routes, how the second trip ends: at its end, or failing as it passes TT_B}. */
+    @DataProvider
+    public Object[][] secondTrips()
+    {
+        return new Object[][] {{true, true}, {false, true}, {true, false}, {false, false}};
+    }
+
+    /**
+     * On its next trip a train still lies on the road of the one before, as far as it is long (OB-695): another train is
+     * not sent over the junction under its cars while it is under way, nor where a trip that failed left it, nor once it
+     * has arrived, longer by then than its last trip.  Shorter, it holds only what it lies on.
+     *
+     * MUTATION: in `StandingTrains.tailOfTheRun` return `driven` alone, and all four fail.
+     */
+    @Test(dataProvider = "secondTrips")
+    public void testTheTailRunsBackOverTheTripBefore(boolean atomic, boolean arrives) throws Exception
+    {
+        layout = new Layout(model);
+        layout.setSimulate(false);
+        layout.setDefaultLocSpeed(30);
+        layout.setAtomicRoutes(atomic);
+
+        // C -> J -> D -> B -> E, with J -> Z the other leg of the junction
+        support.TrackPlan.on(layout, model, 2760).stations("TT_C", "TT_Z").plain("TT_J").stations("TT_D").plain("TT_B")
+            .stations("TT_E").rail("TT_C", "TT_J", 3, "W").rail("TT_J", "TT_Z", 5, "W").rail("TT_J", "TT_D", 1, "W")
+            .rail("TT_D", "TT_B", 1, "W").rail("TT_B", "TT_E", 3, "W");
+
+        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
+
+        Locomotive other = model.getLocByName(model.getLocList().get(1));
+        Integer otherWas = other.getTrainLength();
+        List<Edge> behind = Arrays.asList(layout.getEdge("TT_C", "TT_J"), layout.getEdge("TT_J", "TT_Z"));
+
+        try
+        {
+            loc.setTrainLength(4);
+            other.setTrainLength(1);
+            layout.moveLocomotive(loc.getName(), "TT_C", false);
+
+            drive(null, "TT_C", "TT_J", "TT_D");
+
+            assertTrue(layout.moveLocomotive(other.getName(), "TT_C", false), "could not stand the other train at TT_C");
+            assertFalse(layout.isPathClear(behind, other, false), "precondition: at TT_D the junction is under its cars");
+
+            boolean[] clear = {true, false};
+
+            drive(() ->
+            {
+                clear[0] = layout.isPathClear(behind, other, false);
+
+                loc.setTrainLength(2);
+                clear[1] = layout.isPathClear(behind, other, false);
+
+                loc.setTrainLength(arrives ? 6 : 4);
+                if (!arrives) throw new IllegalStateException("thrown by the progress callback");
+            }, "TT_D", "TT_B", "TT_E");
+
+            assertFalse(clear[0], "passing TT_B, one from TT_D and two from the junction, a train of 4 lies over it, and"
+                + " another train was let through");
+            assertTrue(clear[1], "a train of 2 passing TT_B ends at the junction, and another was kept off it");
+
+            Point at = layout.getPoint(arrives ? "TT_E" : "TT_B");
+
+            assertSame(at.getCurrentLocomotive(), loc, "precondition: the second trip did not leave the train at " + at);
+            assertFalse(layout.isPathClear(behind, other, false), "standing at " + at + " the train lies over the junction,"
+                + " and another train was let through");
+            assertTrue(Layout.fromJSON(layout.toJSON(), model).edgesCoveredByStandingTrains().keySet().toString()
+                .contains(behind.get(0).toString()), "saved and loaded, the train no longer lies over the junction");
+        }
+        finally
+        {
+            loc.setCallback(Layout.CB_ROUTE_PROG, l -> { });
+            other.setTrainLength(otherWas);
+        }
+    }
+
+    /** Sends this test's train over these points, pressing each sensor till it is counted; `passing` runs at the first. */
+    private static void drive(Runnable passing, String... names) throws Exception
+    {
+        List<Edge> path = new ArrayList<>();
+
+        for (int i = 1; i < names.length; i++) path.add(layout.getEdge(names[i - 1], names[i]));
+
+        loc.setCallback(Layout.CB_ROUTE_PROG, l ->
+        {
+            if (passing != null) passing.run();
+        });
+
+        Thread run = support.TrackRun.start(layout, path, loc, "over " + path);
+
+        try
+        {
+            assertTrue(until(() -> loc.getSpeed() > 0, 15000), "the train never set off over " + path);
+
+            for (Edge e : path)
+            {
+                model.setFeedbackState(e.getEnd().getS88(), true);
+                until(() -> !run.isAlive() || reached(e.getEnd()), 15000);
+                model.setFeedbackState(e.getEnd().getS88(), false);
+            }
+
+            assertTrue(until(() -> !run.isAlive(), 15000), "the trip over " + path + " never ended");
+        }
+        finally
+        {
+            loc.setSpeed(0);
+            run.interrupt();
         }
     }
 

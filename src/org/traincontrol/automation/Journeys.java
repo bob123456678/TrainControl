@@ -730,7 +730,7 @@ public final class Journeys
                                 : owner.standingTrains().lastMilestone(loc);
                             // The side and road the running walk claims track by, read before the unlock clears the start.
                             Map.Entry<String, List<Edge>> tail = reached == null ? null
-                                : owner.standingTrains().tailOfTheRun(path, reached, mine.milestones);
+                                : owner.standingTrains().tailOfTheRun(path, reached, mine.milestones, loc);
 
                             owner.unlockPath(path, loc, mine);
 
@@ -1310,7 +1310,7 @@ public final class Journeys
 
             // AND THE ROUTE ITSELF, so the tail can be followed past a junction (Adam, MT-335: "keep claiming along the road
             // it actually arrived on").
-            arrived.setArrivedAlong(path);
+            arrived.setArrivedAlong(owner.standingTrains().tailOfTheRun(path, arrived, mine.milestones, loc).getValue());
 
             // AND THE SQUARE IT LEFT NO LONGER HAS A TAIL ON IT, or the track behind an empty platform stays blocked.
             if (loc.equals(start.getCurrentLocomotive())) path.get(0).getStart().setArrivedFrom(null);

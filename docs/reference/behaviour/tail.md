@@ -21,6 +21,10 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   - **Unless the train was driven there** (MT-333/MT-335; Adam: *"Follow its last route"*). A train that arrived by a
     run remembers the route (`Point.arrivedAlong`), and past a junction the walk takes the road that route came in on.
     `core.testATailFollowsTheRouteItCameIn`, with a placed train with no road as its control.
+  - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
+    and, in front, the road it came to the start along, as far as its cars reached on measured track then (a length raised
+    later reaches no further back than that), and never past a turn, after which they lie ahead.
+    `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore`.
   - **The road is kept** (Adam: *"Then state will always be fully consistent."*): saved with the point (`arrivedAlong`,
     as start/end name pairs), read back on load, carried across every rebuild and captured into the setup with the
     placement and the side. A road naming a rail the layout no longer has is dropped whole, and the fork rule applies

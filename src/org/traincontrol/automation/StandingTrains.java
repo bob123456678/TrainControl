@@ -169,7 +169,7 @@ public final class StandingTrains
                     // reserved Point carries.
                     anchor = head;
 
-                    Map.Entry<String, List<Edge>> tail = tailOfTheRun(running, head, owner.getReachedMilestones(loc));
+                    Map.Entry<String, List<Edge>> tail = tailOfTheRun(running, head, owner.getReachedMilestones(loc), loc);
 
                     side = tail.getKey();
                     road = tail.getValue();
@@ -183,10 +183,10 @@ public final class StandingTrains
     }
 
     /**
-     * The side a running train came in by at its head and the road it drove there: from the leg it drove to get there,
-     * else what the head records (MT-438).  Also what a journey that fails part way leaves the train with (OB-493).
+     * The side a running train came in by at its head and the road behind it there, else what the head records (MT-438).
+     * Also what a journey leaves its train with, arrived or failed part way (OB-493).
      */
-    Map.Entry<String, List<Edge>> tailOfTheRun(List<Edge> running, Point head, List<Point> milestones)
+    Map.Entry<String, List<Edge>> tailOfTheRun(List<Edge> running, Point head, List<Point> milestones, Locomotive loc)
     {
         List<Edge> driven = whatItHasDriven(running, head, milestones);
 
@@ -195,7 +195,52 @@ public final class StandingTrains
             return new AbstractMap.SimpleImmutableEntry<>(head.getArrivedFrom(), head.getArrivedAlong());
         }
 
-        return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), head), driven);
+        return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), head),
+            roadBehind(roadRecordedAt(running.get(0).getStart(), loc), driven, loc));
+    }
+
+    /** The road this train is recorded to have come to a point along, if it still stands there by that side, or null. */
+    List<Edge> roadRecordedAt(Point start, Locomotive loc)
+    {
+        List<Edge> road = loc.equals(start.getCurrentLocomotive()) ? start.getArrivedAlong() : null;
+        if (road == null || road.isEmpty() || start.getArrivedFrom() == null) return road;
+
+        Edge last = road.get(road.size() - 1);
+        return start.getArrivedFrom().equalsIgnoreCase(entrySideOf(last, last.getEnd())) ? road : null;
+    }
+
+    /** The road behind a train over its trips (OB-695): this one and, in front, what its cars reach of the road before. */
+    static List<Edge> roadBehind(List<Edge> before, List<Edge> driven, Locomotive loc)
+    {
+        if (before == null || loc.getTrainLength() == null) return driven;
+
+        List<Edge> road = new ArrayList<>(before);
+        road.addAll(driven);
+
+        int from = road.size();
+        Set<Object> been = new HashSet<>();
+
+        for (int left = loc.getTrainLength(); from > 0 && left > 0; from--)
+        {
+            Edge back = road.get(from - 1);
+
+            // Once round a loop: its cars cannot reach further
+            if (!back.isMeasured() || !been.add(placeOf(back.getEnd()))
+                || from < road.size() && !goesOn(back, road.get(from))) break;
+
+            left -= back.getLength();
+        }
+
+        return road.subList(Math.min(from, before.size()), road.size());
+    }
+
+    /** Whether a train that came along the one edge goes on along the other, not turned between them. */
+    private static boolean goesOn(Edge in, Edge out)
+    {
+        // By the track: a train turned twice leaves from a turning copy.  A graph with no copies has only the point to ask
+        return in.getEnd().isSamePlaceAs(out.getStart())
+            && (out.getStart().getBlock() != null || isPlainCopy(out.getStart()))
+            && !LaterSensors.tileBeside(in, in.getEnd()).equals(LaterSensors.tileBeside(out, out.getStart()));
     }
 
     /**
