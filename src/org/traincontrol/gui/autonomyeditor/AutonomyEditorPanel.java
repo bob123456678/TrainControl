@@ -2038,7 +2038,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (!offersStationSettings(tile))
         {
-            if (tile != null && session.getGraph() != null) say(hint, I18n.t("autosetup.ui.infoNoStationSettings"));
+            if (tile != null && session.getGraph() != null)
+            {
+                say(hint, session.ignores(tile) ? session.whyIgnored(tile) : I18n.t("autosetup.ui.infoNoStationSettings"));
+            }
             return null;
         }
 
@@ -2720,7 +2723,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (!offersAHome(tile))
         {
             // Its own reason
-            say(hint, session.ignores(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
+            say(hint, session.ignores(tile) ? session.whyIgnored(tile)
                 : I18n.t("autosetup.ui.infoNotAStationForAHome"));
 
             return;
@@ -3305,7 +3308,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (!offersAStationName(tile))
         {
-            if (session.ignores(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            if (session.ignores(tile)) say(hint, session.whyIgnored(tile));
 
             return;
         }
@@ -3372,7 +3375,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (tile != null && session != null && session.getGraph() != null)
         {
-            say(hint, I18n.t(session.ignores(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
+            say(hint, session.ignores(tile) ? session.whyIgnored(tile) : I18n.t(nothingHere));
         }
 
         return false;

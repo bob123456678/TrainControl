@@ -1015,6 +1015,28 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(strip(), I18n.f("autosetup.ui.warnLinkNeverPaired", left.toString()));
     }
 
+    /**
+     * On a page left out of autonomy the keys that answer say that is why, not that the square cannot be routed or is no sensor.
+     *
+     * MUTATION: answer `whyIgnored` with the square's own reason, or leave Control+O its sentence, and this fails.
+     */
+    @Test
+    public void testTheKeysSayThePageIsLeftOut() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6);
+
+        Components.onTheEventThread(() -> { session.setPageExcluded(PAGE, true); panel().refresh(); return null; });
+
+        for (int key : new int[] {java.awt.event.KeyEvent.VK_E, java.awt.event.KeyEvent.VK_N,
+            java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_H, java.awt.event.KeyEvent.VK_O})
+        {
+            Components.onTheEventThread(() -> { panel().putToolsDown(); banner("show", "-"); return null; });
+
+            assertEquals(keyOver(station, key, InputEvent.CTRL_DOWN_MASK), new ArrayList<String>());
+            assertEquals(strip(), I18n.t("autosetup.ui.infoPageIgnored"), "Control+" + (char) key);
+        }
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());

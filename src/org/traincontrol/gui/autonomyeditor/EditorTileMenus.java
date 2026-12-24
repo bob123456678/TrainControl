@@ -127,7 +127,7 @@ final class EditorTileMenus
         // Home Locomotives would be unreachable though its subject is not that page.
         if (editor.session.ignores(tile))
         {
-            editor.say(editor.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            editor.say(editor.hint, editor.session.whyIgnored(tile));
 
             JPopupMenu only = new JPopupMenu();
 

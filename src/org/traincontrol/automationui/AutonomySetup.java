@@ -930,7 +930,7 @@ public final class AutonomySetup
         {
             TileKey start = square(s, from);
             TileKey end = square(s, to);
-            refuse(s.ignores(start) ? I18n.t("autosetup.ui.infoTileIgnored")
+            refuse(s.ignores(start) ? s.whyIgnored(start)
                 : start.equals(end) ? I18n.t("autosetup.ui.oneWaySameSquare") : null);
             int changed = s.directions().setOneWayRun(start, end);
             refuse(changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath") : null);

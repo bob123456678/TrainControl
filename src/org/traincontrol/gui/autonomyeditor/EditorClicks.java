@@ -83,7 +83,7 @@ final class EditorClicks
             // Not on a square autonomy ignores (OB-235).
             if (panel.session.ignores(tile))
             {
-                panel.say(panel.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+                panel.say(panel.hint, panel.session.whyIgnored(tile));
 
                 return;
             }
@@ -225,7 +225,7 @@ final class EditorClicks
         // A square autonomy ignores: a route button's connections are inferred, so setting them would be discarded.
         if (panel.session.ignores(tile))
         {
-            panel.say(panel.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            panel.say(panel.hint, panel.session.whyIgnored(tile));
             return;
         }
 
