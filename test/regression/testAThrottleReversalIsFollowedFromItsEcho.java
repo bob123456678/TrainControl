@@ -1,20 +1,33 @@
 package regression;
 
-import javax.swing.SwingUtilities;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.udp.CS2Message;
 import support.Components;
-import support.Display;
+import support.MainWindow;
+import support.Railway;
 import support.Reflect;
+import support.Rendered;
+import support.Settle;
 
 /**
  * A train reversed on the throttle turns around in autonomy, from the throttle's call to the setup's facing (MT-488).
@@ -42,7 +55,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** BottomMainA's square. */
     private static final TileKey MAIN_A = new TileKey("1 - Main", 20, 12);
 
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -51,53 +64,28 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the turn is followed by the window, and the window needs a display");
-
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        // Simulating, with a window, in debug - the echo below answers only in debug.
-        model = support.TestStation.simulatedWithWindowInDebug();
-
-        model.setNetworkCommState(false);
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
+        session = railway.session();
 
         // ECHOED, as a Central Station answers every command.
         echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window, so nothing follows a turn");
-
-        Components.drain(4);
-
         assertNotNull(model.newMM2Locomotive(PROBE, 2397), "could not create this class's train");
-
-        SwingUtilities.invokeAndWait(() -> session = ui.getAutonomySession());
 
         assertNotNull(session, "the sandbox copy holds no autonomy setup");
 
         assertEquals(session.getStationIndex().nameOf(MAIN_A), "BottomMainA",
             "the snapshot no longer calls " + MAIN_A + " BottomMainA, so this class is about a railway that has moved");
 
-        // STANDING AT BOTTOMMAINA FACING EAST, on the running layout the window's own session built.
-        SwingUtilities.invokeAndWait(() ->
-        {
-            session.trains().placeLocomotive(MAIN_A, PROBE);
-            session.trains().setFacing(MAIN_A, Side.E);
+        Components.run(() -> session.trains().placeLocomotive(MAIN_A, PROBE));
 
-            model.parseAuto(session.buildConfiguration());
-
-            // AND THE DIAGRAM WATCHING THE RAILWAY JUST BUILT, as the window's own loads leave it (`autonomyLoadedFromDiagram`)
-            ui.getDiagramMonitorDriver().bind(session);
-        });
-
-        Components.drain(4);
+        standEast();
 
         assertFalse(model.getAutoLayout().isRunning(), "precondition: something is running, and a turn is not followed"
             + " while it is");
-
-        // What the window has seen, as a refresh at idle leaves it - otherwise the reversal below is a first sighting.
-        SwingUtilities.invokeAndWait(() -> ui.diagramLocGestures().reconcileFacingWhenIdle());
     }
 
     @AfterClass(alwaysRun = true)
@@ -114,7 +102,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -126,27 +114,13 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     {
         standEast();
 
-        assertEquals(session.trains().getFacing(MAIN_A), Side.E, "precondition: the train is not recorded facing east");
+        assertEquals(setupFacing(), Side.E, "precondition: the train is not recorded facing east");
 
-        Locomotive train = model.getLocByName(PROBE);
+        reverse();
 
-        // THE THROTTLE'S OWN CALL - `TrainControlUI.switchDirection` stops the locomotive and sets the other direction.
-        train.stop().setDirection(train.goingForward()
-            ? Locomotive.locDirection.DIR_BACKWARD : Locomotive.locDirection.DIR_FORWARD);
+        comesTrue(() -> setupFacing() == Side.W);
 
-        Side facing = session.trains().getFacing(MAIN_A);
-
-        for (long until = System.currentTimeMillis() + 10000; System.currentTimeMillis() < until
-            && facing != Side.W; )
-        {
-            Components.drain(4);
-
-            Thread.sleep(100);
-
-            facing = session.trains().getFacing(MAIN_A);
-        }
-
-        assertEquals(facing, Side.W, "reversed on the throttle at BottomMainA, with its command echoed as a Central"
+        assertEquals(setupFacing(), Side.W, "reversed on the throttle at BottomMainA, with its command echoed as a Central"
             + " Station echoes it, the train is still recorded facing east - Adam, 2026-09-24: \"reversing it on the"
             + " throttle has no effect on autonomy\"");
 
@@ -172,15 +146,15 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             Components.drain(4);
 
-            assertEquals(session.trains().getFacing(MAIN_A), Side.E, "the setup was turned while a route runs - Adam: \"There"
+            assertEquals(setupFacing(), Side.E, "the setup was turned while a route runs - Adam: \"There"
                 + " should be no setup edit possible during a run\"");
 
             assertEquals(iconFacing(), Side.E, "the diagram turned the train while a route runs");
 
             endTheRoute(hold);
 
-            waitFor(() -> session.trains().getFacing(MAIN_A) == Side.W, "the reversal made during a route was never followed: the"
-                + " setup still has the train facing " + session.trains().getFacing(MAIN_A) + " after the route ended");
+            waitFor(() -> setupFacing() == Side.W, "the reversal made during a route was never followed: the"
+                + " setup still has the train facing " + setupFacing() + " after the route ended");
 
             assertFalse(held().contains(PROBE), "the turn is still held after it was followed");
 
@@ -217,13 +191,9 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             endTheRoute(hold);
 
-            Components.drain(4);
+            lookForAWhile();
 
-            Thread.sleep(500);
-
-            Components.drain(4);
-
-            assertEquals(session.trains().getFacing(MAIN_A), Side.E, "reversed twice during a route, the train runs the way it did,"
+            assertEquals(setupFacing(), Side.E, "reversed twice during a route, the train runs the way it did,"
                 + " and the setup turned it");
         }
         finally
@@ -245,17 +215,11 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
         final String name = "reversing route";
 
-        java.util.List<org.traincontrol.base.RouteCommand> commands = new java.util.ArrayList<>();
+        List<RouteCommand> commands = new ArrayList<>();
 
-        commands.add(org.traincontrol.base.RouteCommand.RouteCommandLocomotiveDirection(PROBE,
-            model.getLocByName(PROBE).goingForward() ? Locomotive.locDirection.DIR_BACKWARD
-            : Locomotive.locDirection.DIR_FORWARD));
+        commands.add(RouteCommand.RouteCommandLocomotiveDirection(PROBE, theOtherWay()));
 
-        for (int i = 0; i < 8; i++)
-        {
-            commands.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(39,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, i % 2 == 0));
-        }
+        for (int i = 0; i < 8; i++) commands.add(aSwitchThrown(i % 2 == 0));
 
         try
         {
@@ -268,8 +232,8 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             waitFor(() -> !model.getRoute(name).isExecuting(), "the route did not finish");
 
-            waitFor(() -> session.trains().getFacing(MAIN_A) == Side.W, "the route turned the train and the setup still has it"
-                + " facing " + session.trains().getFacing(MAIN_A) + " after the route ended");
+            waitFor(() -> setupFacing() == Side.W, "the route turned the train and the setup still has it"
+                + " facing " + setupFacing() + " after the route ended");
 
             assertTheDiagramShows(Side.W);
         }
@@ -294,10 +258,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     @Test
     public void testADirectionCommandWhileAutonomyRunsChangesNothing() throws Exception
     {
-        final java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
-
-        ignoredWhile(() -> set(running, model.getAutoLayout(), true), () -> set(running, model.getAutoLayout(), false),
-            "autonomy runs");
+        ignoredWhile(runs -> Reflect.set(Layout.class, model.getAutoLayout(), "running", runs), "autonomy runs");
     }
 
     /**
@@ -306,16 +267,20 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     @Test
     public void testADirectionCommandWhileReturnHomeRunsChangesNothing() throws Exception
     {
-        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
+        ignoredWhile(runs -> Reflect.setRun(ui, "stagingFlowActive", runs), "Return Home runs");
+    }
 
-        ignoredWhile(() -> set(staging, true), () -> set(staging, false), "Return Home runs");
+    /** Has the railway taken up, or let go again. */
+    private interface Holding
+    {
+        void set(boolean held) throws Exception;
     }
 
     /**
-     * Reverses the train from the throttle and then from the Central Station while `begin` holds the railway, and asks the
-     * setup, the railway and the diagram, then and once `end` has let it go and another message has come in.
+     * Reverses the train from the throttle and then from the Central Station while the railway is held, and asks the setup,
+     * the railway and the diagram, then and once it has been let go and another message has come in.
      */
-    private static void ignoredWhile(Runnable begin, Runnable end, String what) throws Exception
+    private static void ignoredWhile(Holding railwayHeld, String what) throws Exception
     {
         standEast();
 
@@ -323,7 +288,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
         final boolean forwardWas = train.goingForward();
 
-        SwingUtilities.invokeAndWait(begin);
+        Components.run(() -> railwayHeld.set(true));
 
         try
         {
@@ -331,43 +296,31 @@ public class testAThrottleReversalIsFollowedFromItsEcho
             // ends turned around and a turn left over would show after the run
             reverse();
 
-            Components.drain(4);
-
-            Thread.sleep(500);
+            lookForAWhile();
 
             fromTheCentralStation(train, forwardWas);
 
-            Components.drain(4);
-
-            Thread.sleep(500);
+            lookForAWhile();
 
             assertEquals(train.goingForward(), forwardWas, "precondition: the Central Station's command was not read");
 
             reverse();
 
-            Components.drain(4);
-
-            Thread.sleep(500);
-
-            Components.drain(4);
+            lookForAWhile();
 
             assertNothingTurned("a direction command while " + what);
         }
         finally
         {
-            SwingUtilities.invokeAndWait(end);
+            Components.run(() -> railwayHeld.set(false));
         }
 
         // AND NOTHING LEFT TO FOLLOW AFTERWARDS: the idle refresh, then another message about the train
-        SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
+        Components.run(ui::updateVisiblePoints);
 
         train.setSpeed(0);
 
-        Components.drain(4);
-
-        Thread.sleep(500);
-
-        Components.drain(4);
+        lookForAWhile();
 
         assertNothingTurned("a direction command made while " + what + ", once it was over,");
 
@@ -379,7 +332,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** The setup, the copy the train stands on and the icon, all still facing east. */
     private static void assertNothingTurned(String what) throws Exception
     {
-        assertEquals(session.trains().getFacing(MAIN_A), Side.E, what + " turned the train in the setup");
+        assertEquals(setupFacing(), Side.E, what + " turned the train in the setup");
 
         assertEquals(session.trains().facingOnTheRailway(MAIN_A, model.getAutoLayout()), Side.E, what + " turned the train on the"
             + " railway, which the caption's arrow reads");
@@ -390,38 +343,12 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** A direction command as a Central Station sends one, read as every message from it is. */
     private static void fromTheCentralStation(Locomotive train, boolean forward)
     {
-        int uid = ((org.traincontrol.marklin.MarklinLocomotive) train).getIntUID();
+        int uid = ((MarklinLocomotive) train).getIntUID();
 
-        org.traincontrol.marklin.udp.CS2Message command = new org.traincontrol.marklin.udp.CS2Message(
-            org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_DIRECTION,
+        CS2Message command = new CS2Message(CS2Message.CMD_LOCO_DIRECTION,
             new byte[] {(byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8), (byte) uid, (byte) (forward ? 1 : 2)});
 
-        model.receiveMessage(new org.traincontrol.marklin.udp.CS2Message(command.getCommand(), command.getHash(), true,
-            command.getData()));
-    }
-
-    private static void set(Reflect.RunField field, boolean value)
-    {
-        try
-        {
-            field.setBoolean(ui, value);
-        }
-        catch (IllegalAccessException e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static void set(java.lang.reflect.Field field, Object on, boolean value)
-    {
-        try
-        {
-            field.setBoolean(on, value);
-        }
-        catch (IllegalAccessException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        model.receiveMessage(new CS2Message(command.getCommand(), command.getHash(), true, command.getData()));
     }
 
     /**
@@ -447,35 +374,21 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** The way the railway has the train at BottomMainA facing (the caption's arrow), read on the event thread. */
     private static Side railwayFacing()
     {
-        final Side[] read = new Side[1];
+        return Components.onTheEventThread(() -> session.trains().facingOnTheRailway(MAIN_A, model.getAutoLayout()));
+    }
 
-        try
-        {
-            SwingUtilities.invokeAndWait(() -> read[0] = session.trains().facingOnTheRailway(MAIN_A, model.getAutoLayout()));
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-
-        return read[0];
+    /** The way the setup has it facing. */
+    private static Side setupFacing()
+    {
+        return session.trains().getFacing(MAIN_A);
     }
 
     /** Which way the diagram draws the train standing at BottomMainA, as its squares were last told, or null. */
     private static Side iconFacing()
     {
-        final org.traincontrol.automationui.TileOverlay[] drawn = new org.traincontrol.automationui.TileOverlay[1];
+        final TileOverlay drawn = Components.onTheEventThread(() -> ui.getDiagramTileRegistry().overlayAt(MAIN_A));
 
-        try
-        {
-            SwingUtilities.invokeAndWait(() -> drawn[0] = ui.getDiagramTileRegistry().overlayAt(MAIN_A));
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-
-        return drawn[0] == null || !drawn[0].isParked() ? null : drawn[0].getFacing();
+        return drawn == null || !drawn.isParked() ? null : drawn.getFacing();
     }
 
     private static final String HOLD = "held route";
@@ -483,19 +396,19 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** A route marked running as `execRoute` marks it, with nothing sent. */
     private static Route aHeldRoute()
     {
-        java.util.List<org.traincontrol.base.RouteCommand> commands = new java.util.ArrayList<>();
-
-        commands.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(39,
-            org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
-
-        assertTrue(model.newRoute(HOLD, commands, 0, Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-            "could not make the route");
+        assertTrue(model.newRoute(HOLD, Collections.singletonList(aSwitchThrown(true)), 0,
+            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "could not make the route");
 
         assertTrue(model.getRoute(HOLD).setExecuting(), "the route would not run");
 
         assertFalse(model.isAutonomyRunning(), "precondition: autonomy is running, so this is not a route alone");
 
         return model.getRoute(HOLD);
+    }
+
+    private static RouteCommand aSwitchThrown(boolean turned)
+    {
+        return RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, turned);
     }
 
     /** The route's `finally`: no longer executing, and the window told; then the route is deleted. */
@@ -509,7 +422,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** The train, standing at BottomMainA facing east on the running layout, with what the window has seen leveled. */
     private static void standEast() throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             session.trains().setFacing(MAIN_A, Side.E);
 
@@ -521,68 +434,57 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
         Components.drain(4);
 
-        SwingUtilities.invokeAndWait(() -> ui.diagramLocGestures().reconcileFacingWhenIdle());
+        // What the window has seen, as a refresh at idle leaves it - otherwise the next reversal is a first sighting
+        Components.run(() -> ui.diagramLocGestures().reconcileFacingWhenIdle());
 
         // DRAWN FROM THE RAILWAY JUST BUILT, and nothing left for the diagram to look at: a look still owed would redraw the
         // icon after the turn whether or not the turn asked for it
-        waitFor(() -> !theDiagramOwesALook(), "the diagram never looked at the railway just built");
+        waitFor(() -> !Rendered.owesALook(ui), "the diagram never looked at the railway just built");
 
         waitFor(() -> iconFacing() == Side.E, "the train stood facing east is drawn facing " + iconFacing());
     }
 
-    /** Whether the diagram has been told something moved and has not yet looked (`DiagramMonitor.markDirty`). */
-    private static boolean theDiagramOwesALook()
-    {
-        try
-        {
-            Object driver = ui.getDiagramMonitorDriver();
-
-            Object watching = Reflect.get(driver.getClass(), driver, "monitor");
-
-            java.lang.reflect.Field dirty = Reflect.field(watching.getClass(), "dirty");
-
-            return ((java.util.concurrent.atomic.AtomicBoolean) dirty.get(watching)).get();
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
-    }
-
-    /** The throttle's own call. */
+    /** The throttle's own call: `TrainControlUI.switchDirection` stops the locomotive and sets the other direction. */
     private static void reverse()
     {
-        Locomotive train = model.getLocByName(PROBE);
+        model.getLocByName(PROBE).stop().setDirection(theOtherWay());
+    }
 
-        train.stop().setDirection(train.goingForward()
-            ? Locomotive.locDirection.DIR_BACKWARD : Locomotive.locDirection.DIR_FORWARD);
+    private static Locomotive.locDirection theOtherWay()
+    {
+        return model.getLocByName(PROBE).goingForward() ? Locomotive.locDirection.DIR_BACKWARD
+            : Locomotive.locDirection.DIR_FORWARD;
     }
 
     /** The turns the window is holding for a route to end. */
-    @SuppressWarnings("unchecked")
-    private static java.util.Set<String> held()
+    private static Set<String> held()
     {
-        try
-        {
-            return (java.util.Set<String>) Reflect.get(TrainControlUI.class, ui, "turnsHeldByARoute");
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
+        return MainWindow.part(ui, "turnsHeldByARoute");
     }
 
-    private static void waitFor(java.util.function.BooleanSupplier condition, String otherwise) throws Exception
+    private static void waitFor(BooleanSupplier condition, String otherwise)
     {
-        for (long until = System.currentTimeMillis() + 10000; System.currentTimeMillis() < until; )
+        if (!comesTrue(condition)) fail(otherwise);
+    }
+
+    /** Whether this comes true within ten seconds, looked at each time the event thread has run dry. */
+    private static boolean comesTrue(BooleanSupplier condition)
+    {
+        return Settle.until(() ->
         {
-            Components.drain(4);
+            Components.settle();
 
-            if (condition.getAsBoolean()) return;
+            return condition.getAsBoolean();
+        }, 10000);
+    }
 
-            Thread.sleep(100);
-        }
+    /** Gives an echo, and whatever it might set off, the time to come: nothing says that nothing will. */
+    private static void lookForAWhile() throws Exception
+    {
+        Components.drain(4);
 
-        assertTrue(condition.getAsBoolean(), otherwise);
+        Thread.sleep(500);
+
+        Components.drain(4);
     }
 }
