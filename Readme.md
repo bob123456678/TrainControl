@@ -488,6 +488,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the log gave directions as English letters in every language when an older autonomy setup was opened.
             - Fixed a bug where `Toggle specified routes` switched when you right-clicked it in the autonomy settings.
             - Fixed a bug where a station without a name was missing from the list when you chose `Show a Station Name Here...` in the autonomy editor.
+            - Fixed a bug where station names with accented letters came last, and Track 10 came before Track 4, when you looked for a station in the lists of autonomy.
             - Fixed a bug where `Segment Length...` changed the selected squares instead of the one you clicked when you right-clicked a square outside the selection in the autonomy editor.
             - Fixed a bug where a link lost its partner without a message when you paired another link with it in the autonomy editor.
             - Fixed a bug where the wrong reason was given when you used a keyboard shortcut on a page left out of autonomy in the autonomy editor.
@@ -532,6 +533,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the search for similar locomotives failed when a key was cleared on the current page of the locomotive keyboard.
             - Fixed a bug where long and renamed locomotives were not found when you filtered the Multi-Unit list in `Locomotive Settings`.
             - Fixed a bug where the filter was dropped when you clicked `Refresh` in the locomotive statistics.
+            - Fixed a bug where days were written in the English order, such as Nov 26, in every language when you opened the usage graph.
         - Routes
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.

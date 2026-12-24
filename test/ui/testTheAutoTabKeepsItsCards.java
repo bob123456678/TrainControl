@@ -158,6 +158,42 @@ public class testTheAutoTabKeepsItsCards
     }
 
     /**
+     * A card lists its stations as a person reads their names (OB-713), as the diagram's menu does.
+     *
+     * MUTATION: in `AutonomyLocomotiveStatus`, sort by `Edge.pathToString` alone, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testACardListsItsStationsAsRead() throws Exception
+    {
+        Layout drawn = new Layout(model);
+        List<List<org.traincontrol.automation.Edge>> paths = new ArrayList<>();
+
+        drawn.createPoint("From", false, null);
+
+        for (String to : new String[] {"Track 10", "Zoo", "\u00d6lberg", "Track 4"})
+        {
+            drawn.createPoint(to, false, null);
+            paths.add(java.util.Collections.singletonList(drawn.createEdge("From", to)));
+        }
+
+        AutonomyLocomotiveStatus card = card(alpha);
+        List<String> shown = Components.onTheEventThread(() ->
+        {
+            card.updateState(alpha, paths, railway());
+
+            List<String> rows = new ArrayList<>();
+            JList<?> list = (JList<?>) field(card, "locAvailPaths");
+
+            for (int i = 0; i < list.getModel().getSize(); i++) rows.add(String.valueOf(list.getModel().getElementAt(i)));
+
+            return rows;
+        });
+
+        assertEquals(shown, java.util.Arrays.asList("-> \u00d6lberg", "-> Track 4", "-> Track 10", "-> Zoo"),
+            "the stations are not in the order they are read");
+    }
+
+    /**
      * A kept card reads the timetable's start afresh: its train's entry taken out, the card waiting for its search no
      * longer marks the station as where the timetable starts, as a new card does not.
      *
