@@ -1,34 +1,50 @@
 package ui;
 
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
-import org.traincontrol.base.RouteCommand;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.EditorWindow;
+import support.MainWindow;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
 import support.StandInStation;
+import support.StationRig;
 import support.TestStationAddress;
 
 /**
@@ -57,8 +73,8 @@ public class testASyncOwedWaitsForTheEditor
     /** Long enough for a sync the door started to reach the station, which on loopback takes milliseconds. */
     private static final long QUIET_MS = 2500;
 
-    /** While set, the stand-in holds every answer until it opens: a sync then stays in flight. */
-    private static volatile java.util.concurrent.CountDownLatch holding;
+    /** All that a layout-switch door says when an editor is open or on its way. */
+    private static final List<String> EDITOR_OPEN = Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen"));
 
     private LayoutEditor editor;
 
@@ -74,22 +90,8 @@ public class testASyncOwedWaitsForTheEditor
         ui = opened.ui;
 
         // A Central Station 2 with no routes file: every sync asks for the device file, then fails before importing
-        station = new StandInStation((path, n) ->
-        {
-            final java.util.concurrent.CountDownLatch held = holding;
-
-            try
-            {
-                if (held != null) held.await(30, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            return DEVICE.equals(path)
-                ? "[geraet]\ngeraet\n .produkt=Central Station 2\n".getBytes(StandardCharsets.UTF_8) : null;
-        });
+        station = new StandInStation((path, n) -> DEVICE.equals(path)
+            ? "[geraet]\ngeraet\n .produkt=Central Station 2\n".getBytes(StandardCharsets.UTF_8) : null);
 
         addressWas = TestStationAddress.get();
 
@@ -137,7 +139,7 @@ public class testASyncOwedWaitsForTheEditor
         Questions.closeAll();
 
         // A sync owed by a red run would otherwise reach the next claim
-        Components.waitFor(() -> false, QUIET_MS);
+        quiet();
 
         for (String name : made) if (model.getRoute(name) != null) model.deleteRoute(name);
 
@@ -209,26 +211,9 @@ public class testASyncOwedWaitsForTheEditor
         {
             SwingUtilities.invokeLater(() ->
             {
-                try
-                {
-                    if (how == Closing.SAVE)
-                    {
-                        Components.withText(closing, I18n.t("layout.ui.saveChanges")).doClick();
-                    }
-                    else if (how == Closing.CANCEL)
-                    {
-                        Reflect.method(LayoutEditor.class, "confirmExit").invoke(closing);
-                    }
-                    else
-                    {
-                        closing.dispatchEvent(new java.awt.event.WindowEvent(closing,
-                            java.awt.event.WindowEvent.WINDOW_CLOSING));
-                    }
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                if (how == Closing.SAVE) EditorWindow.saveButton(closing).doClick();
+                else if (how == Closing.CANCEL) EditorWindow.call(closing, "confirmExit");
+                else closing.dispatchEvent(new WindowEvent(closing, WindowEvent.WINDOW_CLOSING));
             });
 
             assertTrue(Components.waitFor(() -> !closing.isDisplayable(), 20000), how + " did not close the editor");
@@ -243,11 +228,41 @@ public class testASyncOwedWaitsForTheEditor
         return station.requests(DEVICE);
     }
 
+    /** Room for one sync more than there should be to reach the station. */
+    private static void quiet()
+    {
+        Components.waitFor(() -> false, QUIET_MS);
+    }
+
+    /** Owes a sync as an edit's door does, and posts what an editor's closing runs. */
+    private static void runAnOwedSync()
+    {
+        owed().set(true);
+
+        SwingUtilities.invokeLater(() -> ui.doSync(null));
+    }
+
+    private static AtomicBoolean owed()
+    {
+        return MainWindow.part(ui, "syncOwed");
+    }
+
+    @DataProvider
+    public Object[][] closings()
+    {
+        return new Object[][] {{Closing.SAVE}, {Closing.CANCEL}, {Closing.CLOSE_BOX}};
+    }
+
     /**
      * Disarming a station's route with the editor open is written at once; its sync does not run while the editor is
-     * open, says nothing, and runs exactly once after the editor closes.
+     * open, says nothing, and runs exactly once after the editor closes, whichever way it is closed.
+     *
+     * MUTATION: in `TrainControlUI.editorGone`, leave the posted `doSync(null)` out, or in
+     * `EditorWindows.editorWindowClosed`, leave out `ui.editorGone()`, and no sync runs after the closing; or in
+     * `TrainControlUI.runTheOwedSync`, drop `anEditorIsOpenOrOnItsWay() ||`, and the disarm syncs with the editor open.
      */
-    private void anEditsSyncWaitsFor(Closing how) throws Exception
+    @Test(dataProvider = "closings", timeOut = 120000)
+    public void testAnEditsSyncRunsOnceAfterTheEditorCloses(Closing how) throws Exception
     {
         final String route = aStationRoute(how.name().toLowerCase(), 4781, 241);
 
@@ -265,45 +280,11 @@ public class testASyncOwedWaitsForTheEditor
             assertTrue(Components.waitFor(() -> syncs() > 0, 20000), "no sync ran after " + how
                 + " closed the editor, which the disarm owed; said " + answering.asked());
 
-            Components.waitFor(() -> false, QUIET_MS);
+            quiet();
 
             assertEquals(syncs(), 1, "the syncs after " + how + ": " + station.log());
             assertEquals(answering.asked(), new ArrayList<String>(), "the disarm or its sync said something");
         }
-    }
-
-    /**
-     * Save: the disarm made with the editor open syncs once Save has closed it, not before.
-     *
-     * MUTATION: in `TrainControlUI.editorGone`, leave the posted `doSync(null)` out, and no sync runs after Save.
-     */
-    @Test(timeOut = 120000)
-    public void testAnEditsSyncRunsOnceAfterSave() throws Exception
-    {
-        anEditsSyncWaitsFor(Closing.SAVE);
-    }
-
-    /**
-     * Cancel: the same.
-     *
-     * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `anEditorIsOpenOrOnItsWay() ||`, and the disarm syncs with the
-     * editor open.
-     */
-    @Test(timeOut = 120000)
-    public void testAnEditsSyncRunsOnceAfterCancel() throws Exception
-    {
-        anEditsSyncWaitsFor(Closing.CANCEL);
-    }
-
-    /**
-     * The window's close box: the same.
-     *
-     * MUTATION: in `EditorWindows.editorWindowClosed`, leave out `ui.editorGone()`, and no sync runs after the close box.
-     */
-    @Test(timeOut = 120000)
-    public void testAnEditsSyncRunsOnceAfterTheCloseBox() throws Exception
-    {
-        anEditsSyncWaitsFor(Closing.CLOSE_BOX);
     }
 
     /**
@@ -333,7 +314,7 @@ public class testASyncOwedWaitsForTheEditor
 
             assertTrue(Components.waitFor(() -> syncs() > 0, 20000), "no sync ran after Cancel; said " + answering.asked());
 
-            Components.waitFor(() -> false, QUIET_MS);
+            quiet();
 
             assertEquals(syncs(), 1, "two disarms with the editor open made these syncs after Cancel: " + station.log());
 
@@ -384,12 +365,12 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testAnEditsSyncIsKeptPastASyncAlreadyRunning() throws Exception
     {
-        holding = new java.util.concurrent.CountDownLatch(1);
+        station.hold("/");
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             // A sync from File > Sync's door, held at the station's first file
-            new Thread(() -> Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2"), "the sync already running").start();
+            new Thread(() -> MainWindow.<Integer>call(ui, "syncWithCS2"), "the sync already running").start();
 
             assertTrue(Components.waitFor(() -> syncs() == 1, 20000), "precondition: the first sync never reached the"
                 + " station: " + station.log());
@@ -400,31 +381,25 @@ public class testASyncOwedWaitsForTheEditor
             door.start();
             door.join(20000);
 
-            holding.countDown();
+            station.release();
 
             assertTrue(Components.waitFor(() -> syncs() > 1, 30000), "the edit's sync was spent on the sync already"
                 + " running, which started before the edit; syncs: " + station.log() + ", said " + answering.asked());
 
-            Components.waitFor(() -> false, QUIET_MS);
+            quiet();
 
             assertEquals(syncs(), 2, "the syncs: " + station.log());
             assertEquals(answering.asked(), new ArrayList<String>(), "the owed sync said something");
         }
         finally
         {
-            holding.countDown();
-            holding = null;
+            station.release();
         }
     }
 
     private static LayoutEditor editorShowing()
     {
-        for (java.awt.Frame frame : java.awt.Frame.getFrames())
-        {
-            if (frame instanceof LayoutEditor && frame.isDisplayable() && frame.isShowing()) return (LayoutEditor) frame;
-        }
-
-        return null;
+        return EditorWindow.editors().stream().filter(LayoutEditor::isShowing).findAny().orElse(null);
     }
 
     /**
@@ -437,27 +412,17 @@ public class testASyncOwedWaitsForTheEditor
     public void testASwitchDoorIsRefusedWhileAnEditorIsOnItsWay() throws Exception
     {
         final boolean[] out = new boolean[3];
-        final Exception[] failed = new Exception[1];
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    ui.openLayoutEditor(PAGE, Boolean.TRUE, null);
+                ui.openLayoutEditor(PAGE, Boolean.TRUE, null);
 
-                    out[0] = ((RunGates.Main) ui).anEditorIsOpenOrOnItsWay();
-                    out[1] = ui.editorWindows().isLayoutEditorOpen();
-                    out[2] = ui.refuseWhileEditorOpen();
-                }
-                catch (Exception e)
-                {
-                    failed[0] = e;
-                }
+                out[0] = ((RunGates.Main) ui).anEditorIsOpenOrOnItsWay();
+                out[1] = ui.editorWindows().isLayoutEditorOpen();
+                out[2] = ui.refuseWhileEditorOpen();
             });
-
-            if (failed[0] != null) throw failed[0];
 
             assertTrue(Components.waitFor(() -> editorShowing() != null, 20000), "precondition: the editor never came");
 
@@ -478,8 +443,8 @@ public class testASyncOwedWaitsForTheEditor
     @Test
     public void testTheOnItsWayFlagIsVolatile() throws Exception
     {
-        assertTrue(java.lang.reflect.Modifier.isVolatile(TrainControlUI.class.getDeclaredField("editorOnItsWay")
-            .getModifiers()), "editorOnItsWay is read by sync threads and is not volatile");
+        assertTrue(Modifier.isVolatile(Reflect.field(TrainControlUI.class, "editorOnItsWay").getModifiers()),
+            "editorOnItsWay is read by sync threads and is not volatile");
     }
 
     /**
@@ -491,24 +456,18 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 180000)
     public void testASyncARunRefusedIsNotOwedToTheNextEditor() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.get(TrainControlUI.class, ui, "syncOwed");
-        final java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
-
-        running.setBoolean(model.getAutoLayout(), true);
+        aRunIsOn(true);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            owed.set(true);
+            runAnOwedSync();
 
-            SwingUtilities.invokeLater(() -> ui.doSync(null));
-
-            Components.waitFor(() -> !owed.get(), 20000);
+            Components.waitFor(() -> !owed().get(), 20000);
             Components.settle();
 
-            running.setBoolean(model.getAutoLayout(), false);
+            aRunIsOn(false);
 
-            assertFalse(owed.get(), "the refused sync is still owed");
+            assertFalse(owed().get(), "the refused sync is still owed");
 
             openTheEditor();
 
@@ -519,8 +478,14 @@ public class testASyncOwedWaitsForTheEditor
         }
         finally
         {
-            running.setBoolean(model.getAutoLayout(), false);
+            aRunIsOn(false);
         }
+    }
+
+    /** The railway taken for running, with no train moving. */
+    private static void aRunIsOn(boolean on) throws Exception
+    {
+        Reflect.set(Layout.class, model.getAutoLayout(), "running", on);
     }
 
     /**
@@ -533,18 +498,13 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testAnOwedSyncARunRefusesIsLoggedNotShown() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.get(TrainControlUI.class, ui, "syncOwed");
-        final java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
         final String left = I18n.t("ui.infoOwedSyncLeftWhileRunning");
 
-        running.setBoolean(model.getAutoLayout(), true);
+        aRunIsOn(true);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            owed.set(true);
-
-            SwingUtilities.invokeLater(() -> ui.doSync(null));
+            runAnOwedSync();
 
             assertTrue(Components.waitFor(() -> logText().contains(left), 20000), "the log does not say the owed sync was"
                 + " left for the next Sync; said " + answering.asked());
@@ -556,7 +516,7 @@ public class testASyncOwedWaitsForTheEditor
         }
         finally
         {
-            running.setBoolean(model.getAutoLayout(), false);
+            aRunIsOn(false);
         }
     }
 
@@ -590,16 +550,11 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testAnOwedSyncThatFailsSaysSoOverTheMainWindow() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.get(TrainControlUI.class, ui, "syncOwed");
-
         asAStation(() ->
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
-                owed.set(true);
-
-                SwingUtilities.invokeLater(() -> ui.doSync(null));
+                runAnOwedSync();
 
                 saidTheFailureOnce(answering);
             }
@@ -614,14 +569,12 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testAnOwedSyncThatFailsSaysNothingOnceTheWindowIsGone() throws Exception
     {
-        // Only the flag dispose sets: the claims share this window, and a closed one would hold the sync's spinner
-        final java.lang.reflect.Field disposed = Reflect.field(TrainControlUI.class, "disposed");
-
         asAStation(() ->
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
-                disposed.setBoolean(ui, true);
+                // Only the flag dispose sets: the claims share this window, and a closed one would hold the sync's spinner
+                MainWindow.set(ui, "disposed", true);
 
                 // Called here, off the event thread, it returns once the sync is over and its message posted
                 ui.syncAfterAnEdit();
@@ -630,16 +583,13 @@ public class testASyncOwedWaitsForTheEditor
 
                 assertEquals(syncs(), 1, "the sync did not run once: " + station.log());
                 // Settled, a message posted would stand open now, before the answering has seen it
-                assertFalse(Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
-                    .anyMatch(w -> w.isShowing() && w instanceof javax.swing.JDialog
-                        && I18n.t("ui.syncFailedTitle").equals(((javax.swing.JDialog) w).getTitle()))),
+                assertNull(Questions.titled(I18n.t("ui.syncFailedTitle")),
                     "a failed sync spoke with no window to tell");
-
                 assertEquals(answering.asked(), new ArrayList<String>(), "a failed sync spoke with no window to tell");
             }
             finally
             {
-                disposed.setBoolean(ui, false);
+                MainWindow.set(ui, "disposed", false);
             }
         });
     }
@@ -653,9 +603,7 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testRetryOnAFailedOwedSyncRunsAPressedSync() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.get(TrainControlUI.class, ui, "syncOwed");
-        final java.util.concurrent.atomic.AtomicInteger owedRead = new java.util.concurrent.atomic.AtomicInteger(-1);
+        final AtomicInteger owedRead = new AtomicInteger(-1);
 
         asAStation(() ->
         {
@@ -668,21 +616,18 @@ public class testASyncOwedWaitsForTheEditor
                 return Answering.press(I18n.t("ui.syncFailedRetryButton"));
             }))
             {
-                owed.set(true);
-
-                SwingUtilities.invokeLater(() -> ui.doSync(null));
+                runAnOwedSync();
 
                 assertTrue(answering.awaitAsked(2, 30000), "Retry did not fail and say so again: " + answering.asked()
                     + "; the station saw: " + station.log());
 
                 Components.settle();
 
-                final String why = model.getLastSyncError();
-                final String said = I18n.f("ui.syncFailedRetry", why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why);
                 final List<String> log = station.log();
 
                 assertEquals(syncs(), 2, "the syncs: " + log);
-                assertEquals(answering.asked(), java.util.Arrays.asList(said, said), "not the same failure, twice");
+                assertEquals(answering.asked(), Arrays.asList(theFailure(), theFailure()),
+                    "not the same failure, twice");
                 for (Answering.Question q : answering.questions()) assertEquals(q.owner, ui, "not over the main window");
                 assertFalse(log.subList(0, owedRead.get()).containsAll(log.subList(owedRead.get(), log.size())),
                     "the Retry read nothing the owed sync did not, so it was not a pressed Sync: " + log);
@@ -695,11 +640,9 @@ public class testASyncOwedWaitsForTheEditor
     }
 
     /** Runs `claim` with the session taken for a station's: a simulation's failed syncs are expected and said nowhere. */
-    private static void asAStation(Claim claim) throws Exception
+    private static void asAStation(Components.Action claim) throws Exception
     {
-        final java.lang.reflect.Field simulation = Reflect.field(MarklinControlStation.class, "simulation");
-
-        simulation.setBoolean(model, false);
+        StationRig.simulating(model, false);
 
         try
         {
@@ -707,13 +650,16 @@ public class testASyncOwedWaitsForTheEditor
         }
         finally
         {
-            simulation.setBoolean(model, true);
+            StationRig.simulating(model, true);
         }
     }
 
-    private interface Claim
+    /** What a failed sync's question says, the last failure's reason in it. */
+    private static String theFailure()
     {
-        void run() throws Exception;
+        final String why = model.getLastSyncError();
+
+        return I18n.f("ui.syncFailedRetry", why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why);
     }
 
     /** One failure question, the pressed Sync's own, over the main window, after one sync. */
@@ -723,11 +669,9 @@ public class testASyncOwedWaitsForTheEditor
 
         Components.settle();
 
-        final String why = model.getLastSyncError();
-
         assertEquals(syncs(), 1, "the syncs: " + station.log());
-        assertEquals(answering.asked(), java.util.Collections.singletonList(I18n.f("ui.syncFailedRetry",
-            why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why)), "not the pressed Sync's failure, once");
+        assertEquals(answering.asked(), Collections.singletonList(theFailure()),
+            "not the pressed Sync's failure, once");
 
         final Answering.Question said = answering.questions().get(0);
 
@@ -738,27 +682,21 @@ public class testASyncOwedWaitsForTheEditor
     /** The main window's log as it shows. */
     private static String logText()
     {
-        return Components.onTheEventThread(() -> ((org.traincontrol.gui.app.LogPanel) Reflect.get(TrainControlUI.class, ui, "logView")).text());
+        return Components.onTheEventThread(() -> MainWindow.<LogPanel>part(ui, "logView").text());
     }
 
     /**
-     * Presses a layout-switch door and, in the same event, puts an editor on its way, as an Edit queued behind the
+     * Presses a door of the Layouts menu and, in the same event, puts an editor on its way, as an Edit queued behind the
      * click does; lets the door's posted work run, and gives what was said.
      */
-    private List<String> pressedWithAnEditorOnItsWay(String door) throws Exception
+    private List<String> pressedWithAnEditorOnItsWay(JMenuItem item) throws Exception
     {
-        final javax.swing.JMenuItem item = (javax.swing.JMenuItem) Reflect.get(TrainControlUI.class, ui, door);
-        final boolean enabled = Components.onTheEventThread(item::isEnabled);
-        final java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
-
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             Components.run(() ->
             {
-                item.setEnabled(true);
-                item.doClick();
-
-                onItsWay.setBoolean(ui, true);
+                StationRig.fire(item);
+                MainWindow.set(ui, "editorOnItsWay", true);
             });
 
             answering.awaitAsked(1, 20000);
@@ -769,10 +707,13 @@ public class testASyncOwedWaitsForTheEditor
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
-
-            SwingUtilities.invokeAndWait(() -> item.setEnabled(enabled));
+            MainWindow.set(ui, "editorOnItsWay", false);
         }
+    }
+
+    private static JMenuItem inTheLayoutsMenu(String key)
+    {
+        return MainWindow.menuItem(ui, "ui.main.toolbar.layouts", key);
     }
 
     /**
@@ -792,9 +733,7 @@ public class testASyncOwedWaitsForTheEditor
 
         try
         {
-            List<String> said = pressedWithAnEditorOnItsWay("switchCSLayoutMenuItem");
-
-            assertEquals(said, java.util.Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
+            assertEquals(pressedWithAnEditorOnItsWay(StationRig.switchItem(ui)), EDITOR_OPEN,
                 "the switch's posted work went on under an editor on its way");
             assertEquals(model.getLayoutList().size(), pages, "the switch cleared the pages");
             assertEquals(TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder,
@@ -815,8 +754,7 @@ public class testASyncOwedWaitsForTheEditor
     @Test(timeOut = 120000)
     public void testCreateNewLayoutAsksAgainInItsPostedWork() throws Exception
     {
-        assertEquals(pressedWithAnEditorOnItsWay("initializeLocalLayoutMenuItem"),
-            java.util.Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
+        assertEquals(pressedWithAnEditorOnItsWay(inTheLayoutsMenu("ui.main.toolbar.createLayout")), EDITOR_OPEN,
             "Create New Layout's posted work went on under an editor on its way");
     }
 
@@ -836,8 +774,7 @@ public class testASyncOwedWaitsForTheEditor
 
         try
         {
-            assertEquals(pressedWithAnEditorOnItsWay("downloadCSLayoutMenuItem"),
-                java.util.Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
+            assertEquals(pressedWithAnEditorOnItsWay(inTheLayoutsMenu("ui.main.toolbar.downloadCSLayout")), EDITOR_OPEN,
                 "Download's posted work went on under an editor on its way");
         }
         finally
@@ -857,9 +794,9 @@ public class testASyncOwedWaitsForTheEditor
     {
         final String name = "owed sync csv loco";
         final int was = model.newMM2Locomotive(name, 20).getAddress();
-        final java.io.File file = java.io.File.createTempFile("tc-owed", ".csv");
+        final File file = File.createTempFile("tc-owed", ".csv");
 
-        java.nio.file.Files.write(file.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
+        Files.write(file.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
             + "Start Year,End Year,RailwayName,Notes\n" + name + ",,DCC,21,0,0:00:00,0,0,,\n")
             .getBytes(StandardCharsets.UTF_8));
 
@@ -869,8 +806,8 @@ public class testASyncOwedWaitsForTheEditor
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(file))
             {
-                final javax.swing.JMenuItem door = (javax.swing.JMenuItem) Reflect.get(TrainControlUI.class, ui,
-                    "importLocsFromCSVMenuItem");
+                final JMenuItem door = MainWindow.menuItem(ui, "ui.main.toolbar.locomotives",
+                    "ui.main.toolbar.importFromCSV");
 
                 SwingUtilities.invokeLater(door::doClick);
 

@@ -1,30 +1,42 @@
 package ui;
 
-import support.MainWindow;
-import support.ProgramConstants;
-import org.traincontrol.util.Preference;
+import java.awt.Window;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
+import java.util.prefs.Preferences;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.gui.app.LogPanel;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
+import support.ProgramConstants;
+import support.Questions;
 import support.Reflect;
 import support.Settle;
 import support.StandInStation;
 import support.StationRig;
+import support.SyncTable;
 
 /**
  * The sync says in plain words when part of what the Central Station sent could not be read and was left as it was
@@ -39,65 +51,52 @@ import support.StationRig;
  */
 public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 {
-    private static final String INFO = "{\"softwareVersion\":\"2.6.1 (Build 3)\"}";
+    private static final String ROUTES = "/app/api/automatics", DEVICE = "/config/geraet.vrs";
+
+    /** What a station's web server answers for a list it cannot give: nothing is read of it, and what is held is left. */
+    private static final byte[] A_WEB_PAGE = "<html>not json</html>".getBytes(StandardCharsets.UTF_8);
+
+    /** The first line of the failed-Sync popup. */
+    private static final String FAILED = I18n.f("ui.syncFailedRetry", "").split("\n")[0];
+
+    private static final Preferences PREFS = TrainControlUI.getPrefs();
 
     @Test
     public void testTheDialogAndTheStartUpNoticeSayPartWasLeftAsItWas() throws Exception
     {
-        Map<String, byte[]> replaced = new ConcurrentHashMap<>();
-        BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
-
-        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-sync-says").toFile(),
-            (path, n) -> replaced.containsKey(path) ? replaced.get(path) : base.apply(path, n), true))
+        onAWindow((rig, ui) ->
         {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            assertNotNull(ui, "the window");
-
-            try
+            // One answerer for the whole claim: a dialog just answered is still showing for a moment, and a new answerer
+            // would count it again
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
-                startUpSyncDone(ui);
+                importTheFixtures(rig);
+                ui.doSync(ui);
+                assertTrue(answering.awaitAsked(1, 60000), "a sync that read everything asked nothing");
 
-                // One answerer for the whole claim: a dialog just answered is still showing for a moment, and a new answerer
-                // would count it again
-                try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-                {
-                    assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+                rig.station.instead.put(ROUTES, A_WEB_PAGE);
+                ui.doSync(ui);
+                assertTrue(answering.awaitAsked(2, 60000), "the sync that read part asked nothing");
+                rig.station.instead.clear();
 
-                    ui.doSync(ui);
-                    assertTrue(answering.awaitAsked(1, 60000), "a sync that read everything asked nothing");
+                ui.showSyncPartial();
+                assertTrue(answering.awaitAsked(3, 60000), "the start-up notice asked nothing");
 
-                    // The routes answered as a web page: nothing is read of them, and what is held is left
-                    replaced.put("/app/api/automatics", "<html>not json</html>".getBytes(StandardCharsets.UTF_8));
-                    ui.doSync(ui);
-                    assertTrue(answering.awaitAsked(2, 60000), "the sync that read part asked nothing");
-                    replaced.clear();
+                assertSaysAllMatches(answering.questions().get(0));
+                assertEquals(answering.questions().get(0).title, I18n.t("sync.ui.title"), "the message's title");
+                assertSaysPartWasLeft(answering.questions().get(1));
 
-                    ui.showSyncPartial();
-                    assertTrue(answering.awaitAsked(3, 60000), "the start-up notice asked nothing");
+                String partial = answering.asked().get(1);
+                String notice = answering.asked().get(2);
 
-                    String plain = answering.asked().get(0);
-                    String partial = answering.asked().get(1);
-                    String notice = answering.asked().get(2);
-
-                    assertEquals(plain, I18n.t("ui.infoSyncNothingDiffers"), "a sync that read everything says so");
-                    assertEquals(answering.questions().get(0).type, JOptionPane.INFORMATION_MESSAGE,
-                        "all read, not information");
-                    assertEquals(answering.questions().get(1).type, JOptionPane.WARNING_MESSAGE,
-                        "part read, not a warning");
-                    assertEquals(answering.questions().get(0).title, I18n.t("sync.ui.title"), "the message's title");
-                    assertEquals(partial, I18n.t("ui.infoSyncComplete") + "\n\n" + I18n.t("ui.infoSyncPartial"));
-                    assertTrue(partial.contains("could not be read") && partial.contains("log"), "it says part was not read: " + partial);
-                    assertFalse(partial.contains(I18n.t("ui.infoSyncNothingDiffers")), "and never that all matches: "
-                        + partial);
-                    assertEquals(notice, I18n.t("ui.startupSyncPartial"));
-                    assertTrue(notice.contains("could not be read") && notice.contains("sync again"), "start-up says so: " + notice);
-                }
+                assertTrue(partial.contains("could not be read") && partial.contains("log"),
+                    "it says part was not read: " + partial);
+                assertFalse(partial.contains(I18n.t("ui.infoSyncNothingDiffers")), "and never that all matches: " + partial);
+                assertEquals(notice, I18n.t("ui.startupSyncPartial"));
+                assertTrue(notice.contains("could not be read") && notice.contains("sync again"), "start-up says so: "
+                    + notice);
             }
-            finally
-            {
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
-        }
+        });
     }
 
     /**
@@ -111,26 +110,16 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      * `TrainControlUI.saveLayoutTitles`; each fails its own assertion.
      */
     @Test(timeOut = 240000)
-    @SuppressWarnings("unchecked")
     public void testAStartWhoseLayoutFolderWillNotReadKeepsItAndSaysSo() throws Exception
     {
-        final java.io.File root = Files.createTempDirectory("tc-start-unread").toFile();
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
-        String titles = null;
+        final boolean rememberWas = PREFS.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
 
-        // An empty folder: its index cannot be read
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0));
-            StationRig rig = new StationRig(root, StandInStation.cs3("260", INFO), true, true,
-                new java.io.File(root, "none")))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            String folder = prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-            String said = I18n.f("layout.ui.warnFolderUnreadAtStart", folder);
-
-            try
+            onAFolderThatWillNotRead(true, (rig, ui, folder) ->
             {
-                startUpSyncDone(ui);
+                String said = I18n.f("layout.ui.warnFolderUnreadAtStart", folder);
+
                 assertFalse(folder.isEmpty(), "the start let the layout folder go");
                 assertTrue(Components.waitFor(() -> answering.asked().contains(said), 30000), "the start did not say"
                     + " the folder could not be read: " + answering.asked());
@@ -142,30 +131,34 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     "the station's layout does not stand in: " + rig.model.getLayoutList());
 
                 // The exit
-                titles = Preference.PAGE_TITLES.key + "_" + ((java.util.Map<String, Integer>) Reflect.get(
-                    TrainControlUI.class, ui, "layoutSizes")).values().iterator().next();
-                prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
-                prefs.put(titles, "1 - Main");
-                SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
+                final String titles = Preference.PAGE_TITLES.key + "_"
+                    + MainWindow.<Map<String, Integer>>part(ui, "layoutSizes").values().iterator().next();
 
-                assertEquals(prefs.get(titles, null), "1 - Main", "the exit forgot the folder's page windows");
-                assertEquals(prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder, "the exit let the folder"
-                    + " go");
+                PREFS.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+                PREFS.put(titles, "1 - Main");
+
+                try
+                {
+                    Components.run(() -> MainWindow.call(ui, "saveState", false));
+                    assertEquals(PREFS.get(titles, null), "1 - Main", "the exit forgot the folder's page windows");
+                    assertEquals(folderInUse(), folder, "the exit let the folder go");
+                }
+                finally
+                {
+                    PREFS.remove(titles);
+                }
 
                 // The next start, the folder back
-                support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
+                support.Trees.copyForTheRun(new File("test/test_layout"), new File(folder));
                 rig.model.clearLayouts();
-
                 assertTrue(rig.model.syncWithCS2() >= 0, "the next start's sync failed");
                 assertTrue(rig.model.getLayoutList().contains("1 - Main") && !ui.isRemoteLayout(), "the folder back,"
                     + " the next start did not read it: " + rig.model.getLayoutList());
-            }
-            finally
-            {
-                prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
-                if (titles != null) prefs.remove(titles);
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
+            });
+        }
+        finally
+        {
+            PREFS.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
         }
     }
 
@@ -184,55 +177,47 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test(timeOut = 240000)
     public void testSwitchToTheStationsLayoutLetsAHeldFolderGo() throws Exception
     {
-        final java.io.File root = Files.createTempDirectory("tc-start-held").toFile();
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        final java.lang.reflect.Field simulation = Reflect.field(org.traincontrol.marklin.MarklinControlStation.class,
-            "simulation");
-
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0));
-            StationRig rig = new StationRig(root, StandInStation.cs3("260", INFO), true, true,
-                new java.io.File(root, "none")))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            javax.swing.JMenuItem door = (javax.swing.JMenuItem) Reflect.field(TrainControlUI.class,
-                "switchCSLayoutMenuItem").get(ui);
-            String folder = prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-
-            try
+            onAFolderThatWillNotRead(true, (rig, ui, folder) ->
             {
-                startUpSyncDone(ui);
                 assertEquals(rig.model.getLayoutFolderHeld(), folder, "precondition: the start held no folder");
-                String log = Components.onTheEventThread(() -> ((org.traincontrol.gui.app.LogPanel) Reflect.get(
-                    TrainControlUI.class, ui, "logView")).text());
+
+                String log = Components.onTheEventThread(MainWindow.<LogPanel>part(ui, "logView")::text);
+
                 assertTrue(log.contains(I18n.f("layout.ui.warnFolderUnreadAtStart", folder)),
                     "the log does not say which folder was not read (OB-700): " + log);
+
                 String held = I18n.f("autosetup.ui.tooltipFolderHeld", folder);
+
                 assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
                     + " not be read: " + ui.whyAutonomyIsUnavailable());
-                assertEquals(Components.onTheEventThread(() -> ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class,
-                    ui, "KeyboardTab")).getToolTipTextAt(2)), org.traincontrol.gui.util.TooltipText.wrappedIfLong(held),
-                    "the gray Auto tab, held (D537)");
-                assertEquals(MainWindow.autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
+                assertEquals(Components.onTheEventThread(() -> MainWindow.<JTabbedPane>part(ui, "KeyboardTab")
+                    .getToolTipTextAt(2)), TooltipText.wrappedIfLong(held), "the gray Auto tab, held (D537)");
+                assertEquals(MainWindow.autonomyBody(ui),
+                    Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
                     + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
                     + " the bar's already gives (OB-558)");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused), held, "Start, held");
-                assertEquals(Components.onTheEventThread(() -> Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart")), held, "Start's tip, held");
+                assertEquals(Components.onTheEventThread(() -> MainWindow.<String>call(ui, "whyAutonomyWillNotStart")), held,
+                    "Start's tip, held");
+
+                JMenuItem door = StationRig.switchItem(ui);
+
                 ui.repaintPathLabel();
                 Components.settle();
                 assertEquals(Components.onTheEventThread(door::getToolTipText), I18n.t(
                     "ui.main.toolbar.tooltip.centralStationNotConnected"), "gray in a simulation, it says the wrong why");
 
                 // A station on the wire, which the stand-in is and a simulation is not
-                simulation.setBoolean(rig.model, false);
-                rig.model.setNetworkCommState(true);
+                rig.connectAsAUser();
                 ui.repaintPathLabel();
                 Components.settle();
                 assertTrue(Components.onTheEventThread(door::isEnabled), "the switch is gray while the folder is"
                     + " held: " + door.getToolTipText());
 
-                SwingUtilities.invokeAndWait(door::doClick);
-                assertTrue(Settle.until(() -> prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "").isEmpty(), 30000),
-                    "the switch kept the folder");
+                Components.run(door::doClick);
+                assertTrue(Settle.until(() -> folderInUse().isEmpty(), 30000), "the switch kept the folder");
                 assertTrue(Settle.syncEnded(ui), "the switch's sync did not end; log " + logTail(rig));
                 assertTrue(Settle.until(() -> rig.model.getLayoutList().contains("Startpackung"), 30000),
                     "the station's layout is not shown: " + rig.model.getLayoutList());
@@ -245,12 +230,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     + " the folder let go, does not offer a layout again");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused),
                     I18n.t("autosetup.ui.menuNoSetupPossible"), "Start, the folder let go");
-            }
-            finally
-            {
-                simulation.setBoolean(rig.model, true);
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
+            });
         }
     }
 
@@ -264,45 +244,39 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test(timeOut = 240000)
     public void testAStartWithNoStationNamesTheUnreadFolderAndKeepsIt() throws Exception
     {
-        final java.io.File root = Files.createTempDirectory("tc-start-alone").toFile();
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final String demo = (String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH");
         final String[] no = {null};
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(message.equals(no[0]) ? 1 : 0));
-            StationRig rig = new StationRig(root, StandInStation.cs3("260", INFO), true, false,
-                new java.io.File(root, "none")))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(message.equals(no[0]) ? 1 : 0)))
         {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            String folder = prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-
-            try
+            onAFolderThatWillNotRead(false, (rig, ui, folder) ->
             {
-                startUpSyncDone(ui);
                 Components.settle();
                 assertFalse(folder.isEmpty(), "precondition: no layout folder set");
-                assertEquals(prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder, "the start let the folder"
-                    + " go for a demo layout; said " + answering.asked());
+                assertEquals(folderInUse(), folder, "the start let the folder go for a demo layout; said "
+                    + answering.asked());
 
                 // Somebody there is asked, and answers No
-                no[0] = I18n.f("layout.ui.confirmDemoLayoutFolderUnread", folder,
-                    new java.io.File(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH"))).getAbsolutePath());
+                no[0] = I18n.f("layout.ui.confirmDemoLayoutFolderUnread", folder, new File(demo).getAbsolutePath());
+
                 int before = answering.asked().size();
-                Reflect.call(TrainControlUI.class, null, "setUnattended", false);
-                SwingUtilities.invokeLater(() -> ui.createAndApplyEmptyLayout(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH")),
-                    true));
-                assertTrue(answering.awaitAsked(before + 1, 30000), "nothing was asked");
-                assertEquals(answering.asked().get(before), no[0], "the question does not name the folder");
-                assertEquals(answering.questions().get(before).startsOn,
-                    String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]),
-                    "the question does not start on No");
-                Components.settle();
-                assertEquals(prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder, "No let the folder go");
-            }
-            finally
-            {
-                Reflect.call(TrainControlUI.class, null, "setUnattended", true);
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
+
+                try
+                {
+                    MainWindow.call(ui, "setUnattended", false);
+                    SwingUtilities.invokeLater(() -> ui.createAndApplyEmptyLayout(demo, true));
+                    assertTrue(answering.awaitAsked(before + 1, 30000), "nothing was asked");
+                    assertEquals(answering.asked().get(before), no[0], "the question does not name the folder");
+                    assertEquals(answering.questions().get(before).startsOn, Questions.NO,
+                        "the question does not start on No");
+                    Components.settle();
+                    assertEquals(folderInUse(), folder, "No let the folder go");
+                }
+                finally
+                {
+                    MainWindow.call(ui, "setUnattended", true);
+                }
+            });
         }
     }
 
@@ -315,116 +289,41 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test(timeOut = 180000)
     public void testSyncFailedIsOnTopOverAWindowOnTop() throws Exception
     {
-        final AtomicBoolean dropping = new AtomicBoolean();
-        final BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", INFO);
-
-        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-sync-on-top").toFile(), (path, n) ->
+        onAWindow((rig, ui) ->
         {
-            if (dropping.get() && "/config/geraet.vrs".equals(path)) throw new IllegalStateException("dropped");
-            return cs3.apply(path, n);
-        }, true))
-        {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
             final String title = I18n.t("ui.syncFailedTitle");
             final long[] offSince = {0};
 
-            try
+            // The raise tries twice, 400 ms each: off for longer than one try, it is over
+            assertTrue(Settle.until(() ->
             {
-                startUpSyncDone(ui);
-                // The raise tries twice, 400 ms each: off for longer than one try, it is over
-                assertTrue(Settle.until(() ->
-                {
-                    if (Components.onTheEventThread(ui::isAlwaysOnTop)) offSince[0] = 0;
-                    else if (offSince[0] == 0) offSince[0] = System.currentTimeMillis();
-                    return offSince[0] != 0 && System.currentTimeMillis() - offSince[0] > 600;
-                }, 10000), "precondition: the start-up raise kept the window on top");
-                SwingUtilities.invokeAndWait(() -> ui.setAlwaysOnTop(true));
-                rig.model.setNetworkCommState(true);
-                dropping.set(true);
+                if (Components.onTheEventThread(ui::isAlwaysOnTop)) offSince[0] = 0;
+                else if (offSince[0] == 0) offSince[0] = System.currentTimeMillis();
 
-                try (Answering answering = Answering.start(m -> Answering.pressAt(1));
-                    support.SyncTable table = support.SyncTable.answering(support.SyncTable.answer()))
-                {
-                    SwingUtilities.invokeLater(() -> ui.doSync(ui));
-                    assertTrue(Components.waitFor(() -> answering.questions().stream().anyMatch(q ->
-                        title.equals(q.title)), 60000), "the sync did not fail: " + answering.asked());
-                    support.Questions.awaitAnswered();
-                    assertTrue(Settle.syncEnded(ui), "a sync never ended");
-                    assertTrue(answering.questions().stream().filter(q -> title.equals(q.title)).findFirst().get()
-                        .alwaysOnTop, "Sync failed is not on top over a window on top");
-                }
+                return offSince[0] != 0 && System.currentTimeMillis() - offSince[0] > 600;
+            }, 10000), "precondition: the start-up raise kept the window on top");
+
+            Components.run(() -> ui.setAlwaysOnTop(true));
+            rig.model.setNetworkCommState(true);
+            rig.station.dropping = DEVICE;
+
+            try (Answering answering = Answering.start(m -> Answering.pressAt(1));
+                SyncTable table = SyncTable.answering(SyncTable.answer()))
+            {
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(Components.waitFor(() -> answering.questions().stream().anyMatch(q ->
+                    title.equals(q.title)), 60000), "the sync did not fail: " + answering.asked());
+                Questions.awaitAnswered();
+                assertTrue(Settle.syncEnded(ui), "a sync never ended");
+                assertTrue(answering.questions().stream().filter(q -> title.equals(q.title)).findFirst().get()
+                    .alwaysOnTop, "Sync failed is not on top over a window on top");
             }
             finally
             {
-                dropping.set(false);
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    ui.setAlwaysOnTop(false);
-                    ui.dispose();
-                });
+                Components.run(() -> ui.setAlwaysOnTop(false));
             }
-        }
+        });
     }
-
-    /**
-     * The window lays out its demo diagram as it opens and syncs behind a spinner, posted from its start-up; a Sync
-     * pressed meanwhile is rightly turned away as already running, so a claim starts once that sync has ended, and once
-     * the start-up raise has handed Always on Top back: a question asked meanwhile stands under the window.
-     */
-    private static void startUpSyncDone(TrainControlUI ui) throws Exception
-    {
-        assertTrue(Settle.syncEnded(ui), "precondition: the window's start-up sync never ended");
-        assertTrue(Settle.until(() -> !support.Components.onTheEventThread(ui::isAlwaysOnTop), 3000),
-            "precondition: the start-up raise kept the window on top");
-    }
-
-    /** The last lines the model logged, for a failure's message. */
-    private static String logTail(StationRig rig)
-    {
-        java.util.List<String> log = rig.takeLog();
-
-        return log.subList(Math.max(0, log.size() - 5), log.size()).toString();
-    }
-
-    private static final AtomicBoolean deviceDropping = new AtomicBoolean();
-
-    private static final AtomicBoolean everyFileDropping = new AtomicBoolean();
-
-    /** Runs `claim` on the window of a stand-in CS3 that drops its route list while `dropping` is set. */
-    private static void withAWindowWhoseRoutesDrop(AtomicBoolean dropping, StationRig.OnTheWindow claim) throws Exception
-    {
-        BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
-
-        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-sync-retry").toFile(), (path, n) ->
-        {
-            if (dropping.get() && "/app/api/automatics".equals(path)) throw new IllegalStateException("dropped");
-
-            if (deviceDropping.get() && "/config/geraet.vrs".equals(path)) throw new IllegalStateException("dropped");
-
-            if (everyFileDropping.get()) throw new IllegalStateException("dropped");
-
-            return base.apply(path, n);
-        }, true))
-        {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            assertNotNull(ui, "the window");
-
-            try
-            {
-                startUpSyncDone(ui);
-                claim.run(rig, ui);
-            }
-            finally
-            {
-                // A sync still running when the window goes would show its popup to the next claim
-                Settle.syncEnded(ui);
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
-        }
-    }
-
-    /** The first line of the failed-Sync popup. */
-    private static final String FAILED = I18n.f("ui.syncFailedRetry", "").split("\n")[0];
 
     /**
      * A Sync that fails says why on the main window and offers Retry, which syncs again at once, and Close, which does
@@ -435,11 +334,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testAFailedSyncSaysWhyAndRetries() throws Exception
     {
-        AtomicBoolean dropping = new AtomicBoolean();
-
-        withAWindowWhoseRoutesDrop(dropping, (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
-            assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+            importTheFixtures(rig);
 
             // Retry for the first failure, with the station well again; Close for the second; OK for the rest
             AtomicInteger failures = new AtomicInteger();
@@ -447,14 +344,14 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             try (Answering answering = Answering.start(message ->
             {
                 if (!message.startsWith(FAILED)) return Answering.pressAt(0);
-
                 if (failures.incrementAndGet() > 1) return Answering.pressAt(1);
 
-                dropping.set(false);
+                rig.station.dropping = null;
+
                 return Answering.pressAt(0);
             }))
             {
-                dropping.set(true);
+                rig.station.dropping = ROUTES;
                 ui.doSync(ui);
                 assertTrue(answering.awaitAsked(2, 60000), "the failure and the retry's result: " + answering.asked());
 
@@ -463,7 +360,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(failure.message.startsWith(FAILED), "the failure says so: " + failure.message);
                 assertTrue(failure.message.length() > I18n.f("ui.syncFailedRetry", "").length(), "and why: "
                     + failure.message);
-                assertEquals(failure.buttons, java.util.Arrays.asList(I18n.t("ui.syncFailedRetryButton"),
+                assertEquals(failure.buttons, Arrays.asList(I18n.t("ui.syncFailedRetryButton"),
                     I18n.t("ui.syncFailedCloseButton")));
                 assertEquals(failure.title, I18n.t("ui.syncFailedTitle"));
                 assertSame(failure.owner, ui, "on the main window");
@@ -471,16 +368,16 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     "Retry synced again, and the station answered");
 
                 // Close: no further sync
-                dropping.set(true);
+                rig.station.dropping = ROUTES;
                 ui.doSync(ui);
                 assertTrue(answering.awaitAsked(3, 60000), "the second failure was not shown");
                 assertTrue(answering.asked().get(2).startsWith(FAILED), answering.asked().get(2));
 
-                int routesAsked = rig.station.requests("/app/api/automatics");
+                int routesAsked = rig.station.requests(ROUTES);
 
                 assertTrue(Settle.syncEnded(ui), "the sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(4, 3000), "Close asked again: " + answering.asked());
-                assertEquals(rig.station.requests("/app/api/automatics"), routesAsked, "Close synced again");
+                assertEquals(rig.station.requests(ROUTES), routesAsked, "Close synced again");
             }
         });
     }
@@ -494,15 +391,15 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testALocomotiveSyncSaysWhenPartWasNotRead() throws Exception
     {
-        Map<String, byte[]> replaced = new ConcurrentHashMap<>();
-
-        withAReplaceableStation(replaced, (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
-            assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+            importTheFixtures(rig);
 
-            org.traincontrol.marklin.MarklinLocomotive loc = rig.model.newDCCLocomotive("PS train", 1931);
+            MarklinLocomotive loc = rig.model.newDCCLocomotive("PS train", 1931);
+
             org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
-            javax.swing.JFrame window = new javax.swing.JFrame();
+
+            JFrame window = new JFrame();
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
@@ -510,54 +407,24 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 CountDownLatch first = new CountDownLatch(1);
                 CountDownLatch second = new CountDownLatch(1);
 
-                // Everything read: everything matches
                 ui.syncLocomotiveFrom(loc, window, first::countDown);
                 assertTrue(first.await(60, TimeUnit.SECONDS), "the first sync did not end; log " + logTail(rig));
                 assertTrue(answering.awaitAsked(1, 60000), "a sync that read everything said nothing");
-                assertEquals(answering.asked().get(0), I18n.t("ui.infoSyncNothingDiffers"));
-                assertEquals(answering.questions().get(0).type, JOptionPane.INFORMATION_MESSAGE,
-                    "all read, not information");
+                assertSaysAllMatches(answering.questions().get(0));
 
-                replaced.put("/app/api/automatics", "<html>not json</html>".getBytes(StandardCharsets.UTF_8));
+                rig.station.instead.put(ROUTES, A_WEB_PAGE);
                 ui.syncLocomotiveFrom(loc, window, second::countDown);
                 assertTrue(second.await(60, TimeUnit.SECONDS), "the second sync did not end; log " + logTail(rig));
                 assertTrue(answering.awaitAsked(2, 60000), "a sync that read part said nothing on the window; log "
                     + logTail(rig));
-                assertEquals(answering.asked().get(1), I18n.t("ui.infoSyncComplete") + "\n\n"
-                    + I18n.t("ui.infoSyncPartial"));
+                assertSaysPartWasLeft(answering.questions().get(1));
                 assertSame(answering.questions().get(1).owner, window, "not on the window that asked");
-                assertEquals(answering.questions().get(1).type, JOptionPane.WARNING_MESSAGE,
-                    "part read, not a warning");
             }
             finally
             {
-                SwingUtilities.invokeAndWait(window::dispose);
+                Components.run(window::dispose);
             }
         });
-    }
-
-    /** Runs `claim` on the window of a stand-in CS3 whose answers are the ones in `replaced`, once its start-up sync ended. */
-    private static void withAReplaceableStation(Map<String, byte[]> replaced, StationRig.OnTheWindow claim) throws Exception
-    {
-        BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
-
-        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-sync-loc").toFile(),
-            (path, n) -> replaced.containsKey(path) ? replaced.get(path) : base.apply(path, n), true))
-        {
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-
-            try
-            {
-                startUpSyncDone(ui);
-                claim.run(rig, ui);
-            }
-            finally
-            {
-                // A sync still running when the window goes would show its popup to the next claim
-                Settle.syncEnded(ui);
-                SwingUtilities.invokeAndWait(ui::dispose);
-            }
-        }
     }
 
     /**
@@ -569,19 +436,16 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testASyncThatFailsFromTheSelectorSaysSoOnTheSelector() throws Exception
     {
-        AtomicBoolean dropping = new AtomicBoolean();
-
-        withAWindowWhoseRoutesDrop(dropping, (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
-            java.awt.Window selector = (java.awt.Window) Reflect.field(TrainControlUI.class, "selector").get(ui);
-            javax.swing.JButton sync = (javax.swing.JButton) Reflect.field(selector.getClass(), "SyncWithCS")
-                .get(selector);
+            Window selector = MainWindow.part(ui, "selector");
+            JButton sync = (JButton) Reflect.get(selector.getClass(), selector, "SyncWithCS");
 
             // Close for the failure; OK for anything else
             try (Answering answering = Answering.start(message -> Answering.pressAt(message.startsWith(FAILED) ? 1 : 0)))
             {
-                dropping.set(true);
-                SwingUtilities.invokeAndWait(sync::doClick);
+                rig.station.dropping = ROUTES;
+                Components.run(sync::doClick);
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
 
                 Answering.Question failure = answering.questions().get(0);
@@ -596,26 +460,17 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testTheStartUpSaysSoToo() throws Exception
     {
-        BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
+        StandInStation station = new StandInStation(cs3());
+
+        station.instead.put(ROUTES, A_WEB_PAGE);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            try (StationRig rig = new StationRig(Files.createTempDirectory("tc-startup-says").toFile(),
-                (path, n) -> "/app/api/automatics".equals(path) ? "<html>not json</html>".getBytes(StandardCharsets.UTF_8)
-                    : base.apply(path, n), true, true))
+            new StationRig(aFolder(), station, true, true, null).onItsWindow((rig, ui) ->
             {
-                TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-
-                try
-                {
-                    assertTrue(answering.awaitAsked(1, 60000), "start-up asked nothing");
-                    assertEquals(answering.asked().get(0), I18n.t("ui.startupSyncPartial"));
-                }
-                finally
-                {
-                    SwingUtilities.invokeAndWait(ui::dispose);
-                }
-            }
+                assertTrue(answering.awaitAsked(1, 60000), "start-up asked nothing");
+                assertEquals(answering.asked().get(0), I18n.t("ui.startupSyncPartial"));
+            });
         }
     }
 
@@ -628,18 +483,15 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testAFailedSyncSaysWhatWentWrongInOnePlainSentence() throws Exception
     {
-        AtomicBoolean dropping = new AtomicBoolean();
-
-        withAWindowWhoseRoutesDrop(dropping, (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
-            assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+            importTheFixtures(rig);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
-                dropping.set(true);
+                rig.station.dropping = ROUTES;
                 ui.doSync(ui);
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
-
                 assertEquals(answering.asked().get(0), I18n.f("ui.syncFailedRetry", I18n.t("sync.failedInterrupted")),
                     "a connection dropped part way says so in plain words");
             }
@@ -657,55 +509,24 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testTheSwitchToTheStationsLayoutKeepsTheDiagramAndOffersRetry() throws Exception
     {
-        AtomicBoolean dropping = new AtomicBoolean();
-
-        withAWindowWhoseRoutesDrop(dropping, (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
             // Not the folder the start-up made, which a failed switch brings back (OB-624)
             StationRig.layoutFolder("");
             rig.model.clearLayouts();
-            assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+            importTheFixtures(rig);
             assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the station's diagram is loaded");
-
-            javax.swing.JMenuItem door = (javax.swing.JMenuItem) Reflect.field(TrainControlUI.class,
-                "switchCSLayoutMenuItem").get(ui);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
-                deviceDropping.set(true);
-                SwingUtilities.invokeAndWait(() -> { door.setEnabled(true); door.doClick(); });
+                rig.station.dropping = DEVICE;
+                StationRig.clickTheSwitch(ui);
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
-                deviceDropping.set(false);
-
+                rig.station.dropping = null;
                 assertTrue(answering.asked().get(0).startsWith(FAILED), answering.asked().get(0));
                 assertFalse(rig.model.getLayoutList().isEmpty(), "the station's diagram is gone though its type was known");
             }
         });
-    }
-
-    /** Whether the Autonomy menu in the bar, brought up to date, shows the text as its tooltip. */
-    private static boolean autonomyTipIs(TrainControlUI ui, String text) throws Exception
-    {
-        SwingUtilities.invokeAndWait(ui::refreshAutonomyAnchor);
-
-        return org.traincontrol.gui.util.TooltipText.wrapped(text).equals(
-            Components.onTheEventThread(autonomySlot(ui)::getToolTipText));
-    }
-
-    /** The Autonomy menu in the bar: the real one, else the start-up placeholder. */
-    private static javax.swing.JMenu autonomySlot(TrainControlUI ui) throws Exception
-    {
-        Object menu = Reflect.field(TrainControlUI.class, "autonomyMenu").get(ui);
-        return (javax.swing.JMenu) (menu != null ? menu
-            : Reflect.field(TrainControlUI.class, "autonomyTopMenu").get(ui));
-    }
-
-    /** The page box's item count, on the event thread. */
-    private static int pagesListed(TrainControlUI ui) throws Exception
-    {
-        javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) Reflect.field(TrainControlUI.class, "LayoutList").get(ui);
-
-        return support.Components.onTheEventThread(pages::getItemCount);
     }
 
     /**
@@ -719,38 +540,119 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     @Test
     public void testRetryAfterAFailedSwitchToTheStationsLayoutListsThePages() throws Exception
     {
-        withAWindowWhoseRoutesDrop(new AtomicBoolean(), (rig, ui) ->
+        onAWindow((rig, ui) ->
         {
-            javax.swing.JMenuItem door = (javax.swing.JMenuItem) Reflect.field(TrainControlUI.class,
-                "switchCSLayoutMenuItem").get(ui);
-
             // Retry once the station answers again
             try (Answering answering = Answering.start(message ->
             {
-                if (message.startsWith(FAILED)) everyFileDropping.set(false);
+                if (message.startsWith(FAILED)) rig.station.dropping = null;
 
                 return Answering.pressAt(0);
             }))
             {
-                everyFileDropping.set(true);
-                SwingUtilities.invokeAndWait(() -> { door.setEnabled(true); door.doClick(); });
+                rig.station.dropping = "/";
+                StationRig.clickTheSwitch(ui);
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
                 assertTrue(answering.asked().get(0).startsWith(FAILED), answering.asked().get(0));
 
                 // Not the pages of the folder the window started on, which are back until Retry is pressed (OB-624)
-                assertTrue(Settle.until(() -> support.Components.onTheEventThread(() -> ui.isRemoteLayout()
+                assertTrue(Settle.until(() -> Components.onTheEventThread(() -> ui.isRemoteLayout()
                     && !rig.model.getLayoutList().isEmpty()), 60000), "Retry read no pages");
-                Settle.until(() -> { try { return pagesListed(ui) == rig.model.getLayoutList().size(); }
-                    catch (Exception e) { return false; } }, 20000);
-                assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages; said "
-                    + answering.asked());
+                Settle.until(() -> StationRig.pagesListed(ui).size() == rig.model.getLayoutList().size(), 20000);
+                assertEquals(StationRig.pagesListed(ui).size(), rig.model.getLayoutList().size(),
+                    "the page box lists other pages; said " + answering.asked());
                 assertTrue(Settle.syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(2, 3000), "more than the failure was said: " + answering.asked());
             }
-            finally
-            {
-                everyFileDropping.set(false);
-            }
         });
+    }
+
+    private static BiFunction<String, Integer, byte[]> cs3()
+    {
+        return StandInStation.cs3("260", "{\"softwareVersion\":\"2.6.1 (Build 3)\"}");
+    }
+
+    private static File aFolder() throws Exception
+    {
+        return Files.createTempDirectory("tc-sync-says").toFile();
+    }
+
+    /** Runs `claim` on the window of a stand-in CS3, its start-up over. */
+    private static void onAWindow(StationRig.OnTheWindow claim) throws Exception
+    {
+        new StationRig(aFolder(), cs3(), true).onItsWindow((rig, ui) ->
+        {
+            awaitTheRaiseOver(ui);
+            claim.run(rig, ui);
+        });
+    }
+
+    private interface OnAnUnreadFolder
+    {
+        void run(StationRig rig, TrainControlUI ui, String folder) throws Exception;
+    }
+
+    /**
+     * Runs `claim` on a window started on an empty layout folder, whose index cannot be read, its start-up over; the
+     * station answers the start-up too where `station`.  The claim gets the folder as the start left it.
+     */
+    private static void onAFolderThatWillNotRead(boolean station, OnAnUnreadFolder claim) throws Exception
+    {
+        final File root = aFolder();
+        final StationRig started = new StationRig(root, cs3(), true, station, new File(root, "none"));
+        final String folder = folderInUse();
+
+        started.onItsWindow((rig, ui) ->
+        {
+            awaitTheRaiseOver(ui);
+            claim.run(rig, ui, folder);
+        });
+    }
+
+    /** Waits until the start-up raise has handed Always on Top back: a question asked meanwhile stands under the window. */
+    private static void awaitTheRaiseOver(TrainControlUI ui)
+    {
+        assertTrue(Settle.until(() -> !Components.onTheEventThread(ui::isAlwaysOnTop), 3000),
+            "precondition: the start-up raise kept the window on top");
+    }
+
+    private static void importTheFixtures(StationRig rig)
+    {
+        assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
+    }
+
+    private static void assertSaysAllMatches(Answering.Question said)
+    {
+        assertEquals(said.message, I18n.t("ui.infoSyncNothingDiffers"), "a sync that read everything says so");
+        assertEquals(said.type, JOptionPane.INFORMATION_MESSAGE, "all read, not information");
+    }
+
+    private static void assertSaysPartWasLeft(Answering.Question said)
+    {
+        assertEquals(said.message, I18n.t("ui.infoSyncComplete") + "\n\n" + I18n.t("ui.infoSyncPartial"));
+        assertEquals(said.type, JOptionPane.WARNING_MESSAGE, "part read, not a warning");
+    }
+
+    /** The layout folder in use, "" for the station's own. */
+    private static String folderInUse()
+    {
+        return PREFS.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+    }
+
+    /** Whether the Autonomy menu in the bar, brought up to date, shows the text as its tooltip. */
+    private static boolean autonomyTipIs(TrainControlUI ui, String text)
+    {
+        Components.run(ui::refreshAutonomyAnchor);
+
+        return TooltipText.wrapped(text).equals(Components.onTheEventThread(
+            MainWindow.menu(ui, "autosetup.ui.menuAutonomy")::getToolTipText));
+    }
+
+    /** The last lines the model logged, for a failure's message. */
+    private static String logTail(StationRig rig)
+    {
+        List<String> log = rig.takeLog();
+
+        return log.subList(Math.max(0, log.size() - 5), log.size()).toString();
     }
 }
