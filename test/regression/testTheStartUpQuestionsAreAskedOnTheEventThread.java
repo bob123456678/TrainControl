@@ -1,22 +1,33 @@
 package regression;
 
-import org.traincontrol.util.Preference;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import java.awt.AWTEvent;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.HierarchyEvent;
-import java.net.InetSocketAddress;
+import java.awt.event.WindowEvent;
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.prefs.Preferences;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.plaf.metal.MetalLookAndFeel;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -26,8 +37,15 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CSDetect;
 import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
+import support.Components;
 import support.Display;
+import support.MainWindow;
+import support.Reflect;
+import support.SourceOf;
+import support.StandInStation;
+import support.StationRig;
 
 /**
  * OB-445: start-up's questions to the user, the Central Station's address and the "no answer" message, are asked on
@@ -40,6 +58,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 {
     /** A closed port, so the address is refused at once and no station is ever reached. */
     private static final String NOBODY = "127.0.0.1:1";
+
+    private static final String NO_ADDRESS = I18n.t("ui.noIpEnteredShutdown");
 
     private final Preferences prefs = TrainControlUI.getPrefs();
     private String storedAddress;
@@ -89,12 +109,11 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     public void testTheAddressQuestionAndItsAnswersAreShownOnTheEventThread() throws Exception
     {
         final String noResponse = I18n.f("ui.noResponseFromIp", NOBODY);
-        final String noAddress = I18n.t("ui.noIpEnteredShutdown");
         final AtomicInteger prompts = new AtomicInteger();
 
         try (Answering answering = Answering.start(message ->
         {
-            if (noResponse.equals(message) || noAddress.equals(message)) return null;
+            if (noResponse.equals(message) || NO_ADDRESS.equals(message)) return null;
 
             return prompts.incrementAndGet() == 1 ? Answering.type(NOBODY) : Answering.press(I18n.t("ui.cancel"));
         }))
@@ -109,7 +128,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
                 "the question does not say where the address is found (D536)");
             assertEquals(asked.get(1).message, noResponse, "the typed address did not reach start-up's connection");
             assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
-            assertEquals(asked.get(3).message, noAddress, "Cancel did not say that start-up stops");
+            assertEquals(asked.get(3).message, NO_ADDRESS, "Cancel did not say that start-up stops");
 
             assertEquals(noExit.exits(), Collections.singletonList(1), "start-up did not end with exit 1: " + ended);
         }
@@ -128,32 +147,16 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 120000)
     public void testTheNotACentralStationWarningIsShownOnTheEventThread() throws Exception
     {
-        com.sun.net.httpserver.HttpServer standIn =
-            com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-
-        standIn.createContext("/", exchange ->
+        try (StandInStation standIn = new StandInStation((path, n) -> path.startsWith("/can/") ? new byte[0] : null);
+            Answering answering = Answering.start(message -> null))
         {
-            exchange.sendResponseHeaders(exchange.getRequestURI().getPath().startsWith("/can/") ? 200 : 404, -1);
-            exchange.close();
-        });
+            prefs.put(Preference.CENTRAL_STATION_IP.key, standIn.address());
 
-        standIn.start();
-
-        final String address = "127.0.0.1:" + standIn.getAddress().getPort();
-        final String notAStation = I18n.f("ui.deviceNotCentralStationOrUnreachable", address);
-
-        prefs.put(Preference.CENTRAL_STATION_IP.key, address);
-
-        try (Answering answering = Answering.start(message -> null))
-        {
             Throwable ended = startUp();
 
-            assertEquals(answering.asked(), Collections.singletonList(notAStation),
+            assertEquals(answering.asked(), Collections.singletonList(
+                I18n.f("ui.deviceNotCentralStationOrUnreachable", standIn.address())),
                 "start-up did not warn once that the address is no Central Station; it ended with " + ended);
-        }
-        finally
-        {
-            standIn.stop(0);
         }
 
         assertTrue(watcher.seen().isEmpty(), "the warning was built or shown off the event thread (OB-445): "
@@ -172,28 +175,18 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     {
         final List<String> installedOn = Collections.synchronizedList(new ArrayList<>());
 
-        java.beans.PropertyChangeListener installed = change ->
+        PropertyChangeListener installed = change ->
         {
             if (!"lookAndFeel".equals(change.getPropertyName())) return;
 
             installedOn.add(SwingUtilities.isEventDispatchThread() ? "the event thread" : Thread.currentThread().getName());
         };
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
-            }
-            catch (javax.swing.UnsupportedLookAndFeelException never)
-            {
-                throw new IllegalStateException(never);
-            }
-        });
+        Components.run(() -> UIManager.setLookAndFeel(new MetalLookAndFeel()));
 
         UIManager.addPropertyChangeListener(installed);
 
-        try (Answering answering = Answering.start(message -> I18n.t("ui.noIpEnteredShutdown").equals(message)
+        try (Answering answering = Answering.start(message -> NO_ADDRESS.equals(message)
             ? null : Answering.press(I18n.t("ui.cancel"))))
         {
             startUp();
@@ -204,7 +197,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         }
 
         assertTrue(!installedOn.isEmpty(), "start-up did not install the look and feel");
-        assertEquals(new java.util.HashSet<>(installedOn), Collections.singleton("the event thread"),
+        assertEquals(new HashSet<>(installedOn), Collections.singleton("the event thread"),
             "start-up installed the look and feel off the event thread (OB-445)");
     }
 
@@ -218,61 +211,43 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 60000)
     public void testAutoDetectScansBehindTheBusySign() throws Exception
     {
-        String init = support.SourceOf.withoutComments(support.SourceOf.body("public static MarklinControlStation init("
+        String init = SourceOf.withoutComments(SourceOf.body("public static MarklinControlStation init("
             + "String initIP, boolean simulate, boolean showUI, boolean autoPowerOn, boolean debug)"));
 
         assertTrue(init.replaceAll("\\s+", "").contains("whileTheSignSays(I18n.t(\"ui.detectCentralStationAttempt\"),"
             + "sign->{subnets.addAll(CSDetect.getLocalSubnet());returnCSDetect.detectCentralStation("),
             "Auto-Detect's scan, and the gateway pings that find its subnets, do not run behind the busy sign");
 
-        final java.util.concurrent.CountDownLatch shown = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch shown = new CountDownLatch(1);
         final List<String> said = Collections.synchronizedList(new ArrayList<>());
 
-        AWTEventListener opened = event ->
+        final Function<Consumer<String>, String> scan = sign ->
         {
-            if (event.getID() == java.awt.event.WindowEvent.WINDOW_OPENED
-                && event.getSource() instanceof org.traincontrol.gui.widgets.BusyDialog)
+            try
             {
-                for (javax.swing.JLabel label : support.Components.all((java.awt.Component) event.getSource(),
-                    javax.swing.JLabel.class, null)) said.add(label.getText());
-
-                shown.countDown();
+                return shown.await(10, TimeUnit.SECONDS) ? "found" : null;
+            }
+            catch (InterruptedException e)
+            {
+                throw new IllegalStateException(e);
             }
         };
 
-        Toolkit.getDefaultToolkit().addAWTEventListener(opened, AWTEvent.WINDOW_EVENT_MASK);
-
-        try
+        try (AutoCloseable watching = asTheSignOpens(sign ->
         {
-            java.util.function.Function<java.util.function.Consumer<String>, String> scan = sign ->
-            {
-                try
-                {
-                    return shown.await(10, java.util.concurrent.TimeUnit.SECONDS) ? "found" : null;
-                }
-                catch (InterruptedException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            };
-
+            said.addAll(words(sign));
+            shown.countDown();
+        }))
+        {
             Object found = new org.traincontrol.gui.Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"),
-                scan, new java.util.concurrent.atomic.AtomicBoolean());
+                scan, new AtomicBoolean());
 
             assertEquals(found, "found", "the busy sign was not on screen while the scan ran");
-
-            assertTrue(said.toString().contains(I18n.t("ui.detectCentralStationAttempt")),
-                "the busy sign did not say that it is looking for the Central Station: " + said);
-
-            // What start-up says next is queued behind the sign's closing
-            SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(showingBusySigns(), 0, "the busy sign is still up after the scan");
         }
-        finally
-        {
-            Toolkit.getDefaultToolkit().removeAWTEventListener(opened);
-        }
+
+        assertTrue(said.toString().contains(I18n.t("ui.detectCentralStationAttempt")),
+            "the busy sign did not say that it is looking for the Central Station: " + said);
+        assertTheSignIsGone("the busy sign is still up after the scan");
     }
 
     /**
@@ -284,41 +259,26 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 60000)
     public void testTheStationsScreenRewordsItsSign() throws Exception
     {
-        StartUpScreen screen = (StartUpScreen) support.Reflect.method(MarklinControlStation.class, "screen").invoke(null);
+        StartUpScreen screen = Reflect.call(MarklinControlStation.class, null, "screen");
         final String reworded = I18n.f("ui.detectCentralStationOnSubnet", "192.0.2");
 
         List<String> said = screen.whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), sign ->
         {
             sign.accept(reworded);
 
-            final List<String> labels = new ArrayList<>();
-
-            try
-            {
-                // Behind the sign's opening and its new words, both queued first
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    for (java.awt.Window w : java.awt.Window.getWindows())
-                    {
-                        if (!(w instanceof BusyDialog) || !w.isShowing()) continue;
-
-                        for (javax.swing.JLabel label : support.Components.all(w, javax.swing.JLabel.class, null))
-                            labels.add(label.getText());
-                    }
-                });
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
-
-            return labels;
-        }, new java.util.concurrent.atomic.AtomicBoolean());
+            // Behind the sign's opening and its new words, both queued first
+            return Components.onTheEventThread(() -> words(StationRig.busyWindow()));
+        }, new AtomicBoolean());
 
         assertTrue(said.contains(reworded), "the start-up screen's sign did not take the station's words: " + said);
+        assertTheSignIsGone("the busy sign is still up after the step");
+    }
 
-        SwingUtilities.invokeAndWait(() -> { });
-        assertEquals(showingBusySigns(), 0, "the busy sign is still up after the step");
+    /** Asked behind the sign's closing, as whatever start-up says next is queued. */
+    private static void assertTheSignIsGone(String failure) throws Exception
+    {
+        Components.drain(1);
+        assertNull(StationRig.busyWindow(), failure);
     }
 
     /**
@@ -349,18 +309,26 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 90000)
     public void testCancelOnTheSignEndsTheSearchAsIfNothingWasFound() throws Exception
     {
-        Search search = searchWithNobodyThere(254, true);
-
-        assertTrue(search.canceledAt > 0, "the busy sign offered no Cancel, so the search could only be waited out");
+        Search search = aCanceledSearch();
         long tookMs = (search.toldAt - search.canceledAt) / 1000000;
+
         assertTrue(search.toldAt > 0 && tookMs < 1500, "the search went on " + tookMs + " ms after Cancel");
         assertTrue(!search.signSaid.contains(I18n.f("ui.detectCentralStationOnSubnet", SECOND + "x")),
             "the canceled search went on to the next subnet: " + search.signSaid);
 
-        List<Answering.Question> asked = search.asked;
-        assertEquals(asked.size(), 4, "start-up did not go on as after an empty search: " + search.asked);
-        assertEquals(asked.get(1).message, I18n.t("ui.noCentralStationDetected"), "the canceled search was not told");
-        assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
+        assertEquals(search.asked.size(), 4, "start-up did not go on as after an empty search: " + search.asked);
+        assertEquals(search.asked.get(1).message, NO_STATION, "the canceled search was not told");
+        assertEquals(search.asked.get(2).title, I18n.t("ui.ipAddressInputTitle"),
+            "the address was not asked for again");
+    }
+
+    private static Search aCanceledSearch() throws Exception
+    {
+        Search search = searchWithNobodyThere(254, true);
+
+        assertTrue(search.canceledAt > 0, "the busy sign offered no Cancel, so the search could only be waited out");
+
+        return search;
     }
 
     /**
@@ -372,9 +340,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 90000)
     public void testNoProbeRunsOnAfterCancel() throws Exception
     {
-        Search search = searchWithNobodyThere(254, true);
+        Search search = aCanceledSearch();
 
-        assertTrue(search.canceledAt > 0, "the busy sign offered no Cancel, so the search could only be waited out");
         assertTrue(search.toldAt > 0 && search.scanning.isEmpty(), "threads still probed hosts after the canceled "
             + "search ended: " + search.scanning);
     }
@@ -419,7 +386,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         // The address, the empty search, the address again, and the stop Cancel leads to
         assertEquals(asked.size(), 4, "start-up did not ask what it should have: " + asked.size());
-        assertEquals(asked.get(1).message, I18n.t("ui.noCentralStationDetected"), "the empty search was not told");
+        assertEquals(asked.get(1).message, NO_STATION, "the empty search was not told");
         assertTrue(asked.get(1).alwaysOnTop, "the end of the search was told behind other programs' windows, where "
             + "nothing of ours could bring it back, so the program seemed to hang");
         assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
@@ -436,8 +403,6 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     public void testAFailedStartUpExitsWhenItsBoxFails() throws Exception
     {
         final List<Integer> exits = Collections.synchronizedList(new ArrayList<>());
-        java.lang.reflect.Method failed = Class.forName("TrainControl").getDeclaredMethod("failed", Exception.class);
-        failed.setAccessible(true);
 
         System.setSecurityManager(new SecurityManager()
         {
@@ -462,9 +427,9 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         try
         {
-            failed.invoke(null, new Exception("a test's start-up failure"));
+            Reflect.call(Class.forName("TrainControl"), null, "failed", new Exception("a test's start-up failure"));
         }
-        catch (java.lang.reflect.InvocationTargetException refused)
+        catch (RuntimeException refused)
         {
             // The exit refused, or with the exit skipped, the box's own failure
         }
@@ -473,11 +438,11 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             System.setSecurityManager(null);
 
             // The box that was built but never shown
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 for (java.awt.Window w : java.awt.Window.getWindows())
                 {
-                    if (!w.isShowing() && support.Components.inside(w, JOptionPane.class) != null) w.dispose();
+                    if (!w.isShowing() && Components.inside(w, JOptionPane.class) != null) w.dispose();
                 }
             });
         }
@@ -496,66 +461,31 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 90000)
     public void testTheNoticeIsUpWhileTheStationIsSlowToAnswer() throws Exception
     {
-        final java.util.concurrent.CountDownLatch checked = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
         Thread startUp = null;
-        final long began = System.nanoTime();
 
-        try (support.StandInStation station = new support.StandInStation((path, n) ->
-        {
-            if ("/can/".equals(path))
-            {
-                checked.countDown();
-
-                try
-                {
-                    answer.await(30, java.util.concurrent.TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            }
-
-            return null;
-        });
-            Answering answering = Answering.start(message -> I18n.t("ui.noIpEnteredShutdown").equals(message)
+        try (StandInStation station = new StandInStation((path, n) -> null);
+            Answering answering = Answering.start(message -> NO_ADDRESS.equals(message)
                 || I18n.f("ui.noResponseFromIp", station.address()).equals(message) ? null
                 : Answering.press(I18n.t("ui.cancel"))))
         {
-            startUp = new Thread(() ->
-            {
-                try
-                {
-                    MarklinControlStation.init(station.address(), false, true, false, false);
-                }
-                catch (Throwable ended)
-                {
-                    // The refused exit after the questions are canceled
-                }
-            }, "start-up");
+            station.hold("/can/");
 
             try
             {
-                startUp.start();
-                assertTrue(checked.await(30, java.util.concurrent.TimeUnit.SECONDS), "the address was never checked");
-
-                final java.util.function.Supplier<TrainControlUI> shown = () -> (TrainControlUI) java.util.Arrays
-                    .stream(java.awt.Frame.getFrames()).filter(f -> f instanceof TrainControlUI && f.isShowing())
-                    .findAny().orElse(null);
-                assertTrue(support.Components.waitFor(() -> shown.get() != null, 10000),
+                startUp = startUp(station.address(), true);
+                assertTrue(station.awaitHeld(), "the address was never checked");
+                assertTrue(Components.waitFor(() -> mainWindowShowing() != null, 10000),
                     "no window is on screen while the station is slow to answer the address check");
-                System.out.println("The window showed " + (System.nanoTime() - began) / 1000000 + " ms into the start");
-                final TrainControlUI ui = shown.get();
-                assertTrue(support.Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui) != null,
-                    "the window shows no start-up notice while the address is checked");
+
+                final TrainControlUI ui = mainWindowShowing();
+
+                assertTrue(noticeIsUp(), "the window shows no start-up notice while the address is checked");
 
                 try
                 {
-                    SwingUtilities.invokeAndWait(() -> ui.dispatchEvent(
-                        new java.awt.event.WindowEvent(ui, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+                    Components.run(() -> ui.dispatchEvent(new WindowEvent(ui, WindowEvent.WINDOW_CLOSING)));
                 }
-                catch (java.lang.reflect.InvocationTargetException refused)
+                catch (SecurityException refused)
                 {
                     // The exit, refused
                 }
@@ -564,19 +494,16 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             }
             finally
             {
-                answer.countDown();
-                startUp.join(30000);
+                station.release();
+                if (startUp != null) startUp.join(30000);
             }
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
-            });
+            disposeTheMainWindows();
         }
 
-        assertTrue(startUp != null && !startUp.isAlive(), "the start did not end once the station answered");
+        assertTrue(!startUp.isAlive(), "the start did not end once the station answered");
     }
 
     /**
@@ -591,12 +518,11 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     public void testTheNoticeIsOffWhileTheAddressIsAskedAgain() throws Exception
     {
         final String noResponse = I18n.f("ui.noResponseFromIp", NOBODY);
-        final String noAddress = I18n.t("ui.noIpEnteredShutdown");
         final List<String> seen = Collections.synchronizedList(new ArrayList<>());
 
         try (Answering answering = Answering.start(message ->
         {
-            if (noAddress.equals(message)) return null;
+            if (NO_ADDRESS.equals(message)) return null;
 
             boolean question = !noResponse.equals(message);
             seen.add((question ? "question" : "no response") + (noticeIsUp() ? " over the notice" : " alone"));
@@ -606,22 +532,9 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             return seen.size() < 3 ? Answering.type(NOBODY) : Answering.press(I18n.t("ui.cancel"));
         }))
         {
-            Thread startUp = new Thread(() ->
-            {
-                try
-                {
-                    MarklinControlStation.init(NOBODY, false, true, false, false);
-                }
-                catch (Throwable ended)
-                {
-                    // The refused exit after Cancel
-                }
-            }, "start-up");
+            startUp(NOBODY, true).join(60000);
 
-            startUp.start();
-            startUp.join(60000);
-
-            assertEquals(seen, java.util.Arrays.asList("no response over the notice", "question alone",
+            assertEquals(seen, Arrays.asList("no response over the notice", "question alone",
                 "no response over the notice", "question alone"), "the notice and the address question overlapped");
             assertEquals(noExit.exits(), Collections.singletonList(1), "Cancel did not end the start");
 
@@ -632,11 +545,30 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
-            });
+            disposeTheMainWindows();
         }
+    }
+
+    /** The main window on screen, or null. */
+    private static TrainControlUI mainWindowShowing()
+    {
+        return Components.onTheEventThread(() -> (TrainControlUI) Arrays.stream(java.awt.Frame.getFrames())
+            .filter(f -> f instanceof TrainControlUI && f.isShowing()).findAny().orElse(null));
+    }
+
+    private static boolean noticeIsUp()
+    {
+        TrainControlUI ui = mainWindowShowing();
+
+        return ui != null && MainWindow.part(ui, "contentBehindTheNotice") != null;
+    }
+
+    private static void disposeTheMainWindows()
+    {
+        Components.run(() ->
+        {
+            for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
+        });
     }
 
     /**
@@ -648,10 +580,10 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 60000)
     public void testAHeadlessStartUpThrowsHeadlessException() throws Exception
     {
-        String jvm = new java.io.File(new java.io.File(System.getProperty("java.home"), "bin"),
+        String jvm = new java.io.File(System.getProperty("java.home") + "/bin",
             java.io.File.separatorChar == '\\' ? "java.exe" : "java").getPath();
 
-        Process headless = new ProcessBuilder(jvm,"-Djava.awt.headless=true", "-cp",
+        Process headless = new ProcessBuilder(jvm, "-Djava.awt.headless=true", "-cp",
             System.getProperty("java.class.path"), Headless.class.getName()).redirectErrorStream(true).start();
 
         headless.getOutputStream().close();
@@ -691,36 +623,10 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         }
     }
 
-    /** Whether a main window is on screen with the start-up notice on it; asked off the event thread. */
-    private static boolean noticeIsUp()
-    {
-        final List<java.awt.Frame> showing = new ArrayList<>();
-
-        try
-        {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Frame f : java.awt.Frame.getFrames())
-                {
-                    if (f instanceof TrainControlUI && f.isShowing()) showing.add(f);
-                }
-            });
-
-            for (java.awt.Frame f : showing)
-            {
-                if (support.Reflect.get(TrainControlUI.class, f, "contentBehindTheNotice") != null) return true;
-            }
-
-            return false;
-        }
-        catch (Exception e)
-        {
-            throw new AssertionError("could not look at the window", e);
-        }
-    }
-
     /** The two subnets searched: documentation ranges (RFC 5737), where nobody ever answers. */
     private static final String FIRST = "192.0.2.", SECOND = "198.51.100.";
+
+    private static final String NO_STATION = I18n.t("ui.noCentralStationDetected");
 
     /** What the user saw of one search. */
     private static final class Search
@@ -750,149 +656,155 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     private static Search searchWithNobodyThere(int hosts, boolean cancel) throws Exception
     {
         final Search search = new Search();
-        final Object subnetsBefore = support.Reflect.get(CSDetect.class, null, "subnetsForATest");
-        final Object hostsBefore = support.Reflect.get(CSDetect.class, null, "hostsPerSubnet");
-        final String noStation = I18n.t("ui.noCentralStationDetected");
-        final String noAddress = I18n.t("ui.noIpEnteredShutdown");
+        final Object subnetsBefore = Reflect.get(CSDetect.class, null, "subnetsForATest");
+        final Object hostsBefore = Reflect.get(CSDetect.class, null, "hostsPerSubnet");
         final AtomicInteger prompts = new AtomicInteger();
+        Thread startUp = null;
 
-        // The label is read as the sign opens and on every change after: the second subnet's can come either side
-        AWTEventListener opened = event ->
-        {
-            if (event.getID() != java.awt.event.WindowEvent.WINDOW_OPENED || !(event.getSource() instanceof BusyDialog))
-                return;
+        Reflect.set(CSDetect.class, null, "subnetsForATest", Arrays.asList(FIRST, SECOND));
+        Reflect.set(CSDetect.class, null, "hostsPerSubnet", hosts);
 
-            final BusyDialog sign = (BusyDialog) event.getSource();
-            search.signOnTop.add(sign.isAlwaysOnTop());
-            for (javax.swing.JButton b : support.Components.all(sign, javax.swing.JButton.class, null))
+        try (AutoCloseable watching = asTheSignOpens(sign -> watch(sign, search, cancel));
+            Answering answering = Answering.start(message ->
             {
-                if (I18n.t("ui.cancel").equals(b.getText())) search.cancelTip = b.getToolTipText();
-            }
-
-            javax.swing.Timer press = new javax.swing.Timer(1000, e ->
-            {
-                for (javax.swing.JButton b : support.Components.all(sign, javax.swing.JButton.class, null))
+                if (NO_STATION.equals(message))
                 {
-                    if (!sign.isShowing() || !I18n.t("ui.cancel").equals(b.getText())) continue;
-
-                    search.canceledAt = System.nanoTime();
-                    b.doClick();
+                    search.toldAt = System.nanoTime();
+                    search.scanning.addAll(threadsIn(CSDetect.class));
                 }
-            });
-            press.setRepeats(false);
-            if (cancel) press.start();
 
-            for (javax.swing.JLabel label : support.Components.all((BusyDialog) event.getSource(),
-                javax.swing.JLabel.class, null))
-            {
-                search.signSaid.add(label.getText());
-                label.addPropertyChangeListener("text", change ->
-                {
-                    search.signSaid.add((String) change.getNewValue());
+                if (NO_STATION.equals(message) || NO_ADDRESS.equals(message)) return null;
 
-                    if (!SwingUtilities.isEventDispatchThread()) search.saidOffTheEventThread.add(Thread.currentThread()
-                        .getName());
-                });
-            }
-        };
-
-        Thread startUp = new Thread(() ->
+                return Answering.press(I18n.t(prompts.incrementAndGet() == 1 ? "ui.autoDetect" : "ui.cancel"));
+            }))
         {
-            try
-            {
-                MarklinControlStation.init(null, false, false, false, false);
-            }
-            catch (Throwable ended)
-            {
-                // The refused exit, which is how this start-up ends
-            }
-        }, "start-up");
-
-        Toolkit.getDefaultToolkit().addAWTEventListener(opened, AWTEvent.WINDOW_EVENT_MASK);
-        support.Reflect.set(CSDetect.class, null, "subnetsForATest", java.util.Arrays.asList(FIRST, SECOND));
-        support.Reflect.set(CSDetect.class, null, "hostsPerSubnet", hosts);
-
-        try (Answering answering = Answering.start(message ->
-        {
-            if (noStation.equals(message))
-            {
-                search.toldAt = System.nanoTime();
-
-                for (Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet())
-                {
-                    for (StackTraceElement frame : t.getValue())
-                    {
-                        if (frame.getClassName().equals(CSDetect.class.getName()))
-                            search.scanning.add(t.getKey().getName());
-                    }
-                }
-            }
-
-            if (noStation.equals(message) || noAddress.equals(message)) return null;
-
-            return Answering.press(I18n.t(prompts.incrementAndGet() == 1 ? "ui.autoDetect" : "ui.cancel"));
-        }))
-        {
-            startUp.start();
+            startUp = startUp(null, false);
             startUp.join(SEARCH_WAIT_MS);
             search.asked = answering.questions();
         }
         finally
         {
-            Toolkit.getDefaultToolkit().removeAWTEventListener(opened);
+            if (startUp != null)
+            {
+                startUp.interrupt();
+                startUp.join(5000);
 
-            startUp.interrupt();
-            startUp.join(5000);
+                // Left on the empty subnets, deliberately: this class's JVM ends after it
+                if (startUp.isAlive()) throw new IllegalStateException("start-up did not end after the search");
+            }
 
-            // Left on the empty subnets, deliberately: this class's JVM ends after it
-            if (startUp.isAlive()) throw new IllegalStateException("start-up did not end after the search");
-
-            support.Reflect.set(CSDetect.class, null, "subnetsForATest", subnetsBefore);
-            support.Reflect.set(CSDetect.class, null, "hostsPerSubnet", hostsBefore);
+            Reflect.set(CSDetect.class, null, "subnetsForATest", subnetsBefore);
+            Reflect.set(CSDetect.class, null, "hostsPerSubnet", hostsBefore);
         }
 
         return search;
     }
 
-    /** How many busy signs are on screen; asked on the event thread. */
-    private static int showingBusySigns() throws Exception
+    /** Notes the sign as it opens and every change of its words after: the second subnet's can come either side. */
+    private static void watch(BusyDialog sign, Search search, boolean cancel)
     {
-        final int[] count = new int[1];
+        final AbstractButton button = Components.withText(sign, I18n.t("ui.cancel"));
 
-        SwingUtilities.invokeAndWait(() ->
+        search.signOnTop.add(sign.isAlwaysOnTop());
+
+        if (button != null) search.cancelTip = button.getToolTipText();
+
+        if (button != null && cancel)
         {
-            for (java.awt.Window w : java.awt.Window.getWindows())
+            javax.swing.Timer press = new javax.swing.Timer(1000, e ->
             {
-                if (w instanceof org.traincontrol.gui.widgets.BusyDialog && w.isShowing()) count[0]++;
-            }
-        });
+                if (!sign.isShowing()) return;
 
-        return count[0];
+                search.canceledAt = System.nanoTime();
+                button.doClick();
+            });
+
+            press.setRepeats(false);
+            press.start();
+        }
+
+        search.signSaid.addAll(words(sign));
+
+        for (JLabel label : Components.all(sign, JLabel.class, null))
+        {
+            label.addPropertyChangeListener("text", change ->
+            {
+                search.signSaid.add((String) change.getNewValue());
+
+                if (!SwingUtilities.isEventDispatchThread()) search.saidOffTheEventThread.add(Thread.currentThread()
+                    .getName());
+            });
+        }
     }
 
-    /** Runs `init` as `main` does, on a thread of its own, and returns how it ended. */
+    private static List<String> threadsIn(Class<?> code)
+    {
+        final List<String> names = new ArrayList<>();
+
+        for (Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet())
+        {
+            if (Arrays.stream(t.getValue()).anyMatch(frame -> frame.getClassName().equals(code.getName())))
+                names.add(t.getKey().getName());
+        }
+
+        return names;
+    }
+
+    /** While open, each busy sign is handed to `noted` as it opens, on the event thread. */
+    private static AutoCloseable asTheSignOpens(Consumer<BusyDialog> noted)
+    {
+        final AWTEventListener opened = event ->
+        {
+            if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof BusyDialog)
+                noted.accept((BusyDialog) event.getSource());
+        };
+
+        Toolkit.getDefaultToolkit().addAWTEventListener(opened, AWTEvent.WINDOW_EVENT_MASK);
+
+        return () -> Toolkit.getDefaultToolkit().removeAWTEventListener(opened);
+    }
+
+    private static List<String> words(BusyDialog sign)
+    {
+        final List<String> words = new ArrayList<>();
+
+        for (JLabel label : Components.all(sign, JLabel.class, null)) words.add(label.getText());
+
+        return words;
+    }
+
+    /** How the start-up last begun ended; null while it runs. */
+    private static volatile Throwable ended;
+
+    /** Runs `init` as `main` does, on a thread of its own, with no window, to its end, and returns how it ended. */
     private static Throwable startUp() throws InterruptedException
     {
-        final Throwable[] ended = new Throwable[1];
+        startUp(null, false).join(100000);
+
+        return ended;
+    }
+
+    private static Thread startUp(String address, boolean window)
+    {
+        ended = null;
 
         Thread startUp = new Thread(() ->
         {
             try
             {
-                MarklinControlStation.init(null, false, false, false, false);
+                MarklinControlStation.init(address, false, window, false, false);
 
-                ended[0] = new AssertionError("start-up went on without a Central Station");
+                ended = new AssertionError("start-up went on without a Central Station");
             }
             catch (Throwable t)
             {
-                ended[0] = t;
+                ended = t;
             }
         }, "start-up");
 
         startUp.start();
-        startUp.join(100000);
 
-        return ended[0];
+        return startUp;
     }
 
     /**
