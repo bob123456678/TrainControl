@@ -590,10 +590,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         {
             // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims do
             if (pick.equals("guard")) armTheGuardPick(square);
-            else if (pick.equals("tail")) Components.onTheEventThread(() ->
+            else if (pick.equals("tail")) Components.run(() ->
             {
                 support.Reflect.set(AutonomyEditorPanel.class, panel(), "tailFor", square);
-                return null;
             });
             else invoke("armBlockerPick", square);
 
@@ -883,14 +882,12 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      */
     private static void select(final String name)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (frozen.ui.getActiveLoc() == null || !name.equals(frozen.ui.getActiveLoc().getName()))
             {
                 frozen.ui.mapLocToCurrentButton(name);
             }
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> frozen.ui.getActiveLoc() != null
@@ -908,7 +905,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         try (Answering answering = Answering.start(message -> null))
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 // Found in the same step too: a redraw leaves an earlier label on no square
                 org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
@@ -921,8 +918,6 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
                 editor.dispatchEvent(new java.awt.event.KeyEvent(editor, java.awt.event.KeyEvent.KEY_PRESSED,
                     System.currentTimeMillis(), modifiers, key, java.awt.event.KeyEvent.CHAR_UNDEFINED));
-
-                return null;
             });
 
             // The handler runs in a posted task of its own
@@ -944,7 +939,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey station = new TileKey(PAGE, 8, 6), square = new TileKey(PAGE, 9, 0);
 
-        Components.onTheEventThread(() -> { session.stations().setPointName(station, ""); return null; });
+        Components.run(() -> session.stations().setPointName(station, ""));
 
         String listed = session.stations().pointNameForTile(station);
 
@@ -967,11 +962,10 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         for (TileKey asked : new TileKey[] {other, one})
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 panel().tileClicked(one, null, true);
                 panel().tileClicked(two, null, true);
-                return null;
             });
 
             pressAndAnswer(tileItem(asked, I18n.t("autosetup.ui.menuSetLength")), message -> Answering.type("77"));
@@ -1095,7 +1089,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         Components.press(support.StationDoors.part(editor, "autonomy.pickStations", AbstractButton.class));
         invoke("armBlockerPick", station);
-        Components.onTheEventThread(() -> { panel().tileClicked(noStation, null, false); return null; });
+        Components.run(() -> panel().tileClicked(noStation, null, false));
 
         assertEquals(strip(), I18n.f("autosetup.ui.errorBlockerNotAStation", session.stations().describeTile(noStation)));
 
@@ -1300,7 +1294,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertTrue(Components.waitFor(() -> guardWindow(title) != null, 10000), "the guard window did not open");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JDialog window = guardWindow(title);
             JList<?> list = Components.find(window, JList.class, null);
@@ -1311,8 +1305,6 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
                 java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
             rows.add(String.valueOf(list.getModel().getElementAt(0)));
             Components.press(Components.withText(window, I18n.t("autosetup.ui.optionSignalsDone")));
-
-            return null;
         });
 
         assertEquals(rows, java.util.Arrays.asList(I18n.f("autosetup.ui.signalListEntryOffDiagram", "500"),

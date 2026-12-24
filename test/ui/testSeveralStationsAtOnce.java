@@ -32,7 +32,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automation.Point;
 import org.traincontrol.gui.util.ControlHints;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -347,7 +346,7 @@ public class testSeveralStationsAtOnce
     {
         StationSettingsWindow window = pick(stations(3));
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         for (String part : new String[] {"station.matrix", "station.picture", "station.arrivals", "station.exitGuard",
             "station.entryGuard", "station.home", "station.depart", "station.whichChoose", "station.unavailable"})
@@ -378,7 +377,7 @@ public class testSeveralStationsAtOnce
     {
         StationSettingsWindow window = pickDiffering("maxTrainLength", "priority");
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         StationDoors.current(window);
 
@@ -594,15 +593,13 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> three = stations(3);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(three.get(0), "maxTrainLength", 10);
             session.stations().setPointProperty(three.get(1), "maxTrainLength", 20);
             session.stations().setAutoDestination(three.get(1), !session.stations().isAutoDestination(three.get(0)));
 
             for (TileKey each : three) session.stations().setPointProperty(each, "priority", null);
-
-            return null;
         });
 
         Map<TileKey, Object> lengths = read(three, "maxTrainLength");
@@ -625,7 +622,7 @@ public class testSeveralStationsAtOnce
 
         assertEquals(setup(), before, "Enter on the blank they differ on wrote to the stations");
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         assertEquals(StationDoors.text(window, "station.priority"), "0", "a priority they share is not shown");
         assertFalse(showing(window, "station.priorityMixed"), "a priority they share is marked as differing");
@@ -657,11 +654,9 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> two = stations(2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (TileKey each : two) session.stations().setPointProperty(each, "priority", null);
-
-            return null;
         });
 
         StationSettingsWindow window = pick(two);
@@ -671,12 +666,10 @@ public class testSeveralStationsAtOnce
 
         assertEquals(on(heading::getText), plain, "precondition: the heading of two stations with nothing under Advanced");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(two.get(1), "priority", 3);
             panel.refresh();
-
-            return null;
         });
 
         Components.settle();
@@ -684,7 +677,7 @@ public class testSeveralStationsAtOnce
 
         assertEquals(on(heading::getText), plain + " *", "the heading where their priorities differ");
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         StationDoors.typeAndEnter(window, "station.priority", "0");
 
@@ -703,7 +696,7 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> two = stations(2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setAutoDestination(two.get(1), !session.stations().isAutoDestination(two.get(0)));
 
@@ -712,13 +705,11 @@ public class testSeveralStationsAtOnce
                 session.stations().setPointProperty(two.get(0), each, 1);
                 session.stations().setPointProperty(two.get(1), each, 2);
             }
-
-            return null;
         });
 
         StationSettingsWindow window = pick(two);
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         StationDoors.current(window);
 
@@ -780,13 +771,11 @@ public class testSeveralStationsAtOnce
 
         final String train = aTrain();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(homed, "home", train);
 
             for (TileKey each : three) session.stations().setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
-
-            return null;
         });
         gridOn(after, on(() -> session.stations().arrivalSides(after).get(0)), train);
 
@@ -978,7 +967,7 @@ public class testSeveralStationsAtOnce
     /** The window with Advanced open. */
     private static StationSettingsWindow advanced(StationSettingsWindow window)
     {
-        if (!showing(window, "station.priority")) Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        if (!showing(window, "station.priority")) Components.run(() -> window.openAdvancedForTest());
 
         return window;
     }
@@ -1095,12 +1084,10 @@ public class testSeveralStationsAtOnce
     {
         final List<TileKey> two = stations(2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setAutoDestination(two.get(0), true);
             session.stations().setAutoDestination(two.get(1), false);
-
-            return null;
         });
 
         StationSettingsWindow window = pick(two);
@@ -1281,7 +1268,7 @@ public class testSeveralStationsAtOnce
 
         try
         {
-            Components.onTheEventThread(() -> { staging.set(frozen.ui, true); return null; });
+            Components.run(() -> staging.set(frozen.ui, true));
 
             StationSettingsWindow window = pick(stations(2));
 
@@ -1300,7 +1287,7 @@ public class testSeveralStationsAtOnce
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(frozen.ui, false); return null; });
+            Components.run(() -> staging.set(frozen.ui, false));
         }
     }
 
@@ -1321,15 +1308,13 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> two = stations(2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (String each : properties)
             {
                 session.stations().setPointProperty(two.get(0), each, 1);
                 session.stations().setPointProperty(two.get(1), each, 2);
             }
-
-            return null;
         });
 
         return pick(two);
@@ -1353,12 +1338,7 @@ public class testSeveralStationsAtOnce
 
     private void click(TileKey square)
     {
-        Components.onTheEventThread(() ->
-        {
-            panel.tileClicked(square, session.getGraph().getTiles().get(square), false);
-
-            return null;
-        });
+        Components.run(() -> panel.tileClicked(square, session.getGraph().getTiles().get(square), false));
 
         Components.settle();
     }
@@ -1403,7 +1383,7 @@ public class testSeveralStationsAtOnce
         StationDoors.press(window, "station.runsThrough");
         StationDoors.typeAndEnter(window, "station.maxLength", "33");
 
-        if (!showing(window, "station.priority")) Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        if (!showing(window, "station.priority")) Components.run(() -> window.openAdvancedForTest());
 
         StationDoors.typeAndEnter(window, "station.priority", "4");
         StationDoors.typeAndEnter(window, "station.speed", "80");

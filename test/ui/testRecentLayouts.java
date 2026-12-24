@@ -473,7 +473,7 @@ public class testRecentLayouts
             // The click's own refusal is the backstop behind the gray.
             JMenuItem waiting = Components.onTheEventThread(() -> recentMenu().getItem(0));
 
-            Components.onTheEventThread(() -> { waiting.setEnabled(true); return null; });
+            Components.run(() -> waiting.setEnabled(true));
 
             List<String> said = click(waiting);
 

@@ -3,7 +3,6 @@ package ui;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import javax.swing.JPanel;

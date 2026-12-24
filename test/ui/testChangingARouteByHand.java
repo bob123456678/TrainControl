@@ -494,12 +494,7 @@ public class testChangingARouteByHand
         assertEquals(conditionsOf(model.getRoute(name).getConditions()), "Feedback 5,1 & (" + yard.conditionSwitch
             + ",1 | Feedback 6,0)", "precondition: the model did not store the conditions as written");
 
-        Components.onTheEventThread(() ->
-        {
-            ui.routeListPanel().refreshRouteList();
-
-            return null;
-        });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
 
         Components.settle();
 

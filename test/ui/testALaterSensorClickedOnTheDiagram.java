@@ -269,12 +269,10 @@ public class testALaterSensorClickedOnTheDiagram
         {
             JCheckBoxMenuItem item = item();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 item.setSelected(!on);
                 item.doClick(0);
-
-                return null;
             });
         }
 

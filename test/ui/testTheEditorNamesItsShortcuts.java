@@ -20,7 +20,6 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.EditorWindow;
@@ -174,17 +173,7 @@ public class testTheEditorNamesItsShortcuts
             final java.lang.reflect.Method arrive =
                 Reflect.method(LayoutEditor.class, "arriveAt", String.class, boolean.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    arrive.invoke(track, toPage, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> arrive.invoke(track, toPage, true));
 
             settleTheEditor();
 
@@ -497,18 +486,11 @@ public class testTheEditorNamesItsShortcuts
             final java.lang.reflect.Method pressed =
                 Reflect.method(LayoutEditor.class, "formKeyPressed", java.awt.event.KeyEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    pressed.invoke(track, new java.awt.event.KeyEvent(track, java.awt.event.KeyEvent.KEY_PRESSED,
-                        System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_M,
-                        'm'));
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                pressed.invoke(track, new java.awt.event.KeyEvent(track, java.awt.event.KeyEvent.KEY_PRESSED,
+                    System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_M,
+                    'm'));
             });
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -538,17 +520,7 @@ public class testTheEditorNamesItsShortcuts
 
             final java.lang.reflect.Method redraw = Reflect.method(LayoutEditor.class, "drawGrid");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    redraw.invoke(track);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> redraw.invoke(track));
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -767,12 +739,7 @@ public class testTheEditorNamesItsShortcuts
             assertNotNull(rotate, "precondition: the switch's menu has no Rotate");
 
             // The item's own turn, then back
-            support.Components.onTheEventThread(() ->
-            {
-                rotate.doClick(0);
-
-                return null;
-            });
+            support.Components.run(() -> rotate.doClick(0));
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -786,12 +753,10 @@ public class testTheEditorNamesItsShortcuts
                 "precondition: the switch did not turn back");
 
             // The menu shown and closed, as a right-click and a click elsewhere leave it
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 menu.show(gridOf(track).getValueAt(at[0], at[1]), 1, 1);
                 menu.setVisible(false);
-
-                return null;
             });
 
             hoverOver(track, gridOf(track).getValueAt(at[0], at[1]));
@@ -801,18 +766,11 @@ public class testTheEditorNamesItsShortcuts
             final java.lang.reflect.Method pressed =
                 Reflect.method(LayoutEditor.class, "formKeyPressed", java.awt.event.KeyEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    pressed.invoke(track, new java.awt.event.KeyEvent(track, java.awt.event.KeyEvent.KEY_PRESSED,
-                        System.currentTimeMillis(), key.getModifiers(), key.getKeyCode(),
-                        java.awt.event.KeyEvent.CHAR_UNDEFINED));
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                pressed.invoke(track, new java.awt.event.KeyEvent(track, java.awt.event.KeyEvent.KEY_PRESSED,
+                    System.currentTimeMillis(), key.getModifiers(), key.getKeyCode(),
+                    java.awt.event.KeyEvent.CHAR_UNDEFINED));
             });
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -1197,17 +1155,10 @@ public class testTheEditorNamesItsShortcuts
         final java.lang.reflect.Method pressed =
             Reflect.method(LayoutEditor.class, "formKeyPressed", java.awt.event.KeyEvent.class);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                pressed.invoke(editor, new java.awt.event.KeyEvent(editor, java.awt.event.KeyEvent.KEY_PRESSED,
-                    System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_ESCAPE, (char) 27));
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            pressed.invoke(editor, new java.awt.event.KeyEvent(editor, java.awt.event.KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_ESCAPE, (char) 27));
         });
 
         for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -1281,28 +1232,21 @@ public class testTheEditorNamesItsShortcuts
             // without the fix
             final Object[] read = new Object[4];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    track.receiveMoveEvent(new java.awt.event.MouseEvent(over, java.awt.event.MouseEvent.MOUSE_MOVED,
-                        System.currentTimeMillis(), 0, 1, 1, 0, false), over);
+                track.receiveMoveEvent(new java.awt.event.MouseEvent(over, java.awt.event.MouseEvent.MOUSE_MOVED,
+                    System.currentTimeMillis(), 0, 1, 1, 0, false), over);
 
-                    // THE AUTONOMY EDITOR'S SQUARE, as its own hover sets it
-                    autonomyHover.set(track, over);
+                // THE AUTONOMY EDITOR'S SQUARE, as its own hover sets it
+                autonomyHover.set(track, over);
 
-                    read[0] = hoveredX.getInt(track);
+                read[0] = hoveredX.getInt(track);
 
-                    arrive.invoke(track, to, false);
+                arrive.invoke(track, to, false);
 
-                    read[1] = hoveredX.getInt(track);
-                    read[2] = autonomyHover.get(track);
-                    read[3] = track.hoveredSquare();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                read[1] = hoveredX.getInt(track);
+                read[2] = autonomyHover.get(track);
+                read[3] = track.hoveredSquare();
             });
 
             settleTheEditor();
@@ -1342,17 +1286,10 @@ public class testTheEditorNamesItsShortcuts
 
             int before = org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.get();
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    redraw.invoke(track);
-                    redraw.invoke(track);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                redraw.invoke(track);
+                redraw.invoke(track);
             });
 
             settleTheEditor();
@@ -2080,16 +2017,9 @@ public class testTheEditorNamesItsShortcuts
 
             final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    menu[0] = (javax.swing.JPopupMenu) made.invoke(track, p, page.getComponent(at[0], at[1]));
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                menu[0] = (javax.swing.JPopupMenu) made.invoke(track, p, page.getComponent(at[0], at[1]));
             });
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -2341,17 +2271,10 @@ public class testTheEditorNamesItsShortcuts
         final java.lang.reflect.Method entered =
             Reflect.method(LayoutEditor.class, "ExtLayoutPanelMouseEntered", java.awt.event.MouseEvent.class);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                entered.invoke(editor, new java.awt.event.MouseEvent(margin, java.awt.event.MouseEvent.MOUSE_ENTERED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false));
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            entered.invoke(editor, new java.awt.event.MouseEvent(margin, java.awt.event.MouseEvent.MOUSE_ENTERED,
+                System.currentTimeMillis(), 0, 1, 1, 0, false));
         });
 
         for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -2473,17 +2396,7 @@ public class testTheEditorNamesItsShortcuts
 
             final LayoutEditor switching = a;
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    leave.invoke(switching, OTHER_PAGE, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> leave.invoke(switching, OTHER_PAGE, true));
 
             settleTheEditor();
 
@@ -2629,17 +2542,7 @@ public class testTheEditorNamesItsShortcuts
 
             final LayoutEditor switching = a;
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    leave.invoke(switching, OTHER_PAGE, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> leave.invoke(switching, OTHER_PAGE, true));
 
             settleTheEditor();
 
@@ -2752,17 +2655,7 @@ public class testTheEditorNamesItsShortcuts
 
         final boolean[] live = new boolean[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                live[0] = ((javax.swing.JButton) button.get(ui)).isEnabled();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> live[0] = ((javax.swing.JButton) button.get(ui)).isEnabled());
 
         if (not == null || !not.isDisplayable())
         {
@@ -2812,17 +2705,7 @@ public class testTheEditorNamesItsShortcuts
 
         final boolean[] out = new boolean[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                out[0] = (Boolean) asked.invoke(on);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> out[0] = (Boolean) asked.invoke(on));
 
         return out[0];
     }
@@ -2856,21 +2739,14 @@ public class testTheEditorNamesItsShortcuts
     {
         final String[] tip = new String[1];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                org.traincontrol.gui.layout.LayoutLabel square = gridOf(on).getValueAt(at[0], at[1]);
+            org.traincontrol.gui.layout.LayoutLabel square = gridOf(on).getValueAt(at[0], at[1]);
 
-                on.receiveMoveEvent(new java.awt.event.MouseEvent(square, java.awt.event.MouseEvent.MOUSE_MOVED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false), square);
+            on.receiveMoveEvent(new java.awt.event.MouseEvent(square, java.awt.event.MouseEvent.MOUSE_MOVED,
+                System.currentTimeMillis(), 0, 1, 1, 0, false), square);
 
-                tip[0] = square.getToolTipText();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            tip[0] = square.getToolTipText();
         });
 
         return String.valueOf(tip[0]).contains(line);
@@ -2966,31 +2842,24 @@ public class testTheEditorNamesItsShortcuts
     {
         keepThePointerOn(editor, x, y + 1);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
+            org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
+
+            for (int dx = 0; dx < 2; dx++)
             {
-                org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutLabel square = grid.getValueAt(x + dx, y);
 
-                for (int dx = 0; dx < 2; dx++)
-                {
-                    org.traincontrol.gui.layout.LayoutLabel square = grid.getValueAt(x + dx, y);
-
-                    editor.receiveClickEvent(new java.awt.event.MouseEvent(square,
-                        java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
-                        java.awt.event.InputEvent.SHIFT_DOWN_MASK | java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 1, 1, 1,
-                        false, java.awt.event.MouseEvent.BUTTON1), square);
-                }
-
-                org.traincontrol.gui.layout.LayoutLabel over = grid.getValueAt(x, y + 1);
-
-                editor.receiveMoveEvent(new java.awt.event.MouseEvent(over, java.awt.event.MouseEvent.MOUSE_MOVED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false), over);
+                editor.receiveClickEvent(new java.awt.event.MouseEvent(square,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+                    java.awt.event.InputEvent.SHIFT_DOWN_MASK | java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 1, 1, 1,
+                    false, java.awt.event.MouseEvent.BUTTON1), square);
             }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+
+            org.traincontrol.gui.layout.LayoutLabel over = grid.getValueAt(x, y + 1);
+
+            editor.receiveMoveEvent(new java.awt.event.MouseEvent(over, java.awt.event.MouseEvent.MOUSE_MOVED,
+                System.currentTimeMillis(), 0, 1, 1, 0, false), over);
         });
 
         for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -3002,16 +2871,9 @@ public class testTheEditorNamesItsShortcuts
     {
         final javax.swing.JLabel[] out = new javax.swing.JLabel[1];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                out[0] = ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(x, y);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            out[0] = ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(x, y);
         });
 
         return out[0];
@@ -3022,19 +2884,12 @@ public class testTheEditorNamesItsShortcuts
     {
         final boolean[] out = new boolean[1];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
+            for (java.awt.Component c : ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getContainer().getComponents())
             {
-                for (java.awt.Component c : ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getContainer().getComponents())
-                {
-                    if (c instanceof javax.swing.JLabel && ((javax.swing.JLabel) c).getBorder() != null
-                        && ((javax.swing.JLabel) c).getBorder().getClass().getName().endsWith("SelectionGrip")) out[0] = true;
-                }
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
+                if (c instanceof javax.swing.JLabel && ((javax.swing.JLabel) c).getBorder() != null
+                    && ((javax.swing.JLabel) c).getBorder().getClass().getName().endsWith("SelectionGrip")) out[0] = true;
             }
         });
 
@@ -3078,53 +2933,46 @@ public class testTheEditorNamesItsShortcuts
 
                 final Object[] escaped = new Object[2];
 
-                SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
-                    try
+                    int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
+
+                    track.setSelectMode(true);
+                    track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
+                        System.currentTimeMillis(), 0, 1, 1, 0, false), from);
+                    track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                        System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
+
+                    if (outAndBack)
                     {
-                        int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
-
-                        track.setSelectMode(true);
-                        track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
-                            System.currentTimeMillis(), 0, 1, 1, 0, false), from);
-                        track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
-                            System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
-
-                        if (outAndBack)
-                        {
-                            track.receiveMoveEvent(new java.awt.event.MouseEvent(to,
-                                java.awt.event.MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, 1, 1, 0, false), to);
-                            track.updateDrag(new java.awt.event.MouseEvent(from,
-                                java.awt.event.MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), held, 65, 1, 0, false),
-                                from);
-                            track.receiveMoveEvent(new java.awt.event.MouseEvent(from,
-                                java.awt.event.MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, 1, 1, 0, false),
-                                from);
-                        }
-
-                        // THE POINTER MOVED: a drag event within the square
-                        track.updateDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_DRAGGED,
-                            System.currentTimeMillis(), held, 2, 1, 0, false), from);
-
-                        key.invoke(track);
-
-                        escaped[0] = ignoring.get(track);
-
-                        // THE RELEASE, on the square pressed - AWT makes no click of it
-                        track.endDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                            System.currentTimeMillis(), 0, 2, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
-
-                        // A LEFT CLICK there, which picks the tile up
-                        track.receiveClickEvent(new java.awt.event.MouseEvent(from,
-                            java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 2, 1, 1, false,
-                            java.awt.event.MouseEvent.BUTTON1), from);
-
-                        escaped[1] = track.hasToolFlag();
+                        track.receiveMoveEvent(new java.awt.event.MouseEvent(to,
+                            java.awt.event.MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, 1, 1, 0, false), to);
+                        track.updateDrag(new java.awt.event.MouseEvent(from,
+                            java.awt.event.MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), held, 65, 1, 0, false),
+                            from);
+                        track.receiveMoveEvent(new java.awt.event.MouseEvent(from,
+                            java.awt.event.MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, 1, 1, 0, false),
+                            from);
                     }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
+
+                    // THE POINTER MOVED: a drag event within the square
+                    track.updateDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_DRAGGED,
+                        System.currentTimeMillis(), held, 2, 1, 0, false), from);
+
+                    key.invoke(track);
+
+                    escaped[0] = ignoring.get(track);
+
+                    // THE RELEASE, on the square pressed - AWT makes no click of it
+                    track.endDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_RELEASED,
+                        System.currentTimeMillis(), 0, 2, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
+
+                    // A LEFT CLICK there, which picks the tile up
+                    track.receiveClickEvent(new java.awt.event.MouseEvent(from,
+                        java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 2, 1, 1, false,
+                        java.awt.event.MouseEvent.BUTTON1), from);
+
+                    escaped[1] = track.hasToolFlag();
                 });
 
                 for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -3179,42 +3027,35 @@ public class testTheEditorNamesItsShortcuts
 
             final Object[] read = new Object[3];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
+                int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
 
-                    track.setSelectMode(true);
-                    track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
-                        System.currentTimeMillis(), 0, 1, 1, 0, false), from);
-                    track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
-                        System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
+                track.setSelectMode(true);
+                track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
+                    System.currentTimeMillis(), 0, 1, 1, 0, false), from);
+                track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                    System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
 
-                    key.invoke(track);
+                key.invoke(track);
 
-                    // THE RELEASE, on the square pressed, the pointer held still: its click is the one set aside
-                    track.endDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                        System.currentTimeMillis(), 0, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
+                // THE RELEASE, on the square pressed, the pointer held still: its click is the one set aside
+                track.endDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_RELEASED,
+                    System.currentTimeMillis(), 0, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
 
-                    read[0] = ignoring.get(track);
+                read[0] = ignoring.get(track);
 
-                    // A MIDDLE CLICK first - not that click
-                    track.receiveClickEvent(new java.awt.event.MouseEvent(from,
-                        java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1, 1, false,
-                        java.awt.event.MouseEvent.BUTTON2), from);
+                // A MIDDLE CLICK first - not that click
+                track.receiveClickEvent(new java.awt.event.MouseEvent(from,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1, 1, false,
+                    java.awt.event.MouseEvent.BUTTON2), from);
 
-                    // AND A LEFT CLICK, which picks the tile up
-                    track.receiveClickEvent(new java.awt.event.MouseEvent(from,
-                        java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1, 1, false,
-                        java.awt.event.MouseEvent.BUTTON1), from);
+                // AND A LEFT CLICK, which picks the tile up
+                track.receiveClickEvent(new java.awt.event.MouseEvent(from,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1, 1, false,
+                    java.awt.event.MouseEvent.BUTTON1), from);
 
-                    read[2] = track.hasToolFlag();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                read[2] = track.hasToolFlag();
             });
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
@@ -3277,17 +3118,7 @@ public class testTheEditorNamesItsShortcuts
             final java.lang.reflect.Method arrive =
                 Reflect.method(LayoutEditor.class, "arriveAt", String.class, boolean.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    arrive.invoke(track, to, false);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> arrive.invoke(track, to, false));
 
             settleTheEditor();
 

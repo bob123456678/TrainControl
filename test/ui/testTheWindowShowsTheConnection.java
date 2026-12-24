@@ -50,14 +50,13 @@ public class testTheWindowShowsTheConnection
 
         JLabel triangle = MainWindow.part(ui, "connectionMark");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             simulatedIcon = drawnIcon(triangle);
             simulatedTip = triangle.getToolTipText();
             simulatedText = triangle.getText();
             simulatedShown = triangle.isVisible();
             simulatedLine = ((JLabel) MainWindow.part(ui, "latencyLabel")).getText();
-            return null;
         });
 
         // The other claims are about a real station, which is not a simulation: the window asks the model which it is
@@ -141,11 +140,7 @@ public class testTheWindowShowsTheConnection
     /** Shows or hides the window, as the operator would. */
     private static void shown(boolean visible)
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.setVisible(visible);
-            return null;
-        });
+        Components.run(() -> ui.setVisible(visible));
     }
 
     /** The tooltip while the station is not answering, naming the ping interval. */
@@ -419,16 +414,9 @@ public class testTheWindowShowsTheConnection
         try
         {
             Reflect.set(TrainControlUI.class, ui, "lastLatency", null);
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    Reflect.method(TrainControlUI.class, "markTheConnection", boolean.class).invoke(ui, false);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                Reflect.method(TrainControlUI.class, "markTheConnection", boolean.class).invoke(ui, false);
             });
 
             Object[] shown = mark();
@@ -896,7 +884,7 @@ public class testTheWindowShowsTheConnection
         disconnect();
         assertEquals(stop.getToolTipText(), "Escape", "Power OFF's tooltip changed");
         assertEquals(Components.onTheEventThread(stop::getText), text, "Power OFF's text changed");
-        Components.onTheEventThread(() -> { ui.validate(); return null; });
+        Components.run(() -> ui.validate());
         assertEquals(Components.onTheEventThread(stop::getSize), size, "Power OFF did not get its size back");
     }
 
@@ -918,7 +906,7 @@ public class testTheWindowShowsTheConnection
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 java.awt.Container row = ui.getContentPane();
 
@@ -965,8 +953,6 @@ public class testTheWindowShowsTheConnection
                 int column = (int) Math.floor(middle);
 
                 assertTrue(amber(drawn.getRGB(column, mark[3] + 1)), "the dot sits on the base, with no amber between");
-
-                return null;
             });
         }
         finally
@@ -983,7 +969,7 @@ public class testTheWindowShowsTheConnection
 
         answered();
 
-        Components.onTheEventThread(() -> { ui.validate(); return null; });
+        Components.run(() -> ui.validate());
     }
 
     /** The window's locomotive panel, which holds Power OFF and the function tabs. */
@@ -1037,7 +1023,7 @@ public class testTheWindowShowsTheConnection
         Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
         SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
         Components.waitForTheLocRender(ui);
-        Components.onTheEventThread(() -> { ui.validate(); return null; });
+        Components.run(() -> ui.validate());
     }
 
     /**
@@ -1102,7 +1088,7 @@ public class testTheWindowShowsTheConnection
                     notAnswering(false);
                 }
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     java.awt.Container panel = panel();
                     java.awt.Rectangle at = SwingUtilities.convertRectangle(triangle.getParent(), triangle.getBounds(), panel);
@@ -1125,7 +1111,6 @@ public class testTheWindowShowsTheConnection
                     assertEquals(top(), loc == null ? firstTop[0] : (firstTop[0] = top()), what + ": a part above moved");
                     assertEquals(at, first[0], what + ": the triangle is not where it is with a locomotive");
                     assertEquals(at.y + at.height / 2.0, strip.y + strip.height / 2.0, 1.0, what + ": not centered on the strip");
-                    return null;
                 });
             }
         }
@@ -1158,15 +1143,6 @@ public class testTheWindowShowsTheConnection
         }
 
         assertTrue(out[2] >= 0, "nothing drawn in " + in);
-
-        return out;
-    }
-
-    private static int distance(int one, int other)
-    {
-        int out = 0;
-
-        for (int shift = 0; shift <= 16; shift += 8) out = Math.max(out, Math.abs(((one >> shift) & 255) - ((other >> shift) & 255)));
 
         return out;
     }

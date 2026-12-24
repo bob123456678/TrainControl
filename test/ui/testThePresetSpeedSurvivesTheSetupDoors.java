@@ -267,17 +267,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         storeEverywhere(squareNamed("BottomMainB"), new org.json.JSONObject().put("name", TRAIN));
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.getAutonomySession().saveWithoutReconciling();
-            }
-            catch (java.io.IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> ui.getAutonomySession().saveWithoutReconciling());
 
         final Map<String, String> before = setupFiles();
         final javax.swing.JButton key = MainWindow.showOnKeyA(ui, train);
@@ -526,17 +516,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    session.saveWithoutReconciling();
-                }
-                catch (java.io.IOException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> session.saveWithoutReconciling());
 
             java.util.Map<String, String> before = setupFiles();
 
@@ -695,17 +675,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
             // The undo point every edit takes, as the edit's first step
             final java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    snapshot.invoke(editor);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new AssertionError(e);
-                }
-            });
+            Components.run(() -> snapshot.invoke(editor));
 
             keySave(47);
 
@@ -778,17 +748,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         session().getStore().configurationFiles().createConfiguration(COPY, original);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                session().saveWithoutReconciling();
-            }
-            catch (java.io.IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> session().saveWithoutReconciling());
 
         train.setPreferredSpeed(20);
     }
@@ -934,12 +894,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         assertTrue(SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited());
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.speed", JSpinner.class).setValue(speed);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.speed", JSpinner.class).setValue(speed));
 
         SettingsWindow.press(SettingsWindow.save());
 

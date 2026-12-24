@@ -24,7 +24,6 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 

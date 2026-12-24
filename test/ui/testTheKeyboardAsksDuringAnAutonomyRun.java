@@ -127,12 +127,10 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     @AfterMethod(alwaysRun = true)
     public void putTheRailwayBack() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             java.util.Arrays.stream(java.awt.Window.getWindows())
                 .filter(w -> w instanceof JDialog && w.isShowing()).forEach(java.awt.Window::dispose);
-
-            return null;
         });
 
         Layout layout = model.getAutoLayoutIfLoaded();

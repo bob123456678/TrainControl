@@ -118,17 +118,10 @@ public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
 
         final javax.swing.Timer[] timer = {null};
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                ui.showReturnHomeWorking(true);
-                timer[0] = (javax.swing.Timer) spinner.get(ui);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            ui.showReturnHomeWorking(true);
+            timer[0] = (javax.swing.Timer) spinner.get(ui);
         });
 
         assertTrue(timer[0] != null && timer[0].isRunning(), "precondition: the mark did not start turning");

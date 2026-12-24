@@ -1,7 +1,6 @@
 package ui;
 
 import java.util.ArrayList;
-import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;

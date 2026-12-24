@@ -269,12 +269,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        Components.onTheEventThread(() ->
-        {
-            ui.setAlwaysOnTop(true);
-
-            return null;
-        });
+        Components.run(() -> ui.setAlwaysOnTop(true));
 
         try
         {
@@ -292,12 +287,7 @@ public class testAPageWindowsSquaresAskOverIt
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.setAlwaysOnTop(false);
-
-                return null;
-            });
+            Components.run(() -> ui.setAlwaysOnTop(false));
         }
     }
 

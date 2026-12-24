@@ -364,20 +364,13 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             final int[] height = new int[2];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    height[0] = secondLine(card[0]).getPreferredSize().height;
+                height[0] = secondLine(card[0]).getPreferredSize().height;
 
-                    Narrowed.updateState(card[0], mover, paths);
+                Narrowed.updateState(card[0], mover, paths);
 
-                    height[1] = secondLine(card[0]).getPreferredSize().height;
-                }
-                catch (Exception failed)
-                {
-                    throw new RuntimeException(failed);
-                }
+                height[1] = secondLine(card[0]).getPreferredSize().height;
             });
 
             assertEquals(height[0], height[1], "a card waiting for its search is a line shorter than once it lands, so"
@@ -392,17 +385,7 @@ public class testTheAutoTabSaysWhyATrainWaits
 
         final Object[] out = new Object[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                out[0] = asked.invoke(card);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        Components.run(() -> out[0] = asked.invoke(card));
 
         return out[0];
     }
@@ -787,12 +770,7 @@ public class testTheAutoTabSaysWhyATrainWaits
                     shown[1] = Components.onTheEventThread(() -> pane.getDocument().getText(0, pane.getDocument().getLength()))
                         .trim();
 
-                    Components.onTheEventThread(() ->
-                    {
-                        reading.read(pane);
-
-                        return null;
-                    });
+                    Components.run(() -> reading.read(pane));
                 }
                 catch (Exception e)
                 {

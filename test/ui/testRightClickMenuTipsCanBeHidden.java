@@ -450,7 +450,7 @@ public class testRightClickMenuTipsCanBeHidden
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 ControlHints.showShortcut(keyed, javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1,
                     java.awt.event.InputEvent.CTRL_DOWN_MASK));
@@ -465,18 +465,14 @@ public class testRightClickMenuTipsCanBeHidden
                 frame[0].setJMenuBar(bar);
                 frame[0].setSize(300, 200);
                 frame[0].setVisible(true);
-
-                return null;
             });
 
             Components.settle();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.MenuSelectionManager.defaultManager().setSelectedPath(new javax.swing.MenuElement[] {
                     frame[0].getJMenuBar(), menu, menu.getPopupMenu()});
-
-                return null;
             });
 
             assertTrue(Components.waitFor(menu::isPopupMenuVisible, PATIENCE_MS), "the menu did not open");
@@ -494,7 +490,7 @@ public class testRightClickMenuTipsCanBeHidden
         {
             Mouse.closeMenus();
 
-            if (frame[0] != null) Components.onTheEventThread(() -> { frame[0].dispose(); return null; });
+            if (frame[0] != null) Components.run(() -> frame[0].dispose());
 
             Components.settle();
         }
@@ -846,7 +842,7 @@ public class testRightClickMenuTipsCanBeHidden
 
         javax.swing.JButton button = new javax.swing.JButton("stand-in");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JPopupMenu menu = new JPopupMenu();
 
@@ -885,8 +881,6 @@ public class testRightClickMenuTipsCanBeHidden
             frame[0].add(button);
             frame[0].pack();
             frame[0].setVisible(true);
-
-            return null;
         });
 
         Components.settle();
@@ -1021,12 +1015,7 @@ public class testRightClickMenuTipsCanBeHidden
 
         String page = mainB.getPage();
 
-        Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(page, autonomy, null);
-
-            return null;
-        });
+        Components.run(() -> ui.openLayoutEditor(page, autonomy, null));
 
         assertTrue(Components.waitFor(() ->
         {
@@ -1230,12 +1219,7 @@ public class testRightClickMenuTipsCanBeHidden
     private static String tipShownOver(JMenuItem item) throws Exception
     {
         // Hovered afresh, as after a pause: moving straight on from a tip, the manager may still show the last item's.
-        Components.onTheEventThread(() ->
-        {
-            ToolTipManager.sharedInstance().mousePressed(null);
-
-            return null;
-        });
+        Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
 
         moveTo(item);
 
@@ -1268,12 +1252,7 @@ public class testRightClickMenuTipsCanBeHidden
 
         for (int again = 0; seen[0] == null && hasTip && again < 2; again++)
         {
-            Components.onTheEventThread(() ->
-            {
-                ToolTipManager.sharedInstance().mousePressed(null);
-
-                return null;
-            });
+            Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
 
             moveTo(item);
 

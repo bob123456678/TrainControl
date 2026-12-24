@@ -395,19 +395,9 @@ public class testRestoreFromBackup
             if (!message.contains("•")) return Answering.pressAt(0);
 
             // On the watcher thread: the question stays up while the editor opens and is typed into
-            Components.onTheEventThread(() ->
-            {
-                ui.routeListPanel().addRoute();
-
-                return null;
-            });
+            Components.run(() -> ui.routeListPanel().addRoute());
             Components.waitFor(() -> Components.onTheEventThread(() -> ui.routeEditorOpen() != null), 10000);
-            Components.onTheEventThread(() ->
-            {
-                ui.routeEditorOpen().appendCommand("Switch 90,turn");
-
-                return null;
-            });
+            Components.run(() -> ui.routeEditorOpen().appendCommand("Switch 90,turn"));
 
             return Answering.press(I18n.t("ui.restoreButton"));
         }).choosing(archive))
@@ -433,11 +423,9 @@ public class testRestoreFromBackup
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (ui.routeEditorOpen() != null) ui.routeEditorOpen().dispose();
-
-                return null;
             });
         }
     }
@@ -1404,12 +1392,7 @@ public class testRestoreFromBackup
         assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.NOTES, null)
             && support.SettingsWindow.awaited() != null, "precondition: Locomotive Settings did not open");
 
-        Components.onTheEventThread(() ->
-        {
-            support.SettingsWindow.part("notes.text", javax.swing.JTextArea.class).setText(note);
-
-            return null;
-        });
+        Components.run(() -> support.SettingsWindow.part("notes.text", javax.swing.JTextArea.class).setText(note));
 
         support.SettingsWindow.press(support.SettingsWindow.save());
 

@@ -197,12 +197,7 @@ public class testTheLocomotiveSettingsRailwayBox extends support.SettingsClass
         MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(
             () -> SettingsWindow.part("settings.strip", javax.swing.JLabel.class).isVisible()), 8000), "the window did not lock");

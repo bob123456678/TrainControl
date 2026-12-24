@@ -4,7 +4,6 @@ import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -129,12 +128,7 @@ public class testMappingPagesAndLocomotiveDoors
         // Two new, empty pages at the end
         for (int add = 0; add < 2; add++)
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.locMappingPages().addLocMappingPage(ui);
-
-                return null;
-            });
+            Components.run(() -> ui.locMappingPages().addLocMappingPage(ui));
         }
 
         pageQ = ui.getNumLocMappings();
@@ -233,12 +227,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertTrue(next.isEnabled(), "precondition: Next is greyed on a page that has one after it");
 
-        Components.onTheEventThread(() ->
-        {
-            next.doClick();
-
-            return null;
-        });
+        Components.run(() -> next.doClick());
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageQ), "Next did not turn to the next page");
         assertEquals(tabs().getSelectedIndex(), pageQ - 1, "Next turned the page and the page tabs did not follow");
@@ -249,12 +238,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertFalse(next.isEnabled(), "Next is still lit on the last page");
 
-        Components.onTheEventThread(() ->
-        {
-            prev.doClick();
-
-            return null;
-        });
+        Components.run(() -> prev.doClick());
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageP), "Prev did not turn back");
 
@@ -354,12 +338,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(counting);
-
-                return null;
-            });
+            Components.run(() -> javax.swing.RepaintManager.setCurrentManager(counting));
 
             for (int page : new int[] {pageQ, pageP})
             {
@@ -375,12 +354,10 @@ public class testMappingPagesAndLocomotiveDoors
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.RepaintManager.setCurrentManager(before);
                 ((JTabbedPane) keyboard()).setSelectedIndex(tabWas);
-
-                return null;
             });
 
             setKey(KeyEvent.VK_D, null);
@@ -1063,12 +1040,7 @@ public class testMappingPagesAndLocomotiveDoors
 
     private static void closeMenus()
     {
-        Components.onTheEventThread(() ->
-        {
-            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
+        Components.run(() -> javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath());
     }
 
     /** A letter key's right-click menu, opened as a user does: its items, dividers left out. */
@@ -1154,12 +1126,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         AbstractButton copy = pageMenuItem(I18n.t("page.ui.menuCopyMappings"));
 
-        Components.onTheEventThread(() ->
-        {
-            copy.doClick();
-
-            return null;
-        });
+        Components.run(() -> copy.doClick());
 
         turnTo(page);
     }
@@ -1177,12 +1144,7 @@ public class testMappingPagesAndLocomotiveDoors
     /** Turns to a page by its tab, as clicking the tab does. */
     private static void turnTo(int page) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            tabs().setSelectedIndex(page - 1);
-
-            return null;
-        });
+        Components.run(() -> tabs().setSelectedIndex(page - 1));
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == page), "precondition: page " + page + " did not show");
 
@@ -1198,7 +1160,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertTrue(waitFor(() -> field0("currentButton") == button), "precondition: the letter did not choose its key");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Locomotive there = ui.getButtonLocomotive(button);
 
@@ -1206,8 +1168,6 @@ public class testMappingPagesAndLocomotiveDoors
             if (loc == null && there != null) ui.mapLocToCurrentButton(there.getName());
 
             if (loc != null && there != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
         });
 
         assertTrue(waitFor(() -> ui.getButtonLocomotive(button) == loc), "precondition: the key does not hold " + loc);
@@ -1318,7 +1278,7 @@ public class testMappingPagesAndLocomotiveDoors
 
     private static void closeStrayDialogs()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
@@ -1326,8 +1286,6 @@ public class testMappingPagesAndLocomotiveDoors
             }
 
             javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
         });
     }
 

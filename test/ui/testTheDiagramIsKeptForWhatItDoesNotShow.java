@@ -1350,16 +1350,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         log.addHandler(tap);
         try
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    for (String page : new String[] {PAGE, "a page gone", RENAMED_FROM}) show.invoke(ui, page, size);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                for (String page : new String[] {PAGE, "a page gone", RENAMED_FROM}) show.invoke(ui, page, size);
             });
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window whose page was gone"
@@ -1371,17 +1364,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(logged.contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", "a page gone")), "the log did"
                 + " not say the page asked for was gone: " + logged);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    show.invoke(ui, PAGE, size);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> show.invoke(ui, PAGE, size));
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 3, 20000), "a window asked for after one"
                 + " that could not be drawn did not open");
@@ -1425,16 +1408,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         try
         {
             support.FaultWatch.take();
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    for (String page : new String[] {PAGE, RENAMED_FROM, broken}) show.invoke(ui, page, size);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                for (String page : new String[] {PAGE, RENAMED_FROM, broken}) show.invoke(ui, page, size);
             });
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window that threw while"
@@ -1669,17 +1645,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    rename.invoke(actions, to, true, false, false, null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> rename.invoke(actions, to, true, false, false, null));
 
             assertTrue(Components.waitFor(() -> model.getLayoutList().contains(to) && underWay.get() == 0, 30000),
                 "precondition: " + from + " was not renamed " + to + "; asked: " + answering.asked());
@@ -1767,17 +1733,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    move.invoke(actions, by, null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> move.invoke(actions, by, null));
 
             assertTrue(Components.waitFor(() -> !model.getLayoutList().equals(before) && underWay.get() == 0, 30000),
                 "precondition: " + page + " did not move; asked: " + answering.asked());

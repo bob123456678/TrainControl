@@ -21,7 +21,6 @@ import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
 
 /**
@@ -47,24 +46,17 @@ public class testARunsCaptionsSpeakInItsColours
         Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
         List<StationCaption> pills = new ArrayList<>();
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
+            for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(ui)).values())
             {
-                for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(ui)).values())
+                for (JLabel label : labels)
                 {
-                    for (JLabel label : labels)
+                    if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
                     {
-                        if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
-                        {
-                            pills.add((StationCaption) label);
-                        }
+                        pills.add((StationCaption) label);
                     }
                 }
-            }
-            catch (IllegalAccessException e)
-            {
-                throw new IllegalStateException(e);
             }
         });
 
@@ -484,27 +476,20 @@ public class testARunsCaptionsSpeakInItsColours
             final Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
             final Object[] named = new Object[2];
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
+                for (Map.Entry<Object, Set<JLabel>> e : ((Map<Object, Set<JLabel>>) stations.get(window)).entrySet())
                 {
-                    for (Map.Entry<Object, Set<JLabel>> e : ((Map<Object, Set<JLabel>>) stations.get(window)).entrySet())
+                    for (JLabel label : e.getValue())
                     {
-                        for (JLabel label : e.getValue())
+                        if (named[0] == null && label instanceof StationCaption && label.isShowing()
+                            && e.getKey().toString().equals(new org.traincontrol.automationui.TileGraph.TileKey(
+                                "1 - Main", 0, 11).toString()))
                         {
-                            if (named[0] == null && label instanceof StationCaption && label.isShowing()
-                                && e.getKey().toString().equals(new org.traincontrol.automationui.TileGraph.TileKey(
-                                    "1 - Main", 0, 11).toString()))
-                            {
-                                named[0] = label;
-                                named[1] = e.getKey();
-                            }
+                            named[0] = label;
+                            named[1] = e.getKey();
                         }
                     }
-                }
-                catch (IllegalAccessException e)
-                {
-                    throw new IllegalStateException(e);
                 }
             });
 
@@ -538,7 +523,7 @@ public class testARunsCaptionsSpeakInItsColours
             final String other = "75 407 DB";
             final java.awt.Component[] first = new java.awt.Component[1];
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 window.mapLocToCurrentButton(MOVER);
 
@@ -557,8 +542,6 @@ public class testARunsCaptionsSpeakInItsColours
                 }
 
                 window.mapLocToCurrentButton(other);
-
-                return null;
             });
 
             assertTrue(support.Components.waitFor(() -> window.getActiveLoc() != null

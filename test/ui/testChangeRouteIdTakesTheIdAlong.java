@@ -80,11 +80,10 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         activate(id);
 
         // A second configuration activating it, which no fold of the railway reaches
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().save();
-            return null;
         });
 
         assertEquals(activatedOnDisk("Second"), Collections.singletonList(id), "precondition: the second configuration");
@@ -94,12 +93,11 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
             String door = save ? "Save" : "Cancel";
 
             openTheEditor(true);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
                 setup.stations().setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength",
                     save ? 7 : 8);
-                return null;
             });
 
             final int to = aFreeLocalRouteId();
@@ -147,11 +145,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         activate(id);
 
         // No setup built in the window, as before a user's first opening: a repair goes to the file
-        Components.onTheEventThread(() ->
-        {
-            Reflect.setRun(ui, "autonomySession", null);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
 
         int to = aFreeLocalRouteId();
 
@@ -179,20 +173,12 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         final LayoutEditor open = editor;
 
         // The step every edit takes first, so Undo has a page to put back
-        Components.onTheEventThread(() ->
-        {
-            Reflect.method(LayoutEditor.class, "snapshotLayout").invoke(open);
-            return null;
-        });
+        Components.run(() -> Reflect.method(LayoutEditor.class, "snapshotLayout").invoke(open));
 
         int to = aFreeLocalRouteId();
 
         renumber(name, to);
-        Components.onTheEventThread(() ->
-        {
-            open.undo();
-            return null;
-        });
+        Components.run(() -> open.undo());
         Components.settle();
 
         assertEquals(squaresOf(to), squares, "Undo put the route's squares back on " + id + ", not " + to);
@@ -494,11 +480,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
 
         readingWithTheSetupReadOnly(() ->
         {
-            Components.onTheEventThread(() ->
-            {
-                Reflect.setRun(ui, "autonomySession", null);
-                return null;
-            });
+            Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
             renumber(name, to + 1, 2, PATIENCE_MS);
             return null;
         });
@@ -564,13 +546,12 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         int to = aFreeLocalRouteId();
 
         activate(id);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
                 .put("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(to)));
             ui.getAutonomySession().getStore().save();
-            return null;
         });
 
         renumber(model.getRoute(id).getName(), to);
@@ -581,11 +562,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
     /** The setup built now saved; the activation list on disk then. */
     private List<Integer> savedInTheSession() throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.getAutonomySession().getStore().save();
-            return null;
-        });
+        Components.run(() -> ui.getAutonomySession().getStore().save());
 
         return activatedOnDisk();
     }
@@ -631,13 +608,12 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         int to = aFreeLocalRouteId();
 
         activate(id);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
                 .put("activateRouteIDs", new org.json.JSONArray(Arrays.asList(to, id)));
             ui.getAutonomySession().getStore().save();
-            return null;
         });
 
         renumber(name, to);

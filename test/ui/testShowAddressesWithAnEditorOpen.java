@@ -93,11 +93,9 @@ public class testShowAddressesWithAnEditorOpen
         EditorWindow.cancel(editorOpen());
 
         Components.waitFor(() -> editButton().isEnabled(), 30000);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Frame frame : Frame.getFrames()) if (frame instanceof LayoutPopupWindow) frame.dispose();
-
-            return null;
         });
 
         if (Components.onTheEventThread(menu()::isSelected)) Components.press(menu());

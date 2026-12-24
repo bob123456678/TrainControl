@@ -109,11 +109,9 @@ public class testRecroppingALocomotiveIcon
 
         loc = model.newDCCLocomotive(NAME, ADDRESS);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getActiveLoc() != loc) ui.mapLocToCurrentButton(NAME);
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == loc, WAIT), "precondition: the train is not the one on show");
@@ -305,7 +303,7 @@ public class testRecroppingALocomotiveIcon
 
         zoomTo(dialog, 500);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JRootPane root = dialog.getRootPane();
 
@@ -315,8 +313,6 @@ public class testRecroppingALocomotiveIcon
             assertNotNull(action, "the crop window has no Escape key");
 
             root.getActionMap().get(action).actionPerformed(new java.awt.event.ActionEvent(root, 0, "escape"));
-
-            return null;
         });
 
         assertLeftAlone(dialog, "Escape");
@@ -334,12 +330,7 @@ public class testRecroppingALocomotiveIcon
 
         zoomTo(dialog, 500);
 
-        Components.onTheEventThread(() ->
-        {
-            dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING));
-
-            return null;
-        });
+        Components.run(() -> dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING)));
 
         assertLeftAlone(dialog, "the close box");
     }
@@ -507,12 +498,7 @@ public class testRecroppingALocomotiveIcon
     {
         JSlider slider = Components.find(dialog, JSlider.class, null);
 
-        Components.onTheEventThread(() ->
-        {
-            slider.setValue(value);
-
-            return null;
-        });
+        Components.run(() -> slider.setValue(value));
     }
 
     /** Takes hold of the picture in the middle and moves it by this much. */
@@ -525,7 +511,7 @@ public class testRecroppingALocomotiveIcon
 
     private static void drag(CropPanel panel, Point from, Point to)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -535,8 +521,6 @@ public class testRecroppingALocomotiveIcon
                 0, false, MouseEvent.NOBUTTON));
             panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_RELEASED, now + 2, 0, to.x, to.y, 1, false,
                 MouseEvent.BUTTON1));
-
-            return null;
         });
 
         Components.settle();
@@ -556,12 +540,7 @@ public class testRecroppingALocomotiveIcon
     {
         double[] view = new double[6];
 
-        Components.onTheEventThread(() ->
-        {
-            panel.copyViewInto(view);
-
-            return null;
-        });
+        Components.run(() -> panel.copyViewInto(view));
 
         return view;
     }
@@ -639,14 +618,12 @@ public class testRecroppingALocomotiveIcon
         Mouse.closeMenus();
         support.SettingsWindow.closeIfOpen();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
                 if (w instanceof JDialog && w.isShowing()) w.dispose();
             }
-
-            return null;
         });
 
         Components.settle();

@@ -5,10 +5,8 @@ import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
@@ -243,13 +241,11 @@ public class testTheFunctionButtonMenu
                     // would ask the real pointer and hide it again
                     int button = door == 4 ? MouseEvent.BUTTON1 : MouseEvent.BUTTON3;
 
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         wrench.setVisible(true);
                         wrench.dispatchEvent(new MouseEvent(wrench, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
                             5, 5, 1, button == MouseEvent.BUTTON3, button));
-
-                        return null;
                     });
 
                     Components.waitFor(() -> Components.popupShowing() != null, WAIT);
@@ -288,12 +284,7 @@ public class testTheFunctionButtonMenu
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                wrench.setVisible(false);
-
-                return null;
-            });
+            Components.run(() -> wrench.setVisible(false));
 
             // The power and F3 as they were, for the claims after this one
             MainWindow.power(ui, model, powerWas);
@@ -380,12 +371,7 @@ public class testTheFunctionButtonMenu
             Mouse.closeMenus();
             pointer.set(ui, realPointer);
 
-            Components.onTheEventThread(() ->
-            {
-                wrench.setVisible(false);
-
-                return null;
-            });
+            Components.run(() -> wrench.setVisible(false));
 
             MainWindow.power(ui, model, powerWas);
         }
@@ -502,12 +488,7 @@ public class testTheFunctionButtonMenu
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                empty.doClick(0);
-
-                return null;
-            });
+            Components.run(() -> empty.doClick(0));
 
             String click = I18n.t("loc.ui.labelNoLocomotiveClickHere");
 
@@ -526,11 +507,9 @@ public class testTheFunctionButtonMenu
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (ui.getLocSelector() != null) ui.getLocSelector().setVisible(false);
-
-                return null;
             });
 
             showTheTrain();
@@ -623,12 +602,7 @@ public class testTheFunctionButtonMenu
         // Already open on another tab: switched to Functions, and the row brought in
         SettingsWindow.selectTab(0);
 
-        Components.onTheEventThread(() ->
-        {
-            table.scrollRectToVisible(table.getCellRect(0, 0, true));
-
-            return null;
-        });
+        Components.run(() -> table.scrollRectToVisible(table.getCellRect(0, 0, true)));
 
         editFunctionsFrom(button(25));
 
@@ -637,12 +611,7 @@ public class testTheFunctionButtonMenu
             "F25 is not selected and on show after the tab changed");
 
         // Scrolled to the bottom, then a function at the top
-        Components.onTheEventThread(() ->
-        {
-            table.scrollRectToVisible(table.getCellRect(high, 0, true));
-
-            return null;
-        });
+        Components.run(() -> table.scrollRectToVisible(table.getCellRect(high, 0, true)));
 
         editFunctionsFrom(button(F));
 
@@ -1054,11 +1023,9 @@ public class testTheFunctionButtonMenu
     {
         MainWindow.showOnKeyA(ui, loc);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getActiveLoc() != loc) ui.mapLocToCurrentButton(NAME);
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == loc, WAIT), "precondition: the train is not the one on show");
@@ -1070,14 +1037,6 @@ public class testTheFunctionButtonMenu
         // Rendered once its function buttons are enabled and on screen
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> button(F).isEnabled() && button(F).isShowing()), WAIT),
             "precondition: the function buttons did not come up");
-    }
-
-    /** The loaded state autonomy is in, as far as the menu and the editor ask: set by the window's own field. */
-    private static void setAutonomyLoaded(boolean loaded) throws Exception
-    {
-        Reflect.setRun(ui, "activeDiagramConfiguration", loaded ? "fmenu" : null);
-
-        assertEquals(ui.isAutonomyLoaded(), loaded, "precondition: the window's autonomy state was not set");
     }
 
     private static JToggleButton button(int function)
@@ -1137,14 +1096,12 @@ public class testTheFunctionButtonMenu
 
         SettingsWindow.closeIfOpen();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
                 if (w instanceof javax.swing.JDialog && w.isShowing()) w.dispose();
             }
-
-            return null;
         });
 
         Components.settle();

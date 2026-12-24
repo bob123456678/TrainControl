@@ -635,12 +635,10 @@ public class testTheEditorsFindingsCanBeFiltered
     {
         if (on == null || !on.isDisplayable()) return;
 
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             if (asTheUserDoes) on.dispatchEvent(new java.awt.event.WindowEvent(on, java.awt.event.WindowEvent.WINDOW_CLOSING));
             else on.dispose();
-
-            return null;
         });
 
         Components.settle();
@@ -829,12 +827,10 @@ public class testTheEditorsFindingsCanBeFiltered
     /** The editor the main window shows once {@code opening} has run, a different window from {@code not}. */
     private static LayoutEditor openedBy(Runnable opening, LayoutEditor not) throws Exception
     {
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             ui.editorWindows().setEditLayoutEnabled(true);
             opening.run();
-
-            return null;
         });
 
         final java.lang.reflect.Field shown = Reflect.field(TrainControlUI.class, "openEditor");

@@ -252,7 +252,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         JPopupMenu facing = new JPopupMenu();
 
-        Components.onTheEventThread(() -> { ui.addAutonomyFacingItems(facing, square); return null; });
+        Components.run(() -> ui.addAutonomyFacingItems(facing, square));
 
         List<String> setupEdits = new ArrayList<>(texts(facing));
 
@@ -459,7 +459,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
         else
         {
-            Components.onTheEventThread(() -> { Reflect.setRun(ui, "stagingFlowActive", up); return null; });
+            Components.run(() -> Reflect.setRun(ui, "stagingFlowActive", up));
         }
     }
 

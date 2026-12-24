@@ -1,6 +1,5 @@
 package ui;
 
-import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -413,17 +412,7 @@ public class testRouteEditorLocked
 
         java.lang.reflect.Method addTo = Reflect.method(frame.getClass(), "addTo", javax.swing.JTable.class);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                addTo.invoke(frame, commandsTable);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        support.Components.run(() -> addTo.invoke(frame, commandsTable));
     }
 
     /** How many cells of the window's tables hold one of the row marks. */
@@ -690,25 +679,18 @@ public class testRouteEditorLocked
             {
                 final java.awt.Color[] seen = new java.awt.Color[2];
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
+                support.Components.run(() ->
                 {
-                    try
-                    {
-                        javax.swing.JTable table = (javax.swing.JTable) support.Reflect.get(
-                            org.traincontrol.gui.route.RouteEditorWindow.class, frame, "commands");
+                    javax.swing.JTable table = (javax.swing.JTable) support.Reflect.get(
+                        org.traincontrol.gui.route.RouteEditorWindow.class, frame, "commands");
 
-                        table.setSelectionBackground(selection);
-                        table.setRowSelectionInterval(0, 0);
+                    table.setSelectionBackground(selection);
+                    table.setRowSelectionInterval(0, 0);
 
-                        java.awt.Component cell = frame.commandCellForTest(0, 3);
+                    java.awt.Component cell = frame.commandCellForTest(0, 3);
 
-                        seen[0] = cell.getForeground();
-                        seen[1] = cell.getBackground();
-                    }
-                    catch (Exception e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
+                    seen[0] = cell.getForeground();
+                    seen[1] = cell.getBackground();
                 });
 
                 assertTrue(support.Contrast.between(seen[0], seen[1]) >= 4.5, "text " + seen[0] + " on " + seen[1]

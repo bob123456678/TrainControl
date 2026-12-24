@@ -158,7 +158,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
         commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
         assertTrue(model.newRoute(ROUTE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
             "precondition: the route was not added");
-        Components.onTheEventThread(() -> { ui.routeListPanel().refreshRouteList(); return null; });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
         Components.settle();
 
         int id = model.getRouteId(ROUTE);
@@ -171,11 +171,10 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
                 String renamed = ROUTE + (save ? " saved" : " canceled");
 
                 openTheEditor(true);
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
                     setup.stations().setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength", 7);
-                    return null;
                 });
 
                 RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, called);
@@ -263,11 +262,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             RouteEditorWindow frame = anEditorOnANewRoute("OB-577 doomed", doomed);
             String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
-            Components.onTheEventThread(() ->
-            {
-                model.deleteRoute("OB-577 doomed");
-                return null;
-            });
+            Components.run(() -> model.deleteRoute("OB-577 doomed"));
             renumber(name, doomed);
 
             String asked = savedAnsweringYes(frame);
@@ -299,11 +294,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             RouteEditorWindow frame = anEditorOnANewRoute("OB-577 X", aFreeLocalRouteId());
 
             renumber(name, aFreeLocalRouteId());
-            Components.onTheEventThread(() ->
-            {
-                model.deleteRoute("OB-577 X");
-                return null;
-            });
+            Components.run(() -> model.deleteRoute("OB-577 X"));
             aListedRoute("OB-577 X", aFreeLocalRouteId() + 7, 45);
 
             String was = RouteEditing.commandsOf(model.getRoute("OB-577 X"));

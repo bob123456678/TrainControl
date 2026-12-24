@@ -320,11 +320,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         return s;
     }
 
-    private static String summaryText(UsageChart chart)
-    {
-        return Components.onTheEventThread(() -> summary(chart).getText());
-    }
-
     /** The first day under the chart, the line above it and the last day under it, as `period` builds them. */
     private static String periodText(UsageChart chart)
     {
@@ -642,7 +637,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         assertEquals(periodText(chart), period(today.minusDays(29), today, 8 * H + 45 * M, 2),
             "the default summary");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Rectangle plot = new Rectangle(SwingUtilities.convertPoint(panel(chart).getParent(), panel(chart).getLocation(),
                 chart.getContentPane()), panel(chart).getSize());
@@ -659,8 +654,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
                 "the dates are not below the chart");
             assertEquals(left.x, plot.x, "the first day is not at the chart's left edge");
             assertEquals(right.x + lastDay.getWidth(), plot.x + plot.width, "the last day is not at the chart's right edge");
-
-            return null;
         });
 
         int[] days = {7, 30, 90};
@@ -1340,12 +1333,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
     private static void move(UsageChartPanel p, int id, int x, int y)
     {
-        Components.onTheEventThread(() ->
-        {
-            p.dispatchEvent(new MouseEvent(p, id, System.currentTimeMillis(), 0, x, y, 0, false));
-
-            return null;
-        });
+        Components.run(() -> p.dispatchEvent(new MouseEvent(p, id, System.currentTimeMillis(), 0, x, y, 0, false)));
 
         Components.settle();
     }
@@ -1454,17 +1442,15 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     {
         UsageChart chart = open();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             chart.setSize(1, 1);
             chart.validate();
-
-            return null;
         });
 
         Components.settle();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Component ranges = ranges(chart);
             Component previous = button(chart, I18n.t("stats.chart.previous"));
@@ -1479,8 +1465,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             assertTrue(previousStart - rangesEnd >= 12, "at the smallest window (" + chart.getWidth() + " wide) Previous"
                 + " starts at " + previousStart + ", " + (previousStart - rangesEnd) + " px after the ranges end");
             assertTrue(nextEnd <= chart.getContentPane().getWidth(), "Next runs off the window");
-
-            return null;
         });
     }
 
@@ -1502,12 +1486,10 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         {
             if (size[0] > 0)
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     chart.setSize(size[0], size[1]);
                     chart.validate();
-
-                    return null;
                 });
 
                 Components.settle();
@@ -1571,12 +1553,10 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
         int before = Components.onTheEventThread(() -> panel(chart).getWidth());
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             chart.setSize(chart.getWidth() + 300, chart.getHeight() + 100);
             chart.validate();
-
-            return null;
         });
 
         Components.settle();

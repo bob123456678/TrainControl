@@ -1,6 +1,5 @@
 package ui;
 
-import java.awt.GraphicsEnvironment;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;

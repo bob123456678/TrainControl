@@ -70,7 +70,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     {
         JTable table = table();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Rectangle r = table.getCellRect(row, TEST, false);
             int x = r.x + r.width / 2;
@@ -81,8 +81,6 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
             {
                 table.dispatchEvent(new MouseEvent(table, id, t, 0, x, y, 1, false, MouseEvent.BUTTON1));
             }
-
-            return null;
         });
 
         Components.settle();
@@ -208,7 +206,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
         try
         {
             // The press and the close in one event, well inside the press's 300 ms
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 Rectangle r = table.getCellRect(F, TEST, false);
                 long t = System.currentTimeMillis();
@@ -220,8 +218,6 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
                 }
 
                 SettingsWindow.showing().dispose();
-
-                return null;
             });
 
             assertTrue(Components.waitFor(() -> loc.getF(F), WAIT), "precondition: the press did not switch F" + F);
@@ -275,12 +271,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.FUNCTIONS, null));
         assertTrue(SettingsWindow.awaited() != null);
 
-        Components.onTheEventThread(() ->
-        {
-            table().setValueAt(Boolean.TRUE, F + 1, 3);
-
-            return null;
-        });
+        Components.run(() -> table().setValueAt(Boolean.TRUE, F + 1, 3));
 
         Components.settle();
         SettingsWindow.press(SettingsWindow.save());

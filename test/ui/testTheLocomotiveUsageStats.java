@@ -322,12 +322,7 @@ public class testTheLocomotiveUsageStats
     {
         JTabbedPane tabs = (JTabbedPane) field(ui, "KeyboardTab");
 
-        Components.onTheEventThread(() ->
-        {
-            tabs.setSelectedIndex(0);
-
-            return null;
-        });
+        Components.run(() -> tabs.setSelectedIndex(0));
 
         charlie.getHistoricalOperatingTime().put(day(0), 25 * MINUTE);
 
@@ -439,12 +434,7 @@ public class testTheLocomotiveUsageStats
 
         assertNotNull(open, "the Stats tab has no 30-day usage graph button");
 
-        Components.onTheEventThread(() ->
-        {
-            open.doClick();
-
-            return null;
-        });
+        Components.run(() -> open.doClick());
 
         assertTrue(Components.waitFor(() -> !newWindows(before).isEmpty(), WAIT), "the button opened no window");
 
@@ -541,12 +531,7 @@ public class testTheLocomotiveUsageStats
 
         TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folder.getPath());
 
-        Components.onTheEventThread(() ->
-        {
-            button.doClick();
-
-            return null;
-        });
+        Components.run(() -> button.doClick());
 
         assertFalse(Components.onTheEventThread(button::isEnabled), "the button stays live while its chooser is open");
 
@@ -559,12 +544,7 @@ public class testTheLocomotiveUsageStats
         assertTrue(Pattern.matches("TC_locstats_\\d{8}_\\d{6}\\.csv", proposed),
             "the chooser's proposed name is not a dated TC_locstats file: " + proposed);
 
-        Components.onTheEventThread(() ->
-        {
-            chooser.cancelSelection();
-
-            return null;
-        });
+        Components.run(() -> chooser.cancelSelection());
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(button::isEnabled), WAIT),
             "canceling the chooser did not give the button back");
@@ -599,12 +579,7 @@ public class testTheLocomotiveUsageStats
         {
             holder[0] = answering;
 
-            Components.onTheEventThread(() ->
-            {
-                exportButton().doClick();
-
-                return null;
-            });
+            Components.run(() -> exportButton().doClick());
 
             assertTrue(Components.waitFor(good::isFile, WAIT), "the second place was never written");
             assertTrue(answering.awaitAsked(1, WAIT), "nothing said the first place could not be written");
@@ -635,14 +610,12 @@ public class testTheLocomotiveUsageStats
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 table.getTableHeader().setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(),
                     Math.round(was.getSize() * 1.25f)));
                 sidebar.setSelectedComponent(stats);
                 ((LocomotiveStats) stats).refresh();
-
-                return null;
             });
 
             Components.settle();
@@ -678,13 +651,11 @@ public class testTheLocomotiveUsageStats
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 table.getTableHeader().setFont(was);
                 sidebar.setSelectedIndex(tabWas);
                 ((LocomotiveStats) stats).refresh();
-
-                return null;
             });
 
             Components.settle();
@@ -737,7 +708,7 @@ public class testTheLocomotiveUsageStats
     /** Types into the filter: the text, then the key's release that follows each letter, to the field's own listeners. */
     private static void type(JTextField filter, String text)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             filter.setText(text);
 
@@ -745,8 +716,6 @@ public class testTheLocomotiveUsageStats
                 KeyEvent.VK_E, 'e');
 
             for (java.awt.event.KeyListener listener : filter.getKeyListeners()) listener.keyReleased(released);
-
-            return null;
         });
     }
 
@@ -754,12 +723,7 @@ public class testTheLocomotiveUsageStats
     {
         JButton refresh = (JButton) Components.withText(stats, I18n.t("ui.refresh"));
 
-        Components.onTheEventThread(() ->
-        {
-            refresh.doClick();
-
-            return null;
-        });
+        Components.run(() -> refresh.doClick());
 
         Components.settle();
     }
@@ -776,12 +740,7 @@ public class testTheLocomotiveUsageStats
     {
         try (Answering answering = Answering.start(message -> null).choosing(to))
         {
-            Components.onTheEventThread(() ->
-            {
-                exportButton().doClick();
-
-                return null;
-            });
+            Components.run(() -> exportButton().doClick());
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(exportButton()::isEnabled), WAIT),
                 "the export did not finish");
@@ -841,14 +800,12 @@ public class testTheLocomotiveUsageStats
     /** Closes every window and dialog that was not showing when the class began, except the main window. */
     private static void closeStrayWindows()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
                 if (w.isShowing() && w != ui && !windowsAtStart.contains(w)) w.dispose();
             }
-
-            return null;
         });
     }
 

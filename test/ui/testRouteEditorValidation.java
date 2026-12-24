@@ -1409,7 +1409,7 @@ public class testRouteEditorValidation
 
     private static void typeADigit(final java.awt.Component on, final char digit)
     {
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -1419,8 +1419,6 @@ public class testRouteEditorValidation
                 java.awt.event.KeyEvent.VK_UNDEFINED, digit));
             on.dispatchEvent(new java.awt.event.KeyEvent(on, java.awt.event.KeyEvent.KEY_RELEASED, now + 1, 0,
                 java.awt.event.KeyEvent.VK_0 + digit - '0', digit));
-
-            return null;
         });
 
         support.Components.settle();
@@ -1515,17 +1513,16 @@ public class testRouteEditorValidation
             {
                 final int wide = size[0], screen = size[1];
 
-                support.Components.onTheEventThread(() ->
+                support.Components.run(() ->
                 {
                     frame.setLocation(20, 200);
                     stayOn.invoke(frame, new java.awt.Rectangle(0, 0, wide, screen), taskbar);
                     frame.validate();
-                    return null;
                 });
 
                 support.Components.settle();
 
-                support.Components.onTheEventThread(() ->
+                support.Components.run(() ->
                 {
                     java.awt.Rectangle now = frame.getBounds();
 
@@ -1560,8 +1557,6 @@ public class testRouteEditorValidation
 
                         assertTrue(room >= table.getRowHeight(), "a table shows no whole row: " + room);
                     }
-
-                    return null;
                 });
             }
 
@@ -1569,13 +1564,12 @@ public class testRouteEditorValidation
             for (java.awt.Rectangle usable : new java.awt.Rectangle[] {new java.awt.Rectangle(0, 40, 1366, 680),
                 new java.awt.Rectangle(62, 0, 1304, 720), new java.awt.Rectangle(0, 0, 1366, 352)})
             {
-                support.Components.onTheEventThread(() ->
+                support.Components.run(() ->
                 {
                     frame.setLocation(0, 0);
                     stayOn.invoke(frame, new java.awt.Rectangle(0, 0, 1366, usable.y + usable.height),
                         new java.awt.Insets(usable.y, usable.x, 0, 0));
                     assertTrue(usable.contains(frame.getBounds()), frame.getBounds() + " is not inside " + usable);
-                    return null;
                 });
             }
         });
@@ -1583,7 +1577,7 @@ public class testRouteEditorValidation
         final java.awt.Rectangle small = new java.awt.Rectangle(0, 0, 1366, 0);
         final java.lang.reflect.InvocationHandler main = overAMainWindowOn(small);
 
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             org.traincontrol.gui.route.RouteEditorWindow asked = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
             small.height = asked.getHeight() - 40;
@@ -1603,8 +1597,6 @@ public class testRouteEditorValidation
             {
                 built.dispose();
             }
-
-            return null;
         });
     }
 
@@ -3895,7 +3887,7 @@ public class testRouteEditorValidation
             final javax.swing.JTable table = showCommands(frame, 11, 12);
 
             selectLines(table, 0, 0);
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 table.editCellAt(0, COMMAND_TARGET);
 
@@ -3903,8 +3895,6 @@ public class testRouteEditorValidation
 
                 field.setText("123");
                 field.setCaretPosition(1);
-
-                return null;
             });
 
             asIfFocusedOn(table, owner -> support.Keys.press(owner, java.awt.event.KeyEvent.VK_DELETE));

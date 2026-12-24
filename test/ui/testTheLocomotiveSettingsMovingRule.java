@@ -14,9 +14,7 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -143,12 +141,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         who.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         Components.settle();
     }
@@ -182,12 +175,7 @@ public class testTheLocomotiveSettingsMovingRule
             assertNotNull(item, "the key's menu has no \"" + entries[i] + "\"");
             assertTrue(Components.onTheEventThread(item::isEnabled), "\"" + entries[i] + "\" is gray");
 
-            Components.onTheEventThread(() ->
-            {
-                item.doClick(0);
-
-                return null;
-            });
+            Components.run(() -> item.doClick(0));
 
             Mouse.closeMenus();
 
@@ -247,18 +235,14 @@ public class testTheLocomotiveSettingsMovingRule
 
         AbstractButton delete = Components.withText(tile[0], I18n.t("loc.ui.menuDeleteFromDatabase"));
 
-        assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
+        assertEquals(SettingsWindow.asked(() -> Components.run(() ->
         {
             delete.doClick(0);
-
-            return null;
         })), Arrays.asList(stop(NAME)), "the tile's Delete did not refuse a moving train");
 
-        assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
+        assertEquals(SettingsWindow.asked(() -> Components.run(() ->
         {
             ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
-
-            return null;
         })), Arrays.asList(stop(NAME)), "Control+Delete's path did not refuse a moving train");
 
         assertNotNull(model.getLocByName(NAME), "a moving train was deleted");
@@ -367,12 +351,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         loc.setSpeed(0);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         assertTrue(Components.waitFor(() -> !Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT),
             "the strip stayed up after the train stopped");
@@ -394,12 +373,7 @@ public class testTheLocomotiveSettingsMovingRule
         {
             loc.setSpeed(0);
 
-            Components.onTheEventThread(() ->
-            {
-                ui.repaintLoc(true, null);
-
-                return null;
-            });
+            Components.run(() -> ui.repaintLoc(true, null));
         }, stop(NAME), 51);
 
         MainWindow.power(ui, model, false);
@@ -442,12 +416,7 @@ public class testTheLocomotiveSettingsMovingRule
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the door did not open the window");
         SettingsWindow.awaited();
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(speed);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(speed));
 
         assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit in a locked window");
 
@@ -586,12 +555,10 @@ public class testTheLocomotiveSettingsMovingRule
         LocomotiveSettingsWindow window = SettingsWindow.showing();
         JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.getWidth(), window.getMinimumSize().height);
             window.validate();
-
-            return null;
         });
 
         run(loc);
@@ -599,7 +566,7 @@ public class testTheLocomotiveSettingsMovingRule
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT));
 
         // Asked well before the next tick, which grows the window anyway
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.validate();
 
@@ -607,8 +574,6 @@ public class testTheLocomotiveSettingsMovingRule
 
             assertTrue(page.getHeight() >= page.getMinimumSize().height, "with the strip up, the tab is "
                 + page.getHeight() + " tall, short of the " + page.getMinimumSize().height + " it needs");
-
-            return null;
         });
     }
 
@@ -640,11 +605,9 @@ public class testTheLocomotiveSettingsMovingRule
 
             everyDoorOpensLocked(I18n.t("loc.ui.settingsAutonomyStrip"));
 
-            assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
+            assertEquals(SettingsWindow.asked(() -> Components.run(() ->
             {
                 ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
-
-                return null;
             })), Arrays.asList(I18n.t(AUTONOMY)), "Delete did not refuse while autonomy runs");
 
             assertNotNull(model.getLocByName(NAME));
@@ -735,12 +698,7 @@ public class testTheLocomotiveSettingsMovingRule
 
             SettingsWindow.type("settings.name", NAME);
 
-            Components.onTheEventThread(() ->
-            {
-                SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(66);
-
-                return null;
-            });
+            Components.run(() -> SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(66));
 
             SettingsWindow.press(SettingsWindow.save());
 
@@ -911,12 +869,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         loc.setSpeed(0);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         assertTrue(Components.waitFor(() -> !Components.onTheEventThread(strip::isVisible), WAIT), "the strip stayed up after the train stopped");
 

@@ -745,18 +745,11 @@ public class testPicturesAreSharpOnAScaledScreen
             caption.setTileGeometry(60, 0, 0, StationCaption.captionOffset(60, caption.lineHeight()));
             caption.setSize(caption.getPreferredSize());
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
-                        javax.swing.JLabel.class, java.awt.Point.class, org.traincontrol.gui.layout.DiagramEditing.class)
-                        .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new AssertionError(e);
-                }
+                support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
+                    javax.swing.JLabel.class, java.awt.Point.class, org.traincontrol.gui.layout.DiagramEditing.class)
+                    .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
             });
 
             Object drag = support.Reflect.get(LayoutEditor.class, editor.get(), "trainDrag");

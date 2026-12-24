@@ -231,7 +231,7 @@ public class testADirectionCarriesOnAlongTheLine
 
             try (Answering clicked = answering(null, null))
             {
-                Components.onTheEventThread(() -> { panel.tileClicked(at(2), null, false); return null; });
+                Components.run(() -> panel.tileClicked(at(2), null, false));
                 asked.addAll(clicked.asked());
             }
 
@@ -360,15 +360,13 @@ public class testADirectionCarriesOnAlongTheLine
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.AbstractButton found = Components.withText(panel.buildTileMenu(at(x), null), item);
 
                 assertNotNull(found, "the menu of " + at(x) + " has no " + item);
 
                 found.doClick();
-
-                return null;
             });
         }
         finally

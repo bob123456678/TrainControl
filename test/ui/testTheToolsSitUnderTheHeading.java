@@ -202,36 +202,29 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
 
         final LayoutEditor on = editor;
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
-                java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
-                java.lang.reflect.Method rowAt = LayoutEditor.class.getDeclaredMethod("pageRowAt", java.awt.Point.class);
+            java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
+            java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
+            java.lang.reflect.Method rowAt = LayoutEditor.class.getDeclaredMethod("pageRowAt", java.awt.Point.class);
 
-                build.setAccessible(true);
-                wrap.setAccessible(true);
-                rowAt.setAccessible(true);
+            build.setAccessible(true);
+            wrap.setAccessible(true);
+            rowAt.setAccessible(true);
 
-                javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, java.util.Collections.singletonList(PAGE));
-                javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
+            javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, java.util.Collections.singletonList(PAGE));
+            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
 
-                scroll.setSize(scroll.getPreferredSize());
-                scroll.doLayout();
-                scroll.getViewport().doLayout();
+            scroll.setSize(scroll.getPreferredSize());
+            scroll.doLayout();
+            scroll.getViewport().doLayout();
 
-                int rows = LayoutEditor.SIDEBAR_ROWS_AT_LEAST * 24;
+            int rows = LayoutEditor.SIDEBAR_ROWS_AT_LEAST * 24;
 
-                assertEquals(scroll.getPreferredSize().height, rows, "the one-page list's height");
-                assertEquals(list.getHeight(), scroll.getViewport().getHeight(), "the list does not fill its rows");
-                assertEquals(rowAt.invoke(on, new java.awt.Point(10, 12)), 0, "the page's own row");
-                assertEquals(rowAt.invoke(on, new java.awt.Point(10, rows - 12)), -1, "an empty row names a page");
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new AssertionError(e);
-            }
+            assertEquals(scroll.getPreferredSize().height, rows, "the one-page list's height");
+            assertEquals(list.getHeight(), scroll.getViewport().getHeight(), "the list does not fill its rows");
+            assertEquals(rowAt.invoke(on, new java.awt.Point(10, 12)), 0, "the page's own row");
+            assertEquals(rowAt.invoke(on, new java.awt.Point(10, rows - 12)), -1, "an empty row names a page");
         });
 
         support.FrozenEditor.dispose(editor);
@@ -285,44 +278,37 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
 
         final LayoutEditor on = editor;
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
-                java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
+            java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
+            java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
 
-                build.setAccessible(true);
-                wrap.setAccessible(true);
+            build.setAccessible(true);
+            wrap.setAccessible(true);
 
-                java.util.List<String> pages = new java.util.ArrayList<>();
+            java.util.List<String> pages = new java.util.ArrayList<>();
 
-                for (int at = 1; at <= 40; at++) pages.add(at + " - Page");
+            for (int at = 1; at <= 40; at++) pages.add(at + " - Page");
 
-                javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, pages);
-                javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
+            javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, pages);
+            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
 
-                scroll.setSize(scroll.getPreferredSize());
-                scroll.doLayout();
-                scroll.getViewport().doLayout();
+            scroll.setSize(scroll.getPreferredSize());
+            scroll.doLayout();
+            scroll.getViewport().doLayout();
 
-                list.scrollRectToVisible(list.getCellBounds(39, 39));
+            list.scrollRectToVisible(list.getCellBounds(39, 39));
 
-                assertTrue(scroll.getViewport().getViewPosition().y > 0, "precondition: the long list did not scroll");
+            assertTrue(scroll.getViewport().getViewPosition().y > 0, "precondition: the long list did not scroll");
 
-                // Not clicked: a click would switch to a page the editor does not have
-                press(list, 39 * 24 + 12, false);
+            // Not clicked: a click would switch to a page the editor does not have
+            press(list, 39 * 24 + 12, false);
 
-                assertEquals(list.getSelectedIndex(), 39, "a press on the scrolled list's last row did not select it");
+            assertEquals(list.getSelectedIndex(), 39, "a press on the scrolled list's last row did not select it");
 
-                press(list, 30 * 24 + 12, false);
+            press(list, 30 * 24 + 12, false);
 
-                assertEquals(list.getSelectedIndex(), 30, "a press on a scrolled list's row did not select it");
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new AssertionError(e);
-            }
+            assertEquals(list.getSelectedIndex(), 30, "a press on a scrolled list's row did not select it");
         });
 
         support.FrozenEditor.dispose(editor);

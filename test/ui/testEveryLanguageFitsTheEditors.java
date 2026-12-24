@@ -279,11 +279,7 @@ public class testEveryLanguageFitsTheEditors
 
         // The warnings line is built when the checks last ran, in the language then spoken: the claims before this one
         // left the last of them in it.  Rebuilt here, so the window is measured and drawn with its own language's text.
-        Components.onTheEventThread(() ->
-        {
-            railway.ui.autonomyLifecycle().refreshAutonomyFindings();
-            return null;
-        });
+        Components.run(() -> railway.ui.autonomyLifecycle().refreshAutonomyFindings());
         JLabel line = (JLabel) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class,
             railway.ui.autonomyOverlayToggle(), "findings");
 
@@ -343,12 +339,10 @@ public class testEveryLanguageFitsTheEditors
         {
             layout.setLocomotivesToRun(was);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.ui.setBounds(bounds);
                 tabs.forEach(JTabbedPane::setSelectedIndex);
-
-                return null;
             });
 
             railway.ui.repaintAutoLocListFull();

@@ -6,7 +6,6 @@ import support.ProgramConstants;
 import support.Display;
 import support.TestStationAddress;
 
-import java.awt.GraphicsEnvironment;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;

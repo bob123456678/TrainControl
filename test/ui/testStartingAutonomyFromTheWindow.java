@@ -99,14 +99,12 @@ public class testStartingAutonomyFromTheWindow
     {
         if (asOpened == null) throw new SkipException("the class did not set up");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.edits().restoreSetup(asOpened);
 
             ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(
                 session.trains().placementsAutonomyWillWrite().values()));
-
-            return null;
         });
 
         Components.settle();
@@ -253,12 +251,10 @@ public class testStartingAutonomyFromTheWindow
     @Test(dataProvider = "refusedSettings")
     public void testARefusedSetupSaysWhichValueIsWrong(String setting, Object value, String reason) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.fold().setGlobal(setting, value);
             ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), false, false);
-
-            return null;
         });
         Components.settle();
 
@@ -342,13 +338,11 @@ public class testStartingAutonomyFromTheWindow
         assertFalse(button.isEnabled(), "Return Home is still offered");
 
         atRest();
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Reflect.set(home.getClass(), home, "returnHomeTriage", null);
             model.getAutoLayout().invalidate("a program said so");
             Reflect.method(home.getClass(), "paintReturnHomeFromTheAnswer", Layout.class).invoke(home, model.getAutoLayout());
-
-            return null;
         });
 
         assertFalse(button.isEnabled(), "an answer from before offers Return Home again");
@@ -1099,12 +1093,7 @@ public class testStartingAutonomyFromTheWindow
     {
         forceEndAHeldRun(message ->
         {
-            Components.onTheEventThread(() ->
-            {
-                gracefulStop().doClick();
-
-                return null;
-            });
+            Components.run(() -> gracefulStop().doClick());
 
             return Answering.press(I18n.t("ui.ok"));
         }, () -> null);
@@ -1768,12 +1757,10 @@ public class testStartingAutonomyFromTheWindow
 
         assertNotNull(station, "precondition: no named station");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.getStore().setPointName(station, "");
             session.rebuild();
-
-            return null;
         });
 
         Components.settle();
@@ -1965,11 +1952,7 @@ public class testStartingAutonomyFromTheWindow
             org.traincontrol.automation.HomeStaging.Outcome.class, List.class).invoke(home(),
             org.traincontrol.automation.HomeStaging.Outcome.ALREADY_HOME, null);
 
-        Components.onTheEventThread(() ->
-        {
-            ((AutonomyLifecycle.Main) ui).disableReturnHome(home);
-            return null;
-        });
+        Components.run(() -> ((AutonomyLifecycle.Main) ui).disableReturnHome(home));
 
         final JButton button = MainWindow.part(ui, "returnHomeButton");
 
@@ -2206,13 +2189,11 @@ public class testStartingAutonomyFromTheWindow
 
         final List<Boolean> grayed = java.util.Collections.synchronizedList(new ArrayList<>());
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             button.setEnabled(true);
 
             button.addPropertyChangeListener("enabled", e -> { if (Boolean.FALSE.equals(e.getNewValue())) grayed.add(true); });
-
-            return null;
         });
 
         return grayed;
@@ -2298,12 +2279,11 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     relabel();
                     ui.setSize(was);
                     ui.validate();
-                    return null;
                 });
             }
 
@@ -2421,12 +2401,10 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     ui.setSize(was);
                     ui.validate();
-
-                    return null;
                 });
             }
 
@@ -2468,12 +2446,7 @@ public class testStartingAutonomyFromTheWindow
     /** Runs the work with the window on screen, hidden again after: this class's window is otherwise never shown. */
     private static void onScreen(java.util.concurrent.Callable<?> work) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.setVisible(true);
-
-            return null;
-        });
+        Components.run(() -> ui.setVisible(true));
 
         // Left up, as the app's window is: a later question over a hidden window would hang off a closed one
         work.call();

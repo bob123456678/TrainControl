@@ -15,7 +15,6 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.InfoMark;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.SettingsWindow;
@@ -348,12 +347,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 LocomotiveSettingsWindow window = SettingsWindow.showing();
 
                 // A drag to 400 pixels, as far as a minimum the window has set lets it go (an unset one stops nothing)
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     window.setSize(window.isMinimumSizeSet() ? Math.max(400, window.getMinimumSize().width) : 400, window.getHeight());
                     window.validate();
-
-                    return null;
                 });
                 Components.settle();
 
@@ -447,7 +444,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
                     String at = lang + ", tab " + t + ", " + Components.onTheEventThread(window::getHeight) + " tall: ";
 
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         int tallest = 0;
 
@@ -460,8 +457,6 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
                         assertEquals(tabs.getSelectedComponent().getHeight(), tallest,
                             at + "the tab's height is not the tallest tab's least");
-
-                        return null;
                     });
                     assertWholeAtTheShortest(window, at, tabs.getSelectedIndex() == 0);
                 }
@@ -518,7 +513,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     /** Save and Cancel are whole, and so is Basic Settings' first heading when it is showing. */
     private static void assertWholeAtTheShortest(LocomotiveSettingsWindow window, String at, boolean basic)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (javax.swing.JButton b : new javax.swing.JButton[] { SettingsWindow.save(), SettingsWindow.cancel() })
             {
@@ -530,20 +525,16 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
             assertTrue(!basic || heading != null && shown(heading, new java.awt.Rectangle(heading.getSize())),
                 at + "the " + text + " heading is cut off");
-
-            return null;
         });
     }
 
     /** Drags the window as short as it lets itself go (an unset minimum stops nothing: to 1). */
     private static void shortest(LocomotiveSettingsWindow window)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.getWidth(), window.isMinimumSizeSet() ? window.getMinimumSize().height : 1);
             window.validate();
-
-            return null;
         });
         Components.settle();
     }
@@ -581,12 +572,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     /** Drags the window as narrow as it lets itself go. */
     private static LocomotiveSettingsWindow narrowed(LocomotiveSettingsWindow window)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.isMinimumSizeSet() ? window.getMinimumSize().width : 200, window.getHeight());
             window.validate();
-
-            return null;
         });
         Components.settle();
 
@@ -678,13 +667,11 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 for (int[] e : new int[][] {{java.awt.event.MouseEvent.MOUSE_PRESSED, behavior.x + behavior.width - 1},
                     {java.awt.event.MouseEvent.MOUSE_DRAGGED, header.getWidth()}, {java.awt.event.MouseEvent.MOUSE_RELEASED, header.getWidth()}})
                 {
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         header.dispatchEvent(new java.awt.event.MouseEvent(header, e[0], System.currentTimeMillis(),
                             e[0] == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
                             e[1], behavior.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
-
-                        return null;
                     });
                     Components.settle();
                 }
@@ -964,12 +951,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
             }
         };
 
-        Components.onTheEventThread(() ->
-        {
-            tabs.addComponentListener(count);
-
-            return null;
-        });
+        Components.run(() -> tabs.addComponentListener(count));
 
         try
         {
@@ -979,12 +961,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                tabs.removeComponentListener(count);
-
-                return null;
-            });
+            Components.run(() -> tabs.removeComponentListener(count));
         }
     }
 
@@ -1252,12 +1229,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no preset");
         assertTrue(!Components.onTheEventThread(reset::isEnabled), "Reset All is lit with nothing customized");
 
-        Components.onTheEventThread(() ->
-        {
-            table.setValueAt(Boolean.TRUE, 1, 3);
-
-            return null;
-        });
+        Components.run(() -> table.setValueAt(Boolean.TRUE, 1, 3));
 
         assertTrue(Components.onTheEventThread(clear::isVisible), "a ticked preset did not show Clear Preset");
 
@@ -1290,12 +1262,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
         assertTrue(before > needs, "F" + (loc.getNumF() - 1) + " needs " + needs + " pixels and the column is " + before);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.getWidth() + 300, window.getHeight());
             window.validate();
-
-            return null;
         });
 
         Components.settle();

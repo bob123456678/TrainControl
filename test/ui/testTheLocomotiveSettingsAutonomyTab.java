@@ -94,7 +94,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** The train with these values, and the setup's record of it, in the old format, holding them too. */
     private static void startFrom(int length, boolean reversible, Integer departure, Integer arrival) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength(length);
             train.setReversible(reversible);
@@ -108,8 +108,6 @@ public class testTheLocomotiveSettingsAutonomyTab
             if (arrival != null) record.put("arrivalFunc", arrival);
 
             session.stations().setPointProperty(square, "loc", record);
-
-            return null;
         });
     }
 
@@ -125,7 +123,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Sets the tab's fields as a click would; a function of -1 is None. */
     private static void setTheTab(int length, boolean reversible, int departure, int arrival, Boolean active)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             SettingsWindow.part("autonomy.length", JSpinner.class).setValue(length);
             SettingsWindow.part("autonomy.reversible", JCheckBox.class).setSelected(reversible);
@@ -133,8 +131,6 @@ public class testTheLocomotiveSettingsAutonomyTab
             SettingsWindow.part("autonomy.arrival", JComboBox.class).setSelectedIndex(arrival + 1);
 
             if (active != null) SettingsWindow.part("autonomy.active", JCheckBox.class).setSelected(active);
-
-            return null;
         });
     }
 
@@ -192,12 +188,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     private static void chooseDecoder(Locomotive.decoderType type)
     {
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type));
     }
 
     /**
@@ -255,7 +246,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 try
                 {
@@ -265,8 +256,6 @@ public class testTheLocomotiveSettingsAutonomyTab
                 {
                     throw new IllegalStateException(e);
                 }
-
-                return null;
             });
         }
     }
@@ -436,12 +425,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                model.getAutoLayout().setStagingInProgress(true);
-
-                return null;
-            });
+            Components.run(() -> model.getAutoLayout().setStagingInProgress(true));
 
             openTheTab();
             setTheTab(8, true, -1, -1, null);
@@ -450,12 +434,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                model.getAutoLayout().setStagingInProgress(false);
-
-                return null;
-            });
+            Components.run(() -> model.getAutoLayout().setStagingInProgress(false));
 
             fixture.quiet();
         }
@@ -517,7 +496,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
             javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 field.selectAll();
                 for (char c : "-1a2".toCharArray())
@@ -525,7 +504,6 @@ public class testTheLocomotiveSettingsAutonomyTab
                     field.dispatchEvent(new java.awt.event.KeyEvent(field, java.awt.event.KeyEvent.KEY_TYPED,
                         System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
                 }
-                return null;
             });
             Components.settle();
 
@@ -567,7 +545,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(Components.onTheEventThread(field::getText), "1000", "Train Length does not show 1000");
 
-            Components.onTheEventThread(() -> { field.setValue(field.getValue()); return null; });
+            Components.run(() -> field.setValue(field.getValue()));
 
             assertEquals(Components.onTheEventThread(length::getValue), 1000, "the untouched box lost 1000");
         }
@@ -622,11 +600,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Types into a spinner's box as the keyboard does, leaving the focus where it is. */
     private static void typeInto(String name, String text)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ((JSpinner.DefaultEditor) SettingsWindow.part(name, JSpinner.class).getEditor()).getTextField().setText(text);
-
-            return null;
         });
 
         Components.settle();
@@ -900,16 +876,9 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 try (Answering answering = Answering.start(m -> Answering.pressAt(1)))
                 {
-                    SwingUtilities.invokeAndWait(() ->
+                    Components.run(() ->
                     {
-                        try
-                        {
-                            say.invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null);
-                        }
-                        catch (ReflectiveOperationException e)
-                        {
-                            throw new IllegalStateException(e);
-                        }
+                        say.invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null);
                     });
                     support.Questions.awaitAnswered();
 
@@ -1033,11 +1002,10 @@ public class testTheLocomotiveSettingsAutonomyTab
             excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
             try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     model.deleteLoc(doomed);
                     model.renameLoc(was, doomed);
-                    return null;
                 });
             }
 
@@ -1108,13 +1076,12 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             held = new java.io.RandomAccessFile(second, "r");
             setupBuilt(null);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
                     .invoke(ui.autonomyLifecycle());
                 model.deleteLoc(doomed);
                 model.renameLoc(was, doomed);
-                return null;
             });
 
             // Retry with no setup built (a showing dialog may build one) meets Zzz still held
@@ -1131,11 +1098,10 @@ public class testTheLocomotiveSettingsAutonomyTab
                 "a Retry through a bare store did not keep Zzz as left");
             assertEquals(retried(held), java.util.Arrays.asList(line, line), "not said once, naming Zzz and the"
                 + " rename, and again at the Retry that met it still held");
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 support.Reflect.setRun(ui, "autonomySession", null);
                 ui.getAutonomySession().getStore().save();
-                return null;
             });
 
             for (java.io.File f : new java.io.File[] {file, second})
@@ -1180,12 +1146,11 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
                         .invoke(ui.autonomyLifecycle());
                     model.renameLoc(was, name);
-                    return null;
                 });
             }
 
@@ -2156,17 +2121,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                say.invoke(ui.autonomyLifecycle(), ui, said, java.util.Collections.emptyList(), null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> say.invoke(ui.autonomyLifecycle(), ui, said, java.util.Collections.emptyList(), null));
         support.Questions.awaitAnswered();
     }
 
@@ -2237,17 +2192,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try (Answering answering = Answering.start(rule).looking(look))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    write.invoke(ui.autonomyLifecycle(), ui, databaseSaved);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> write.invoke(ui.autonomyLifecycle(), ui, databaseSaved));
             support.Questions.awaitAnswered();
 
             return answering.questions();
@@ -2365,11 +2310,10 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Sets the square's excluded locomotives on the event thread, and saves the setup when `save`. */
     private static void excludedHere(Object value, boolean save)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(square, "excludedLocs", value);
             if (save) session.getStore().save();
-            return null;
         });
     }
 
@@ -2401,11 +2345,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Renames through the model alone, which no door refuses (OB-537), on the event thread. */
     private static void renamedByTheModel(String from, String to)
     {
-        Components.onTheEventThread(() ->
-        {
-            model.renameLoc(from, to);
-            return null;
-        });
+        Components.run(() -> model.renameLoc(from, to));
     }
 
     /** Renames through the model alone, as no door does, while `file` is held: a record that no door has said. */
@@ -2413,11 +2353,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
         {
-            Components.onTheEventThread(() ->
-            {
-                model.renameLoc(from, to);
-                return null;
-            });
+            Components.run(() -> model.renameLoc(from, to));
         }
 
         assertFalse(((java.util.Collection<?>) support.Reflect.get(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
@@ -2427,11 +2363,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Puts `built` in the window as the setup it has built, null as none, as a user's first opening would. */
     private static void setupBuilt(AutonomySession built)
     {
-        Components.onTheEventThread(() ->
-        {
-            support.Reflect.setRun(ui, "autonomySession", built);
-            return null;
-        });
+        Components.run(() -> support.Reflect.setRun(ui, "autonomySession", built));
     }
 
     /** Imports `file` through Locomotives > Import from CSV, Import pressed and the finishing message closed; what was said. */

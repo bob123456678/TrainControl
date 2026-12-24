@@ -751,12 +751,7 @@ public class testDrivingFromTheKeyboard
         javax.swing.JTabbedPane main = (javax.swing.JTabbedPane) keyboard();
         int was = Components.onTheEventThread(main::getSelectedIndex);
 
-        Components.onTheEventThread(() ->
-        {
-            main.setSelectedIndex(0);
-
-            return null;
-        });
+        Components.run(() -> main.setSelectedIndex(0));
 
         try
         {
@@ -786,12 +781,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                main.setSelectedIndex(was);
-
-                return null;
-            });
+            Components.run(() -> main.setSelectedIndex(was));
         }
     }
 
@@ -1392,7 +1382,7 @@ public class testDrivingFromTheKeyboard
     {
         AccessoryKeyboard keys = keys();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             try
             {
@@ -1402,8 +1392,6 @@ public class testDrivingFromTheKeyboard
             {
                 throw new IllegalStateException(e);
             }
-
-            return null;
         });
 
         assertTrue(waitFor(() -> keys.getPage() == 16), "page 32 did not land on the last tab");
@@ -1434,7 +1422,7 @@ public class testDrivingFromTheKeyboard
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
                 {
@@ -1458,8 +1446,6 @@ public class testDrivingFromTheKeyboard
                         super.paintDirtyRegions();
                     }
                 });
-
-                return null;
             });
 
             Keys.press(keyboard(), KeyEvent.VK_EQUALS);
@@ -1470,12 +1456,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(before);
-
-                return null;
-            });
+            Components.run(() -> javax.swing.RepaintManager.setCurrentManager(before));
         }
 
         goToPage(1);
@@ -1504,12 +1485,10 @@ public class testDrivingFromTheKeyboard
             {
                 int allowed = scale.equals("1.0") ? 0 : 1;
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     System.setProperty("flatlaf.uiScale", scale);
                     com.formdev.flatlaf.FlatLightLaf.setup();
-
-                    return null;
                 });
 
                 AccessoryKeyboard built = Components.onTheEventThread(() ->
@@ -1524,7 +1503,7 @@ public class testDrivingFromTheKeyboard
 
                 int[] out = new int[2];
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     java.awt.Rectangle first = edges(built, built.tab(1));
                     java.awt.Rectangle last = edges(built, built.tab(RANGE_BUTTONS_A_ROW));
@@ -1541,8 +1520,6 @@ public class testDrivingFromTheKeyboard
 
                         out[1] = Math.max(out[1], Math.max(Math.abs(tab.x - a.x), Math.abs(tab.x + tab.width - b.x - b.width)));
                     }
-
-                    return null;
                 });
 
                 assertTrue(out[0] <= allowed, "at " + scale + " the range buttons' row and the keys' grid have outer edges "
@@ -1553,14 +1530,12 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (was == null) System.clearProperty("flatlaf.uiScale");
                 else System.setProperty("flatlaf.uiScale", was);
 
                 com.formdev.flatlaf.FlatLightLaf.setup();
-
-                return null;
             });
         }
     }
@@ -1633,14 +1608,12 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (was == null) System.clearProperty("flatlaf.uiScale");
                 else System.setProperty("flatlaf.uiScale", was);
 
                 com.formdev.flatlaf.FlatLightLaf.setup();
-
-                return null;
             });
         }
     }
@@ -1900,12 +1873,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(before);
-
-                return null;
-            });
+            Components.run(() -> javax.swing.RepaintManager.setCurrentManager(before));
         }
     }
 
@@ -2492,11 +2460,9 @@ public class testDrivingFromTheKeyboard
 
         assertTrue(waitFor(() -> field0("currentButton") == button), "precondition: the letter did not choose its key");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getButtonLocomotive(button) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
         });
 
         assertTrue(waitFor(() -> ui.getButtonLocomotive(button) == loc), "precondition: the locomotive is not on its key");
@@ -2546,7 +2512,7 @@ public class testDrivingFromTheKeyboard
     {
         showing(slider);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             BasicSliderUI look = (BasicSliderUI) slider.getUI();
 
@@ -2574,8 +2540,6 @@ public class testDrivingFromTheKeyboard
                 toX, toY, 0, false, MouseEvent.NOBUTTON));
             slider.dispatchEvent(new MouseEvent(slider, MouseEvent.MOUSE_RELEASED, now + 60, 0,
                 toX, toY, 1, false, MouseEvent.BUTTON1));
-
-            return null;
         });
 
         Components.settle();
@@ -2587,12 +2551,10 @@ public class testDrivingFromTheKeyboard
      */
     private static void doubleRightClick(final Component on)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
                 on.getWidth() / 2, on.getHeight() / 2, 2, false, MouseEvent.BUTTON3));
-
-            return null;
         });
 
         Components.settle();

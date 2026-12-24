@@ -20,7 +20,6 @@ import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -224,12 +223,7 @@ public class testTheLocomotiveSettingsWindow
 
         assertNotNull(settings, "the tile's menu has no Locomotive Settings...");
 
-        Components.onTheEventThread(() ->
-        {
-            settings.doClick(0);
-
-            return null;
-        });
+        Components.run(() -> settings.doClick(0));
 
         LocomotiveSettingsWindow window = SettingsWindow.awaited();
 
@@ -532,12 +526,10 @@ public class testTheLocomotiveSettingsWindow
     {
         open(2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             typeDigits(SettingsWindow.part("notes.startYear", JTextField.class), "1950", 0xFF10);
             typeDigits(SettingsWindow.part("notes.endYear", JTextField.class), "1950", 0x0660);
-
-            return null;
         });
 
         SettingsWindow.press(SettingsWindow.save());
@@ -849,7 +841,7 @@ public class testTheLocomotiveSettingsWindow
     {
         boolean moved = id == java.awt.event.MouseEvent.MOUSE_MOVED;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
 
@@ -865,8 +857,6 @@ public class testTheLocomotiveSettingsWindow
             {
                 throw new IllegalStateException(e);
             }
-
-            return null;
         });
 
         Components.settle();
@@ -892,7 +882,7 @@ public class testTheLocomotiveSettingsWindow
                 javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
                 StringBuilder underlined = new StringBuilder();
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     javax.swing.text.StyledDocument doc = note.getStyledDocument();
 
@@ -903,8 +893,6 @@ public class testTheLocomotiveSettingsWindow
                             underlined.append(note.getText().charAt(i));
                         }
                     }
-
-                    return null;
                 });
 
                 assertEquals(underlined.toString(), NAME, lang + ": the link is not exactly the multi-unit's name");
@@ -1021,12 +1009,10 @@ public class testTheLocomotiveSettingsWindow
     /** Whether the pointer moved to this point of the note shows the hand. */
     private static boolean handAt(javax.swing.JTextPane note, int x, int y)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             note.dispatchEvent(new java.awt.event.MouseEvent(note, java.awt.event.MouseEvent.MOUSE_MOVED,
                 System.currentTimeMillis(), 0, x, y, 0, false));
-
-            return null;
         });
 
         return Components.onTheEventThread(() -> HandPointer.isHand(note.getCursor()));
@@ -1991,12 +1977,7 @@ public class testTheLocomotiveSettingsWindow
 
         JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.setCopyTarget(keyA, false);
-
-            return null;
-        });
+        Components.run(() -> ui.setCopyTarget(keyA, false));
 
         key = MainWindow.showOnKeyA(ui, loc);
 
@@ -2028,7 +2009,7 @@ public class testTheLocomotiveSettingsWindow
     {
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (escape)
             {
@@ -2041,8 +2022,6 @@ public class testTheLocomotiveSettingsWindow
             {
                 window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
             }
-
-            return null;
         });
 
         Components.settle();
@@ -2092,12 +2071,7 @@ public class testTheLocomotiveSettingsWindow
         final java.awt.Window[] owner = new java.awt.Window[1];
         final javax.swing.JFileChooser chooser = chooserShowing(owner);
 
-        Components.onTheEventThread(() ->
-        {
-            chooser.cancelSelection();
-
-            return null;
-        });
+        Components.run(() -> chooser.cancelSelection());
 
         assertSame(owner[0], window, "the chooser hangs off " + owner[0] + ", not the settings window");
     }
@@ -2238,7 +2212,7 @@ public class testTheLocomotiveSettingsWindow
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
         loc.setImageURL(broken.toURI().toString());
-        Components.onTheEventThread(() -> { watch(window).getActionListeners()[0].actionPerformed(null); return null; });
+        Components.run(() -> watch(window).getActionListeners()[0].actionPerformed(null));
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(picture::getIcon) == null, WAIT),
             "the picture that fails to load never took the old one's place");
@@ -2347,14 +2321,12 @@ public class testTheLocomotiveSettingsWindow
         {
             held.values().forEach(java.util.concurrent.CountDownLatch::countDown);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (java.awt.Window w : java.awt.Window.getWindows())
                 {
                     if (w instanceof java.awt.Dialog && cropTitle.equals(((java.awt.Dialog) w).getTitle())) w.dispose();
                 }
-
-                return null;
             });
         }
     }
@@ -2407,12 +2379,7 @@ public class testTheLocomotiveSettingsWindow
     {
         javax.swing.Timer watch = watch(window);
 
-        Components.onTheEventThread(() ->
-        {
-            watch.getActionListeners()[0].actionPerformed(null);
-
-            return null;
-        });
+        Components.run(() -> watch.getActionListeners()[0].actionPerformed(null));
     }
 
     /** Lets the named picture through, and asserts that its pill and these marks came with it. */
@@ -2454,12 +2421,7 @@ public class testTheLocomotiveSettingsWindow
 
         javax.swing.Timer watch = watch(SettingsWindow.showing());
 
-        Components.onTheEventThread(() ->
-        {
-            watch.stop();
-
-            return null;
-        });
+        Components.run(() -> watch.stop());
     }
 
     /** A small picture in a file of its own, gone when the run ends. */
@@ -2584,13 +2546,11 @@ public class testTheLocomotiveSettingsWindow
 
         javax.swing.JFileChooser chooser = chooserShowing(new java.awt.Window[1]);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Components.inside(chooser, javax.swing.JCheckBox.class).setSelected(false);
             chooser.setSelectedFile(file);
             chooser.approveSelection();
-
-            return null;
         });
     }
 
@@ -2654,12 +2614,7 @@ public class testTheLocomotiveSettingsWindow
 
     private static void decoder(Locomotive.decoderType type)
     {
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type));
     }
 
     private static Object invoke(java.lang.reflect.Method m, Object on)
@@ -2691,22 +2646,12 @@ public class testTheLocomotiveSettingsWindow
 
     private static void typeArea(String name, String value)
     {
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part(name, JTextArea.class).setText(value);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part(name, JTextArea.class).setText(value));
     }
 
     private static void speed(int value)
     {
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.speed", JSpinner.class).setValue(value);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.speed", JSpinner.class).setValue(value));
     }
 
     private static int selectedFunction()
@@ -2847,12 +2792,10 @@ public class testTheLocomotiveSettingsWindow
 
         assertEquals(listed(), Arrays.asList(name), "the rows for the end of a long name");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             model.renameLoc(name, "LS elsewhere");
             SettingsWindow.showing().refresh();
-
-            return null;
         });
 
         assertEquals(listed(), Arrays.asList(), "the rows once the locomotive has another name");
@@ -2913,13 +2856,11 @@ public class testTheLocomotiveSettingsWindow
         assertEquals(loc.setLinkedLocomotives(both), 2, "precondition: the consist was not made");
         open(3);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             model.deleteLoc(THIRD);
             model.renameLoc(OTHER, THIRD);
             SettingsWindow.showing().refresh();
-
-            return null;
         });
 
         List<javax.swing.JCheckBox> ticked = Components.all(SettingsWindow.showing().getContentPane(),
@@ -2930,11 +2871,9 @@ public class testTheLocomotiveSettingsWindow
         assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
             "Save lit up though nothing was changed in the window");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Components.find(ticked.get(0).getParent(), javax.swing.JSlider.class, s -> true).setValue(60);
-
-            return null;
         });
         SettingsWindow.press(SettingsWindow.save());
 

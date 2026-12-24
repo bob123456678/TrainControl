@@ -233,12 +233,11 @@ public class testAutonomySetupInTheApp
         AutonomySession session = ui.getAutonomySession();
         java.util.Map<TileKey, String> before = session.trains().placementsAutonomyWillWrite();
         if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (TileKey tile : session.getStore().getNamedTiles())
                 if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.trains().placeLocomotive(tile, TRAIN);
             ui.rebuildRunningLayoutFromSetup(false, java.util.Collections.singleton(TRAIN));
-            return null;
         });
         assertNotNull(standing(TRAIN), "precondition: the train stands on the railway");
         return before;
@@ -259,14 +258,13 @@ public class testAutonomySetupInTheApp
     private static void putBack(java.util.Map<TileKey, String> before) throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.util.Map.Entry<TileKey, String> now : session.trains().placementsAutonomyWillWrite().entrySet())
                 if (TRAIN.equals(now.getValue())) session.trains().placeLocomotive(now.getKey(), null);
             for (java.util.Map.Entry<TileKey, String> was : before.entrySet())
                 session.trains().placeLocomotive(was.getKey(), was.getValue());
             ui.rebuildRunningLayoutFromSetup(false, new java.util.HashSet<>(before.values()));
-            return null;
         });
         model.deleteLoc(TRAIN);
     }
@@ -1183,11 +1181,10 @@ public class testAutonomySetupInTheApp
         {
             setup.save();
             Components.settle();
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 session.trains().placeLocomotive(support.StandingTrain.squareNamed(session, "BottomMainC"), gone);
                 session.saveWithoutReconciling();
-                return null;
             });
             written.put("FIX317E", "fix317e page not downloaded");
             station.setPriority(priority + 6);
@@ -1278,11 +1275,10 @@ public class testAutonomySetupInTheApp
             if (to == null && point.isDestination() && !point.isOccupied() && !point.getName().startsWith("BottomMainC")) to = point;
         assertNotNull(to, "precondition: a free station");
         Point target = to;
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             standing(TRAIN).setLocomotive(null);
             target.setLocomotive(model.getLocByName(TRAIN));
-            return null;
         });
         Components.settle();
         return target.getName();
@@ -1318,10 +1314,9 @@ public class testAutonomySetupInTheApp
     private static void closeStationSettings() throws Exception
     {
         AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (menus != null) menus.closeStationWindows();
-            return null;
         });
         Components.settle();
     }
@@ -1364,11 +1359,7 @@ public class testAutonomySetupInTheApp
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                tab.setSelectedConfiguration(copy);
-                return null;
-            });
+            Components.run(() -> tab.setSelectedConfiguration(copy));
             assertEquals(Components.onTheEventThread(tab::selected), copy, "the tab does not list the copy");
         }
         finally
@@ -1422,12 +1413,11 @@ public class testAutonomySetupInTheApp
         java.lang.reflect.Method release = Reflect.method(tab.getClass(), "defaultLocSpeedMouseReleased",
             java.awt.event.MouseEvent.class);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.rebuildRunningLayoutFromSetup();
             slider.setValue(percent);
             release.invoke(tab, (Object) null);
-            return null;
         });
 
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), percent, "precondition: the tab wrote the railway");
@@ -1487,11 +1477,7 @@ public class testAutonomySetupInTheApp
      */
     private static boolean answeredWhileASearchHolds(Callable<?> first, Runnable then) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.rebuildRunningLayoutFromSetup();
-            return null;
-        });
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
         // The rebuild queues a repaint that reads the railway; let it finish before the monitor is held
         Components.settle();
 
@@ -1842,11 +1828,7 @@ public class testAutonomySetupInTheApp
             assertNotNull(Reflect.method(tab.getClass(), name + "MouseReleased", java.awt.event.MouseEvent.class), name);
         }
 
-        Components.onTheEventThread(() ->
-        {
-            ui.rebuildRunningLayoutFromSetup();
-            return null;
-        });
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
         Layout railway = model.getAutoLayout();
         int moved = letGo(tab, "maxDelay", railway.getMaxDelay());
@@ -1902,11 +1884,7 @@ public class testAutonomySetupInTheApp
         {
             model.getAutoLayout().setActivateRoutes(false);
             model.getAutoLayout().setActivateRouteIDs(java.util.Collections.singletonList(model.getRouteId(picked)));
-            Components.onTheEventThread(() ->
-            {
-                ui.updateAutoRouteList();
-                return null;
-            });
+            Components.run(() -> ui.updateAutoRouteList());
             Components.select(box);
 
             for (boolean on : new boolean[] {false, true})
@@ -1963,11 +1941,10 @@ public class testAutonomySetupInTheApp
 
         assertTrue(value != now && value >= slider.getMinimum() && value <= ceiling, "precondition: " + name + " moves");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             slider.setValue(value);
             release.invoke(tab, (Object) null);
-            return null;
         });
 
         return value;
@@ -2069,11 +2046,7 @@ public class testAutonomySetupInTheApp
         assertNotNull(got.get(), "the script got no setup once the event thread was free");
         assertNotNull(ui.autonomySession(), "the script's call did not build the window's session");
         // The window's parts still hold the session dropped above: it goes back
-        Components.onTheEventThread(() ->
-        {
-            Reflect.setRun(ui, "autonomySession", was);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(ui, "autonomySession", was));
     }
 
     /**

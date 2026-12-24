@@ -370,7 +370,7 @@ public class testAllowedTrainsPerSide
 
         StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), end);
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
         StationDoors.current(window);
         StationDoors.press(window, "station.whichPerSide");
 
@@ -835,7 +835,7 @@ public class testAllowedTrainsPerSide
         assertFalse(Components.onTheEventThread(() -> session.stations().hasTrainsBySide(approach)),
             "precondition: the edit kept the lists per side");
 
-        Components.onTheEventThread(() -> { editor.undo(); return null; });
+        Components.run(() -> editor.undo());
         Components.settle();
         StationDoors.current(window);
 
@@ -848,7 +848,7 @@ public class testAllowedTrainsPerSide
         assertTrue(StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), approach) == window
             && StationDoors.on(window, "station.whichPerSide"), "precondition: the undo did not tick the box");
 
-        Components.onTheEventThread(() -> { editor.redo(); return null; });
+        Components.run(() -> editor.redo());
         Components.settle();
         StationDoors.current(window);
     }
@@ -915,7 +915,7 @@ public class testAllowedTrainsPerSide
         AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
         StationSettingsWindow window = StationDoors.open(panel, approach);
 
-        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        Components.run(() -> window.openAdvancedForTest());
 
         StationDoors.current(window);
 
@@ -924,7 +924,7 @@ public class testAllowedTrainsPerSide
 
     private static void on(Runnable change)
     {
-        Components.onTheEventThread(() -> { change.run(); return null; });
+        Components.run(() -> change.run());
     }
 
     /** The setup with a point holding nothing dropped: the build reads it as a square never set. */

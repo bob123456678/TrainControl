@@ -238,7 +238,7 @@ public class testTheTrainWindow
 
         int onTrain = Components.onTheEventThread(() -> done.getLocationOnScreen().y);
 
-        Components.onTheEventThread(() -> { tabs.setSelectedIndex(0); return null; });
+        Components.run(() -> tabs.setSelectedIndex(0));
         Components.settle();
 
         assertEquals((int) Components.onTheEventThread(() -> done.getLocationOnScreen().y), onTrain,
@@ -335,10 +335,9 @@ public class testTheTrainWindow
         MainWindow.showThePageOf(ui, empty);
         nothingIsSelected();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (TileKey each : session.getReducer().getPoints().keySet()) session.trains().placeLocomotive(each, null);
-            return null;
         });
 
         Railway.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
@@ -415,7 +414,7 @@ public class testTheTrainWindow
 
         assertNotNull(chosen, "the editor's menu on " + square + " has no \"" + item + "\"");
 
-        Components.onTheEventThread(() -> { chosen.doClick(); return null; });
+        Components.run(() -> chosen.doClick());
 
         Components.settle();
     }
@@ -674,11 +673,7 @@ public class testTheTrainWindow
             });
             for (String typed : new String[] {far, ""})
             {
-                Components.onTheEventThread(() ->
-                {
-                    find.setText(typed);
-                    return null;
-                });
+                Components.run(() -> find.setText(typed));
                 Components.settle();
             }
             seen.add(Components.onTheEventThread(() ->
@@ -983,7 +978,7 @@ public class testTheTrainWindow
     private static void standBack(String setupTrain, String copyName, String shown, org.traincontrol.automation.Point shownWas,
         String also)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             org.traincontrol.automation.Layout now = model.getAutoLayout();
 
@@ -998,8 +993,6 @@ public class testTheTrainWindow
             now.moveLocomotive(setupTrain, copyName, false);
 
             if (shownWas != null) now.moveLocomotive(shown, shownWas.getName(), false);
-
-            return null;
         });
 
         Components.settle();
@@ -1060,7 +1053,7 @@ public class testTheTrainWindow
             {
                 org.traincontrol.gui.autonomy.TailCrossedPrompt.answerForTests(null);
 
-                Components.onTheEventThread(() -> { window.dispose(); return null; });
+                Components.run(() -> window.dispose());
             }
 
             org.traincontrol.automation.Layout after = model.getAutoLayout();
@@ -1144,19 +1137,17 @@ public class testTheTrainWindow
 
         assertEquals(session.trains().getLocomotiveNameAt(square), placed, "a choice in the open list acted before it closed");
 
-        Components.onTheEventThread(() -> { list.setPopupVisible(false); return null; });
+        Components.run(() -> list.setPopupVisible(false));
         Components.settle();
 
         assertNull(session.trains().getLocomotiveNameAt(square), "None picked from the list left the train there");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             list.setPopupVisible(true);
             list.setSelectedIndex(1);
             list.firePopupMenuCanceled();
             list.setPopupVisible(false);
-
-            return null;
         });
         Components.settle();
 
@@ -1190,7 +1181,7 @@ public class testTheTrainWindow
                 assertEquals(Components.onTheEventThread(() -> session.stations().unbarredArrivalSides(square)).toString(),
                     "[" + each[1] + "]", "precondition: " + each[0] + "'s ways in have changed");
 
-                Components.onTheEventThread(() -> { session.trains().placeLocomotive(square, null); return null; });
+                Components.run(() -> session.trains().placeLocomotive(square, null));
 
                 Components.settle();
 
@@ -1670,11 +1661,9 @@ public class testTheTrainWindow
 
         assertNotNull(window, "Station Settings did not open from the track diagram");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ((javax.swing.Timer) Reflect.get(window.getClass().getSuperclass(), window, "watch")).stop();
-
-            return null;
         });
 
         return window;
@@ -1698,12 +1687,7 @@ public class testTheTrainWindow
         try
         {
             // A load replaces the main window's setup
-            Components.onTheEventThread(() ->
-            {
-                Reflect.setRun(ui, "autonomySession", null);
-
-                return null;
-            });
+            Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
 
             assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession() != session), "precondition: no other setup");
 
@@ -1715,12 +1699,10 @@ public class testTheTrainWindow
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 Reflect.setRun(ui, "autonomySession", session);
                 window.dispose();
-
-                return null;
             });
         }
     }
@@ -1946,7 +1928,7 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.JComponent list = Components.named(window, "train.train", javax.swing.JComponent.class);
                 javax.swing.JComponent active = Components.named(window, "train.active", javax.swing.JComponent.class);
@@ -1958,8 +1940,6 @@ public class testTheTrainWindow
                 }
 
                 assertEquals(list.getX(), active.getX(), "the train list and Active do not start at one left edge");
-
-                return null;
             });
         }
         finally
@@ -2004,7 +1984,7 @@ public class testTheTrainWindow
             assertTrue(Components.onTheEventThread(list::getWidth) < named, "the train list grew to the long name's "
                 + named + " px: " + Components.onTheEventThread(list::getWidth));
 
-            Components.onTheEventThread(() -> { list.showPopup(); return null; });
+            Components.run(() -> list.showPopup());
             Components.settle();
 
             int open = Components.onTheEventThread(() ->
@@ -2014,7 +1994,7 @@ public class testTheTrainWindow
                 return ((javax.swing.plaf.basic.ComboPopup) popup).getList().getWidth();
             });
 
-            Components.onTheEventThread(() -> { list.hidePopup(); return null; });
+            Components.run(() -> list.hidePopup());
 
             assertTrue(open >= named, "the open list is " + open + " px, too narrow for the long name's " + named + " px");
         }
@@ -2049,7 +2029,7 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() -> { tips.setInitialDelay(60000); return null; });
+            Components.run(() -> tips.setInitialDelay(60000));
 
             Mouse.click(mark);
 
@@ -2062,7 +2042,7 @@ public class testTheTrainWindow
         {
             Mouse.exit(mark);
 
-            Components.onTheEventThread(() -> { tips.setInitialDelay(was); return null; });
+            Components.run(() -> tips.setInitialDelay(was));
 
             SwingUtilities.invokeAndWait(window::dispose);
         }
@@ -2116,7 +2096,7 @@ public class testTheTrainWindow
 
         AbstractButton opens = Components.withText(menu, I18n.t("autosetup.ui.menuStationSettings"));
 
-        Components.onTheEventThread(() -> { opens.doClick(); return null; });
+        Components.run(() -> opens.doClick());
 
         assertEquals(panel.stationSettingsWindow().squareForTest(), square, "the menu opened another square's window");
     }
@@ -2581,7 +2561,7 @@ public class testTheTrainWindow
         assertTrue(window != null && StationDoors.showsTheTrainTab(window), "Place Another Locomotive Here... did not"
             + " open the Train tab");
 
-        Components.onTheEventThread(() -> { window.dispose(); return null; });
+        Components.run(() -> window.dispose());
 
         nothingIsSelected();
 
@@ -2617,7 +2597,7 @@ public class testTheTrainWindow
             "(heading) " + I18n.t("autosetup.ui.menuEditorIsOpen"), I18n.t("autosetup.ui.menuGoToOpenEditor")),
             "with an editor open, the diagram's menu is not its name, the line and the way to the editor");
 
-        Components.onTheEventThread(() -> { editor.setVisible(false); return null; });
+        Components.run(() -> editor.setVisible(false));
 
         Mouse.choose(Menus.item(menu, I18n.t("autosetup.ui.menuGoToOpenEditor")));
 
@@ -2641,7 +2621,7 @@ public class testTheTrainWindow
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::isLayoutEditorOpen), 10000),
             "precondition: the editor did not open");
 
-        Components.onTheEventThread(() -> { ui.forgetLiveSetupMenus(); return null; });
+        Components.run(() -> ui.forgetLiveSetupMenus());
 
         assertNull(Components.onTheEventThread(() -> ui.stationSettingsItem(station)),
             "with an editor open, the diagram still offers Station Settings");
@@ -2946,12 +2926,10 @@ public class testTheTrainWindow
     {
         TileKey sensor = anEmptyStation();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setBarredArrivals(sensor, new java.util.HashSet<>(session.stations().arrivalSides(sensor)));
             ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values()));
-
-            return null;
         });
 
         Components.settle();
@@ -3181,7 +3159,7 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
+            Components.run(() -> staging.set(ui, true));
 
             JPopupMenu running = MainWindow.menuOn(ui, ui, square);
 
@@ -3192,7 +3170,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
+            Components.run(() -> staging.set(ui, false));
         }
     }
 
@@ -3521,7 +3499,7 @@ public class testTheTrainWindow
         {
             train.setTrainLength(5);
 
-            Components.onTheEventThread(() -> { session.trains().placeLocomotive(tunnel, null); return null; });
+            Components.run(() -> session.trains().placeLocomotive(tunnel, null));
 
             Components.settle();
 
@@ -3534,7 +3512,7 @@ public class testTheTrainWindow
             assertNotNull(item, "the editor's menu on Tunnel has no Place " + name);
             assertTrue(item.isEnabled(), "Place " + name + " is grayed with no route running");
 
-            Components.onTheEventThread(() -> { item.doClick(); return null; });
+            Components.run(() -> item.doClick());
 
             assertEquals(session.trains().getLocomotiveNameAt(tunnel), name, "the item did not put the selected train on Tunnel");
             assertEquals(session.getArrivedFrom(tunnel), "N", "the placement recorded no arrival side, or the wrong one");
@@ -3643,7 +3621,7 @@ public class testTheTrainWindow
 
             assertNotNull(item, "the editor's menu on Tunnel has no Place " + name);
 
-            Components.onTheEventThread(() -> { item.doClick(); return null; });
+            Components.run(() -> item.doClick());
 
             return null;
         }, false);
@@ -3679,7 +3657,7 @@ public class testTheTrainWindow
 
             assertNotNull(item, "precondition: the editor's menu has no Place " + name + " over " + was);
 
-            Components.onTheEventThread(() -> { item.doClick(); return null; });
+            Components.run(() -> item.doClick());
 
             cancelOnceOnTheRailway(name);
 
@@ -3730,7 +3708,7 @@ public class testTheTrainWindow
 
         assertNotNull(item, "precondition: no Place " + name);
 
-        Components.onTheEventThread(() -> { item.doClick(); return null; });
+        Components.run(() -> item.doClick());
 
         return name;
     }
@@ -3752,7 +3730,7 @@ public class testTheTrainWindow
 
             Components.drain(8);
 
-            Components.onTheEventThread(() -> { window.dispose(); return null; });
+            Components.run(() -> window.dispose());
 
             return null;
         });
@@ -3870,7 +3848,7 @@ public class testTheTrainWindow
 
         assertNotNull(place, "precondition: no Place " + name);
 
-        Components.onTheEventThread(() -> { place.doClick(); return null; });
+        Components.run(() -> place.doClick());
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> square.equals(session.getStationIndex()
             .squareOf(model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name))))), 20000),
@@ -3880,7 +3858,7 @@ public class testTheTrainWindow
     /** Takes these trains off the railway alone, so none a claim stood there outlives it. */
     private static void offTheRailway(java.util.Collection<String> trains)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (String each : trains)
             {
@@ -3888,8 +3866,6 @@ public class testTheTrainWindow
 
                 if (at != null) model.getAutoLayout().moveLocomotive(null, at.getName(), false);
             }
-
-            return null;
         });
 
         Components.settle();
@@ -4162,7 +4138,7 @@ public class testTheTrainWindow
                 break;
             }
 
-            Components.onTheEventThread(() -> { session.stations().setStation(sq, false); return null; });
+            Components.run(() -> session.stations().setStation(sq, false));
         }
 
         assertNotNull(two, "precondition: no plain sensor on " + PAGE + " makes a station with two sides");
@@ -4173,13 +4149,11 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 session.trains().placeLocomotive(square, name);
                 session.setArrivedFrom(square, sides.get(0).name());
                 ui.rebuildRunningLayoutFromSetup();
-
-                return null;
             });
 
             Components.settle();
@@ -4332,7 +4306,7 @@ public class testTheTrainWindow
             // Off the railway too, as LocomotiveActions.deleteLoc does
             final Locomotive deleted = model.getLocByName(name);
             SwingUtilities.invokeAndWait(() -> assertTrue(model.deleteLoc(name), "precondition: delete refused"));
-            Components.onTheEventThread(() -> { model.getAutoLayout().locDeleted(deleted); return null; });
+            Components.run(() -> model.getAutoLayout().locDeleted(deleted));
 
             Components.onTheEventThread(() -> model.newMM2Locomotive(name, 79));
 
@@ -4534,7 +4508,7 @@ public class testTheTrainWindow
         {
             AutonomyEditorPanel panel = editorOpen ? theEditorsPanel() : null;
 
-            Components.onTheEventThread(() -> { asAfterARun(setupTrain, copyName, other, brought); return null; });
+            Components.run(() -> asAfterARun(setupTrain, copyName, other, brought));
 
             Components.settle();
 
@@ -4663,14 +4637,12 @@ public class testTheTrainWindow
         {
             final String copy = model.getAutoLayout().getLocomotiveLocation(displaced).getName();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 model.getAutoLayout().moveLocomotive(null, copy, false);
 
                 assertTrue(model.getAutoLayout().moveLocomotive(onTheRailway, copy, false),
                     "precondition: " + onTheRailway + " could not be stood on Tunnel");
-
-                return null;
             });
 
             Components.settle();
@@ -4730,7 +4702,7 @@ public class testTheTrainWindow
     /** Lifts whatever stands on this square's copies off the railway alone. */
     private static void offTheRailwayAt(TileKey square)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (String copy : session.stations().facingsFor(square).keySet())
             {
@@ -4738,8 +4710,6 @@ public class testTheTrainWindow
 
                 if (point != null && point.getCurrentLocomotive() != null) model.getAutoLayout().moveLocomotive(null, copy, false);
             }
-
-            return null;
         });
 
         Components.settle();
@@ -4815,13 +4785,11 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.moveLocomotive(null, copy.getName(), false);
 
                 assertTrue(railway.moveLocomotive(x, copy.getName(), false), "precondition: " + x + " could not be stood there");
-
-                return null;
             });
 
             Components.settle();
@@ -4841,12 +4809,10 @@ public class testTheTrainWindow
         finally
         {
             // The railway as the setup has it again, for the claims after this one
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.moveLocomotive(null, copy.getName(), false);
                 railway.moveLocomotive(inTheSetup, copy.getName(), false);
-
-                return null;
             });
 
             Components.settle();
@@ -4978,7 +4944,7 @@ public class testTheTrainWindow
 
             assertNotNull(onTunnel, "precondition: the editor's menu on Tunnel has no Place " + name);
 
-            Components.onTheEventThread(() -> { onTunnel.doClick(); return null; });
+            Components.run(() -> onTunnel.doClick());
 
             assertStandsFromTheNorthWithItsTail(train, tunnelPre);
 
@@ -5005,7 +4971,7 @@ public class testTheTrainWindow
 
             assertNotNull(item, "precondition: the editor's menu has no Place " + name + " on an empty station");
 
-            Components.onTheEventThread(() -> { item.doClick(); return null; });
+            Components.run(() -> item.doClick());
 
             final TileKey target = empty;
 
@@ -5514,13 +5480,13 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() -> { snapshot.invoke(open); return null; });
+            Components.run(() -> snapshot.invoke(open));
 
             reverse(name, copyBefore);
 
             final String turned = standingAndFacing(name);
 
-            Components.onTheEventThread(() -> { open.undo(); return null; });
+            Components.run(() -> open.undo());
 
             Components.settle();
 
@@ -5574,13 +5540,11 @@ public class testTheTrainWindow
         final java.lang.reflect.Method remember = Reflect.method(LayoutEditor.class, "rememberAutonomy",
             AutonomySession.class);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             snapshot.invoke(open);
 
             if (change.call()) remember.invoke(open, session);
-
-            return null;
         });
 
         Components.settle();
@@ -5640,7 +5604,7 @@ public class testTheTrainWindow
     /** The page's tile back on its square where a claim left it out, and the session built from it again. */
     private static void putTheSquareBack(TileKey square, org.traincontrol.base.LayoutDiagramComponent tile)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             org.traincontrol.base.LayoutDiagram diagram = model.getLayout(PAGE);
 
@@ -5650,8 +5614,6 @@ public class testTheTrainWindow
 
                 session.rebuild();
             }
-
-            return null;
         });
 
         Components.settle();
@@ -5673,7 +5635,7 @@ public class testTheTrainWindow
 
             final Object written = followed(train.name);
 
-            Components.onTheEventThread(() -> { open.undo(); return null; });
+            Components.run(() -> open.undo());
 
             Components.settle();
 
@@ -5736,7 +5698,7 @@ public class testTheTrainWindow
             {
                 assertTrue(Components.onTheEventThread(() -> open.maySettleBeforeExit()), "the exit's question refused");
 
-                Components.onTheEventThread(() -> { open.completeExitDiscard(); return null; });
+                Components.run(() -> open.completeExitDiscard());
             }
 
             assertEquals(answering.asked().size(), 1, "precondition: " + DISCARDS[how] + " asked " + answering.asked());
@@ -5836,13 +5798,11 @@ public class testTheTrainWindow
 
             Reflect.set(LayoutEditor.class, open, "changingPage", true);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 key.invoke(open, new java.awt.event.KeyEvent(open, java.awt.event.KeyEvent.KEY_PRESSED,
                     System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_Z,
                     'z'));
-
-                return null;
             });
 
             Components.settle();
@@ -5883,7 +5843,7 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 org.traincontrol.gui.layout.LayoutLabel piece = Components.all(
                     (java.awt.Component) Reflect.get(LayoutEditor.class, open, "newComponents"),
@@ -5892,8 +5852,6 @@ public class testTheTrainWindow
                     .get(0);
 
                 open.initCopy(piece, piece.getComponent(), false);
-
-                return null;
             });
 
             assertTrue(Components.onTheEventThread(() -> open.hasToolFlag()), "precondition: no palette piece armed");
@@ -5901,13 +5859,11 @@ public class testTheTrainWindow
             Reflect.set(LayoutEditor.class, open, "changingPage", true);
             Reflect.set(LayoutEditor.class, open, "popup", null);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 open.receiveClickEvent(click(at.empty, java.awt.event.MouseEvent.BUTTON1), at.empty);
                 open.receiveClickEvent(click(at.track, java.awt.event.MouseEvent.BUTTON2), at.track);
                 open.receiveClickEvent(click(at.track, java.awt.event.MouseEvent.BUTTON3), at.track);
-
-                return null;
             });
 
             Components.settle();
@@ -5940,12 +5896,7 @@ public class testTheTrainWindow
         {
             Reflect.set(LayoutEditor.class, open, "changingPage", true);
 
-            Components.onTheEventThread(() ->
-            {
-                open.beginDrag(press(at.track), at.track);
-
-                return null;
-            });
+            Components.run(() -> open.beginDrag(press(at.track), at.track));
 
             assertFalse(Components.onTheEventThread(() -> open.hasToolFlag()), "a press picked up a tile of the page"
                 + " being left while a page switch was under way");
@@ -5970,24 +5921,20 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 open.receiveMoveEvent(press(at.track), at.track);
                 open.beginDrag(press(at.track), at.track);
-
-                return null;
             });
 
             assertNotNull(Reflect.get(LayoutEditor.class, open, "dragWindow"), "precondition: the press began no drag");
 
             Reflect.set(LayoutEditor.class, open, "changingPage", true);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 open.receiveMoveEvent(press(at.empty), at.empty);
                 open.endDrag(press(at.empty), at.empty);
-
-                return null;
             });
 
             Components.settle();
@@ -6017,13 +5964,11 @@ public class testTheTrainWindow
         {
             Reflect.set(LayoutEditor.class, open, "popup", null);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 open.receiveClickEvent(click(at.track, java.awt.event.MouseEvent.BUTTON3), at.track);
 
                 Reflect.set(LayoutEditor.class, open, "changingPage", true);
-
-                return null;
             });
 
             Components.settle();
@@ -6043,12 +5988,7 @@ public class testTheTrainWindow
     {
         inTheGapSquares((open, at) ->
         {
-            Components.onTheEventThread(() ->
-            {
-                open.receiveClickEvent(click(at.track, java.awt.event.MouseEvent.BUTTON3), at.track);
-
-                return null;
-            });
+            Components.run(() -> open.receiveClickEvent(click(at.track, java.awt.event.MouseEvent.BUTTON3), at.track));
 
             Components.settle();
 
@@ -6148,7 +6088,7 @@ public class testTheTrainWindow
     {
         Reflect.set(LayoutEditor.class, open, "changingPage", false);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JPopupMenu menu = (JPopupMenu) Reflect.get(LayoutEditor.class, open, "popup");
 
@@ -6159,8 +6099,6 @@ public class testTheTrainWindow
             diagram.addComponent(null, at.ex, at.ey);
 
             if (!at.trackAsWas.equals(at.trackNow())) diagram.addComponent(at.trackTile, at.tx, at.ty);
-
-            return null;
         });
 
         support.FrozenEditor.dispose(open);
@@ -6248,7 +6186,7 @@ public class testTheTrainWindow
                         + " the square under " + train.name + " and a reversal left it on disk facing as before");
 
                     // As the restart reads the pages
-                    Components.onTheEventThread(() -> { ui.layoutEditingComplete(null); return null; });
+                    Components.run(() -> ui.layoutEditingComplete(null));
                 }
 
                 reloaded(was);
@@ -6364,7 +6302,7 @@ public class testTheTrainWindow
         try
         {
             // The railway turned it on arrival: on the copy facing the other way, in by that side
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 org.traincontrol.automation.Layout railway = model.getAutoLayout();
                 org.traincontrol.automation.Point turnedOn = session.trains().copyFacing(train.square, train.way, railway);
@@ -6376,30 +6314,22 @@ public class testTheTrainWindow
                     + train.name + " could not be stood on " + turnedOn.getName());
 
                 turnedOn.setArrivedFrom(train.way.name());
-
-                return null;
             });
 
             // Edit's fold, before the editor takes its picture, once what the railway's change posted has run
             Components.settle();
 
-            Components.onTheEventThread(() ->
-            {
-                ((AutonomyLifecycle.Main) ui).captureRunningLayout();
-                return null;
-            });
+            Components.run(() -> ((AutonomyLifecycle.Main) ui).captureRunningLayout());
 
             theEditorsPanel();
 
             // The write still owed, retried once the editor is open
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 model.getAutoLayout().journeys().restoreReversalsOnArrival(java.util.Collections.singletonMap(train.name,
                     copyOf(train.name)));
 
                 ui.diagramLocGestures().reconcileFacingWhenIdle();
-
-                return null;
             });
 
             Components.settle();

@@ -834,11 +834,9 @@ public class testTheAutonomyEditorsBulkDoors
 
         assertNotNull(menu, "precondition: the window has no Autonomy menu");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-
-            return null;
         });
 
         AbstractButton item = Components.withText(menu, I18n.t("autosetup.ui.menuDeleteSetup"));
@@ -920,7 +918,7 @@ public class testTheAutonomyEditorsBulkDoors
     {
         return message ->
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (java.awt.Window window : java.awt.Window.getWindows())
                 {
@@ -942,8 +940,6 @@ public class testTheAutonomyEditorsBulkDoors
                         if (wanted != null && box.getItemAt(at).contains(wanted.toString())) box.setSelectedIndex(at);
                     }
                 }
-
-                return null;
             });
 
             return Answering.pressAt(0);

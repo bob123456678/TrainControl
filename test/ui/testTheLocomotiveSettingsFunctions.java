@@ -114,12 +114,7 @@ public class testTheLocomotiveSettingsFunctions
         MainWindow.showOnKeyA(ui, loc);
 
         // Nothing is on the clipboard unless a claim puts it there
-        Components.onTheEventThread(() ->
-        {
-            ui.clearCopyTarget();
-
-            return null;
-        });
+        Components.run(() -> ui.clearCopyTarget());
 
         open();
     }
@@ -189,14 +184,12 @@ public class testTheLocomotiveSettingsFunctions
             {
                 JComboBox<?> combo = SettingsWindow.inEditor(row, 1, "functions.iconCombo", JComboBox.class);
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     java.awt.Point at = combo.getLocationOnScreen();
 
                     window.setLocation(bottom ? window.getX() : window.getX() + screen.x + screen.width - 120 - at.x,
                         bottom ? window.getY() + screen.y + screen.height - 60 - at.y : window.getY());
-
-                    return null;
                 });
 
                 Components.settle();
@@ -233,12 +226,10 @@ public class testTheLocomotiveSettingsFunctions
 
         java.awt.Window window = SettingsWindow.showing();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.getWidth(), Math.min(1000, window.getGraphicsConfiguration().getBounds().height - 80));
             window.setLocation(window.getX(), 0);
-
-            return null;
         });
 
         Components.settle();
@@ -262,7 +253,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         JTable table = table();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             java.awt.Rectangle cell = table.getCellRect(row, 1, false);
             java.awt.Point at = new java.awt.Point(cell.x + 20, cell.y + cell.height / 2);
@@ -277,8 +268,6 @@ public class testTheLocomotiveSettingsFunctions
                     id == java.awt.event.MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
                     at.x, at.y, onScreen.x, onScreen.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
             }
-
-            return null;
         });
 
         Components.settle();
@@ -318,12 +307,7 @@ public class testTheLocomotiveSettingsFunctions
         assertEquals((int) Components.onTheEventThread(() -> combo.getModel().getSize()), standard + 1,
             "the dropdown does not offer the image on another function");
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(standard);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(standard));
 
         Components.settle();
 
@@ -384,12 +368,7 @@ public class testTheLocomotiveSettingsFunctions
         assertEquals((int) Components.onTheEventThread(own::getSelectedIndex), standard,
             "the row's own image is not the one marked");
 
-        Components.onTheEventThread(() ->
-        {
-            own.hidePopup();
-
-            return null;
-        });
+        Components.run(() -> own.hidePopup());
 
         pickTheRedImageIn(F);
 
@@ -414,12 +393,7 @@ public class testTheLocomotiveSettingsFunctions
     /** Opens a row's icon dropdown. */
     private static void showList(JComboBox<?> combo)
     {
-        Components.onTheEventThread(() ->
-        {
-            combo.showPopup();
-
-            return null;
-        });
+        Components.run(() -> combo.showPopup());
     }
 
     /** Opens a row's icon dropdown and lets its pictures arrive. */
@@ -439,12 +413,7 @@ public class testTheLocomotiveSettingsFunctions
 
         openTheList(combo);
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(standard + 1);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(standard + 1));
 
         Components.settle();
     }
@@ -526,15 +495,13 @@ public class testTheLocomotiveSettingsFunctions
             {
                 long[] took = new long[1];
 
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     long start = System.nanoTime();
 
                     combo.showPopup();
 
                     took[0] = (System.nanoTime() - start) / 1000000;
-
-                    return null;
                 });
 
                 Components.settle();
@@ -756,12 +723,7 @@ public class testTheLocomotiveSettingsFunctions
         {
             Color selection = javax.swing.UIManager.getColor(state);
 
-            Components.onTheEventThread(() ->
-            {
-                table.setSelectionBackground(selection);
-
-                return null;
-            });
+            Components.run(() -> table.setSelectionBackground(selection));
             pointAt(middleOf(wrenchBox(2)));
             weak += weakRollover("drawn", plain, selection);
 
@@ -1060,12 +1022,7 @@ public class testTheLocomotiveSettingsFunctions
         loc.setF(2, true);
         assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2), WAIT), "precondition: F1 and F2 are not on");
 
-        Components.onTheEventThread(() ->
-        {
-            ui.savePreferredFunctions(loc);
-
-            return null;
-        });
+        Components.run(() -> ui.savePreferredFunctions(loc));
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(1, 3))
             && Boolean.TRUE.equals(table.getValueAt(2, 3))), WAIT), "the Preset column did not take F1 and F2 saved elsewhere");
@@ -1078,12 +1035,7 @@ public class testTheLocomotiveSettingsFunctions
 
         loc.setF(3, true);
         assertTrue(Components.waitFor(() -> loc.getF(3), WAIT), "precondition: F3 is not on");
-        Components.onTheEventThread(() ->
-        {
-            ui.savePreferredFunctions(loc);
-
-            return null;
-        });
+        Components.run(() -> ui.savePreferredFunctions(loc));
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(3, 3))),
             WAIT), "the Preset column did not take F3 saved elsewhere");
 
@@ -1294,12 +1246,7 @@ public class testTheLocomotiveSettingsFunctions
         // The copy target is the key's locomotive: make it the source
         MainWindow.showOnKeyA(ui, source);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.setCopyTarget(keyA, false);
-
-            return null;
-        });
+        Components.run(() -> ui.setCopyTarget(keyA, false));
 
         MainWindow.showOnKeyA(ui, loc);
 
@@ -1429,7 +1376,7 @@ public class testTheLocomotiveSettingsFunctions
 
         assertNotNull(grid, "the Icon submenu holds no grid of icons");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             grid.setSize(520, 3000);
 
@@ -1437,8 +1384,6 @@ public class testTheLocomotiveSettingsFunctions
 
             grid.dispatchEvent(new java.awt.event.MouseEvent(grid, java.awt.event.MouseEvent.MOUSE_RELEASED,
                 System.currentTimeMillis(), 0, cell.x + 2, cell.y + 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
-
-            return null;
         });
 
         Components.settle();
@@ -1485,12 +1430,7 @@ public class testTheLocomotiveSettingsFunctions
     @Test
     public void testCopyIconsFollowsTheClipboardWhileOpen() throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.clearCopyTarget();
-
-            return null;
-        });
+        Components.run(() -> ui.clearCopyTarget());
 
         open();
 
@@ -1502,12 +1442,10 @@ public class testTheLocomotiveSettingsFunctions
 
         MainWindow.showOnKeyA(ui, source);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.setCopyTarget(keyA, false);
             ui.repaintLoc(true, null);
-
-            return null;
         });
 
         final JButton live = copy;
@@ -1542,12 +1480,10 @@ public class testTheLocomotiveSettingsFunctions
 
             Runnable paint = () ->
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     ui.repaintLoc(true, null);
                     table.paintImmediately(table.getBounds());
-
-                    return null;
                 });
 
                 Components.settle();
@@ -1701,12 +1637,7 @@ public class testTheLocomotiveSettingsFunctions
 
     private static void select(int row)
     {
-        Components.onTheEventThread(() ->
-        {
-            table().setRowSelectionInterval(row, row);
-
-            return null;
-        });
+        Components.run(() -> table().setRowSelectionInterval(row, row));
     }
 
     /** A row's wrench in the table, where the renderer lays it out. */
@@ -1820,12 +1751,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         JCheckBox box = SettingsWindow.inEditor(row, 3, null, JCheckBox.class);
 
-        Components.onTheEventThread(() ->
-        {
-            box.doClick(0);
-
-            return null;
-        });
+        Components.run(() -> box.doClick(0));
 
         Components.settle();
     }
@@ -1859,12 +1785,7 @@ public class testTheLocomotiveSettingsFunctions
 
         assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2) == f2, WAIT), "precondition: the functions did not switch");
 
-        Components.onTheEventThread(() ->
-        {
-            ui.savePreferredFunctions(loc);
-
-            return null;
-        });
+        Components.run(() -> ui.savePreferredFunctions(loc));
 
         assertTrue(Components.waitFor(() -> saved(1) && saved(2) == f2, WAIT), "precondition: the preset was not saved");
     }

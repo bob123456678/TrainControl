@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
@@ -90,12 +89,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         one = model.newMM2Locomotive(ONE, 71);
         two = model.newMM2Locomotive(TWO, 72);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.mapLocToCurrentButton(ONE);
-
-            return null;
-        });
+        Components.run(() -> ui.mapLocToCurrentButton(ONE));
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == one, PATIENCE_MS), "precondition: " + ONE + " is not active");
 
@@ -121,13 +115,11 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @BeforeMethod
     public void openTheDatabase() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             database.refreshLocSelectorList();
 
             Reflect.call(TrainControlUI.class, ui, "showLocSelector", false);
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> database.isShowing() && tile(ONE) != null && tile(TWO) != null, PATIENCE_MS),
@@ -261,21 +253,6 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         };
     }
 
-    private static Runnable multiUnit(Window window, String name)
-    {
-        return () ->
-        {
-            try
-            {
-                chooseMultiUnit(window, name);
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
-        };
-    }
-
     /** What a door says, in a plain message, over this window. */
     private static void assertSaidBy(Runnable door, Window over, String said)
     {
@@ -314,12 +291,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
      */
     private static boolean openedWhileRaised(Window raised, Runnable door)
     {
-        Components.onTheEventThread(() ->
-        {
-            raised.setAlwaysOnTop(true);
-
-            return null;
-        });
+        Components.run(() -> raised.setAlwaysOnTop(true));
 
         door.run();
 
@@ -327,12 +299,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         boolean onTop = Components.onTheEventThread(() -> SettingsWindow.showing().isAlwaysOnTop());
 
-        Components.onTheEventThread(() ->
-        {
-            raised.setAlwaysOnTop(false);
-
-            return null;
-        });
+        Components.run(() -> raised.setAlwaysOnTop(false));
 
         return onTop;
     }
@@ -436,12 +403,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         SettingsWindow.press(SettingsWindow.cancel());
 
-        Components.onTheEventThread(() ->
-        {
-            ui.mapLocToCurrentButton(TWO);
-
-            return null;
-        });
+        Components.run(() -> ui.mapLocToCurrentButton(TWO));
 
         Components.settle();
 
@@ -459,12 +421,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.mapLocToCurrentButton(ONE);
-
-                return null;
-            });
+            Components.run(() -> ui.mapLocToCurrentButton(ONE));
 
             Components.settle();
         }
@@ -725,12 +682,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         // A jump goes to a button holding the locomotive: the other one on another button, and that one showing
         Keys.hear(keyboard(), KeyEvent.VK_W, 0);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.mapLocToCurrentButton(TWO);
-
-            return null;
-        });
+        Components.run(() -> ui.mapLocToCurrentButton(TWO));
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == two, PATIENCE_MS), "precondition: " + TWO + " is not showing");
 
@@ -868,12 +820,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         model.newMM2Locomotive(going, 73);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.mapLocToCurrentButton(going);
-
-            return null;
-        });
+        Components.run(() -> ui.mapLocToCurrentButton(going));
 
         Components.settle();
 
@@ -886,12 +833,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.mapLocToCurrentButton(ONE);
-
-                return null;
-            });
+            Components.run(() -> ui.mapLocToCurrentButton(ONE));
 
             Components.settle();
         }
@@ -938,7 +880,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         for (int key : new int[] {KeyEvent.VK_O, keyOf(ONE)})
         {
-            Components.onTheEventThread(() -> { database.setVisible(false); return null; });
+            Components.run(() -> database.setVisible(false));
 
             JButton button = changeLocomotiveOn(key);
 

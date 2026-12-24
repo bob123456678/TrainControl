@@ -1291,17 +1291,7 @@ public class testTheGreyAppearsAtIdleToo
     {
         final javax.swing.JLabel spot = theSpot();
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                showFor.invoke(null, ui, null, square, spot, 10, 10);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        Components.run(() -> showFor.invoke(null, ui, null, square, spot, 10, 10));
 
         long giveUp = System.currentTimeMillis() + 4000;
 
@@ -1420,17 +1410,7 @@ public class testTheGreyAppearsAtIdleToo
             {
                 final javax.swing.JLabel spot = theSpot();
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        showFor.invoke(null, ui, ask[0], ask[1], spot, 10, 10);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new RuntimeException(e);
-                    }
-                });
+                Components.run(() -> showFor.invoke(null, ui, ask[0], ask[1], spot, 10, 10));
 
                 javax.swing.JPopupMenu menu = null;
 

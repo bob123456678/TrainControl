@@ -114,11 +114,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
             TileKey station = aStation();
 
             // Taller than the page's 16 rows at 30 px with the findings below them
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 editor.setBounds(0, 0, 1900, 1050);
                 editor.validate();
-                return null;
             });
             picking(panel, station);
             Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "waitFor", String.class).invoke(panel,
@@ -170,11 +169,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
         {
             java.awt.Rectangle screen = Components.onTheEventThread(() -> editor.getGraphicsConfiguration().getBounds());
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 editor.setBounds(screen);
                 editor.validate();
-                return null;
             });
             TileKey station = Components.onTheEventThread(() -> frozen.session.getStore().getNamedTiles().stream()
                 .filter(k -> frozen.session.getStore().isStation(k) && "TopMainR1Inter".equals(frozen.session.stations().describeTile(k)))
@@ -186,10 +184,9 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             Components.press(support.StationDoors.part(settings, "station.entryGuardChange", javax.swing.AbstractButton.class));
             assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 8000), "no guard window");
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 Components.withText(support.StationDoors.guardWindow(), org.traincontrol.util.I18n.t("autosetup.ui.optionClickSignal")).doClick();
-                return null;
             });
             Components.settle();
             javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(signal.getKey(), signal.getValue(), false));
@@ -381,7 +378,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             assertEquals(coloredArt(grayed), 0, "precondition: the signal is not gray in the autonomy editor");
 
-            Components.onTheEventThread(() -> { editor.setAutonomyMode(null); return null; });
+            Components.run(() -> editor.setAutonomyMode(null));
             Components.settle();
 
             assertTrue(green(same(signalsIn(editor), grayed.getComponent())) > 20, "the signal is still gray once the"
@@ -453,7 +450,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             final javax.swing.JCheckBox ticked = box;
 
-            Components.onTheEventThread(() -> { ticked.doClick(); return null; });
+            Components.run(() -> ticked.doClick());
             Components.settle();
 
             for (LayoutLabel lamp : drawnSquares(editor, LAMP)) assertTrue(ink(lamp) > 0, "ticked again, a lamp is not drawn");
@@ -485,12 +482,12 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             for (LayoutLabel lamp : lamps) assertTrue(ink(lamp) > 0, "precondition: a lamp is not drawn");
 
-            Components.onTheEventThread(() -> { box.doClick(); return null; });
+            Components.run(() -> box.doClick());
             Components.settle();
 
             assertLeftEmpty(editor, lamps, "unticked on an open editor");
 
-            Components.onTheEventThread(() -> { box.doClick(); return null; });
+            Components.run(() -> box.doClick());
             Components.settle();
 
             for (LayoutLabel lamp : lamps)
@@ -517,7 +514,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
             assertLeftEmpty(editor, java.util.Collections.singletonList(lamp), "precondition: unticked");
 
             // A flash held for 3 seconds, so the picture is taken while it is up
-            Components.onTheEventThread(() -> { lamp.flashHighlight(java.awt.Color.YELLOW, 3000); return null; });
+            Components.run(() -> lamp.flashHighlight(java.awt.Color.YELLOW, 3000));
 
             assertTrue(Pixels.differing(Pixels.paint(lamp, 30), emptySquare(editor)) > 0,
                 "a flash on a lamp left empty shows nothing");
@@ -544,7 +541,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
         try
         {
-            Components.onTheEventThread(() -> { frozen.session.directions().setPortalDisabled(link, true); return null; });
+            Components.run(() -> frozen.session.directions().setPortalDisabled(link, true));
 
             withGrayedOutIcons(false, link.getPage(), editor ->
             {
@@ -575,7 +572,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     {
         try
         {
-            Components.onTheEventThread(() -> { frozen.session.setPageExcluded(PAGE, true); return null; });
+            Components.run(() -> frozen.session.setPageExcluded(PAGE, true));
 
             for (boolean ticked : new boolean[] {true, false})
             {
@@ -697,12 +694,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
     /** Sets or clears the station a guard signal is being picked for, as "click it on the diagram" does. */
     private static void picking(AutonomyEditorPanel panel, TileKey station) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", station);
             panel.refresh();
-
-            return null;
         });
 
         Components.settle();

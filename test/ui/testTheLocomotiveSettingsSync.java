@@ -182,12 +182,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
 
@@ -261,12 +256,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         SettingsWindow.type("settings.name", "SY typed name");
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("notes.text", javax.swing.JTextArea.class).setText("SY typed notes");
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("notes.text", javax.swing.JTextArea.class).setText("SY typed notes"));
 
         int address = loc.getAddress();
 
@@ -411,12 +401,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
                 assertEquals(shown, (int) Math.round(set * 100), "a reduction saved at " + set + " opened as " + shown + "%");
 
-                Components.onTheEventThread(() ->
-                {
-                    release.invoke(tab, (Object) null);
-
-                    return null;
-                });
+                Components.run(() -> release.invoke(tab, (Object) null));
 
                 assertEquals(auto.getPreArrivalSpeedReduction(), set, 1e-9, "a click on the slider changed " + set);
             }
@@ -498,12 +483,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         JLabel lock = SettingsWindow.part("settings.strip", JLabel.class);
         JPanel shared = SettingsWindow.part("settings.sharedStrip", JPanel.class);
@@ -592,12 +572,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         assertEquals(Components.onTheEventThread(speed::getValue), 30, "the window does not show the preset");
 
-        Components.onTheEventThread(() ->
-        {
-            speed.setValue(0);
-
-            return null;
-        });
+        Components.run(() -> speed.setValue(0));
 
         SettingsWindow.press(SettingsWindow.save());
 

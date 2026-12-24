@@ -119,11 +119,7 @@ public class testTheAutonomyEditorOpensOnItsPage
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                diagram.removeContainerListener(counting);
-                return null;
-            });
+            Components.run(() -> diagram.removeContainerListener(counting));
         }
     }
 
@@ -190,11 +186,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     /** Opens the editor through a door, on the event thread; waits for it to show and the diagrams to settle. */
     private static LayoutEditor openedBy(Runnable door) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            door.run();
-            return null;
-        });
+        Components.run(() -> door.run());
 
         Components.waitFor(() ->
         {

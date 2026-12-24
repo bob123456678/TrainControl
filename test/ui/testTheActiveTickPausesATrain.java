@@ -21,7 +21,6 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.Reflect;
@@ -888,20 +887,13 @@ public class testTheActiveTickPausesATrain
 
             assertNotEquals(moved, delay, "precondition: the minimum delay cannot be moved");
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    running.getTimetable().add(new org.traincontrol.automation.TimetablePath(train,
-                        new ArrayList<>(java.util.Collections.singletonList(running.getEdges().iterator().next())),
-                        System.currentTimeMillis()));
+                running.getTimetable().add(new org.traincontrol.automation.TimetablePath(train,
+                    new ArrayList<>(java.util.Collections.singletonList(running.getEdges().iterator().next())),
+                    System.currentTimeMillis()));
 
-                    running.setMinDelay(moved);
-                }
-                catch (Exception cannot)
-                {
-                    throw new IllegalStateException(cannot);
-                }
+                running.setMinDelay(moved);
             });
 
             // THE IMPORT, which folds the railway into the setup first and fails after it
@@ -997,17 +989,10 @@ public class testTheActiveTickPausesATrain
             // the railway is left running
             final Layout running = railway();
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    session.fold().captureTheRailwaysSettings(running.toJSON(), ui.getActiveDiagramConfiguration(),
-                        recordOf(running));
-                }
-                catch (Exception cannot)
-                {
-                    throw new IllegalStateException(cannot);
-                }
+                session.fold().captureTheRailwaysSettings(running.toJSON(), ui.getActiveDiagramConfiguration(),
+                    recordOf(running));
             });
 
             assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the pause into"
@@ -1068,17 +1053,7 @@ public class testTheActiveTickPausesATrain
             assertNotEquals(moved, delay, "precondition: the minimum delay cannot be moved");
 
             // THE RAILWAY ALONE CHANGES with the editor open: a setting moved on the Auto tab, a train paused by its card
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    opened.setMinDelay(moved);
-                }
-                catch (Exception cannot)
-                {
-                    throw new IllegalStateException(cannot);
-                }
-            });
+            Components.run(() -> opened.setMinDelay(moved));
 
             pressTheCardsButton(card, true);
 
@@ -2345,61 +2320,54 @@ public class testTheActiveTickPausesATrain
 
         for (String[] each : CROWD) squares.add(squareNamed(session, each[1]));
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
+            for (int i = 0; i < CROWD.length; i++)
             {
-                for (int i = 0; i < CROWD.length; i++)
+                Locomotive loco = model.getLocByName(CROWD[i][0]);
+
+                if (loco == null) continue;
+
+                loco.setAutonomyPaused(false);
+
+                session.fold().setLocomotivePaused(CROWD[i][0], false);
+
+                Point at = railway().getLocomotiveLocation(loco);
+
+                if (at != null)
                 {
-                    Locomotive loco = model.getLocByName(CROWD[i][0]);
+                    at.setActive(true);
 
-                    if (loco == null) continue;
-
-                    loco.setAutonomyPaused(false);
-
-                    session.fold().setLocomotivePaused(CROWD[i][0], false);
-
-                    Point at = railway().getLocomotiveLocation(loco);
-
-                    if (at != null)
-                    {
-                        at.setActive(true);
-
-                        railway().moveLocomotive(null, at.getName(), true);
-                    }
-
-                    session.trains().placeLocomotive(squares.get(i), null);
+                    railway().moveLocomotive(null, at.getName(), true);
                 }
 
-                for (String name : new String[] {NOWHERE, UNPLACED_PAUSED, UNPLACED_GOING})
-                {
-                    Locomotive loco = model.getLocByName(name);
-
-                    if (loco == null) continue;
-
-                    loco.setAutonomyPaused(false);
-
-                    railway().getLocomotivesToRun().remove(loco);
-
-                    session.fold().setLocomotivePaused(name, false);
-                }
-
-                session.fold().setLocomotivePaused(GHOST, false);
-
-                train.setAutonomyPaused(false);
-
-                session.fold().setLocomotivePaused(HIS_TRAIN, false);
-
-                // EVERY OTHER TRAIN, so a claim that fails part way - after a tool has paused all that stand - leaves the
-                // next one a railway with nobody paused
-                for (Locomotive each : model.getLocomotives()) each.setAutonomyPaused(false);
-
-                session.fold().setLocomotivesPaused(new ArrayList<>(session.fold().getPausedLocomotives()), false);
+                session.trains().placeLocomotive(squares.get(i), null);
             }
-            catch (java.io.IOException cannotSave)
+
+            for (String name : new String[] {NOWHERE, UNPLACED_PAUSED, UNPLACED_GOING})
             {
-                throw new IllegalStateException(cannotSave);
+                Locomotive loco = model.getLocByName(name);
+
+                if (loco == null) continue;
+
+                loco.setAutonomyPaused(false);
+
+                railway().getLocomotivesToRun().remove(loco);
+
+                session.fold().setLocomotivePaused(name, false);
             }
+
+            session.fold().setLocomotivePaused(GHOST, false);
+
+            train.setAutonomyPaused(false);
+
+            session.fold().setLocomotivePaused(HIS_TRAIN, false);
+
+            // EVERY OTHER TRAIN, so a claim that fails part way - after a tool has paused all that stand - leaves the
+            // next one a railway with nobody paused
+            for (Locomotive each : model.getLocomotives()) each.setAutonomyPaused(false);
+
+            session.fold().setLocomotivesPaused(new ArrayList<>(session.fold().getPausedLocomotives()), false);
         });
 
         Components.drain(1);

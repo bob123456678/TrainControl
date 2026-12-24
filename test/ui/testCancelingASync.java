@@ -1329,17 +1329,10 @@ public class testCancelingASync
         java.lang.reflect.Method door = TrainControlUI.class.getDeclaredMethod("switchCSLayoutMenuItemActionPerformed",
             java.awt.event.ActionEvent.class);
         door.setAccessible(true);
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                door.invoke(ui, (Object) null);
-                if (then != null) then.run();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            door.invoke(ui, (Object) null);
+            if (then != null) then.run();
         });
     }
 

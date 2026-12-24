@@ -257,12 +257,7 @@ public class testAClosedWindowAndItsStationLetGo
 
             final WeakReference<TrainControlUI> closed = new WeakReference<>(window[0]);
 
-            Components.onTheEventThread(() ->
-            {
-                window[0].dispose();
-
-                return null;
-            });
+            Components.run(() -> window[0].dispose());
 
             window[0] = null;
             station.shutdown();
@@ -712,12 +707,7 @@ public class testAClosedWindowAndItsStationLetGo
             closeTheWindow(first);
 
             // A program that keeps the station may load a setup into the closed window
-            Components.onTheEventThread(() ->
-            {
-                first.ui.autonomyLoadedFromDiagram(first.ui.getActiveDiagramConfiguration(), true);
-
-                return null;
-            });
+            Components.run(() -> first.ui.autonomyLoadedFromDiagram(first.ui.getActiveDiagramConfiguration(), true));
 
             first.model.shutdown();
         }
@@ -796,12 +786,7 @@ public class testAClosedWindowAndItsStationLetGo
 
     private static void closeTheWindow(Railway railway) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            railway.ui.dispose();
-
-            return null;
-        });
+        Components.run(() -> railway.ui.dispose());
     }
 
     /** Sends the console to `printed` as well, for the stations started from now on; returns the console to put back. */

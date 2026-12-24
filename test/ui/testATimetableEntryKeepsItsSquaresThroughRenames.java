@@ -399,20 +399,13 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
             drawGrid.setAccessible(true);
             hovered.setAccessible(true);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    drawGrid.invoke(editor[0]);
+                drawGrid.invoke(editor[0]);
 
-                    hovered.setInt(editor[0], 2);
+                hovered.setInt(editor[0], 2);
 
-                    editor[0].shiftRight();
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
+                editor[0].shiftRight();
             });
 
             Components.settle();
@@ -580,17 +573,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         for (Direction direction : Arrays.asList(Direction.TOWARD_A, Direction.TOWARD_B))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    arrow.invoke(panel, BETWEEN, direction);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
-            });
+            Components.run(() -> arrow.invoke(panel, BETWEEN, direction));
 
             Components.settle();
 

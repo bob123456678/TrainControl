@@ -5,11 +5,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -284,11 +282,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         int to = aFreeLocalRouteId();
 
         activate(id);
-        Components.onTheEventThread(() ->
-        {
-            Reflect.setRun(ui, "autonomySession", null);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
         renumberedWithTheSetupReadOnly(id, to);
 
         assertEquals(savedAgain(), Collections.singletonList(to), "the setup's next save did not write " + to);
@@ -632,11 +626,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
                 return model.changeRouteId(name, to);
             });
             askedAsItReads(1, 3000);
-            Components.onTheEventThread(() ->
-            {
-                Reflect.setRun(ui, "autonomySession", null);
-                return null;
-            });
+            Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
 
             assertEquals(activatedInTheSession(), Collections.singletonList(to), "the setup built since");
             assertFalse(note.isFile(), "precondition: the note was not put back");
@@ -703,17 +693,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
 
         try (Answering answering = Answering.start(rule))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    exit.invoke(ui.autonomyLifecycle(), ui, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> exit.invoke(ui.autonomyLifecycle(), ui, true));
             Questions.awaitAnswered();
             Components.settle();
 

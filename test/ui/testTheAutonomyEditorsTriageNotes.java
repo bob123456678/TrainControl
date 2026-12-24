@@ -60,7 +60,7 @@ public class testTheAutonomyEditorsTriageNotes
         editor = frozen.editorOn(PAGE);
         panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
-        Components.onTheEventThread(() -> { editor.setBounds(60, 40, 1500, 900); return null; });
+        Components.run(() -> editor.setBounds(60, 40, 1500, 900));
     }
 
     @AfterMethod(alwaysRun = true)
@@ -99,7 +99,7 @@ public class testTheAutonomyEditorsTriageNotes
         assertNotNull(cross, "the clear X is not inside the filter field");
         assertFalse(Components.onTheEventThread(cross::isVisible), "the X shows with nothing to clear");
 
-        Components.onTheEventThread(() -> { field.setText("a"); return null; });
+        Components.run(() -> field.setText("a"));
 
         assertTrue(Components.onTheEventThread(cross::isVisible), "the X is not shown beside typed text");
 
@@ -109,7 +109,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertTrue(right <= field.getWidth(), "the X ends past the field's right end");
 
-        Components.onTheEventThread(() -> { cross.doClick(); return null; });
+        Components.run(() -> cross.doClick());
 
         assertEquals(field.getText(), "", "the X did not clear the box");
     }
@@ -207,13 +207,13 @@ public class testTheAutonomyEditorsTriageNotes
 
         java.util.List<String> all = shownRows();
 
-        Components.onTheEventThread(() -> { field.setText("zzzzqqq"); return null; });
+        Components.run(() -> field.setText("zzzzqqq"));
 
         assertFalse(showsACaption(field), "the caption is still painted over typed text");
         assertEquals(panel.getFindingFilter(), "zzzzqqq", "the text read is not what was typed");
         assertTrue(shownRows().size() < all.size(), "typing did not filter the list");
 
-        Components.onTheEventThread(() -> { field.setText(""); return null; });
+        Components.run(() -> field.setText(""));
 
         assertTrue(showsACaption(field), "the caption did not come back when the box was emptied");
         assertEquals(panel.getFindingFilter(), "", "the text read after emptying");
@@ -445,7 +445,7 @@ public class testTheAutonomyEditorsTriageNotes
             StationDoors.part(window, "station.cell.SENT_HERE.auto", javax.swing.JComponent.class).getToolTipText() + " / "
             + StationDoors.part(window, "station.cell.SENT_HERE.hand", javax.swing.JComponent.class).getToolTipText());
 
-        Components.onTheEventThread(() -> { field.setText("37"); return null; });
+        Components.run(() -> field.setText("37"));
 
         assertFalse(line.get().contains("37"), "typing alone updated the hover");
 
@@ -464,12 +464,10 @@ public class testTheAutonomyEditorsTriageNotes
         // Several stations differing on the length show a blank field; a press away writes nothing to either
         List<TileKey> two = stations().subList(0, 2);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(two.get(0), "maxTrainLength", 11);
             session.stations().setPointProperty(two.get(1), "maxTrainLength", 12);
-
-            return null;
         });
 
         StationSettingsWindow several = bulkEdit(two);
@@ -501,7 +499,7 @@ public class testTheAutonomyEditorsTriageNotes
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
         StationDoors.unfilter(window, "station.maxLength");
-        Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
+        Components.run(() -> field.setText("99999999999"));
 
         for (int press = 1; press <= 2; press++)
         {
@@ -536,7 +534,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         boolean barred = barred(at, side);
 
-        Components.onTheEventThread(() -> { field.setText("300"); return null; });
+        Components.run(() -> field.setText("300"));
 
         pressAndRelease(window, "station.arrive." + side);
 
@@ -546,7 +544,7 @@ public class testTheAutonomyEditorsTriageNotes
         assertEquals(barred(at, side), !barred, "the press on the arrive-from box was lost");
 
         // A press on May depart opens its list
-        Components.onTheEventThread(() -> { field.setText("301"); return null; });
+        Components.run(() -> field.setText("301"));
 
         java.util.List<Throwable> thrown = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
@@ -566,7 +564,7 @@ public class testTheAutonomyEditorsTriageNotes
         {
             Thread.setDefaultUncaughtExceptionHandler(before);
             support.Mouse.release(StationDoors.part(window, "station.depart.0", javax.swing.JComboBox.class), java.awt.event.MouseEvent.BUTTON1);
-            Components.onTheEventThread(() -> { StationDoors.part(open, "station.depart.0", javax.swing.JComboBox.class).hidePopup(); return null; });
+            Components.run(() -> StationDoors.part(open, "station.depart.0", javax.swing.JComboBox.class).hidePopup());
         }
 
         assertEquals(((Number) session.stations().getPointProperty(at, "maxTrainLength")).intValue(), 301, "the press on May depart did not apply the length");
@@ -644,7 +642,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         for (TileKey each : squares)
         {
-            Components.onTheEventThread(() -> { panel.tileClicked(each, session.getGraph().getTiles().get(each), false); return null; });
+            Components.run(() -> panel.tileClicked(each, session.getGraph().getTiles().get(each), false));
             Components.settle();
         }
 
@@ -677,13 +675,11 @@ public class testTheAutonomyEditorsTriageNotes
             AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
             JDialog guard = openTheGuardWindow(pencil);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 AbstractButton byClick = Components.withText(guard, I18n.t("autosetup.ui.optionClickSignal"));
 
                 byClick.doClick();
-
-                return null;
             });
 
             Components.settle();
@@ -781,7 +777,7 @@ public class testTheAutonomyEditorsTriageNotes
         // Moved by the user, it stays there for the next station
         StationSettingsWindow open = StationDoors.showing(StationSettingsWindow.class);
 
-        Components.onTheEventThread(() -> { open.setLocation(screen.x + 30, screen.y + 30); return null; });
+        Components.run(() -> open.setLocation(screen.x + 30, screen.y + 30));
 
         StationDoors.open(panel, stations().get(1));
 
@@ -808,12 +804,12 @@ public class testTheAutonomyEditorsTriageNotes
         List<TileKey> held = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
         StationSettingsWindow window = StationDoors.open(panel, station);
 
-        Components.onTheEventThread(() -> { window.setLocation(screen.x + 40, screen.y + 20); return null; });
+        Components.run(() -> window.setLocation(screen.x + 40, screen.y + 20));
 
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
 
         assertOver(guard, window, screen, "the guard window");
-        Components.onTheEventThread(() -> { guard.dispose(); return null; });
+        Components.run(() -> guard.dispose());
 
         try
         {
@@ -824,11 +820,9 @@ public class testTheAutonomyEditorsTriageNotes
             JDialog list = dialogTitled(title, null);
 
             assertOver(list, window, screen, "the Closed while occupied window");
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
-
-                return null;
             });
             Components.settle();
 
@@ -841,7 +835,7 @@ public class testTheAutonomyEditorsTriageNotes
         finally
         {
             support.Questions.closeAll();
-            Components.onTheEventThread(() -> { session.getStore().setBlockingPoints(station, held); return null; });
+            Components.run(() -> session.getStore().setBlockingPoints(station, held));
         }
     }
 
@@ -898,7 +892,7 @@ public class testTheAutonomyEditorsTriageNotes
         TileKey station = stations().get(0);
         List<TileKey> signals = signals(2);
 
-        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, signals); return null; });
+        Components.run(() -> session.guards().setProtectingSignals(station, signals));
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -937,7 +931,7 @@ public class testTheAutonomyEditorsTriageNotes
         for (int kind : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
             java.awt.event.MouseEvent.MOUSE_CLICKED})
         {
-            Components.onTheEventThread(() -> { list.dispatchEvent(mouse(list, kind, cross)); return null; });
+            Components.run(() -> list.dispatchEvent(mouse(list, kind, cross)));
         }
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session.guards().getProtectingSignals(station))
@@ -961,7 +955,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertEquals(signals.size(), 4, "precondition: the page has four signals");
 
-        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, signals); return null; });
+        Components.run(() -> session.guards().setProtectingSignals(station, signals));
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -992,7 +986,7 @@ public class testTheAutonomyEditorsTriageNotes
         {
             final int chosen = k;
 
-            Components.onTheEventThread(() -> { list.setSelectedIndex(1 - chosen); return null; });
+            Components.run(() -> list.setSelectedIndex(1 - chosen));
 
             support.Keys.press(list, keys[k]);
         }
@@ -1010,13 +1004,11 @@ public class testTheAutonomyEditorsTriageNotes
         for (int kind : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
             java.awt.event.MouseEvent.MOUSE_CLICKED})
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 on.dispatchEvent(new java.awt.event.MouseEvent(on, kind, System.currentTimeMillis(),
                     kind == java.awt.event.MouseEvent.MOUSE_PRESSED ? down : 0, at.x, at.y, count, button == java.awt.event.MouseEvent.BUTTON3
                     && kind == java.awt.event.MouseEvent.MOUSE_PRESSED, button));
-
-                return null;
             });
         }
     }
@@ -1074,11 +1066,9 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertNotNull(plain, "precondition: no plain sensor with ways in on " + PAGE);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setBarredArrivals(named("TopR1ParkLong"), java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
-
-            return null;
         });
 
         for (TileKey square : new TileKey[] {plain, named("TopR1ParkLong")})
@@ -1224,7 +1214,7 @@ public class testTheAutonomyEditorsTriageNotes
                 String at = pick + ", " + route;
                 StationSettingsWindow window = StationDoors.open(panel, station);
 
-                Components.onTheEventThread(() -> { window.setLocation(window.getX() - 37, window.getY() + 23); return null; });
+                Components.run(() -> window.setLocation(window.getX() - 37, window.getY() + 23));
 
                 java.awt.Point where = Components.onTheEventThread(window::getLocation);
 
@@ -1291,12 +1281,10 @@ public class testTheAutonomyEditorsTriageNotes
 
                 try
                 {
-                    if (when.startsWith("queued")) Components.onTheEventThread(() ->
+                    if (when.startsWith("queued")) Components.run(() ->
                     {
                         panel.tileRightClicked(track, part, editor, 1, 1);
                         panel.tileClicked(track, part, false);
-
-                        return null;
                     });
                     else
                     {
@@ -1393,7 +1381,7 @@ public class testTheAutonomyEditorsTriageNotes
 
                 java.util.Map<String, Object> was = directions(session);
 
-                Components.onTheEventThread(() -> { panel.tileClicked(track, part, false); return null; });
+                Components.run(() -> panel.tileClicked(track, part, false));
 
                 assertNotEquals(directions(session), was, at + ": a click afterward edits nothing");
 
@@ -1419,7 +1407,7 @@ public class testTheAutonomyEditorsTriageNotes
         long more = carrying(drawnAt(here), null) - 1;
 
         assertNotNull(there, "precondition: no signal with an address on another page");
-        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
+        Components.run(() -> session.guards().setProtectingSignals(station, java.util.Arrays.asList(here, there)));
 
         List<String> rows = guardRows(station);
 
@@ -1496,11 +1484,10 @@ public class testTheAutonomyEditorsTriageNotes
         assertNotNull(there, "precondition: no signal with an address on another page");
         assertFalse(left.isEmpty(), "precondition: the signal is on no other page");
         left.add(there.getPage());
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.guards().setProtectingSignals(station, java.util.Arrays.asList(signal, there));
             excluded().addAll(left);
-            return null;
         });
 
         assertEquals(guardRows(station), java.util.Arrays.asList(row(signal, I18n.andJoined(here)),
@@ -1601,12 +1588,10 @@ public class testTheAutonomyEditorsTriageNotes
         JDialog asked = pick.equals("guard") ? openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class))
             : dialogTitled(title, null);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Components.withText(asked, I18n.t(pick.equals("guard") ? "autosetup.ui.optionClickSignal"
                 : "autosetup.ui.optionPickBlockerOnDiagram")).doClick();
-
-            return null;
         });
         Components.settle();
 
@@ -1647,7 +1632,7 @@ public class testTheAutonomyEditorsTriageNotes
                     javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.MainWindow.awaitTileIn(frozen.ui, editor, stations().get(1)), 5000);
 
                     assertNotNull(menu, "the right-click after Station Settings closed opened no menu");
-                    Components.onTheEventThread(() -> { menu.setVisible(false); return null; });
+                    Components.run(() -> menu.setVisible(false));
                 }
 
                 Components.drain(8);
@@ -1742,7 +1727,7 @@ public class testTheAutonomyEditorsTriageNotes
             }
         };
 
-        Components.onTheEventThread(() -> { window.addComponentListener(watch); return null; });
+        Components.run(() -> window.addComponentListener(watch));
 
         try
         {
@@ -1756,12 +1741,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             assertTrue(Components.onTheEventThread(window::isShowing), "Station Settings did not come back with the guard window");
 
-            Components.onTheEventThread(() ->
-            {
-                Components.withText(guard, I18n.t("autosetup.ui.optionSignalsDone")).doClick();
-
-                return null;
-            });
+            Components.run(() -> Components.withText(guard, I18n.t("autosetup.ui.optionSignalsDone")).doClick());
 
             Components.settle();
 
@@ -1772,7 +1752,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
         finally
         {
-            Components.onTheEventThread(() -> { window.removeComponentListener(watch); return null; });
+            Components.run(() -> window.removeComponentListener(watch));
         }
     }
 
@@ -1797,14 +1777,14 @@ public class testTheAutonomyEditorsTriageNotes
 
         try
         {
-            Components.onTheEventThread(() -> { drawn.setLogicalAddress(fresh, was, false); return null; });
+            Components.run(() -> drawn.setLogicalAddress(fresh, was, false));
             Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
 
             assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), java.util.Collections.singletonList(signal),
                 "precondition: the signal is not the station's exit guard");
 
             // The signal takes its own address back behind the setup's back, so no square carries the guard's any more
-            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
+            Components.run(() -> drawn.setLogicalAddress(address, was, false));
 
             StationSettingsWindow window = StationDoors.open(panel, station);
             JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -1817,7 +1797,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
         finally
         {
-            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
+            Components.run(() -> drawn.setLogicalAddress(address, was, false));
         }
     }
 
@@ -1845,7 +1825,7 @@ public class testTheAutonomyEditorsTriageNotes
         try
         {
             // A signal whose address was never set carries no accessory
-            Components.onTheEventThread(() -> { bare.setAccessory(null); return null; });
+            Components.run(() -> bare.setAccessory(null));
 
             pressByClick(guard);
 
@@ -1856,7 +1836,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
         finally
         {
-            Components.onTheEventThread(() -> { bare.setAccessory(accessory); return null; });
+            Components.run(() -> bare.setAccessory(accessory));
         }
     }
 
@@ -1878,12 +1858,7 @@ public class testTheAutonomyEditorsTriageNotes
     /** Presses the guard window's Click It on the Diagram, which hands the next click to the diagram. */
     private void pressByClick(JDialog guard)
     {
-        Components.onTheEventThread(() ->
-        {
-            Components.withText(guard, I18n.t("autosetup.ui.optionClickSignal")).doClick();
-
-            return null;
-        });
+        Components.run(() -> Components.withText(guard, I18n.t("autosetup.ui.optionClickSignal")).doClick());
 
         Components.settle();
 
@@ -2083,12 +2058,10 @@ public class testTheAutonomyEditorsTriageNotes
 
     private void layOut()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             editor.getContentPane().setSize(1500, 870);
             layoutAll(editor.getContentPane());
-
-            return null;
         });
     }
 

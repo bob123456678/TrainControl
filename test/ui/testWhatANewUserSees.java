@@ -70,14 +70,12 @@ public class testWhatANewUserSees
             final MarklinControlStation station = model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 made[0] = new TrainControlUI();
                 made[0].showConnecting(I18n.t("ui.splashConnecting"));
                 support.SandboxedWindow.wire(made[0], station);
                 made[0].display();
-
-                return null;
             });
 
             final TrainControlUI ui = sandboxed.hold(made[0]);

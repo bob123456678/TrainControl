@@ -3,7 +3,6 @@ package ui;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;

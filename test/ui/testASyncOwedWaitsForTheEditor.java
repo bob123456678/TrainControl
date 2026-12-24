@@ -143,7 +143,7 @@ public class testASyncOwedWaitsForTheEditor
 
         made.clear();
 
-        Components.onTheEventThread(() -> { ui.routeListPanel().refreshRouteList(); return null; });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
     }
 
     /** An armed route the station carried (locked), so disarming it syncs; listed in the window. */
@@ -169,7 +169,7 @@ public class testASyncOwedWaitsForTheEditor
 
         ((MarklinRoute) model.getRoute(name)).setLocked(true);
 
-        Components.onTheEventThread(() -> { ui.routeListPanel().refreshRouteList(); return null; });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
 
         Components.settle();
 
@@ -753,14 +753,12 @@ public class testASyncOwedWaitsForTheEditor
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 item.setEnabled(true);
                 item.doClick();
 
                 onItsWay.setBoolean(ui, true);
-
-                return null;
             });
 
             answering.awaitAsked(1, 20000);

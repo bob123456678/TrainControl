@@ -62,7 +62,7 @@ public class testTheHandBuiltWindowsWearTheStandard extends support.SettingsClas
         }
         finally
         {
-            Components.onTheEventThread(() -> { chart.dispose(); return null; });
+            Components.run(() -> chart.dispose());
         }
     }
 
@@ -91,7 +91,7 @@ public class testTheHandBuiltWindowsWearTheStandard extends support.SettingsClas
         }
         finally
         {
-            Components.onTheEventThread(() -> { dialog.dispose(); return null; });
+            Components.run(() -> dialog.dispose());
         }
     }
 }

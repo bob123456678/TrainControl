@@ -1,8 +1,5 @@
 package ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import support.SourceOf;

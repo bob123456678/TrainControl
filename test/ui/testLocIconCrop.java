@@ -1260,17 +1260,7 @@ public class testLocIconCrop
 
                 for (int pass = 0; pass < 4; pass++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        out[0] = (Boolean) offers.invoke(window);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new AssertionError(e);
-                    }
-                });
+                Components.run(() -> out[0] = (Boolean) offers.invoke(window));
 
                 return out[0];
             };

@@ -7,7 +7,6 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
@@ -192,35 +191,28 @@ public class testTheRouteListShowsWhatRuns
 
             final java.awt.event.MouseEvent[] click = new java.awt.event.MouseEvent[1];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    JTable table = (JTable) Reflect.get(TrainControlUI.class, ui, "RouteList");
+                JTable table = (JTable) Reflect.get(TrainControlUI.class, ui, "RouteList");
 
-                    for (int row = 0; row < table.getRowCount() && click[0] == null; row++)
+                for (int row = 0; row < table.getRowCount() && click[0] == null; row++)
+                {
+                    for (int column = 0; column < table.getColumnCount(); column++)
                     {
-                        for (int column = 0; column < table.getColumnCount(); column++)
-                        {
-                            Object value = table.getValueAt(row, column);
+                        Object value = table.getValueAt(row, column);
 
-                            if (!(value instanceof org.traincontrol.base.Route)
-                                || !route.equals(((org.traincontrol.base.Route) value).getName())) continue;
+                        if (!(value instanceof org.traincontrol.base.Route)
+                            || !route.equals(((org.traincontrol.base.Route) value).getName())) continue;
 
-                            Rectangle cell = table.getCellRect(row, column, false);
+                        Rectangle cell = table.getCellRect(row, column, false);
 
-                            // the left of the cell, on the route's name and away from the play button at its right
-                            click[0] = new java.awt.event.MouseEvent(table, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                                System.currentTimeMillis(), 0, cell.x + 6, cell.y + cell.height / 2, 1, false,
-                                java.awt.event.MouseEvent.BUTTON1);
+                        // the left of the cell, on the route's name and away from the play button at its right
+                        click[0] = new java.awt.event.MouseEvent(table, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                            System.currentTimeMillis(), 0, cell.x + 6, cell.y + cell.height / 2, 1, false,
+                            java.awt.event.MouseEvent.BUTTON1);
 
-                            break;
-                        }
+                        break;
                     }
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
                 }
             });
 
@@ -1917,12 +1909,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(name, "the editor shows no field holding the route's name");
 
-            support.Components.onTheEventThread(() ->
-            {
-                name.setText(route + " typed");
-
-                return null;
-            });
+            support.Components.run(() -> name.setText(route + " typed"));
 
             try (support.Answering answering = answeringPressing("ui.no"))
             {
@@ -2189,12 +2176,7 @@ public class testTheRouteListShowsWhatRuns
 
     private static void closeAnyMenu()
     {
-        support.Components.onTheEventThread(() ->
-        {
-            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
+        support.Components.run(() -> javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath());
     }
 
     /** The background the list paints a route's cell with. */
@@ -2484,17 +2466,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotEquals(backgroundOf(route), atRest, "precondition: a running route's cell is not gray");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    release.invoke(ui.routeListPanel(), route);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> release.invoke(ui.routeListPanel(), route));
 
             assertFalse(running.contains(route), "a route that ran long enough was still marked running at its end");
 

@@ -9,7 +9,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -242,17 +241,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         java.lang.reflect.Method refresh =
             Reflect.method(org.traincontrol.gui.TrainControlUI.class, "updatePopups", boolean.class);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                refresh.invoke(ui, true);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> refresh.invoke(ui, true));
 
         Components.settle();
 

@@ -1885,12 +1885,7 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
 
     private static void setThePages(Object session, Object pages)
     {
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(session.getClass(), session, "pages", pages);
-
-            return null;
-        });
+        Components.run(() -> Reflect.set(session.getClass(), session, "pages", pages));
     }
 
     /** The pages the window's setup leaves out, in memory. */

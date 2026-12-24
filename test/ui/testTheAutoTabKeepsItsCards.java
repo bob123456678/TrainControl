@@ -294,17 +294,7 @@ public class testTheAutoTabKeepsItsCards
             }
         };
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                Reflect.set(AutonomyLocomotiveStatus.class, card, "layout", split);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> Reflect.set(AutonomyLocomotiveStatus.class, card, "layout", split));
 
         ui.repaintAutoLocListLite();
         Settle.theCards(ui);
@@ -591,16 +581,9 @@ public class testTheAutoTabKeepsItsCards
         Method write = Reflect.method(actions.getClass(), "writeNameAndAddress", Component.class, Locomotive.class,
             String.class, String.class, Locomotive.decoderType.class);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                assertTrue((Boolean) write.invoke(actions, ui, train, name, null, null), "the rename was refused");
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            assertTrue((Boolean) write.invoke(actions, ui, train, name, null, null), "the rename was refused");
         });
 
         Settle.theCards(ui);

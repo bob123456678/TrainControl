@@ -33,7 +33,7 @@ public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
         pane = (JScrollPane) Reflect.get(view.getClass(), view, "scroll");
 
         // Lines wider and more numerous than the pane, laid out as a shown pane would be
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JTextArea log = (JTextArea) Reflect.get(view.getClass(), view, "area");
             StringBuilder text = new StringBuilder();
@@ -43,8 +43,6 @@ public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
             log.setText(text.toString());
             pane.setSize(300, 200);
             pane.validate();
-
-            return null;
         });
     }
 
@@ -86,12 +84,7 @@ public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
     {
         JScrollBar across = pane.getHorizontalScrollBar();
 
-        Components.onTheEventThread(() ->
-        {
-            across.setValue(across.getMaximum() / 2);
-
-            return null;
-        });
+        Components.run(() -> across.setValue(across.getMaximum() / 2));
 
         int before = across.getValue();
 
@@ -110,12 +103,7 @@ public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
     {
         JScrollBar across = pane.getHorizontalScrollBar();
 
-        Components.onTheEventThread(() ->
-        {
-            across.setValue(across.getMaximum() / 3);
-
-            return null;
-        });
+        Components.run(() -> across.setValue(across.getMaximum() / 3));
 
         int before = across.getValue();
 

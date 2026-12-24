@@ -86,12 +86,10 @@ public class testEveryKindOfShortcutOnTheWindow
         {
             if (ui != null)
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     Reflect.call(TrainControlUI.class, ui, "stopDrivingTrainsFromTheWholeWindow");
                     ui.dispose();
-
-                    return null;
                 });
             }
 
@@ -391,14 +389,12 @@ public class testEveryKindOfShortcutOnTheWindow
 
         javax.swing.JComboBox<?> pages = MainWindow.part(ui, "LayoutList");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             tabs().setEnabledAt(1, true);
             tabs().setSelectedIndex(1);
 
             if (pages.getItemCount() > 0) pages.setSelectedIndex(0);
-
-            return null;
         });
 
         int page = pages.getSelectedIndex();
@@ -589,11 +585,9 @@ public class testEveryKindOfShortcutOnTheWindow
         }
         else
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (ui.getButtonLocomotive(letter(key)) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-                return null;
             });
         }
 

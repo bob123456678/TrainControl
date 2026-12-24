@@ -192,7 +192,7 @@ public class testFindAPoint
 
             assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(HERE, here)), "precondition: the list typed to \"qx here\"");
 
-            support.Components.onTheEventThread(() -> { editing.getStore().setPointName(here, renamed); return null; });
+            support.Components.run(() -> editing.getStore().setPointName(here, renamed));
 
             // Enter on the row read before the rename: the prompt reads again rather than go to a name now gone
             support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
@@ -206,7 +206,7 @@ public class testFindAPoint
         }
         finally
         {
-            support.Components.onTheEventThread(() -> { editing.getStore().setPointName(here, HERE); return null; });
+            support.Components.run(() -> editing.getStore().setPointName(here, HERE));
 
             closeThem();
         }
@@ -235,11 +235,9 @@ public class testFindAPoint
         {
             java.util.Locale.setDefault(new java.util.Locale("sv"));
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 for (int i = 0; i < tiles.length; i++) editing.getStore().setPointName(tiles[i], names[i]);
-
-                return null;
             });
 
             JDialog prompt = pressControlF(editor);
@@ -253,13 +251,11 @@ public class testFindAPoint
         {
             java.util.Locale.setDefault(was);
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 String[] named = {TWIN, HERE, THERE, TWIN};
 
                 for (int i = 0; i < tiles.length; i++) editing.getStore().setPointName(tiles[i], named[i]);
-
-                return null;
             });
 
             closeThem();
@@ -432,12 +428,7 @@ public class testFindAPoint
     /** Renames a point on the first page through the store, as unsaved work in this editor. */
     private static void renameTwinHere(LayoutEditor editor) throws Exception
     {
-        support.Components.onTheEventThread(() ->
-        {
-            session.getStore().setPointName(twinHere, "Qx Edited");
-
-            return null;
-        });
+        support.Components.run(() -> session.getStore().setPointName(twinHere, "Qx Edited"));
 
         java.lang.reflect.Method unsaved = Reflect.method(LayoutEditor.class, "hasUnsavedAutonomyWork");
 
@@ -470,7 +461,7 @@ public class testFindAPoint
 
             final JList<?> list = support.Components.find(prompt, JList.class, l -> true);
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 java.awt.Rectangle row = list.getCellBounds(0, 0);
                 java.awt.Point at = new java.awt.Point(row.x + 5, row.y + 5);
@@ -480,8 +471,6 @@ public class testFindAPoint
                     list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
                         System.currentTimeMillis(), 0, at.x, at.y, count, false));
                 }
-
-                return null;
             });
 
             support.Components.settle();
@@ -515,12 +504,7 @@ public class testFindAPoint
             assertSame(item.getAccelerator(), LayoutEditor.FIND_A_POINT_KEY, "Find a Point... does not show its key");
 
             // Opened by the menu as well as by the key
-            support.Components.onTheEventThread(() ->
-            {
-                item.doClick();
-
-                return null;
-            });
+            support.Components.run(() -> item.doClick());
 
             support.Components.settle();
 
@@ -573,7 +557,7 @@ public class testFindAPoint
             // A finding row naming the other page's point and a neighbor, in the list the user clicks
             JList<?> findings = oneFindingAbout(panel, java.util.Arrays.asList(twinThere));
 
-            support.Components.onTheEventThread(() -> { findings.setSelectedIndex(0); return null; });
+            support.Components.run(() -> findings.setSelectedIndex(0));
 
             LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
 
@@ -595,11 +579,9 @@ public class testFindAPoint
     {
         for (final LayoutEditor editor : support.EditorWindow.editors())
         {
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 editor.dispatchEvent(new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING));
-
-                return null;
             });
         }
 
@@ -617,12 +599,7 @@ public class testFindAPoint
     {
         closeThem();
 
-        support.Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(page, Boolean.TRUE, null);
-
-            return null;
-        });
+        support.Components.run(() -> ui.openLayoutEditor(page, Boolean.TRUE, null));
 
         assertTrue(support.Components.waitFor(() -> editorReady(page), 15000), "the autonomy editor on " + page
             + " did not open: " + support.EditorWindow.titles());
@@ -634,12 +611,7 @@ public class testFindAPoint
     {
         closeThem();
 
-        support.Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(page, Boolean.FALSE, null);
-
-            return null;
-        });
+        support.Components.run(() -> ui.openLayoutEditor(page, Boolean.FALSE, null));
 
         assertTrue(support.Components.waitFor(() -> support.EditorWindow.editorOn(page) != null
             && support.EditorWindow.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
@@ -770,7 +742,7 @@ public class testFindAPoint
 
             final int[] clicked = new int[1];
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 java.awt.event.ActionListener[] own = item.getActionListeners();
                 java.awt.event.ActionListener counting = e -> clicked[0]++;
@@ -786,8 +758,6 @@ public class testFindAPoint
                 item.removeActionListener(counting);
 
                 for (java.awt.event.ActionListener each : own) item.addActionListener(each);
-
-                return null;
             });
 
             assertEquals(clicked[0], 0, "the menu acted on Control+F itself: with the editor's handler, it acts twice");
@@ -853,12 +823,7 @@ public class testFindAPoint
     {
         final JTextField box = boxOf(prompt);
 
-        support.Components.onTheEventThread(() ->
-        {
-            box.setText(text);
-
-            return null;
-        });
+        support.Components.run(() -> box.setText(text));
 
         support.Components.settle();
     }

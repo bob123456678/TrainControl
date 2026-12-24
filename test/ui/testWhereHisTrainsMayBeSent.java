@@ -28,7 +28,6 @@ import support.Components;
 import support.Display;
 import support.Reflect;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import static support.StandingTrain.squareNamed;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
@@ -1113,17 +1112,7 @@ public class testWhereHisTrainsMayBeSent
 
         final String[] text = new String[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                text[0] = ((javax.swing.JLabel) field.get(panel)).getText();
-            }
-            catch (IllegalAccessException cannot)
-            {
-                throw new IllegalStateException(cannot);
-            }
-        });
+        Components.run(() -> text[0] = ((javax.swing.JLabel) field.get(panel)).getText());
 
         return text[0] == null ? null : text[0].replaceAll("<[^>]*>", " ").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&amp;", "&").replace("&quot;", "\"").replaceAll("\\s+", " ").trim();
