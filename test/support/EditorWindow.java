@@ -3,20 +3,21 @@ package support;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Frame;
-import java.awt.Point;
-import java.awt.Toolkit;
-import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.AWTEventListenerProxy;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
+import java.awt.Frame;
+import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.Window;
 import java.util.ArrayList;
+import java.util.concurrent.Callable;
+import java.util.function.Function;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -32,12 +33,13 @@ import javax.swing.JSeparator;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import org.testng.Assert;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -92,7 +94,7 @@ public final class EditorWindow
         {
             final LayoutEditor closing = editor;
 
-            SwingUtilities.invokeAndWait(closing::dispose);
+            Components.run(closing::dispose);
         }
     }
 
@@ -374,6 +376,13 @@ public final class EditorWindow
             new Point(EditorWindow.<Integer>part(editor, "lastHoveredX"), EditorWindow.<Integer>part(editor, "lastHoveredY")));
     }
 
+    /** Takes the square at this column and row, on the page or not, as the one the track editor's keys act on. */
+    public static void setLastHovered(LayoutEditor editor, int x, int y)
+    {
+        put(editor, "lastHoveredX", x);
+        put(editor, "lastHoveredY", y);
+    }
+
     /** The square the keys of the mode it is in act on, or null. */
     public static TileKey hovered(LayoutEditor editor)
     {
@@ -497,6 +506,29 @@ public final class EditorWindow
             editor.getGridX(square), editor.getGridY(square))));
     }
 
+    /** The right-click menu it opened last on a square, showing or not; null when it opened none. */
+    public static JPopupMenu openedMenu(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> part(editor, "popup"));
+    }
+
+    /** Whether a press picked a tile up, to be dragged. */
+    public static boolean carriesATile(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> part(editor, "dragWindow") != null);
+    }
+
+    /** One edit as the track editor's gestures make it: its undo point, the change, and the setup written if that says so. */
+    public static void edit(LayoutEditor editor, AutonomySession session, Callable<Boolean> change)
+    {
+        Components.run(() ->
+        {
+            call(editor, "snapshotLayout");
+
+            if (change.call()) call(editor, "rememberAutonomy", session);
+        });
+    }
+
     // ------------------------------------------------------------------------------- its page and its size
 
     /** The page list's click, with nothing unsaved to ask about: the switch is posted, and stays in this window. */
@@ -509,6 +541,18 @@ public final class EditorWindow
     public static void arriveAt(LayoutEditor editor, String page, boolean autonomy)
     {
         Components.run(() -> call(editor, "arriveAt", page, autonomy));
+    }
+
+    /** Whether a switch is on its way: posted, and the page not yet arrived. */
+    public static boolean isSwitching(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> part(editor, "changingPage"));
+    }
+
+    /** Takes a switch to be on its way, or over: a real one lasts only while the pages are read again. */
+    public static void setSwitching(LayoutEditor editor, boolean on)
+    {
+        put(editor, "changingPage", on);
     }
 
     /** The tile size, from the next redraw on. */
@@ -611,6 +655,18 @@ public final class EditorWindow
         return part(editor, "squareClicked");
     }
 
+    /** What a switch does first: asks about unsaved work, if there is any.  Whether it may go ahead. */
+    public static boolean settleUnsavedWork(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> call(editor, "settleUnsavedWork"));
+    }
+
+    /** What the Cancel button and the close box both do: asks about unsaved work, and closes unless told to stay. */
+    public static void askToLeave(LayoutEditor editor)
+    {
+        Components.run(() -> call(editor, "confirmExit"));
+    }
+
     /**
      * Closes the editor as its window's close button does, answering Yes to leaving without saving; a close answered
      * otherwise keeps the editor, and one disposed leaves the main window believing an editor is still open.  Returns
@@ -642,7 +698,7 @@ public final class EditorWindow
                 {
                     final Object yes = pane.getOptions()[0];
 
-                    SwingUtilities.invokeAndWait(() -> pane.setValue(yes));
+                    Components.run(() -> pane.setValue(yes));
 
                     answered++;
                 }

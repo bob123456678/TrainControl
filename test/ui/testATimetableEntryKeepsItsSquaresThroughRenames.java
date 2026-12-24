@@ -1,30 +1,43 @@
 package ui;
 
+import java.awt.event.WindowEvent;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.TreeSet;
 import javax.swing.SwingUtilities;
-import static org.testng.Assert.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.Answering;
+import support.AutonomyPanel;
 import support.Components;
 import support.Display;
-import support.Reflect;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.Scenario;
+import support.Teardown;
+import support.TestStation;
 
 /**
  * A timetable entry the railway changed alone while the autonomy editor was open stays on its squares through the
@@ -59,9 +72,9 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         Display.needed("the editor is a window, and the window needs a display");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        sandbox = LayoutSandbox.open(Scenario.folderFor("single-switch"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
 
         Components.settle();
 
@@ -83,11 +96,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         if (ui.getActiveDiagramConfiguration() == null)
         {
-            final String active = session.getStore().getActiveConfiguration();
-
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
-            Components.settle();
+            load(session.getStore().getActiveConfiguration());
         }
 
         assertNotNull(ui.getActiveDiagramConfiguration(), "precondition: no configuration is loaded");
@@ -100,11 +109,11 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         try
         {
-            if (model != null) SwingUtilities.invokeAndWait(() -> model.deleteLoc(TRAIN));
+            if (model != null) Components.run(() -> model.deleteLoc(TRAIN));
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            Teardown.close(sandbox, model, ui);
         }
     }
 
@@ -120,7 +129,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         if (open != null) cancel();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             session.edits().restoreSetup(asFound);
 
@@ -290,7 +299,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         assertTheEntryRunsTheWholeWay("a plain rename and the editor's Cancel");
 
-        assertEquals(lastLegOf(storedTimetable(session))[1], "MainPlatform", "the entry does not end under the name the"
+        assertEquals(endOfTheEntry(), "MainPlatform", "the entry does not end under the name the"
             + " setup opened with");
 
         theNextLoad();
@@ -316,7 +325,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         assertTheEntryRunsTheWholeWay("a plain rename and the editor's Save");
 
-        assertEquals(lastLegOf(storedTimetable(session))[1], "Delta six", "the entry does not end under the new name");
+        assertEquals(endOfTheEntry(), "Delta six", "the entry does not end under the new name");
 
         theNextLoad();
 
@@ -354,7 +363,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
         assertNotNull(table.get(0).whyNotRunnable(), "the entry whose first leg has no road left runs: "
             + table.get(0).toJSON());
 
-        String[] first = firstLegOf(storedTimetable(session));
+        String[] first = pathOf(storedTimetable(session)).get(0);
 
         assertEquals(session.stations().tileForPointName(first[0]), WEST_END, "the entry's first leg no longer starts on the square it"
             + " did: " + Arrays.toString(first));
@@ -370,17 +379,10 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     @Test
     public void testAShiftOfTheTrackThenCancel() throws Exception
     {
-        final LayoutEditor[] editor = new LayoutEditor[1];
+        final LayoutEditor editor = Components.onTheEventThread(() -> new LayoutEditor(model.getLayout(PAGE), 30, ui, 0));
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new LayoutEditor(model.getLayout(PAGE), 30, ui, 0);
-
-            editor[0].render();
-        });
-
-        open = editor[0];
-
+        open = editor;
+        Components.run(editor::render);
         Components.settle();
 
         try
@@ -389,23 +391,15 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
             theRailwayChangesItsTimetable();
 
-            SwingUtilities.invokeAndWait(() -> ui.captureRunningLayout());
+            Components.run(() -> ui.captureRunningLayout());
 
             assertStoredTheWholeWay(session, "the fold, before the shift");
 
-            final java.lang.reflect.Method drawGrid = LayoutEditor.class.getDeclaredMethod("drawGrid");
-            final java.lang.reflect.Field hovered = LayoutEditor.class.getDeclaredField("lastHoveredX");
-
-            drawGrid.setAccessible(true);
-            hovered.setAccessible(true);
-
             Components.run(() ->
             {
-                drawGrid.invoke(editor[0]);
-
-                hovered.setInt(editor[0], 2);
-
-                editor[0].shiftRight();
+                EditorWindow.drawNow(editor);
+                EditorWindow.setLastHovered(editor, 2, EditorWindow.lastHovered(editor).y);
+                editor.shiftRight();
             });
 
             Components.settle();
@@ -421,7 +415,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
             assertStoredTheWholeWay(session, "the shift and Cancel, in the setup");
 
-            assertEquals(lastLegOf(storedTimetable(session))[1], "MainPlatform", "the entry does not end under the name the"
+            assertEquals(endOfTheEntry(), "MainPlatform", "the entry does not end under the name the"
                 + " setup opened with");
 
             ui.setupNewerThanTheRailway(false);
@@ -438,12 +432,12 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
     // ----------------------------------------------------------- what the claims do
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
-    private static org.json.JSONObject asFound;
-    private static java.awt.Window open;
+    private static JSONObject asFound;
+    private static LayoutEditor open;
 
     private static Layout railway()
     {
@@ -454,7 +448,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         final Locomotive train = model.getLocByName(TRAIN);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             Layout layout = railway();
 
@@ -490,11 +484,11 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     {
         SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(PAGE));
 
-        support.Components.waitFor(() ->
+        Components.waitFor(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
-                if (window.isShowing() && window instanceof LayoutEditor) open = window;
+                if (window.isShowing() && window instanceof LayoutEditor) open = (LayoutEditor) window;
             }
 
             return open != null;
@@ -507,27 +501,15 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
     private static AutonomyEditorPanel panel()
     {
-        return AutonomyEditorPanel.of(((LayoutEditor) open));
+        return AutonomyEditorPanel.of(open);
     }
 
     /** A rename through the editor's Name item, whose dialog is answered, and the rebuild it asks for. */
-    private static void rename(final TileKey square, final String name) throws Exception
+    private static void rename(final TileKey square, final String name)
     {
-        final java.lang.reflect.Method prompt = Reflect.method(AutonomyEditorPanel.class, "promptName", TileKey.class);
-
-        try (support.Answering answering = support.Answering.start(asked -> support.Answering.type(name)))
+        try (Answering answering = Answering.start(asked -> Answering.type(name)))
         {
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    prompt.invoke(panel(), square);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
-            });
+            SwingUtilities.invokeLater(() -> AutonomyPanel.call(panel(), "promptName", square));
 
             assertTrue(answering.awaitAsked(1, 15000), "the Name item asked nothing");
         }
@@ -540,22 +522,11 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     /** Names written together, behind the Name item, with the one rebuild a gesture asks for after them. */
     private static void renamesInOneGesture(final TileKey[] squares, final String[] names) throws Exception
     {
-        final java.lang.reflect.Method changed = Reflect.method(AutonomyEditorPanel.class, "setupChanged");
-
-        final AutonomyEditorPanel panel = panel();
-
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (int i = 0; i < squares.length; i++) session.stations().setPointName(squares[i], names[i]);
 
-            try
-            {
-                changed.invoke(panel);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
+            AutonomyPanel.call(panel(), "setupChanged");
         });
 
         Components.settle();
@@ -564,16 +535,11 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     /** The arrow through the track before Approach turned to run away from it, through the editor's own door. */
     private static void closeTheRoadBetween() throws Exception
     {
-        final java.lang.reflect.Method arrow =
-            Reflect.method(AutonomyEditorPanel.class, "setAllBranches", TileKey.class, Direction.class);
-
-        final AutonomyEditorPanel panel = panel();
-
-        final java.util.Set<String> before = edgesOf(session);
+        final Set<String> before = edgesOf(session);
 
         for (Direction direction : Arrays.asList(Direction.TOWARD_A, Direction.TOWARD_B))
         {
-            Components.run(() -> arrow.invoke(panel, BETWEEN, direction));
+            Components.run(() -> AutonomyPanel.call(panel(), "setAllBranches", BETWEEN, direction));
 
             Components.settle();
 
@@ -586,46 +552,30 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
     private static boolean hasARoadFromWestEndToApproach()
     {
-        org.json.JSONArray edges = new org.json.JSONObject(session.buildConfiguration()).getJSONArray("edges");
-
-        for (int i = 0; i < edges.length(); i++)
-        {
-            org.json.JSONObject edge = edges.getJSONObject(i);
-
-            if (WEST_END.equals(session.stations().tileForPointName(edge.getString("start")))
-                && APPROACH.equals(session.stations().tileForPointName(edge.getString("end")))) return true;
-        }
-
-        return false;
+        return legsOf(new JSONObject(session.buildConfiguration()).getJSONArray("edges")).stream().anyMatch(edge ->
+            WEST_END.equals(session.stations().tileForPointName(edge[0]))
+            && APPROACH.equals(session.stations().tileForPointName(edge[1])));
     }
 
-    private static java.util.Set<String> edgesOf(AutonomySession of)
+    private static Set<String> edgesOf(AutonomySession of)
     {
-        java.util.Set<String> out = new java.util.TreeSet<>();
-
-        org.json.JSONArray edges = new org.json.JSONObject(of.buildConfiguration()).getJSONArray("edges");
-
-        for (int i = 0; i < edges.length(); i++)
-        {
-            out.add(edges.getJSONObject(i).getString("start") + " -> " + edges.getJSONObject(i).getString("end"));
-        }
-
-        return out;
+        return legsOf(new JSONObject(of.buildConfiguration()).getJSONArray("edges")).stream()
+            .map(edge -> edge[0] + " -> " + edge[1]).collect(Collectors.toCollection(TreeSet::new));
     }
 
     /** The editor's Cancel: the window closed, and its question answered yes. */
     private static void cancel() throws Exception
     {
-        final java.awt.Window editor = open;
+        final Window editor = open;
 
         open = null;
 
         // LATER, NOT AND-WAIT: closing asks whether to leave without saving, and a question asked inside invokeAndWait
         // waits for an answer this thread can then never give.
-        try (support.Answering answering = support.Answering.start(asked -> support.Answering.pressAt(0)))
+        try (Answering answering = Answering.start(asked -> Answering.pressAt(0)))
         {
             SwingUtilities.invokeLater(() -> editor.dispatchEvent(
-                new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+                new WindowEvent(editor, WindowEvent.WINDOW_CLOSING)));
 
             untilItHasGone(editor);
         }
@@ -636,24 +586,19 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     /** The editor's Save button. */
     private static void save() throws Exception
     {
-        final java.awt.Window editor = open;
+        final LayoutEditor editor = open;
 
         open = null;
-
-        final java.lang.reflect.Field button = Reflect.field(LayoutEditor.class, "saveButton");
-
-        final javax.swing.AbstractButton save = (javax.swing.AbstractButton) button.get(editor);
-
-        SwingUtilities.invokeLater(save::doClick);
+        SwingUtilities.invokeLater(EditorWindow.saveButton(editor)::doClick);
 
         untilItHasGone(editor);
 
         Components.settle();
     }
 
-    private static void untilItHasGone(java.awt.Window editor) throws Exception
+    private static void untilItHasGone(Window editor) throws Exception
     {
-        support.Components.waitFor(() -> !editor.isDisplayable() && ui.editorWindows().whyLayoutCannotBeEdited() == null, 30000);
+        Components.waitFor(() -> !editor.isDisplayable() && ui.editorWindows().whyLayoutCannotBeEdited() == null, 30000);
 
         assertFalse(editor.isDisplayable(), "the editor did not close");
     }
@@ -661,10 +606,12 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
     /** A real load of the configuration, with the fold before it, as the Autonomy tab's Load makes it. */
     private static void theNextLoad() throws Exception
     {
-        final String active = ui.getActiveDiagramConfiguration();
+        load(ui.getActiveDiagramConfiguration());
+    }
 
-        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
+    private static void load(String configuration)
+    {
+        Components.run(() -> ui.getAutonomyViewerPanel().load(configuration, false));
         Components.settle();
     }
 
@@ -682,12 +629,12 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         List<TileKey> squares = new ArrayList<>();
 
-        squares.add(org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
+        squares.add(AutonomyCompanionStore.parseTileKey(
             entry.getPath().get(0).getStart().getSquare()));
 
         for (Edge leg : entry.getPath())
         {
-            squares.add(org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(leg.getEnd().getSquare()));
+            squares.add(AutonomyCompanionStore.parseTileKey(leg.getEnd().getSquare()));
         }
 
         assertEquals(squares, THE_WHOLE_WAY, "after " + after + ", the railway's entry runs on the wrong squares");
@@ -702,57 +649,62 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         AutonomySession reread = new AutonomySession(sandbox.getFolder());
 
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
-
-        reread.open(pages);
+        reread.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
 
         assertStoredTheWholeWay(reread, after + ", in the file");
     }
 
     private static void assertStoredTheWholeWay(AutonomySession of, String after)
     {
-        org.json.JSONArray table = storedTimetable(of);
+        JSONArray table = storedTimetable(of);
 
         assertEquals(table.length(), 1, "after " + after + ", not the one entry: " + table);
 
-        org.json.JSONArray path = table.getJSONObject(0).getJSONArray("path");
-
+        List<String[]> path = pathOf(table);
         List<TileKey> squares = new ArrayList<>();
 
-        squares.add(of.stations().tileForPointName(path.getJSONObject(0).getString("start")));
+        squares.add(of.stations().tileForPointName(path.get(0)[0]));
 
-        for (int i = 0; i < path.length(); i++) squares.add(of.stations().tileForPointName(path.getJSONObject(i).getString("end")));
+        for (String[] leg : path) squares.add(of.stations().tileForPointName(leg[1]));
 
-        assertEquals(squares, THE_WHOLE_WAY, "after " + after + ", the entry names the wrong squares: " + path);
+        assertEquals(squares, THE_WHOLE_WAY, "after " + after + ", the entry names the wrong squares: "
+            + table.getJSONObject(0).getJSONArray("path"));
 
-        for (int i = 0; i < path.length(); i++)
+        for (String[] leg : path)
         {
-            String leg = path.getJSONObject(i).getString("start") + " -> " + path.getJSONObject(i).getString("end");
-
-            assertTrue(edgesOf(of).contains(leg), "after " + after + ", the leg " + leg + " is no edge of the build");
+            assertTrue(edgesOf(of).contains(leg[0] + " -> " + leg[1]), "after " + after + ", the leg " + leg[0] + " -> "
+                + leg[1] + " is no edge of the build");
         }
     }
 
-    private static org.json.JSONArray storedTimetable(AutonomySession of)
+    private static JSONArray storedTimetable(AutonomySession of)
     {
-        return new org.json.JSONArray(String.valueOf(of.fold().getGlobal("timetable")));
+        return new JSONArray(String.valueOf(of.fold().getGlobal("timetable")));
     }
 
-    private static String[] firstLegOf(org.json.JSONArray table)
+    /** The legs of the one entry stored, each as the names it starts and ends on. */
+    private static List<String[]> pathOf(JSONArray table)
     {
-        org.json.JSONObject leg = table.getJSONObject(0).getJSONArray("path").getJSONObject(0);
-
-        return new String[] {leg.getString("start"), leg.getString("end")};
+        return legsOf(table.getJSONObject(0).getJSONArray("path"));
     }
 
-    private static String[] lastLegOf(org.json.JSONArray table)
+    private static List<String[]> legsOf(JSONArray stored)
     {
-        org.json.JSONArray path = table.getJSONObject(0).getJSONArray("path");
+        List<String[]> legs = new ArrayList<>();
 
-        org.json.JSONObject leg = path.getJSONObject(path.length() - 1);
+        for (int i = 0; i < stored.length(); i++)
+        {
+            legs.add(new String[] {stored.getJSONObject(i).getString("start"), stored.getJSONObject(i).getString("end")});
+        }
 
-        return new String[] {leg.getString("start"), leg.getString("end")};
+        return legs;
+    }
+
+    /** The name the one entry stored ends under. */
+    private static String endOfTheEntry()
+    {
+        List<String[]> path = pathOf(storedTimetable(session));
+
+        return path.get(path.size() - 1)[1];
     }
 }

@@ -2,12 +2,17 @@ package support;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.Callable;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -16,9 +21,9 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.NodeAnd;
 import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.NodeGroup;
@@ -27,6 +32,7 @@ import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
 /**
@@ -88,7 +94,7 @@ public final class RouteEditing
     }
 
     /** Builds a route editor on the event thread, runs the claim on it, and disposes it whatever the claim does. */
-    public static void with(java.util.concurrent.Callable<RouteEditorWindow> built, OnTheEditor claim) throws Exception
+    public static void with(Callable<RouteEditorWindow> built, OnTheEditor claim) throws Exception
     {
         final RouteEditorWindow frame = Components.onTheEventThread(built);
 
@@ -126,7 +132,7 @@ public final class RouteEditing
     /** The same, each command as the line it is stored as. */
     public static void append(RouteEditorWindow frame, RouteCommand... commands)
     {
-        append(frame, java.util.Arrays.stream(commands).map(c -> c.toLine(null).trim()).toArray(String[]::new));
+        append(frame, Arrays.stream(commands).map(c -> c.toLine(null).trim()).toArray(String[]::new));
     }
 
     /** Clicks a mark of a command row, one of `RouteEditorWindow`'s: Move Up, Move Down, copy, delete. */
@@ -138,7 +144,7 @@ public final class RouteEditing
     /** Adds a command row through the window's own method, past a button that is hidden or grayed. */
     public static void addACommandUnasked(final RouteEditorWindow frame) throws Exception
     {
-        final java.lang.reflect.Method addTo = Reflect.method(RouteEditorWindow.class, "addTo", JTable.class);
+        final Method addTo = Reflect.method(RouteEditorWindow.class, "addTo", JTable.class);
 
         Components.run(() -> addTo.invoke(frame, commandTable(frame)));
     }
@@ -148,7 +154,7 @@ public final class RouteEditing
     {
         try
         {
-            java.lang.reflect.Method method = table.getClass().getDeclaredMethod(name, int.class);
+            Method method = table.getClass().getDeclaredMethod(name, int.class);
 
             method.setAccessible(true);
 
@@ -166,11 +172,23 @@ public final class RouteEditing
         return Components.onTheEventThread(() -> (Integer) call(table, "lineOf", row));
     }
 
+    /** The outline row a table line shows, asked of the table; -1 for a line that shows none. */
+    public static int rowOf(final JTable table, final int line)
+    {
+        return Components.onTheEventThread(() -> (Integer) call(table, "rowOf", line));
+    }
+
+    /** Where the conditions' table draws the right edge of the outlines at one depth. */
+    public static int outlineRight(final JTable table, final int depth)
+    {
+        return Components.onTheEventThread(() -> (Integer) call(table, "outlineRight", depth));
+    }
+
     /** The same, as a click of `count` presses: 2 is a double-click. */
     public static void clickCell(final JTable table, final int line, final int column, final int modifiers,
         final int count) throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             Rectangle cell = table.getCellRect(line, column, true);
 
@@ -193,7 +211,7 @@ public final class RouteEditing
     {
         final int line = screen(table, row);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             Rectangle handle = table.getCellRect(line, HANDLE, true);
             int x = handle.x + handle.width / 2;
@@ -310,7 +328,7 @@ public final class RouteEditing
 
         return Components.onTheEventThread(() ->
         {
-            java.lang.reflect.Method label = table.getClass().getDeclaredMethod("captionFor", int.class);
+            Method label = table.getClass().getDeclaredMethod("captionFor", int.class);
 
             label.setAccessible(true);
 
@@ -324,14 +342,14 @@ public final class RouteEditing
         final int line = captionLines(table).get(caption);
         final Rectangle pill = Components.onTheEventThread(() ->
         {
-            java.lang.reflect.Method bounds = table.getClass().getDeclaredMethod("captionBounds", int.class);
+            Method bounds = table.getClass().getDeclaredMethod("captionBounds", int.class);
 
             bounds.setAccessible(true);
 
             return (Rectangle) bounds.invoke(table, line);
         });
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             int x = pill.x + pill.width / 2;
             int y = pill.y + pill.height / 2;
@@ -543,6 +561,36 @@ public final class RouteEditing
         return Components.withText(frame, I18n.t("route.ui.frameEnabled"));
     }
 
+    /** The label under the conditions' heading that says how they read; hidden while there are none. */
+    public static JLabel readingLabel(RouteEditorWindow frame)
+    {
+        return (JLabel) field(frame, "readsAs");
+    }
+
+    /** The red notice beside the conditions' heading: nothing asks them while Fire Automatically is off. */
+    public static JLabel noticeLabel(RouteEditorWindow frame)
+    {
+        return (JLabel) field(frame, "unasked");
+    }
+
+    private static Object field(RouteEditorWindow frame, String name)
+    {
+        try
+        {
+            return Reflect.get(RouteEditorWindow.class, frame, name);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("precondition: the route editor has no " + name, e);
+        }
+    }
+
+    /** Puts the window on this screen with its taskbar there, as its constructor does with the real one. */
+    public static void stayOn(final RouteEditorWindow frame, final Rectangle screen, final Insets taskbar)
+    {
+        Components.run(() -> Reflect.call(RouteEditorWindow.class, frame, "stayOn", screen, taskbar));
+    }
+
     /** The delay the editor shows for a command that asks for this one. */
     public static int delayShownFor(int asked)
     {
@@ -562,10 +610,10 @@ public final class RouteEditing
     }
 
     /** The condition line of this kind at this address. */
-    public static int conditionLine(JTable conditions, org.traincontrol.base.CommandRow.Kind kind, int address)
+    public static int conditionLine(JTable conditions, CommandRow.Kind kind, int address)
     {
         int line = lineShowing(conditions, CONDITION_TARGET, String.valueOf(address), CONDITION_KIND,
-            org.traincontrol.base.CommandRow.labelFor(kind));
+            CommandRow.labelFor(kind));
 
         if (line < 0) throw new AssertionError("no condition " + kind + " at " + address);
 
@@ -604,7 +652,7 @@ public final class RouteEditing
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
                 if (window instanceof RouteEditorWindow && window.isShowing()) return (RouteEditorWindow) window;
             }
@@ -620,7 +668,7 @@ public final class RouteEditing
 
         Components.run(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
                 if (window instanceof RouteEditorWindow) window.dispose();
             }
@@ -628,7 +676,7 @@ public final class RouteEditing
     }
 
     /** An address no signal of the layout answers at, from a preferred one up, so a command there is a switch. */
-    public static int switchAt(org.traincontrol.marklin.MarklinControlStation model, int preferred)
+    public static int switchAt(MarklinControlStation model, int preferred)
     {
         for (int address = preferred; ; address += 10)
         {
@@ -646,7 +694,7 @@ public final class RouteEditing
     }
 
     /** The lowest address at which the layout has a signal on the default protocol, or 0. */
-    public static int aSignal(org.traincontrol.marklin.MarklinControlStation model)
+    public static int aSignal(MarklinControlStation model)
     {
         for (int address = 1; address <= 320; address++)
         {

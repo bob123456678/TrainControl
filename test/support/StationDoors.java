@@ -630,6 +630,14 @@ public final class StationDoors
         }
     }
 
+    /** Stops the window looking at the railway once a second, so it changes only as a claim presses it. */
+    public static void stopTheWatch(final StationSettingsWindow window) throws Exception
+    {
+        final javax.swing.Timer watch = (javax.swing.Timer) field(window.getClass().getSuperclass(), window, "watch");
+
+        Components.run(watch::stop);
+    }
+
     /** Closes a window with its Close button. */
     public static void close(Component window) throws Exception
     {
@@ -767,6 +775,12 @@ public final class StationDoors
         });
 
         return Answering.pressAt(0);
+    }
+
+    /** The heading put on top of a {@link #diagramMenu}, as the right-click puts it there. */
+    public static void head(final javax.swing.JPopupMenu menu)
+    {
+        Components.run(() -> Reflect.call(menu.getClass(), menu, "headline"));
     }
 
     /**
