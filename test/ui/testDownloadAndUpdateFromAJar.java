@@ -1,12 +1,11 @@
 package ui;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.util.Preference;
-import com.sun.net.httpserver.HttpServer;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.WindowEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.net.InetSocketAddress;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
@@ -18,10 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
@@ -29,6 +24,7 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
+import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -40,17 +36,30 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.SelfUpdate;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.DiskState;
-import support.Reflect;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Menus;
+import support.NoExit;
+import support.SavedData;
+import support.StandInStation;
 import support.StandingTrain;
+import support.TestStation;
+import support.Trees;
 
 /**
  * Help > Download Update > Download & Update, from a jar it can replace: each way it stops short of the exit says why
@@ -74,19 +83,23 @@ public class testDownloadAndUpdateFromAJar
     /** A version no release will ever have, so the download's file name is ours alone. */
     private static final String VERSION = "99.0.2";
 
-    private static support.LayoutSandbox sandbox;
+    /** The new version on the server. */
+    private static final String RELEASE = "/TrainControl.jar";
+
+    private static final String REFUSED_WHILE_RUNNING = I18n.t("ui.update.refusedWhileRunning");
+
+    /** The update rewrites the run's saved data, which the next classes in the lane read. */
+    private static final SavedData FOUND = SavedData.take();
+
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AbstractButton item;
 
-    private static HttpServer server;
-    private static final AtomicInteger requests = new AtomicInteger();
+    private static StandInStation server;
 
     /** What the server sends. */
     private static volatile byte[] served;
-
-    /** Held, the server keeps the download waiting until it is counted down. */
-    private static volatile CountDownLatch gate;
 
     /** A whole jar, as a release is: a manifest naming its main class. */
     private static final byte[] WHOLE = jar("NewVersion");
@@ -103,12 +116,19 @@ public class testDownloadAndUpdateFromAJar
     private byte[] runningBytes;
 
     private Set<String> archivesBefore;
-    private support.NoExit guard;
+    private NoExit guard;
+
+    /** The train a claim's stopped run left standing, and where, as `StandingTrain.leaveATrainWhereARunWould` answers. */
+    private String train;
+    private String[] where;
+
+    /** A dialog the user has open, which holds the update's exit. */
+    private volatile JDialog usersOwn;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
         // The update's backup goes into the data folder; only the runners give a test run one of its own
         if (System.getProperty(Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
@@ -117,47 +137,11 @@ public class testDownloadAndUpdateFromAJar
                 + " (one.sh and battery.sh give it one)");
         }
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
+        server = new StandInStation((path, n) -> served);
 
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-
-        server.createContext("/", exchange ->
-        {
-            requests.incrementAndGet();
-
-            final CountDownLatch held = gate;
-
-            try
-            {
-                if (held != null) held.await(60, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            final byte[] body = served;
-
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-
-        // A second download, were one started, is answered and counted rather than queued behind a held first
-        server.setExecutor(Executors.newCachedThreadPool(r ->
-        {
-            Thread t = new Thread(r, "fake release server");
-
-            t.setDaemon(true);
-
-            return t;
-        }));
-
-        server.start();
-
-        // NO CHECK AGAINST THE INTERNET: off before the window is built, in this run's preferences, and put back
+        // No check against the internet: off before the window is built, in this run's preferences, and put back
         checkedWas = TrainControlUI.getPrefs().getBoolean(Preference.CHECK_FOR_UPDATES.key, true);
-
         TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, false);
 
         latestWas = UpdateFlow.LATEST_VERSION;
@@ -165,53 +149,41 @@ public class testDownloadAndUpdateFromAJar
         sizeWas = UpdateFlow.LATEST_DOWNLOAD_SIZE;
         digestWas = UpdateFlow.LATEST_DOWNLOAD_DIGEST;
 
-        model = support.TestStation.simulatedWithWindow();
-
+        model = TestStation.simulatedWithWindow();
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
-
         Components.settle();
-
         assertNotNull(model.getAutoLayout(), "precondition: the sandboxed layout has no autonomy layout to run");
 
         item = Components.withText(ui, I18n.t("ui.main.downloadUpdate"));
-
         assertNotNull(item, "the window has no Download Update");
 
         // What the update check sets when a newer release is found; a release that gives no size or checksum, so the
         // jar check alone decides whether a download is whole
         UpdateFlow.LATEST_VERSION = VERSION;
-        UpdateFlow.LATEST_DOWNLOAD_URL = "http://127.0.0.1:" + server.getAddress().getPort() + "/TrainControl.jar";
+        UpdateFlow.LATEST_DOWNLOAD_URL = "http://" + server.address() + RELEASE;
         UpdateFlow.LATEST_DOWNLOAD_SIZE = -1;
         UpdateFlow.LATEST_DOWNLOAD_DIGEST = null;
     }
-
-    /** The update rewrites the run's saved data, which the next classes in the lane read. */
-    private static final support.SavedData FOUND = support.SavedData.take();
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
         try
         {
-            UpdateFlow.LATEST_VERSION = latestWas;
-            UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
-            UpdateFlow.LATEST_DOWNLOAD_SIZE = sizeWas;
-            UpdateFlow.LATEST_DOWNLOAD_DIGEST = digestWas;
-
-            TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
-
-            if (ui != null)
+            if (server != null)
             {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
+                UpdateFlow.LATEST_VERSION = latestWas;
+                UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
+                UpdateFlow.LATEST_DOWNLOAD_SIZE = sizeWas;
+                UpdateFlow.LATEST_DOWNLOAD_DIGEST = digestWas;
+                TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
             }
 
+            if (ui != null) Components.run(ui::dispose);
             if (model != null) model.stop();
-
-            if (server != null) server.stop(0);
+            if (server != null) server.close();
         }
         finally
         {
@@ -230,23 +202,19 @@ public class testDownloadAndUpdateFromAJar
     public void setUp() throws Exception
     {
         served = WHOLE;
-        gate = null;
+        server.forget();
 
         folder = Files.createTempDirectory("tc-update-from-a-jar").toFile();
         running = new File(folder, "TrainControl.jar");
         runningBytes = jar("OldVersion");
-
         Files.write(running.toPath(), runningBytes);
 
         archivesBefore = archives();
 
-        assertTrue(item.isEnabled() && I18n.t("ui.main.downloadUpdate").equals(item.getText()), "precondition: Download"
-            + " Update is not itself: \"" + item.getText() + "\"");
+        assertTrue(isItself(), "precondition: Download Update is not itself: \"" + item.getText() + "\"");
 
         SelfUpdate.runningJarForTests(running);
-
-        guard = new support.NoExit(true);
-
+        guard = new NoExit(true);
         System.setSecurityManager(guard);
     }
 
@@ -255,25 +223,23 @@ public class testDownloadAndUpdateFromAJar
     {
         try
         {
-            final CountDownLatch held = gate;
-
-            gate = null;
-
-            if (held != null) held.countDown();
-
+            if (server != null) server.release();
             if (model == null || item == null) return;
 
+            closeTheUsersDialog();
             model.getAutoLayout().setStagingInProgress(false);
 
             // Whatever the claim left under way finishes before the next starts
-            Components.waitFor(() -> item.isEnabled() && I18n.t("ui.main.downloadUpdate").equals(item.getText()), 30000);
-
+            Components.waitFor(testDownloadAndUpdateFromAJar::isItself, 30000);
             Components.settle();
+
+            if (train != null) StandingTrain.takeTheTrainAway(model, train);
+
+            train = null;
         }
         finally
         {
             System.setSecurityManager(null);
-
             SelfUpdate.runningJarForTests(null);
 
             for (String made : archives())
@@ -284,12 +250,7 @@ public class testDownloadAndUpdateFromAJar
                 }
             }
 
-            if (folder != null)
-            {
-                for (File left : folder.listFiles()) Files.deleteIfExists(left.toPath());
-
-                Files.deleteIfExists(folder.toPath());
-            }
+            Trees.delete(folder);
         }
     }
 
@@ -300,26 +261,19 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testItIsRefusedBeforeTheDownloadWhileARunIsGoing() throws Exception
     {
-        // A Return Home run, as the window marks it on the railway
-        model.getAutoLayout().setStagingInProgress(true);
-
-        final int before = requests.get();
+        startARun();
 
         final List<String> said = clickAndAnswer(2);
 
         assertEquals(said.get(0), question() + "\n\n" + I18n.t("ui.update.explainInstall"), "the question does"
             + " not name the new version and this one, or does not explain Download & Update: " + said);
-
-        assertEquals(said.get(1), I18n.t("ui.update.refusedWhileRunning"), "Download & Update was not refused while a"
+        assertEquals(said.get(1), REFUSED_WHILE_RUNNING, "Download & Update was not refused while a"
             + " run is going: " + said);
-
         assertEquals(said.size(), 2, "more was said than the refusal: " + said);
 
-        assertEquals(requests.get(), before, "the new version was downloaded for an update that was refused");
-
+        assertEquals(server.requests(RELEASE), 0, "the new version was downloaded for an update that was refused");
         assertEquals(namesIn(folder), Collections.singleton(running.getName()), "a refused update left files beside the"
             + " jar");
-
         assertTheJarAndTheProgramAreAsTheyWere();
     }
 
@@ -331,52 +285,24 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testARunStartedDuringTheDownloadStopsItAtTheExit() throws Exception
     {
-        final int before = requests.get();
+        final List<String> said = clickHoldingTheDownload(testDownloadAndUpdateFromAJar::startARun);
 
-        gate = new CountDownLatch(1);
-
-        List<String> said;
-
-        try (Answering answering = Answering.start(rule()))
-        {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
-
-            model.getAutoLayout().setStagingInProgress(true);
-
-            gate.countDown();
-
-            assertTrue(answering.awaitAsked(2, 90000), "the update said nothing after the download: "
-                + answering.asked());
-
-            Components.settle();
-
-            said = answering.asked();
-        }
-
-        assertEquals(said.get(1), I18n.t("ui.update.refusedWhileRunning"), "the update did not stop at its exit for"
+        assertEquals(said.get(1), REFUSED_WHILE_RUNNING, "the update did not stop at its exit for"
             + " a run started during its download: " + said);
-
         assertEquals(said.size(), 2, "more was said than the refusal: " + said);
 
-        assertEquals(requests.get(), before + 1, "the new version was not downloaded exactly once");
-
+        assertEquals(server.requests(RELEASE), 1, "the new version was not downloaded exactly once");
         assertEquals(namesIn(folder), new HashSet<>(Arrays.asList(running.getName(), download().getName())),
             "the jar's folder is not the jar and the download beside it");
-
         assertTrue(Arrays.equals(Files.readAllBytes(download().toPath()), WHOLE), "the download is not what was served");
-
         assertTheJarAndTheProgramAreAsTheyWere();
 
         // The update is over: asked again, it is the run that refuses, not one update already under way
         final List<String> again = clickAndAnswer(2);
 
-        assertEquals(again.get(1), I18n.t("ui.update.refusedWhileRunning"), "the stopped update is still under way: "
+        assertEquals(again.get(1), REFUSED_WHILE_RUNNING, "the stopped update is still under way: "
             + again);
-
-        assertEquals(requests.get(), before + 1, "the second, refused, update downloaded");
+        assertEquals(server.requests(RELEASE), 1, "the second, refused, update downloaded");
     }
 
     /**
@@ -392,11 +318,9 @@ public class testDownloadAndUpdateFromAJar
 
         assertEquals(said.get(1), I18n.f("ui.update.errorNotWhole", I18n.t("ui.update.notWholeNotAJar")), "a download"
             + " that is not a jar was not refused as one: " + said);
-
         assertEquals(said.size(), 2, "more was said than the refusal: " + said);
 
         assertEquals(archives(), archivesBefore, "a backup was taken for a download that was refused");
-
         assertTheJarAndTheProgramAreAsTheyWere();
     }
 
@@ -407,7 +331,7 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testAnUnfinishedBackupStopsIt() throws Exception
     {
-        final File held = new File(new File(sandbox.getFolder(), "config"), "held-by-the-update-test.txt");
+        final File held = new File(sandbox.getFolder(), "config/held-by-the-update-test.txt");
 
         Files.write(held.toPath(), "locked while the backup reads it".getBytes(StandardCharsets.UTF_8));
 
@@ -428,7 +352,6 @@ public class testDownloadAndUpdateFromAJar
         assertTrue(said.get(1).startsWith(around[0]) && said.get(1).endsWith(around[1])
             && said.get(1).contains(held.getName()), "an unfinished backup did not stop the update, naming the file it"
             + " could not save: " + said);
-
         assertEquals(said.size(), 2, "more was said than the refusal: " + said);
 
         assertTheJarAndTheProgramAreAsTheyWere();
@@ -442,80 +365,46 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testASecondUpdateWhileOneIsUnderWayIsRefused() throws Exception
     {
-        final int before = requests.get();
-
-        gate = new CountDownLatch(1);
-
-        final JDialog open = new JDialog(ui, "the user's own dialog", true);
-
         List<String> said;
 
         try (Answering answering = Answering.start(rule()))
         {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
-
+            clickAndHoldTheDownload(answering);
             assertFalse(Components.onTheEventThread(item::isEnabled), "precondition: Download Update can be clicked"
                 + " while the download runs");
 
-            // A dialog of the user's, open when the backup ends, so the exit waits for it
-            SwingUtilities.invokeLater(() ->
-            {
-                open.setSize(200, 100);
-                open.setVisible(true);
-            });
-
-            assertTrue(Components.waitFor(open::isShowing, 10000), "precondition: the user's dialog did not open");
-
-            gate.countDown();
-
-            // Downloaded and backed up: the item is back, and the update waits at its exit
-            assertTrue(Components.waitFor(() -> item.isEnabled()
-                && I18n.t("ui.main.downloadUpdate").equals(item.getText()), 90000), "the first update did not reach"
-                + " its exit: " + answering.asked());
-
+            openAUsersDialog();
+            server.release();
+            awaitTheExit(answering);
             Components.settle();
-
             assertEquals(answering.asked().size(), 1, "precondition: the first update said something before its exit: "
                 + answering.asked());
 
-            // A run started meanwhile, so the first update stops at its exit rather than closing the program
-            model.getAutoLayout().setStagingInProgress(true);
+            // The first update stops at its exit rather than closing the program
+            startARun();
 
             // The user closes the dialog and asks again
             SwingUtilities.invokeLater(() ->
             {
-                open.dispose();
-
+                usersOwn.dispose();
                 item.doClick();
             });
 
             assertTrue(answering.awaitAsked(4, 30000), "the second update and the first's exit did not both answer: "
                 + answering.asked());
-
             Components.settle();
 
             said = answering.asked();
         }
-        finally
-        {
-            SwingUtilities.invokeLater(open::dispose);
-        }
 
         assertTrue(said.get(1).startsWith(question()), "the second request did not ask the question: " + said);
-
         assertEquals(said.get(2), I18n.t("ui.update.alreadyUnderWay"), "a second Download & Update while one was under"
             + " way was not refused as one: " + said);
-
-        assertEquals(said.get(3), I18n.t("ui.update.refusedWhileRunning"), "the first update did not stop at its exit"
+        assertEquals(said.get(3), REFUSED_WHILE_RUNNING, "the first update did not stop at its exit"
             + " for the run: " + said);
-
         assertEquals(said.size(), 4, "more was said: " + said);
 
-        assertEquals(requests.get(), before + 1, "two updates downloaded the new version");
-
+        assertEquals(server.requests(RELEASE), 1, "two updates downloaded the new version");
         assertTheJarAndTheProgramAreAsTheyWere();
     }
 
@@ -528,65 +417,17 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testTheBackupHoldsWhereAStoppedRunLeftTheTrains() throws Exception
     {
-        final String train = "Update run train";
-
-        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
-
-        final int before = requests.get();
-
-        gate = new CountDownLatch(1);
-
-        final JDialog open = new JDialog(ui, "the user's own dialog", true);
+        aStoppedRunLeaves("Update run train");
 
         try (Answering answering = Answering.start(rule()))
         {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
-
-            SwingUtilities.invokeLater(() ->
-            {
-                open.setSize(200, 100);
-                open.setVisible(true);
-            });
-
-            assertTrue(Components.waitFor(open::isShowing, 10000), "precondition: the user's dialog did not open");
-
-            gate.countDown();
-
-            assertTrue(Components.waitFor(() -> item.isEnabled()
-                && I18n.t("ui.main.downloadUpdate").equals(item.getText()), 90000), "the update did not reach its"
-                + " exit: " + answering.asked());
-
-            model.getAutoLayout().setStagingInProgress(true);
-
-            SwingUtilities.invokeLater(open::dispose);
-
-            assertTrue(answering.awaitAsked(2, 30000), "the exit did not stop for the run: " + answering.asked());
-
-            Components.settle();
-        }
-        finally
-        {
-            SwingUtilities.invokeLater(open::dispose);
-
-            StandingTrain.takeTheTrainAway(model, train);
+            clickAndHoldTheDownload(answering);
+            openAUsersDialog();
+            server.release();
+            stopItAtTheExit(answering);
         }
 
-        Set<String> made = archives();
-
-        made.removeAll(archivesBefore);
-
-        made.removeIf(name -> !name.endsWith(".zip"));
-
-        assertEquals(made.size(), 1, "the update did not write one backup: " + made);
-
-        File archive = new File(backupFolder(), made.iterator().next());
-
-        Map<String, byte[]> held = DiskState.entriesOf(archive);
-
-        assertEquals(DiskState.trainOn(held, sandbox.getFolder().getName(), where), train, "the update's"
+        assertEquals(DiskState.trainOn(theUpdatesBackup(), layout(), where), train, "the update's"
             + " backup does not have " + train + " on " + where[1] + ", where the run left it");
     }
 
@@ -599,50 +440,27 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testAFoldThatCannotBeWrittenStopsTheUpdate() throws Exception
     {
-        final String train = "Update fold train";
+        aStoppedRunLeaves("Update fold train");
 
-        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
-
-        // Read-only, so the fold's write fails while the backup can still read it
-        final File setup = new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0] + ".json");
-
-        final int before = requests.get();
-
-        gate = new CountDownLatch(1);
-
+        final File setup = setup();
         List<String> said;
 
-        try (Answering answering = Answering.start(rule()))
+        try
         {
+            // Read-only, so the fold's write fails while the backup can still read it
             assertTrue(setup.isFile() && setup.setReadOnly(), "precondition: " + setup + " could not be made read-only");
 
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
-
             // An update that goes on is stopped at its exit, for a run started since
-            model.getAutoLayout().setStagingInProgress(true);
-
-            gate.countDown();
-
-            assertTrue(answering.awaitAsked(2, 90000), "Download & Update said too little: " + answering.asked());
-
-            Components.settle();
-
-            said = answering.asked();
+            said = clickHoldingTheDownload(testDownloadAndUpdateFromAJar::startARun);
         }
         finally
         {
             setup.setWritable(true);
-
-            StandingTrain.takeTheTrainAway(model, train);
         }
 
-        assertTrue(said.get(1).contains(setup.getName()) && !said.get(1).equals(I18n.t("ui.update.refusedWhileRunning")),
+        assertTrue(said.get(1).contains(setup.getName()) && !said.get(1).equals(REFUSED_WHILE_RUNNING),
             "the update did not stop at its backup for a run that could not be written into " + setup.getName() + ": "
             + said);
-
         assertEquals(guard.refused(), Collections.emptyList(), "the update went past where it should have stopped");
     }
 
@@ -658,175 +476,58 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testTheUpdatesFoldDoesNotUndoAnEditorsSave() throws Exception
     {
-        final String train = "Update edit train";
-
-        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
-
-        final org.traincontrol.automationui.TileGraph.TileKey[] square = new org.traincontrol.automationui.TileGraph.TileKey[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (org.traincontrol.automation.Point point : model.getAutoLayout().getPoints())
-            {
-                if (point.isOccupied() && train.equals(point.getCurrentLocomotive().getName()))
-                {
-                    square[0] = ui.getAutonomySession().stations().tileForPointName(point.getName());
-                }
-            }
-        });
-
-        assertNotNull(square[0], "precondition: " + train + " stands on no square of the railway");
-
-        final int before = requests.get();
-
-        final JDialog open = new JDialog(ui, "the user's own dialog", true);
-
-        org.traincontrol.gui.layouteditor.LayoutEditor editor = null;
+        aStoppedRunLeaves("Update edit train");
 
         try (Answering answering = Answering.start(rule()))
         {
-            SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(square[0].getPage()));
+            final TileKey square = squareOfTheTrain();
+            final LayoutEditor editor = openTheAutonomyEditor(square.getPage());
 
-            for (long end = System.currentTimeMillis() + 60000; editor == null && System.currentTimeMillis() < end; )
-            {
-                Thread.sleep(100);
+            final JMenuItem remove = Components.onTheEventThread(() -> Menus.find(AutonomyEditorPanel.of(editor)
+                .buildTileMenu(square, null), I18n.f("layout.ui.menuRemoveLocomotive", train)));
 
-                for (java.awt.Window window : java.awt.Window.getWindows())
-                {
-                    if (window.isShowing() && window instanceof org.traincontrol.gui.layouteditor.LayoutEditor)
-                    {
-                        editor = (org.traincontrol.gui.layouteditor.LayoutEditor) window;
-                    }
-                }
-            }
+            assertNotNull(remove, "precondition: the editor's setup does not have " + train + " on " + where[1]);
 
-            assertNotNull(editor, "the autonomy editor did not open on " + square[0].getPage());
-
-            Components.settle();
-
-            final org.traincontrol.gui.layouteditor.LayoutEditor editing = editor;
-
-            final String remove = I18n.f("layout.ui.menuRemoveLocomotive", train);
-
-            final javax.swing.JMenuItem[] removeItem = new javax.swing.JMenuItem[1];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Component each : AutonomyEditorPanel.of(editing).buildTileMenu(square[0], null).getComponents())
-                {
-                    if (each instanceof javax.swing.JMenuItem && remove.equals(((javax.swing.JMenuItem) each).getText()))
-                    {
-                        removeItem[0] = (javax.swing.JMenuItem) each;
-                    }
-                }
-            });
-
-            assertNotNull(removeItem[0], "precondition: the editor's setup does not have " + train + " on " + where[1]);
-
-            final AbstractButton save = (AbstractButton) Reflect.get(editing.getClass(), editing, "saveButton");
-
-            gate = new CountDownLatch(1);
-
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
+            clickAndHoldTheDownload(answering);
 
             final int asked = answering.asked().size();
-
             final boolean[] posted = new boolean[1];
-
             final boolean[] closed = new boolean[1];
 
             // One event: the update posts its fold while this holds the event thread, then the edit and its Save
             SwingUtilities.invokeLater(() ->
             {
-                gate.countDown();
-
-                for (long end = System.currentTimeMillis() + 60000; !posted[0] && System.currentTimeMillis() < end; )
-                {
-                    posted[0] = theUpdateWaitsForTheEventThread();
-
-                    if (!posted[0]) sleep(50);
-                }
+                server.release();
+                posted[0] = Components.waitFor(() -> theWaitingUpdateThread() != null, 60000);
 
                 if (!posted[0]) return;
 
-                removeItem[0].doClick();
+                remove.doClick();
+                EditorWindow.saveButton(editor).doClick();
+                closed[0] = !editor.isDisplayable();
 
-                save.doClick();
-
-                closed[0] = !editing.isDisplayable();
-
-                SwingUtilities.invokeLater(() ->
-                {
-                    open.setSize(200, 100);
-                    open.setVisible(true);
-                });
+                SwingUtilities.invokeLater(this::showAUsersDialog);
             });
 
-            assertTrue(Components.waitFor(open::isShowing, 90000), "precondition: the user's dialog did not open");
-
-            assertTrue(posted[0], "precondition: the update never waited on the event thread for its fold");
-
+            assertTrue(Components.waitFor(() -> usersOwn != null && usersOwn.isShowing(), 90000),
+                "precondition: the user's"
+                + " dialog did not open; the update waited on the event thread for its fold: " + posted[0]);
             assertTrue(closed[0], "precondition: Save did not close the editor");
-
             assertEquals(answering.asked().size(), asked, "precondition: the edit or Save asked something, which lets"
                 + " the fold run with the editor open: " + answering.asked());
 
-            assertTrue(Components.waitFor(() -> item.isEnabled()
-                && I18n.t("ui.main.downloadUpdate").equals(item.getText()), 90000), "the update did not reach its"
-                + " exit: " + answering.asked());
-
-            model.getAutoLayout().setStagingInProgress(true);
-
-            SwingUtilities.invokeLater(open::dispose);
-
-            assertTrue(answering.awaitAsked(asked + 1, 30000), "the exit did not stop for the run: " + answering.asked());
-
-            Components.settle();
+            stopItAtTheExit(answering);
         }
         finally
         {
-            SwingUtilities.invokeLater(open::dispose);
-
-            if (editor != null && editor.isDisplayable())
-            {
-                final java.awt.Window closing = editor;
-
-                try (Answering leaving = Answering.start(message -> Answering.pressAt(0)))
-                {
-                    SwingUtilities.invokeLater(() -> closing.dispatchEvent(
-                        new java.awt.event.WindowEvent(closing, java.awt.event.WindowEvent.WINDOW_CLOSING)));
-
-                    Components.waitFor(() -> !closing.isDisplayable(), 15000);
-                }
-            }
-
-            StandingTrain.takeTheTrainAway(model, train);
+            closeTheUsersDialog();
+            closeTheEditorDiscarding();
         }
 
-        Set<String> made = archives();
-
-        made.removeAll(archivesBefore);
-
-        made.removeIf(name -> !name.endsWith(".zip"));
-
-        assertEquals(made.size(), 1, "the update did not write one backup: " + made);
-
-        Map<String, byte[]> held = DiskState.entriesOf(new File(backupFolder(), made.iterator().next()));
-
-        assertEquals(DiskState.trainOn(held, sandbox.getFolder().getName(), where), null, "the update's"
+        assertEquals(DiskState.trainOn(theUpdatesBackup(), layout(), where), null, "the update's"
             + " backup has " + train + " back on " + where[1] + ", which the editor's Save took off");
-
-        Map<String, byte[]> onDisk = new java.util.TreeMap<>();
-
-        String name = sandbox.getFolder().getName() + "/config/autonomy/configuration-" + where[0] + ".json";
-
-        onDisk.put(name, Files.readAllBytes(new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0]
-            + ".json").toPath()));
-
-        assertEquals(DiskState.trainOn(onDisk, sandbox.getFolder().getName(), where), null, "the setup has "
+        assertEquals(DiskState.trainOn(Collections.singletonMap(layout() + "/config/autonomy/" + setup().getName(),
+            Files.readAllBytes(setup().toPath())), layout(), where), null, "the setup has "
             + train + " back on " + where[1] + ", which the editor's Save took off");
     }
 
@@ -839,15 +540,12 @@ public class testDownloadAndUpdateFromAJar
     {
         Files.write(download().toPath(), "cut sho".getBytes(StandardCharsets.UTF_8));
 
-        final int before = requests.get();
+        // Stopped at its exit, so the claim ends with the download
+        final List<String> said = clickHoldingTheDownload(testDownloadAndUpdateFromAJar::startARun);
 
-        // Stopped at its exit, as a run started meanwhile does, so the claim ends with the download
-        final List<String> said = clickHoldingTheDownload(() -> model.getAutoLayout().setStagingInProgress(true));
-
-        assertEquals(said.get(1), I18n.t("ui.update.refusedWhileRunning"), said.toString());
-        assertEquals(requests.get(), before + 1, "the new version was not fetched exactly once");
+        assertEquals(said.get(1), REFUSED_WHILE_RUNNING, said.toString());
+        assertEquals(server.requests(RELEASE), 1, "the new version was not fetched exactly once");
         assertTrue(Arrays.equals(Files.readAllBytes(download().toPath()), WHOLE), "the damaged file is still beside the jar");
-
         assertTheJarAndTheProgramAreAsTheyWere();
     }
 
@@ -858,8 +556,6 @@ public class testDownloadAndUpdateFromAJar
     @Test
     public void testAnUpdateThatFailsUnexpectedlySaysSo() throws Exception
     {
-        final int before = requests.get();
-
         UpdateFlow.updateQuestionForTests((choices, initial) ->
         {
             UpdateFlow.LATEST_VERSION = null;
@@ -869,20 +565,13 @@ public class testDownloadAndUpdateFromAJar
 
         List<String> said;
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
+        try
         {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(answering.awaitAsked(1, 90000), "a failed update said nothing: " + answering.asked());
-
-            Components.settle();
-
-            said = answering.asked();
+            said = clickAndAnswer(1);
         }
         finally
         {
             UpdateFlow.updateQuestionForTests(null);
-
             UpdateFlow.LATEST_VERSION = VERSION;
         }
 
@@ -893,14 +582,13 @@ public class testDownloadAndUpdateFromAJar
             && said.get(0).startsWith(around[0] + ": ") && said.get(0).endsWith(around[1]);
 
         if (!worded) assertEquals(said, Collections.singletonList(around[0] + around[1]));
-        assertEquals(requests.get(), before, "something was downloaded");
 
+        assertEquals(server.requests(RELEASE), 0, "something was downloaded");
         assertTheJarAndTheProgramAreAsTheyWere();
 
-        final SelfUpdate.HandOver handOver = ((UpdateFlow) Reflect.get(TrainControlUI.class, ui, "updateFlow")).updateHandOver;
+        final SelfUpdate.HandOver handOver = MainWindow.<UpdateFlow>part(ui, "updateFlow").updateHandOver;
 
         assertTrue(handOver.begin(), "the failed update is still under way, which refuses the next one");
-
         handOver.end();
     }
 
@@ -915,63 +603,88 @@ public class testDownloadAndUpdateFromAJar
 
         // One event: while it holds the event thread the worker waits there for its fold, and is interrupted
         final List<String> said = clickHoldingTheDownload(() -> SwingUtilities.invokeLater(() ->
-        {
-            for (long end = System.currentTimeMillis() + 60000; !interrupted[0] && System.currentTimeMillis() < end; )
+            interrupted[0] = Components.waitFor(() ->
             {
                 Thread worker = theWaitingUpdateThread();
 
-                if (worker != null)
-                {
-                    worker.interrupt();
+                if (worker != null) worker.interrupt();
 
-                    interrupted[0] = true;
-                }
-                else sleep(50);
-            }
-        }));
+                return worker != null;
+            }, 60000)));
 
         assertTrue(interrupted[0], "precondition: the update never waited on the event thread");
-
         assertEquals(said.get(1), I18n.f("ui.update.errorBackup", "java.lang.InterruptedException"), said.toString());
         assertEquals(archives(), archivesBefore, "a backup was taken for an update that was interrupted");
-
         assertTheJarAndTheProgramAreAsTheyWere();
+    }
+
+    // ---------------------------------------------------------------- the update
+
+    /** Download Update as it is with no update under way. */
+    private static boolean isItself()
+    {
+        return item.isEnabled() && I18n.t("ui.main.downloadUpdate").equals(item.getText());
+    }
+
+    /** Clicks Download Update, presses Download & Update and OK on what follows, until this many were asked. */
+    private static List<String> clickAndAnswer(int count)
+    {
+        try (Answering answering = Answering.start(rule()))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+
+            return whatIsSaid(answering, count);
+        }
     }
 
     /**
      * Clicks Download Update with the server holding the download; `meanwhile` runs once it has been asked for, then
      * the download is let go and what the update says is returned, up to two things.
      */
-    private List<String> clickHoldingTheDownload(Runnable meanwhile)
+    private static List<String> clickHoldingTheDownload(Runnable meanwhile) throws Exception
     {
-        final int before = requests.get();
-
-        gate = new CountDownLatch(1);
-
         try (Answering answering = Answering.start(rule()))
         {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
-                + answering.asked());
-
+            clickAndHoldTheDownload(answering);
             meanwhile.run();
+            server.release();
 
-            gate.countDown();
-
-            assertTrue(answering.awaitAsked(2, 90000), "the update said too little after the download: "
-                + answering.asked());
-
-            Components.settle();
-
-            return answering.asked();
+            return whatIsSaid(answering, 2);
         }
     }
 
-    /** Whether the update's worker is waiting in `installTheDownload` for the event thread to run its fold. */
-    private static boolean theUpdateWaitsForTheEventThread()
+    private static void clickAndHoldTheDownload(Answering answering) throws Exception
     {
-        return theWaitingUpdateThread() != null;
+        server.hold(RELEASE);
+        SwingUtilities.invokeLater(item::doClick);
+        assertTrue(server.awaitHeld(), "the download never started: " + answering.asked());
+    }
+
+    private static List<String> whatIsSaid(Answering answering, int count)
+    {
+        assertTrue(answering.awaitAsked(count, 90000), "Download & Update said too little: " + answering.asked());
+        Components.settle();
+
+        return answering.asked();
+    }
+
+    /** Waits until the update has downloaded and backed up, and waits at its exit for the user's dialog. */
+    private static void awaitTheExit(Answering answering)
+    {
+        assertTrue(Components.waitFor(testDownloadAndUpdateFromAJar::isItself, 90000), "the update did not reach its"
+            + " exit: " + answering.asked());
+    }
+
+    /** At its exit, held by the user's dialog, the update meets a run started since, and stops there. */
+    private void stopItAtTheExit(Answering answering)
+    {
+        final int asked = answering.asked().size();
+
+        awaitTheExit(answering);
+        startARun();
+        closeTheUsersDialog();
+        assertTrue(answering.awaitAsked(asked + 1, 30000), "the exit did not stop for the run: " + answering.asked());
+        Components.settle();
     }
 
     /** The update's worker, when it is waiting in `installTheDownload` for the event thread; else null. */
@@ -995,49 +708,6 @@ public class testDownloadAndUpdateFromAJar
         return null;
     }
 
-    private static void sleep(long millis)
-    {
-        try
-        {
-            Thread.sleep(millis);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /** No updater started, no exit asked for, the jar itself unchanged and no copy of it beside it. */
-    private void assertTheJarAndTheProgramAreAsTheyWere() throws Exception
-    {
-        assertEquals(guard.refused(), Collections.emptyList(), "the update went past where it should have stopped");
-
-        assertTrue(Arrays.equals(Files.readAllBytes(running.toPath()), runningBytes), "the running jar was changed");
-
-        for (String name : namesIn(folder))
-        {
-            assertFalse(name.startsWith(SelfUpdate.UPDATER_COPY_PREFIX), "an updater's copy was made: " + name);
-        }
-
-        assertTrue(Components.waitFor(() -> item.isEnabled() && I18n.t("ui.main.downloadUpdate").equals(item.getText()),
-            10000), "Download Update is not itself again: \"" + item.getText() + "\"");
-    }
-
-    /** Clicks Download Update, presses Download & Update and OK on what follows, until this many were asked. */
-    private static List<String> clickAndAnswer(int count)
-    {
-        try (Answering answering = Answering.start(rule()))
-        {
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(answering.awaitAsked(count, 90000), "Download & Update said too little: " + answering.asked());
-
-            Components.settle();
-
-            return answering.asked();
-        }
-    }
-
     /** Download & Update for the question, OK for everything after it. */
     private static Function<String, Answering.Answer> rule()
     {
@@ -1049,6 +719,108 @@ public class testDownloadAndUpdateFromAJar
     private static String question()
     {
         return I18n.f("ui.update.available", VERSION, MarklinControlStation.RAW_VERSION);
+    }
+
+    /** No updater started, no exit asked for, the jar itself unchanged and no copy of it beside it. */
+    private void assertTheJarAndTheProgramAreAsTheyWere() throws Exception
+    {
+        assertEquals(guard.refused(), Collections.emptyList(), "the update went past where it should have stopped");
+        assertTrue(Arrays.equals(Files.readAllBytes(running.toPath()), runningBytes), "the running jar was changed");
+
+        for (String name : namesIn(folder))
+        {
+            assertFalse(name.startsWith(SelfUpdate.UPDATER_COPY_PREFIX), "an updater's copy was made: " + name);
+        }
+
+        assertTrue(Components.waitFor(testDownloadAndUpdateFromAJar::isItself, 10000),
+            "Download Update is not itself again: \"" + item.getText() + "\"");
+    }
+
+    // ---------------------------------------------------------------- the railway and the user
+
+    /** A Return Home run, as the window marks it on the railway. */
+    private static void startARun()
+    {
+        model.getAutoLayout().setStagingInProgress(true);
+    }
+
+    private void aStoppedRunLeaves(String name) throws Exception
+    {
+        train = name;
+        where = StandingTrain.leaveATrainWhereARunWould(model, ui, name);
+    }
+
+    private void openAUsersDialog()
+    {
+        SwingUtilities.invokeLater(this::showAUsersDialog);
+        assertTrue(Components.waitFor(() -> usersOwn != null && usersOwn.isShowing(), 10000), "precondition: the user's"
+            + " dialog did not open");
+    }
+
+    private void showAUsersDialog()
+    {
+        usersOwn = new JDialog(ui, "the user's own dialog", true);
+        usersOwn.setSize(200, 100);
+        usersOwn.setVisible(true);
+    }
+
+    private void closeTheUsersDialog()
+    {
+        if (usersOwn != null) SwingUtilities.invokeLater(usersOwn::dispose);
+    }
+
+    private TileKey squareOfTheTrain()
+    {
+        final TileKey square = Components.onTheEventThread(() ->
+        {
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (point.isOccupied() && train.equals(point.getCurrentLocomotive().getName()))
+                    return ui.getAutonomySession().stations().tileForPointName(point.getName());
+            }
+
+            return null;
+        });
+
+        assertNotNull(square, "precondition: " + train + " stands on no square of the railway");
+
+        return square;
+    }
+
+    private static LayoutEditor openTheAutonomyEditor(String page)
+    {
+        SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(page));
+        assertTrue(Components.waitFor(() -> EditorWindow.editors().stream().anyMatch(LayoutEditor::isShowing), 60000),
+            "the autonomy editor did not open on " + page);
+        Components.settle();
+
+        return EditorWindow.editors().get(0);
+    }
+
+    /** Closes an editor the claim left open, giving up its edits. */
+    private static void closeTheEditorDiscarding()
+    {
+        for (LayoutEditor left : EditorWindow.editors())
+        {
+            try (Answering leaving = Answering.start(message -> Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeLater(() -> left.dispatchEvent(new WindowEvent(left, WindowEvent.WINDOW_CLOSING)));
+                Components.waitFor(() -> !left.isDisplayable(), 15000);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the files
+
+    private static String layout()
+    {
+        return sandbox.getFolder().getName();
+    }
+
+    /** The setup file that names the square the run left its train on. */
+    private File setup()
+    {
+        return new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0] + ".json");
     }
 
     /** Where the new version goes, beside the throwaway jar. */
@@ -1075,6 +847,19 @@ public class testDownloadAndUpdateFromAJar
         return names == null ? new TreeSet<>() : new TreeSet<>(Arrays.asList(names));
     }
 
+    /** What the one backup the update wrote holds. */
+    private Map<String, byte[]> theUpdatesBackup() throws Exception
+    {
+        Set<String> made = archives();
+
+        made.removeAll(archivesBefore);
+        made.removeIf(name -> !name.endsWith(".zip"));
+
+        assertEquals(made.size(), 1, "the update did not write one backup: " + made);
+
+        return DiskState.entriesOf(new File(backupFolder(), made.iterator().next()));
+    }
+
     /** A small runnable-looking jar: a manifest naming a main class, and one entry. */
     private static byte[] jar(String main)
     {
@@ -1096,7 +881,7 @@ public class testDownloadAndUpdateFromAJar
 
             return bytes.toByteArray();
         }
-        catch (java.io.IOException e)
+        catch (IOException e)
         {
             throw new IllegalStateException(e);
         }

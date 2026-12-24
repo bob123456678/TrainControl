@@ -1,22 +1,24 @@
 package ui;
 
-import support.Reflect;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -26,46 +28,58 @@ import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import org.traincontrol.util.Util;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.PageWindow;
+import support.StationRig;
+import support.TestStation;
+import support.Trees;
 
 /**
  * Layouts &gt; Recent Layouts lists the last five layout folders opened, most recent first, without the open one, and
  * opens one by Open Layout's own rules (FR-145).
  *
  * The window runs over a sandboxed copy of the test layout (A) and a second copy (B) in a temporary folder.  The list
- * is what `layoutFolderIs` records in the run's own preferences; each claim sets it and the class puts it back.
+ * is what `layoutFolderIs` records in the run's own preferences; each claim sets it and the class puts it back.  Every
+ * claim starts and ends with A open.
  */
 public class testRecentLayouts
 {
     private static final String PROBE = "FR-145 probe route";
+    private static final File TEST_LAYOUT = new File("test/test_layout");
 
-    private static support.LayoutSandbox sandbox;
-    private static Path second;
+    /** What the program says of a folder that will not open. */
+    private static final String WONT_OPEN = I18n.t("layout.ui.errorInvalidPathOrCorruptData");
+
+    private static Runnable putTheOpenedLayoutsBack;
+    private static LayoutSandbox sandbox;
+    private static File second;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static String recentWas;
-    private static String lastLocalWas;
+
+    /** The folders of A, the sandbox's, and of B. */
+    private static String a, b;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
-        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
-        lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
+        putTheOpenedLayoutsBack = StationRig.layoutsOpenedNow();
 
-        sandbox = support.LayoutSandbox.open();
-
+        sandbox = LayoutSandbox.open();
         second = copyOfTheTestLayout("tc-recent-layout");
+        a = sandbox.getFolder().getAbsolutePath();
+        b = second.getAbsolutePath();
 
-        model = support.TestStation.simulatedWithWindow();
-
+        model = TestStation.simulatedWithWindow();
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
-
         Components.settle();
     }
 
@@ -74,24 +88,27 @@ public class testRecentLayouts
     {
         try
         {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
+            if (ui != null) Components.run(ui::dispose);
             if (model != null) model.stop();
-
-            if (second != null) Util.deleteTree(second.toFile(), 0);
+            Trees.delete(second);
         }
         finally
         {
-            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
-            putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
-
+            if (putTheOpenedLayoutsBack != null) putTheOpenedLayoutsBack.run();
             if (sandbox != null) sandbox.close();
         }
+    }
+
+    /** No page window is left open, and A is the layout in use again. */
+    @AfterMethod(alwaysRun = true)
+    public void backToA() throws Exception
+    {
+        StationRig.closeThePageWindows();
+
+        if (a.equals(inUse())) return;
+
+        record(a);
+        open(a);
     }
 
     /**
@@ -104,9 +121,6 @@ public class testRecentLayouts
     @Test
     public void testARecentLayoutOpensAndTheOneLeftIsListed() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
-
         record(b, a);
 
         assertEquals(shown(), Collections.singletonList(b), "Recent Layouts does not list B alone while A is open");
@@ -131,11 +145,9 @@ public class testRecentLayouts
     @Test
     public void testOpeningAnotherLayoutClosesThePageWindowsOfTheOneLeft() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
         boolean rememberWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, false);
 
-        assertEquals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath(), a, "precondition: A is not open");
+        assertEquals(inUse(), a, "precondition: A is not open");
 
         TrainControlUI.getPrefs().putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
 
@@ -143,60 +155,27 @@ public class testRecentLayouts
         {
             record(b);
 
-            LayoutPopupWindow window = support.PageWindow.open(ui);
+            LayoutPopupWindow window = PageWindow.open(ui);
 
             // Remembered as the application's exit remembers it
-            SwingUtilities.invokeAndWait(() -> invoke("saveLayoutTitles"));
+            Components.run(() -> MainWindow.call(ui, "saveLayoutTitles"));
 
             open(b);
 
-            assertEquals(pageWindows(), new ArrayList<String>(), "a page window of the layout left is still open");
+            assertEquals(StationRig.pageWindows(), new ArrayList<String>(),
+                "a page window of the layout left is still open");
             assertFalse(window.isShowing(), "the page window of the layout left is still open");
 
             // What a start does with the page windows remembered
-            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "restoreLayoutTitles"));
+            Components.run(() -> MainWindow.call(ui, "restoreLayoutTitles"));
             Components.settle();
 
-            assertEquals(pageWindows(), new ArrayList<String>(), "a start reopens the page windows of the layout left");
+            assertEquals(StationRig.pageWindows(), new ArrayList<String>(),
+                "a start reopens the page windows of the layout left");
         }
         finally
         {
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof LayoutPopupWindow) w.dispose();
-            });
-
-            if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath())) open(a);
-        }
-    }
-
-    /** The pages of the page windows showing. */
-    private static List<String> pageWindows()
-    {
-        return Components.onTheEventThread(() ->
-        {
-            List<String> pages = new ArrayList<>();
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof LayoutPopupWindow && w.isShowing()) pages.add(((LayoutPopupWindow) w).getLayoutTitle());
-            }
-
-            return pages;
-        });
-    }
-
-    private static void invoke(String method)
-    {
-        try
-        {
-            support.Reflect.method(TrainControlUI.class, method).invoke(ui);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
         }
     }
 
@@ -209,16 +188,7 @@ public class testRecentLayouts
     @Test
     public void testTheLayoutOpenAtStartIsListedOnceAnotherOpens() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
-
-        if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath()))
-        {
-            record(a);
-
-            open(a);
-        }
-
+        assertEquals(inUse(), a, "precondition: A is not open");
         // A is open and was never recorded, as at start-up
         record(b);
 
@@ -240,11 +210,9 @@ public class testRecentLayouts
     @Test
     public void testFiveAreListedMostRecentFirst() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-
         List<String> seven = new ArrayList<>();
 
-        for (int i = 1; i <= 7; i++) seven.add(new File(second.toFile(), "gone " + i).getAbsolutePath());
+        for (int i = 1; i <= 7; i++) seven.add(path("gone " + i));
 
         List<String> stored = new ArrayList<>(seven);
 
@@ -280,13 +248,10 @@ public class testRecentLayouts
     @Test
     public void testEachItemIsNumberedInTheOrderShown() throws Exception
     {
-        File x = new File(second.toFile(), "x" + File.separator + "same");
-        File y = new File(second.toFile(), "y" + File.separator + "same");
-        File lone = new File(second.toFile(), "lone");
-        File other = new File(second.toFile(), "other");
+        String x = path("x" + File.separator + "same"), y = path("y" + File.separator + "same");
+        String lone = path("lone"), other = path("other"), last = path("last");
 
-        record(lone.getAbsolutePath(), x.getAbsolutePath(), y.getAbsolutePath(), other.getAbsolutePath(),
-            sandbox.getFolder().getAbsolutePath(), new File(second.toFile(), "last").getAbsolutePath());
+        record(lone, x, y, other, a, last);
 
         String apart = "\u2026" + File.separator;
 
@@ -294,9 +259,8 @@ public class testRecentLayouts
             "3. " + apart + "y" + File.separator + "same", "4. other", "5. last"), "Recent Layouts does not number its"
             + " items in the order shown, over the name or the folders that tell two of one name apart");
 
-        assertEquals(shown(), Arrays.asList(lone.getAbsolutePath(), x.getAbsolutePath(), y.getAbsolutePath(),
-            other.getAbsolutePath(), new File(second.toFile(), "last").getAbsolutePath()),
-            "numbering changed what the items open or their order");
+        assertEquals(shown(), Arrays.asList(lone, x, y, other, last), "numbering changed what the items open or their"
+            + " order");
     }
 
     /**
@@ -313,11 +277,11 @@ public class testRecentLayouts
     {
         String deep = "a-folder-with-a-long-name-for-the-menu" + File.separator + "and-another-long-one-below-it";
 
-        File x = new File(second.toFile(), deep + File.separator + "first" + File.separator + "same");
-        File y = new File(second.toFile(), deep + File.separator + "second" + File.separator + "same");
-        File long_ = new File(second.toFile(), "a-layout-folder-whose-own-name-is-far-longer-than-fifty-characters");
+        String[] whole = {path(deep + File.separator + "first" + File.separator + "same"),
+            path(deep + File.separator + "second" + File.separator + "same"),
+            path("a-layout-folder-whose-own-name-is-far-longer-than-fifty-characters")};
 
-        record(x.getAbsolutePath(), y.getAbsolutePath(), long_.getAbsolutePath(), sandbox.getFolder().getAbsolutePath());
+        record(whole[0], whole[1], whole[2], a);
 
         List<String> texts = listed(JMenuItem::getText);
         List<String> tips = listed(JMenuItem::getToolTipText);
@@ -346,11 +310,9 @@ public class testRecentLayouts
 
         for (int i = 0; i < tips.size(); i++)
         {
-            String whole = new File[] {x, y, long_}[i].getAbsolutePath();
-
             assertTrue(String.valueOf(tips.get(i)).replaceAll("<[^>]*>", "").replace("&nbsp;", " ")
-                .replaceAll("\\s+", "").contains(whole.replaceAll("\\s+", "")), "item " + (i + 1) + "'s tooltip does"
-                + " not hold the whole path " + whole + ": " + tips.get(i));
+                .replaceAll("\\s+", "").contains(whole[i].replaceAll("\\s+", "")), "item " + (i + 1) + "'s tooltip does"
+                + " not hold the whole path " + whole[i] + ": " + tips.get(i));
         }
     }
 
@@ -365,10 +327,7 @@ public class testRecentLayouts
     {
         String name = "Basement railway CS3 layout files";
 
-        File x = new File(second.toFile(), "Backup 2026-10-01" + File.separator + name);
-        File y = new File(second.toFile(), "Backup 2026-10-08" + File.separator + name);
-
-        record(x.getAbsolutePath(), y.getAbsolutePath(), sandbox.getFolder().getAbsolutePath());
+        record(path("Backup 2026-10-01" + File.separator + name), path("Backup 2026-10-08" + File.separator + name), a);
 
         List<String> texts = listed(JMenuItem::getText);
 
@@ -389,20 +348,18 @@ public class testRecentLayouts
     @Test
     public void testCopiesThatDifferLateAreLeftWhole() throws Exception
     {
-        File x = new File(second.toFile(), "Basement railway CS3 layout files 2026-10-01" + File.separator + "TrainControl");
-        File y = new File(second.toFile(), "Basement railway CS3 layout files 2026-10-08" + File.separator + "TrainControl");
+        String first = "Basement railway CS3 layout files 2026-10-01" + File.separator + "TrainControl";
+        String later = "Basement railway CS3 layout files 2026-10-08" + File.separator + "TrainControl";
 
-        record(x.getAbsolutePath(), y.getAbsolutePath(), sandbox.getFolder().getAbsolutePath());
+        record(path(first), path(later), a);
 
         List<String> texts = listed(JMenuItem::getText);
 
         assertEquals(texts.size(), 2, "precondition: Recent Layouts does not list the two copies: " + texts);
 
-        assertEquals(texts.get(0), "1. \u2026" + File.separator + x.getParentFile().getName() + File.separator
-            + "TrainControl", "the first copy is not left whole");
+        assertEquals(texts.get(0), "1. \u2026" + File.separator + first, "the first copy is not left whole");
 
-        assertEquals(texts.get(1), "2. \u2026" + File.separator + y.getParentFile().getName() + File.separator
-            + "TrainControl", "the second copy is not left whole");
+        assertEquals(texts.get(1), "2. \u2026" + File.separator + later, "the second copy is not left whole");
     }
 
     /**
@@ -413,9 +370,7 @@ public class testRecentLayouts
     @Test
     public void testAGoneFolderIsSaidOnceAndDropped() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
-        String gone = new File(second.toFile(), "no such layout").getAbsolutePath();
+        String gone = path("no such layout");
 
         record(gone, b, a);
 
@@ -428,7 +383,7 @@ public class testRecentLayouts
 
         assertEquals(shown(), Collections.singletonList(b), "the gone folder is still on Recent Layouts");
 
-        assertEquals(new File(ui.localLayoutPath()).getAbsolutePath(), a, "the open layout changed");
+        assertEquals(inUse(), a, "the open layout changed");
     }
 
     /**
@@ -440,9 +395,6 @@ public class testRecentLayouts
     @Test
     public void testARecentLayoutWaitsForARun() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
-
         record(b, a);
 
         List<RouteCommand> commands = new ArrayList<>();
@@ -460,7 +412,8 @@ public class testRecentLayouts
 
             // The run's reason replaces the tip that names the folder, so B is the one item listed.
             assertEquals(listed(item -> item.isEnabled() + " " + item.getToolTipText().replaceAll("<[^>]*>", " ")
-                .replaceAll("\\s+", " ").trim()), Collections.singletonList("false " + I18n.t("ui.main.errorNoEditsWhileRunning")),
+                .replaceAll("\\s+", " ").trim()),
+                Collections.singletonList("false " + I18n.t("ui.main.errorNoEditsWhileRunning")),
                 "a recent layout is not grayed with the run's reason while a route runs");
 
             JMenuItem folder = Components.onTheEventThread(() ->
@@ -480,7 +433,7 @@ public class testRecentLayouts
             assertEquals(said, Collections.singletonList(I18n.t("ui.main.errorNoEditsWhileRunning")), "a recent layout"
                 + " did not refuse, before anything else, while a route runs");
 
-            assertEquals(new File(ui.localLayoutPath()).getAbsolutePath(), a, "a recent layout opened while a route runs");
+            assertEquals(inUse(), a, "a recent layout opened while a route runs");
         }
         finally
         {
@@ -506,7 +459,7 @@ public class testRecentLayouts
         }
         finally
         {
-            Util.deleteTree(empty, 0);
+            Trees.delete(empty);
         }
     }
 
@@ -527,209 +480,68 @@ public class testRecentLayouts
 
             assertTrue(config.mkdirs(), "cannot make " + config);
 
-            Files.copy(new File("test/test_layout/config/gleisbild.cs2").toPath(),
+            Files.copy(new File(TEST_LAYOUT, "config/gleisbild.cs2").toPath(),
                 new File(config, "gleisbild.cs2").toPath());
 
             refusedAndNothingChanges(broken, "a folder whose pages will not read");
         }
         finally
         {
-            Util.deleteTree(broken, 0);
+            Trees.delete(broken);
         }
     }
 
     /**
      * Recent Layouts and Open Layout, from A with a page window open, on a folder whose page index is empty and on one
-     * whose index is text naming no page: each is refused with the message and changes nothing (`everythingAbout`).
+     * whose index is text naming no page: each is refused with the message and changes nothing
+     * (`StationRig.everythingAbout`).
      *
      * MUTATION: in `CS2File.opensAsALayout`, ask `readNoPage` alone again, and the folder becomes the layout in use.
      */
     @Test(timeOut = 240000)
     public void testAFolderWhoseIndexNamesNoPageIsRefusedAndNothingChanges() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
+        PageWindow.open(ui);
 
-        try
+        for (String index : StationRig.INDEXES_WITH_NO_PAGE)
         {
-            support.PageWindow.open(ui);
+            File folder = StationRig.folderWithTheIndex(index);
 
-            for (String index : NO_PAGE_INDEXES)
+            try
             {
-                File folder = withTheIndex(index);
+                record(folder.getAbsolutePath(), a);
 
-                try
-                {
-                    record(folder.getAbsolutePath(), a);
+                assertEquals(shown(), Collections.singletonList(folder.getAbsolutePath()), "precondition: Recent"
+                    + " Layouts does not list the folder");
 
-                    assertEquals(shown(), Collections.singletonList(folder.getAbsolutePath()), "precondition: Recent"
-                        + " Layouts does not list the folder");
+                String was = StationRig.everythingAbout(ui);
 
-                    String was = everythingAbout(ui);
+                assertEquals(click(folder.getAbsolutePath()), Collections.singletonList(WONT_OPEN), "Recent Layouts did not"
+                    + " refuse an index of '" + index + "'");
+                assertEquals(StationRig.everythingAbout(ui), was, "Recent Layouts on an index of '" + index
+                    + "' changed it");
 
-                    assertEquals(click(folder.getAbsolutePath()), REFUSED, "Recent Layouts did not refuse an index of '"
-                        + index + "'");
-                    assertEquals(everythingAbout(ui), was, "Recent Layouts on an index of '" + index + "' changed it");
-
-                    assertEquals(openLayout(ui, folder), REFUSED, "Open Layout did not refuse an index of '" + index + "'");
-                    assertEquals(everythingAbout(ui), was, "Open Layout on an index of '" + index + "' changed it");
-                }
-                finally
-                {
-                    Util.deleteTree(folder, 0);
-                }
+                assertEquals(StationRig.openLayout(ui, folder), Collections.singletonList(WONT_OPEN), "Open Layout did not"
+                    + " refuse an index of '" + index + "'");
+                assertEquals(StationRig.everythingAbout(ui), was, "Open Layout on an index of '" + index
+                    + "' changed it");
             }
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(() ->
+            finally
             {
-                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof LayoutPopupWindow) w.dispose();
-            });
-
-            if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath()))
-            {
-                record(a);
-                open(a);
+                Trees.delete(folder);
             }
         }
     }
 
-    /** An empty page index, and one of text that names no page. */
-    static final String[] NO_PAGE_INDEXES = {"", "not a page index\r\nat all\r\n"};
-
-    static final List<String> REFUSED = Collections.singletonList(I18n.t("layout.ui.errorInvalidPathOrCorruptData"));
-
-    /** A new folder whose `config/gleisbild.cs2` holds `index` and nothing else. */
-    static File withTheIndex(String index) throws java.io.IOException
-    {
-        File folder = Files.createTempDirectory("tc-index-no-page").toFile();
-        File config = new File(folder, "config");
-
-        assertTrue(config.mkdirs(), "cannot make " + config);
-
-        Files.write(new File(config, "gleisbild.cs2").toPath(), index.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-        return folder;
-    }
-
-    /** Layouts &gt; Open Layout, through its handler, choosing `folder`; gives back what was asked. */
-    static List<String> openLayout(TrainControlUI window, File folder) throws Exception
-    {
-        javax.swing.JMenuItem door = (javax.swing.JMenuItem) support.Reflect.get(TrainControlUI.class, window,
-            "chooseLocalDataFolderMenuItem");
-
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(folder))
-        {
-            SwingUtilities.invokeAndWait(() -> door.getActionListeners()[0].actionPerformed(
-                new java.awt.event.ActionEvent(door, java.awt.event.ActionEvent.ACTION_PERFORMED, "")));
-
-            answering.awaitAsked(1, 60000);
-
-            Components.settle();
-
-            return answering.asked();
-        }
-    }
-
-    /** While open, the sync's read of `folder` finds its page index gone, as if the folder changed after its check. */
-    static AutoCloseable indexGoneWhenTheSyncReads(File folder)
-    {
-        final String reading = I18n.f("layout.loadingStaticFiles", "");
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-
-        final java.util.logging.Handler hook = new java.util.logging.Handler()
-        {
-            @Override
-            public void publish(java.util.logging.LogRecord record)
-            {
-                String said = record == null ? null : record.getMessage();
-
-                if (said != null && said.startsWith(reading) && new File(said.substring(reading.length()))
-                    .getAbsoluteFile().equals(folder.getAbsoluteFile())) new File(folder, "config/gleisbild.cs2").delete();
-            }
-
-            @Override
-            public void flush()
-            {
-            }
-
-            @Override
-            public void close()
-            {
-            }
-        };
-
-        log.addHandler(hook);
-
-        return () -> log.removeHandler(hook);
-    }
-
-    /** Every file under `folder` with its content's hash, to show a failed switch wrote nothing there. */
-    static String filesIn(File folder) throws java.io.IOException
-    {
-        StringBuilder s = new StringBuilder();
-
-        try (java.util.stream.Stream<Path> walk = Files.walk(folder.toPath()))
-        {
-            for (Path p : (Iterable<Path>) walk.sorted()::iterator)
-            {
-                if (Files.isRegularFile(p)) s.append(p).append(" ").append(Arrays.hashCode(Files.readAllBytes(p))).append("\n");
-            }
-        }
-
-        return s.toString();
-    }
-
-    /**
-     * What a failed open must leave as it was: the layout in use, its preferences and Recent Layouts, the pages, the
-     * page box, the page windows, the Autonomy menu as it opens, and the autonomy session.
-     */
+    /** `StationRig.everythingAbout`, for testANewLayoutNeverReplacesOne. */
     static String everythingAbout(TrainControlUI window)
     {
-        return Components.onTheEventThread(() ->
-        {
-            StringBuilder s = new StringBuilder("in use: " + (window.isRemoteLayout() ? "station" : window.localLayoutPath()));
-
-            for (String key : new String[] {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, org.traincontrol.util.Preference.RECENT_LAYOUTS.key,
-                TrainControlUI.LAST_LOCAL_LAYOUT_PREF}) s.append("\n").append(key).append(": ")
-                .append(TrainControlUI.getPrefs().get(key, null));
-
-            s.append("\npages: ").append(window.getModel().getLayoutList());
-
-            javax.swing.JComboBox box = (javax.swing.JComboBox) support.Reflect.get(TrainControlUI.class, window,
-                "LayoutList");
-
-            s.append("\npage box:");
-
-            for (int i = 0; i < box.getItemCount(); i++) s.append(" ").append(box.getItemAt(i));
-
-            s.append("\npage windows:");
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof LayoutPopupWindow && w.isShowing()) s.append(" ").append(((LayoutPopupWindow) w).getLayoutTitle());
-            }
-
-            JMenu autonomy = (JMenu) Components.withText(window, I18n.t("autosetup.ui.menuAutonomy"));
-
-            for (javax.swing.event.MenuListener listener : autonomy.getMenuListeners()) listener.menuSelected(null);
-
-            s.append("\nAutonomy menu: ").append(autonomy.isEnabled()).append(" ").append(autonomy.getToolTipText());
-
-            for (int i = 0; i < autonomy.getItemCount(); i++)
-            {
-                if (autonomy.getItem(i) != null) s.append(" | ").append(autonomy.getItem(i).getText());
-            }
-
-            return s.append("\nsession: ").append(System.identityHashCode(window.getAutonomySession())).append(" ")
-                .append(System.identityHashCode(window.getModel().getAutoLayoutIfLoaded())).toString();
-        });
+        return StationRig.everythingAbout(window);
     }
 
     /** Opens the folder from Recent Layouts, with A open: refused with the message, and the layout and pages stay. */
     private static void refusedAndNothingChanges(File folder, String what) throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
         String path = folder.getAbsolutePath();
 
         record(path, a);
@@ -738,17 +550,15 @@ public class testRecentLayouts
 
         List<String> pagesWere = new ArrayList<>(model.getLayoutList());
 
-        assertEquals(click(path), Collections.singletonList(I18n.t("layout.ui.errorInvalidPathOrCorruptData")),
-            what + " was not refused with the message");
+        assertEquals(click(path), Collections.singletonList(WONT_OPEN), what + " was not refused with the message");
 
-        nothingChanged(a, pagesWere, "opening " + what);
+        nothingChanged(pagesWere, "opening " + what);
     }
 
     /** The layout in use is still A, with the pages it had. */
-    private static void nothingChanged(String a, List<String> pagesWere, String doing)
+    private static void nothingChanged(List<String> pagesWere, String doing)
     {
-        assertEquals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath(), a,
-            doing + " changed the layout in use");
+        assertEquals(inUse(), a, doing + " changed the layout in use");
 
         assertEquals(new ArrayList<>(model.getLayoutList()), pagesWere, doing + " changed the pages");
     }
@@ -762,14 +572,13 @@ public class testRecentLayouts
     @Test(timeOut = 180000)
     public void testAFolderWithOneUnreadablePageStillOpens() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        Path partial = copyOfTheTestLayout("tc-one-page-unread");
+        File partial = copyOfTheTestLayout("tc-one-page-unread");
 
         try
         {
-            Files.delete(partial.resolve("config/gleisbilder/5 - Test.cs2"));
+            Files.delete(new File(partial, "config/gleisbilder/5 - Test.cs2").toPath());
 
-            String path = partial.toFile().getAbsolutePath();
+            String path = partial.getAbsolutePath();
 
             record(path, a);
 
@@ -784,11 +593,11 @@ public class testRecentLayouts
         {
             try
             {
-                if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath())) open(a);
+                if (!a.equals(inUse())) open(a);
             }
             finally
             {
-                Util.deleteTree(partial.toFile(), 0);
+                Trees.delete(partial);
             }
         }
     }
@@ -803,44 +612,30 @@ public class testRecentLayouts
     @Test(timeOut = 120000)
     public void testANewLayoutThatWillNotUnpackIsSaidAndNothingChanges() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
         File blocked = Files.createTempDirectory("tc-new-layout-blocked").toFile();
 
         try
         {
-            Files.write(new File(blocked, "config").toPath(),
-                "in the way".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Files.write(new File(blocked, "config").toPath(), "in the way".getBytes(StandardCharsets.UTF_8));
 
             List<String> pagesWere = new ArrayList<>(model.getLayoutList());
-            List<String> said;
-
-            JMenuItem create = (JMenuItem) Components.withText(ui, I18n.t("ui.main.toolbar.createLayout"));
-
-            try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(blocked))
-            {
-                SwingUtilities.invokeAndWait(create::doClick);
-
-                answering.awaitAsked(2, 30000);
-
-                Components.settle();
-
-                said = answering.asked();
-            }
+            List<String> said = createIn(blocked);
 
             assertTrue(said.contains(I18n.t("layout.ui.errorInitializeDemoLayout")),
                 "a layout that did not unpack whole was not said to have failed: " + said);
 
-            nothingChanged(a, pagesWere, "a layout that did not unpack whole");
+            nothingChanged(pagesWere, "a layout that did not unpack whole");
         }
         finally
         {
-            Util.deleteTree(blocked, 0);
+            Trees.delete(blocked);
         }
     }
 
     /**
      * Open Layout on a folder that passes its check and then fails in the sync's read (it changed in between) says the
-     * folder will not open, and nothing changes (`everythingAbout`), nor does any file of the layout in use (FR-245).
+     * folder will not open, and nothing changes (`StationRig.everythingAbout`), nor does any file of the layout in use
+     * (FR-245).
      *
      * MUTATION: in `LayoutFileActions.switchTo`, answer true always, and the old pages stand under the folder that
      * failed, with nothing said.
@@ -848,39 +643,28 @@ public class testRecentLayouts
     @Test(timeOut = 180000)
     public void testAFolderThatFailsInTheSyncIsSaidAndNothingChanges() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        Path changing = copyOfTheTestLayout("tc-fails-in-sync");
+        File changing = copyOfTheTestLayout("tc-fails-in-sync");
 
         try
         {
-            support.PageWindow.open(ui);
+            PageWindow.open(ui);
 
-            String was = everythingAbout(ui);
-            String filesWere = filesIn(sandbox.getFolder());
+            String was = StationRig.everythingAbout(ui);
+            Map<String, String> filesWere = DiskState.fingerprint(sandbox.getFolder());
 
-            try (AutoCloseable hook = indexGoneWhenTheSyncReads(changing.toFile()))
+            try (AutoCloseable hook = StationRig.indexGoneWhenTheSyncReads(changing))
             {
-                assertEquals(openLayout(ui, changing.toFile()), REFUSED, "a folder that failed in the sync was not said"
-                    + " to fail");
+                assertEquals(StationRig.openLayout(ui, changing), Collections.singletonList(WONT_OPEN), "a folder that failed"
+                    + " in the sync was not said to fail");
             }
 
-            assertEquals(everythingAbout(ui), was, "a folder that failed in the sync changed it");
-            assertEquals(filesIn(sandbox.getFolder()), filesWere, "a folder that failed in the sync wrote the layout in use");
+            assertEquals(StationRig.everythingAbout(ui), was, "a folder that failed in the sync changed it");
+            assertEquals(DiskState.fingerprint(sandbox.getFolder()), filesWere,
+                "a folder that failed in the sync wrote the layout in use");
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof LayoutPopupWindow) w.dispose();
-            });
-
-            if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath()))
-            {
-                record(a);
-                open(a);
-            }
-
-            Util.deleteTree(changing.toFile(), 0);
+            Trees.delete(changing);
         }
     }
 
@@ -894,43 +678,18 @@ public class testRecentLayouts
     @Test(timeOut = 180000)
     public void testASwitchWhoseSyncIsTurnedAwayIsSaidNotSwitched() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
-        String b = second.toFile().getAbsolutePath();
-
         record(b, a);
 
         shown();
 
         final List<String> pagesWere = new ArrayList<>(model.getLayoutList());
         final String opening = I18n.f("ui.main.toolbar.infoOpeningRecentLayout", b);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-
         // The editor comes on its way once the click's own check has passed
-        final java.util.logging.Handler hook = new java.util.logging.Handler()
+        try (AutoCloseable hook = StationRig.whenTheModelLogs(opening::equals,
+                () -> MainWindow.set(ui, "editorOnItsWay", true));
+            Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            @Override
-            public void publish(java.util.logging.LogRecord record)
-            {
-                if (record != null && opening.equals(record.getMessage()))
-                    editorOnItsWay(true);
-            }
-
-            @Override
-            public void flush()
-            {
-            }
-
-            @Override
-            public void close()
-            {
-            }
-        };
-
-        log.addHandler(hook);
-
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-        {
-            SwingUtilities.invokeAndWait(listedItem(b)::doClick);
+            Components.run(listedItem(b)::doClick);
 
             answering.awaitAsked(2, 60000);
 
@@ -938,16 +697,15 @@ public class testRecentLayouts
 
             assertTrue(answering.asked().contains(I18n.t("layout.ui.errorNotSwitchedTryAgain")),
                 "a switch whose sync was turned away did not say it was not switched: " + answering.asked());
-            assertFalse(answering.asked().contains(I18n.t("layout.ui.errorInvalidPathOrCorruptData")),
+            assertFalse(answering.asked().contains(WONT_OPEN),
                 "a switch whose sync was turned away called the folder invalid: " + answering.asked());
         }
         finally
         {
-            log.removeHandler(hook);
-            editorOnItsWay(false);
+            MainWindow.set(ui, "editorOnItsWay", false);
         }
 
-        nothingChanged(a, pagesWere, "a switch whose sync was turned away");
+        nothingChanged(pagesWere, "a switch whose sync was turned away");
     }
 
     /**
@@ -960,94 +718,80 @@ public class testRecentLayouts
     @Test(timeOut = 180000)
     public void testANewLayoutThatFailsInTheSyncIsSaidAndNothingChanges() throws Exception
     {
-        String a = sandbox.getFolder().getAbsolutePath();
         File fresh = Files.createTempDirectory("tc-new-layout-fails").toFile();
 
         try
         {
-            String was = everythingAbout(ui);
+            String was = StationRig.everythingAbout(ui);
             List<String> said;
 
-            JMenuItem create = (JMenuItem) Components.withText(ui, I18n.t("ui.main.toolbar.createLayout"));
-
-            try (AutoCloseable hook = indexGoneWhenTheSyncReads(fresh);
-                Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(fresh))
+            try (AutoCloseable hook = StationRig.indexGoneWhenTheSyncReads(fresh))
             {
-                SwingUtilities.invokeAndWait(create::doClick);
-
-                answering.awaitAsked(2, 60000);
-
-                Components.settle();
-
-                said = answering.asked();
+                said = createIn(fresh);
             }
 
             assertTrue(said.contains(I18n.t("layout.ui.errorInitializeDemoLayout")),
                 "a new layout that failed in the sync was not said to have failed: " + said);
 
-            assertEquals(everythingAbout(ui), was, "a new layout that failed in the sync changed it");
+            assertEquals(StationRig.everythingAbout(ui), was, "a new layout that failed in the sync changed it");
         }
         finally
         {
-            if (!a.equals(new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath()))
-            {
-                record(a);
-                open(a);
-            }
-
-            Util.deleteTree(fresh, 0);
+            Trees.delete(fresh);
         }
     }
 
-    private static void editorOnItsWay(boolean on)
+    /** Layouts &gt; Create New Layout in `folder`; gives back what was asked. */
+    private static List<String> createIn(File folder)
     {
-        try
+        JMenuItem create = MainWindow.menuItem(ui, "ui.main.toolbar.layouts", "ui.main.toolbar.createLayout");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(folder))
         {
-            support.Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", on);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
+            Components.run(create::doClick);
+            answering.awaitAsked(2, 60000);
+            Components.settle();
+
+            return answering.asked();
         }
     }
 
     /** A copy of the test layout in a temporary folder of its own. */
-    private static Path copyOfTheTestLayout(String prefix) throws java.io.IOException
+    private static File copyOfTheTestLayout(String prefix) throws Exception
     {
-        Path copy = Files.createTempDirectory(prefix);
-        Path from = new File("test/test_layout").toPath();
+        File copy = Files.createTempDirectory(prefix).toFile();
 
-        try (java.util.stream.Stream<Path> walk = Files.walk(from))
-        {
-            for (Path p : (Iterable<Path>) walk::iterator)
-            {
-                Path to = copy.resolve(from.relativize(p).toString());
-
-                if (Files.isDirectory(p)) Files.createDirectories(to);
-                else Files.copy(p, to);
-            }
-        }
+        Trees.copyForTheRun(TEST_LAYOUT, copy);
 
         return copy;
     }
 
+    /** A folder of this name in B's, which need not be there. */
+    private static String path(String name)
+    {
+        return new File(second, name).getAbsolutePath();
+    }
+
+    /** The folder of the layout in use. */
+    private static String inUse()
+    {
+        return new File(String.valueOf(ui.localLayoutPath())).getAbsolutePath();
+    }
+
+    /** Sets what Recent Layouts has recorded, most recent first. */
     private static void record(String... folders)
     {
-        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, String.join("\n", folders));
+        TrainControlUI.getPrefs().put(Preference.RECENT_LAYOUTS.key, String.join("\n", folders));
     }
 
     private static List<String> recorded()
     {
-        return Arrays.asList(TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, "").split("\n"));
+        return Arrays.asList(TrainControlUI.getPrefs().get(Preference.RECENT_LAYOUTS.key, "").split("\n"));
     }
 
     private static JMenu recentMenu()
     {
-        JMenu menu = (JMenu) Components.withText(ui, I18n.t("ui.main.toolbar.recentLayouts"));
-
-        assertNotNull(menu, "the Layouts menu has no Recent Layouts");
-
-        return menu;
+        return (JMenu) MainWindow.menuItem(ui, "ui.main.toolbar.layouts", "ui.main.toolbar.recentLayouts");
     }
 
     /** Opens the Layouts menu as a click does, so it is brought up to date, and gives the listed folders' paths. */
@@ -1057,11 +801,9 @@ public class testRecentLayouts
     }
 
     /** Opens the Layouts menu as a click does, and gives what the function reads off each Recent Layouts item. */
-    private static List<String> listed(java.util.function.Function<JMenuItem, String> reading)
+    private static List<String> listed(Function<JMenuItem, String> reading)
     {
-        final JMenu layouts = (JMenu) Components.withText(ui, I18n.t("ui.main.toolbar.layouts"));
-
-        assertNotNull(layouts, "the window has no Layouts menu");
+        final JMenu layouts = MainWindow.menu(ui, "ui.main.toolbar.layouts");
 
         return Components.onTheEventThread(() ->
         {
@@ -1097,11 +839,12 @@ public class testRecentLayouts
     /** The items that each open a listed layout, numbered; not the line for none, nor the folder under them. */
     private static List<JMenuItem> layoutItems()
     {
+        final JMenu recent = recentMenu();
         List<JMenuItem> items = new ArrayList<>();
 
-        for (int i = 0; i < recentMenu().getItemCount(); i++)
+        for (int i = 0; i < recent.getItemCount(); i++)
         {
-            JMenuItem item = recentMenu().getItem(i);
+            JMenuItem item = recent.getItem(i);
 
             if (item != null && item.getText().matches("\\d+\\. .*")) items.add(item);
         }
@@ -1118,10 +861,9 @@ public class testRecentLayouts
     /** Clicks the item, and gives back what was asked. */
     private static List<String> click(JMenuItem item) throws Exception
     {
-
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            SwingUtilities.invokeAndWait(item::doClick);
+            Components.run(item::doClick);
 
             answering.awaitAsked(1, 5000);
 
@@ -1145,13 +887,14 @@ public class testRecentLayouts
         {
             Components.press(item);
 
-            assertTrue(Components.waitFor(() -> folder.equals(new File(String.valueOf(ui.localLayoutPath()))
-                .getAbsolutePath()), 10000), "the recent layout " + folder + " did not open");
+            assertTrue(Components.waitFor(() -> folder.equals(inUse()), 10000), "the recent layout " + folder
+                + " did not open");
 
             // The load runs behind a spinner, which may have come and gone already
-            Components.waitFor(testRecentLayouts::loading, 3000);
+            Components.waitFor(() -> StationRig.busyWindow() != null, 3000);
 
-            assertTrue(Components.waitFor(() -> !loading(), 60000), "the recent layout " + folder + " never loaded");
+            assertTrue(Components.waitFor(() -> StationRig.busyWindow() == null, 60000), "the recent layout " + folder
+                + " never loaded");
 
             Components.settle();
 
@@ -1168,21 +911,5 @@ public class testRecentLayouts
     {
         return item.getToolTipText().replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&amp;", "&").trim();
-    }
-
-    private static boolean loading()
-    {
-        for (java.awt.Window w : java.awt.Window.getWindows())
-        {
-            if (w instanceof org.traincontrol.gui.widgets.BusyDialog && w.isShowing()) return true;
-        }
-
-        return false;
-    }
-
-    private static void putBack(String key, String value)
-    {
-        if (value == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, value);
     }
 }

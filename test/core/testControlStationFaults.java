@@ -1,20 +1,70 @@
 package core;
 
-import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectOutputStream;
+import java.io.RandomAccessFile;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Proxy;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.prefs.Preferences;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipFile;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import org.json.JSONException;
 import static org.testng.Assert.*;
+import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.udp.CS2Message;
+import org.traincontrol.model.View;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
+import support.Components;
+import support.Display;
+import support.MainWindow;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.SavedData;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.TestStation;
+import support.TestStationAddress;
 
 /**
  * Faults found below the interface, each of which takes a railway that is running well and stops it, or quietly
@@ -32,7 +82,7 @@ public class testControlStationFaults
         wasSimulating = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
         wasLogging = MarklinControlStation.DEBUG_LOG_NETWORK;
 
-        model = init(null, true, false, false, true);
+        model = TestStation.simulatedInDebug();
 
         model.setNetworkCommState(false);
     }
@@ -115,13 +165,8 @@ public class testControlStationFaults
 
         model.sendPing(false);
 
-        // The echo is handled on the message processor, so poll rather than assume
-        long deadline = System.currentTimeMillis() + 5000;
-
-        while (model.getTimeSinceLastPing() > 0 && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
+        // The echo is handled on the message processor
+        Components.waitFor(() -> model.getTimeSinceLastPing() <= 0, 5000);
 
         assertEquals(model.getTimeSinceLastPing(), 0,
             "no second ping was ever sent, so nothing could answer it.  One lost packet has ended "
@@ -162,21 +207,13 @@ public class testControlStationFaults
     @Test
     public void testAnUnreadableDatabaseIsToldApartFromAbsentOne() throws Exception
     {
-        java.io.File missing = java.io.File.createTempFile("tc-absent", ".data");
-        assertTrue(missing.delete(), "the point of this one is that the file is not there");
-
-        model.restoreState(missing.getAbsolutePath());
+        aFirstLaunch();
 
         assertFalse(model.isDatabaseLoadFailed(),
             "a database that is not there is a first launch, and there is nothing to lose - "
             + "treating it as a failure would warn about data nobody has");
 
-        java.io.File corrupt = java.io.File.createTempFile("tc-corrupt", ".data");
-
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(corrupt))
-        {
-            out.write("this is not an object stream".getBytes("UTF-8"));
-        }
+        File corrupt = fileHolding("this is not an object stream".getBytes(StandardCharsets.UTF_8));
 
         model.restoreState(corrupt.getAbsolutePath());
 
@@ -186,11 +223,28 @@ public class testControlStationFaults
             + "and every locomotive customization is gone with no undo");
 
         corrupt.delete();
-
-        // Put the shared model back: the flag is process-global and a leftover would keep a needless copy.
-        model.restoreState(missing.getAbsolutePath());
+        aFirstLaunch();
 
         assertFalse(model.isDatabaseLoadFailed(), "the flag should not outlive this test");
+    }
+
+    /** The shared model reads a database file that is not there, which also takes an unreadable one's mark off it. */
+    private static void aFirstLaunch() throws Exception
+    {
+        File missing = File.createTempFile("tc-absent", ".data");
+
+        assertTrue(missing.delete(), "precondition: the file must not be there");
+
+        model.restoreState(missing.getAbsolutePath());
+    }
+
+    private static File fileHolding(byte[] content) throws Exception
+    {
+        File file = File.createTempFile("tc-corrupt", ".data");
+
+        Files.write(file.toPath(), content);
+
+        return file;
     }
 
     /**
@@ -203,30 +257,23 @@ public class testControlStationFaults
     @Test
     public void testACorruptDatabaseIsLeftClosedForItsReplacement() throws Exception
     {
-        java.io.File corrupt = java.io.File.createTempFile("tc-corrupt", ".data");
-        java.io.File missing = java.io.File.createTempFile("tc-absent", ".data");
-
-        assertTrue(missing.delete(), "the reset below needs a file that is not there");
+        File corrupt = fileHolding("this is not an object stream".getBytes(StandardCharsets.UTF_8));
 
         try
         {
-            java.nio.file.Files.write(corrupt.toPath(), "this is not an object stream".getBytes("UTF-8"));
-
             model.restoreState(corrupt.getAbsolutePath());
 
             assertTrue(model.isDatabaseLoadFailed(), "precondition: the corrupt file read as a good database");
 
-            org.traincontrol.util.Util.writeAtomically(corrupt, out -> out.write("recovered".getBytes("UTF-8")));
+            Util.writeAtomically(corrupt, out -> out.write("recovered".getBytes("UTF-8")));
 
-            assertEquals(new String(java.nio.file.Files.readAllBytes(corrupt.toPath()), "UTF-8"), "recovered",
+            assertEquals(new String(Files.readAllBytes(corrupt.toPath()), "UTF-8"), "recovered",
                 "the corrupt database was not replaced");
         }
         finally
         {
             corrupt.delete();
-
-            // The mark is state on the model every test here shares
-            model.restoreState(missing.getAbsolutePath());
+            aFirstLaunch();
         }
     }
 
@@ -240,21 +287,17 @@ public class testControlStationFaults
     @Test
     public void testADatabaseFileHoldingSomethingElseIsUnreadable() throws Exception
     {
-        java.io.File stranger = java.io.File.createTempFile("tc-not-a-list", ".data");
-
-        java.io.File missing = java.io.File.createTempFile("tc-absent", ".data");
-
-        assertTrue(missing.delete(), "the reset below needs a file that is not there");
+        File stranger = File.createTempFile("tc-not-a-list", ".data");
 
         try
         {
-            try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(
-                new java.io.FileOutputStream(stranger)))
+            try (ObjectOutputStream out = new ObjectOutputStream(
+                new FileOutputStream(stranger)))
             {
                 out.writeObject("a perfectly good object, and not a locomotive database");
             }
 
-            java.util.List<?> restored = model.restoreState(stranger.getAbsolutePath());
+            List<?> restored = model.restoreState(stranger.getAbsolutePath());
 
             assertTrue(restored.isEmpty(), "precondition: a file holding no locomotives restored some");
 
@@ -266,9 +309,7 @@ public class testControlStationFaults
         finally
         {
             stranger.delete();
-
-            // The mark is state on the model every test here shares
-            model.restoreState(missing.getAbsolutePath());
+            aFirstLaunch();
         }
     }
 
@@ -314,7 +355,7 @@ public class testControlStationFaults
     @Test
     public void testAnMfxLocomotiveWithNoAddressGetsARealOne() throws Exception
     {
-        java.util.Map<String, String> record = new java.util.HashMap<>();
+        Map<String, String> record = new HashMap<>();
 
         record.put("_type", "lokomotive");
         record.put("name", "TC_MFX_NO_ADDRESS");
@@ -323,10 +364,10 @@ public class testControlStationFaults
         // No "adresse" at all, which is the case the fallback exists for
         record.put("uid", "0x4005");
 
-        java.util.List<java.util.Map<String, String>> records = new java.util.LinkedList<>();
+        List<Map<String, String>> records = new LinkedList<>();
         records.add(record);
 
-        java.util.List<MarklinLocomotive> parsed =
+        List<MarklinLocomotive> parsed =
             new CS2File("localhost:8080", model).parseLocomotives(records);
 
         assertEquals(parsed.size(), 1, "the record should have produced one locomotive");
@@ -416,58 +457,61 @@ public class testControlStationFaults
     @Test
     public void testAnUnreadableDatabaseIsNotSavedOverWhileItsCopyCannotBeKept() throws Exception
     {
-        java.io.File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
+        try
+        {
+            assertNotSavedOverWhileItsCopyCannotBeKept(MarklinControlStation.DATA_FILE_NAME, live ->
+            {
+                model.restoreState(live.getPath());
+                assertTrue(model.isDatabaseLoadFailed(), "precondition: the truncated file read as a first launch");
+            }, () -> model.saveState(false), "the unreadable locomotive database"
+                + " could not be copied aside, and the save replaced it anyway - no copy kept anywhere, and every"
+                + " locomotive's functions, icons, notes and statistics gone (BPV-C7, RLD-B1)");
+        }
+        finally
+        {
+            aFirstLaunch();
+        }
+    }
 
-        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
+    /** What reads a data file, as the start does. */
+    private interface Reading
+    {
+        void read(File dataFile) throws Exception;
+    }
 
-        byte[] unreadable = truncatedObjectStream();
-
-        java.io.File backups = new java.io.File(org.traincontrol.util.Util.dataPath(org.traincontrol.util.Util.BACKUP_FOLDER));
-        boolean hadBackups = backups.isDirectory();
-        java.util.Set<String> before = names(backups);
-        java.util.List<java.io.File> blockers = new java.util.ArrayList<>();
+    private static void assertNotSavedOverWhileItsCopyCannotBeKept(String dataFile, Reading start, Components.Action save,
+        String savedOver) throws Exception
+    {
+        // A file that stops part way through its first object, as an interrupted copy or sync leaves one
+        final byte[] unreadable = {(byte) 0xAC, (byte) 0xED, 0x00, 0x05, 0x73, 0x72};
+        final File live = runsOwnFile(dataFile);
+        final Set<String> before = names(BACKUPS);
+        final List<File> blockers = new ArrayList<>();
+        final SavedData found = SavedData.take();
 
         try
         {
-            java.nio.file.Files.write(live.toPath(), unreadable);
+            Files.write(live.toPath(), unreadable);
+            start.read(live);
 
-            model.restoreState(live.getPath());
+            blockTheCopy(dataFile, blockers);
+            save.run();
 
-            assertTrue(model.isDatabaseLoadFailed(), "precondition: the truncated file read as a first launch");
-
-            blockTheCopy(MarklinControlStation.DATA_FILE_NAME, blockers);
-
-            model.saveState(false);
-
-            assertEquals(java.nio.file.Files.readAllBytes(live.toPath()), unreadable, "the unreadable locomotive database"
-                + " could not be copied aside, and the save replaced it anyway - no copy kept anywhere, and every"
-                + " locomotive's functions, icons, notes and statistics gone (BPV-C7, RLD-B1)");
+            assertEquals(Files.readAllBytes(live.toPath()), unreadable, savedOver);
 
             unblock(blockers);
+            save.run();
 
-            model.saveState(false);
-
-            assertEquals(keptCopies(backups, before, unreadable), 1, "the save after the copy became possible did not"
+            assertEquals(keptCopies(before, unreadable), 1, "the save after the copy became possible did not"
                 + " keep the unreadable file");
-
-            assertFalse(java.util.Arrays.equals(java.nio.file.Files.readAllBytes(live.toPath()), unreadable), "once the"
+            assertFalse(Arrays.equals(Files.readAllBytes(live.toPath()), unreadable), "once the"
                 + " unreadable file was kept, the save must go ahead - refusing for ever would lose whatever the session"
                 + " did");
         }
         finally
         {
             unblock(blockers);
-
-            putBack(live, was);
-
-            forgetNew(backups, before, hadBackups);
-
-            // The mark is state on the model every test here shares
-            java.io.File missing = java.io.File.createTempFile("tc-absent", ".data");
-
-            missing.delete();
-
-            model.restoreState(missing.getAbsolutePath());
+            found.putBack();
         }
     }
 
@@ -480,77 +524,16 @@ public class testControlStationFaults
     @Test
     public void testAnUnreadableUiStateIsNotSavedOverWhileItsCopyCannotBeKept() throws Exception
     {
-        java.io.File live = runsOwnFile("UIState.data");
+        needsPreferencesOfItsOwn();
 
-        // The save ends by writing the diagram windows' titles into the preferences, where it remembers window
-        // positions: a run's own preference node, never the real one.
-        if (System.getProperty(org.traincontrol.util.Util.PREFERENCES_PROPERTY) == null)
-        {
-            throw new org.testng.SkipException("Not run here: saving the UI state can write the preferences, so this runs"
-                + " only where the run has its own (one.sh, battery.sh)");
-        }
+        TrainControlUI ui = aWindowToSave(recording(ViewListener.class, call -> null), true);
 
-        org.traincontrol.gui.TrainControlUI ui = windowless();
+        MainWindow.set(ui, "autonomyLifecycle", new AutonomyLifecycle(ui, null));
 
-        set(ui, "model", java.lang.reflect.Proxy.newProxyInstance(org.traincontrol.model.ViewListener.class.getClassLoader(),
-            new Class<?>[]{ org.traincontrol.model.ViewListener.class }, (proxy, method, args) ->
-            {
-                return doesNothing(method);
-            }));
-        set(ui, "buttonMapping", new java.util.HashMap<Integer, javax.swing.JButton>());
-        set(ui, "pageNames", new java.util.HashMap<Integer, String>());
-
-        java.util.List<java.util.HashMap<javax.swing.JButton, org.traincontrol.base.Locomotive>> pages
-            = new java.util.ArrayList<>();
-
-        pages.add(new java.util.HashMap<>());
-
-        set(ui, "locMapping", pages);
-        set(ui, "popups", new java.util.ArrayList<>());
-        set(ui, "autonomyLifecycle", new org.traincontrol.gui.autonomy.AutonomyLifecycle(ui, null));
-
-        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
-
-        byte[] unreadable = truncatedObjectStream();
-
-        java.io.File backups = new java.io.File(org.traincontrol.util.Util.dataPath(org.traincontrol.util.Util.BACKUP_FOLDER));
-        boolean hadBackups = backups.isDirectory();
-        java.util.Set<String> before = names(backups);
-        java.util.List<java.io.File> blockers = new java.util.ArrayList<>();
-
-        try
-        {
-            java.nio.file.Files.write(live.toPath(), unreadable);
-
-            Reflect.call(TrainControlUI.class, ui, "restoreState");
-
-            blockTheCopy("UIState.data", blockers);
-
-            Reflect.<String>call(TrainControlUI.class, ui, "saveState", false);
-
-            assertEquals(java.nio.file.Files.readAllBytes(live.toPath()), unreadable, "the unreadable UI state file could"
-                + " not be copied aside, and the save replaced it anyway - no copy kept anywhere, and every key mapping"
-                + " and page name gone (BPV-C7, RLD-B1)");
-
-            unblock(blockers);
-
-            Reflect.<String>call(TrainControlUI.class, ui, "saveState", false);
-
-            assertEquals(keptCopies(backups, before, unreadable), 1, "the save after the copy became possible did not"
-                + " keep the unreadable file");
-
-            assertFalse(java.util.Arrays.equals(java.nio.file.Files.readAllBytes(live.toPath()), unreadable), "once the"
-                + " unreadable file was kept, the save must go ahead - refusing for ever would lose whatever the session"
-                + " did");
-        }
-        finally
-        {
-            unblock(blockers);
-
-            putBack(live, was);
-
-            forgetNew(backups, before, hadBackups);
-        }
+        assertNotSavedOverWhileItsCopyCannotBeKept(BackupAction.DATA_FILE_NAME, live -> MainWindow.call(ui, "restoreState"),
+            () -> MainWindow.<String>call(ui, "saveState", false), "the unreadable UI state file could"
+            + " not be copied aside, and the save replaced it anyway - no copy kept anywhere, and every key mapping"
+            + " and page name gone (BPV-C7, RLD-B1)");
     }
 
     /**
@@ -562,24 +545,23 @@ public class testControlStationFaults
     @Test
     public void testAHeldDatabaseSaysWhyItWasNotSaved() throws Exception
     {
-        java.io.File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
-
-        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
+        File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
+        SavedData found = SavedData.take();
 
         try
         {
-            if (was == null) java.nio.file.Files.write(live.toPath(), new byte[]{ 1 });
+            if (!live.exists()) Files.write(live.toPath(), new byte[] {1});
 
-            byte[] before = java.nio.file.Files.readAllBytes(live.toPath());
+            byte[] before = Files.readAllBytes(live.toPath());
 
             String why;
 
-            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(live, "r"))
+            try (RandomAccessFile holding = new RandomAccessFile(live, "r"))
             {
                 why = model.saveState(false);
             }
 
-            assertEquals(java.nio.file.Files.readAllBytes(live.toPath()), before, "precondition: the held file was"
+            assertEquals(Files.readAllBytes(live.toPath()), before, "precondition: the held file was"
                 + " written after all");
 
             assertNotNull(why, "the save of a held locomotive database said nothing, so the exit closes and the"
@@ -589,7 +571,7 @@ public class testControlStationFaults
         }
         finally
         {
-            putBack(live, was);
+            found.putBack();
         }
     }
 
@@ -604,26 +586,24 @@ public class testControlStationFaults
     @Test
     public void testABackupAfterAFailedSaveSaysItHoldsTheFileAsLastSaved() throws Exception
     {
-        backingUp(model, true, (ui, menu) ->
+        backingUp(model, true, (backup, menu) ->
         {
             Object outcome;
 
-            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(runsOwnFile(
+            try (RandomAccessFile holding = new RandomAccessFile(runsOwnFile(
                 MarklinControlStation.DATA_FILE_NAME), "r"))
             {
-                outcome = outcomeOf(ui);
+                outcome = backup.writeTheBackup(false);
             }
 
-            java.util.List<String> unsaved = unsavedOf(outcome);
+            List<String> unsaved = unsavedOf(outcome);
 
-            assertFalse((Boolean) Reflect.method(outcome.getClass(), "isComplete").invoke(outcome), "a backup taken while"
+            assertFalse(Reflect.<Boolean>call(outcome.getClass(), outcome, "isComplete"), "a backup taken while"
                 + " the locomotive database could not be saved called itself complete, and holds the database from the"
                 + " last exit: " + unsaved);
 
-            String said = org.traincontrol.util.I18n.f("ui.backupHasItAsLastSaved", MarklinControlStation.DATA_FILE_NAME,
+            String lead = Questions.before(I18n.f("ui.backupHasItAsLastSaved", MarklinControlStation.DATA_FILE_NAME, "\n"),
                 "\n");
-
-            String lead = said.substring(0, said.indexOf('\n'));
 
             assertTrue(unsaved.stream().anyMatch(part -> part.startsWith(lead)), "the backup does not say it holds the"
                 + " locomotive database as last saved: " + unsaved);
@@ -639,42 +619,40 @@ public class testControlStationFaults
     @Test
     public void testAFirstSyncThatFailsTwiceIsAskedAboutTwiceThenConnects()
     {
-        final int[] syncs = {0};
-        final int[] exits = {0};
-        final java.util.List<String> asked = new java.util.ArrayList<>();
-        final String[] reason = {null};
+        FirstSyncs start = new FirstSyncs();
+        int result = start.connect(start.answering(true, true), -1, -1, 4);
 
-        int result = MarklinControlStation.syncUntilConnected(
-            () ->
-            {
-                syncs[0]++;
+        assertEquals(start.asked, Arrays.asList("attempt 1 failed", "attempt 2 failed"),
+            "each failure must be asked about once, with the reason that failure gave");
+        assertEquals(start.syncs, 3, "the sync must be made again after each Resync, until it works");
+        assertEquals(start.exits, 0, "nobody chose Exit, so nothing may exit");
+        assertTrue(result >= 0, "the third sync worked, so the start must end connected: the constructor turns"
+            + " communication on for a result that is not negative");
+    }
 
-                if (syncs[0] < 3)
-                {
-                    reason[0] = "attempt " + syncs[0] + " failed";
+    /** The first syncs of a start, staged: how each ends, how the user answers its question, and what came of it. */
+    private static final class FirstSyncs
+    {
+        int syncs, exits;
+        final List<String> asked = new ArrayList<>();
 
-                    return -1;
-                }
+        /** The syncs end with these results in turn; a negative one has failed, its reason naming the attempt. */
+        int connect(Predicate<String> asker, int... results)
+        {
+            return MarklinControlStation.syncUntilConnected(() -> results[syncs++],
+                () -> results[syncs - 1] < 0 ? "attempt " + syncs + " failed" : null, asker, () -> exits++);
+        }
 
-                reason[0] = null;
-
-                return 4;
-            },
-            () -> reason[0],
-            error ->
+        /** The user, answering each question in turn: true for Resync, false for Exit. */
+        Predicate<String> answering(Boolean... answers)
+        {
+            return error ->
             {
                 asked.add(error);
 
-                return true;
-            },
-            () -> exits[0]++);
-
-        assertEquals(asked, java.util.Arrays.asList("attempt 1 failed", "attempt 2 failed"),
-            "each failure must be asked about once, with the reason that failure gave");
-        assertEquals(syncs[0], 3, "the sync must be made again after each Resync, until it works");
-        assertEquals(exits[0], 0, "nobody chose Exit, so nothing may exit");
-        assertTrue(result >= 0, "the third sync worked, so the start must end connected: the constructor turns"
-            + " communication on for a result that is not negative");
+                return answers[asked.size() - 1];
+            };
+        }
     }
 
     /**
@@ -685,56 +663,21 @@ public class testControlStationFaults
     @Test
     public void testChoosingExitExitsOnceAndSyncsNoMore()
     {
-        final int[] syncs = {0};
-        final int[] exits = {0};
-        final java.util.List<String> asked = new java.util.ArrayList<>();
+        FirstSyncs left = new FirstSyncs();
+        int result = left.connect(left.answering(false), -1, -1);
 
-        int result = MarklinControlStation.syncUntilConnected(
-            () ->
-            {
-                syncs[0]++;
-
-                return -1;
-            },
-            () -> "the station said no",
-            error ->
-            {
-                asked.add(error);
-
-                return false;
-            },
-            () -> exits[0]++);
-
-        assertEquals(exits[0], 1, "Exit on the first failure must exit, once");
-        assertEquals(syncs[0], 1, "and not sync again once the user has chosen to leave");
-        assertEquals(asked.size(), 1, "nor ask again");
+        assertEquals(left.exits, 1, "Exit on the first failure must exit, once");
+        assertEquals(left.syncs, 1, "and not sync again once the user has chosen to leave");
+        assertEquals(left.asked.size(), 1, "nor ask again");
         assertTrue(result < 0, "an exit is not a connection");
 
-        syncs[0] = 0;
-        exits[0] = 0;
-        asked.clear();
+        FirstSyncs later = new FirstSyncs();
 
-        final java.util.Iterator<Boolean> answers = java.util.Arrays.asList(true, false).iterator();
+        result = later.connect(later.answering(true, false), -1, -1, -1);
 
-        result = MarklinControlStation.syncUntilConnected(
-            () ->
-            {
-                syncs[0]++;
-
-                return -1;
-            },
-            () -> "still no",
-            error ->
-            {
-                asked.add(error);
-
-                return answers.next();
-            },
-            () -> exits[0]++);
-
-        assertEquals(syncs[0], 2, "one Resync is one more sync, and the Exit after it is no more");
-        assertEquals(asked.size(), 2, "two failures, two questions");
-        assertEquals(exits[0], 1, "and the Exit exits once");
+        assertEquals(later.syncs, 2, "one Resync is one more sync, and the Exit after it is no more");
+        assertEquals(later.asked.size(), 2, "two failures, two questions");
+        assertEquals(later.exits, 1, "and the Exit exits once");
         assertTrue(result < 0, "still not a connection");
     }
 
@@ -746,32 +689,15 @@ public class testControlStationFaults
     @Test
     public void testAFirstSyncThatWorksAsksNothing()
     {
-        for (int worked : new int[]{0, 7})
+        for (int worked : new int[] {0, 7})
         {
-            final int[] syncs = {0};
-            final int[] asks = {0};
-            final int[] exits = {0};
-
-            int result = MarklinControlStation.syncUntilConnected(
-                () ->
-                {
-                    syncs[0]++;
-
-                    return worked;
-                },
-                () -> null,
-                error ->
-                {
-                    asks[0]++;
-
-                    return true;
-                },
-                () -> exits[0]++);
+            FirstSyncs start = new FirstSyncs();
+            int result = start.connect(start.answering(true), worked);
 
             assertEquals(result, worked, "the sync's own result must come back unchanged");
-            assertEquals(syncs[0], 1, "a sync that worked is not repeated");
-            assertEquals(asks[0], 0, "a sync that worked leaves nothing to ask (result " + worked + ")");
-            assertEquals(exits[0], 0, "and nothing to exit");
+            assertEquals(start.syncs, 1, "a sync that worked is not repeated");
+            assertEquals(start.asked.size(), 0, "a sync that worked leaves nothing to ask (result " + worked + ")");
+            assertEquals(start.exits, 0, "and nothing to exit");
         }
     }
 
@@ -784,42 +710,41 @@ public class testControlStationFaults
     @Test
     public void testNothingIsAskedWithoutAStationAWindowOrInASimulation()
     {
-        final java.util.List<String> viewAsked = new java.util.ArrayList<>();
+        final List<String> viewAsked = new ArrayList<>();
         final boolean[] viewAnswer = {true};
-        org.traincontrol.model.View view = recordingView(viewAsked, viewAnswer);
+        View view = recording(View.class, call ->
+        {
+            if (!call.startsWith("offerResync ")) return null;
 
-        java.util.function.Predicate<String> noStation = MarklinControlStation.resyncAsker(null, false, view);
-        java.util.function.Predicate<String> blankStation = MarklinControlStation.resyncAsker("  ", false, view);
-        java.util.function.Predicate<String> simulated = MarklinControlStation.resyncAsker("192.168.1.5", true, view);
-        java.util.function.Predicate<String> noWindow = MarklinControlStation.resyncAsker("192.168.1.5", false, null);
+            viewAsked.add(call.substring("offerResync ".length()));
+
+            return viewAnswer[0];
+        });
+
+        Predicate<String> noStation = MarklinControlStation.resyncAsker(null, false, view);
+        Predicate<String> blankStation = MarklinControlStation.resyncAsker("  ", false, view);
+        Predicate<String> simulated = MarklinControlStation.resyncAsker("192.168.1.5", true, view);
+        Predicate<String> noWindow = MarklinControlStation.resyncAsker("192.168.1.5", false, null);
 
         assertNull(noStation, "no address is no station to reach");
         assertNull(blankStation, "and a blank one is no address");
         assertNull(simulated, "a simulation has no station, so a sync that fails there is the expected result");
         assertNull(noWindow, "with no window there is nobody to ask");
 
-        for (java.util.function.Predicate<String> asker : java.util.Arrays.asList(noStation, blankStation, simulated, noWindow))
+        for (Predicate<String> asker : Arrays.asList(noStation, blankStation, simulated, noWindow))
         {
-            final int[] syncs = {0};
-            final int[] exits = {0};
+            FirstSyncs start = new FirstSyncs();
+            int result = start.connect(asker, -1, -1);
 
-            int result = MarklinControlStation.syncUntilConnected(
-                () ->
-                {
-                    syncs[0]++;
-
-                    return -1;
-                },
-                () -> "unreachable", asker, () -> exits[0]++);
-
-            assertEquals(syncs[0], 1, "with nobody to ask, the one sync is all there is");
-            assertEquals(exits[0], 0, "and a failure then is not an exit: the application starts without the station");
+            assertEquals(start.syncs, 1, "with nobody to ask, the one sync is all there is");
+            assertEquals(start.exits, 0,
+                "and a failure then is not an exit: the application starts without the station");
             assertTrue(result < 0, "and reports that it did not connect");
         }
 
         assertTrue(viewAsked.isEmpty(), "the window must not have been asked in any of those cases");
 
-        java.util.function.Predicate<String> asker = MarklinControlStation.resyncAsker("192.168.1.5", false, view);
+        Predicate<String> asker = MarklinControlStation.resyncAsker("192.168.1.5", false, view);
 
         assertNotNull(asker, "with a station, a window and a real start, there is somebody to ask");
         assertTrue(asker.test("connection refused"), "the window's answer to resync must come back as true");
@@ -827,7 +752,7 @@ public class testControlStationFaults
         viewAnswer[0] = false;
 
         assertFalse(asker.test("timed out"), "and its answer to exit as false");
-        assertEquals(viewAsked, java.util.Arrays.asList("connection refused", "timed out"),
+        assertEquals(viewAsked, Arrays.asList("connection refused", "timed out"),
             "the window must be given the reason, as it was");
     }
 
@@ -839,28 +764,35 @@ public class testControlStationFaults
     @Test
     public void testAFailedSyncKeepsItsReason() throws Exception
     {
-        String was = support.TestStationAddress.get();
-
-        // The sync replaces the model's file parser, which every test here shares: put back as it was, with the address
-        java.lang.reflect.Field parser = Reflect.field(MarklinControlStation.class, "fileParser");
-        Object parserWas = parser.get(model);
-
-        try
+        withTheStationAt(NOBODY, () ->
         {
-            support.TestStationAddress.set("127.0.0.1:1");
-
             assertTrue(model.syncWithCS2() < 0, "a station that refuses every connection cannot be synced with");
 
             String reason = model.getLastSyncError();
 
             assertNotNull(reason, "the failure's reason must be kept");
             assertFalse(reason.trim().isEmpty(), "and must say something");
+        });
+    }
+
+    /** An address where nothing listens. */
+    private static final String NOBODY = "127.0.0.1:1";
+
+    /** The address, and the file parser a sync replaces, are the shared model's: put back as they were. */
+    private static void withTheStationAt(String address, Components.Action claim) throws Exception
+    {
+        String was = TestStationAddress.get();
+        Object parserWas = Reflect.get(MarklinControlStation.class, model, "fileParser");
+
+        try
+        {
+            TestStationAddress.set(address);
+            claim.run();
         }
         finally
         {
-            support.TestStationAddress.set(was);
-
-            parser.set(model, parserWas);
+            TestStationAddress.set(was);
+            Reflect.set(MarklinControlStation.class, model, "fileParser", parserWas);
         }
     }
 
@@ -874,42 +806,35 @@ public class testControlStationFaults
     @Test
     public void testTheFailFirstSyncsSwitchFailsTheFirstNSyncsInDebugModeOnly() throws Exception
     {
-        String was = support.TestStationAddress.get();
         boolean wasDebug = model.isDebug();
-
         final String switchName = "traincontrol.failFirstSyncs";
-
-        // The sync replaces the model's file parser, which every test here shares: put back as it was, with the address
-        java.lang.reflect.Field parser = Reflect.field(MarklinControlStation.class, "fileParser");
-        Object parserWas = parser.get(model);
 
         try
         {
-            support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
-
-            System.setProperty(switchName, "2");
-            model.debug(true);
-
-            for (int sync = 1; sync <= 2; sync++)
+            withTheStationAt(TestStationAddress.NOWHERE, () ->
             {
-                assertTrue(model.syncWithCS2() < 0, "sync " + sync + " must fail while the switch holds");
-                assertTrue(String.valueOf(model.getLastSyncError()).contains(switchName),
-                    "sync " + sync + " must say the switch failed it, but said: " + model.getLastSyncError());
-            }
+                System.setProperty(switchName, "2");
+                model.debug(true);
 
-            model.syncWithCS2();
+                for (int sync = 1; sync <= 2; sync++)
+                {
+                    assertTrue(model.syncWithCS2() < 0, "sync " + sync + " must fail while the switch holds");
+                    assertTrue(String.valueOf(model.getLastSyncError()).contains(switchName),
+                        "sync " + sync + " must say the switch failed it, but said: " + model.getLastSyncError());
+                }
 
-            assertFalse(String.valueOf(model.getLastSyncError()).contains(switchName),
-                "the third sync must go on to the station, not fail for the switch again: " + model.getLastSyncError());
+                model.syncWithCS2();
+                assertFalse(String.valueOf(model.getLastSyncError()).contains(switchName),
+                    "the third sync must go on to the station, not fail for the switch again: "
+                    + model.getLastSyncError());
 
-            System.setProperty(switchName, "2");
-            model.debug(true);
-            model.debug(false);
-
-            model.syncWithCS2();
-
-            assertFalse(String.valueOf(model.getLastSyncError()).contains(switchName),
-                "with debug off the switch must be ignored, but the sync said: " + model.getLastSyncError());
+                System.setProperty(switchName, "2");
+                model.debug(true);
+                model.debug(false);
+                model.syncWithCS2();
+                assertFalse(String.valueOf(model.getLastSyncError()).contains(switchName),
+                    "with debug off the switch must be ignored, but the sync said: " + model.getLastSyncError());
+            });
         }
         finally
         {
@@ -917,12 +842,7 @@ public class testControlStationFaults
 
             // Re-armed from the cleared property, so no count is left over in the shared station
             model.debug(true);
-
             model.debug(wasDebug);
-
-            support.TestStationAddress.set(was);
-
-            parser.set(model, parserWas);
         }
     }
 
@@ -976,7 +896,7 @@ public class testControlStationFaults
         assertTrue(restore.contains("asker = resyncAsker(this.cs2Address(), simulate,"),
             "who is asked is not decided from the station's address and whether this is a simulation");
 
-        java.util.regex.Matcher builds = java.util.regex.Pattern.compile("new MarklinControlStation\\(([^;]*)\\);")
+        Matcher builds = Pattern.compile("new MarklinControlStation\\(([^;]*)\\);")
             .matcher(code);
         int found = 0;
 
@@ -1007,16 +927,16 @@ public class testControlStationFaults
     public void testExitForgetsTheSavedAddressAndEnds() throws Exception
     {
         // Under the run's own preferences only, never the operator's: the node the runner made for this JVM
-        java.util.prefs.Preferences root = org.traincontrol.gui.TrainControlUI.getPrefs();
+        Preferences root = TrainControlUI.getPrefs();
 
-        if (!root.absolutePath().startsWith("/" + org.traincontrol.util.Util.ISOLATED_PREFERENCES_ROOT + "/"))
+        if (!root.absolutePath().startsWith("/" + Util.ISOLATED_PREFERENCES_ROOT + "/"))
         {
-            throw new org.testng.SkipException("Not run here: this writes preferences, so it runs only where the run has"
+            throw new SkipException("Not run here: this writes preferences, so it runs only where the run has"
                 + " its own (one.sh, battery.sh)");
         }
 
-        java.util.prefs.Preferences scratch = root.node("exitUnconnected");
-        java.util.prefs.Preferences gone = root.node("exitUnconnectedRemoved");
+        Preferences scratch = root.node("exitUnconnected");
+        Preferences gone = root.node("exitUnconnectedRemoved");
 
         final String key = Preference.CENTRAL_STATION_IP.key;
 
@@ -1103,48 +1023,29 @@ public class testControlStationFaults
     @Test
     public void testTheResyncPopupAnswersByItsButtons() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the popup needs a display");
+        Display.needed("the popup is a window");
 
-        support.LayoutSandbox sandbox = null;
-        final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
+        final TrainControlUI ui = SandboxedWindow.build();
 
         try
         {
-            sandbox = support.LayoutSandbox.open();
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new org.traincontrol.gui.TrainControlUI());
-
-            assertTrue(askAndAnswer(made[0], "ui.startupSyncResync"), "Resync must come back as an answer to sync again");
-            assertFalse(askAndAnswer(made[0], "ui.main.toolbar.exit"), "Exit must come back as an answer to leave");
-            assertFalse(askAndAnswer(made[0], null), "the close box must come back as an answer to leave");
+            assertTrue(askAndAnswer(ui, "ui.startupSyncResync"), "Resync must come back as an answer to sync again");
+            assertFalse(askAndAnswer(ui, "ui.main.toolbar.exit"), "Exit must come back as an answer to leave");
+            assertFalse(askAndAnswer(ui, null), "the close box must come back as an answer to leave");
         }
         finally
         {
-            // Whatever a failed claim left standing, then the window
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Questions.closeAll();
+            Components.run(() ->
             {
-                for (java.awt.Window window : java.awt.Window.getWindows())
-                {
-                    if (window instanceof javax.swing.JDialog && window.isShowing()
-                        && org.traincontrol.util.I18n.t("ui.startupSyncFailedTitle").equals(((javax.swing.JDialog) window).getTitle()))
-                    {
-                        window.dispose();
-                    }
-                }
-
-                if (made[0] != null)
-                {
-                    Reflect.call(TrainControlUI.class, made[0], "stopDrivingTrainsFromTheWholeWindow");
-                    made[0].dispose();
-                }
+                MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
+                ui.dispose();
             });
-
-            if (sandbox != null) sandbox.close();
         }
     }
 
     /** Asks through the window's `offerResync` from a worker thread and answers the popup; a null button closes it. */
-    private static boolean askAndAnswer(org.traincontrol.gui.TrainControlUI ui, String button) throws Exception
+    private static boolean askAndAnswer(TrainControlUI ui, String button) throws Exception
     {
         final String reason = "SocketTimeoutException: connect timed out";
         final Boolean[] answer = new Boolean[1];
@@ -1165,46 +1066,31 @@ public class testControlStationFaults
         worker.setDaemon(true);
         worker.start();
 
-        String title = org.traincontrol.util.I18n.t("ui.startupSyncFailedTitle");
-        javax.swing.JDialog dialog = null;
+        String title = I18n.t("ui.startupSyncFailedTitle");
+        JDialog popup = Questions.awaitTitled(title, null, "no popup titled \"" + title + "\" appeared");
 
-        for (long giveUp = System.currentTimeMillis() + 10000; dialog == null && System.currentTimeMillis() < giveUp; )
+        Components.settle();
+
+        List<String> says = new ArrayList<>();
+
+        for (JLabel label : Components.all(popup, JLabel.class, null)) says.add(label.getText());
+
+        assertSame(popup.getOwner(), ui, "the popup must stand over the window, or it can be hidden behind it");
+        assertTrue(popup.isAlwaysOnTop(), "and be on top, or the splash and other windows can cover it");
+        assertTrue(says.stream().anyMatch(text -> String.valueOf(text).contains(reason)),
+            "the popup must say what went wrong: " + says);
+
+        if (button == null)
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing() && title.equals(((javax.swing.JDialog) window).getTitle()))
-                {
-                    dialog = (javax.swing.JDialog) window;
-                }
-            }
-
-            if (dialog == null) Thread.sleep(50);
+            Components.run(() -> popup.dispatchEvent(new WindowEvent(popup, WindowEvent.WINDOW_CLOSING)));
         }
-
-        assertNotNull(dialog, "no popup titled \"" + title + "\" appeared");
-
-        final javax.swing.JDialog popup = dialog;
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        else
         {
-            assertSame(popup.getOwner(), ui, "the popup must stand over the window, or it can be hidden behind it");
-            assertTrue(popup.isAlwaysOnTop(), "and be on top, or the splash and other windows can cover it");
-            assertTrue(labelsOf(popup).stream().anyMatch(text -> text.contains(reason)),
-                "the popup must say what went wrong: " + labelsOf(popup));
+            AbstractButton pressed = Components.withText(popup, I18n.t(button));
 
-            if (button == null)
-            {
-                popup.dispatchEvent(new java.awt.event.WindowEvent(popup, java.awt.event.WindowEvent.WINDOW_CLOSING));
-
-                return;
-            }
-
-            javax.swing.AbstractButton pressed = buttonLabelled(popup, org.traincontrol.util.I18n.t(button));
-
-            assertNotNull(pressed, "the popup has no button labelled " + org.traincontrol.util.I18n.t(button));
-
-            pressed.doClick();
-        });
+            assertNotNull(pressed, "the popup has no button labelled " + I18n.t(button));
+            Components.press(pressed);
+        }
 
         worker.join(10000);
 
@@ -1213,42 +1099,6 @@ public class testControlStationFaults
         assertNotNull(answer[0], "offerResync gave no answer");
 
         return answer[0];
-    }
-
-    /** The button in a window with exactly this label, or null. */
-    private static javax.swing.AbstractButton buttonLabelled(java.awt.Container container, String label)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.AbstractButton && label.equals(((javax.swing.AbstractButton) child).getText()))
-            {
-                return (javax.swing.AbstractButton) child;
-            }
-
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.AbstractButton found = buttonLabelled((java.awt.Container) child, label);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
-    /** Every label's text in a window, in the order they are found. */
-    private static java.util.List<String> labelsOf(java.awt.Container container)
-    {
-        java.util.List<String> texts = new java.util.ArrayList<>();
-
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.JLabel) texts.add(((javax.swing.JLabel) child).getText());
-
-            if (child instanceof java.awt.Container) texts.addAll(labelsOf((java.awt.Container) child));
-        }
-
-        return texts;
     }
 
     /** Source as code: the comments taken out and every run of white space made one space. */
@@ -1263,84 +1113,80 @@ public class testControlStationFaults
      */
     private static long millisOf(String nanosConstant) throws Exception
     {
-        java.lang.reflect.Field window = Reflect.field(MarklinControlStation.class, nanosConstant);
-
-        return window.getLong(null) / 1000000L;
+        return (Long) Reflect.get(MarklinControlStation.class, null, nanosConstant) / 1000000L;
     }
 
-    /** What a proxy that does nothing answers to `method`: false, zero, or null. */
-    private static Object doesNothing(java.lang.reflect.Method method)
+    /** What a call of a stand-in does: given its name and first argument, what it answers, null for nothing. */
+    private interface Answers
     {
-        Class<?> type = method.getReturnType();
-
-        if (type == boolean.class) return false;
-        if (type == int.class) return 0;
-        if (type == long.class) return 0L;
-        if (type == double.class) return 0.0;
-
-        return null;
+        Object to(String call) throws Exception;
     }
 
-    /** A view that records what it is asked to resync about and answers as told; every other call does nothing. */
-    private static org.traincontrol.model.View recordingView(java.util.List<String> asked, boolean[] answer)
+    /** A stand-in of this type that answers as told; a call answered null does nothing. */
+    private static <T> T recording(Class<T> type, Answers answers)
     {
-        return (org.traincontrol.model.View) java.lang.reflect.Proxy.newProxyInstance(
-            org.traincontrol.model.View.class.getClassLoader(), new Class<?>[]{ org.traincontrol.model.View.class },
-            (proxy, method, args) ->
-            {
-                if (method.getName().equals("offerResync"))
-                {
-                    asked.add((String) args[0]);
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) ->
+        {
+            Object answer = answers.to(method.getName() + (args == null ? "" : " " + args[0]));
 
-                    return answer[0];
-                }
+            if (answer != null || method.getReturnType() == void.class) return answer;
+            if (method.getReturnType() == boolean.class) return false;
+            if (method.getReturnType() == int.class) return 0;
+            if (method.getReturnType() == long.class) return 0L;
 
-                return doesNothing(method);
-            });
+            return method.getReturnType() == double.class ? 0.0 : null;
+        }));
     }
 
     /** The run's own copy of a data file, or a skip where the run has none: these tests write the file. */
-    private static java.io.File runsOwnFile(String name)
+    private static File runsOwnFile(String name)
     {
-        if (System.getProperty(org.traincontrol.util.Util.DATA_DIR_PROPERTY) == null)
+        if (System.getProperty(Util.DATA_DIR_PROPERTY) == null)
         {
-            throw new org.testng.SkipException("Not run here: this writes " + name + ", so it runs only where the run has"
+            throw new SkipException("Not run here: this writes " + name + ", so it runs only where the run has"
                 + " its own copy of the data (one.sh, battery.sh)");
         }
 
-        return new java.io.File(org.traincontrol.util.Util.dataPath(name));
+        return new File(Util.dataPath(name));
     }
 
-    /** A file that stops part way through its first object, as an interrupted copy or sync leaves one. */
-    private static byte[] truncatedObjectStream()
+    /** Saving the UI state writes the diagram windows' titles into the preferences: a run's own node, never the real one. */
+    private static void needsPreferencesOfItsOwn()
     {
-        return new byte[]{ (byte) 0xAC, (byte) 0xED, 0x00, 0x05, 0x73, 0x72 };
+        if (System.getProperty(Util.PREFERENCES_PROPERTY) == null)
+        {
+            throw new SkipException("Not run here: saving the UI state can write the preferences, so this runs"
+                + " only where the run has its own (one.sh, battery.sh)");
+        }
     }
+
+    /** The run's own backup folder. */
+    private static final File BACKUPS = new File(Util.dataPath(Util.BACKUP_FOLDER));
 
     /** The names of the files in a folder, or none if it does not exist. */
-    private static java.util.Set<String> names(java.io.File folder)
+    private static Set<String> names(File folder)
     {
-        java.util.Set<String> out = new java.util.HashSet<>();
+        Set<String> out = new HashSet<>();
 
         String[] list = folder.list();
 
-        if (list != null) out.addAll(java.util.Arrays.asList(list));
+        if (list != null) out.addAll(Arrays.asList(list));
 
         return out;
     }
 
-    /** How many files in the folder, other than those listed before, hold exactly these bytes. */
-    private static int keptCopies(java.io.File folder, java.util.Set<String> before, byte[] content) throws Exception
+    /** How many backups, other than those listed before, hold exactly these bytes. */
+    private static int keptCopies(Set<String> before, byte[] content) throws Exception
     {
         int kept = 0;
 
-        for (String name : names(folder))
+        for (String name : names(BACKUPS))
         {
             if (before.contains(name)) continue;
 
-            java.io.File file = new java.io.File(folder, name);
+            File file = new File(BACKUPS, name);
 
-            if (file.isFile() && java.util.Arrays.equals(java.nio.file.Files.readAllBytes(file.toPath()), content)) kept++;
+            if (file.isFile() && Arrays.equals(Files.readAllBytes(file.toPath()), content)) kept++;
         }
 
         return kept;
@@ -1350,7 +1196,7 @@ public class testControlStationFaults
      * Makes only the copy of an unreadable file fail for the next minute: a folder, with a file in it, at every name
      * the copy could be given.  Undone by unblock.
      */
-    private static void blockTheCopy(String fileName, java.util.List<java.io.File> made) throws Exception
+    private static void blockTheCopy(String fileName, List<File> made) throws Exception
     {
         // The middle of each second from the one before this to a minute after: a name is to the second, and a time
         // exactly on the minute would be written without its seconds
@@ -1359,80 +1205,74 @@ public class testControlStationFaults
 
         for (long t = first; t <= now + 60000; t += 1000)
         {
-            java.io.File folder = new java.io.File(org.traincontrol.util.Util.getBackupPath(
-                org.traincontrol.util.Util.unreadableCopyName(t, fileName)));
+            File folder = new File(Util.getBackupPath(
+                Util.unreadableCopyName(t, fileName)));
 
             if (folder.exists()) continue;
 
             assertTrue(folder.mkdirs(), "the fixture could not make " + folder);
             made.add(folder);
 
-            java.io.File inside = new java.io.File(folder, "blocker");
-            java.nio.file.Files.write(inside.toPath(), new byte[]{ 1 });
+            File inside = new File(folder, "blocker");
+            Files.write(inside.toPath(), new byte[]{ 1 });
             made.add(inside);
         }
     }
 
     /** Removes what blockTheCopy made, innermost first. */
-    private static void unblock(java.util.List<java.io.File> made) throws Exception
+    private static void unblock(List<File> made) throws Exception
     {
         for (int i = made.size() - 1; i >= 0; i--)
         {
-            java.nio.file.Files.deleteIfExists(made.get(i).toPath());
+            Files.deleteIfExists(made.get(i).toPath());
         }
 
         made.clear();
     }
 
-    /** The run's copy of a data file back as it was, or gone where there was none. */
-    private static void putBack(java.io.File live, byte[] was) throws Exception
-    {
-        if (was == null) java.nio.file.Files.deleteIfExists(live.toPath());
-        else java.nio.file.Files.write(live.toPath(), was);
-    }
-
-    /** Every file the test left in the backup folder removed, and the folder too where it was not there before. */
-    private static void forgetNew(java.io.File backups, java.util.Set<String> before, boolean hadBackups) throws Exception
-    {
-        for (String name : names(backups))
-        {
-            if (!before.contains(name)) java.nio.file.Files.deleteIfExists(new java.io.File(backups, name).toPath());
-        }
-
-        if (!hadBackups) java.nio.file.Files.deleteIfExists(backups.toPath());
-    }
-
-    /** What a claim does with a window allocated without its constructor, backing up in the run's own data folder. */
+    /** What a claim does with the backup of a window with just what a backup reads, and with its menu item. */
     private interface Backing
     {
-        void run(org.traincontrol.gui.TrainControlUI ui, javax.swing.JMenuItem menu) throws Exception;
+        void run(BackupAction backup, JMenuItem menu) throws Exception;
     }
 
     /**
      * A station that answers a backup's questions: saves fine, exports `routes` (or throws when it is null), says
      * whether it is in debug, and records every log line.
      */
-    private static Object backupStation(String routes, boolean debug, java.util.List<String> logged)
+    private static Object backupStation(String routes, boolean debug, List<String> logged)
     {
-        return java.lang.reflect.Proxy.newProxyInstance(org.traincontrol.model.ViewListener.class.getClassLoader(),
-            new Class<?>[]{ org.traincontrol.model.ViewListener.class }, (proxy, method, args) ->
-            {
-                switch (method.getName())
-                {
-                    case "exportRoutes":
-                        if (routes == null) throw new Exception("routes are locked");
+        return recording(ViewListener.class, call ->
+        {
+            if (call.startsWith("exportRoutes") && routes == null) throw new Exception("routes are locked");
+            if (call.startsWith("exportRoutes")) return routes;
+            if (call.startsWith("isDebug")) return debug;
+            if (call.startsWith("log ")) logged.add(call.substring("log ".length()));
 
-                        return routes;
-                    case "isDebug":
-                        return debug;
-                    case "log":
-                        logged.add(String.valueOf(args[0]));
+            return null;
+        });
+    }
 
-                        return null;
-                    default:
-                        return doesNothing(method);
-                }
-            });
+    /** A main window with no constructor run, with just what its save reads; without `pages` the save throws. */
+    private static TrainControlUI aWindowToSave(Object station, boolean pages) throws Exception
+    {
+        TrainControlUI ui = aWindowOf(station);
+
+        MainWindow.set(ui, "buttonMapping", new HashMap<Integer, JButton>());
+        if (pages) MainWindow.set(ui, "pageNames", new HashMap<Integer, String>());
+        MainWindow.set(ui, "locMapping", new ArrayList<>(Collections.singletonList(new HashMap<JButton, Locomotive>())));
+        MainWindow.set(ui, "popups", new ArrayList<>());
+
+        return ui;
+    }
+
+    private static TrainControlUI aWindowOf(Object station) throws Exception
+    {
+        TrainControlUI ui = Reflect.unconstructed(TrainControlUI.class);
+
+        MainWindow.set(ui, "model", station);
+
+        return ui;
     }
 
     /**
@@ -1441,67 +1281,36 @@ public class testControlStationFaults
      */
     private static void backingUp(Object station, boolean pages, Backing body) throws Exception
     {
-        java.io.File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
-        java.io.File windowState = runsOwnFile("UIState.data");
+        File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
 
-        if (System.getProperty(org.traincontrol.util.Util.PREFERENCES_PROPERTY) == null)
-        {
-            throw new org.testng.SkipException("Not run here: saving the UI state can write the preferences, so this runs"
-                + " only where the run has its own (one.sh, battery.sh)");
-        }
+        needsPreferencesOfItsOwn();
 
-        org.traincontrol.gui.TrainControlUI ui = windowless();
-
-        set(ui, "model", station);
-        set(ui, "buttonMapping", new java.util.HashMap<Integer, javax.swing.JButton>());
-        if (pages) set(ui, "pageNames", new java.util.HashMap<Integer, String>());
-        set(ui, "locMapping", new java.util.ArrayList<>(java.util.Collections.singletonList(
-            new java.util.HashMap<javax.swing.JButton, org.traincontrol.base.Locomotive>())));
-        set(ui, "popups", new java.util.ArrayList<>());
-
-        javax.swing.JMenuItem menu = new javax.swing.JMenuItem();
-
-        set(ui, "backupDataMenuItem", menu);
-
-        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
-        byte[] windowStateWas = windowState.exists() ? java.nio.file.Files.readAllBytes(windowState.toPath()) : null;
-
-        java.io.File backups = new java.io.File(org.traincontrol.util.Util.dataPath(org.traincontrol.util.Util.BACKUP_FOLDER));
-        boolean hadBackups = backups.isDirectory();
-        java.util.Set<String> before = names(backups);
+        SavedData found = SavedData.take();
+        JMenuItem menu = new JMenuItem();
 
         try
         {
-            if (was == null) java.nio.file.Files.write(live.toPath(), new byte[]{ 1 });
+            if (!live.exists()) Files.write(live.toPath(), new byte[] {1});
 
-            body.run(ui, menu);
+            body.run(new BackupAction(aWindowToSave(station, pages), menu), menu);
         }
         finally
         {
-            putBack(live, was);
-            putBack(windowState, windowStateWas);
-
-            forgetNew(backups, before, hadBackups);
+            found.putBack();
         }
-    }
-
-    private static Object outcomeOf(org.traincontrol.gui.TrainControlUI ui) throws Exception
-    {
-        return new org.traincontrol.gui.app.BackupAction(ui, (javax.swing.JMenuItem) Reflect.get(
-            org.traincontrol.gui.TrainControlUI.class, ui, "backupDataMenuItem")).writeTheBackup(false);
     }
 
     /** What a backup could not save. */
     @SuppressWarnings("unchecked")
-    private static java.util.List<String> unsavedOf(Object outcome) throws Exception
+    private static List<String> unsavedOf(Object outcome) throws Exception
     {
-        return (java.util.List<String>) Reflect.get(outcome.getClass(), outcome, "unsaved");
+        return (List<String>) Reflect.get(outcome.getClass(), outcome, "unsaved");
     }
 
     /** The archive a backup wrote, or null. */
-    private static java.io.File archiveOf(Object outcome) throws Exception
+    private static File archiveOf(Object outcome) throws Exception
     {
-        return (java.io.File) Reflect.get(outcome.getClass(), outcome, "archive");
+        return (File) Reflect.get(outcome.getClass(), outcome, "archive");
     }
 
     /**
@@ -1515,24 +1324,24 @@ public class testControlStationFaults
     @Test
     public void testABackupWhoseRoutesCannotBeExportedStillWritesTheRestAndSaysSo() throws Exception
     {
-        java.io.File temp = new java.io.File(System.getProperty("java.io.tmpdir"));
+        File temp = new File(System.getProperty("java.io.tmpdir"));
 
-        java.util.Set<String> tempBefore = names(temp);
+        Set<String> tempBefore = names(temp);
 
-        backingUp(backupStation(null, false, new java.util.ArrayList<>()), true, (ui, menu) ->
+        backingUp(backupStation(null, false, new ArrayList<>()), true, (backup, menu) ->
         {
-            Object outcome = outcomeOf(ui);
+            Object outcome = backup.writeTheBackup(false);
 
-            java.io.File archive = archiveOf(outcome);
+            File archive = archiveOf(outcome);
 
             assertNotNull(archive, "the rest of the archive was not written");
 
-            java.util.List<String> unsaved = unsavedOf(outcome);
+            List<String> unsaved = unsavedOf(outcome);
 
             assertTrue(unsaved.stream().anyMatch(part -> part.startsWith("routes.json: ")), "the backup does not name the"
                 + " routes as not saved: " + unsaved);
 
-            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive))
+            try (ZipFile zip = new ZipFile(archive))
             {
                 assertNotNull(zip.getEntry(MarklinControlStation.DATA_FILE_NAME), "the archive lacks the database");
                 assertNull(zip.getEntry("routes.json"), "the archive holds routes that were never exported");
@@ -1556,9 +1365,9 @@ public class testControlStationFaults
     @Test
     public void testABackupThatThrowsIsListedAsUnsavedAndGivesTheMenuBack() throws Exception
     {
-        backingUp(backupStation("{}", false, new java.util.ArrayList<>()), false, (ui, menu) ->
+        backingUp(backupStation("{}", false, new ArrayList<>()), false, (backup, menu) ->
         {
-            Object outcome = outcomeOf(ui);
+            Object outcome = backup.writeTheBackup(false);
 
             assertNull(archiveOf(outcome), "an archive was reported for a backup that threw");
 
@@ -1578,9 +1387,9 @@ public class testControlStationFaults
     @Test
     public void testABackupThatThrowsIsLoggedInDebug() throws Exception
     {
-        java.util.List<String> logged = new java.util.ArrayList<>();
+        List<String> logged = new ArrayList<>();
 
-        backingUp(backupStation("{}", true, logged), false, (ui, menu) -> outcomeOf(ui));
+        backingUp(backupStation("{}", true, logged), false, (backup, menu) -> backup.writeTheBackup(false));
 
         assertTrue(logged.stream().anyMatch(line -> line.contains("NullPointerException")), "the failure is not in the"
             + " debug log: " + logged);
@@ -1596,13 +1405,9 @@ public class testControlStationFaults
     @Test
     public void testAFoldThatThrowsIsNamedForTheBackupAndLogged() throws Exception
     {
-        java.util.List<String> logged = new java.util.ArrayList<>();
+        List<String> logged = new ArrayList<>();
 
-        org.traincontrol.gui.TrainControlUI ui = windowless();
-
-        set(ui, "model", backupStation("{}", false, logged));
-
-        String said = org.traincontrol.gui.app.BackupAction.foldTheStoppedRun(ui);
+        String said = BackupAction.foldTheStoppedRun(aWindowOf(backupStation("{}", false, logged)));
 
         assertNotNull(said, "a fold that could not run was not named");
         assertEquals(logged.size(), 1, "the failed fold was not logged once: " + logged);
@@ -1618,90 +1423,70 @@ public class testControlStationFaults
     @Test(timeOut = 60000)
     public void testAQuestionThatCannotBeAskedIsNo() throws Exception
     {
-        java.util.List<String> logged = new java.util.ArrayList<>();
+        List<String> logged = new ArrayList<>();
 
-        org.traincontrol.gui.TrainControlUI ui = windowless();
+        BackupAction backup = new BackupAction(aWindowOf(backupStation("{}", false, logged)), null);
 
-        set(ui, "model", backupStation("{}", false, logged));
-
-        java.lang.reflect.Method ask = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
-            "askOnEventThread", String.class);
-
-        assertEquals(ask.invoke(new org.traincontrol.gui.app.BackupAction(ui, null), "Fetch the layout?"), false,
-            "a question that could not be asked was taken as yes");
+        assertEquals(Reflect.<Boolean>call(BackupAction.class, backup, "askOnEventThread", "Fetch the layout?"),
+            Boolean.FALSE, "a question that could not be asked was taken as yes");
         assertEquals(logged.size(), 1, "why it could not be asked was not logged: " + logged);
     }
 
-    /** A main window with no constructor run, for a test of a method that reads only the fields it is given. */
-    private static org.traincontrol.gui.TrainControlUI windowless() throws Exception
+    /**
+     * A failed sync's reason is that sentence for its failure: no answer, from a port nothing listens on.
+     *
+     * MUTATION: as below.
+     */
+    @Test
+    public void testASyncNobodyAnswersSaysSoInPlainWords() throws Exception
     {
-        // Reached reflectively so that the compiler does not warn about the internal class
-        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        return (org.traincontrol.gui.TrainControlUI) unsafeClass.getMethod("allocateInstance", Class.class)
-            .invoke(Reflect.get(unsafeClass, null, "theUnsafe"), org.traincontrol.gui.TrainControlUI.class);
+        withTheStationAt(NOBODY, () ->
+        {
+            assertTrue(model.syncWithCS2() < 0);
+            assertEquals(model.getLastSyncError(), I18n.t("sync.failedNoAnswer"));
+        });
     }
 
-    private static void set(Object target, String name, Object value) throws Exception
+    /** What went wrong, in the shape the JDK gives it, the sentence for it, and what the sentence names. */
+    @DataProvider
+    public Object[][] failures() throws Exception
     {
-        Reflect.set(org.traincontrol.gui.TrainControlUI.class, target, name, value);
+        Constructor<CS2File.CutOffException> cutOff = CS2File.CutOffException.class.getDeclaredConstructor(String.class,
+            String.class);
+
+        cutOff.setAccessible(true);
+
+        return new Object[][]
+        {
+            {"the answer ended early", new SocketException("Unexpected end of file from server"), "sync.failedInterrupted",
+                new Object[0]},
+            {"the answer stopped coming", new SocketTimeoutException("Read timed out"), "sync.failedInterrupted",
+                new Object[0]},
+            {"nobody answered", new SocketTimeoutException("connect timed out"), "sync.failedNoAnswer", new Object[0]},
+            {"no such name", new UnknownHostException("cs3"), "sync.failedNoAnswer", new Object[0]},
+            {"a file cut off", cutOff.newInstance("http://10.0.0.5/config/magnetartikel.cs2",
+                "stopped after 0 of 13044 bytes"),
+                "sync.failedCutOff", new Object[] {"magnetartikel.cs2"}},
+            {"a file refused", new IOException("Server returned HTTP response code: 403 for URL: "
+                + "http://10.0.0.5/config/geraet.vrs"), "sync.failedRefused", new Object[] {"geraet.vrs", "403"}},
+            {"a file missing", new FileNotFoundException("http://10.0.0.5/config/lokomotive.cs2"), "sync.failedMissing",
+                new Object[] {"lokomotive.cs2"}},
+            {"a file that does not read", new JSONException("Expected a ',' or '}'"), "sync.failedUnreadable", new Object[0]},
+        };
     }
 
     /**
-     * A failed sync names what went wrong in one plain sentence by the kind of failure, never the exception, a URL or a
-     * byte count: no answer from a port nothing listens on, then each other kind from the shape the JDK gives it.
+     * Each kind of failure is said in one plain sentence, never the exception, a URL or a byte count.
      *
      * MUTATION: return `failure.toString()` from `MarklinControlStation.describe`, or send one kind to another kind's
      * sentence, and this fails.
      */
-    @Test
-    public void testAFailedSyncSaysWhatWentWrongInPlainWords() throws Exception
+    @Test(dataProvider = "failures")
+    public void testAFailedSyncSaysWhatWentWrongInPlainWords(String failure, Exception thrown, String sentence, Object[] named)
     {
-        String was = support.TestStationAddress.get();
-        java.lang.reflect.Field parser = Reflect.field(MarklinControlStation.class, "fileParser");
-        Object parserWas = parser.get(model);
+        String said = Reflect.call(MarklinControlStation.class, null, "describe", thrown);
 
-        try
-        {
-            support.TestStationAddress.set("127.0.0.1:1");
-            assertTrue(model.syncWithCS2() < 0);
-            assertEquals(model.getLastSyncError(), org.traincontrol.util.I18n.t("sync.failedNoAnswer"));
-        }
-        finally
-        {
-            support.TestStationAddress.set(was);
-            parser.set(model, parserWas);
-        }
-
-        java.lang.reflect.Method describe = MarklinControlStation.class.getDeclaredMethod("describe", Exception.class);
-        describe.setAccessible(true);
-
-        java.lang.reflect.Constructor<?> cutOff = CS2File.CutOffException.class.getDeclaredConstructor(String.class,
-            String.class);
-        cutOff.setAccessible(true);
-
-        Object[][] cases =
-        {
-            { new java.net.SocketException("Unexpected end of file from server"), "sync.failedInterrupted", new String[0] },
-            { new java.net.SocketTimeoutException("Read timed out"), "sync.failedInterrupted", new String[0] },
-            { new java.net.SocketTimeoutException("connect timed out"), "sync.failedNoAnswer", new String[0] },
-            { new java.net.UnknownHostException("cs3"), "sync.failedNoAnswer", new String[0] },
-            { cutOff.newInstance("http://10.0.0.5/config/magnetartikel.cs2", "stopped after 0 of 13044 bytes"),
-                "sync.failedCutOff", new String[] { "magnetartikel.cs2" } },
-            { new java.io.IOException("Server returned HTTP response code: 403 for URL: http://10.0.0.5/config/geraet.vrs"),
-                "sync.failedRefused", new String[] { "geraet.vrs", "403" } },
-            { new java.io.FileNotFoundException("http://10.0.0.5/config/lokomotive.cs2"), "sync.failedMissing",
-                new String[] { "lokomotive.cs2" } },
-            { new org.json.JSONException("Expected a ',' or '}'"), "sync.failedUnreadable", new String[0] },
-        };
-
-        for (Object[] c : cases)
-        {
-            String said = (String) describe.invoke(null, c[0]);
-            String[] args = (String[]) c[2];
-
-            assertEquals(said, args.length == 0 ? org.traincontrol.util.I18n.t((String) c[1])
-                : org.traincontrol.util.I18n.f((String) c[1], (Object[]) args), "for " + c[0]);
-            assertFalse(said.contains("Exception") || said.contains("http") || said.contains("bytes"), "plain: " + said);
-        }
+        assertEquals(said, named.length == 0 ? I18n.t(sentence) : I18n.f(sentence, named), "for " + thrown);
+        assertFalse(said.contains("Exception") || said.contains("http") || said.contains("bytes"), "plain: " + said);
     }
 }

@@ -1,18 +1,14 @@
 package ui;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.AbstractButton;
+import java.util.function.BooleanSupplier;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -23,14 +19,16 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.marklin.MarklinLocomotive;
 import support.Answering;
 import support.Components;
-import support.Reflect;
+import support.MainWindow;
 import support.Restart;
+import support.Scenario;
+import support.StationRig;
+import support.Trees;
 
 /**
  * File &gt; Open Layout..., answered with another railway's folder, leaves the railway that was open behind: its setup,
@@ -62,9 +60,9 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        restart = Restart.open(support.Scenario.folderFor("live-snapshot"));
+        restart = Restart.open(Scenario.folderFor("live-snapshot"));
 
         model = restart.getModel();
 
@@ -72,7 +70,7 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
 
         assertNotNull(ui.getActiveDiagramConfiguration(), "precondition: the frozen railway's setup is not loaded");
 
-        STOOD.addAll(standing(model.getAutoLayoutIfLoaded()));
+        STOOD.addAll(StationRig.standing(model.getAutoLayoutIfLoaded()));
 
         assertFalse(STOOD.isEmpty(), "precondition: no train stands on the frozen railway");
 
@@ -83,50 +81,40 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
             RECORDS.put(name, record(name));
         }
 
-        final AbstractButton open = Components.withText(ui, I18n.t("ui.main.toolbar.openLayout"));
-
-        assertNotNull(open, "the window has no Open Layout...");
-
         // THE SAME RAILWAY FIRST: its own folder, as the window has it
         final String source = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
         assertFalse(source.isEmpty(), "precondition: the frozen railway has no folder");
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(new File(source)))
-        {
-            Components.press(open);
-
-            // The reset that every reload of the pages makes says it has run: no configuration is loaded after it
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::getActiveDiagramConfiguration) == null,
-                PATIENCE_MS), "Open Layout... on the frozen railway's own folder did not reload its pages");
-
-            Components.settle();
-        }
+        // The reset that every reload of the pages makes says it has run: no configuration is loaded after it
+        openLayout(new File(source), () -> Components.onTheEventThread(ui::getActiveDiagramConfiguration) == null,
+            "Open Layout... on the frozen railway's own folder did not reload its pages");
 
         assertEquals(TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), source,
             "precondition: Open Layout... answered with the frozen railway's own folder named another");
 
-        STOOD_AFTER_THE_SAME_FOLDER.addAll(standing(model.getAutoLayoutIfLoaded()));
+        STOOD_AFTER_THE_SAME_FOLDER.addAll(StationRig.standing(model.getAutoLayoutIfLoaded()));
 
         // The other railway, a copy of its own, so the window writes nothing checked in
         final File other = Files.createTempDirectory("tc-other-railway").toFile();
 
-        copy(support.Scenario.folderFor("single-switch").toPath(), other.toPath());
+        Trees.copyForTheRun(Scenario.folderFor("single-switch"), other);
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(other))
+        // The window's page list too, which is where the window takes the switch in
+        final List<String> junction = Collections.singletonList("1 - Junction");
+
+        openLayout(other, () -> model.getLayoutList().equals(junction) && StationRig.pagesListed(ui).equals(junction),
+            "Open Layout... did not open the other railway's pages, or the window's page list does not show its page");
+    }
+
+    /** File &gt; Open Layout..., choosing `folder`, once `opened` says it is in. */
+    private static void openLayout(File folder, BooleanSupplier opened, String failure)
+    {
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(folder))
         {
-            Components.press(open);
-
-            assertTrue(Components.waitFor(() -> model.getLayoutList().equals(Arrays.asList("1 - Junction")),
-                PATIENCE_MS), "Open Layout... did not open the other railway's pages: " + model.getLayoutList());
-
-            // And the window's page list says so, which is where the window takes the switch in
-            final javax.swing.JComboBox<?> pages = pageList();
-
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> pages.getItemCount() == 1
-                && "1 - Junction".equals(String.valueOf(pages.getItemAt(0)))), PATIENCE_MS), "the window's page list"
-                + " does not show the other railway's page");
-
+            Components.press(MainWindow.menuItem(ui, "ui.main.toolbar.layouts", "ui.main.toolbar.openLayout"));
+            assertTrue(Components.waitFor(opened, PATIENCE_MS), failure + "; pages " + model.getLayoutList() + ", listed "
+                + StationRig.pagesListed(ui));
             Components.settle();
         }
     }
@@ -163,7 +151,7 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
 
         if (running == null) return;
 
-        List<String> still = new ArrayList<>(standing(running));
+        List<String> still = StationRig.standing(running);
 
         still.retainAll(STOOD);
 
@@ -205,51 +193,8 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     /** A locomotive's database record, as "address/length/icon", or null where the database has no such name. */
     private static String record(String name)
     {
-        org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName(name);
+        MarklinLocomotive loc = model.getLocByName(name);
 
         return loc == null ? null : loc.getAddress() + "/" + loc.getTrainLength() + "/" + loc.getImageURL();
-    }
-
-    /** The window's list of the diagram's pages. */
-    private static javax.swing.JComboBox<?> pageList() throws Exception
-    {
-        return (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "LayoutList");
-    }
-
-    /** Which train stands where, as "station=train". */
-    static List<String> standing(Layout railway)
-    {
-        List<String> out = new ArrayList<>();
-
-        if (railway == null) return out;
-
-        for (Point p : railway.getPoints())
-        {
-            if (p.getCurrentLocomotive() != null) out.add(p.getName() + "=" + p.getCurrentLocomotive().getName());
-        }
-
-        return out;
-    }
-
-    private static void copy(final Path from, final Path to) throws IOException
-    {
-        Files.walkFileTree(from, new SimpleFileVisitor<Path>()
-        {
-            @Override
-            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException
-            {
-                Files.createDirectories(to.resolve(from.relativize(dir).toString()));
-
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException
-            {
-                Files.copy(file, to.resolve(from.relativize(file).toString()));
-
-                return FileVisitResult.CONTINUE;
-            }
-        });
     }
 }
