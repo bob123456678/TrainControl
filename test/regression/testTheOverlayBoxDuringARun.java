@@ -4,14 +4,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Timer;
+import java.util.TimerTask;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
+import java.util.prefs.Preferences;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
-import javax.swing.RepaintManager;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -22,14 +26,28 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.layout.DiagramMonitorDriver;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.Preference;
 import support.Components;
+import support.CoveredMarks;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Pixels;
 import support.Reflect;
+import support.Rendered;
+import support.RepaintRecorder;
+import support.Scenario;
+import support.Settle;
+import support.Teardown;
+import support.TestStation;
+import support.TileLengths;
 
 /**
  * The track diagram's autonomy box (OB-496, Adam: "the checkbox does not hide the orange lines associated with train
@@ -40,7 +58,7 @@ import support.Reflect;
  */
 public class testTheOverlayBoxDuringARun
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -58,22 +76,21 @@ public class testTheOverlayBoxDuringARun
     public static void setUpClass() throws Exception
     {
         simulatingWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-        model = support.TestStation.simulatedWithWindowInDebug();
+        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        model = TestStation.simulatedWithWindowInDebug();
         model.setNetworkCommState(false);
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
         ui = (TrainControlUI) model.getGUI();
 
-        Components.drain(1);
-        Components.drain(1);
+        Components.drain(2);
 
         session = ui.getAutonomySession();
 
         assertNotNull(session, "the sandbox copy holds no autonomy setup");
 
-        AutonomyOverlayToggle strip = (AutonomyOverlayToggle) Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
+        AutonomyOverlayToggle strip = MainWindow.<AutonomyOverlayToggle>part(ui, "autonomyOverlayToggle");
 
         assertNotNull(strip, "the track diagram has no autonomy strip");
 
@@ -81,7 +98,7 @@ public class testTheOverlayBoxDuringARun
         watchdog = Executors.newSingleThreadExecutor();
 
         // Every square one unit long, so a one-unit train finds room wherever it goes
-        SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, 1));
+        Components.run(() -> TileLengths.measureEveryTileAs(session, 1));
 
         model.parseAuto(session.buildConfiguration());
 
@@ -89,7 +106,7 @@ public class testTheOverlayBoxDuringARun
 
         assertNotNull(layout, "the setup did not build");
 
-        train = support.CoveredMarks.leaveOneTrainThatCovers(layout, 2);
+        train = CoveredMarks.leaveOneTrainThatCovers(layout, 2);
 
         assertNotNull(train, "no train on this railway covers track");
 
@@ -97,11 +114,9 @@ public class testTheOverlayBoxDuringARun
 
         train.setTrainLength(2);
 
-        layout.setSimulate(true);
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        Settle.simulate(layout);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             ui.getDiagramMonitorDriver().bind(session);
             ui.getDiagramMonitorDriver().attach();
@@ -141,7 +156,7 @@ public class testTheOverlayBoxDuringARun
         {
             if (watchdog != null) watchdog.shutdownNow();
 
-            if (sandbox != null) sandbox.close();
+            Teardown.close(sandbox, model, ui);
         }
     }
 
@@ -154,22 +169,22 @@ public class testTheOverlayBoxDuringARun
     public void testUntickingTheBoxHidesTheTrainsLines() throws Exception
     {
         tick(true);
-        support.CoveredMarks.refresh(ui);
+        CoveredMarks.refresh(ui);
 
-        List<LayoutLabel> covered = coveredTiles();
+        List<LayoutLabel> covered = tilesOn(square -> covered(square));
 
         assertFalse(covered.isEmpty(), "precondition: the train lies on no square");
 
         for (LayoutLabel tile : covered)
         {
-            assertTrue(support.Rendered.showsTheTrainMark(tile), "precondition: a square the train lies on draws no line");
+            assertTrue(Rendered.showsTheTrainMark(tile), "precondition: a square the train lies on draws no line");
         }
 
         tick(false);
 
         for (LayoutLabel tile : covered)
         {
-            assertFalse(support.Rendered.showsTheTrainMark(tile), "with the box unticked, a square the train lies on still"
+            assertFalse(Rendered.showsTheTrainMark(tile), "with the box unticked, a square the train lies on still"
                 + " draws its orange line");
         }
 
@@ -177,7 +192,7 @@ public class testTheOverlayBoxDuringARun
 
         for (LayoutLabel tile : covered)
         {
-            assertTrue(support.Rendered.showsTheTrainMark(tile), "with the box ticked again, a square the train lies on"
+            assertTrue(Rendered.showsTheTrainMark(tile), "with the box ticked again, a square the train lies on"
                 + " draws no line");
         }
     }
@@ -192,42 +207,18 @@ public class testTheOverlayBoxDuringARun
     @Test
     public void testEverySquareATrainHoldsIsRedrawnWhenTheBoxIsClicked() throws Exception
     {
-        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        String arrows = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
-
-        try
+        withTheRestrictionArrowsOff(() ->
         {
-            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
             tick(false);
             tick(true);
-            support.CoveredMarks.refresh(ui);
+            CoveredMarks.refresh(ui);
 
-            List<LayoutLabel> held = new ArrayList<>();
-            boolean unmarked = false;
+            List<LayoutLabel> held = tilesOn(square -> covered(square) || ui.isTrackBlocked(square));
 
-            for (TileKey square : everyTile())
-            {
-                if (!covered(ui, square) && !ui.isTrackBlocked(square)) continue;
-
-                for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(square))
-                {
-                    held.add(tile);
-                    unmarked |= Reflect.get(LayoutLabel.class, tile, "autonomyAnnotation") == null;
-                }
-            }
-
-            assertTrue(unmarked, "precondition: every square a train holds wears an autonomy mark");
+            assertTrue(!unmarked(held).isEmpty(), "precondition: every square a train holds wears an autonomy mark");
 
             assertRedrawnByEachClick(held);
-        }
-        finally
-        {
-            if (arrows == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
-            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, arrows);
-
-            tick(false);
-            tick(true);
-        }
+        });
     }
 
     /**
@@ -240,79 +231,81 @@ public class testTheOverlayBoxDuringARun
     @Test
     public void testHeldTrackTheLineDoesNotReachIsRedrawnWhenTheBoxIsClicked() throws Exception
     {
-        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        String arrows = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        withTheRestrictionArrowsOff(() ->
+        {
+            try
+            {
+                Components.run(() -> TileLengths.measureEveryTileAs(session, train.getTrainLength()));
+                tick(false);
+                tick(true);
+                CoveredMarks.refresh(ui);
+
+                List<LayoutLabel> beyond =
+                    unmarked(tilesOn(square -> !covered(square) && ui.isTrackBlocked(square)));
+
+                assertFalse(beyond.isEmpty(), "precondition: no plain square is held by the train beyond its line");
+
+                assertRedrawnByEachClick(beyond);
+            }
+            finally
+            {
+                Components.run(() -> TileLengths.measureEveryTileAs(session, 1));
+            }
+        });
+    }
+
+    /** Runs a claim with the restriction arrows off, and puts the preference and the diagram back. */
+    private static void withTheRestrictionArrowsOff(Components.Action claim) throws Exception
+    {
+        Preferences prefs = TrainControlUI.getPrefs();
+        String was = prefs.get(Preference.RESTRICTION_ARROWS.key, null);
 
         try
         {
-            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
-            SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, train.getTrainLength()));
-            tick(false);
-            tick(true);
-            support.CoveredMarks.refresh(ui);
+            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key, false);
 
-            List<LayoutLabel> beyond = new ArrayList<>();
-
-            for (TileKey square : everyTile())
-            {
-                if (covered(ui, square) || !ui.isTrackBlocked(square)) continue;
-
-                for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(square))
-                {
-                    if (Reflect.get(LayoutLabel.class, tile, "autonomyAnnotation") == null) beyond.add(tile);
-                }
-            }
-
-            assertFalse(beyond.isEmpty(), "precondition: no plain square is held by the train beyond its line");
-
-            assertRedrawnByEachClick(beyond);
+            claim.run();
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, 1));
-
-            if (arrows == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
-            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, arrows);
+            if (was == null) prefs.remove(Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(Preference.RESTRICTION_ARROWS.key, was);
 
             tick(false);
             tick(true);
-            support.CoveredMarks.refresh(ui);
+            CoveredMarks.refresh(ui);
         }
+    }
+
+    /** Those of these tiles that wear no autonomy mark. */
+    private static List<LayoutLabel> unmarked(List<LayoutLabel> tiles) throws Exception
+    {
+        List<LayoutLabel> out = new ArrayList<>();
+
+        for (LayoutLabel tile : tiles)
+        {
+            if (Reflect.get(LayoutLabel.class, tile, "autonomyAnnotation") == null) out.add(tile);
+        }
+
+        return out;
     }
 
     /** Clicks the box off and on, asserting each click asks every one of these tiles to redraw. */
     private static void assertRedrawnByEachClick(List<LayoutLabel> held) throws Exception
     {
-        RepaintManager was = Components.onTheEventThread(() -> RepaintManager.currentManager(box));
-        Set<java.awt.Component> asked = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-        SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(new RepaintManager()
-        {
-            @Override
-            public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
-            {
-                super.addDirtyRegion(c, x, y, w, h);
-                asked.add(c);
-            }
-        }));
-
-        try
+        try (RepaintRecorder repaints = RepaintRecorder.install())
         {
             for (boolean on : new boolean[] {false, true})
             {
-                asked.clear();
+                repaints.clear();
                 tick(on);
 
                 for (LayoutLabel tile : held)
                 {
-                    assertTrue(asked.contains(tile), "the box " + (on ? "ticked" : "unticked") + " leaves the square"
-                        + " a train holds, " + tile.getComponent() + ", as it was drawn");
+                    assertTrue(repaints.dirtied().contains(tile), "the box " + (on ? "ticked" : "unticked")
+                        + " leaves the square a train holds, " + tile.getComponent() + ", as it was drawn");
                 }
             }
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(was));
         }
     }
 
@@ -326,7 +319,7 @@ public class testTheOverlayBoxDuringARun
     public void testUntickingTheBoxLiftsTheFadeUnderStandingTrains() throws Exception
     {
         tick(true);
-        support.CoveredMarks.refresh(ui);
+        CoveredMarks.refresh(ui);
 
         int blocked = 0;
 
@@ -347,7 +340,7 @@ public class testTheOverlayBoxDuringARun
 
                     blocked++;
 
-                    assertTrue(java.util.Arrays.equals(pixelsOf(tile), pixelsOf(bare)), "with the box unticked, "
+                    assertTrue(Rendered.same(Pixels.paint(tile, 30), Pixels.paint(bare, 30)), "with the box unticked, "
                         + square + ", held by a standing train, is not drawn as a square with nothing on it");
                 }
             }
@@ -358,25 +351,6 @@ public class testTheOverlayBoxDuringARun
         }
 
         assertTrue(blocked > 0, "precondition: a standing train holds no track");
-    }
-
-    /** A tile painted on white at 30 pixels, as its pixels. */
-    private static int[] pixelsOf(LayoutLabel tile) throws Exception
-    {
-        return Components.onTheEventThread(() ->
-        {
-            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(30, 30,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
-            java.awt.Graphics2D g = image.createGraphics();
-
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, 30, 30);
-            tile.setSize(30, 30);
-            tile.paint(g);
-            g.dispose();
-
-            return image.getRGB(0, 0, 30, 30, null, 0, 30);
-        });
     }
 
     /**
@@ -431,7 +405,7 @@ public class testTheOverlayBoxDuringARun
             {
                 run.get(150, TimeUnit.MILLISECONDS);
             }
-            catch (java.util.concurrent.TimeoutException stillRunning)
+            catch (TimeoutException stillRunning)
             {
                 // the next click
             }
@@ -444,7 +418,7 @@ public class testTheOverlayBoxDuringARun
             + layout.getLocomotiveLocation(train).getName() + ", not " + to.getName());
 
         tick(true);
-        support.CoveredMarks.refresh(ui);
+        CoveredMarks.refresh(ui);
         Components.drain(3);
 
         assertTrue(ui.getDiagramMonitorDriver().isEnabled(), "the monitor is off with the box ticked");
@@ -454,15 +428,15 @@ public class testTheOverlayBoxDuringARun
 
         for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(there))
         {
-            assertTrue(support.Rendered.showsTheTrainMark(tile), "with the box ticked again the train is not drawn where"
+            assertTrue(Rendered.showsTheTrainMark(tile), "with the box ticked again the train is not drawn where"
                 + " it stands, " + to.getName());
         }
 
-        if (!covered(ui, before))
+        if (!covered(before))
         {
             for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(before))
             {
-                assertFalse(support.Rendered.showsTheTrainMark(tile), "with the box ticked again the train is still drawn"
+                assertFalse(Rendered.showsTheTrainMark(tile), "with the box ticked again the train is still drawn"
                     + " where it started, " + from.getName());
             }
         }
@@ -480,7 +454,7 @@ public class testTheOverlayBoxDuringARun
     @Test(timeOut = 60000)
     public void testTickingTheBoxShowsTheTrainsWithoutWaitingForTheMonitor() throws Exception
     {
-        java.util.Timer idle = new java.util.Timer("idle", true);
+        Timer idle = new Timer("idle", true);
 
         try
         {
@@ -510,7 +484,7 @@ public class testTheOverlayBoxDuringARun
     @Test(timeOut = 60000)
     public void testTwoClicksInOneTurnLeaveTheTrainsDrawn() throws Exception
     {
-        java.util.Timer idle = new java.util.Timer("idle", true);
+        Timer idle = new Timer("idle", true);
 
         try
         {
@@ -525,7 +499,7 @@ public class testTheOverlayBoxDuringARun
                 assertTrue(Components.waitFor(() -> trainSquare() != null, 5000), "precondition: round " + round
                     + " ticked one click at a time draws no train");
 
-                java.util.concurrent.CountDownLatch looked = new java.util.concurrent.CountDownLatch(1);
+                CountDownLatch looked = new CountDownLatch(1);
 
                 // The timer runs one task at a time, so once this one has run the tick's own look is over, before the
                 // turn ends and the untick's wipe can run.
@@ -533,7 +507,7 @@ public class testTheOverlayBoxDuringARun
                 {
                     box.doClick();
                     box.doClick();
-                    idle.schedule(new java.util.TimerTask()
+                    idle.schedule(new TimerTask()
                     {
                         @Override
                         public void run()
@@ -586,29 +560,32 @@ public class testTheOverlayBoxDuringARun
      * Ticks the box, waits for a train drawn, and stops the monitor looking by itself: its timer ended, with `instead`
      * in its place unless null.
      */
-    private static void stopTheMonitorLooking(java.util.Timer instead) throws Exception
+    private static void stopTheMonitorLooking(Timer instead) throws Exception
     {
         tick(true);
 
         assertTrue(Components.waitFor(() -> trainSquare() != null, 10000), "precondition: the monitor draws no train");
 
-        org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        theMonitorsTimer().cancel();
 
-        ((java.util.Timer) Reflect.get(driver.getClass(), driver, "timer")).cancel();
-
-        if (instead != null) Reflect.set(driver.getClass(), driver, "timer", instead);
+        if (instead != null) Reflect.set(DiagramMonitorDriver.class, ui.getDiagramMonitorDriver(), "timer", instead);
     }
 
     /** Ends whichever timer the monitor holds and starts it looking again on its own. */
     private static void startTheMonitorLooking() throws Exception
     {
-        org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
-
-        java.util.Timer timer = (java.util.Timer) Reflect.get(driver.getClass(), driver, "timer");
+        DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        Timer timer = theMonitorsTimer();
 
         if (timer != null) timer.cancel();
-        Reflect.set(driver.getClass(), driver, "timer", null);
-        SwingUtilities.invokeAndWait(driver::start);
+
+        Reflect.set(DiagramMonitorDriver.class, driver, "timer", null);
+        Components.run(driver::start);
+    }
+
+    private static Timer theMonitorsTimer() throws Exception
+    {
+        return (Timer) Reflect.get(DiagramMonitorDriver.class, ui.getDiagramMonitorDriver(), "timer");
     }
 
     /** A square the diagram draws a train on, or null. */
@@ -616,7 +593,7 @@ public class testTheOverlayBoxDuringARun
     {
         for (TileKey square : everyTile())
         {
-            org.traincontrol.automationui.TileOverlay drawn = ui.getDiagramTileRegistry().overlayAt(square);
+            TileOverlay drawn = ui.getDiagramTileRegistry().overlayAt(square);
 
             if (drawn != null && drawn.hasTrain()) return square;
         }
@@ -627,7 +604,7 @@ public class testTheOverlayBoxDuringARun
     /** Sets the box as a click does, through its own listener. */
     private static void tick(boolean on) throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             if (box.isSelected() != on) box.doClick();
         });
@@ -635,14 +612,14 @@ public class testTheOverlayBoxDuringARun
         Components.drain(1);
     }
 
-    /** The tiles this class registered on every square the train is drawn across. */
-    private static List<LayoutLabel> coveredTiles() throws Exception
+    /** The tiles this class registered on every square that passes the test. */
+    private static List<LayoutLabel> tilesOn(Predicate<TileKey> which)
     {
         List<LayoutLabel> out = new ArrayList<>();
 
         for (TileKey square : everyTile())
         {
-            if (covered(ui, square)) out.addAll(ui.getDiagramTileRegistry().labelsFor(square));
+            if (which.test(square)) out.addAll(ui.getDiagramTileRegistry().labelsFor(square));
         }
 
         return out;
@@ -664,8 +641,8 @@ public class testTheOverlayBoxDuringARun
     }
 
     /** Whether the window draws a standing train across `square`. */
-    private static boolean covered(TrainControlUI ui, Object square)
+    private static boolean covered(TileKey square)
     {
-        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
+        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
     }
 }

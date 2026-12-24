@@ -1,10 +1,21 @@
 package ui;
 
-import support.ProgramConstants;
-import java.util.ArrayList;
-import java.util.List;
+import java.awt.Window;
+import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.border.Border;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -12,12 +23,29 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.AxisRuler;
+import org.traincontrol.gui.layout.DiagramExport;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutMenus;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import support.Answering;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Pixels;
+import support.ProgramConstants;
+import support.Questions;
 import support.Reflect;
+import support.Rendered;
+import support.SandboxedWindow;
+import support.Settle;
 import support.Teardown;
+import support.TestStation;
 
 /**
  * Saving a track diagram to a picture.
@@ -42,7 +70,7 @@ public class testDiagramExport
      * The operator's railway is not this test's to open (OB-111): constructing the window opens whatever the saved
      * layout preference names, so the sandbox points it at a copy of the fixture and puts it back afterwards.
      */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -51,15 +79,15 @@ public class testDiagramExport
 
         // BEFORE THE MODEL, not just before the window (OB-111): MarklinControlStation.init reads the layout preference
         // too, so opening the sandbox after it left the model on the operator's real railway.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         model.stop();
 
-        SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
+        Components.run(() -> ui = new TrainControlUI());
 
-        support.SandboxedWindow.wire(ui, model);
+        SandboxedWindow.wire(ui, model);
     }
 
     @AfterClass(alwaysRun = true)
@@ -82,7 +110,7 @@ public class testDiagramExport
             "the picture is smaller than a single tile, so the grid was never laid out: "
             + image.getWidth() + "x" + image.getHeight());
 
-        assertTrue(colourCount(image) > 1,
+        assertTrue(Pixels.colors(image, rgb -> true).size() > 1,
             "every pixel of the exported diagram is the same colour.  Painting a component that has "
             + "never been shown paints nothing, and the result is a file that opens fine and holds an "
             + "empty white rectangle - which is the whole reason this test exists");
@@ -178,26 +206,6 @@ public class testDiagramExport
     }
 
     /**
-     * How many distinct colors the picture holds, up to the point where the answer stops mattering.
-     */
-    private static int colourCount(BufferedImage image)
-    {
-        java.util.Set<Integer> seen = new java.util.HashSet<>();
-
-        for (int x = 0; x < image.getWidth(); x++)
-        {
-            for (int y = 0; y < image.getHeight(); y++)
-            {
-                seen.add(image.getRGB(x, y));
-
-                if (seen.size() > 4) return seen.size();
-            }
-        }
-
-        return seen.size();
-    }
-
-    /**
      * Exporting the page on screen produces the same picture as choosing it by name.
      *
      * The active-page item exists so that "a picture of what I am looking at" is one click rather than
@@ -214,7 +222,7 @@ public class testDiagramExport
     @Test
     public void testTheActivePageDrawsTheSamePictureAsChoosingIt() throws Exception
     {
-        java.util.List<String> pages = model.getLayoutList();
+        List<String> pages = model.getLayoutList();
 
         assertTrue(pages.size() >= 2, "the sample layout has fewer than two pages, so choosing the "
             + "wrong one as \"active\" would draw the same picture by accident and this test would "
@@ -226,22 +234,17 @@ public class testDiagramExport
         assertNotEquals(onScreen, somethingElse,
             "picked the same page twice by accident, so this test would prove nothing");
 
-        javax.swing.JComboBox<?> list = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "LayoutList");
-
-        final Object[] wasSelected = new Object[1];
-
-        SwingUtilities.invokeAndWait(() -> wasSelected[0] = list.getSelectedItem());
+        final JComboBox<?> list = MainWindow.part(ui, "LayoutList");
+        final Object wasSelected = Components.onTheEventThread(list::getSelectedItem);
 
         try
         {
             // The real selector, pointed at the page the shortcut is supposed to notice, so activeLayoutPage() itself
             // is exercised.
-            SwingUtilities.invokeAndWait(() -> list.setSelectedItem(onScreen));
+            Components.select(list, onScreen);
 
             // The exact private call the active-page menu item makes, on the window's Layouts menu (LayoutMenus).
-            Object menus = layoutMenus();
-
-            Object reportedActive = Reflect.method(menus.getClass(), "activeLayoutPage").invoke(menus);
+            String reportedActive = Reflect.call(LayoutMenus.class, ui.layoutMenus(), "activeLayoutPage");
 
             assertEquals(reportedActive, onScreen,
                 "activeLayoutPage() reported " + reportedActive + " while the selector was showing "
@@ -250,7 +253,7 @@ public class testDiagramExport
             // ONE OBJECT, COMPARED WITH ITSELF FROM HERE ON: a determinism check on `render`, since a non-deterministic
             // rendering would make every picture comparison in this class meaningless.
             LayoutDiagram chosenByName = model.getLayout(onScreen);
-            LayoutDiagram viaShortcut = model.getLayout((String) reportedActive);
+            LayoutDiagram viaShortcut = model.getLayout(reportedActive);
             LayoutDiagram different = model.getLayout(somethingElse);
 
             assertNotNull(chosenByName, "no page found for " + onScreen);
@@ -272,7 +275,7 @@ public class testDiagramExport
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> list.setSelectedItem(wasSelected[0]));
+            Components.select(list, wasSelected);
         }
     }
 
@@ -314,48 +317,32 @@ public class testDiagramExport
     @Test
     public void testTheCoordinateRulerIsPartOfTheGrid() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
-
-        assertNotNull(page, "no page to draw");
+        final LayoutDiagram page = theFirstPage();
 
         // WHETHER IT WAS STORED, not what the accessor answers: writing the accessor's default back materializes a
         // preference on a machine that never set one, which a later change of default could not reach.  Both keys,
         // because this test writes both: the grid's, which decides, and the retired one, which must not.
-        boolean gridStored = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.EDITOR_GRID.key, null) != null;
+        Runnable putTheGridBack = puttingBack(Preference.EDITOR_GRID.key);
+        Runnable putTheRetiredBack = puttingBack(RETIRED_COORDINATES_PREF);
 
-        boolean gridWas = TrainControlUI.getPrefs().getBoolean(
-            org.traincontrol.util.Preference.EDITOR_GRID.key, false);
-
-        boolean retiredStored = TrainControlUI.getPrefs().get(RETIRED_COORDINATES_PREF, null) != null;
-
-        boolean retiredWas = TrainControlUI.getPrefs().getBoolean(RETIRED_COORDINATES_PREF, false);
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
+        final LayoutEditor[] editor = new LayoutEditor[1];
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
-                editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, ui, 0));
+            Components.run(() -> editor[0] = new LayoutEditor(page, 30, ui, 0));
 
             TrainControlUI.getPrefs().putBoolean(RETIRED_COORDINATES_PREF, false);
 
             for (final boolean on : new boolean[] { true, false })
             {
-                TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.EDITOR_GRID.key, on);
+                TrainControlUI.getPrefs().putBoolean(Preference.EDITOR_GRID.key, on);
 
                 // THE EDITOR, which is one of the two windows that should carry it.
-                final javax.swing.JPanel forEditor = new javax.swing.JPanel();
-                final org.traincontrol.gui.layout.LayoutGrid[] inEditor =
-                    new org.traincontrol.gui.layout.LayoutGrid[1];
-
-                SwingUtilities.invokeAndWait(() -> inEditor[0] =
-                    new org.traincontrol.gui.layout.LayoutGrid(page, 30, forEditor, editor[0], true, ui));
-
-                javax.swing.border.Border border = inEditor[0].getContainer().getBorder();
+                Border border = borderOf(page, editor[0]);
 
                 if (on)
                 {
-                    assertTrue(border instanceof org.traincontrol.gui.layout.AxisRuler,
+                    assertTrue(border instanceof AxisRuler,
                         "the grid is on and the editor's diagram carries " + border + ", so the "
                         + "numbers are drawn nowhere.  Adam: \"coordinates should always be on with "
                         + "the grid\" - and the only other setting in play here is the retired "
@@ -364,21 +351,13 @@ public class testDiagramExport
                 }
                 else
                 {
-                    assertFalse(border instanceof org.traincontrol.gui.layout.AxisRuler,
+                    assertFalse(border instanceof AxisRuler,
                         "the grid is off and the editor's diagram still carries a ruler, so the "
                         + "numbers outlived the thing they number");
                 }
 
                 // AND THE VIEWER, which should carry it in neither state.
-                final javax.swing.JPanel forViewer = new javax.swing.JPanel();
-                final org.traincontrol.gui.layout.LayoutGrid[] inViewer =
-                    new org.traincontrol.gui.layout.LayoutGrid[1];
-
-                SwingUtilities.invokeAndWait(() -> inViewer[0] =
-                    new org.traincontrol.gui.layout.LayoutGrid(page, 30, forViewer, null, true, ui));
-
-                assertFalse(inViewer[0].getContainer().getBorder()
-                        instanceof org.traincontrol.gui.layout.AxisRuler,
+                assertFalse(borderOf(page, null) instanceof AxisRuler,
                     "the running diagram carries the coordinate ruler with the grid " + on + " - "
                     + "Adam: \"they are visible in the track diagram viewer when they shouldn't be\"");
             }
@@ -387,35 +366,77 @@ public class testDiagramExport
             // and the defaults are asked, since the loop above proves only that the numbers follow a STORED grid
             // setting.
             TrainControlUI.getPrefs().remove(RETIRED_COORDINATES_PREF);
-            TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.EDITOR_GRID.key);
+            TrainControlUI.getPrefs().remove(Preference.EDITOR_GRID.key);
 
-            final javax.swing.JPanel fresh = new javax.swing.JPanel();
-            final org.traincontrol.gui.layout.LayoutGrid[] outOfTheBox = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-            SwingUtilities.invokeAndWait(() -> outOfTheBox[0] =
-                new org.traincontrol.gui.layout.LayoutGrid(page, 30, fresh, editor[0], true, ui));
-
-            assertTrue(outOfTheBox[0].getContainer().getBorder()
-                    instanceof org.traincontrol.gui.layout.AxisRuler,
+            assertTrue(borderOf(page, editor[0]) instanceof AxisRuler,
                 "with nothing stored for either setting the editor's diagram carries no ruler, so the "
                 + "numbers are off out of the box - and the grid, whose default is on, is what they "
                 + "are supposed to follow");
         }
         finally
         {
-            if (gridStored) TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.EDITOR_GRID.key, gridWas);
-            else TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.EDITOR_GRID.key);
+            putTheGridBack.run();
+            putTheRetiredBack.run();
 
-            if (retiredStored) TrainControlUI.getPrefs().putBoolean(RETIRED_COORDINATES_PREF, retiredWas);
-            else TrainControlUI.getPrefs().remove(RETIRED_COORDINATES_PREF);
-
-            if (editor[0] != null)
-            {
-                final org.traincontrol.gui.layouteditor.LayoutEditor open = editor[0];
-
-                SwingUtilities.invokeAndWait(() -> open.dispose());
-            }
+            Teardown.close(null, null, editor[0]);
         }
+    }
+
+    /** What puts a setting back as it is now, unset included. */
+    private static Runnable puttingBack(String key)
+    {
+        String was = TrainControlUI.getPrefs().get(key, null);
+
+        return () ->
+        {
+            if (was == null) TrainControlUI.getPrefs().remove(key);
+            else TrainControlUI.getPrefs().put(key, was);
+        };
+    }
+
+    /** The border of a page's grid as this editor draws it, or as the running diagram does (null). */
+    private static Border borderOf(LayoutDiagram page, LayoutEditor editor)
+    {
+        return Rendered.grid(page, 30, new JPanel(), editor, ui).getContainer().getBorder();
+    }
+
+    private static LayoutDiagram theFirstPage()
+    {
+        LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
+
+        assertNotNull(page, "no page to draw");
+
+        return page;
+    }
+
+    /** Builds the page's grid over whatever the panel holds, as a page turn does. */
+    private static LayoutGrid gridOver(JPanel panel, LayoutDiagram page)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            panel.removeAll();
+
+            return Rendered.grid(page, 30, panel, null, ui);
+        });
+    }
+
+    /** Collects garbage until this many of the grids are left, or a while has passed; how many are. */
+    private static int leftOf(List<WeakReference<LayoutGrid>> grids, int wanted)
+    {
+        int[] left = new int[1];
+
+        Components.waitFor(() ->
+        {
+            System.gc();
+
+            left[0] = 0;
+
+            for (WeakReference<LayoutGrid> grid : grids) if (grid.get() != null) left[0]++;
+
+            return left[0] <= wanted;
+        }, 10000);
+
+        return left[0];
     }
 
     /**
@@ -426,76 +447,41 @@ public class testDiagramExport
     @Test
     public void testANewGridRetiresTheOneItReplaces() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
+        final LayoutDiagram page = theFirstPage();
 
-        assertNotNull(page, "no page to draw");
+        final JPanel panel = new JPanel();
+        final LayoutGrid outgoing = gridOver(panel, page);
 
-        final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[2];
+        assertFalse(outgoing.isDiscarded(), "a grid retired itself as it was built");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
-        });
+        final LayoutGrid incoming = gridOver(panel, page);
 
-        assertFalse(built[0].isDiscarded(), "a grid retired itself as it was built");
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            panel.removeAll();
-
-            built[1] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
-        });
-
-        assertTrue(built[0].isDiscarded(),
+        assertTrue(outgoing.isDiscarded(),
             "the outgoing grid was left armed when a new one was built over its panel. Its timers fire "
             + "into a panel that is no longer its own, which is a spinner dropped into the middle of "
             + "the page the new grid just drew (DD-B3)");
 
-        assertFalse(built[1].isDiscarded(), "the incoming grid was retired instead of the outgoing one");
+        assertFalse(incoming.isDiscarded(), "the incoming grid was retired instead of the outgoing one");
     }
-
 
     /**
      * A replaced grid is not kept alive by the table that retires it (MT-134): a WeakHashMap entry is collected only
-     * when nothing reaches the KEY, and a LayoutGrid reaches its own panel.  The collection is asked for in a bounded
-     * loop, since a garbage collector may take its time.
+     * when nothing reaches the KEY, and a LayoutGrid reaches its own panel.  The collection is asked for again and
+     * again, since a garbage collector may take its time.
      */
     @Test
     public void testAReplacedGridIsNotRetained() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
+        final LayoutDiagram page = theFirstPage();
 
-        assertNotNull(page, "no page to draw");
-
-        final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
-        });
-
-        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> outgoing =
-            new java.lang.ref.WeakReference<>(built[0]);
-
-        built[0] = null;
+        final JPanel panel = new JPanel();
+        WeakReference<LayoutGrid> outgoing = new WeakReference<>(gridOver(panel, page));
 
         // A second grid over the same panel: the first is retired and should now be reachable from
         // nothing at all.
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            panel.removeAll();
+        gridOver(panel, page);
 
-            new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
-        });
-
-        for (int attempt = 0; attempt < 20 && outgoing.get() != null; attempt++)
-        {
-            System.gc();
-
-            Thread.sleep(50);
-        }
+        leftOf(Collections.singletonList(outgoing), 0);
 
         assertNull(outgoing.get(),
             "a grid that has been replaced is still reachable. The table that retires it is keyed by "
@@ -512,49 +498,18 @@ public class testDiagramExport
     @Test
     public void testADozenEditorCyclesRetainNothing() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
+        final LayoutDiagram page = theFirstPage();
 
-        assertNotNull(page, "no page to draw");
+        final JPanel panel = new JPanel();
 
-        final javax.swing.JPanel panel = new javax.swing.JPanel();
+        List<WeakReference<LayoutGrid>> built = new ArrayList<>();
 
-        List<java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid>> built = new ArrayList<>();
-
-        final org.traincontrol.gui.layout.LayoutGrid[] latest = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-        for (int cycle = 0; cycle < 12; cycle++)
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                panel.removeAll();
-
-                latest[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
-            });
-
-            built.add(new java.lang.ref.WeakReference<>(latest[0]));
-        }
+        for (int cycle = 0; cycle < 12; cycle++) built.add(new WeakReference<>(gridOver(panel, page)));
 
         // Everything but the one currently on the panel, which is alive on purpose
-        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> current =
-            built.get(built.size() - 1);
+        WeakReference<LayoutGrid> current = built.get(built.size() - 1);
 
-        latest[0] = null;
-
-        int alive = built.size();
-
-        for (int attempt = 0; attempt < 40 && alive > 1; attempt++)
-        {
-            System.gc();
-
-            Thread.sleep(50);
-
-            alive = 0;
-
-            for (java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> was : built)
-            {
-                if (was.get() != null) alive++;
-            }
-        }
+        int alive = leftOf(built, 1);
 
         assertNotNull(current.get(),
             "the grid still on the panel was collected, so this test is measuring the wrong thing");
@@ -575,57 +530,48 @@ public class testDiagramExport
     @Test
     public void testTheScreenshotMenuOffersSmallMediumAndLarge() throws Exception
     {
-        final javax.swing.JMenuItem item = (javax.swing.JMenuItem) Reflect.get(
-            org.traincontrol.gui.layout.LayoutMenus.class, ui.layoutMenus(), "exportDiagramItem");
+        final JMenuItem item = (JMenuItem) Reflect.get(LayoutMenus.class, ui.layoutMenus(), "exportDiagramItem");
 
         assertNotNull(item, "the Layout menu has no picture export item");
 
-        final List<String> offered = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final List<String> offered = new CopyOnWriteArrayList<>();
 
-        String question = org.traincontrol.util.I18n.t("layout.ui.promptDiagramSizeChoice");
+        String question = I18n.t("layout.ui.promptDiagramSizeChoice");
 
-        try (support.Answering answering = support.Answering.start(message ->
+        try (Answering answering = Answering.start(message ->
             {
                 if (!question.equals(message)) return null;
 
-                for (java.awt.Window w : java.awt.Window.getWindows())
-                {
-                    if (!(w instanceof javax.swing.JDialog) || !w.isShowing()) continue;
+                JOptionPane asking = Questions.awaitPane(null, 0);
 
-                    for (java.awt.Component c : ((javax.swing.JDialog) w).getContentPane().getComponents())
-                    {
-                        if (!(c instanceof javax.swing.JOptionPane)) continue;
+                if (asking == null || asking.getSelectionValues() == null) return null;
 
-                        Object[] values = ((javax.swing.JOptionPane) c).getSelectionValues();
+                for (Object size : asking.getSelectionValues()) offered.add(String.valueOf(size));
 
-                        if (values != null) for (Object value : values) offered.add(String.valueOf(value));
-                    }
-                }
-
-                return offered.isEmpty() ? null : support.Answering.type(offered.get(0));
+                return offered.isEmpty() ? null : Answering.type(offered.get(0));
             }))
         {
             SwingUtilities.invokeLater(() -> item.getActionListeners()[0].actionPerformed(
-                new java.awt.event.ActionEvent(item, java.awt.event.ActionEvent.ACTION_PERFORMED, "")));
+                new ActionEvent(item, ActionEvent.ACTION_PERFORMED, "")));
 
             assertTrue(answering.awaitAsked(1, 15000), "choosing the export asked nothing: " + answering.asked());
             assertTrue(answering.asked().get(0).equals(question), "the export's first question was "
                 + answering.asked().get(0) + ", not the size");
 
             // The save dialog that follows is canceled by the answerer; wait for it to go.
-            assertTrue(support.Settle.until(() ->
+            assertTrue(Settle.until(() ->
             {
-                for (java.awt.Window w : java.awt.Window.getWindows())
+                for (Window w : Window.getWindows())
                 {
-                    if (w instanceof javax.swing.JDialog && w.isShowing()) return false;
+                    if (w instanceof JDialog && w.isShowing()) return false;
                 }
 
                 return true;
             }, 15000), "a dialog is still open after the size was answered");
         }
 
-        assertEquals(offered, java.util.Arrays.asList(org.traincontrol.util.I18n.t("layout.ui.small"),
-            org.traincontrol.util.I18n.t("layout.ui.medium"), org.traincontrol.util.I18n.t("layout.ui.large")),
+        assertEquals(offered, Arrays.asList(I18n.t("layout.ui.small"),
+            I18n.t("layout.ui.medium"), I18n.t("layout.ui.large")),
             "the export should offer the pop-out window's Small, Medium and Large, in that order");
 
         for (String size : offered)
@@ -642,42 +588,21 @@ public class testDiagramExport
     @Test
     public void testMediumExportsBetweenSmallAndLarge() throws Exception
     {
-        java.lang.reflect.Method sizeFor;
-
-        Object menus = layoutMenus();
-
-        try
-        {
-            sizeFor = menus.getClass().getDeclaredMethod("diagramTileSizeFor", Object.class);
-        }
-        catch (NoSuchMethodException none)
-        {
-            fail("the export has no way to turn a picked size into a tile size");
-
-            return;
-        }
-
-        sizeFor.setAccessible(true);
-
         int[] tile = new int[3];
         int[] wide = new int[3];
         String[] keys = {"layout.ui.small", "layout.ui.medium", "layout.ui.large"};
 
         for (int i = 0; i < 3; i++)
         {
-            tile[i] = (Integer) sizeFor.invoke(menus, org.traincontrol.util.I18n.t(keys[i]));
+            tile[i] = Reflect.<Integer>call(LayoutMenus.class, ui.layoutMenus(), "diagramTileSizeFor", I18n.t(keys[i]));
             wide[i] = render(tile[i]).getWidth();
         }
 
-        assertEquals(tile[1], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), "Medium is not the pop-out window's Medium size");
-        assertTrue(tile[0] < tile[1] && tile[1] < tile[2], "Medium is not between Small and Large: " + java.util.Arrays.toString(tile));
+        assertEquals(tile[1], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"),
+            "Medium is not the pop-out window's Medium size");
+        assertTrue(tile[0] < tile[1] && tile[1] < tile[2],
+            "Medium is not between Small and Large: " + Arrays.toString(tile));
         assertTrue(wide[0] < wide[1] && wide[1] < wide[2],
-            "the pictures do not grow with the size: " + java.util.Arrays.toString(wide));
-    }
-
-    /** The window's Layouts menu, which holds the export's private steps. */
-    private static Object layoutMenus() throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, "layoutMenus");
+            "the pictures do not grow with the size: " + Arrays.toString(wide));
     }
 }

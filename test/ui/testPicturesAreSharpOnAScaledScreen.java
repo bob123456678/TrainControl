@@ -1,16 +1,39 @@
 package ui;
 
-import support.Reflect;
-import support.ProgramConstants;
+import com.formdev.flatlaf.FlatLaf;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
-import java.util.concurrent.atomic.AtomicReference;
+import java.io.File;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import javax.imageio.ImageIO;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -18,19 +41,34 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Accessory;
-import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.AddressLabel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.gui.locomotive.LocomotiveIconActions;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
-import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.widgets.InfoMark;
+import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.ImageUtil;
+import org.traincontrol.util.SharpIcon;
+import support.Components;
 import support.Display;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Pixels;
+import support.ProgramConstants;
+import support.Reflect;
+import support.SandboxedWindow;
+import support.TestStation;
 
 /**
  * On a scaled screen (Java 9 and later at a Windows scale above 100%) the diagram's squares, the tab icons and the
@@ -39,7 +77,9 @@ import support.Display;
  */
 public class testPicturesAreSharpOnAScaledScreen
 {
-    private static final support.SandboxedWindow held = new support.SandboxedWindow();
+    private static final int MEDIUM = ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE");
+
+    private static final SandboxedWindow held = new SandboxedWindow();
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
@@ -49,8 +89,8 @@ public class testPicturesAreSharpOnAScaledScreen
         Display.needed("a diagram square needs the window's picture loader");
 
         // Before the model: MarklinControlStation.init reads the layout preference too (OB-111)
-        held.hold(support.LayoutSandbox.open());
-        model = support.TestStation.simulatedInDebug();
+        held.hold(LayoutSandbox.open());
+        model = TestStation.simulatedInDebug();
         ui = held.openWindow(model);
     }
 
@@ -87,7 +127,7 @@ public class testPicturesAreSharpOnAScaledScreen
                     String name = new LayoutDiagramComponent(kind, 0, 0, 0, 0, 0, 0,
                         Accessory.accessoryDecoderType.MM2).getTypeName();
                     String file = size == 60 ? "icons120/" + name + ".png" : "icons60/" + name + ".gif";
-                    BufferedImage art = turned(onClear(javax.imageio.ImageIO.read(
+                    BufferedImage art = turned(onClear(ImageIO.read(
                         TrainControlUI.class.getResource("resources/" + file))), turn);
 
                     assertEquals(differing(painted(square, 2), art), 0, kind + " at " + size + ", turned " + turn
@@ -110,7 +150,7 @@ public class testPicturesAreSharpOnAScaledScreen
         for (int size : new int[] {30, 60})
         {
             BufferedImage column = run(square(componentType.STRAIGHT, 1, size), true, 1.25);
-            java.util.List<Integer> light = new java.util.ArrayList<>();
+            List<Integer> light = new ArrayList<>();
 
             for (int y = 0; y < column.getHeight(); y++)
             {
@@ -142,7 +182,7 @@ public class testPicturesAreSharpOnAScaledScreen
                     for (int i = 1; i < 4; i++)
                     {
                         int joint = (int) Math.ceil(scale * size * i - 0.5);
-                        java.util.List<Integer> differ = new java.util.ArrayList<>();
+                        List<Integer> differ = new ArrayList<>();
 
                         for (int across = 0; across < (int) (size * scale); across++)
                         {
@@ -168,18 +208,18 @@ public class testPicturesAreSharpOnAScaledScreen
     public void testACaptionIsNeverShortenedOnAScaledScreen()
     {
         String[][] fonts = {{"Segoe UI Symbol", "10"}, {"Dialog", "11"}, {"Segoe UI", "10"}, {"Dialog", "12"}};
-        Object[] smoothing = {java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON,
-            java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_OFF, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB};
+        Object[] smoothing = {RenderingHints.VALUE_TEXT_ANTIALIAS_ON,
+            RenderingHints.VALUE_TEXT_ANTIALIAS_OFF, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB};
         StringBuilder shortened = new StringBuilder();
 
         for (String[] font : fonts)
         {
             for (String text : new String[] {"Yard 1030", "West Yard", "Yard 1", "Station 12", "Platform 4B", "Hbf"})
             {
-                org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+                StationCaption caption = new StationCaption();
 
                 caption.setHalo(true);
-                caption.setFont(new java.awt.Font(font[0], java.awt.Font.PLAIN, Integer.parseInt(font[1])));
+                caption.setFont(new Font(font[0], Font.PLAIN, Integer.parseInt(font[1])));
                 caption.setText(text);
                 caption.setSize(caption.getPreferredSize());
 
@@ -190,14 +230,14 @@ public class testPicturesAreSharpOnAScaledScreen
                         Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
 
                         g.scale(scale, scale);
-                        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, how);
+                        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, how);
 
-                        java.awt.Insets in = caption.getInsets();
-                        String shown = javax.swing.SwingUtilities.layoutCompoundLabel(caption,
+                        Insets in = caption.getInsets();
+                        String shown = SwingUtilities.layoutCompoundLabel(caption,
                             g.getFontMetrics(caption.getFont()), text, null, 0, 0, 0, 11,
-                            new java.awt.Rectangle(in.left, in.top, caption.getWidth() - in.left - in.right,
+                            new Rectangle(in.left, in.top, caption.getWidth() - in.left - in.right,
                                 caption.getHeight() - in.top - in.bottom),
-                            new java.awt.Rectangle(), new java.awt.Rectangle(), 0);
+                            new Rectangle(), new Rectangle(), 0);
 
                         if (!text.equals(shown)) shortened.append(' ').append(font[0]).append(font[1]).append(" '")
                             .append(text).append("' at ").append(scale).append(" as '").append(shown).append("'");
@@ -215,24 +255,18 @@ public class testPicturesAreSharpOnAScaledScreen
     private static BufferedImage run(Icon square, boolean down, double scale)
     {
         int size = square.getIconWidth(), along = (int) (4 * size * scale), across = (int) (size * scale);
-        BufferedImage run = new BufferedImage(down ? across : along, down ? along : across, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = run.createGraphics();
-
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, run.getWidth(), run.getHeight());
-        g.scale(scale, scale);
-
-        for (int i = 0; i < 4; i++)
+        return Pixels.on(Color.WHITE, down ? across : along, down ? along : across, g ->
         {
-            java.awt.Graphics each = down ? g.create(0, i * size, size, size) : g.create(i * size, 0, size, size);
+            g.scale(scale, scale);
 
-            square.paintIcon(null, each, 0, 0);
-            each.dispose();
-        }
+            for (int i = 0; i < 4; i++)
+            {
+                Graphics each = down ? g.create(0, i * size, size, size) : g.create(i * size, 0, size, size);
 
-        g.dispose();
-
-        return run;
+                square.paintIcon(null, each, 0, 0);
+                each.dispose();
+            }
+        });
     }
 
     /**
@@ -247,7 +281,7 @@ public class testPicturesAreSharpOnAScaledScreen
         Image art = new ImageIcon(TrainControlUI.class.getResource("resources/tabs/loc.png")).getImage();
 
         // Made into a picture of its own once, then drawn
-        assertEquals(differing(painted(org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL, 2),
+        assertEquals(differing(painted(TabIcons.TAB_ICON_CONTROL, 2),
             onClear(onClear(art.getScaledInstance(60, 60, Image.SCALE_SMOOTH)))), 0,
             "the locomotive tab's icon at twice the scale is not its art made 60 pixels across");
     }
@@ -262,17 +296,17 @@ public class testPicturesAreSharpOnAScaledScreen
     public void testAtScaleOneNothingChanges() throws Exception
     {
         String function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png").toString();
-        Image picture = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
+        Image picture = locImage(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
         assertSame(ui.getLocIcon(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getImage(), picture,
             "the function icon's picture is not the one getLocImage makes");
 
         // As a scaled screen keeps it, with its 48-pixel original
-        Icon functionIcon = new org.traincontrol.util.SharpIcon(picture,
-            javax.imageio.ImageIO.read(new java.net.URL(function)));
+        Icon functionIcon = new SharpIcon(picture, ImageIO.read(new URL(function)));
 
         Icon[] icons = {square(componentType.SWITCH_LEFT, 1, 30), square(componentType.CURVE, 3, 60),
-            square(componentType.SIGNAL, 2, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE")), ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_LAYOUT")),
+            square(componentType.SIGNAL, 2, MEDIUM),
+            (Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_LAYOUT"),
             functionIcon, LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH)};
 
         for (Icon icon : icons)
@@ -292,7 +326,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testAtScaleOneThePicturesAreTheOldOnes() throws Exception
     {
-        for (int size : new int[] {30, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), 60})
+        for (int size : new int[] {30, MEDIUM, 60})
         {
             for (int turn = 0; turn < 4; turn++)
             {
@@ -307,26 +341,26 @@ public class testPicturesAreSharpOnAScaledScreen
             }
         }
 
-        javax.swing.JTabbedPane tabs = (javax.swing.JTabbedPane) support.Reflect.get(TrainControlUI.class, ui,
-            "KeyboardTab");
-        SwingUtilities.invokeAndWait(() -> ui.switchLocMapping(3));
+        JTabbedPane tabs = MainWindow.part(ui, "KeyboardTab");
+
+        Components.run(() -> ui.switchLocMapping(3));
         assertEquals(differing(onClear(((ImageIcon) tabs.getIconAt(0)).getImage()), oldBadge("3")), 0,
             "the locomotive tab's badge for page 3");
-        SwingUtilities.invokeAndWait(() -> ui.switchLocMapping(1));
+        Components.run(() -> ui.switchLocMapping(1));
 
         // A real keyboard button showing a locomotive with a picture
-        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d191-button.png");
-        BufferedImage photo = new BufferedImage(300, 116, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D pg = photo.createGraphics();
+        File file = new File(System.getProperty("java.io.tmpdir"), "d191-button.png");
+        BufferedImage photo = Pixels.on(null, 300, 116, g ->
+        {
+            g.setColor(new Color(60, 120, 60));
+            g.fillRect(20, 20, 260, 76);
+        });
 
-        pg.setColor(new java.awt.Color(60, 120, 60));
-        pg.fillRect(20, 20, 260, 76);
-        pg.dispose();
-        javax.imageio.ImageIO.write(photo, "png", file);
+        ImageIO.write(photo, "png", file);
 
         String url = file.toURI().toURL().toString();
         Locomotive loc = model.getLocomotives().get(0);
-        java.util.Map<JButton, Locomotive> keys = ui.currentLocMapping();
+        Map<JButton, Locomotive> keys = ui.currentLocMapping();
         JButton button = keys.keySet().iterator().next();
         Locomotive had = keys.get(button);
         String urlWas = loc.getImageURL(), textWas = button.getText();
@@ -335,17 +369,16 @@ public class testPicturesAreSharpOnAScaledScreen
         {
             loc.setImageURL(url);
             keys.put(button, loc);
-            SwingUtilities.invokeAndWait(() -> button.setText("BR 218"));
-            onTheWindow(support.Reflect.method(TrainControlUI.class, "repaintIcon", JButton.class, Locomotive.class,
-                Integer.class), button, loc, 1);
+            Components.run(() -> button.setText("BR 218"));
+            Components.run(() -> MainWindow.call(ui, "repaintIcon", button, loc, 1));
 
-            assertTrue(support.Components.waitFor(() -> button.getIcon() instanceof ImageIcon, 10000),
+            assertTrue(Components.waitFor(() -> button.getIcon() instanceof ImageIcon, 10000),
                 "the button never showed its picture");
 
-            BufferedImage old = (BufferedImage) Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", url, 66);
-            BufferedImage shadow = ImageUtil.generateImageWithText("BR 218", java.awt.Color.BLACK, button.getFont(),
+            BufferedImage old = (BufferedImage) locImage(url, 66);
+            BufferedImage shadow = ImageUtil.generateImageWithText("BR 218", Color.BLACK, button.getFont(),
                 old.getWidth(), old.getHeight(), 2, 1);
-            BufferedImage shadow2 = ImageUtil.generateImageWithText("BR 218", java.awt.Color.BLACK, button.getFont(),
+            BufferedImage shadow2 = ImageUtil.generateImageWithText("BR 218", Color.BLACK, button.getFont(),
                 old.getWidth(), old.getHeight(), 1, -1);
 
             assertEquals(differing(onClear(((ImageIcon) button.getIcon()).getImage()),
@@ -356,65 +389,50 @@ public class testPicturesAreSharpOnAScaledScreen
         {
             keys.put(button, had);
             loc.setImageURL(urlWas);
-            SwingUtilities.invokeAndWait(() -> button.setText(textWas));
+            Components.run(() -> button.setText(textWas));
         }
     }
 
-    /** Calls one of the window's own methods on the event thread. */
-    private static void onTheWindow(java.lang.reflect.Method method, Object... arguments) throws Exception
+    /** The picture the window makes of the one at an address, at this width. */
+    private static Image locImage(String url, int width)
     {
-        AtomicReference<Exception> failed = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                method.invoke(ui, arguments);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                failed.set(e);
-            }
-        });
-
-        if (failed.get() != null) throw failed.get();
+        return MainWindow.call(ui, "getLocImage", url, width);
     }
 
     /** A square's picture as before D191: the 30 or 60 art, scaled smoothly, turned about a whole pixel. */
     private static BufferedImage oldSquare(String name, int size, int turn) throws Exception
     {
-        BufferedImage art = javax.imageio.ImageIO.read(TrainControlUI.class.getResource(
+        BufferedImage art = ImageIO.read(TrainControlUI.class.getResource(
             "resources/icons" + (size <= 30 ? 30 : 60) + "/" + name + ".gif"));
         Image img = size == art.getWidth() ? art : art.getScaledInstance(size, size, Image.SCALE_SMOOTH);
 
         if (turn == 0) return onClear(img);
 
-        java.awt.geom.AffineTransform t = new java.awt.geom.AffineTransform();
+        AffineTransform t = new AffineTransform();
 
         t.rotate(Math.toRadians((4 - turn) * 90), size / 2, size / 2);
 
-        return new java.awt.image.AffineTransformOp(t, java.awt.image.AffineTransformOp.TYPE_BILINEAR).filter(
+        return new AffineTransformOp(t, AffineTransformOp.TYPE_BILINEAR).filter(
             LayoutDiagramComponent.toBufferedImage(new ImageIcon(img).getImage()), null);
     }
 
     /** The locomotive tab's icon with a page badge, as before D191. */
     private static BufferedImage oldBadge(String text)
     {
-        BufferedImage out = onClear(((ImageIcon) org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL).getImage());
+        BufferedImage out = onClear(((ImageIcon) TabIcons.TAB_ICON_CONTROL).getImage());
         Graphics2D g = out.createGraphics();
 
-        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
-            java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 10));
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(new Font("Segoe UI", Font.BOLD, 10));
 
-        java.awt.geom.Rectangle2D ink = g.getFont().createGlyphVector(g.getFontRenderContext(), text).getVisualBounds();
+        Rectangle2D ink = g.getFont().createGlyphVector(g.getFontRenderContext(), text).getVisualBounds();
         int tall = 13, wide = Math.max(tall, (int) Math.ceil(ink.getWidth()) + 7);
         int x = Math.max(0, (out.getWidth() - wide) / 2), y = Math.max(0, (out.getHeight() - tall) / 2);
 
-        g.setColor(new java.awt.Color(0x26, 0x75, 0xBF));
+        g.setColor(new Color(0x26, 0x75, 0xBF));
         g.fillRoundRect(x, y, wide, tall, tall, tall);
-        g.setColor(java.awt.Color.WHITE);
+        g.setColor(Color.WHITE);
         g.drawString(text, (float) (x + (wide - ink.getWidth()) / 2 - ink.getX()),
             (float) (y + (tall - ink.getHeight()) / 2 - ink.getY()));
         g.dispose();
@@ -431,7 +449,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testABigPictureIsKeptOnlyAsASmallCopy() throws Exception
     {
-        Image kept = keptOriginal(javax.imageio.ImageIO.read(new java.net.URL(bigPicture())), 1.25);
+        Image kept = keptOriginal(ImageIO.read(new URL(bigPicture())), 1.25);
 
         assertTrue(kept instanceof BufferedImage && kept.getWidth(null) <= 3 * LocomotiveIconActions.LOC_ICON_WIDTH,
             "kept as a " + kept.getClass().getSimpleName() + " " + kept.getWidth(null) + " wide");
@@ -452,39 +470,38 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         String url = bigPicture();
 
-        assertNull(keptOriginal(javax.imageio.ImageIO.read(new java.net.URL(url)), 1), "an original kept at scale 1");
+        assertNull(keptOriginal(ImageIO.read(new URL(url)), 1), "an original kept at scale 1");
 
         // As the selector, the locomotive panel and a keyboard button ask for it, where the screen is not scaled
         ui.getLocIcon(url, 142);
         ui.getLocIcon(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
         ui.getLocIcon(url, 66);
 
-        if (org.traincontrol.util.SharpIcon.screenScale(ui) <= 1)
+        if (SharpIcon.screenScale(ui) <= 1)
         {
-            assertNull(org.traincontrol.gui.layout.LayoutLabel.imageCache().get(url), "the original is kept under its address");
+            assertNull(LayoutLabel.imageCache().get(url), "the original is kept under its address");
         }
     }
 
     /** The address of a 2000-pixel-wide picture written for these claims. */
     private static String bigPicture() throws Exception
     {
-        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d191-big.png");
-        BufferedImage big = new BufferedImage(2000, 1500, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = big.createGraphics();
+        File file = new File(System.getProperty("java.io.tmpdir"), "d191-big.png");
+        BufferedImage big = Pixels.on(null, 2000, 1500, g ->
+        {
+            g.setColor(Color.ORANGE);
+            g.fillOval(200, 200, 1600, 1100);
+        });
 
-        g.setColor(java.awt.Color.ORANGE);
-        g.fillOval(200, 200, 1600, 1100);
-        g.dispose();
-        javax.imageio.ImageIO.write(big, "png", file);
+        ImageIO.write(big, "png", file);
 
         return file.toURI().toURL().toString();
     }
 
     /** What `TrainControlUI.keptOriginal` keeps of `original` for a screen at `scale`. */
-    private static Image keptOriginal(Image original, double scale) throws Exception
+    private static Image keptOriginal(Image original, double scale)
     {
-        return (Image) support.Reflect.method(TrainControlUI.class, "keptOriginal", Image.class, double.class)
-            .invoke(null, original, scale);
+        return Reflect.call(TrainControlUI.class, null, "keptOriginal", original, scale);
     }
 
     /**
@@ -503,7 +520,7 @@ public class testPicturesAreSharpOnAScaledScreen
             for (int y = 0; y < 16; y++) small.setRGB(x, y, (x + y) % 2 == 0 ? 0xff000000 : 0xffffffff);
         }
 
-        Icon icon = new org.traincontrol.util.SharpIcon(ImageUtil.getScaledImage(small, 34, 14), small);
+        Icon icon = new SharpIcon(ImageUtil.getScaledImage(small, 34, 14), small);
 
         assertEquals(differing(painted(icon, 2), onClear(ImageUtil.getScaledImage(small, 68, 28))), 0,
             "a 40-pixel original drawn 68 pixels across is not the bilinear enlargement");
@@ -519,15 +536,12 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheInfoMarkIsDrawnAtTheScreensPixels() throws Exception
     {
-        java.lang.reflect.Method art = support.Reflect.method(org.traincontrol.gui.widgets.InfoMark.class, "art", int.class,
-            int.class);
-
         for (double scale : new double[] {1.25, 2})
         {
             int size = (int) (14 * scale);
-            BufferedImage drawn = painted(org.traincontrol.gui.widgets.InfoMark.icon(), scale).getSubimage(0, 0, size, size);
+            BufferedImage drawn = painted(InfoMark.icon(), scale).getSubimage(0, 0, size, size);
 
-            assertEquals(differing(drawn, onClear((Image) art.invoke(null, size, size))), 0,
+            assertEquals(differing(drawn, onClear(Reflect.<Image>call(InfoMark.class, null, "art", size, size))), 0,
                 "the mark at " + scale + " is not the art made " + size + " pixels across");
 
             for (int y = 0; y < size; y++)
@@ -539,9 +553,7 @@ public class testPicturesAreSharpOnAScaledScreen
                 }
             }
 
-            int stem = 0;
-
-            for (int x = 0; x < size; x++) if (isWhite(drawn, x, size * 8 / 14)) stem++;
+            int stem = Pixels.count(drawn.getSubimage(0, size * 8 / 14, size, 1), argb -> argb == 0xffffffff);
 
             assertEquals(stem % 2, size % 2, "the stem at " + scale + " is " + stem + " wide on " + size);
             assertTrue(stem >= 2 * size / 14 - 1 && stem <= 2 * size / 14 + 1, "the stem at " + scale + " is " + stem);
@@ -556,7 +568,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheInfoMarkAtScaleOneIsTheGif() throws Exception
     {
-        BufferedImage gif = javax.imageio.ImageIO.read(TrainControlUI.class.getResource("resources/info.gif"));
+        BufferedImage gif = ImageIO.read(TrainControlUI.class.getResource("resources/info.gif"));
         BufferedImage gray = new BufferedImage(gif.getWidth(), gif.getHeight(), BufferedImage.TYPE_INT_ARGB);
 
         for (int x = 0; x < gif.getWidth(); x++)
@@ -569,9 +581,8 @@ public class testPicturesAreSharpOnAScaledScreen
             }
         }
 
-        assertEquals(differing(painted(org.traincontrol.gui.widgets.InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
-        assertEquals(differing(painted(new ImageIcon(org.traincontrol.gui.widgets.InfoMark.icon().getImage()), 1), onClear(gray)), 0,
-            "its picture");
+        assertEquals(differing(painted(InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
+        assertEquals(differing(painted(new ImageIcon(InfoMark.icon().getImage()), 1), onClear(gray)), 0, "its picture");
     }
 
     /**
@@ -584,17 +595,17 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheWindowIconIsAListOfSmoothSizes() throws Exception
     {
-        java.net.URL url = TrainControlUI.class.getResource("resources/locicon.png");
-        BufferedImage art = javax.imageio.ImageIO.read(url);
+        URL url = TrainControlUI.class.getResource("resources/locicon.png");
+        BufferedImage art = ImageIO.read(url);
         boolean java8 = System.getProperty("java.specification.version").indexOf('.') >= 0;
-        java.util.List<Image> icons = iconsOf(ui);
+        List<Image> icons = Components.onTheEventThread(ui::getIconImages);
 
         // Every window that sets the picture in designer code asks for the list in its own
         for (String file : new String[] {"gui/TrainControlUI", "gui/layout/LayoutPopupWindow", "gui/layouteditor/LayoutEditor",
             "gui/locomotive/LocomotiveSelector"})
         {
-            String body = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/org/traincontrol/"
-                + file + ".java")), java.nio.charset.StandardCharsets.UTF_8);
+            String body = new String(Files.readAllBytes(Paths.get("src/org/traincontrol/"
+                + file + ".java")), StandardCharsets.UTF_8);
 
             assertTrue(body.replaceAll("(?s)//GEN-BEGIN:initComponents.*?//GEN-END:initComponents", "")
                 .contains("applyWindowIcon(this)"), file + " never asks for the list");
@@ -623,11 +634,6 @@ public class testPicturesAreSharpOnAScaledScreen
         }
     }
 
-    private static java.util.List<Image> iconsOf(TrainControlUI window) throws Exception
-    {
-        return support.Components.onTheEventThread(window::getIconImages);
-    }
-
     /**
      * A disabled SharpIcon is FlatLaf's disabled picture of the 1x picture at scale 1, and at 1.25 the same gray
      * treatment of the art made at the real size, not the grayed small picture stretched.
@@ -637,8 +643,8 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testADisabledSharpIconIsDrawnAtTheScreensPixels() throws Exception
     {
-        com.formdev.flatlaf.FlatLaf laf = (com.formdev.flatlaf.FlatLaf) javax.swing.UIManager.getLookAndFeel();
-        org.traincontrol.util.SharpIcon.Art art = (w, h) ->
+        FlatLaf laf = (FlatLaf) UIManager.getLookAndFeel();
+        SharpIcon.Art art = (w, h) ->
         {
             BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
 
@@ -649,7 +655,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
             return out;
         };
-        Icon icon = new org.traincontrol.util.SharpIcon(art.at(20, 20), art);
+        Icon icon = new SharpIcon(art.at(20, 20), art);
         Icon disabled = laf.getDisabledIcon(null, icon);
 
         assertEquals(differing(painted(disabled, 1), painted(laf.getDisabledIcon(null, new ImageIcon(
@@ -674,96 +680,87 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testWhatTheEditorCarriesIsDrawnAtTheScreensPixels() throws Exception
     {
-        org.traincontrol.base.LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
-        AtomicReference<LayoutEditor> editor = new AtomicReference<>();
+        LayoutDiagram page = model.getLayout(model.getLayoutList().get(0));
+        LayoutEditor editor = Components.onTheEventThread(() -> new LayoutEditor(page, 30, ui, 0));
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                editor.set(new LayoutEditor(page, 30, ui, 0));
-                editor.get().render();
-            });
+            Components.run(editor::render);
 
             // `render` builds the grid in an invokeLater
-            support.Components.drain(5);
+            Components.drain(5);
 
-            org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(
-                LayoutEditor.class, editor.get(), "grid");
-            int[] first = null;
-
-            for (int x = 0; first == null && x < 200; x++)
-            {
-                for (int y = 0; first == null && y < 200; y++)
-                {
-                    LayoutLabel square = grid.getValueAt(x, y);
-
-                    if (square != null && square.getComponent() != null && !square.getComponent().isText())
-                    {
-                        first = new int[] {x, y};
-                    }
-                }
-            }
-
-            int[] at = first;
+            LayoutGrid grid = EditorWindow.part(editor, "grid");
+            Point at = firstSquareOf(grid);
 
             assertNotNull(at, "precondition: the first page has no squares");
-            SwingUtilities.invokeAndWait(() ->
-                editor.get().getSelection().addRectangle(at[0], at[1], at[0] + 2, at[1] + 1));
-            assertTrue(support.Components.waitFor(() -> grid.getValueAt(at[0], at[1]).getIcon() instanceof ImageIcon,
+            Components.run(() -> editor.getSelection().addRectangle(at.x, at.y, at.x + 2, at.y + 1));
+            assertTrue(Components.waitFor(() -> grid.getValueAt(at.x, at.y).getIcon() instanceof ImageIcon,
                 10000), "precondition: the first square never got its picture");
 
-            Icon group = (Icon) support.Reflect.method(LayoutEditor.class, "selectionPreview").invoke(editor.get());
-            BufferedImage expected = new BufferedImage(180, 120, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = expected.createGraphics();
-
-            g.scale(2, 2);
-
-            for (int x = 0; x < 3; x++)
+            Icon group = EditorWindow.call(editor, "selectionPreview");
+            BufferedImage expected = Pixels.on(null, 180, 120, g ->
             {
-                for (int y = 0; y < 2; y++)
-                {
-                    LayoutLabel square = grid.getValueAt(at[0] + x, at[1] + y);
+                g.scale(2, 2);
 
-                    if (square != null && square.getIcon() != null)
+                for (int x = 0; x < 3; x++)
+                {
+                    for (int y = 0; y < 2; y++)
                     {
-                        square.getIcon().paintIcon(square, g, 30 * x, 30 * y);
+                        LayoutLabel square = grid.getValueAt(at.x + x, at.y + y);
+
+                        if (square != null && square.getIcon() != null)
+                        {
+                            square.getIcon().paintIcon(square, g, 30 * x, 30 * y);
+                        }
                     }
                 }
-            }
-
-            g.dispose();
+            });
 
             assertEquals(differing(painted(group, 2), expected), 0, "the group carried at 200% is not its squares");
 
             StationCaption caption = new StationCaption();
 
             caption.setPill(true);
-            caption.setFont(new java.awt.Font(StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 13));
-            caption.setForeground(java.awt.Color.WHITE);
+            caption.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, 13));
+            caption.setForeground(Color.WHITE);
             caption.setText("Ostbahnhof");
             caption.setTileGeometry(60, 0, 0, StationCaption.captionOffset(60, caption.lineHeight()));
             caption.setSize(caption.getPreferredSize());
 
-            support.Components.run(() ->
-            {
-                support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
-                    javax.swing.JLabel.class, java.awt.Point.class, org.traincontrol.gui.layout.DiagramEditing.class)
-                    .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
-            });
+            Components.run(() ->
+                Reflect.call(LayoutGrid.class, null, "pickUp", caption, caption, new Point(5, 5), editor));
 
-            Object drag = support.Reflect.get(LayoutEditor.class, editor.get(), "trainDrag");
-            Object name = support.Reflect.method(drag.getClass(), "picture", String.class).invoke(drag, "Re 460");
+            Object drag = EditorWindow.part(editor, "trainDrag");
+            Object name = Reflect.call(drag.getClass(), drag, "picture", "Re 460");
 
-            assertTrue(finer(((javax.swing.JLabel) support.Reflect.get(LayoutEditor.class, editor.get(),
-                "captionGhost")).getIcon()) > 0, "the caption carried at 200% is its 1x picture stretched");
+            assertTrue(finer(EditorWindow.<JLabel>part(editor, "captionGhost").getIcon()) > 0,
+                "the caption carried at 200% is its 1x picture stretched");
             assertTrue(finer(name instanceof Icon ? (Icon) name : new ImageIcon((Image) name)) > 0,
                 "the train's name carried at 200% is its 1x picture stretched");
         }
         finally
         {
-            if (editor.get() != null) SwingUtilities.invokeAndWait(() -> editor.get().dispose());
+            Components.run(editor::dispose);
         }
+    }
+
+    /** Where the first square with a picture is, column by column; null when there is none. */
+    private static Point firstSquareOf(LayoutGrid grid)
+    {
+        for (int x = 0; x < 200; x++)
+        {
+            for (int y = 0; y < 200; y++)
+            {
+                LayoutLabel square = grid.getValueAt(x, y);
+
+                if (square == null || square.getComponent() == null || square.getComponent().isText()) continue;
+
+                return new Point(x, y);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -775,7 +772,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheRunningTrainIsSmoothOnAScaledScreen()
     {
-        TileOverlay train = new TileOverlay(TileOverlay.State.ACTIVE, true, true, java.util.Collections.singletonList(
+        TileOverlay train = new TileOverlay(TileOverlay.State.ACTIVE, true, true, Collections.singletonList(
             new TileOverlay.Segment(TilePorts.Side.W, TilePorts.Side.E, TileOverlay.State.ACTIVE)));
         BufferedImage drawn = trainAt(train, 2), fine = trainAt(train, 16);
         int worst = 0;
@@ -807,10 +804,9 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testADrawnPictureIsOnePictureAnywhere() throws Exception
     {
-        java.net.URL function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png");
-        Icon[] icons = {org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new org.traincontrol.util
-            .SharpIcon(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH),
-                javax.imageio.ImageIO.read(function))};
+        URL function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png");
+        Icon[] icons = {TabIcons.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new SharpIcon(
+            locImage(function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH), ImageIO.read(function))};
 
         for (Icon icon : icons)
         {
@@ -834,14 +830,13 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testAPhotographStillFillsItsPixels()
     {
-        BufferedImage photo = new BufferedImage(198, 75, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = photo.createGraphics();
+        BufferedImage photo = Pixels.on(Color.BLACK, 198, 75, g ->
+        {
+            g.setPaint(new GradientPaint(0, 0, Color.DARK_GRAY, 198, 75, Color.BLUE));
+            g.fillRect(0, 0, 198, 75);
+        });
 
-        g.setPaint(new java.awt.GradientPaint(0, 0, java.awt.Color.DARK_GRAY, 198, 75, java.awt.Color.BLUE));
-        g.fillRect(0, 0, 198, 75);
-        g.dispose();
-
-        Icon icon = new org.traincontrol.util.SharpIcon(photo.getScaledInstance(66, 25, Image.SCALE_SMOOTH), photo);
+        Icon icon = new SharpIcon(photo.getScaledInstance(66, 25, Image.SCALE_SMOOTH), photo);
 
         for (int x = 0; x < 4; x++)
         {
@@ -868,22 +863,18 @@ public class testPicturesAreSharpOnAScaledScreen
             {
                 for (double scale : new double[] {1.25, 1.5, 1.75, 2})
                 {
-                    AtomicReference<String> outside = new AtomicReference<>();
-
-                    SwingUtilities.invokeAndWait(() ->
+                    String outside = Components.onTheEventThread(() ->
                     {
-                        org.traincontrol.gui.layout.AddressLabel address =
-                            new org.traincontrol.gui.layout.AddressLabel();
+                        AddressLabel address = new AddressLabel();
 
                         // As LayoutGrid makes one, in a third of a 30 or 40 pixel square
-                        address.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, size));
-                        address.setForeground(java.awt.Color.RED);
+                        address.setFont(new Font("Segoe UI", Font.PLAIN, size));
+                        address.setForeground(Color.RED);
                         address.setLines(lines);
                         address.setSize(address.getPreferredSize());
-                        outside.set(paintedOutside(address, scale));
-                    });
+                        return paintedOutside(address, scale);                    });
 
-                    assertNull(outside.get(), String.join("/", lines) + " in size " + size + " at " + scale
+                    assertNull(outside, String.join("/", lines) + " in size " + size + " at " + scale
                         + " is painted outside its label, where Swing cuts it off");
                 }
             }
@@ -893,15 +884,12 @@ public class testPicturesAreSharpOnAScaledScreen
     /** The icon painted at `scale` at `x` onto a clear picture reaching past it. */
     private static BufferedImage paintedAt(Icon icon, double scale, int x)
     {
-        BufferedImage out = new BufferedImage((int) Math.ceil((icon.getIconWidth() + x) * scale) + 1,
-            (int) Math.ceil(icon.getIconHeight() * scale) + 1, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-
-        g.scale(scale, scale);
-        icon.paintIcon(null, g, x, 0);
-        g.dispose();
-
-        return out;
+        return Pixels.on(null, (int) Math.ceil((icon.getIconWidth() + x) * scale) + 1,
+            (int) Math.ceil(icon.getIconHeight() * scale) + 1, g ->
+        {
+            g.scale(scale, scale);
+            icon.paintIcon(null, g, x, 0);
+        });
     }
 
     /** How many 2 x 2 blocks of the icon painted at 200% are not one color: none where its 1x picture is stretched. */
@@ -927,55 +915,30 @@ public class testPicturesAreSharpOnAScaledScreen
     private static BufferedImage trainAt(TileOverlay train, double scale)
     {
         int side = (int) (60 * scale);
-        BufferedImage out = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = out.createGraphics();
 
-        g.setColor(new java.awt.Color(235, 235, 235));
-        g.fillRect(0, 0, side, side);
-        g.scale(scale, scale);
-        g.translate(15, 15);
-        train.paintTrain(g, 30, 30, null);
-        g.dispose();
-
-        return out;
+        return Pixels.on(new Color(235, 235, 235), side, side, g ->
+        {
+            g.scale(scale, scale);
+            g.translate(15, 15);
+            train.paintTrain(g, 30, 30, null);
+        });
     }
 
     /** Where `c`, painted unclipped at `scale`, reaches past its bounds' pixels, or null where it does not. */
-    private static String paintedOutside(javax.swing.JComponent c, double scale)
+    private static String paintedOutside(JComponent c, double scale)
     {
         int margin = 20;
-        BufferedImage out = new BufferedImage((int) Math.ceil(c.getWidth() * scale) + 2 * margin,
-            (int) Math.ceil(c.getHeight() * scale) + 2 * margin, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-
-        g.translate(margin, margin);
-        g.scale(scale, scale);
-
-        try
+        BufferedImage out = Pixels.on(null, (int) Math.ceil(c.getWidth() * scale) + 2 * margin,
+            (int) Math.ceil(c.getHeight() * scale) + 2 * margin, g ->
         {
-            support.Reflect.method(javax.swing.JComponent.class, "paintComponent", java.awt.Graphics.class).invoke(c, g);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
-        finally
-        {
-            g.dispose();
-        }
+            g.translate(margin, margin);
+            g.scale(scale, scale);
+            Reflect.call(JComponent.class, c, "paintComponent", g);
+        });
+        Rectangle bounds = new Rectangle(margin, margin, out.getWidth() - 2 * margin, out.getHeight() - 2 * margin);
+        Rectangle drawn = Pixels.bounds(out, argb -> argb >>> 24 != 0);
 
-        for (int y = 0; y < out.getHeight(); y++)
-        {
-            for (int x = 0; x < out.getWidth(); x++)
-            {
-                boolean inside = x >= margin && y >= margin && x < out.getWidth() - margin
-                    && y < out.getHeight() - margin;
-
-                if (!inside && out.getRGB(x, y) >>> 24 != 0) return "a pixel at " + (x - margin) + "," + (y - margin);
-            }
-        }
-
-        return null;
+        return drawn == null || bounds.contains(drawn) ? null : drawn + ", past " + bounds;
     }
 
     private static boolean isWhite(BufferedImage image, int x, int y)
@@ -988,43 +951,32 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         LayoutDiagramComponent c = new LayoutDiagramComponent(kind, 0, 0, turn, 0, 0, 0,
             Accessory.accessoryDecoderType.MM2);
-        AtomicReference<LayoutLabel> label = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> label.set(new LayoutLabel(c, new JPanel(), size, ui, false)));
+        LayoutLabel label = Components.onTheEventThread(() -> new LayoutLabel(c, new JPanel(), size, ui, false));
 
         // The picture is decoded off the event thread and applied on it, over a blank stand-in
-        assertTrue(support.Components.waitFor(() -> label.get().getIcon() instanceof ImageIcon, 10000),
+        assertTrue(Components.waitFor(() -> label.getIcon() instanceof ImageIcon, 10000),
             kind + " at " + size + " never got its picture");
 
-        return label.get().getIcon();
+        return label.getIcon();
     }
 
     /** The icon painted at `scale` onto a clear picture of its size at that scale. */
     private static BufferedImage painted(Icon icon, double scale)
     {
-        BufferedImage out = new BufferedImage((int) Math.round(icon.getIconWidth() * scale),
-            (int) Math.round(icon.getIconHeight() * scale), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
+        int width = (int) Math.round(icon.getIconWidth() * scale);
+        int height = (int) Math.round(icon.getIconHeight() * scale);
 
-        g.scale(scale, scale);
-        icon.paintIcon(null, g, 0, 0);
-        g.dispose();
-
-        return out;
+        return Pixels.on(null, width, height, g ->
+        {
+            g.scale(scale, scale);
+            icon.paintIcon(null, g, 0, 0);
+        });
     }
 
     /** The picture drawn onto a clear one of its size, as an icon draws it. */
     private static BufferedImage onClear(Image picture)
     {
-        Image loaded = new ImageIcon(picture).getImage();
-        BufferedImage out = new BufferedImage(loaded.getWidth(null), loaded.getHeight(null),
-            BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-
-        g.drawImage(loaded, 0, 0, null);
-        g.dispose();
-
-        return out;
+        return Pixels.of(new ImageIcon(picture));
     }
 
     /** The picture turned as `LayoutDiagramComponent.getImage` turns a square: a quarter to the left per turn. */
@@ -1052,13 +1004,6 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return a.getWidth() * a.getHeight();
 
-        int differ = 0;
-
-        for (int x = 0; x < a.getWidth(); x++)
-        {
-            for (int y = 0; y < a.getHeight(); y++) if (a.getRGB(x, y) != b.getRGB(x, y)) differ++;
-        }
-
-        return differ;
+        return Pixels.differing(a, b);
     }
 }
