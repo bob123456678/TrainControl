@@ -1891,13 +1891,12 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * Apply's rename puts down the key a locomotive was copied from: the copy target is the old name's, and pasting it
-     * would put a locomotive the database no longer holds under that name on a key.
+     * A locomotive cut off its key and then renamed by Apply can still be pasted, under its new name (OB-710).
      *
-     * MUTATION: in `ManualSync.renamed`, leave out `ui.clearCopyTarget()`.
+     * MUTATION: in `LocomotiveActions.refreshAfterEdit`, forget what is copied, as `forgetDeletedLocomotive` does.
      */
     @Test(timeOut = 240000)
-    public void testARenameFromTheTableEndsTheCopyOfItsKey() throws Exception
+    public void testARenameFromTheTableKeepsTheLocomotiveCut() throws Exception
     {
         inAWindow(StandInStation.cs3("260", INFO), (rig, ui) ->
         {
@@ -1907,13 +1906,15 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
             try
             {
-                SwingUtilities.invokeAndWait(() -> ui.setCopyTarget(key, false));
+                SwingUtilities.invokeAndWait(() -> ui.setCopyTarget(key, true));
 
-                assertTrue(ui.hasCopyTarget(), "precondition: the key was not picked up");
+                assertFalse(ui.buttonHasLocomotive(key), "precondition: the key was not cut");
 
                 appliedRename(rig, ui);
+                SwingUtilities.invokeAndWait(() -> ui.doPaste(key, false, false));
 
-                assertFalse(ui.hasCopyTarget(), "the key is still picked up after its locomotive was renamed");
+                assertNotNull(ui.getButtonLocomotive(key), "the cut locomotive was forgotten when it was renamed");
+                assertEquals(ui.getButtonLocomotive(key).getName(), STATION_NAME, "the locomotive pasted");
             }
             finally
             {

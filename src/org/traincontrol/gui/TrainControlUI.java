@@ -4353,6 +4353,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (l.equals(this.activeLoc)) this.activeLoc = null;
         // The paste would resolve a locomotive no longer in the database
         this.diagramLocGestures.forgetCut(l);
+        if (l == this.copyTarget) clearCopyTarget();
         // Every page, not only the one on screen: a key mapped on another page still drives real hardware
         for (HashMap<JButton, Locomotive> page : this.locMapping)
         {

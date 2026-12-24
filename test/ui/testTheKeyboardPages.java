@@ -569,6 +569,47 @@ public class testTheKeyboardPages
         assertEquals(lost.toString(), "", "W lost its locomotive to the menu left open after these");
     }
 
+    /**
+     * A cut locomotive can still be pasted after another one is deleted from the database; the deleted one is forgotten
+     * (OB-710).
+     *
+     * MUTATION: in `TrainControlUI.forgetDeletedLocomotive`, leave out the line on `copyTarget`, and the deleted one can
+     * be pasted; leave out its test, and the other one is lost.
+     */
+    @Test
+    public void testDeletingALocomotiveForgetsOnlyThatOne() throws Exception
+    {
+        put(1, KeyEvent.VK_D, one);
+        cutThenDeleteTheGhost(KeyEvent.VK_D);
+        choose(KeyEvent.VK_D);
+        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+        assertSame(onKey(1, KeyEvent.VK_D), one, "the cut locomotive was forgotten when another one was deleted");
+
+        cutThenDeleteTheGhost(KeyEvent.VK_S);
+        assertFalse(ui.hasCopyTarget(), "the deleted locomotive can still be pasted");
+    }
+
+    /** With GHOST on keys S and W: cuts the key's locomotive, then deletes GHOST with Control+Delete on W. */
+    private static void cutThenDeleteTheGhost(int cut) throws Exception
+    {
+        MarklinLocomotive ghost = model.newMFXLocomotive(GHOST, 3413);
+        put(1, KeyEvent.VK_S, ghost);
+        put(1, KeyEvent.VK_W, ghost);
+        choose(cut);
+        Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
+        assertTrue(Components.waitFor(ui::hasCopyTarget, WAIT), "precondition: Control+X cut nothing");
+        choose(KeyEvent.VK_W);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            Keys.press(keyboard(), KeyEvent.VK_DELETE, InputEvent.CTRL_DOWN_MASK);
+            assertTrue(answering.awaitAsked(1, WAIT), "Control+Delete asked nothing");
+            assertTrue(Components.waitFor(() -> model.getLocByName(GHOST) == null, WAIT), "precondition: not deleted");
+        }
+        Components.settle();
+    }
+
     /** Opens the locomotive list with Control+A and clicks a locomotive in it, for the chosen key. */
     private static void assignFromTheList(String name) throws Exception
     {
