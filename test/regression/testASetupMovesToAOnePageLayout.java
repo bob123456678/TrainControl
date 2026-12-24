@@ -98,34 +98,30 @@ public class testASetupMovesToAOnePageLayout
     /** His configuration in use, written to the file as Autonomy > Export writes it; the names of his pages. */
     private static List<String> exportHisSetup(File file) throws Exception
     {
-        final LayoutSandbox sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        LayoutSandbox sandbox = null;
+        MarklinControlStation his = null;
 
         try
         {
-            MarklinControlStation his = TestStation.simulated();
+            sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+            his = TestStation.simulated();
 
-            try
-            {
-                AutonomySession session = new AutonomySession(sandbox.getFolder());
+            AutonomySession session = new AutonomySession(sandbox.getFolder());
 
-                session.open(LayoutSandbox.wiredPages(his));
+            session.open(LayoutSandbox.wiredPages(his));
 
-                org.json.JSONObject bundle = session.getStore().bundles().exportBundle(session.getStore().getActiveConfiguration());
+            org.json.JSONObject bundle = session.getStore().bundles().exportBundle(session.getStore().getActiveConfiguration());
 
-                assertNotNull(bundle, "precondition: the frozen railway's configuration in use could not be exported");
+            assertNotNull(bundle, "precondition: the frozen railway's configuration in use could not be exported");
 
-                Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
+            Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
 
-                return session.getPages().stream().map(LayoutDiagram::getName).collect(Collectors.toList());
-            }
-            finally
-            {
-                his.stop();
-            }
+            return session.getPages().stream().map(LayoutDiagram::getName).collect(Collectors.toList());
         }
         finally
         {
-            sandbox.close();
+            if (his != null) his.stop();
+            if (sandbox != null) sandbox.close();
         }
     }
 
