@@ -142,7 +142,6 @@ public class AutonomyCompanionStore
         {
             // Nothing is stored for the default, so an untouched setup has nothing to reconcile.
             barredArrivals.remove(tile);
-
             return;
         }
 
@@ -259,7 +258,6 @@ public class AutonomyCompanionStore
     public TileKey getProtectingSignal(TileKey station)
     {
         List<TileKey> all = getProtectingSignals(station);
-
         return all.isEmpty() ? null : all.get(0);
     }
 
@@ -751,7 +749,6 @@ public class AutonomyCompanionStore
     public int getTileLength(TileKey tile)
     {
         Integer value = tileLengths.get(tile);
-
         return value == null ? 0 : value;
     }
 
@@ -774,7 +771,6 @@ public class AutonomyCompanionStore
         int had = tilesWithALength().size();
 
         tileLengths.clear();
-
         return had;
     }
 
@@ -875,7 +871,6 @@ public class AutonomyCompanionStore
 
         // The PARTNER too, as TileGraph.portalClosed asks: one end off, one on, would draw a live door over dead track.
         TileKey partner = getPortalPartner(tile);
-
         return partner != null && disabledPortals.contains(partner);
     }
 
@@ -1036,7 +1031,6 @@ public class AutonomyCompanionStore
 
         out.put("configurations", copies);
         out.put("active", activeConfiguration == null ? JSONObject.NULL : activeConfiguration);
-
         return out;
     }
 
@@ -1131,7 +1125,6 @@ public class AutonomyCompanionStore
             SquareMaps.renameStoredPoints(configuration, name ->
             {
                 java.util.regex.Matcher m = made.matcher(name);
-
                 return m.matches() ? to + " " + m.group(1) + (m.group(2) == null ? "" : m.group(2)) : name;
             });
         }
@@ -1299,6 +1292,35 @@ public class AutonomyCompanionStore
         return true;
     }
 
+    /** Turns the sides kept of squares turned, by quarters clockwise; true if any (OB-689).  Directions are kept by road. */
+    boolean turnTiles(Map<TileKey, Integer> turns)
+    {
+        boolean any = false;
+
+        for (Map.Entry<TileKey, Integer> turn : turns.entrySet())
+        {
+            any |= barredArrivals.computeIfPresent(turn.getKey(),
+                (square, sides) -> TilePorts.turned(sides, turn.getValue())) != null;
+
+            for (JSONObject configuration : configurations.values())
+            {
+                JSONObject points = configuration.optJSONObject("points");
+                JSONObject point = points == null ? null : points.optJSONObject(turn.getKey().toString());
+                if (point == null) continue;
+
+                for (String key : new String[] {AutonomyBuilder.FACING, AutonomyBuilder.HOME_FACING, "arrivedFrom"})
+                {
+                    if (!(point.opt(key) instanceof String)) continue;
+
+                    point.put(key, TilePorts.turned(point.getString(key), turn.getValue()));
+                    any = true;
+                }
+            }
+        }
+
+        return any;
+    }
+
     /** Everything held about one page, as something restorePage (only) can put back for the editor's undo. */
     public Map<String, Object> snapshotPage(String page)
     {
@@ -1335,7 +1357,6 @@ public class AutonomyCompanionStore
         }
 
         out.put("configurations", points);
-
         return out;
     }
 
@@ -1459,7 +1480,6 @@ public class AutonomyCompanionStore
             Reconciliation out = new Reconciliation();
 
             if (absent != null) out.declinedBecauseAbsent.addAll(absent);
-
             return out;
         }
 
@@ -1766,7 +1786,6 @@ public class AutonomyCompanionStore
         fields.put("disabledLinks", Held.SQUARE_LIST);
         fields.put("excludedPages", Held.PAGE_LIST);
         fields.put("keptDespiteRepeats", Held.PAGE_LIST);
-
         return Collections.unmodifiableMap(fields);
     }
 
@@ -1842,7 +1861,6 @@ public class AutonomyCompanionStore
         all.add(new SquareSetKept(this, "disabledLinks", disabledPortals, true));
 
         kept = all;
-
         return kept;
     }
 
@@ -1908,7 +1926,6 @@ public class AutonomyCompanionStore
     public TileKey getCaptionTarget(TileKey captionTile)
     {
         if (captionTile == null) return null;
-
         return captions.get(captionTile);
     }
 

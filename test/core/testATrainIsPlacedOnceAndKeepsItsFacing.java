@@ -1207,8 +1207,11 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     }
 
     /**
-     * A restriction naming a side the square no longer has is ignored, and then forgotten: the stale side is dead in
-     * the build but was still COUNTED, which decides whether the menu will let another side be shut.
+     * A side closed where the track has gone is ignored, or it would be COUNTED when the menu asks whether another may be
+     * shut.  It stays closed for the day the track is back while the piece has it, and is forgotten once the piece lies
+     * another way (OB-704).
+     *
+     * MUTATION: in `SetupMigration.forgetArrivalsThatNoLongerExist`, keep `arrivalSides` alone, or every side.
      */
     @Test
     public void testARestrictionOnASideTheSquareNoLongerHasIsIgnored() throws Exception
@@ -1253,8 +1256,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         AutonomySession again = new AutonomySession(layout);
         again.open(Arrays.asList(shortened));
 
-        assertFalse(again.stations().barredArrivals().containsKey(station),
-            "the dead side is still in the file, ready to come back the day the diagram does");
+        assertEquals(again.stations().barredArrivals().get(station), new LinkedHashSet<>(Arrays.asList(doomed)),
+            "the side is open once its track is back");
+
+        shortened.getComponent(3, 1).rotate();
+        again.save();
+
+        assertFalse(again.stations().barredArrivals().containsKey(station), "a side the piece no longer has is in the file");
     }
 
     /**

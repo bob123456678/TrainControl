@@ -122,7 +122,6 @@ public class TilePorts
         public String toString()
         {
             if (directedToward == null) return a.toString() + "-" + b.toString();
-
             return other(directedToward).toString() + "->" + directedToward.toString();
         }
     }
@@ -158,7 +157,6 @@ public class TilePorts
             List<Route> rotated = new ArrayList<>();
 
             for (Route r : routes) rotated.add(r.rotateClockwise(quarterTurns));
-
             return new TileState(rotated, commands);
         }
     }
@@ -303,7 +301,6 @@ public class TilePorts
         List<Route> roads = ports(type, orientation, 0);
 
         if (roads.isEmpty()) return null;
-
         return type == componentType.FEEDBACK_DOUBLE_CURVE && roads.size() == 2 ? roads.get(1) : roads.get(0);
     }
 
@@ -320,7 +317,6 @@ public class TilePorts
         List<TileState> states = PORTS.get(type);
 
         if (states == null || state < 0 || state >= states.size()) return Collections.emptyMap();
-
         return states.get(state).getCommands();
     }
 
@@ -328,7 +324,6 @@ public class TilePorts
     public static int getStateCount(componentType type)
     {
         List<TileState> states = PORTS.get(type);
-
         return states == null ? 0 : states.size();
     }
 
@@ -429,7 +424,6 @@ public class TilePorts
 
         // A single route shares both its sides, which says nothing about fanning out
         if (!sawRoute || candidates.size() != 1) return null;
-
         return candidates.get(0);
     }
 
@@ -440,8 +434,29 @@ public class TilePorts
     private static int normalizeOrientation(componentType type, int orientation)
     {
         int allowed = numOrientations(type);
-
         return ((orientation % allowed) + allowed) % allowed;
+    }
+
+    /** How far a square's piece was turned, in quarters clockwise: a straight's second turn is the way back. */
+    public static int quarterTurns(LayoutDiagramComponent was, LayoutDiagramComponent now)
+    {
+        return normalizeOrientation(was.getType(), was.getOrientation())
+            - normalizeOrientation(now.getType(), now.getOrientation());
+    }
+
+    /** Side names as stored ("E,W"), turned; a name that is no side stays, and null is null. */
+    static String turned(String sides, int quarters)
+    {
+        if (sides == null) return null;
+
+        List<String> out = new ArrayList<>();
+        for (String name : sides.split(","))
+        {
+            Side side = SessionEdits.sideNamed(name.trim());
+            out.add(side == null ? name : side.rotateClockwise(quarters).name());
+        }
+
+        return String.join(",", out);
     }
 
     /**

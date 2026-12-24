@@ -171,8 +171,14 @@ public class AutonomySession
     /** A page was renamed since these LayoutDiagrams were handed over: `RailwayFold.capture` refuses until `open`. */
     boolean pagesStale = false;
 
-    /** Squares moved, removed or built over since the railway was built: no fold until `open`. */
-    boolean squaresMoved = false;
+    /** Squares moved, turned, removed or built over since the railway was built: no fold until `open`. */
+    volatile boolean squaresMoved = false;
+
+    /** Whether the railway was built of other squares than these, a cut's on their way too: it folds no train. */
+    boolean railwayHasOtherSquares()
+    {
+        return pagesStale || squaresMoved || !squaresCut.get().isEmpty();
+    }
 
     /** A page renamed: the setup's squares on it, and the railway's. */
     public void renamePage(String from, String to)
@@ -216,7 +222,6 @@ public class AutonomySession
         int forgotten = store.deletePage(page);
 
         markPagesStale();
-
         return forgotten;
     }
 
@@ -231,6 +236,7 @@ public class AutonomySession
     {
         this.pagesStale = false;
         this.squaresMoved = false;
+        this.turned.clear();
 
         this.pages = diagrams == null ? new ArrayList<LayoutDiagram>() : new ArrayList<>(diagrams);
 
@@ -324,7 +330,10 @@ public class AutonomySession
         // A square brought to its arrows is written back to the setup (OB-351), as is each square of a run (OB-361)
         Map<TileKey, Map<RouteId, Direction>> brought = graph.getNormalizedToArms();
 
-        for (Map<TileKey, Map<RouteId, Direction>> run : graph.getNormalizedRuns().values()) brought.putAll(run);
+        for (Map.Entry<TileKey, Map<TileKey, Map<RouteId, Direction>>> run : graph.getNormalizedRuns().entrySet())
+        {
+            if (Collections.disjoint(graph.runOf(run.getKey()).getTiles(), turned)) brought.putAll(run.getValue());
+        }
 
         for (Map.Entry<TileKey, Map<RouteId, Direction>> square : brought.entrySet())
         {
@@ -397,7 +406,6 @@ public class AutonomySession
         if (standing == null) return null;
 
         String name = standing.optString("name", "");
-
         return name.trim().isEmpty() ? null : name;
     }
 
@@ -405,7 +413,6 @@ public class AutonomySession
     JSONObject activeConfiguration()
     {
         String active = store.getActiveConfiguration();
-
         return active == null ? null : store.getConfiguration(active);
     }
 
@@ -413,14 +420,12 @@ public class AutonomySession
     JSONObject activeSection(String key)
     {
         JSONObject configuration = activeConfiguration();
-
         return configuration == null || !configuration.has(key) ? null : configuration.getJSONObject(key);
     }
 
     private JSONObject pointOf(TileKey tile)
     {
         JSONObject points = activeSection("points");
-
         return points == null ? null : points.optJSONObject(tile.toString());
     }
     /**
@@ -462,7 +467,6 @@ public class AutonomySession
         try
         {
             saveWithoutReconciling();
-
             return true;
         }
         catch (IOException e)
@@ -521,6 +525,8 @@ public class AutonomySession
         // The railway's squares and the carry's memory move with the setup's (`SessionEdits.Remembered`)
         if (moved)
         {
+            for (TileKey square : new ArrayList<>(turned)) turned.add(moves.getOrDefault(square, square));
+
             if (edits().asTheEditBegan == null) edits().asTheEditBegan = edits().remembered();
 
             edits().squareMovedInTheEdit = true;
@@ -556,6 +562,27 @@ public class AutonomySession
         return changed || !graph.getNormalizedRuns().isEmpty() || !graph.getNormalizedToArms().isEmpty();
     }
 
+    /**
+     * Turns the sides kept of squares whose pieces were turned where they stand, by quarters clockwise, in the setup and on
+     * the railway (OB-689); true if any was kept.
+     */
+    public boolean turnTiles(Map<TileKey, Integer> turns)
+    {
+        // Set where nothing is kept of them too: track joined otherwise may hold a train the railway could not (OB-720)
+        turned.addAll(turns.keySet());
+        squaresMoved = true;
+
+        if (!store.turnTiles(turns)) return false;
+
+        edits().turnTheRailway(turns);
+        touched();
+
+        return true;
+    }
+
+    /** Squares turned since the pages were read: maybe half way round, so `rebuild` gives their runs no direction (OB-721). */
+    private final Set<TileKey> turned = new LinkedHashSet<>();
+
     /** Squares just built over, which take their runs' direction silently (OB-361). */
     Set<TileKey> joiningTheirRuns = Collections.emptySet();
 
@@ -571,7 +598,6 @@ public class AutonomySession
         Map<TileKey, TileKey> one = new LinkedHashMap<>();
 
         one.put(from, to);
-
         return moveTiles(one);
     }
 
@@ -657,7 +683,6 @@ public class AutonomySession
 
         // Only before the first rebuild, when nothing runs; otherwise derived eagerly (`deriveStationIndex`).
         if (current == null) current = deriveStationIndex();
-
         return current;
     }
 
@@ -676,7 +701,6 @@ public class AutonomySession
         // And the stored names carried to this build's: here, as not every renaming edit rebuilds (a may-turn mark adds
         // named turning copies).
         if (naming != null) edits().carryTheNamesAcross(naming);
-
         return derived;
     }
 
@@ -733,7 +757,6 @@ public class AutonomySession
         if (points == null) return out;
 
         for (String key : points.keySet()) out.put(key, points.getJSONObject(key));
-
         return out;
     }
 
@@ -787,7 +810,6 @@ public class AutonomySession
         if (stored == null) return globals;
 
         for (String key : stored.keySet()) globals.set(key, stored.get(key));
-
         return globals;
     }
 
@@ -914,7 +936,6 @@ public class AutonomySession
         if (name == null) return null;
 
         name = name.trim();
-
         return name.isEmpty() ? null : name;
     }
 
@@ -1171,7 +1192,6 @@ public class AutonomySession
     public String getArrivedFrom(TileKey tile)
     {
         Object value = stations().getPointProperty(tile, "arrivedFrom");
-
         return value == null ? null : value.toString();
     }
 
@@ -1317,17 +1337,6 @@ public class AutonomySession
      */
     public AutonomyCompanionStore.Reconciliation save() throws IOException
     {
-        // Every tile of every page, excluded ones too: excluding must be reversible.
-        Set<TileKey> existing = new LinkedHashSet<>();
-
-        for (LayoutDiagram page : pages)
-        {
-            for (LayoutDiagramComponent component : page.getAll())
-            {
-                if (component != null) existing.add(new TileKey(page.getName(), component.getX(), component.getY()));
-            }
-        }
-
         // Not while the numbering is suspect or a known page is missing (OB-068): its every entry would read as deleted
         // and be pruned.  Saving still happens; only the deleting waits.
         Set<String> loadedNames = new LinkedHashSet<>();
@@ -1348,7 +1357,7 @@ public class AutonomySession
 
         AutonomyCompanionStore.Reconciliation report = incomplete
             ? AutonomyCompanionStore.Reconciliation.declined(absent)
-            : store.reconcile(existing);
+            : store.reconcile(squaresThere());
 
         final int before = changes.get();
         if (!incomplete) migration().forgetArrivalsThatNoLongerExist();
@@ -1359,7 +1368,6 @@ public class AutonomySession
         dirty = false;
 
         rebuild();
-
         return report;
     }
 
@@ -1379,6 +1387,31 @@ public class AutonomySession
 
         dirty = unsaved && edits().isUnderWay();
     }
+
+    /** The squares of a cut the track editor holds, with their pieces, which count as there until pasted (FR-352). */
+    Supplier<Map<TileKey, LayoutDiagramComponent>> squaresCut = Collections::emptyMap;
+
+    public void setSquaresCutSource(Supplier<Map<TileKey, LayoutDiagramComponent>> source)
+    {
+        this.squaresCut = source;
+    }
+
+    /** The squares whose settings a save and a fold keep: every tile, of excluded pages too, and a held cut's. */
+    Set<TileKey> squaresThere()
+    {
+        Set<TileKey> there = new LinkedHashSet<>(squaresCut.get().keySet());
+
+        for (LayoutDiagram page : pages)
+        {
+            for (LayoutDiagramComponent component : page.getAll())
+            {
+                if (component != null) there.add(new TileKey(page.getName(), component.getX(), component.getY()));
+            }
+        }
+
+        return there;
+    }
+
     /**
      * How to look a train's length up (FR-046): a function, as the length lives on the Locomotive.  Null until
      * installed, and the checks using it are silent meanwhile.

@@ -1368,7 +1368,8 @@ public class testTheTrackEditorByHand
      * 7,2.  "Built over" is an edit that lands on the squares a cut emptied, undone before the paste.
      *
      * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails but the groups' that undo last; `moved`
-     * keeps no place for a square built over, and those built over fail; one place per square, and the one built over
+     * keeps no place for a square built over, and those built over fail; `follow` keeps the piece as picked up, and its turn
+     * undone fails; one place per square, and the one built over
      * twice does.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
@@ -1397,6 +1398,7 @@ public class testTheTrackEditorByHand
             assertEquals(pieces(editor), all, "a piece was lost or doubled: " + held);
             assertNotNull(editor.getMarklinLayout().getComponent(x, y), "nothing was put down: " + held);
             assertEquals(editor.getMarklinLayout().getComponent(x, y).getRawAddress(), 12, "what stands there: " + held);
+            assertEquals(editor.getMarklinLayout().getComponent(x, y).getOrientation(), 0, "the way it lies: " + held);
             assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, x, y), "where the name went: " + held);
             assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, x, y)), 77,
                 "the length did not go with it: " + held);
@@ -1420,6 +1422,7 @@ public class testTheTrackEditorByHand
             {"clicked", 12, 9, "click 7,3, shiftDown 0,1, click 12,9"},
             {"the shift undone", 12, 9, "shiftDown 0,1, cut 7,4, undo, paste 12,9"},
             {"the shift redone", 12, 9, "shiftDown 0,1, undo, cut 7,3, redo, paste 12,9"},
+            {"its turn undone", 12, 9, "rotate 7,3, cut 7,3, undo, paste 12,9"},
             {"its own move undone: let go", 7, 3, "cut 7,3, paste 12,9, cut 12,9, undo, paste 13,10"},
             {"dragged with its group", 13, 10, "cut 7,3, pick 7,3, pick 8,3, drag 7,3 7,5, paste 13,10"},
             {"a group", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, paste 12,9"},
@@ -1524,6 +1527,147 @@ public class testTheTrackEditorByHand
             {up + ", paste 12,5", "shiftUp 0,2, paste 10,8, paste 12,5"},
             {up + ", pick 4,2, drag 4,2 9,0", "shiftUp 0,2, pick 4,2, drag 4,2 9,0, paste 10,8"},
             {up + ", pick 10,8, delete", "shiftUp 0,2, pick 4,5, paste 10,8, escape, pick 10,8, delete"},
+        };
+    }
+
+    /**
+     * A sensor turned where it stands takes what the setup keeps by side along: the side closed to arrivals, the way its
+     * train and its home face and the side the train came in by.  A straight's second turn is the way back, a curve goes
+     * round in four; either end, an undo and its own piece pasted back give the page, the setup and its files as they
+     * were, and a redo the turn again (OB-689).  Each row says the four sides after its steps, closed, facing, came in
+     * and home, where they are not those of the start.
+     *
+     * MUTATION: in `LayoutEditorUndo.turnTiles`, tell the setup nothing, and the rows that end turned fail; in
+     * `TilePorts.quarterTurns`, answer 1 always, and those that end where they began do; in `LayoutEditorSelection`, leave
+     * `turnTiles` out of the paste, the fill or the copy, and the rows named so do; in `AutonomySession.rebuild`, store
+     * every run's direction, and the one-way road's do.
+     */
+    @Test(dataProvider = "turns")
+    public void testATurnTakesWhatIsKeptBySideAlong(String what, boolean curve, String steps, String sides) throws Exception
+    {
+        final TileKey stands = new TileKey(PAGE, 7, 3), approach = new TileKey(PAGE, 3, 3);
+        final String start = curve ? "S E S W" : "E W E W";
+        LayoutEditor editor = open();
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                LayoutDiagram page = editor.getMarklinLayout();
+                if (curve) page.addComponent(LayoutDiagramComponent.componentType.FEEDBACK_CURVE, 7, 3, 0, 0, 12, 24,
+                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
+                // A one-way road the straight above it joins while turned, and one it joins itself
+                for (int x = 1; x < 3; x++) page.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, x, 4, x - 1, 0, 0,
+                    0, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
+                return null;
+            });
+            inTheSetup(setup ->
+            {
+                for (TileKey each : new TileKey[] {stands, approach})
+                {
+                    setup.setBarredArrivals(each, java.util.Collections.singleton(
+                        org.traincontrol.automationui.TilePorts.Side.valueOf(start.substring(0, 1))));
+                    setup.setTileLength(each, 40);
+                    setup.getConfiguration("Main").getJSONObject("points").put(each.toString(), new org.json.JSONObject()
+                        .put("facing", start.substring(2, 3)).put("arrivedFrom", start.substring(4, 5))
+                        .put("homeFacing", start.substring(6)).put("home", "Test").put("priority", 4));
+                }
+                setup.setTileDirection(new TileKey(PAGE, 2, 4), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
+                    org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
+            });
+            Components.onTheEventThread(() ->
+            {
+                ui.getAutonomySession().rebuild();
+                return ui.getAutonomySession().saveQuietly();
+            });
+
+            java.util.Map<String, Object> all = pageAndSetup(editor);
+            java.util.Map<String, String> files = theSetupsFiles();
+
+            play(editor, steps.split(", "));
+
+            assertEquals(sidesOf(stands), sides.isEmpty() ? start : sides, what);
+            assertEquals(sidesOf(approach), steps.contains("pick 3,3") && !sides.isEmpty() ? sides : start, what + ", Approach");
+
+            // Only what is kept by side, and the pieces, are other than they were
+            if (sides.isEmpty())
+            {
+                assertEquals(pageAndSetup(editor), all, what);
+                assertEquals(theSetupsFiles(), files, what + ", on disk");
+            }
+            else
+            {
+                assertTrue(theSetupsFiles().toString().contains(sides.substring(2, 3)), "not saved: " + what);
+
+                java.util.Map<String, Object> turned = pageAndSetup(editor);
+                int undone = 0;
+                for (; editor.canUndo(); undone++) play(editor, "undo");
+                assertEquals(pageAndSetup(editor), all, what + ", undone");
+                assertEquals(theSetupsFiles(), files, what + ", undone, on disk");
+                while (undone-- > 0) play(editor, "redo");
+                assertEquals(pageAndSetup(editor), turned, what + ", redone");
+            }
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** The side closed to arrivals, the facing, the side come in by and the home's facing kept of a square. */
+    private static String sidesOf(TileKey square)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+            org.json.JSONObject point = setup.getConfiguration("Main").getJSONObject("points").getJSONObject(square.toString());
+
+            return setup.getBarredArrivals(square).toString().replaceAll("[\\[\\]]", "") + " " + point.optString("facing") + " "
+                + point.optString("arrivedFrom") + " " + point.optString("homeFacing");
+        });
+    }
+
+    /** The setup's files as they lie on the disk, but the note a dead window leaves. */
+    private static java.util.Map<String, String> theSetupsFiles() throws Exception
+    {
+        java.util.Map<String, String> out = new java.util.TreeMap<>();
+
+        for (java.io.File file : new java.io.File(sandbox.getFolder(), "config/autonomy").listFiles())
+        {
+            if (file.getName().equals("setup.json") || file.getName().startsWith("configuration"))
+            {
+                out.put(file.getName(), new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+
+        return out;
+    }
+
+    @DataProvider(name = "turns")
+    public static Object[][] turns()
+    {
+        String round = "rotate 7,3, rotate 7,3, rotate 7,3, rotate 7,3", both = "pick 7,3, pick 3,3, rotate";
+
+        return new Object[][]
+        {
+            {"turned", false, "rotate 7,3", "N S N S"},
+            {"turned and back", false, "rotate 7,3, rotate 7,3", ""},
+            {"turned round", false, round, ""},
+            {"turned and undone", false, "rotate 7,3, undo", ""},
+            {"turned, undone and redone", false, "rotate 7,3, undo, redo", "N S N S"},
+            {"a group", false, both, "N S N S"},
+            {"a group and back", false, both + ", rotate", ""},
+            {"a group, undone", false, both + ", undo", ""},
+            {"a curve", true, "rotate 7,3", "E N E S"},
+            {"a curve, half round", true, "rotate 7,3, rotate 7,3", "N W N E"},
+            {"a curve round", true, round, ""},
+            {"a group beside a one-way road and back", false, "pick 7,3, pick 2,3, rotate, rotate", ""},
+            {"a one-way road, another edit between", false, "rotate 2,4, copy 8,3, paste 8,9, delete 8,9, rotate 2,4", ""},
+            {"its turned copy pasted on", false, "copy 7,3, rotate 7,3, undo, paste 7,3", "N S N S"},
+            {"filled with its turned copy", false, "copy 7,3, rotate 7,3, undo, pick 7,3, fill", "N S N S"},
+            {"its group pasted back", false, "pick 7,3, pick 8,3, copy, rotate, paste 7,3", ""},
+            {"another turned, a shift after", false, "rotate 3,3, undo, rotate 7,3, shiftDown 0,9", "N S N S"},
         };
     }
 
@@ -1967,6 +2111,7 @@ public class testTheTrackEditorByHand
                     I18n.t("layout.ui." + words[0]));
             }
             else if (words[0].equals("+") || words[0].equals("-")) Components.press(Components.withText(editor, words[0]));
+            else if (words[0].equals("fill")) Components.onTheEventThread(editor::fillSelection);
             else if (words[0].equals("click")) Mouse.click(on);
             else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
             else if (words[0].equals("drag"))

@@ -2444,6 +2444,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return this.selectionOps.copySelection();
     }
 
+    /** The squares of a cut held and not yet pasted, with their pieces (`LayoutEditorSelection.emptyCutOrigins`). */
+    public Map<TileGraph.TileKey, LayoutDiagramComponent> squaresCut()
+    {
+        return this.selectionOps.emptyCutOrigins();
+    }
+
     /**
      * Whether a group copy is waiting to be pasted.
      */
@@ -3968,13 +3974,16 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         // Both halves of the edit, or neither, but not what Save has just written (OB-663)
-        if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
+        if (this.settledByDiscarding)
+        {
+            undoPoint.undoAutonomyEdits();
+            undoOps.holdAsBeforeTheEdits();
+        }
         else undoPoint.forget();
 
         // The names, trains and homes of a cut group built over are free to give away in the setup, and a
         // page action may rename or delete the page they are kept for (OB-665)
-        if ((this.settledByDiscarding || autonomy || pageAction != null) && this.groupClipboard != null)
-            this.groupClipboard.waiting = null;
+        if ((autonomy || pageAction != null) && this.groupClipboard != null) this.groupClipboard.waiting = null;
 
         changingPage = true;
 
@@ -4090,8 +4099,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 return;
             }
 
-            // Everything about squares on the page left is cleared before the diagram changes.  A pending cut is kept:
-            // `emptyCutOrigins` skips other pages, so coming back keeps it.
+            // Everything about squares on the page left is cleared before the diagram changes.  A pending cut is kept, for
+            // a paste on any page.
 
             this.selection.clear();
             this.previewSelection.clear();

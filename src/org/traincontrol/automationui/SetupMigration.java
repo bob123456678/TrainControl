@@ -242,9 +242,11 @@ public final class SetupMigration
             // Only squares this setup can see: excluding a page must be reversible, so its restrictions stay
             if (!owner.getStationIndex().squares().contains(entry.getKey())) continue;
 
+            // The piece's own sides, as one that meets no track for now stays closed (OB-704)
+            LayoutDiagramComponent sensor = owner.graph.getTiles().get(entry.getKey());
             Set<Side> live = new LinkedHashSet<>(entry.getValue());
 
-            live.retainAll(owner.stations().arrivalSides(entry.getKey()));
+            live.removeIf(side -> !TilePorts.contactRoad(sensor.getType(), sensor.getOrientation()).touches(side));
 
             if (live.size() != entry.getValue().size()) owner.store.setBarredArrivals(entry.getKey(), live);
         }
