@@ -1,7 +1,5 @@
 package core;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,11 +13,11 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.LayoutSandbox;
 import support.Reflect;
+import support.Scenario;
+import static support.StandingTrain.squareNamed;
 
 /**
  * A train turned where it stands is not sent out into another train's tail (OB-285): its tail is on the side it will
@@ -33,9 +31,7 @@ import support.Reflect;
  */
 public class testATurnedTrainIsNotSentIntoAnotherTail
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
+    private static Scenario scenario;
     private static Layout layout;
 
     private static Locomotive turned;
@@ -51,23 +47,16 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        scenario = Scenario.open("live-snapshot");
 
-        model = support.TestStation.simulated();
+        layout = LayoutSandbox.builtWithNoTrains(scenario.getModel(), scenario.getSession());
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-        session.rebuild();
-
-        layout = support.LayoutSandbox.builtWithNoTrains(model, session);
-
-        List<String> names = model.getLocList();
+        List<String> names = scenario.getModel().getLocList();
 
         if (names.size() < 2) throw new AssertionError("this fixture needs two locomotives");
 
-        turned = model.getLocByName(names.get(0));
-        parked = model.getLocByName(names.get(1));
+        turned = scenario.getModel().getLocByName(names.get(0));
+        parked = scenario.getModel().getLocByName(names.get(1));
 
         turnedWas = turned.getTrainLength();
         parkedWas = parked.getTrainLength();
@@ -83,8 +72,17 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
 
         assertNotNull(wayOut, "precondition: no rail leaves Tunnel's southbound copy for BottomMainAPre");
 
-        // The copy of TunnelRightPark a train stands on having come in over the points the way out runs over.
-        for (String name : session.getStationIndex().pointNamesAt(named("TunnelRightPark")))
+        findTheParkComeInOverTheWayOut();
+
+        assertNotNull(inThePark, "precondition: no copy of TunnelRightPark is come into over the track Tunnel's way south"
+            + " runs over");
+    }
+
+    /** The copy of TunnelRightPark a train stands on having come in over the points the way out runs over, and that way in. */
+    private static void findTheParkComeInOverTheWayOut()
+    {
+        for (String name : scenario.getSession().getStationIndex().pointNamesAt(squareNamed(scenario.getSession(),
+            "TunnelRightPark")))
         {
             Point copy = layout.getPoint(name);
 
@@ -92,37 +90,29 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
 
             for (Edge in : layout.getNeighborsAndIncoming(copy))
             {
-                if (in.getEnd() != copy) continue;
+                if (in.getEnd() != copy || java.util.Collections.disjoint(in.getPlaceIds(), wayOut.getPlaceIds())) continue;
 
-                List<String> shared = new java.util.ArrayList<>(in.getPlaceIds());
-
-                shared.retainAll(wayOut.getPlaceIds());
-
-                if (!shared.isEmpty())
-                {
-                    inThePark = copy;
-                    parkApproach = in;
-                }
+                inThePark = copy;
+                parkApproach = in;
             }
         }
-
-        assertNotNull(inThePark, "precondition: no copy of TunnelRightPark is come into over the track Tunnel's way south"
-            + " runs over");
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
+        if (scenario == null) return;
+
         try
         {
             if (turned != null) turned.setTrainLength(turnedWas);
             if (parked != null) parked.setTrainLength(parkedWas);
 
-            if (model != null) model.stop();
+            scenario.getModel().stop();
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            scenario.close();
         }
     }
 
@@ -137,16 +127,6 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
             point.setArrivedFrom(null);
             point.setArrivedAlong(null);
         }
-    }
-
-    private static TileKey named(String name)
-    {
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            if (name.equals(session.getStore().getPointName(key))) return key;
-        }
-
-        return null;
     }
 
     /** The train at Tunnel: came in from the south, turned where it stands, so its tail lies on its way out. */
@@ -183,6 +163,15 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
         return false;
     }
 
+    /** A three-unit train in the park lies back across the points on Tunnel's way south. */
+    private static void parkATrainAcrossTheWayOut()
+    {
+        parkATrainOf(3);
+
+        assertTrue(parkedTailLiesOnTheWayOut(), "precondition: a three-unit train in TunnelRightPark does not lie on"
+            + " Tunnel's way south");
+    }
+
     /** The railway refuses the turned train's way out while the parked train's tail lies across it. */
     @Test
     public void testTheRailwayRefusesTheWayOutAcrossAnotherTail() throws Exception
@@ -199,10 +188,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
             + " turned train's way south from Tunnel is refused anyway, so the claim below is not about a tail");
 
         // THE CASE: three units, lying back across the points at column 7.
-        parkATrainOf(3);
-
-        assertTrue(parkedTailLiesOnTheWayOut(), "precondition: a three-unit train in TunnelRightPark does not lie on"
-            + " Tunnel's way south");
+        parkATrainAcrossTheWayOut();
 
         assertFalse(layout.isPathClear(Arrays.asList(wayOut), turned, false), "a train turned at Tunnel was cleared south"
             + " through the points a train in TunnelRightPark is lying across: its own tail was the first found on its"
@@ -215,31 +201,29 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     {
         standTheTurnedTrain();
 
-        parkATrainOf(3);
-
-        assertTrue(parkedTailLiesOnTheWayOut(), "precondition: a three-unit train in TunnelRightPark does not lie on"
-            + " Tunnel's way south");
+        parkATrainAcrossTheWayOut();
 
         HomeStaging staging = HomeStaging.snapshot(layout);
 
-        Method passes = Reflect.method(HomeStaging.class,
-            "passesTheTailsOfTrainsThatHaveNotMoved", Edge.class, Locomotive.class, Map.class);
-
-        Field startField = Reflect.field(HomeStaging.class, "start");
-
         @SuppressWarnings("unchecked")
-        Map<Point, Locomotive> start = new LinkedHashMap<>((Map<Point, Locomotive>) startField.get(staging));
+        Map<Point, Locomotive> start = new LinkedHashMap<>((Map<Point, Locomotive>) Reflect.get(HomeStaging.class, staging, "start"));
 
         // THE CONTROL: once the parked train has moved, its tail is not where it was.
         Map<Point, Locomotive> parkedGone = new LinkedHashMap<>(start);
 
         parkedGone.remove(inThePark);
 
-        assertTrue((Boolean) passes.invoke(staging, wayOut, turned, parkedGone), "control: with the parked train gone,"
+        assertTrue(returnHomeSendsItOut(staging, parkedGone), "control: with the parked train gone,"
             + " Return Home still refuses the turned train's way south, so the claim below is not about its tail");
 
-        assertFalse((Boolean) passes.invoke(staging, wayOut, turned, start), "Return Home let the train turned at Tunnel"
+        assertFalse(returnHomeSendsItOut(staging, start), "Return Home let the train turned at Tunnel"
             + " out south through the points a train in TunnelRightPark is lying across, because the turned train's own"
             + " tail was the first found there (OB-285)");
+    }
+
+    /** Whether Return Home's plan would send the turned train out with the trains standing so. */
+    private static boolean returnHomeSendsItOut(HomeStaging staging, Map<Point, Locomotive> standing)
+    {
+        return Reflect.call(HomeStaging.class, staging, "passesTheTailsOfTrainsThatHaveNotMoved", wayOut, turned, standing);
     }
 }

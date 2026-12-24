@@ -1,12 +1,12 @@
 package regression;
 
 import java.util.Arrays;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -16,10 +16,13 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import static support.Diagrams.aPageWithARunAndALabel;
 import support.MenuPage;
 import static support.MenuPage.itemNames;
+import support.Menus;
 import support.Reflect;
-import static support.Diagrams.aPageWithARunAndALabel;
+import support.StationDoors;
 
 /**
  * Control+N offers a station name exactly where the right-click menu does (FR-086): the key asks what the menu asks,
@@ -40,32 +43,32 @@ public class testControlNAsksTheMenusQuestion
         {
             AutonomySession session = fixture.session;
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             TileKey track = new TileKey("main", 3, 1);
 
             // The control: a square the menu offers a name on, and the key agrees.
-            javax.swing.JPopupMenu menu = panel.buildTileMenu(track, null);
+            JPopupMenu menu = panel.buildTileMenu(track, null);
 
             assertNotNull(menu, "precondition: no menu on the plain track at " + track);
 
             assertTrue(offersAName(menu), "precondition: the menu on plain track offers no station name - "
                 + itemNames(menu) + " - so there is nothing for the key to agree with");
 
-            assertTrue(keyOffersAName(panel, track),
+            assertTrue(panel.offersAStationName(track),
                 "the key offers no station name on plain track where the menu does: " + itemNames(menu));
 
             // The squares the menu sends to its text menu (a label, an empty square) carry no track and count as
             // ignored; a predicate asking `ignores` before the text branch would refuse them.
             for (TileKey square : new TileKey[] { new TileKey("main", 3, 3), new TileKey("main", 4, 2) })
             {
-                javax.swing.JPopupMenu there = panel.buildTileMenu(square, null);
+                JPopupMenu there = panel.buildTileMenu(square, null);
 
                 assertTrue(there != null && offersAName(there),
                     "precondition: the menu offers no station name on the text or empty square " + square + ": "
                     + itemNames(there));
 
-                assertTrue(keyOffersAName(panel, square),
+                assertTrue(panel.offersAStationName(square),
                     "Control+N offers no station name on " + square + ", a text or empty square, where the menu offers "
                     + itemNames(there) + " (MFV-C3)");
             }
@@ -73,12 +76,12 @@ public class testControlNAsksTheMenusQuestion
             // An ignored square: the same track, its page left out of autonomy.
             session.setPageExcluded("main", true);
 
-            javax.swing.JPopupMenu ignored = panel.buildTileMenu(track, null);
+            JPopupMenu ignored = panel.buildTileMenu(track, null);
 
             assertFalse(ignored != null && offersAName(ignored),
                 "precondition: the menu still offers a station name on an ignored square: " + itemNames(ignored));
 
-            assertFalse(keyOffersAName(panel, track),
+            assertFalse(panel.offersAStationName(track),
                 "Control+N offers the station chooser on " + track + ", a square on a page left out of autonomy, where"
                 + " the right-click menu offers " + (ignored == null ? "nothing" : itemNames(ignored).toString())
                 + " (MFR-B3)");
@@ -98,17 +101,17 @@ public class testControlNAsksTheMenusQuestion
         {
             AutonomySession session = fixture.session;
 
-            final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            final AutonomyEditorPanel panel = panelOver(session);
 
             final TileKey track = new TileKey("main", 3, 1);
 
             session.setPageExcluded("main", true);
 
-            assertFalse(asked(panel, "canBeNamed", track), "precondition: Control+S would open a dialog on " + track);
+            assertFalse(panel.canBeNamed(track), "precondition: Control+S would open a dialog on " + track);
             assertFalse(panel.offersALength(track), "precondition: Control+E would open a dialog on " + track);
-            assertFalse(keyOffersAName(panel, track), "precondition: Control+N would open a dialog on " + track);
+            assertFalse(panel.offersAStationName(track), "precondition: Control+N would open a dialog on " + track);
             assertFalse(panel.offersAMaximumTrainLength(track), "precondition: Control+B would open a dialog on " + track);
-            assertFalse(keyOffers(panel, "offersAHome", track), "precondition: Control+H would open a dialog on " + track);
+            assertFalse(panel.offersAHome(track), "precondition: Control+H would open a dialog on " + track);
 
             // Every key that is a door onto the menu: S, E, N, B and H.
             String[] keys = { "Control+S", "Control+E", "Control+N", "Control+B", "Control+H" };
@@ -116,26 +119,33 @@ public class testControlNAsksTheMenusQuestion
                 () -> panel.showStationNameFor(track), () -> panel.promptMaxTrainLengthFor(track),
                 () -> panel.promptHomeFor(track) };
 
-            // Armed through the panel's own field, not its button: on an ignored page the refresh disables Test a Path,
-            // so a second doClick would do nothing.
-            final java.lang.reflect.Field tool = Reflect.field(AutonomyEditorPanel.class, "tool");
-
-            @SuppressWarnings({ "unchecked", "rawtypes" })
-            final Object testTool = Enum.valueOf((Class) tool.getType(), "TEST");
-
             for (int i = 0; i < keys.length; i++)
             {
-                if (!asked(panel, "anythingIsArmed", null)) tool.set(panel, testTool);
+                if (!aGestureIsArmed(panel)) armTestAPath(panel);
 
-                assertTrue(asked(panel, "anythingIsArmed", null), "precondition: Test a Path did not arm before " + keys[i]);
+                assertTrue(aGestureIsArmed(panel), "precondition: Test a Path did not arm before " + keys[i]);
 
                 presses[i].run();
 
-                assertFalse(asked(panel, "anythingIsArmed", null),
+                assertFalse(aGestureIsArmed(panel),
                     keys[i] + " left Test a Path armed, where the right-click menu puts it down before offering anything"
                     + " - one key disarms a gesture and another leaves it waiting for a click (MFV-C4)");
             }
         }
+    }
+
+    private static boolean aGestureIsArmed(AutonomyEditorPanel panel)
+    {
+        return AutonomyPanel.call(panel, "anythingIsArmed");
+    }
+
+    /** Through the panel's own field, not its button: on an ignored page the refresh disables Test a Path. */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static void armTestAPath(AutonomyEditorPanel panel) throws Exception
+    {
+        Class<?> tools = Reflect.field(AutonomyEditorPanel.class, "tool").getType();
+
+        Reflect.set(AutonomyEditorPanel.class, panel, "tool", Enum.valueOf((Class) tools, "TEST"));
     }
 
     /**
@@ -161,10 +171,10 @@ public class testControlNAsksTheMenusQuestion
             // The other station's name on this station's square, and nowhere else - as a drag leaves it
             session.captions().setCaption(here, other);
 
-            assertEquals(session.captions().captionsFor(other), java.util.Collections.singleton(here),
+            assertEquals(session.captions().captionsFor(other), Collections.singleton(here),
                 "precondition: the other station is not named on this square alone: " + session.captions().captionsFor(other));
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             assertTrue(panel.offersAStationName(here), "precondition: the menu offers no live Show a Station Name Here on a"
                 + " station square showing another station's name, which SVV-C6 and SVX-B2 made live");
@@ -220,7 +230,7 @@ public class testControlNAsksTheMenusQuestion
 
             assertEquals(session.captions().captionsFor(other).size(), 2, "precondition: " + session.captions().captionsFor(other));
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             AutonomyEditorPanel.answerTakeAnotherNameForTests(false);
 
@@ -271,14 +281,14 @@ public class testControlNAsksTheMenusQuestion
             session.getStore().setCaption(here, station);
             session.getStore().setCaption(there, station);
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             assertFalse(panel.canDropCaption(here, new TileKey("second", 3, 3), null),
                 "a label can be dropped on a square of another page");
 
             assertFalse(panel.moveCaption(here, new TileKey("second", 3, 3), null), "a label was moved onto another page");
 
-            assertEquals(session.captions().captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(here, there)),
+            assertEquals(session.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(here, there)),
                 "a refused drop changed the captions");
 
             // On its own page it moves, and the other page's is left alone
@@ -287,7 +297,7 @@ public class testControlNAsksTheMenusQuestion
             assertTrue(panel.canDropCaption(here, free, null), "a label cannot be dropped on a free square of its own page");
             assertTrue(panel.moveCaption(here, free, null), "the label did not move on its own page");
 
-            assertEquals(session.captions().captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(free, there)),
+            assertEquals(session.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(free, there)),
                 "moving the label took the other page's caption of the station off");
         }
     }
@@ -316,20 +326,20 @@ public class testControlNAsksTheMenusQuestion
             session.stations().setPointName(station, "Hauptbahnhof");
             session.getStore().setCaption(new TileKey("main", 5, 2), station);
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             String name = I18n.t("autosetup.ui.menuShowStationHere");
 
             // The control: a blank square inside the drawn area is offered, live
-            javax.swing.JMenuItem live = itemNamed(panel.buildTileMenu(inside, null), name);
+            JMenuItem live = Menus.direct(panel.buildTileMenu(inside, null), name);
 
             assertTrue(live != null && live.isEnabled(), "precondition: no live name item on a blank square inside the area");
-            assertTrue(keyOffersAName(panel, inside), "precondition: Control+N offers no name on a blank square inside the area");
+            assertTrue(panel.offersAStationName(inside), "precondition: Control+N offers no name on a blank square inside the area");
             assertTrue(panel.canDropCaption(new TileKey("main", 5, 2), inside, null), "precondition: a label cannot be dropped"
                 + " on a blank square inside the area");
 
             // Outside it: present, grayed, and the reason on the tooltip
-            javax.swing.JMenuItem shown = itemNamed(panel.buildTileMenu(outside, null), name);
+            JMenuItem shown = Menus.direct(panel.buildTileMenu(outside, null), name);
 
             assertNotNull(shown, "the item is gone from the menu of a square outside the area, rather than greyed");
             assertFalse(shown.isEnabled(), "Show a Station Name Here is live on a square the diagram does not draw");
@@ -338,7 +348,7 @@ public class testControlNAsksTheMenusQuestion
                 && shown.getToolTipText().contains(I18n.t("autosetup.ui.captionOutsideTheDrawnArea")),
                 "the greyed item does not say why: " + shown.getToolTipText());
 
-            assertFalse(keyOffersAName(panel, outside), "Control+N offers a name on a square the diagram does not draw");
+            assertFalse(panel.offersAStationName(outside), "Control+N offers a name on a square the diagram does not draw");
 
             panel.showStationNameFor(outside);
 
@@ -351,23 +361,6 @@ public class testControlNAsksTheMenusQuestion
 
             assertEquals(session.captions().getCaptionTarget(new TileKey("main", 5, 2)), station, "a refused drop took the caption off");
         }
-    }
-
-    /** A private boolean question of the panel's, with the square or with nothing. */
-    private static boolean asked(AutonomyEditorPanel panel, String name, TileKey tile) throws Exception
-    {
-        java.lang.reflect.Method method = tile == null
-            ? AutonomyEditorPanel.class.getDeclaredMethod(name)
-            : AutonomyEditorPanel.class.getDeclaredMethod(name, TileKey.class);
-
-        method.setAccessible(true);
-
-        return (Boolean) (tile == null ? method.invoke(panel) : method.invoke(panel, tile));
-    }
-
-    private static Object field(Object on, String name) throws Exception
-    {
-        return Reflect.get(on.getClass(), on, name);
     }
 
     /**
@@ -386,30 +379,30 @@ public class testControlNAsksTheMenusQuestion
 
             session.stations().setStation(station, true);
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             // The control: a station, where the window offers a home and so must the key.
-            assertTrue(support.StationDoors.offeredInTheWindow(panel, station, "station.home"),
+            assertTrue(StationDoors.offeredInTheWindow(panel, station, "station.home"),
                 "precondition: the window offers no home on the station at " + station);
 
-            assertTrue(keyOffers(panel, "offersAHome", station),
+            assertTrue(panel.offersAHome(station),
                 "Control+H offers no home on the station at " + station + ", where the window does");
 
             // Plain track: no window, none from the key.
-            assertFalse(support.StationDoors.offeredInTheWindow(panel, track, "station.home"),
+            assertFalse(StationDoors.offeredInTheWindow(panel, track, "station.home"),
                 "precondition: the window offers a home on plain track");
 
-            assertFalse(keyOffers(panel, "offersAHome", track),
+            assertFalse(panel.offersAHome(track),
                 "Control+H offers a home on the plain track at " + track
                 + " - a home written onto a square that is not a station (MFW-B1)");
 
             // And the station on a page left out of autonomy: no window there.
             session.setPageExcluded("main", true);
 
-            assertFalse(support.StationDoors.offeredInTheWindow(panel, station, "station.home"),
+            assertFalse(StationDoors.offeredInTheWindow(panel, station, "station.home"),
                 "precondition: the window offers a home on an ignored square");
 
-            assertFalse(keyOffers(panel, "offersAHome", station),
+            assertFalse(panel.offersAHome(station),
                 "Control+H offers a home on " + station + ", on a page left out of autonomy (MFW-B1)");
         }
     }
@@ -425,16 +418,15 @@ public class testControlNAsksTheMenusQuestion
         {
             AutonomySession session = fixture.session;
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             TileKey track = new TileKey("main", 3, 1);
 
-            assertFalse(keyOffers(panel, "offersAHome", track), "precondition: Control+H would open a dialog on " + track);
+            assertFalse(panel.offersAHome(track), "precondition: Control+H would open a dialog on " + track);
 
             panel.promptHomeFor(track);
 
-            Object hint = field(panel, "hint");
-            String shown = hint instanceof javax.swing.JLabel ? String.valueOf(((javax.swing.JLabel) hint).getText()) : "";
+            String shown = AutonomyPanel.hint(panel);
 
             String borrowed = I18n.t("autosetup.ui.infoNotAStationHere");
             String borrowedStart = borrowed.substring(0, borrowed.indexOf('.'));
@@ -465,19 +457,19 @@ public class testControlNAsksTheMenusQuestion
             TileKey empty = new TileKey("main", 4, 2);
 
             // The control: the editor's menu shows the key.
-            AutonomyEditorPanel editor = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel editor = panelOver(session);
 
-            javax.swing.JMenuItem inTheEditor = nameItem(editor.buildTileMenu(empty, null));
+            JMenuItem inTheEditor = nameItem(editor.buildTileMenu(empty, null));
 
             assertTrue(inTheEditor != null && LayoutEditor.STATION_KEY.equals(inTheEditor.getAccelerator()),
                 "precondition: the editor's menu does not show Control+N on " + empty);
 
             // The main window's: the same menu, menu-only.
-            AutonomyEditorPanel mainWindow = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel mainWindow = panelOver(session);
 
             mainWindow.setMenuOnly(true);
 
-            javax.swing.JMenuItem inTheMainWindow = nameItem(mainWindow.buildTileMenu(empty, null));
+            JMenuItem inTheMainWindow = nameItem(mainWindow.buildTileMenu(empty, null));
 
             assertNotNull(inTheMainWindow, "precondition: the main window's menu offers no station name on " + empty);
 
@@ -511,7 +503,7 @@ public class testControlNAsksTheMenusQuestion
             session.stations().setStation(station, true);
             session.stations().setPointName(station, "Hauptbahnhof");
 
-            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+            AutonomyEditorPanel panel = panelOver(session);
 
             String stop = I18n.f("autosetup.ui.menuClearStationHereNamed", session.stations().describeTile(station));
 
@@ -522,11 +514,11 @@ public class testControlNAsksTheMenusQuestion
             // A caption on the signal, through the store's own door, which does not refuse where the menu does
             session.getStore().setCaption(signal, station);
 
-            javax.swing.JPopupMenu onTheSignal = panel.buildTileMenu(signal, null);
+            JPopupMenu onTheSignal = panel.buildTileMenu(signal, null);
 
             assertFalse(offersAName(onTheSignal), "precondition: the menu offers a station name on a signal: " + itemNames(onTheSignal));
 
-            javax.swing.JMenuItem stopOnTheSignal = itemNamed(onTheSignal, stop);
+            JMenuItem stopOnTheSignal = Menus.direct(onTheSignal, stop);
 
             assertNotNull(stopOnTheSignal, "a caption on a signal cannot be stopped from the menu: " + itemNames(onTheSignal));
 
@@ -538,12 +530,12 @@ public class testControlNAsksTheMenusQuestion
             session.getStore().setCaption(track, station);
             session.setPageExcluded("main", true);
 
-            javax.swing.JPopupMenu onTheIgnoredTrack = panel.buildTileMenu(track, null);
+            JPopupMenu onTheIgnoredTrack = panel.buildTileMenu(track, null);
 
             assertFalse(offersAName(onTheIgnoredTrack),
                 "precondition: the menu offers a station name on an ignored square: " + itemNames(onTheIgnoredTrack));
 
-            javax.swing.JMenuItem stopOnTheTrack = itemNamed(onTheIgnoredTrack, stop);
+            JMenuItem stopOnTheTrack = Menus.direct(onTheIgnoredTrack, stop);
 
             assertNotNull(stopOnTheTrack,
                 "a caption on a page left out of autonomy cannot be stopped from the menu: " + itemNames(onTheIgnoredTrack));
@@ -554,83 +546,29 @@ public class testControlNAsksTheMenusQuestion
         }
     }
 
-    /** The menu's item with this text, or null. */
-    private static javax.swing.JMenuItem itemNamed(javax.swing.JPopupMenu menu, String text)
+    /** The editor's panel on the page every claim here uses. */
+    private static AutonomyEditorPanel panelOver(AutonomySession session)
     {
-        if (menu == null) return null;
+        return new AutonomyEditorPanel(session, "main", () -> { });
+    }
 
-        for (java.awt.Component each : menu.getComponents())
+    /** The Show a Station Name Here item, in any of its three wordings, or null. */
+    private static JMenuItem nameItem(JPopupMenu menu)
+    {
+        for (String wording : new String[] {I18n.t("autosetup.ui.menuShowStationHere"),
+            I18n.t("autosetup.ui.menuShowStationHereNamed"), I18n.t("autosetup.ui.menuStationShowsItself")})
         {
-            if (each instanceof javax.swing.JMenuItem && text.equals(((javax.swing.JMenuItem) each).getText()))
-            {
-                return (javax.swing.JMenuItem) each;
-            }
+            JMenuItem item = Menus.direct(menu, wording);
+
+            if (item != null) return item;
         }
 
         return null;
     }
 
-    /** The tooltip of the Show a Station Name Here item, in any of its three wordings, or null. */
-    private static javax.swing.JMenuItem nameItem(javax.swing.JPopupMenu menu)
+    private static boolean offersAName(JPopupMenu menu)
     {
-        if (menu == null) return null;
-
-        java.util.List<String> names = java.util.Arrays.asList(I18n.t("autosetup.ui.menuShowStationHere"),
-            I18n.t("autosetup.ui.menuShowStationHereNamed"), I18n.t("autosetup.ui.menuStationShowsItself"));
-
-        for (java.awt.Component each : menu.getComponents())
-        {
-            if (each instanceof javax.swing.JMenuItem && names.contains(((javax.swing.JMenuItem) each).getText()))
-            {
-                return (javax.swing.JMenuItem) each;
-            }
-        }
-
-        return null;
-    }
-
-    /** A public question of the panel's by name, failing plainly where the panel does not have it. */
-    private static boolean keyOffers(AutonomyEditorPanel panel, String name, TileKey tile) throws Exception
-    {
-        java.lang.reflect.Method asked;
-
-        try
-        {
-            asked = AutonomyEditorPanel.class.getMethod(name, TileKey.class);
-        }
-        catch (NoSuchMethodException none)
-        {
-            fail("AutonomyEditorPanel has no " + name + ": the key asks its own question, not the menu's");
-
-            return false;
-        }
-
-        return (Boolean) asked.invoke(panel, tile);
-    }
-
-    /** What the key acts on - public, so the two doors can be put side by side. */
-    private static boolean keyOffersAName(AutonomyEditorPanel panel, TileKey tile) throws Exception
-    {
-        java.lang.reflect.Method asked;
-
-        try
-        {
-            asked = AutonomyEditorPanel.class.getMethod("offersAStationName", TileKey.class);
-        }
-        catch (NoSuchMethodException none)
-        {
-            fail("AutonomyEditorPanel has no offersAStationName: Control+N asks its own question, which is not the"
-                + " menu's - it does not ask ignores (MFR-B3)");
-
-            return false;
-        }
-
-        return (Boolean) asked.invoke(panel, tile);
-    }
-
-    private static boolean offersAName(javax.swing.JPopupMenu menu)
-    {
-        java.util.List<String> names = itemNames(menu);
+        List<String> names = itemNames(menu);
 
         return names.contains(I18n.t("autosetup.ui.menuShowStationHere"))
             || names.contains(I18n.t("autosetup.ui.menuShowStationHereNamed"));

@@ -4,7 +4,6 @@ import java.awt.event.KeyEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -15,14 +14,12 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Display;
-import support.Reflect;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Railway;
 import static support.StandingTrain.squareNamed;
 
 /**
@@ -40,9 +37,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
 {
     private static final String OUR_TRAIN = "cut and paste probe";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
+    private static Railway railway;
     private static AutonomySession session;
     private static Layout layout;
 
@@ -57,13 +52,9 @@ public class testACutTrainArrivesTheWayItWouldDrive
         Display.needed("the paste door belongs to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        final support.Railway railway = support.Railway.open("live-snapshot");
+        railway = Railway.open("live-snapshot");
 
-        sandbox = railway.sandbox;
-        model = railway.model;
-        ui = railway.ui;
-
-        session = ui.getAutonomySession();
+        session = railway.session();
 
         if (session == null) throw new AssertionError("no autonomy setup on this railway");
 
@@ -71,21 +62,12 @@ public class testACutTrainArrivesTheWayItWouldDrive
         secondary = squareNamed(session, "BottomSecondary");
 
         // BOTTOMMAINA WITH BOTH PLAIN COPIES PLACEABLE AGAIN - see the class comment.
-        SwingUtilities.invokeAndWait(() -> session.stations().setBarredArrivals(mainA, java.util.Collections.<Side>emptySet()));
-
-        model.parseAuto(session.buildConfiguration());
-
-        layout = model.getAutoLayout();
-
-        assertNotNull(layout, "the configuration did not build");
+        Components.run(() -> session.stations().setBarredArrivals(mainA, java.util.Collections.<Side>emptySet()));
 
         // NOTHING OF HIS STANDING ABOUT, so the walk and the landing are about this class's train alone.
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
+        layout = LayoutSandbox.builtWithNoTrains(railway.model, session);
 
-        train = model.newMM2Locomotive(OUR_TRAIN, 2395);
+        train = railway.model.newMM2Locomotive(OUR_TRAIN, 2395);
 
         assertNotNull(train, "could not create this class's train");
     }
@@ -93,20 +75,17 @@ public class testACutTrainArrivesTheWayItWouldDrive
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
+        MainWindow.answerThePlacement(null, null, null);
+
+        if (railway == null) return;
+
         try
         {
-            FacingPrompt.answerForTests(null);
-            ArrivalSidePrompt.answerForTests(null);
-            TailCrossedPrompt.answerForTests(null);
-
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
+            railway.model.deleteLoc(OUR_TRAIN);
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            railway.close();
         }
     }
 
@@ -132,27 +111,9 @@ public class testACutTrainArrivesTheWayItWouldDrive
     @Test(dependsOnMethods = "testBottomMainAHoldsBothHeadings")
     public void testACutTrainGoingWestLandsFacingEast() throws Exception
     {
-        Point from = null;
+        final Point from = theWestboundCopyOfBottomSecondary();
 
-        // THE COPY FACING WEST, where the square has copies: the journey he described is a train going west, and
-        // on a split square the copy IS the heading, so the copy cut from has to be the westbound one - the heading forced
-        // below is only what the cut remembers.  BottomSecondary is one Point on his railway, and then it is that one.
-        Map<String, Side> copies = session.stations().facingsFor(secondary);
-
-        for (Map.Entry<String, Side> copy : copies.entrySet())
-        {
-            Point point = layout.getPoint(copy.getKey());
-
-            if (point == null || !point.isDestination()) continue;
-
-            if (copies.size() == 1 || copy.getValue() == Side.W) from = point;
-        }
-
-        assertNotNull(from, "no copy of BottomSecondary a train may stand on facing west: " + copies);
-
-        final String fromName = from.getName();
-
-        SwingUtilities.invokeAndWait(() -> layout.moveLocomotive(OUR_TRAIN, fromName, false));
+        Components.run(() -> layout.moveLocomotive(OUR_TRAIN, from.getName(), false));
 
         assertTrue(layout.getLocomotiveLocation(train) != null, "the train could not be put on BottomSecondary");
 
@@ -164,16 +125,13 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // GOING WEST, as he described it: the heading the cut remembered.  Set here rather than read, because what
         // the claim is about is a train cut facing west - and west is also the heading BottomMainA's westbound copy
         // holds, which is exactly what let the cut heading through.
-        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(), "cutFacing", Side.W);
+        MainWindow.setCutFacing(railway.ui, Side.W);
 
         // CONTROL+V, with every question answered so nothing waits for a person.
-        FacingPrompt.answerForTests(null);
-
         List<Side> sides = session.stations().unbarredArrivalSides(mainA);
 
-        ArrivalSidePrompt.answerForTests(sides == null || sides.isEmpty() ? null : sides.get(0).name());
-
-        TailCrossedPrompt.answerForTests(TailCrossedPrompt.DISMISSED);
+        MainWindow.answerThePlacement(sides == null || sides.isEmpty() ? null : sides.get(0).name(), null,
+            TailCrossedPrompt.DISMISSED);
 
         assertEquals(gesture(mainA, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainA was not taken");
 
@@ -191,10 +149,34 @@ public class testACutTrainArrivesTheWayItWouldDrive
             + standing.getName() + " - the record and the copy it stands on disagree");
     }
 
-    /** Presses a key over a square, through the diagram's own gesture door. */
+    /**
+     * The journey he described is a train going west, and on a split square the copy IS the heading, so the copy cut from
+     * has to be the westbound one.  BottomSecondary is one Point on his railway, and then it is that one.
+     */
+    private static Point theWestboundCopyOfBottomSecondary()
+    {
+        Point from = null;
+
+        Map<String, Side> copies = session.stations().facingsFor(secondary);
+
+        for (Map.Entry<String, Side> copy : copies.entrySet())
+        {
+            Point point = layout.getPoint(copy.getKey());
+
+            if (point == null || !point.isDestination()) continue;
+
+            if (copies.size() == 1 || copy.getValue() == Side.W) from = point;
+        }
+
+        assertNotNull(from, "no copy of BottomSecondary a train may stand on facing west: " + copies);
+
+        return from;
+    }
+
+    /** Presses a key with Control held over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        Object handled = support.MainWindow.keyOver(ui, over, key, true);
+        Object handled = MainWindow.keyOver(railway.ui, over, key, true);
 
         Components.drain(1);
 

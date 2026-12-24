@@ -5,6 +5,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -16,9 +17,17 @@ import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.event.MenuListener;
 import org.testng.Assert;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.DiagramTrainKeys;
+import org.traincontrol.gui.autonomy.FacingPrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.gui.layout.DiagramMonitorDriver;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -205,6 +214,69 @@ public final class MainWindow
         });
 
         return handled[0];
+    }
+
+    /** Puts this train on the diagram's clipboard as Control+X leaves it, with the way it faced (null: not known). */
+    public static void setCutTrain(TrainControlUI ui, Locomotive train, Side facing)
+    {
+        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive", train));
+
+        setCutFacing(ui, facing);
+    }
+
+    /** The way the train on the diagram's clipboard faced as it was cut, which a paste keeps where it can. */
+    public static void setCutFacing(TrainControlUI ui, Side facing)
+    {
+        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutFacing", facing));
+    }
+
+    /** The train on the diagram's clipboard, or null. */
+    public static Locomotive cutTrain(TrainControlUI ui)
+    {
+        return (Locomotive) Components.onTheEventThread(() -> Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(),
+            "cutLocomotive"));
+    }
+
+    /**
+     * Answers what placing a train may ask, so no dialog waits for a person: the side it came in by, the way it faces and
+     * the farthest sensor its tail crossed (`TailCrossedPrompt.DISMISSED`: Cancel).  Each null is asked on screen again.
+     */
+    public static void answerThePlacement(String cameInBy, Side faces, String tailCrossed)
+    {
+        ArrivalSidePrompt.answerForTests(cameInBy);
+        FacingPrompt.answerForTests(faces);
+        TailCrossedPrompt.answerForTests(tailCrossed);
+    }
+
+    /** Starts drawing this setup's trains on the diagram, whatever the overlay's tick box was left at. */
+    public static void showTheTrains(TrainControlUI ui, AutonomySession session)
+    {
+        final DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+
+        Components.run(() ->
+        {
+            driver.bind(session);
+            driver.setEnabled(true);
+            driver.start();
+        });
+    }
+
+    /** What the diagram draws over the square, waited for until it is as asked, ten seconds at most; null for nothing. */
+    public static TileOverlay awaitMark(TrainControlUI ui, TileKey square, Predicate<TileOverlay> asAsked)
+    {
+        final TileOverlay[] seen = new TileOverlay[1];
+
+        Components.waitFor(() ->
+        {
+            Components.settle();
+            Components.settle();
+
+            seen[0] = ui.getDiagramTileRegistry().overlayAt(square);
+
+            return asAsked.test(seen[0]);
+        }, 10000);
+
+        return seen[0];
     }
 
     /** The menu of the menu bar with this bundle key; fails when the bar has none. */
