@@ -36,4 +36,19 @@ public class testStoredSideNames
         assertNull(sideNamed("north"), "a name that is not a side");
         assertNull(sideNamed(""), "an empty name");
     }
+
+    /**
+     * A list of stored sides turns side by side, either way round; a name that is no side stays, and none is none (OB-689).
+     *
+     * MUTATION: in `TilePorts.turned`, drop the test for a name that is no side, or for null, and those fail.
+     */
+    @Test
+    public void testStoredSidesTurn()
+    {
+        assertEquals(TilePorts.turned("E,W", 1), "S,N");
+        assertEquals(TilePorts.turned("N", -1), "W");
+        assertEquals(TilePorts.turned("N,E", 4), "N,E");
+        assertEquals(TilePorts.turned("north,E", 1), "north,S");
+        assertNull(TilePorts.turned(null, 1));
+    }
 }

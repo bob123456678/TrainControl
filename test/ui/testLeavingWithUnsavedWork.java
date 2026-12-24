@@ -11,6 +11,7 @@ import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -2077,6 +2078,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     protected File fixtureFor(java.lang.reflect.Method test)
     {
         return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
+            "testAStationTurnedWithItsTrainAndBackIsAsItWas",
             "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift").contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
@@ -2167,6 +2169,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         edits.put("group cut and pasted", group.andThen(LayoutEditor::cutSelection).andThen(e -> e.pasteSelection(2, 1)));
         edits.put("group dragged", group.andThen(editor -> editor.moveSelection(1, 2)));
         edits.put("station deleted", editor -> editor.delete(labelAt(editor, 13, 9)));
+        edits.put("station turned", editor -> editor.rotate(labelAt(editor, 13, 9)));
         edits.put("turnout turned", editor -> editor.rotate(aTurnoutOn(editor)));
         edits.put("turnout swapped", editor ->
         {
@@ -2279,6 +2282,74 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
 
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
+    }
+
+    /**
+     * A station turned with its train on it, saved, faces the train and closes the side the turned track says, on the
+     * railway and with nothing in the log; turned back and saved, everything is as it was (OB-689).
+     *
+     * MUTATION: in `AutonomySession.turnTiles`, tell the setup nothing, and the train keeps the side the square no longer
+     * has; leave out `turnTheRailway`, or the turns in `SessionEdits.putBack`, and railway and setup disagree.
+     */
+    @Test(timeOut = 200000)
+    public void testAStationTurnedWithItsTrainAndBackIsAsItWas() throws Exception
+    {
+        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        Map<String, String> before = null;
+
+        for (String visit : new String[] {"nothing", "turned", "back"})
+        {
+            final Watched editor = editPage(station.getPage(), false);
+            final String facing = String.valueOf(atStation(station, "facing"));
+            // Turned, the station is off the track, so only the setup has its train on the last visit
+            final String standing = visit.equals("back") ? null : theTrainAsRailwayAndSetupHaveIt(station);
+            final int turns = visit.equals("nothing") ? 0 : visit.equals("back") ? 4 - turnsOf(editor, station) : 1;
+
+            for (int turn = 0; turn < Math.max(1, turns); turn++) SwingUtilities.invokeAndWait(() ->
+                editor.window.rotate(labelAt(editor.window, station.getX(), station.getY())));
+            if (visit.equals("nothing")) SwingUtilities.invokeAndWait(editor.window::undo);
+
+            // The railway's copy turns with it, and back and forth again with an undo and a redo
+            if (visit.equals("turned"))
+            {
+                final String now = theTrainAsRailwayAndSetupHaveIt(station);
+
+                SwingUtilities.invokeAndWait(editor.window::undo);
+                assertEquals(theTrainAsRailwayAndSetupHaveIt(station), standing, "undone");
+                SwingUtilities.invokeAndWait(editor.window::redo);
+                assertEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "redone");
+            }
+
+            saveAndClose(editor);
+            Components.settle();
+
+            if (visit.equals("turned"))
+            {
+                assertNotEquals(String.valueOf(atStation(station, "facing")), facing, "the train did not turn with its station");
+                assertNotNull(trainOn(station), "the train is gone");
+            }
+            else if (before == null) before = everything();
+            else assertEquals(String.join("\n", whatChanged(before, everything())), "", "turned and back");
+        }
+    }
+
+    /** The facing of the train here and the side it came in by, once the railway and the setup agree. */
+    private String theTrainAsRailwayAndSetupHaveIt(TileKey station)
+    {
+        final String[] at = ui.whereTheTrainsAre().get("EN57-947");
+        final String there = at[4] + " " + at[1];
+
+        assertEquals(there, atStation(station, "facing") + " " + atStation(station, "arrivedFrom"), "railway and setup");
+
+        return there;
+    }
+
+    /** How many turns bring this square's piece back to its first visit's from the one it has. */
+    private static int turnsOf(Watched editor, TileKey at)
+    {
+        final LayoutDiagramComponent piece = editor.window.getMarklinLayout().getComponent(at.getX(), at.getY());
+
+        return piece.getNumOrientations() == 2 ? 3 : 1;
     }
 
     /**

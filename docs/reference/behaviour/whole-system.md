@@ -177,6 +177,9 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
   the carry remembers of each build moves with a move too, and a Cancel or an undo puts it back with every stored leg,
   so a timetable through stations moved stays on those stations. What the carry remembers is taken as the editor opens,
   so a Cancel after two stations' names were swapped puts every leg back on its station too.
+- A piece turned where it stands turns what is kept by side of its square, in every configuration and on the railway:
+  the sides closed to arrivals, the facing and the side come in by of the train there, and its home's facing. Four
+  turns, or a turn and an undo, are the way back; a straight's second turn is too (OB-689).
 - Cancel also keeps what the railway changed alone while the editor was open (an Auto tab setting, a timetable entry, a
   card's pause), with the legs of a kept timetable carried to the names of the edit's last build (OB-343). That holds
   for a card's pause an editor gesture then overtook, and Cancel asks about the gesture even where it leaves the setup

@@ -84,6 +84,7 @@ final class LayoutEditorSelection
             // still has to clear the square it lands ON, which a move does through moveTile: reconcile cannot find a
             // stale station there because the square is not empty.
             if (!move && !itsOwn) forgetBuiltOver(Collections.singleton(landing));
+            if (itsOwn) this.editor.undoOps.turnTiles();
 
             if (move && this.editor.lastX >= 0 && this.editor.lastY >= 0)
             {
@@ -123,8 +124,11 @@ final class LayoutEditorSelection
         this.editor.lastX = held.getX();
         this.editor.lastY = held.getY();
 
-        if (this.editor.toolFlag == LayoutEditor.tool.MOVE && !samePiece(this.editor.lastComponent,
-            this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY))) this.editor.toolFlag = null;
+        // The piece as it is now, as an undo may have turned it
+        LayoutDiagramComponent there = this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY);
+        if (this.editor.toolFlag == LayoutEditor.tool.MOVE && samePiece(this.editor.lastComponent, there))
+            this.editor.lastComponent = there;
+        else if (this.editor.toolFlag == LayoutEditor.tool.MOVE) this.editor.toolFlag = null;
 
         // Also where an undo made the page smaller than what is picked
         if (this.editor.selection.all().stream().map(at -> square(at.getX(), at.getY()))
@@ -150,7 +154,7 @@ final class LayoutEditorSelection
     }
 
     /** Whether two squares' contents are the same piece, however it is turned; an empty square is like another. */
-    private static boolean samePiece(LayoutDiagramComponent a, LayoutDiagramComponent b)
+    static boolean samePiece(LayoutDiagramComponent a, LayoutDiagramComponent b)
     {
         return a == null || b == null ? a == b : a.getType() == b.getType() && a.getRawAddress() == b.getRawAddress();
     }
@@ -234,12 +238,10 @@ final class LayoutEditorSelection
         catch (IOException ex)
         {
             this.editor.parent.getModel().log(ex);
-
             return false;
         }
 
         this.editor.groupClipboard = taken;
-
         return true;
     }
 
@@ -293,7 +295,6 @@ final class LayoutEditorSelection
         if (atX + width >= this.editor.layout.getSx() || atY + height >= this.editor.layout.getSy())
         {
             JOptionPane.showMessageDialog(this.editor, I18n.t("layout.ui.errorPasteWouldLeaveTheDiagram"));
-
             return false;
         }
 
@@ -338,6 +339,7 @@ final class LayoutEditorSelection
             // When the track was cut rather than copied, the setup follows it.  moveTiles is given what was built over as
             // well and does both jobs in one write, so calling forgetBuiltOver too would clear the setup just delivered.
             this.editor.undoOps.moveTiles(moves, builtOver);
+            this.editor.undoOps.turnTiles();
 
             // Blank squares alone are never full, so their second paste is made a copy here
             if (!moves.isEmpty() && held.tiles.stream().noneMatch(tile -> tile.emptied && tile.component != null))
@@ -363,7 +365,6 @@ final class LayoutEditorSelection
         this.editor.refreshGrid();
 
         this.editor.refreshSelectionBorders();
-
         return true;
     }
 
@@ -382,7 +383,6 @@ final class LayoutEditorSelection
         if (!this.editor.selection.fitsAfterMove(dx, dy, this.editor.layout.getSx(), this.editor.layout.getSy()))
         {
             JOptionPane.showMessageDialog(this.editor, I18n.t("layout.ui.errorSelectionWouldLeaveTheDiagram"));
-
             return false;
         }
 
@@ -465,7 +465,6 @@ final class LayoutEditorSelection
         this.editor.refreshGrid();
 
         this.editor.refreshSelectionBorders();
-
         return true;
     }
 
@@ -527,7 +526,6 @@ final class LayoutEditorSelection
 
         this.editor.groupClipboard = carried;
         carried.cut = cut;
-
         return cut;
     }
 
@@ -542,7 +540,6 @@ final class LayoutEditorSelection
         if (!this.editor.hasToolFlag())
         {
             JOptionPane.showMessageDialog(this.editor, I18n.t("layout.ui.errorNothingToFillWith"));
-
             return false;
         }
 
@@ -576,6 +573,7 @@ final class LayoutEditorSelection
             }
 
             forgetBuiltOver(builtOver);
+            this.editor.undoOps.turnTiles();
         }
         catch (IOException ex)
         {
@@ -589,7 +587,6 @@ final class LayoutEditorSelection
         this.editor.refreshGrid();
 
         this.editor.refreshSelectionBorders();
-
         return true;
     }
 
@@ -649,7 +646,6 @@ final class LayoutEditorSelection
         this.editor.clearSelection();
 
         this.editor.refreshGrid();
-
         return true;
     }
 
@@ -687,6 +683,8 @@ final class LayoutEditorSelection
                     this.editor.parent.getModel().log(ex);
                 }
             }
+
+            this.editor.undoOps.turnTiles();
         }
         finally
         {
@@ -696,7 +694,6 @@ final class LayoutEditorSelection
         this.editor.refreshGrid();
 
         this.editor.refreshSelectionBorders();
-
         return true;
     }
 
@@ -763,6 +760,7 @@ final class LayoutEditorSelection
             try
             {
                 this.editor.layout.addComponent(lc, this.editor.grid.getCoordinates(label)[0], this.editor.grid.getCoordinates(label)[1]);
+                this.editor.undoOps.turnTiles();
             }
             catch (IOException ex)
             {

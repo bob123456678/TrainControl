@@ -171,7 +171,7 @@ public class AutonomySession
     /** A page was renamed since these LayoutDiagrams were handed over: `RailwayFold.capture` refuses until `open`. */
     boolean pagesStale = false;
 
-    /** Squares moved, removed or built over since the railway was built: no fold until `open`. */
+    /** Squares moved, turned, removed or built over since the railway was built: no fold until `open`. */
     boolean squaresMoved = false;
 
     /** A page renamed: the setup's squares on it, and the railway's. */
@@ -216,7 +216,6 @@ public class AutonomySession
         int forgotten = store.deletePage(page);
 
         markPagesStale();
-
         return forgotten;
     }
 
@@ -325,6 +324,7 @@ public class AutonomySession
         Map<TileKey, Map<RouteId, Direction>> brought = graph.getNormalizedToArms();
 
         for (Map<TileKey, Map<RouteId, Direction>> run : graph.getNormalizedRuns().values()) brought.putAll(run);
+        if (halfWayRound) brought.clear();
 
         for (Map.Entry<TileKey, Map<RouteId, Direction>> square : brought.entrySet())
         {
@@ -397,7 +397,6 @@ public class AutonomySession
         if (standing == null) return null;
 
         String name = standing.optString("name", "");
-
         return name.trim().isEmpty() ? null : name;
     }
 
@@ -405,7 +404,6 @@ public class AutonomySession
     JSONObject activeConfiguration()
     {
         String active = store.getActiveConfiguration();
-
         return active == null ? null : store.getConfiguration(active);
     }
 
@@ -413,14 +411,12 @@ public class AutonomySession
     JSONObject activeSection(String key)
     {
         JSONObject configuration = activeConfiguration();
-
         return configuration == null || !configuration.has(key) ? null : configuration.getJSONObject(key);
     }
 
     private JSONObject pointOf(TileKey tile)
     {
         JSONObject points = activeSection("points");
-
         return points == null ? null : points.optJSONObject(tile.toString());
     }
     /**
@@ -462,7 +458,6 @@ public class AutonomySession
         try
         {
             saveWithoutReconciling();
-
             return true;
         }
         catch (IOException e)
@@ -556,6 +551,34 @@ public class AutonomySession
         return changed || !graph.getNormalizedRuns().isEmpty() || !graph.getNormalizedToArms().isEmpty();
     }
 
+    /**
+     * Turns the sides kept of squares whose pieces were turned where they stand, by quarters clockwise, in the setup and on
+     * the railway (OB-689); true if any was kept.
+     */
+    public boolean turnTiles(Map<TileKey, Integer> turns)
+    {
+        if (!store.turnTiles(turns)) return false;
+
+        squaresMoved = true;
+        edits().turnTheRailway(turns);
+
+        // A piece half way round may lie against other track, whose direction it must not take
+        halfWayRound = true;
+        try
+        {
+            touched();
+        }
+        finally
+        {
+            halfWayRound = false;
+        }
+
+        return true;
+    }
+
+    /** Whether `rebuild` leaves the directions as stored. */
+    private volatile boolean halfWayRound;
+
     /** Squares just built over, which take their runs' direction silently (OB-361). */
     Set<TileKey> joiningTheirRuns = Collections.emptySet();
 
@@ -571,7 +594,6 @@ public class AutonomySession
         Map<TileKey, TileKey> one = new LinkedHashMap<>();
 
         one.put(from, to);
-
         return moveTiles(one);
     }
 
@@ -657,7 +679,6 @@ public class AutonomySession
 
         // Only before the first rebuild, when nothing runs; otherwise derived eagerly (`deriveStationIndex`).
         if (current == null) current = deriveStationIndex();
-
         return current;
     }
 
@@ -676,7 +697,6 @@ public class AutonomySession
         // And the stored names carried to this build's: here, as not every renaming edit rebuilds (a may-turn mark adds
         // named turning copies).
         if (naming != null) edits().carryTheNamesAcross(naming);
-
         return derived;
     }
 
@@ -733,7 +753,6 @@ public class AutonomySession
         if (points == null) return out;
 
         for (String key : points.keySet()) out.put(key, points.getJSONObject(key));
-
         return out;
     }
 
@@ -787,7 +806,6 @@ public class AutonomySession
         if (stored == null) return globals;
 
         for (String key : stored.keySet()) globals.set(key, stored.get(key));
-
         return globals;
     }
 
@@ -914,7 +932,6 @@ public class AutonomySession
         if (name == null) return null;
 
         name = name.trim();
-
         return name.isEmpty() ? null : name;
     }
 
@@ -1171,7 +1188,6 @@ public class AutonomySession
     public String getArrivedFrom(TileKey tile)
     {
         Object value = stations().getPointProperty(tile, "arrivedFrom");
-
         return value == null ? null : value.toString();
     }
 
@@ -1359,7 +1375,6 @@ public class AutonomySession
         dirty = false;
 
         rebuild();
-
         return report;
     }
 

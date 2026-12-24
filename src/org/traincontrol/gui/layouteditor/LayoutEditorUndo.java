@@ -16,6 +16,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.TilePorts;
 
 /**
  * The track editor's undo and redo: taking a snapshot of the page and of its station captions before an edit, and
@@ -42,7 +43,6 @@ final class LayoutEditorUndo
     private Map<String, Object> captionSnapshot()
     {
         AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
         return autonomy == null ? null : autonomy.edits().snapshotPage(this.editor.layout.getName());
     }
 
@@ -163,6 +163,26 @@ final class LayoutEditorUndo
         tellTheSetup(autonomy -> autonomy.moveTiles(inSetup, builtOver));
     }
 
+    /** Has the setup follow the pieces the edit just made turned where they stand, and no piece it moved (OB-689). */
+    void turnTiles()
+    {
+        Step step = this.editor.previousLayoutComponents.peek();
+        Map<TileGraph.TileKey, Integer> turns = new HashMap<>();
+
+        for (LayoutDiagramComponent was : step.page)
+        {
+            TileGraph.TileKey at = new TileGraph.TileKey(this.editor.layout.getName(), was.getX(), was.getY());
+            LayoutDiagramComponent now = this.editor.layout.getComponent(was.getX(), was.getY());
+
+            if (now == null || !LayoutEditorSelection.samePiece(was, now) || step.moved.containsKey(at)
+                || step.moved.containsValue(at) || TilePorts.quarterTurns(was, now) == 0) continue;
+
+            turns.put(at, TilePorts.quarterTurns(was, now));
+        }
+
+        if (!turns.isEmpty()) tellTheSetup(autonomy -> autonomy.turnTiles(turns));
+    }
+
     /** Makes an edit's change to the setup, and saves the setup if it says something changed. */
     boolean tellTheSetup(Predicate<AutonomySession> change)
     {
@@ -201,7 +221,6 @@ final class LayoutEditorUndo
             held.add(step.waiting);
         }
         if (this.editor.groupClipboard != null) held.add(this.editor.groupClipboard.waiting);
-
         return held;
     }
 
