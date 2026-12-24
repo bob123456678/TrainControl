@@ -2587,9 +2587,9 @@ public class testAutonomyDiagramMonitor
     }
 
     /**
-     * The locomotive is turned to face the way the train is going.  An overlay with a heading also draws the LINE, so
-     * each heading is rendered moving and standing and the DIFFERENCE compared.  East and west must differ, and all
-     * four carry about the same ink (a transform moves a picture rather than replacing it).
+     * The locomotive is turned to face the way the train is going: each heading's train is drawn alone, moving and
+     * standing, and the DIFFERENCE compared.  East and west must differ, and all four carry about the same ink (a
+     * transform moves a picture rather than replacing it).
      *
      * MUTATION: ICON_FOLLOWS_TRAVEL false makes every heading identical.
      */
@@ -2633,19 +2633,17 @@ public class testAutonomyDiagramMonitor
     }
 
     /**
-     * Which pixels a MOVING train adds to a square, for a train heading a given way: the same overlay twice, moving and
-     * standing, differenced.  Both draw the same line, so what is left is the locomotive rather than its path.
+     * Which pixels a MOVING train changes on a square, heading a given way: its train alone, moving and standing,
+     * differenced.  Not over its line, which differs with the heading, so an icon never turned would look turned.
      */
     private boolean[] iconOnly(Side to, int size)
     {
         List<TileOverlay.Segment> along =
             Arrays.asList(new TileOverlay.Segment(null, to, State.ACTIVE));
 
-        BufferedImage moving =
-            painted(new TileOverlay(State.ACTIVE, true, true, along), size);
+        BufferedImage moving = trainOf(new TileOverlay(State.ACTIVE, true, true, along), size);
 
-        BufferedImage standing =
-            painted(new TileOverlay(State.ACTIVE, true, false, along), size);
+        BufferedImage standing = trainOf(new TileOverlay(State.ACTIVE, true, false, along), size);
 
         boolean[] differs = new boolean[size * size];
 
