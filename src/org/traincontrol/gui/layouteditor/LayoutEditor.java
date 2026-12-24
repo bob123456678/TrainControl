@@ -536,8 +536,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         super.dispose();
 
+        if (parent == null) return;
+
+        parent.forgetClosedWindows();
+
         // And Edit asked again
-        if (parent != null) parent.editorWindowClosed();
+        parent.editorWindowClosed();
     }
 
     /**

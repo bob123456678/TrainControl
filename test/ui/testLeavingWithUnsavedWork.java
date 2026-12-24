@@ -2282,6 +2282,46 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /**
+     * A train deleted with the track editor open leaves nothing at its station once an edit is thrown away: no facing
+     * and no side it arrived by for the next train there (OB-682).
+     *
+     * MUTATION: in `SetupRepairs.repairLocomotiveInPoints`, leave out the facing.
+     */
+    @Test(timeOut = 120000)
+    public void testATrainDeletedBeforeADiscardLeavesNothingAtItsStation() throws Exception
+    {
+        deleteAndThrowAwayBy("Cancel", "EN57-947");
+        deleteAndThrowAwayBy("page", "EN57-203");
+    }
+
+    private void deleteAndThrowAwayBy(String way, String train) throws Exception
+    {
+        final TileKey station = org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
+            ui.whereTheTrainsAre().get(train)[3]);
+        final Watched editor = editPage(MAIN, false);
+
+        assertNotNull(atStation(station, "facing"), "precondition: the setup has no facing for " + train);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(train, (java.awt.event.MouseEvent) null));
+            assertTrue(Components.waitFor(() -> model.getLocByName(train) == null, 15000), "not deleted: " + answering.asked());
+            Components.settle();
+        }
+
+        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift left at 0,3").accept(editor.window));
+        throwAwayBy(way, editor);
+
+        for (String left : new String[] {"loc", "facing", "arrivedFrom", "arrivedAlong"})
+            assertEquals(atStation(station, left), null, "the station kept the deleted train's " + left);
+    }
+
+    private Object atStation(TileKey station, String key)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().stations().getPointProperty(station, key));
+    }
+
+    /**
      * A shift saved on an exit then refused, and another after it thrown away: the pages and the setup, trains with it,
      * are as the Save left them, for Cancel puts back the page as saved (OB-678).
      *
