@@ -477,7 +477,7 @@ public class testLocomotiveExclusions
             model.parseAuto(s.buildConfiguration());
 
             Point beta = model.getAutoLayout().getPoints().stream()
-                .filter(point -> point.getName().startsWith(tag + "Beta")).findFirst().orElse(null);
+                .filter(point -> point.getName().startsWith(tag + "Beta")).reduce((one, next) -> next).orElse(null);
 
             assertNotNull(beta, tag + ": precondition: Beta was not built");
 
