@@ -930,6 +930,68 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * A station's menu left open closes when Control+V, Control+X or Delete acts on the station under the pointer, so its
+     * Remove cannot take off a train it does not name; a key with nothing to do there leaves it open (OB-719).
+     *
+     * MUTATION: in `DiagramTrainKeys.remembered`, leave out `closeOpenMenu()`, and the menu stays open after all three.
+     */
+    @Test
+    public void testAStationsMenuClosesWhenAKeyActsOnItsTrain() throws Exception
+    {
+        final java.awt.Component keyboard = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
+        final String other = anotherTrain();
+        final StringBuilder open = new StringBuilder();
+
+        FacingPrompt.answerForTests(Side.W);
+        ArrivalSidePrompt.answerForTests("N");
+
+        try
+        {
+            for (int key : new int[] {KeyEvent.VK_V, KeyEvent.VK_X, KeyEvent.VK_DELETE})
+            {
+                final String there = key == KeyEvent.VK_V ? other : HIS_TRAIN;
+
+                standOn(mainB, Side.W);
+
+                if (key == KeyEvent.VK_V)
+                {
+                    gesture(mainB, KeyEvent.VK_X);
+                    SwingUtilities.invokeAndWait(() -> railway().moveLocomotive(other, "BottomMainB (eastbound)", false, true));
+                }
+
+                final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+                assertNotNull(Components.onTheEventThread(() -> itemNamed(menu, I18n.f("layout.ui.menuRemoveLocomotive", there))),
+                    "precondition: the menu does not offer to remove " + there);
+
+                support.Keys.press(keyboard, key, key == KeyEvent.VK_DELETE ? 0 : java.awt.event.InputEvent.CTRL_DOWN_MASK);
+                Components.drain(1);
+
+                assertEquals(standsOn(mainB), key == KeyEvent.VK_V, "precondition: the key did not act on the station");
+
+                if (menu.isShowing()) open.append(' ').append(KeyEvent.getKeyText(key));
+
+                support.Mouse.closeMenus();
+            }
+
+            assertEquals(open.toString(), "", "the station's menu still offers the train that stood there after these");
+
+            final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+            support.Keys.press(keyboard, KeyEvent.VK_DELETE);
+
+            assertTrue(menu.isShowing(), "Delete on an empty station closed its menu");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+            FacingPrompt.answerForTests(null);
+            ArrivalSidePrompt.answerForTests(null);
+            nothingStanding();
+        }
+    }
+
+    /**
      * The right-click Place shows what its save did in a dialog: here a save that left the setup alone for a page that
      * is not loaded (FR-331).
      *

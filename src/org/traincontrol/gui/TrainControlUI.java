@@ -3469,6 +3469,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.diagramLocGestures;
     }
 
+    /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
+    @Override
+    public void closeOpenMenu()
+    {
+        MenuSelectionManager.defaultManager().clearSelectedPath();
+    }
+
     /** The diagram square under the pointer, for the keys; page null when the pointer left the diagram. */
     public void hoveredTile(String page, int x, int y)
     {
@@ -13116,8 +13123,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             private void run(TrainControlUI ui, KeyEvent evt)
             {
-                // A menu left open would go on offering what the key has just changed (OB-706)
-                MenuSelectionManager.defaultManager().clearSelectedPath();
+                ui.closeOpenMenu();
                 action.accept(new Press(ui, evt));
             }
 

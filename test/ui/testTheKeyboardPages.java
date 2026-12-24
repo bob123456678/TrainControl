@@ -537,7 +537,7 @@ public class testTheKeyboardPages
      * A key's menu left open closes when a shortcut acts, so its Paste or Swap cannot empty the key of what is no longer
      * copied, nor paste on the page turned to (OB-706).
      *
-     * MUTATION: in `KeyShortcuts.Row.run`, leave out `clearSelectedPath()`, and W's locomotive leaves the keyboard.
+     * MUTATION: in `KeyShortcuts.Row.run`, leave out `closeOpenMenu()`, and W's locomotive leaves the keyboard.
      */
     @Test
     public void testAKeysMenuClosesWhenAShortcutActs() throws Exception
