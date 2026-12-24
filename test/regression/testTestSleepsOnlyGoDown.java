@@ -26,13 +26,13 @@ import org.testng.annotations.Test;
  */
 public class testTestSleepsOnlyGoDown
 {
-    private static final int SLEEPS_ALLOWED = 210;
+    private static final int SLEEPS_ALLOWED = 196;
 
     /** The milliseconds those sleeps and the quiet waits over 1,000 ms add up to, as far as they are plain numbers. */
-    private static final long SLEEP_MS_ALLOWED = 132143;
+    private static final long SLEEP_MS_ALLOWED = 128253;
 
     /** The waits with no plain number, which the sum cannot see: a swap to a constant lands here. */
-    private static final long UNSUMMED_ALLOWED = 39;
+    private static final long UNSUMMED_ALLOWED = 36;
 
     // Built from pieces so this file does not count itself
     private static final Pattern SLEEP = Pattern.compile("Thread" + "\\.sleep\\(|TimeUnit\\.[A-Z]+\\.sleep\\("
