@@ -178,7 +178,7 @@ public final class StandingTrains
 
             // EVERY SQUARE THE BODY LIES OVER IS CHARGED, the one it stands on first (OB-278), so a running train
             // anchored at a milestone and a train at rest at its destination are walked alike.
-            walkOneTail(anchor, loc, side, road, covered, places);
+            walkTail(anchor, loc, side, road, covered, places, null);
         }
     }
 
@@ -269,26 +269,16 @@ public final class StandingTrains
     }
 
     /**
-     * One standing train's tail, walked (OB-228): the body `walkStandingTrains` runs for each train.  The side and road
-     * are handed in so the Return Home planner can ask about an imagined train without writing onto the running layout.
+     * One standing train's tail, its side and road handed in so the Return Home planner can ask about an imagined train.
+     * A turn moves a train to another copy of its square and not its cars, so it is walked from the copy it came into,
+     * and from its own, whose rail out names squares the rail in does not (OB-711).
      */
-    private void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
-        Map<Edge, Locomotive> covered, Map<String, Locomotive> places)
-    {
-        walkOneTail(standing, loc, arrivedFrom, arrivedAlong, covered, places, null);
-    }
-
-    /**
-     * One standing train's tail walk, also recording how far behind the head each claimed place begins (OB-294), for
-     * whyItWouldMeetItsOwnTail.  A turn moves the train to another copy of its square and not its cars, so it is walked
-     * from the copy it came into first, and from its own for the squares only the rail out names (OB-711).
-     */
-    void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+    void walkTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         Point into = copyItCameInto(standing, arrivedFrom);
-        walkTailFrom(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
-        if (into != standing) walkTailFrom(standing, loc, arrivedFrom, arrivedAlong, covered, places, reach);
+        walkOneTail(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
+        if (into != standing) walkOneTail(standing, loc, arrivedFrom, arrivedAlong, covered, places, reach);
     }
 
     /** The copy of this square that rails reach by this side: itself where one does, or where none does. */
@@ -305,8 +295,11 @@ public final class StandingTrains
         return into;
     }
 
-    /** The walk from one copy of the square. */
-    private void walkTailFrom(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+    /**
+     * The walk from one copy of the square, also recording how far behind the head each claimed place begins (OB-294),
+     * for whyItWouldMeetItsOwnTail.
+     */
+    private void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         int remaining = loc.getTrainLength();
@@ -617,7 +610,7 @@ public final class StandingTrains
 
         if (road == null || road.isEmpty()) return;
 
-        walkOneTail(standing, loc, entrySideOf(road.get(road.size() - 1), standing), road, covered, places);
+        walkTail(standing, loc, entrySideOf(road.get(road.size() - 1), standing), road, covered, places, null);
     }
 
     /**

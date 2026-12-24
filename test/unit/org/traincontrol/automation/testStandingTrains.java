@@ -127,7 +127,7 @@ public class testStandingTrains
      * A train turned to another copy of its square covers what it covered there, and what the rail out on its side names
      * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.
      *
-     * MUTATION: in `StandingTrains.walkOneTail` drop either walk, and this fails.
+     * MUTATION: in `StandingTrains.walkTail` drop either walk, and this fails.
      */
     @Test
     public void testATurnedTrainIsWalkedFromTheCopyItCameInto() throws Exception
