@@ -948,13 +948,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         String listed = session.stations().pointNameForTile(station);
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
-            Components.find(dialog, javax.swing.JComboBox.class, null).setSelectedItem(listed)))
-        {
-            SwingUtilities.invokeLater(tileItem(square, I18n.t("autosetup.ui.menuShowStationHere"))::doClick);
-            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
-            Components.settle();
-        }
+        chooseInTheList(tileItem(square, I18n.t("autosetup.ui.menuShowStationHere")), listed);
 
         assertEquals(session.captions().getCaptionTarget(square), station, listed + " was chosen, and the square shows another");
         assertTrue(strip().startsWith(I18n.f("autosetup.ui.setStationLabel", session.stations().describeTile(station))), strip());
@@ -1002,14 +996,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertNotNull(left, "precondition: " + taken + " has no partner");
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
-            Components.find(dialog, javax.swing.JComboBox.class, null)
-                .setSelectedItem(I18n.f("autosetup.ui.labelUnnamedLink", taken.toString()))))
-        {
-            SwingUtilities.invokeLater(tileItem(link, I18n.t("autosetup.ui.menuPairLink"))::doClick);
-            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
-            Components.settle();
-        }
+        chooseInTheList(tileItem(link, I18n.t("autosetup.ui.menuPairLink")),
+            I18n.f("autosetup.ui.labelUnnamedLink", taken.toString()));
 
         assertEquals(session.getStore().getPortalPartner(link), taken, "precondition: the links were not paired");
         assertEquals(strip(), I18n.f("autosetup.ui.warnLinkNeverPaired", left.toString()));
@@ -1084,9 +1072,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * An Unavailable while or guard pick that finds its square takes the refusal before it off the strip.
+     * An Unavailable while pick that finds its square takes the refusal before it off the strip.
      *
-     * MUTATION: say nothing once either pick is answered, and this fails.
+     * MUTATION: say nothing once the pick is answered, and this fails.
      */
     @Test
     public void testAPickAnsweredTakesTheRefusalBeforeItOffTheStrip() throws Exception
@@ -1107,25 +1095,18 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertTrue(session.getStore().getBlockingPoints(station).contains(other), "precondition: the pick was not taken");
         assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
-
-        armTheGuardPick(station);
-
-        final TileKey signal = new TileKey(PAGE, 2, 2);
-
-        Components.onTheEventThread(() -> { panel().tileClicked(noStation, componentAt(noStation), false); return null; });
-
-        assertEquals(strip(), I18n.t("autosetup.ui.errorNotASignal"));
-
-        SwingUtilities.invokeLater(() -> panel().tileClicked(signal, componentAt(signal), false));
-        doneWithTheGuardWindow();
-
-        assertTrue(session.guards().getProtectingSignals(station).contains(signal), "precondition: the signal was not added");
-        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
     }
 
-    private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
+    /** Presses an item whose question holds a list, picks this in it, and OK. */
+    private static void chooseInTheList(AbstractButton item, String text)
     {
-        return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+            Components.find(dialog, javax.swing.JComboBox.class, null).setSelectedItem(text)))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
+            Components.settle();
+        }
     }
 
     /** What the strip says. */

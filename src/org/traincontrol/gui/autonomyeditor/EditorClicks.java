@@ -151,14 +151,16 @@ final class EditorClicks
                 ? panel.session.directions().setOneWayRun(from, tile)
                 : panel.session.directions().setOneWayRun(tile, from);
 
-            showRestrictionsIfHidden();
+            panel.say(panel.hint, changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath")
+                : I18n.f("autosetup.ui.oneWayDone", changed));
+
+            if (changed >= 0) showRestrictionsIfHidden();
 
             // The arrows, not the diagram (OB-185): redrawing every label would flicker per click.
-            panel.annotationsChanged();
+            if (changed >= 0) panel.annotationsChanged();
 
             // Armed for the next: a yard is several runs.
-            panel.say(panel.hint, I18n.f(panel.tool == AutonomyEditorPanel.Tool.ONE_WAY ? "autosetup.ui.oneWayDoneAgain"
-                : "autosetup.ui.oneWayDone", changed));
+            if (changed >= 0 && panel.tool == AutonomyEditorPanel.Tool.ONE_WAY) panel.say(panel.hint, I18n.f("autosetup.ui.oneWayDoneAgain", changed));
 
             panel.refresh();
             return;
@@ -185,7 +187,7 @@ final class EditorClicks
             String refused = panel.signalPairing.addGuardSignal(guard, station, tile, true);
 
             // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
-            panel.say(panel.hint, refused != null ? refused : I18n.t("autosetup.ui.hintClickToCycle"));
+            if (refused != null) panel.say(panel.hint, refused);
 
             panel.signalFor = null;
 
