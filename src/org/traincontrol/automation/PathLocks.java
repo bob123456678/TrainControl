@@ -303,7 +303,7 @@ public final class PathLocks
             if (stood != null && stood != path.get(0).getStart()) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
             // Now: the start may be given back on the way
-            mine.before = owner.standingTrains().roadRecordedAt(path.get(0).getStart(), loc);
+            mine.roadBefore = owner.standingTrains().roadRecordedAt(path.get(0).getStart(), loc);
 
             for (Edge e : path)
             {

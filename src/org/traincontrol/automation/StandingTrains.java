@@ -133,7 +133,7 @@ public final class StandingTrains
         if (driven.isEmpty()) return new AbstractMap.SimpleImmutableEntry<>(at.getArrivedFrom(), at.getArrivedAlong());
 
         return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), at),
-            roadBehind(trip == null ? null : trip.before, driven));
+            roadBehind(trip == null ? null : trip.roadBefore, driven));
     }
 
     /**

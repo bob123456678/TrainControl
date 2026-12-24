@@ -30,7 +30,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
     and, in front, the whole road it came to the start along, back to a turn, after which its cars lie ahead, or to a place
     met twice, so it never grows past the railway. How far the cars reach is asked at each walk, so a length raised later
-    reaches further back along it (OB-717). The road before is read once, as the route is claimed (`Trip.before`): with
+    reaches further back along it (OB-717). The road before is read once, as the route is claimed (`Trip.roadBefore`): with
     Atomic Routes off the start is given back on the way.
     `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore` and `testATripKeepsTheRoadBeforeItsStart`.
   - **A train as long as its loop lies all round it** (OB-716): the last rail of its road goes back to the place its front

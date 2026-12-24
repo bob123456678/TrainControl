@@ -87,6 +87,14 @@ public final class TrackPlan
         return this;
     }
 
+    /** The rails of one road in turn, all entered by this side: place, length, place, length, place. */
+    public TrackPlan road(String entrySide, Object... way) throws Exception
+    {
+        for (int i = 2; i < way.length; i += 2) rail((String) way[i - 2], (String) way[i], (Integer) way[i - 1], entrySide);
+
+        return this;
+    }
+
     public Layout layout()
     {
         return layout;

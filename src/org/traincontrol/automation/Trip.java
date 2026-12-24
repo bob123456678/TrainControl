@@ -10,8 +10,7 @@ final class Trip
     final List<Edge> path;
     final Layout.ReversalPolicy reversals;
 
-    // The road behind it as it set off, if any (OB-717)
-    List<Edge> before;
+    List<Edge> roadBefore;
 
     // Until the hand-over
     volatile boolean claimed = true;

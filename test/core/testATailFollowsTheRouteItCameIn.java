@@ -438,7 +438,7 @@ public class testATailFollowsTheRouteItCameIn
      * A trip that gives its start back on the way, as with Atomic Routes off, still keeps the road the train had behind it
      * there: its length raised once it stands, it lies on the rail it came to that start by (OB-717, OB-715).
      *
-     * MUTATION: in `StandingTrains.tailAt` read the road before from the trip's start in place of `Trip.before`, and the
+     * MUTATION: in `StandingTrains.tailAt` read the road before from the trip's start in place of `Trip.roadBefore`, and the
      * three cases with Atomic Routes off fail.
      */
     @Test(dataProvider = "longTrips")
@@ -446,8 +446,8 @@ public class testATailFollowsTheRouteItCameIn
     {
         // C -> D -> B -> E -> F, with K -> D and D -> U
         aRailway(2840).stations("TL_C", "TL_K", "TL_D", "TL_U").plain("TL_B", "TL_E").stations("TL_F")
-            .rail("TL_C", "TL_D", 3, "W").rail("TL_K", "TL_D", 3, "S").rail("TL_D", "TL_U", 5, "W")
-            .rail("TL_D", "TL_B", 1, "W").rail("TL_B", "TL_E", 3, "W").rail("TL_E", "TL_F", 3, "W");
+            .road("W", "TL_C", 3, "TL_D", 1, "TL_B", 3, "TL_E", 3, "TL_F")
+            .road("W", "TL_D", 5, "TL_U").road("S", "TL_K", 3, "TL_D");
         layout.setAtomicRoutes(atomic);
 
         List<Edge> behind = over("TL_C", "TL_D");
@@ -529,8 +529,7 @@ public class testATailFollowsTheRouteItCameIn
     {
         // A -> J -> D -> F -> G -> E, D a station it passes, and K -> J the junction's other road
         aRailway(2820).stations("TW_A", "TW_K").plain("TW_J").stations("TW_D").plain("TW_F", "TW_G").stations("TW_E")
-            .rail("TW_A", "TW_J", 3, "W").rail("TW_K", "TW_J", 3, "W").rail("TW_J", "TW_D", 1, "W")
-            .rail("TW_D", "TW_F", 1, "W").rail("TW_F", "TW_G", 3, "W").rail("TW_G", "TW_E", 3, "W");
+            .road("W", "TW_A", 3, "TW_J", 1, "TW_D", 1, "TW_F", 3, "TW_G", 3, "TW_E").road("W", "TW_K", 3, "TW_J");
         layout.setAtomicRoutes(atomic);
 
         loc.setTrainLength(3);
