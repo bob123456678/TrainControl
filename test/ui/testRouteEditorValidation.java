@@ -1486,7 +1486,7 @@ public class testRouteEditorValidation
      * the top line that do not fit beside the others stand under them.
      *
      * MUTATION: drop the `setMinimumSize`, the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, its
-     * `taskbar.top` or `taskbar.left`, or its call from the constructor; or `getPreferredSize` from `header`.
+     * `taskbar.top` or `taskbar.left`, or its call from the constructor; or `getPreferredSize` from `TopLine`.
      */
     @Test
     public void testTheWindowStaysClearOfTheTaskbar() throws Exception

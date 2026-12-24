@@ -848,17 +848,7 @@ public class RouteEditorWindow extends JFrame
     private JPanel header()
     {
         // No leading gap: FlowLayout puts its hgap before the first component too, so struts separate the fields.
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))
-        {
-            /** Two lines high on a screen too narrow for one, where the last fields go under the first. */
-            @Override
-            public Dimension getPreferredSize()
-            {
-                Dimension one = super.getPreferredSize();
-
-                return getWidth() > 0 && getWidth() < one.width ? new Dimension(one.width, 2 * one.height - 4) : one;
-            }
-        };
+        JPanel row = new TopLine();
 
         row.setBackground(Color.WHITE);
 
@@ -889,6 +879,23 @@ public class RouteEditorWindow extends JFrame
         showSensorIfAutomatic();
 
         return row;
+    }
+
+    /** Two lines high on a screen too narrow for one, where the last fields go under the first. */
+    private static final class TopLine extends JPanel
+    {
+        TopLine()
+        {
+            super(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        }
+
+        @Override
+        public Dimension getPreferredSize()
+        {
+            Dimension one = super.getPreferredSize();
+
+            return getWidth() > 0 && getWidth() < one.width ? new Dimension(one.width, 2 * one.height - 4) : one;
+        }
     }
 
     /**
