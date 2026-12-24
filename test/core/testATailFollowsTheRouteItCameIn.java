@@ -430,6 +430,45 @@ public class testATailFollowsTheRouteItCameIn
         }
     }
 
+    /**
+     * Past a station where trains may turn, a train lies on the copy of it that it drove over (OB-714).  Its turning copy is
+     * the same place, comes first by name, and no rail leads on from it.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` take `cameIn` as null behind the first rail, and this fails.
+     */
+    @Test
+    public void testTheTailRunsBackPastAStationWhereTrainsMayTurn() throws Exception
+    {
+        layout = new Layout(model);
+        layout.setSimulate(false);
+        layout.setDefaultLocSpeed(30);
+
+        // B -> A -> J -> S, with K -> J, and A a square of two copies
+        support.TrackPlan.on(layout, model, 2780).stations("TU_B", "TU_K", "TU_A (southbound)").plain("TU_J")
+            .stations("TU_S", "TU_A (northbound, reverse)")
+            .rail("TU_B", "TU_A (southbound)", 1, "N").rail("TU_A (southbound)", "TU_J", 1, "N")
+            .rail("TU_A (northbound, reverse)", "TU_J", 1, "N").rail("TU_K", "TU_J", 1, "N").rail("TU_J", "TU_S", 7, "N");
+
+        for (String copy : new String[] {"TU_A (southbound)", "TU_A (northbound, reverse)"}) layout.getPoint(copy).setBlock("TU_A");
+
+        layout.getPoint("TU_A (northbound, reverse)").setReversing(true);
+
+        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
+
+        Locomotive other = model.getLocByName(model.getLocList().get(1));
+        List<Edge> behind = Arrays.asList(layout.getEdge("TU_B", "TU_A (southbound)"));
+
+        loc.setTrainLength(7);
+        layout.moveLocomotive(loc.getName(), "TU_B", false);
+        drive(null, "TU_B", "TU_A (southbound)", "TU_J", "TU_S");
+        assertTrue(layout.moveLocomotive(other.getName(), "TU_B", false), "could not stand the other train at TU_B");
+        assertTrue(layout.isPathClear(behind, other, false), "control: a train of 7 ends before TU_J");
+
+        loc.setTrainLength(9);
+        assertFalse(layout.isPathClear(behind, other, false), "a train of 9 lies back over TU_A to TU_B, and another train was"
+            + " let onto it");
+    }
+
     /** Sends this test's train over these points, pressing each sensor till it is counted; `passing` runs at the first. */
     private static void drive(Runnable passing, String... names) throws Exception
     {

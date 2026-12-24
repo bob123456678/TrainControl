@@ -12,7 +12,7 @@ import static org.testng.Assert.*;
 
 /**
  * Which way a standing train's road goes back, and which side of its square a train leaves by (FR-298), on Points and
- * Edges alone: `StandingTrains.cameFromAlong` and `whatItHasDriven`, `LayoutStandingRules.sideLeftBy` and `leavesBy`,
+ * Edges alone: `StandingTrains.cameInAt` and `whatItHasDriven`, `LayoutStandingRules.sideLeftBy` and `leavesBy`,
  * all private, read through reflection.  `core.testStandingRulesAnswerAsTheDoorsDo` and the tail tests are their
  * integration tests.
  */
@@ -37,10 +37,10 @@ public class testStandingRoads
         return method.invoke(target, args);
     }
 
-    private static Point cameFromAlong(List<Edge> road, Point here, String... walked) throws Exception
+    private static Point cameInAt(Edge rail, Point here, String side, Edge walkedLast) throws Exception
     {
-        return (Point) call(new StandingTrains(null), StandingTrains.class, "cameFromAlong",
-            new Class<?>[] {List.class, Point.class, Set.class}, road, here, new HashSet<>(Arrays.asList(walked)));
+        return (Point) call(new StandingTrains(null), StandingTrains.class, "cameInAt",
+            new Class<?>[] {Edge.class, Point.class, String.class, Edge.class}, rail, here, side, walkedLast);
     }
 
     @SuppressWarnings("unchecked")
@@ -78,11 +78,10 @@ public class testStandingRoads
     }
 
     /**
-     * A tail goes back along the edge that ENDED at its square, the later arrival where a road passes it twice, and
-     * along an edge that STARTS there only where none ended there (a road the operator gave, laid the other way).
+     * A tail goes back over a rail of its road that ENDS at its square, whatever copy of it, or STARTS there (a road the
+     * operator gave, laid the other way): at rest by the side recorded, behind that straight on, not past a turn.
      *
-     * MUTATION: in `cameFromAlong`, loop over `{true}` instead of `{true, false}`, and a road laid the other way names no
-     * square to go back to.
+     * MUTATION: in `cameInAt` take `rail.getEnd()` alone, or drop the side or `goesOn`, and this fails.
      */
     @Test
     public void testATailGoesBackAlongTheRoad() throws Exception
@@ -92,16 +91,19 @@ public class testStandingRoads
         Point c = at("C", null);
         Point d = at("D", null);
 
-        assertSame(cameFromAlong(Arrays.asList(edge(a, b), edge(b, c)), c), b, "the edge ending at C leads back to B");
-        assertSame(cameFromAlong(Arrays.asList(edge(a, b), edge(d, b)), b), d, "a road passing B twice: the later arrival");
-        assertSame(cameFromAlong(Arrays.asList(edge(b, a)), b), a, "a road laid the other way goes back to where it starts");
-        assertSame(cameFromAlong(Arrays.asList(edge(b, a), edge(c, b)), b), c, "an edge ending here beats one starting here");
+        Edge in = edge(a, b);
+        in.setEntrySide("W");
         Point twin = at("B1", "twins");
 
-        assertSame(cameFromAlong(Arrays.asList(edge(a, twin)), at("B2", "twins")), a, "a copy of the square counts as the square");
-        assertNull(cameFromAlong(Arrays.asList(edge(a, twin)), at("B2", "twins"), "A"), "a square already walked is not gone back to");
-        assertNull(cameFromAlong(null, b), "no road says nothing");
-        assertNull(cameFromAlong(Arrays.asList(edge(a, b), edge(c, null)), d), "a road that never reaches here says nothing");
+        assertSame(cameInAt(in, b, null, null), b, "the edge ending at B, no side recorded");
+        assertSame(cameInAt(in, b, "w", null), b, "the edge ending at B, by the side recorded");
+        assertNull(cameInAt(in, b, "E", null), "the side was changed since the road was driven");
+        assertSame(cameInAt(edge(b, a), b, null, null), b, "a road laid the other way comes in where it starts");
+        assertSame(cameInAt(edge(a, twin), at("B2", "twins"), null, null), twin, "a copy of the square counts as the square");
+        assertNull(cameInAt(edge(a, c), b, null, null), "a road that never reaches here says nothing");
+
+        assertSame(cameInAt(in, b, "E", edge(b, d)), b, "straight on, and the side is of the square it stands on alone");
+        assertNull(cameInAt(in, b, null, edge(b, a)), "it turned there, and its cars lie ahead");
     }
 
     /**
