@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore;
@@ -191,9 +191,9 @@ final class LayoutEditorUndo
         AutonomyCompanionStore store = autonomy.getStore();
         LayoutEditor.HeldGroup held = this.editor.groupClipboard;
         boolean changed;
-        Map<TileGraph.TileKey, String> lost = namesOnEmptySquares(store);
         // What is waiting is in the setup for the change alone, to follow it: nothing off the page is ever written
         if (held != null) store.restorePage(AWAY, held.waiting);
+        Map<TileGraph.TileKey, String> lost = namesOnEmptySquares(store);
         try
         {
             changed = change.test(autonomy);
@@ -206,20 +206,33 @@ final class LayoutEditorUndo
         }
 
         if (changed) this.editor.rememberAutonomy(autonomy);
-        if (!lost.isEmpty()) SwingUtilities.invokeLater(() -> Dialogs.option(this.editor, this.editor.parent.frame(),
-            I18n.t("autosetup.ui.infoNamesForgotten") + "\n\n    " + String.join("\n    ", lost.values()),
-            I18n.t("autosetup.ui.titleSetupTidied"), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null));
+        if (!lost.isEmpty()) new Timer(50, tick ->
+        {
+            if (this.editor.dragWindow != null) return; // The dialog would take the release
+            ((Timer) tick.getSource()).stop();
+            Dialogs.option(this.editor, this.editor.parent.frame(),
+                I18n.t("autosetup.ui.infoNamesForgotten") + "\n\n    " + String.join("\n    ", lost.values()),
+                I18n.t("autosetup.ui.titleSetupTidied"), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null);
+        }).start();
         return changed;
     }
 
-    /** The stations kept for squares empty before this edit, as a cut leaves them: lost, and told, when built on (OB-729). */
+    /** Holds this group, or none, in place of the one held: what waits for that one's paste is lost, and told (OB-736). */
+    void holdInstead(LayoutEditor.HeldGroup next)
+    {
+        if (this.editor.groupClipboard != null) tellTheSetup(autonomy -> autonomy.getStore().deletePage(AWAY) < 0);
+        this.editor.groupClipboard = next;
+    }
+
+    /** The stations kept for squares empty before this edit, as a cut leaves them, or off the page: told once lost (OB-729). */
     private Map<TileGraph.TileKey, String> namesOnEmptySquares(AutonomyCompanionStore store)
     {
         Map<TileGraph.TileKey, String> names = new HashMap<>();
+        Step before = this.editor.previousLayoutComponents.peek();
         for (TileGraph.TileKey at : store.getNamedTiles())
         {
-            if (at.getPage().equals(this.editor.layout.getName()) && this.editor.previousLayoutComponents.peek().page.stream()
-                .noneMatch(was -> was.getX() == at.getX() && was.getY() == at.getY())) names.put(at, store.getPointName(at));
+            if (at.getPage().equals(AWAY) || before != null && at.getPage().equals(this.editor.layout.getName()) && before.page
+                .stream().noneMatch(was -> was.getX() == at.getX() && was.getY() == at.getY())) names.put(at, store.getPointName(at));
         }
         return names;
     }

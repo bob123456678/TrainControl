@@ -1918,7 +1918,7 @@ public class testTheTrackEditorByHand
      * picked up does put a held group down: Paste is then as if there had been no group.
      *
      * MUTATION: take `if (component == null) return;` out of `LayoutEditorSelection.initCopy`, or call `resetClipboard`
-     * before it; take its `groupClipboard = null` out, and the group is pasted for the piece.
+     * before it; take its `holdInstead(null)` out, and the group is pasted for the piece.
      */
     @Test
     public void testCuttingABlankSquareChangesNothing() throws Exception
@@ -1962,7 +1962,10 @@ public class testTheTrackEditorByHand
             play(editor, "cut 7,3", "cut 12,9", "paste 13,8");
             assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 13, 8), "the name of a piece cut before a blank square");
             assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, 13, 8)), 77, "and its length");
-            assertEquals(answering.asked(), java.util.Collections.emptyList(), "Paste brought up an error");
+            // The station lost with a cut built over, let go of, is no error (OB-736)
+            final List<String> asked = answering.asked();
+            asked.removeIf(each -> each.startsWith(I18n.t("autosetup.ui.infoNamesForgotten")));
+            assertEquals(asked, java.util.Collections.emptyList(), "Paste brought up an error");
         }
         finally
         {
