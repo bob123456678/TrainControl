@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import javax.swing.JOptionPane;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.TileSelection;
 import org.traincontrol.gui.layout.LayoutLabel;
@@ -246,7 +247,7 @@ final class LayoutEditorSelection
     }
 
     /**
-     * Which of the squares of the cut held are still empty, on this page, or built over since; never null.  Asked BEFORE
+     * Which of the squares of the cut held are still empty, on their page, or built over since; never null.  Asked BEFORE
      * an edit: the paste refills any origin that is also a landing, and one read as "full" after that would be skipped
      * and then forgotten as built over.
      */
@@ -259,12 +260,14 @@ final class LayoutEditorSelection
 
         for (LayoutEditor.CarriedTile tile : held.tiles)
         {
-            // A setup is not carried ACROSS pages: a paste's undo step holds only the page pasted on
-            if (!tile.emptied || !this.editor.layout.getName().equals(
-                tile.from.getX() < 0 ? this.editor.undoOps.waitingFor : tile.from.getPage())) continue;
+            if (!tile.emptied) continue;
 
-            if (this.editor.layout.getComponent(tile.from.getX(), tile.from.getY()) == null) empty.add(tile.from);
-            // One the cut emptied OF A TILE is full: pasted, or redrawn by hand, and the setup stays where it is
+            LayoutDiagram page = tile.from.getX() < 0 || tile.from.getPage().equals(this.editor.layout.getName())
+                ? this.editor.layout : this.editor.parent.getModel().getLayout(tile.from.getPage());
+
+            if (page != null && page.getComponent(tile.from.getX(), tile.from.getY()) == null) empty.add(tile.from);
+            // One the cut emptied OF A TILE is full: pasted, or redrawn by hand, and the setup stays where it is; or its
+            // page is gone, or has another name
             else if (tile.component != null) return Collections.emptySet();
         }
 

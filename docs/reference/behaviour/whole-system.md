@@ -180,6 +180,10 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
 - A piece turned where it stands turns what is kept by side of its square, in every configuration and on the railway:
   the sides closed to arrivals, the facing and the side come in by of the train there, and its home's facing. Four
   turns, or a turn and an undo, are the way back; a straight's second turn is too (OB-689).
+- Track cut on one page and pasted on another brings its settings as on one page (FR-352). Until the paste they stay
+  with the squares emptied; the paste asks the page they are on whether they still are. Its undo step holds the setup of
+  both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none, nor
+  does a cut whose page was renamed or deleted since.
 - Cancel also keeps what the railway changed alone while the editor was open (an Auto tab setting, a timetable entry, a
   card's pause), with the legs of a kept timetable carried to the names of the edit's last build (OB-343). That holds
   for a card's pause an editor gesture then overtook, and Cancel asks about the gesture even where it leaves the setup

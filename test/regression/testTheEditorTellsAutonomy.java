@@ -81,10 +81,9 @@ public class testTheEditorTellsAutonomy
             + "have been refilled - by an undo, or by a page switch answered with Discard - would "
             + "carry their setup to the paste target and strip squares that still hold track (RC-A1)");
 
-        assertTrue(vacated.contains("this.editor.undoOps.waitingFor : tile.from.getPage())) continue;"),
-            "emptyCutOrigins no longer checks that the square is on the page being pasted onto, so a "
-            + "cut on one page and a paste on another would move the setup across pages - which "
-            + "cannot be undone, because arriveAt has thrown the source page's history away (RC-A1)");
+        assertTrue(vacated.contains("getLayout(tile.from.getPage())"),
+            "emptyCutOrigins no longer asks the page the square was cut from, so a cut pasted on another page would "
+            + "move the setup of whatever lies at the same place on the page pasted onto (FR-352)");
 
         // A copy must NOT carry it: the original keeps everything, and moving its setup onto the copy would take the
         // station and its placed locomotive away from squares still holding track.

@@ -3969,13 +3969,20 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         // Both halves of the edit, or neither, but not what Save has just written (OB-663)
-        if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
+        if (this.settledByDiscarding)
+        {
+            undoPoint.undoAutonomyEdits();
+            undoOps.holdAsBeforeTheEdits();
+        }
         else undoPoint.forget();
 
         // The names, trains and homes of a cut group built over are free to give away in the setup, and a
         // page action may rename or delete the page they are kept for (OB-665)
-        if ((this.settledByDiscarding || autonomy || pageAction != null) && this.groupClipboard != null)
-            this.groupClipboard.waiting = null;
+        if ((autonomy || pageAction != null) && this.groupClipboard != null) this.groupClipboard.waiting = null;
+
+        // No fold as the setup is read again: it would drop what a cut's empty squares keep for a paste (FR-352)
+        if (this.groupClipboard != null && this.groupClipboard.cut && parent.getAutonomySession() != null)
+            parent.getAutonomySession().markPagesStale();
 
         changingPage = true;
 
@@ -4091,8 +4098,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 return;
             }
 
-            // Everything about squares on the page left is cleared before the diagram changes.  A pending cut is kept:
-            // `emptyCutOrigins` skips other pages, so coming back keeps it.
+            // Everything about squares on the page left is cleared before the diagram changes.  A pending cut is kept, for
+            // a paste on any page.
 
             this.selection.clear();
             this.previewSelection.clear();

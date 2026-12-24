@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,19 +47,17 @@ final class LayoutEditorUndo
         return autonomy == null ? null : autonomy.edits().snapshotPage(this.editor.layout.getName());
     }
 
-    /**
-     * Puts this page's captions back as a snapshot found them.
-     *
-     * @param captions a snapshot, or null, taken with no setup, to do nothing
-     */
-    private void restoreCaptions(Map<String, Object> captions)
+    /** Puts the setup of a step's pages back; one taken with no setup does nothing. */
+    private void restoreSetup(Step history)
     {
-        if (captions == null) return;
+        if (history.captions == null) return;
 
         AutonomySession autonomy = this.editor.parent.getAutonomySession();
         if (autonomy == null) return;
 
-        autonomy.edits().restorePage(this.editor.layout.getName(), captions);
+        // Another page's first: the edited page's rebuilds the graph
+        history.elsewhere.forEach(autonomy.getStore()::restorePage);
+        autonomy.edits().restorePage(this.editor.layout.getName(), history.captions);
 
         // Straight to disk, as the move itself is (see rememberAutonomy): an undo that only reached memory would be
         // forgotten by the reset after the next edit, and the thing it undid would come back.  The answer is read, as
@@ -89,6 +88,8 @@ final class LayoutEditorUndo
         final List<LayoutDiagramComponent> page = new ArrayList<>();
         /** What the setup held of this page, captions with it: the names on the squares travel with the squares. */
         private Map<String, Object> captions;
+        /** The same of each other page a cut held here is from, whose setup its paste moves to this one (FR-352). */
+        private final Map<String, Map<String, Object>> elsewhere = new HashMap<>();
         private int columns, rows;
         private final List<Map<String, String>> unmodelled;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
@@ -134,9 +135,6 @@ final class LayoutEditorUndo
     /** Counts down, so each square built over has a place of its own off the page. */
     private int away = 0;
 
-    /** The page the squares built over were on; a setup is not carried to another. */
-    String waitingFor;
-
     /**
      * Has the setup and what is held follow the edit just made, and its undo and redo too (OB-642).  What is held of a
      * square built over goes to a place off the page, for an undo to bring back; so does a cut group's setup, for its
@@ -153,10 +151,7 @@ final class LayoutEditorUndo
             if (moves.containsKey(to)) continue;
 
             step.moved.put(to, new TileGraph.TileKey(AWAY, -2, --this.away));
-            if (!step.emptied.contains(to)) continue;
-
-            inSetup.put(to, step.moved.get(to));
-            this.waitingFor = to.getPage();
+            if (step.emptied.contains(to)) inSetup.put(to, step.moved.get(to));
         }
 
         this.editor.selectionOps.follow(step.moved);
@@ -218,6 +213,7 @@ final class LayoutEditorUndo
         for (Step step : steps)
         {
             held.add(step.captions);
+            held.addAll(step.elsewhere.values());
             held.add(step.waiting);
         }
         if (this.editor.groupClipboard != null) held.add(this.editor.groupClipboard.waiting);
@@ -236,6 +232,16 @@ final class LayoutEditorUndo
         {
             history.cut = held;
             history.waiting = held.waiting;
+        }
+
+        Set<TileGraph.TileKey> squares = new HashSet<>(moved.keySet());
+        squares.addAll(moved.values());
+        if (history.cut != null) held.tiles.forEach(tile -> squares.add(tile.from));
+        for (TileGraph.TileKey at : squares)
+        {
+            if (history.captions == null || at.getX() < 0 || at.getPage().equals(this.editor.layout.getName())) continue;
+
+            history.elsewhere.computeIfAbsent(at.getPage(), this.editor.parent.getAutonomySession().getStore()::snapshotPage);
         }
 
         return history;
@@ -276,10 +282,7 @@ final class LayoutEditorUndo
         {
             Step history = from.pop();
             to.push(deepCopyLayout(history.moved));
-
-            Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
-            history.moved.forEach((was, is) -> moves.put(back ? is : was, back ? was : is));
-            show(history, moves);
+            show(history, movesOf(history, back));
         }
         catch (IOException ex)
         {
@@ -287,20 +290,45 @@ final class LayoutEditorUndo
         }
     }
 
-    /** Puts a page from history on screen, then its captions, as restoreCaptions rebuilds the graph from the pages. */
+    /** Takes what is held back with an edit, or along with it again: its squares, and whether it was cut. */
+    private void hold(Step history, Map<TileGraph.TileKey, TileGraph.TileKey> moves)
+    {
+        this.editor.selectionOps.follow(moves);
+
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
+        if (held == null) return;
+
+        held.cut = held == history.cut;
+        held.waiting = held.cut ? history.waiting : null;
+    }
+
+    /** Holds what was held before the page's first edit, as they are all thrown away: a cut on another page still is one. */
+    void holdAsBeforeTheEdits()
+    {
+        for (Step step : this.editor.previousLayoutComponents) hold(step, movesOf(step, true));
+
+        // The first of them let go of, where it was cut from is not known: a copy
+        if (!this.stepLetGo || this.editor.groupClipboard == null) return;
+
+        this.editor.groupClipboard.cut = false;
+        this.editor.groupClipboard.waiting = null;
+    }
+
+    /** The squares an edit moved, back or forth. */
+    private static Map<TileGraph.TileKey, TileGraph.TileKey> movesOf(Step history, boolean back)
+    {
+        Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
+        history.moved.forEach((was, is) -> moves.put(back ? is : was, back ? was : is));
+        return moves;
+    }
+
+    /** Puts a page from history on screen, then its setup, as restoreSetup rebuilds the graph from the pages. */
     private void show(Step history, Map<TileGraph.TileKey, TileGraph.TileKey> moves) throws IOException
     {
         history.putOn(this.editor.layout);
 
-        this.editor.selectionOps.follow(moves);
-
-        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
-        if (held != null)
-        {
-            held.cut = held == history.cut;
-            held.waiting = held.cut ? history.waiting : null;
-        }
-        restoreCaptions(history.captions);
+        hold(history, moves);
+        restoreSetup(history);
 
         if (this.editor.autonomyMode() != null) this.editor.autonomyMode().setupPutBack();
         this.editor.refreshGrid();
