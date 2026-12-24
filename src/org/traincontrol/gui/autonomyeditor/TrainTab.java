@@ -97,6 +97,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         form.setName("train.form");
 
         train.setName("train.train");
+        UiStyle.plain((JComponent) train.getRenderer());
 
         settings.setName("train.settings");
         settings.putClientProperty("JButton.buttonType", "toolBarButton");

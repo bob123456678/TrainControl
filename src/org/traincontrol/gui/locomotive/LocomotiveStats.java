@@ -23,6 +23,8 @@ import org.traincontrol.util.Preference;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
+import org.traincontrol.gui.util.UiStyle;
+import javax.swing.JComponent;
 
 /**
  *
@@ -40,6 +42,7 @@ public class LocomotiveStats extends javax.swing.JPanel
         this.tcui = tcui;
         
         statsTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
+        UiStyle.plain((JComponent) statsTable.getDefaultRenderer(Object.class));
         
         refresh();
     }

@@ -7,12 +7,14 @@ import java.awt.Font;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import javax.swing.AbstractSpinnerModel;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.plaf.basic.BasicHTML;
 
 /** The owner's label style (docs/UI-standards.md), for windows that hand-build their labels. */
 public final class UiStyle
@@ -33,6 +35,14 @@ public final class UiStyle
 
     private UiStyle()
     {
+    }
+
+    /** Has a component show its text as it is, so a name such as `<html>Big` is not drawn as HTML (OB-651). */
+    public static <T extends JComponent> T plain(T c)
+    {
+        c.putClientProperty("html.disable", Boolean.TRUE);
+        c.putClientProperty(BasicHTML.propertyKey, null);
+        return c;
     }
 
     /** A label's text without the colon some older bundle entries end in. */

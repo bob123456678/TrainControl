@@ -300,6 +300,130 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * Over a platform two trains stand on, a held Control+X takes one of them, and Control+V puts that one down: the
+     * other is not taken in its place (OB-651).
+     *
+     * MUTATION: in `DiagramTrainKeys.takeOff`, leave out the return for a train cut from the same square.
+     */
+    @Test
+    public void testARepeatedCutLeavesTheOtherTrainOnThePlatform() throws Exception
+    {
+        standOn(mainB, Side.W);
+
+        final Locomotive other = model.getLocByName(anotherTrain());
+
+        Components.onTheEventThread(() ->
+        {
+            for (Map.Entry<String, Side> copy : placeableCopiesOf(mainB).entrySet())
+            {
+                if (copy.getValue() == Side.E) railway().getPoint(copy.getKey()).setLocomotive(other);
+            }
+
+            return null;
+        });
+
+        try
+        {
+            assertTrue(standsOn(mainB) && railway().getLocomotiveLocation(other) != null, "precondition: two trains there");
+
+            for (int press = 1; press <= 3; press++) gesture(mainB, KeyEvent.VK_X);
+
+            boolean his = railway().getLocomotiveLocation(train) == null;
+
+            assertNotEquals(his, railway().getLocomotiveLocation(other) == null, "a held Control+X took both trains, or none");
+
+            gesture(mainA, KeyEvent.VK_V);
+
+            assertNotNull(railway().getLocomotiveLocation(his ? train : other), "Control+V did not put down the train cut");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
+        }
+    }
+
+    /**
+     * A locomotive named `<html>...` is shown by that name, not drawn as HTML: by the heading, its card, the diagram's
+     * caption, the timetable, the locomotive list and the menus (OB-651).
+     *
+     * MUTATION: leave out the property in `UiStyle.plain`, or in `StationCaption.setText`.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs() throws Exception
+    {
+        final String name = "<html>Big";
+
+        model.newMM2Locomotive(name, 65);
+
+        try
+        {
+            makeActive(name);
+            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                // Facing east, whose arrow comes after the name
+                for (Map.Entry<String, Side> copy : placeableCopiesOf(mainB).entrySet())
+                {
+                    if (copy.getValue() == Side.E) railway().moveLocomotive(name, copy.getKey(), false, true);
+                }
+
+                ui.updateVisiblePoints();
+                ui.repaintAutoLocList(false);
+                ui.getLocSelector().refreshLocSelectorList();
+            });
+
+            // The heading, the card, the caption and the list each have it, some a moment later
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> showing(name, javax.swing.JLabel.class))
+                .size() >= 4, 20000), "precondition: shown only by "
+                + showing(name, javax.swing.JLabel.class));
+
+            final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+            assertNotNull(menu, "precondition: no menu opened");
+
+            List<javax.swing.JComponent> all = new ArrayList<>(showing(name, javax.swing.JComponent.class));
+
+            all.addAll(Components.all(menu, javax.swing.JMenuItem.class, item -> item.getText().contains(name)));
+
+            assertTrue(all.stream().anyMatch(each -> each instanceof javax.swing.JMenuItem), "precondition: no item names it");
+
+            for (javax.swing.JComponent each : all)
+            {
+                assertNull(each.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML: " + each);
+            }
+
+            javax.swing.JTable timetable = (javax.swing.JTable) Reflect.get(TrainControlUI.class, ui, "timetable");
+            javax.swing.JLabel cell = (javax.swing.JLabel) timetable.getDefaultRenderer(Object.class)
+                .getTableCellRendererComponent(timetable, name, false, false, 0, 0);
+
+            assertNull(cell.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "the timetable draws HTML");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
+            makeActive(HIS_TRAIN);
+            model.deleteLoc(name);
+        }
+    }
+
+    /** The labels and buttons of every window whose text has this. */
+    private static <T extends javax.swing.JComponent> List<T> showing(String name, Class<T> type)
+    {
+        List<T> out = new ArrayList<>();
+
+        for (java.awt.Window window : java.awt.Window.getWindows())
+        {
+            out.addAll(Components.all(window, type, c -> (c instanceof javax.swing.JLabel
+                ? String.valueOf(((javax.swing.JLabel) c).getText()) : c instanceof javax.swing.AbstractButton
+                ? String.valueOf(((javax.swing.AbstractButton) c).getText()) : "").contains(name)));
+        }
+
+        return out;
+    }
+
+    /**
      * Placed from the autonomy editor's Station Settings Train tab, the train records the side it came in by and is
      * asked where its tail lies: the list, hung off the window that asked, in front of the editor, and choosing
      * TunnelPre answers it (MT-575).  His 75 407 DB with a length of 5, on Tunnel, whose one way in is from the north.

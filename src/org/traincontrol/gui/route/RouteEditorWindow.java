@@ -62,6 +62,7 @@ import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -1156,6 +1157,7 @@ public class RouteEditorWindow extends JFrame
     {
         JComboBox<String> box = new JComboBox<>();
 
+        UiStyle.plain((JComponent) box.getRenderer());
         for (String value : values) box.addItem(value);
 
         return new DefaultCellEditor(box);

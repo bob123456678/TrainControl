@@ -625,6 +625,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         ApplicationLook.applyWindowIcon(this);
         // A click on the name opens the chooser, with a locomotive or without (MT-1133).
         this.ActiveLocLabel.setCursor(HandPointer.cursor());
+        UiStyle.plain(this.ActiveLocLabel);
+        UiStyle.plain(this.LocMappingNumberLabel);
+        UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
         installCurrentKeyRow();
 
