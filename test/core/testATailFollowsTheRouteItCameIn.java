@@ -359,11 +359,11 @@ public class testATailFollowsTheRouteItCameIn
         }
     }
 
-    /** Atomic Routes on and off. */
+    /** {atomic routes, whether the station the train is kept at is where its trip set off}. */
     @DataProvider
     public Object[][] bothSettings()
     {
-        return new Object[][] {{true}, {false}};
+        return new Object[][] {{true, false}, {false, false}, {true, true}, {false, true}};
     }
 
     /** {atomic routes, how the second trip ends: at its end, or failing as it passes TT_B}. */
@@ -519,13 +519,14 @@ public class testATailFollowsTheRouteItCameIn
     /**
      * A railway let go of with a train under way, as Load and Unload do once their Yes has stopped the trains, keeps the train
      * at the station it passed last with the side and road it had there (OB-718): read back, it covers the track behind it.
-     * So too where that station has been given back since, as with Atomic Routes off.
+     * So too where that station has been given back since, as with Atomic Routes off, and where the trip set off from it.
      *
-     * MUTATION: in `LayoutFile.toJSON` write no side or no road for a train kept at a point, or in
-     * `TrainControlUI.whereTheTrainsAre` give either entry the point's own side and road, and this fails.
+     * MUTATION: in `LayoutFile.toJSON` write no side or no road for a train kept at a point, in
+     * `TrainControlUI.whereTheTrainsAre` give either entry the point's own side and road, or in `StandingTrains.tailAt` read
+     * a start given back off the point, and this fails.
      */
     @Test(dataProvider = "bothSettings")
-    public void testATrainWrittenUnderWayKeepsItsTail(boolean atomic) throws Exception
+    public void testATrainWrittenUnderWayKeepsItsTail(boolean atomic, boolean setsOffThere) throws Exception
     {
         // A -> J -> D -> F -> G -> E, D a station it passes, and K -> J the junction's other road
         aRailway(2820).stations("TW_A", "TW_K").plain("TW_J").stations("TW_D").plain("TW_F", "TW_G").stations("TW_E")
@@ -537,6 +538,8 @@ public class testATailFollowsTheRouteItCameIn
 
         List<String> written = new ArrayList<>();
         List<Boolean> held = new ArrayList<>();
+
+        if (setsOffThere) drive(null, "TW_A", "TW_J", "TW_D");
 
         drive(() ->
         {
@@ -552,9 +555,11 @@ public class testATailFollowsTheRouteItCameIn
                 throw new IllegalStateException(cannotWrite);
             }
             held.add(layout.getPoint("TW_D").getCurrentLocomotive() == loc);
-        }, "TW_A", "TW_J", "TW_D", "TW_F", "TW_G", "TW_E");
+        }, setsOffThere ? new String[] {"TW_D", "TW_F", "TW_G", "TW_E"}
+            : new String[] {"TW_A", "TW_J", "TW_D", "TW_F", "TW_G", "TW_E"});
 
-        assertEquals(held, Arrays.asList(true, true, atomic), "precondition: TW_D held at TW_D, TW_F and TW_G");
+        assertEquals(held, setsOffThere ? Arrays.asList(true, atomic) : Arrays.asList(true, true, atomic),
+            "precondition: TW_D held at each report from there to TW_G");
 
         for (int at = 0; at < written.size(); at += 2)
         {
