@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.BiConsumer;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
@@ -20,6 +19,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.Components;
 import support.SourceOf;
 import support.TestStation;
 
@@ -441,7 +441,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         // execRoute starts a thread of its own and returns at once, so the path is locked and then held for
         // longer than the route's first delay, from inside the started callback.  The route's second command
         // then lands while the lock is definitely held, whatever a dispatch happens to take.
-        onEachStart(() -> stay(4000));
+        onEachStart(() -> Thread.sleep(4000));
 
         midFlight.execRoute(false);
 
@@ -832,12 +832,18 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         assertTrue(withoutAStop[1], "OK did not throw switch B, elsewhere on the railway (MT-508)");
     }
 
+    /** What is asked of a route, under way over the train that stands on its switch. */
+    private interface OverATrain
+    {
+        void run(MarklinRoute route, MarklinAccessory underTheTrain) throws Exception;
+    }
+
     /**
      * A train dispatched over switch A, and inside that dispatch a route commanding A and B, with an emergency stop
      * where asked, handed to `probe`.  The power is on before, and put back after.  The stop is a Route command firing
      * a stop-only route (Adam: *"if a route has emergency stop, it cannot have any other types of commands"*).
      */
-    private void onARouteOverATrain(BiConsumer<MarklinRoute, MarklinAccessory> probe, int elsewhere,
+    private void onARouteOverATrain(OverATrain probe, int elsewhere,
         MarklinAccessory otherSwitch, boolean stop) throws Exception
     {
         final String stopRoute = "MT-508 route - the stop";
@@ -865,7 +871,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
             if (stop) commands.add(RouteCommand.RouteCommandRoute(stopRoute));
 
-            probe.accept(aRoute("MT-508 route", 84908, commands.toArray(new RouteCommand[0])), underTheTrain);
+            probe.run(aRoute("MT-508 route", 84908, commands.toArray(new RouteCommand[0])), underTheTrain);
         });
 
         try
@@ -1072,11 +1078,18 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     }
 
     /** Runs `probe` each time the dispatched train sets off, once per leg, on the dispatch's own thread. */
-    private static void onEachStart(Runnable probe)
+    private static void onEachStart(Components.Action probe)
     {
         model.getAutoLayout().setCallback("probe", (edges, train, started) ->
         {
-            if (Boolean.TRUE.equals(started)) probe.run();
+            try
+            {
+                if (Boolean.TRUE.equals(started)) probe.run();
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
 
             return null;
         });
@@ -1090,36 +1103,15 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     }
 
     /** Waits until the power is on, or off; false if it is not within POWER_PATIENCE_MS. */
-    private static boolean powerIs(boolean on)
+    private static boolean powerIs(boolean on) throws InterruptedException
     {
-        try
-        {
-            return model.waitForPowerState(on, POWER_PATIENCE_MS);
-        }
-        catch (InterruptedException interrupted)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
+        return model.waitForPowerState(on, POWER_PATIENCE_MS);
     }
 
     /** Waits out the thread execRoute starts and does not join. */
-    private static void settle()
+    private static void settle() throws InterruptedException
     {
-        stay(600);
-    }
-
-    private static void stay(long ms)
-    {
-        try
-        {
-            Thread.sleep(ms);
-        }
-        catch (InterruptedException interrupted)
-        {
-            Thread.currentThread().interrupt();
-        }
+        Thread.sleep(600);
     }
 
     /** The model's layout made afresh, simulated, with each sensor known to the model and free. */
