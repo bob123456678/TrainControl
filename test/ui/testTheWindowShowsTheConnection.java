@@ -1,22 +1,53 @@
 package ui;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import support.MainWindow;
 import support.ProgramConstants;
 import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Proxy;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.NetworkProxy;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.util.I18n;
 import support.Components;
-import support.Display;
+import support.LanguageFit;
+import support.LogTap;
+import support.PageWindow;
+import support.Pixels;
+import support.Railway;
 import support.Reflect;
+import support.Settle;
 import support.TcpStation;
 
 /**
@@ -26,13 +57,16 @@ import support.TcpStation;
  */
 public class testTheWindowShowsTheConnection
 {
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static NetworkProxy proxy;
 
+    /** What stands in the lower right corner: the dot, the spinner or a triangle, with its words. */
+    private static JLabel corner;
+
     /** The triangle as the window was built, in a simulation: its icon drawn, its tooltip, and whether it shows. */
-    private static java.awt.image.BufferedImage simulatedIcon;
+    private static BufferedImage simulatedIcon;
     private static String simulatedTip;
     private static boolean simulatedShown;
     private static String simulatedLine;
@@ -41,27 +75,84 @@ public class testTheWindowShowsTheConnection
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the latency and Power OFF are on the main window");
-
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
-        model = support.TestStation.simulatedWithWindowInDebug();
-        ui = (TrainControlUI) model.getGUI();
+        railway = Railway.open("single-switch");
+        model = railway.model;
+        ui = railway.ui;
         proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
 
-        JLabel triangle = MainWindow.part(ui, "connectionMark");
+        corner = MainWindow.part(ui, "connectionMark");
 
         Components.run(() ->
         {
-            simulatedIcon = drawnIcon(triangle);
-            simulatedTip = triangle.getToolTipText();
-            simulatedText = triangle.getText();
-            simulatedShown = triangle.isVisible();
-            simulatedLine = ((JLabel) MainWindow.part(ui, "latencyLabel")).getText();
+            simulatedIcon = drawnIcon();
+            simulatedTip = corner.getToolTipText();
+            simulatedText = corner.getText();
+            simulatedShown = corner.isVisible();
+            simulatedLine = MainWindow.<JLabel>part(ui, "latencyLabel").getText();
         });
 
         // The other claims are about a real station, which is not a simulation: the window asks the model which it is
-        Reflect.set(MarklinControlStation.class, model, "simulation", false);
+        simulating(false);
+    }
+
+    /** No station, and the window told so: how every claim finds the window, and what each may have set for its own. */
+    @AfterMethod(alwaysRun = true)
+    public void disconnected() throws Exception
+    {
+        shown(false);
+
+        ofTheConnection("replacing", false);
+        ofTheStation("simulation", false);
+        ofTheStation("isCS3", false);
+        ofTheStation("stationFirmware", null);
+
+        forgetTheSerial();
+        disconnect();
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass() throws Exception
+    {
+        if (railway != null) railway.close();
+    }
+
+    // What the window asks of the model and its connection, set to the state a claim is about
+
+    private static void ofTheStation(String what, Object value) throws Exception
+    {
+        Reflect.set(MarklinControlStation.class, model, what, value);
+    }
+
+    private static void ofTheConnection(String what, Object value) throws Exception
+    {
+        Reflect.set(NetworkProxy.class, proxy, what, value);
+    }
+
+    private static Object read(Class<?> owner, Object target, String field)
+    {
+        try
+        {
+            return Reflect.get(owner, target, field);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A simulation begun or ended, as the window shows it. */
+    private static void simulating(boolean simulation) throws Exception
+    {
+        ofTheStation("simulation", simulation);
+
         answered();
+    }
+
+    private static void forgetTheSerial() throws Exception
+    {
+        ofTheStation("stationSerial", null);
+        ofTheStation("UID", 0);
+        ofTheStation("serialNumber", 0);
     }
 
     /**
@@ -75,14 +166,14 @@ public class testTheWindowShowsTheConnection
     public void testASimulationShowsTheYellowTriangleFromTheStart() throws Exception
     {
         assertTrue(simulatedShown, "no triangle in a simulation");
-        assertEquals(simulatedText, org.traincontrol.util.I18n.t("ui.main.simulationMode"), "the words in a simulation");
-        assertEquals(simulatedTip, org.traincontrol.util.I18n.t("ui.main.tooltip.simulation"),
+        assertEquals(simulatedText, I18n.t("ui.main.simulationMode"), "the words in a simulation");
+        assertEquals(simulatedTip, I18n.t("ui.main.tooltip.simulation"),
             "the triangle does not say TrainControl is simulating");
         assertEquals(triangleColor(simulatedIcon), "yellow", "the simulation's triangle");
     }
 
     /** "red" or "yellow" for a 16 px triangle drawn all of one of them, else its counts of each. */
-    private static String triangleColor(java.awt.image.BufferedImage drawn)
+    private static String triangleColor(BufferedImage drawn)
     {
         int red = 0, amber = 0;
 
@@ -100,39 +191,32 @@ public class testTheWindowShowsTheConnection
     /** The corner's triangle as it is drawn now, by `triangleColor`. */
     private static String triangleColor()
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-
-        return Components.onTheEventThread(() -> triangleColor(drawnIcon(mark)));
+        return Components.onTheEventThread(() -> triangleColor(drawnIcon()));
     }
 
-    /** The label's 16 px icon drawn alone; on the event thread. */
-    private static java.awt.image.BufferedImage drawnIcon(JLabel label)
+    /** The corner's 16 px icon drawn alone; on the event thread. */
+    private static BufferedImage drawnIcon()
     {
-        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        label.getIcon().paintIcon(label, g, 0, 0);
-        g.dispose();
-        return drawn;
+        return Pixels.on(null, 16, 16, g -> corner.getIcon().paintIcon(corner, g, 0, 0));
     }
 
-    /** Where the label's painter puts its icon beside `text`, in the label; on the event thread. */
-    private static java.awt.Rectangle iconIn(JLabel label, String text)
+    /** Where the corner's painter puts its icon beside `text`, in the label; on the event thread. */
+    private static Rectangle iconBeside(String text)
     {
-        java.awt.Rectangle icon = new java.awt.Rectangle();
+        Rectangle icon = new Rectangle();
 
-        SwingUtilities.layoutCompoundLabel(label, label.getFontMetrics(label.getFont()), text, label.getIcon(),
-            label.getVerticalAlignment(), label.getHorizontalAlignment(), label.getVerticalTextPosition(),
-            label.getHorizontalTextPosition(), new java.awt.Rectangle(label.getSize()), icon, new java.awt.Rectangle(),
-            label.getIconTextGap());
+        SwingUtilities.layoutCompoundLabel(corner, corner.getFontMetrics(corner.getFont()), text, corner.getIcon(),
+            corner.getVerticalAlignment(), corner.getHorizontalAlignment(), corner.getVerticalTextPosition(),
+            corner.getHorizontalTextPosition(), new Rectangle(corner.getSize()), icon, new Rectangle(),
+            corner.getIconTextGap());
+
         return icon;
     }
 
     /** The corner's icon: "Dot", "TurningArc" (the spinner) or "triangle" (`RowIcons.warning`). */
     private static String iconKind()
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-        String name = Components.onTheEventThread(() -> mark.getIcon().getClass().getSimpleName());
+        String name = Components.onTheEventThread(() -> corner.getIcon().getClass().getSimpleName());
 
         return name.isEmpty() ? "triangle" : name;
     }
@@ -146,7 +230,8 @@ public class testTheWindowShowsTheConnection
     /** The tooltip while the station is not answering, naming the ping interval. */
     private static String notAnsweringTip()
     {
-        return org.traincontrol.util.I18n.f("ui.main.tooltip.stationNotAnswering", ProgramConstants.integer(TrainControlUI.class, "PING_INTERVAL") / 1000);
+        return I18n.f("ui.main.tooltip.stationNotAnswering",
+            ProgramConstants.integer(TrainControlUI.class, "PING_INTERVAL") / 1000);
     }
 
     /**
@@ -160,36 +245,29 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheSpinnerTurnsOnlyWhileReconnecting() throws Exception
     {
-        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        Timer spin = MainWindow.part(ui, "spin");
+
         model.setNetworkCommState(true);
 
-        try
-        {
-            shown(true);
-            pill(12);
-            assertFalse(spin.isRunning(), "the spinner's timer runs while the station answers");
+        shown(true);
 
-            notAnswering(true);
-            assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
-            assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
-            assertEquals(mark()[1], notAnsweringTip(), "the tooltip while not answering");
+        cornerAt(12);
+        assertFalse(spin.isRunning(), "the spinner's timer runs while the station answers");
 
-            shown(false);
-            SwingUtilities.invokeAndWait(() -> { });
-            assertFalse(spin.isRunning(), "the spinner's timer runs with the window hidden");
-            shown(true);
-            SwingUtilities.invokeAndWait(() -> { });
-            assertTrue(spin.isRunning(), "the spinner did not turn again once the window showed");
+        notAnswering(true);
+        assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
+        assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
+        assertEquals(mark().tooltip, notAnsweringTip(), "the tooltip while not answering");
 
-            notAnswering(false);
-            assertFalse(spin.isRunning(), "the spinner's timer runs after the station answered");
-        }
-        finally
-        {
-            notAnswering(false);
-            shown(false);
-            disconnect();
-        }
+        shown(false);
+        Components.drain(1);
+        assertFalse(spin.isRunning(), "the spinner's timer runs with the window hidden");
+        shown(true);
+        Components.drain(1);
+        assertTrue(spin.isRunning(), "the spinner did not turn again once the window showed");
+
+        notAnswering(false);
+        assertFalse(spin.isRunning(), "the spinner's timer runs after the station answered");
     }
 
     /**
@@ -202,7 +280,8 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheSpinnerStopsWhileTheWindowIsMinimized() throws Exception
     {
-        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        Timer spin = MainWindow.part(ui, "spin");
+
         model.setNetworkCommState(true);
 
         try
@@ -211,41 +290,31 @@ public class testTheWindowShowsTheConnection
             notAnswering(true);
             assertTrue(spin.isRunning(), "precondition: the spinner turns while not answering");
 
-            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.ICONIFIED));
-            assertTrue(support.Settle.until(() -> !spin.isRunning(), 5000), "the spinner turns with the window minimized");
+            PageWindow.minimize(ui, true);
+            assertTrue(Settle.until(() -> !spin.isRunning(), 5000), "the spinner turns with the window minimized");
 
-            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
-            assertTrue(support.Settle.until(spin::isRunning, 5000), "the spinner did not turn again once restored");
+            PageWindow.minimize(ui, false);
+
+            assertTrue(Settle.until(spin::isRunning, 5000), "the spinner did not turn again once restored");
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
-            notAnswering(false);
-            shown(false);
-            disconnect();
+            PageWindow.minimize(ui, false);
         }
     }
 
     /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
     private static String words()
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-
-        return Components.onTheEventThread(() -> mark.isVisible() && mark.getIcon() != null
-            && !mark.getIcon().getClass().getSimpleName().equals("Dot") ? mark.getText() : null);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
+        return Components.onTheEventThread(() -> corner.isVisible() && corner.getIcon() != null
+            && !corner.getIcon().getClass().getSimpleName().equals("Dot") ? corner.getText() : null);
     }
 
     /** A ping answered in 12 ms, as the window shows it once the event thread has run. */
     private static void answered() throws Exception
     {
         ui.updateLatency(12);
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(1);
     }
 
     private static String latency() throws Exception
@@ -281,7 +350,8 @@ public class testTheWindowShowsTheConnection
             assertTrue(latency().endsWith(via("TCP")), "a CS3 on TCP was not said to be: " + latency());
 
             station.close();
-            assertTrue(Components.waitFor(() -> tcpGivenUp(), 30000), "precondition: the closed connection was kept");
+            assertTrue(Components.waitFor(testTheWindowShowsTheConnection::tcpGivenUp, 30000),
+                "precondition: the closed connection was kept");
             assertTrue(latency().endsWith(via("UDP")), "a CS3 whose TCP connection was given up was not said to be on UDP: "
                 + latency());
             assertNotNull(words(), "the corner does not say reconnecting though the station has not answered over UDP");
@@ -290,10 +360,10 @@ public class testTheWindowShowsTheConnection
             byte[] answer = new CS2Message(CS2Message.CAN_CMD_PING, 0x4711, true, new byte[] {0, 0, 0, 0, 0, 0, 0, 1})
                 .getRawMessage();
 
-            try (java.net.DatagramSocket out = new java.net.DatagramSocket())
+            try (DatagramSocket out = new DatagramSocket())
             {
-                out.send(new java.net.DatagramPacket(answer, answer.length, java.net.InetAddress.getByName("127.0.0.1"),
-                    ((java.net.DatagramSocket) Reflect.get(NetworkProxy.class, proxy, "socket")).getLocalPort()));
+                out.send(new DatagramPacket(answer, answer.length, InetAddress.getByName("127.0.0.1"),
+                    ((DatagramSocket) read(NetworkProxy.class, proxy, "socket")).getLocalPort()));
             }
 
             assertTrue(Components.waitFor(() -> !model.isReplacingConnection(), 10000), "the answer was not heard");
@@ -303,8 +373,7 @@ public class testTheWindowShowsTheConnection
         finally
         {
             station.close();
-            model.setNetworkCommState(false);
-            Reflect.set(NetworkProxy.class, proxy, "tcpPort", 0);
+            ofTheConnection("tcpPort", 0);
         }
     }
 
@@ -314,35 +383,41 @@ public class testTheWindowShowsTheConnection
         return "(" + protocol + ", " + model.getIP() + ")";
     }
 
-    /** The corner mark laid out: {text (null when hidden), tooltip, width, color at its icon's middle, preferred width}. */
-    private static Object[] mark()
+    /** The corner as it stood laid out: its text (null when hidden), tooltip, width, and the color at its icon's middle. */
+    private static final class Mark
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
+        final String text = corner.isVisible() ? corner.getText() : null;
+        final String tooltip = corner.getToolTipText();
+        final int width = corner.getWidth();
+        final int preferredWidth = corner.getPreferredSize().width;
+        final String color = color(middleOfTheIcon());
 
+        private static int middleOfTheIcon()
+        {
+            Rectangle icon = iconBeside(corner.getText());
+
+            if (!corner.isVisible() || icon.width <= 0) return 0;
+
+            return Pixels.on(null, Math.max(1, corner.getWidth()), Math.max(1, corner.getHeight()), corner::paint)
+                .getRGB(icon.x + icon.width / 2, icon.y + icon.height / 2);
+        }
+    }
+    private static Mark mark()
+    {
         return Components.onTheEventThread(() ->
         {
             ui.validate();
 
-            java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(Math.max(1, mark.getWidth()),
-                Math.max(1, mark.getHeight()), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g = drawn.createGraphics();
-
-            mark.paint(g);
-            g.dispose();
-
-            java.awt.Rectangle icon = iconIn(mark, mark.getText());
-            int middle = mark.isVisible() && icon.width > 0 ? drawn.getRGB(icon.x + icon.width / 2, icon.y + icon.height / 2) : 0;
-
-            return new Object[] {mark.isVisible() ? mark.getText() : null, mark.getToolTipText(), mark.getWidth(),
-                color(middle), mark.getPreferredSize().width};
+            return new Mark();
         });
     }
 
-    /** The corner mark after an answer in `ms`. */
-    private static Object[] pill(double ms) throws Exception
+    /** The corner after an answer in `ms`. */
+    private static Mark cornerAt(double ms) throws Exception
     {
         ui.updateLatency(ms);
-        SwingUtilities.invokeAndWait(() -> { });
+
+        Components.drain(1);
 
         return mark();
     }
@@ -376,28 +451,20 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheDotShowsTheLatencyInItsBandsColor() throws Exception
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-        model.setNetworkCommState(true);
+                model.setNetworkCommState(true);
 
-        try
+        double[] ms = {12, 100, 180, 300, 420, 1500, 4500, 10000, 12000};
+        String[] figures = {"12 ms", "100 ms", "180 ms", "300 ms", "420 ms", "1500 ms", "4500 ms", "10000 ms", ">10 s"};
+        String[] bands = {"green", "green", "yellow", "yellow", "red", "red", "red", "red", "red"};
+
+        for (int i = 0; i < ms.length; i++)
         {
-            double[] ms = {12, 100, 180, 300, 420, 1500, 4500, 10000, 12000};
-            String[] figures = {"12 ms", "100 ms", "180 ms", "300 ms", "420 ms", "1500 ms", "4500 ms", "10000 ms", ">10 s"};
-            String[] bands = {"green", "green", "yellow", "yellow", "red", "red", "red", "red", "red"};
+            Mark shown = cornerAt(ms[i]);
 
-            for (int i = 0; i < ms.length; i++)
-            {
-                Object[] shown = pill(ms[i]);
-
-                assertEquals(shown[0], figures[i], "the figure at " + ms[i] + " ms");
-                assertEquals(shown[3], bands[i], "the dot's color at " + ms[i] + " ms");
-                assertEquals(Components.onTheEventThread(() -> new Object[] {mark.getForeground(), mark.getFont().isPlain()}),
-                    new Object[] {java.awt.Color.GRAY.darker(), true}, "the figure's color and font at " + ms[i] + " ms");
-            }
-        }
-        finally
-        {
-            disconnect();
+            assertEquals(shown.text, figures[i], "the figure at " + ms[i] + " ms");
+            assertEquals(shown.color, bands[i], "the dot's color at " + ms[i] + " ms");
+            assertEquals(new Object[] {corner.getForeground(), corner.getFont().isPlain()},
+                new Object[] {Color.GRAY.darker(), true}, "the figure's color and font at " + ms[i] + " ms");
         }
     }
 
@@ -411,25 +478,16 @@ public class testTheWindowShowsTheConnection
     {
         model.setNetworkCommState(true);
 
-        try
-        {
-            Reflect.set(TrainControlUI.class, ui, "lastLatency", null);
-            Components.run(() ->
-            {
-                Reflect.method(TrainControlUI.class, "markTheConnection", boolean.class).invoke(ui, false);
-            });
+        MainWindow.set(ui, "lastLatency", null);
 
-            Object[] shown = mark();
+        Components.run(() -> MainWindow.call(ui, "markTheConnection", false));
 
-            assertEquals(shown[0], "...", "the figure while connecting");
-            assertEquals(shown[1], org.traincontrol.util.I18n.t("ui.main.tooltip.connecting"), "the tooltip while connecting");
-            assertEquals(shown[3], "gray", "the dot's color while connecting");
-            assertEquals(pill(12)[3], "green", "the first answer did not color the dot");
-        }
-        finally
-        {
-            disconnect();
-        }
+        Mark shown = mark();
+
+        assertEquals(shown.text, "...", "the figure while connecting");
+        assertEquals(shown.tooltip, I18n.t("ui.main.tooltip.connecting"), "the tooltip while connecting");
+        assertEquals(shown.color, "gray", "the dot's color while connecting");
+        assertEquals(cornerAt(12).color, "green", "the first answer did not color the dot");
     }
 
     /**
@@ -445,38 +503,31 @@ public class testTheWindowShowsTheConnection
     {
         model.setNetworkCommState(true);
 
-        try
-        {
-            assertEquals(pill(12)[0], "12 ms", "precondition: the dot shows");
+        assertEquals(cornerAt(12).text, "12 ms", "precondition: the dot shows");
 
-            notAnswering(true);
-            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.reconnecting"), "not answering");
-            assertEquals(iconKind(), "TurningArc", "not answering: no spinner");
-            assertEquals(mark()[1], notAnsweringTip());
+        notAnswering(true);
+        assertEquals(words(), I18n.t("ui.main.reconnecting"), "not answering");
+        assertEquals(iconKind(), "TurningArc", "not answering: no spinner");
+        assertEquals(mark().tooltip, notAnsweringTip());
 
-            notAnswering(false);
-            assertEquals(pill(12)[0], "12 ms", "the dot did not come back with the answer");
-            assertNull(words(), "a triangle stayed with the answer");
+        notAnswering(false);
+        assertEquals(cornerAt(12).text, "12 ms", "the dot did not come back with the answer");
+        assertNull(words(), "a triangle stayed with the answer");
 
-            Reflect.set(MarklinControlStation.class, model, "simulation", true);
-            answered();
-            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.simulationMode"), "simulation");
-            assertEquals(triangleColor(), "yellow", "simulation");
-            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.main.tooltip.simulation"));
+        simulating(true);
 
-            Reflect.set(MarklinControlStation.class, model, "simulation", false);
-            disconnect();
-            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.notConnected"), "no station");
-            assertEquals(iconKind(), "triangle", "no station: no triangle");
-            assertEquals(triangleColor(), "red", "no station");
-            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.labelNotConnectedToCentralStation"));
-        }
-        finally
-        {
-            Reflect.set(MarklinControlStation.class, model, "simulation", false);
-            notAnswering(false);
-            disconnect();
-        }
+        assertEquals(words(), I18n.t("ui.main.simulationMode"), "simulation");
+        assertEquals(triangleColor(), "yellow", "simulation");
+        assertEquals(mark().tooltip, I18n.t("ui.main.tooltip.simulation"));
+
+        simulating(false);
+
+        disconnect();
+
+        assertEquals(words(), I18n.t("ui.main.notConnected"), "no station");
+        assertEquals(iconKind(), "triangle", "no station: no triangle");
+        assertEquals(triangleColor(), "red", "no station");
+        assertEquals(mark().tooltip, I18n.t("ui.labelNotConnectedToCentralStation"));
     }
 
     /**
@@ -488,38 +539,29 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheDotKeepsItsWidthAndNamesTheStation() throws Exception
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-
+        
         model.setNetworkCommState(true);
 
-        try
+        Set<String> widths = new TreeSet<>();
+
+        for (double ms : new double[] {12, 180, 420, 999, 1500, 4500, 10000, 12000})
         {
-            java.util.Set<String> widths = new java.util.TreeSet<>();
-
-            for (double ms : new double[] {12, 180, 420, 999, 1500, 4500, 10000, 12000})
-            {
-                widths.add(pill(ms)[2] + "/" + mark()[4]);
-            }
-
-            int text = Components.onTheEventThread(() -> mark.getFontMetrics(mark.getFont()).stringWidth("10000 ms"));
-
-            assertEquals(widths.size(), 1, "the mark changed width: " + widths);
-            assertTrue((Integer) pill(999)[2] > text, "the mark is narrower than 10000 ms: " + widths + ", text " + text);
-            System.out.println("FR-267 mark width/preferred at this scale: " + widths + ", height " + mark.getHeight());
-
-            assertEquals(pill(12)[1], org.traincontrol.util.I18n.f("ui.main.tooltip.connection", "2", "UDP", "12"));
-            Reflect.set(MarklinControlStation.class, model, "isCS3", true);
-
-            String tip = (String) pill(12)[1];
-
-            assertEquals(tip, org.traincontrol.util.I18n.f("ui.main.tooltip.connection", "3", "UDP", "12"));
-            assertTrue(tip.contains("3") && tip.contains("UDP") && tip.contains("12 ms"), "the tooltip: " + tip);
+            widths.add(cornerAt(ms).width + "/" + mark().preferredWidth);
         }
-        finally
-        {
-            Reflect.set(MarklinControlStation.class, model, "isCS3", false);
-            disconnect();
-        }
+
+        int text = Components.onTheEventThread(() -> corner.getFontMetrics(corner.getFont()).stringWidth("10000 ms"));
+
+        assertEquals(widths.size(), 1, "the mark changed width: " + widths);
+        assertTrue(cornerAt(999).width > text, "the mark is narrower than 10000 ms: " + widths + ", text " + text);
+        System.out.println("FR-267 mark width/preferred at this scale: " + widths + ", height " + corner.getHeight());
+
+        assertEquals(cornerAt(12).tooltip, I18n.f("ui.main.tooltip.connection", "2", "UDP", "12"));
+        ofTheStation("isCS3", true);
+
+        String tip = cornerAt(12).tooltip;
+
+        assertEquals(tip, I18n.f("ui.main.tooltip.connection", "3", "UDP", "12"));
+        assertTrue(tip.contains("3") && tip.contains("UDP") && tip.contains("12 ms"), "the tooltip: " + tip);
     }
 
     /**
@@ -532,9 +574,8 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheMarkFitsBesideTheTabsAtTheNarrowestWindowInEveryLanguage() throws Exception
     {
-        JLabel mark = MainWindow.part(ui, "connectionMark");
-        javax.swing.JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
-        org.traincontrol.marklin.MarklinLocomotive two = model.newMFXLocomotive("PillTwo", 4003);
+                JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
+        MarklinLocomotive two = model.newMFXLocomotive("PillTwo", 4003);
         Dimension was = Components.onTheEventThread(ui::getSize);
 
         model.setNetworkCommState(true);
@@ -542,59 +583,78 @@ public class testTheWindowShowsTheConnection
         try
         {
             show(two);
-            Components.onTheEventThread(() -> { ui.setSize(ui.getMinimumSize()); ui.validate(); return null; });
+            resize(ui.getMinimumSize());
             assertEquals((int) Components.onTheEventThread(tabs::getTabCount), 2, "precondition: two tabs");
 
-            java.util.Map<String, java.util.List<String>> misfits = support.LanguageFit.everyLanguage(language ->
+            Map<String, List<String>> misfits = LanguageFit.everyLanguage(language ->
             {
-                java.util.List<String> out = new java.util.ArrayList<>();
+                List<String> out = new ArrayList<>();
 
-                out.addAll(fits(language, mark, tabs, pill(10000)[0], "10000 ms"));
+                out.addAll(fits(language, tabs, cornerAt(10000).text, "10000 ms"));
                 notAnswering(true);
-                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.reconnecting")));
+                out.addAll(fits(language, tabs, words(), I18n.t("ui.main.reconnecting")));
                 notAnswering(false);
-                Reflect.set(MarklinControlStation.class, model, "simulation", true);
-                answered();
-                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.simulationMode")));
-                Reflect.set(MarklinControlStation.class, model, "simulation", false);
+                simulating(true);
+                out.addAll(fits(language, tabs, words(), I18n.t("ui.main.simulationMode")));
+                simulating(false);
+
                 disconnect();
-                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.notConnected")));
+                out.addAll(fits(language, tabs, words(), I18n.t("ui.main.notConnected")));
                 model.setNetworkCommState(true);
                 return out;
             });
 
-            for (java.util.List<String> found : misfits.values()) assertTrue(found.isEmpty(), "misfits: " + misfits);
+            for (List<String> found : misfits.values()) assertTrue(found.isEmpty(), "misfits: " + misfits);
         }
         finally
         {
-            Reflect.set(MarklinControlStation.class, model, "simulation", false);
-            notAnswering(false);
-            disconnect();
-            Components.onTheEventThread(() -> { ui.setSize(was); ui.validate(); return null; });
+            resize(was);
+
             show(null);
             model.deleteLoc("PillTwo");
         }
     }
 
+    private static void resize(Dimension size)
+    {
+        Components.run(() ->
+        {
+            ui.setSize(size);
+            ui.validate();
+        });
+    }
+
+    /** Where the corner stands in the locomotive panel; on the event thread. */
+    private static Rectangle cornerInThePanel()
+    {
+        return SwingUtilities.convertRectangle(corner.getParent(), corner.getBounds(), panel());
+    }
+
+    /** Where the last function tab stands in the locomotive panel; on the event thread. */
+    private static Rectangle lastTabInThePanel(JTabbedPane tabs)
+    {
+        return SwingUtilities.convertRectangle(tabs, tabs.getBoundsAt(tabs.getTabCount() - 1), panel());
+    }
+
     /** What does not fit of the mark showing `shown` (it should show `expected`), right of the last tab and in the panel. */
-    private static java.util.List<String> fits(String language, JLabel mark, javax.swing.JTabbedPane tabs, Object shown,
+    private static List<String> fits(String language, JTabbedPane tabs, Object shown,
         String expected)
     {
         return Components.onTheEventThread(() ->
         {
             ui.validate();
 
-            java.awt.Container panel = panel();
-            java.awt.Rectangle at = SwingUtilities.convertRectangle(mark.getParent(), mark.getBounds(), panel);
-            java.awt.Rectangle strip = SwingUtilities.convertRectangle(tabs, tabs.getBoundsAt(tabs.getTabCount() - 1), panel);
-            java.util.List<String> out = new java.util.ArrayList<>();
+            Container panel = panel();
+            Rectangle at = cornerInThePanel();
+            Rectangle strip = lastTabInThePanel(tabs);
+            List<String> out = new ArrayList<>();
 
             System.out.println("FR-267 " + language + " at the narrowest window: room "
                 + (panel.getWidth() - strip.x - strip.width) + ", \"" + shown + "\" " + at.width + " wide");
 
             if (!expected.equals(shown)) out.add(language + ": shows " + shown + ", not " + expected);
             if (at.x < strip.x + strip.width) out.add(language + ": " + shown + " overlaps the last tab: " + at);
-            if (!new java.awt.Rectangle(panel.getSize()).contains(at)) out.add(language + ": " + shown + " is outside: " + at);
+            if (!new Rectangle(panel.getSize()).contains(at)) out.add(language + ": " + shown + " is outside: " + at);
             return out;
         });
     }
@@ -610,31 +670,21 @@ public class testTheWindowShowsTheConnection
     public void testTheLineNamesTheStation() throws Exception
     {
         assertEquals(simulatedLine, "", "the line in a simulation");
-        assertEquals(latency(), org.traincontrol.util.I18n.t("ui.labelNotConnectedToCentralStation"), "the line unconnected");
+        assertEquals(latency(), I18n.t("ui.labelNotConnectedToCentralStation"), "the line unconnected");
 
         model.setNetworkCommState(true);
 
-        try
-        {
-            Object[][] cases = {{false, null, "99999", "Central Station 2 " + via("UDP")},
-                {true, "2.6.1 (Build 3)", "1234", "Central Station 3 v2.6.1 " + via("UDP")},
-                {true, "v2.6", null, "Central Station 3 v2.6 " + via("UDP")},
-                {true, null, null, "Central Station 3 " + via("UDP")}};
+        Object[][] cases = {{false, null, "99999", "Central Station 2 " + via("UDP")},
+            {true, "2.6.1 (Build 3)", "1234", "Central Station 3 v2.6.1 " + via("UDP")},
+            {true, "v2.6", null, "Central Station 3 v2.6 " + via("UDP")},
+            {true, null, null, "Central Station 3 " + via("UDP")}};
 
-            for (Object[] c : cases)
-            {
-                Reflect.set(MarklinControlStation.class, model, "isCS3", c[0]);
-                Reflect.set(MarklinControlStation.class, model, "stationFirmware", c[1]);
-                Reflect.set(MarklinControlStation.class, model, "stationSerial", c[2]);
-                assertEquals(latency(), c[3], "the line for " + java.util.Arrays.toString(c));
-            }
-        }
-        finally
+        for (Object[] c : cases)
         {
-            Reflect.set(MarklinControlStation.class, model, "isCS3", false);
-            Reflect.set(MarklinControlStation.class, model, "stationFirmware", null);
-            Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
-            disconnect();
+            ofTheStation("isCS3", c[0]);
+            ofTheStation("stationFirmware", c[1]);
+            ofTheStation("stationSerial", c[2]);
+            assertEquals(latency(), c[3], "the line for " + Arrays.toString(c));
         }
     }
 
@@ -648,10 +698,10 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheLineShowsTheStationsAddress() throws Exception
     {
-        Object real = Reflect.get(TrainControlUI.class, ui, "model");
+        Object real = MainWindow.part(ui, "model");
         String[] address = {null};
-        Object answers = java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (p, method, args) ->
+        Object answers = Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (p, method, args) ->
             "getIP".equals(method.getName()) ? address[0] : method.invoke(real, args));
 
         model.setNetworkCommState(true);
@@ -661,7 +711,7 @@ public class testTheWindowShowsTheConnection
             assertFalse(model.getIP().isEmpty(), "precondition: the model knows the station's address");
             assertEquals(latency(), "Central Station 2 (UDP, " + model.getIP() + ")", "the line with the address");
 
-            Reflect.set(TrainControlUI.class, ui, "model", answers);
+                        MainWindow.set(ui, "model", answers);
             assertEquals(latency(), "Central Station 2 (UDP)", "the line with no address known");
 
             address[0] = "";
@@ -672,8 +722,7 @@ public class testTheWindowShowsTheConnection
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "model", real);
-            disconnect();
+            MainWindow.set(ui, "model", real);
         }
     }
 
@@ -698,43 +747,43 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheSerialNumberIsLoggedOncePerConnection() throws Exception
     {
-        java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(log);
-        String line = org.traincontrol.util.I18n.f("log.stationSerial", "99999");
+        List<String> log = Collections.synchronizedList(new ArrayList<>());
+        Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
+        Handler tap = LogTap.messagesInto(log);
 
         logger.addHandler(tap);
-        Reflect.set(MarklinControlStation.class, model, "stationSerial", "99999");
+        ofTheStation("stationSerial", "99999");
 
         try
         {
             model.setNetworkCommState(true);
             answerThrice();
 
-            assertEquals(log.stream().filter(l -> l.contains("99999")).count(), 1L, "three answers, one connection: " + log);
+            assertEquals(linesNaming("99999", log), 1L, "three answers, one connection: " + log);
 
             disconnect();
             model.setNetworkCommState(true);
             answerThrice();
 
-            assertEquals(log.stream().filter(l -> l.contains("99999")).count(), 2L, "a reconnect logs it again: " + log);
+            assertEquals(linesNaming("99999", log), 2L, "a reconnect logs it again: " + log);
 
             // A serial from the ping reply: every line that carries it, one
-            Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
+            ofTheStation("stationSerial", null);
             pingReply(0x43, 0x53, 0x38, 0x12);
             assertTrue(Components.waitFor(() -> uid() != 0, 10000), "precondition: the reply was recorded");
             answerThrice();
 
-            assertEquals(log.stream().filter(l -> l.contains("777")).count(), 1L, "the ping reply's serial: " + log);
+            assertEquals(linesNaming("777", log), 1L, "the ping reply's serial: " + log);
         }
         finally
         {
             logger.removeHandler(tap);
-            Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
-            Reflect.set(MarklinControlStation.class, model, "UID", 0);
-            Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
-            disconnect();
         }
+    }
+
+    private static long linesNaming(String serial, List<String> log)
+    {
+        return log.stream().filter(line -> line.contains(serial)).count();
     }
 
     /**
@@ -749,65 +798,40 @@ public class testTheWindowShowsTheConnection
     {
         model.setNetworkCommState(true);
 
-        try
-        {
-            Object[][] cases = {{new int[] {0x47, 0x42, 0x00, 0x2a}, false, null, null},
-                {new int[] {0x63, 0x73, 0x04, 0xd2}, true, null, null},
-                {new int[] {0x43, 0x53, 0x38, 0x12}, false, "999", "999"},
-                {new int[] {0x43, 0x53, 0x38, 0x12}, false, null, "777"}};
+        Object[][] cases = {{new int[] {0x47, 0x42, 0x00, 0x2a}, false, null, null},
+            {new int[] {0x63, 0x73, 0x04, 0xd2}, true, null, null},
+            {new int[] {0x43, 0x53, 0x38, 0x12}, false, "999", "999"},
+            {new int[] {0x43, 0x53, 0x38, 0x12}, false, null, "777"}};
 
-            for (Object[] c : cases)
-            {
-                Reflect.set(MarklinControlStation.class, model, "UID", 0);
-                Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
-                Reflect.set(MarklinControlStation.class, model, "isCS3", c[1]);
-                Reflect.set(MarklinControlStation.class, model, "stationSerial", c[2]);
-                pingReply((int[]) c[0]);
-                assertTrue(Components.waitFor(() -> uid() != 0, 10000), "precondition: the reply was recorded");
-                assertEquals(model.getStationSerial(), c[3], "the serial after a ping reply from "
-                    + java.util.Arrays.toString((int[]) c[0]) + ", file serial " + c[2]);
-            }
-        }
-        finally
+        for (Object[] c : cases)
         {
-            Reflect.set(MarklinControlStation.class, model, "isCS3", false);
-            Reflect.set(MarklinControlStation.class, model, "UID", 0);
-            Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
-            Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
-            disconnect();
+            forgetTheSerial();
+
+            ofTheStation("isCS3", c[1]);
+            ofTheStation("stationSerial", c[2]);
+            pingReply((int[]) c[0]);
+            assertTrue(Components.waitFor(() -> uid() != 0, 10000), "precondition: the reply was recorded");
+            assertEquals(model.getStationSerial(), c[3], "the serial after a ping reply from "
+                + Arrays.toString((int[]) c[0]) + ", file serial " + c[2]);
         }
     }
 
     /** A ping reply of device type 0x0000 from the UID of these four bytes, as the station sends it. */
     private static void pingReply(int... uid)
     {
-        model.receiveMessage(new org.traincontrol.marklin.udp.CS2Message(org.traincontrol.marklin.udp.CS2Message.CAN_CMD_PING,
+        model.receiveMessage(new CS2Message(CS2Message.CAN_CMD_PING,
             0, true, new byte[] {(byte) uid[0], (byte) uid[1], (byte) uid[2], (byte) uid[3], 0x04, 0x02, 0x00, 0x00}));
     }
 
     private static int uid()
     {
-        try
-        {
-            return (Integer) Reflect.get(MarklinControlStation.class, model, "UID");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (Integer) read(MarklinControlStation.class, model, "UID");
     }
 
     /** Whether the proxy has no TCP connection and is replacing none. */
     private static boolean tcpGivenUp()
     {
-        try
-        {
-            return Reflect.get(NetworkProxy.class, proxy, "tcp") == null && !proxy.isReplacing();
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return read(NetworkProxy.class, proxy, "tcp") == null && !proxy.isReplacing();
     }
 
     /**
@@ -828,18 +852,17 @@ public class testTheWindowShowsTheConnection
         answered();
         assertNull(words(), "precondition: the triangle shows while the station answers");
 
-        Reflect.set(NetworkProxy.class, proxy, "replacing", true);
+        ofTheConnection("replacing", true);
 
         try
         {
             answered();
             assertNotNull(words(), "no triangle while the connection is replaced");
-            assertEquals(mark()[1], notAnsweringTip(),
-                "the triangle does not say why");
+            assertEquals(mark().tooltip, notAnsweringTip(), "the triangle does not say why");
         }
         finally
         {
-            Reflect.set(NetworkProxy.class, proxy, "replacing", false);
+            ofTheConnection("replacing", false);
         }
 
         answered();
@@ -847,9 +870,9 @@ public class testTheWindowShowsTheConnection
 
         // A frame written 2 s ago on a live connection, nothing heard since
         long now = System.nanoTime();
-        Reflect.set(NetworkProxy.class, proxy, "tcp", new java.net.Socket());
-        Reflect.set(NetworkProxy.class, proxy, "lastHeardAt", now - 3000000000L);
-        Reflect.set(NetworkProxy.class, proxy, "firstUnansweredAt", now - 2000000000L);
+        ofTheConnection("tcp", new Socket());
+        ofTheConnection("lastHeardAt", now - 3000000000L);
+        ofTheConnection("firstUnansweredAt", now - 2000000000L);
 
         try
         {
@@ -858,25 +881,25 @@ public class testTheWindowShowsTheConnection
         }
         finally
         {
-            Reflect.set(NetworkProxy.class, proxy, "tcp", null);
-            Reflect.set(NetworkProxy.class, proxy, "firstUnansweredAt", 0L);
+            ofTheConnection("tcp", null);
+            ofTheConnection("firstUnansweredAt", 0L);
         }
 
         answered();
         assertNull(words(), "the triangle stayed once the frame was answered");
 
         // The pings unanswered for 10 s, as the 5 s watch finds them
-        Reflect.set(MarklinControlStation.class, model, "pingOutstandingSince", System.nanoTime() - 10000000000L);
+        ofTheStation("pingOutstandingSince", System.nanoTime() - 10000000000L);
 
         try
         {
-            Reflect.method(TrainControlUI.class, "watchTheConnection").invoke(ui);
-            SwingUtilities.invokeAndWait(() -> { });
+            MainWindow.call(ui, "watchTheConnection");
+            Components.drain(1);
             assertNotNull(words(), "no triangle while the pings go unanswered");
         }
         finally
         {
-            Reflect.set(MarklinControlStation.class, model, "pingOutstandingSince", 0L);
+            ofTheStation("pingOutstandingSince", 0L);
         }
 
         answered();
@@ -884,7 +907,7 @@ public class testTheWindowShowsTheConnection
         disconnect();
         assertEquals(stop.getToolTipText(), "Escape", "Power OFF's tooltip changed");
         assertEquals(Components.onTheEventThread(stop::getText), text, "Power OFF's text changed");
-        Components.run(() -> ui.validate());
+        Components.run(ui::validate);
         assertEquals(Components.onTheEventThread(stop::getSize), size, "Power OFF did not get its size back");
     }
 
@@ -898,82 +921,69 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheTrianglesMarkIsCenteredAndSitsOnTheTextLine() throws Exception
     {
-        JButton stop = MainWindow.part(ui, "PowerOff");
-        JLabel shown = MainWindow.part(ui, "connectionMark");
-
-        Reflect.set(MarklinControlStation.class, model, "simulation", true);
+        ofTheStation("simulation", true);
         notAnswering(false);
 
-        try
+        Components.run(() ->
         {
-            Components.run(() ->
+            Container row = ui.getContentPane();
+
+            // The words aside: where the label's painter measures them to the pixel is its own, and this is the icon
+            String words = corner.getText();
+
+            corner.setText(null);
+
+            BufferedImage drawn = Pixels.on(Color.BLACK, row.getWidth(), row.getHeight(), row::paint);
+            Rectangle icon = SwingUtilities.convertRectangle(corner, iconBeside(null), row);
+
+            corner.setText(words);
+
+            // The mark: near-black inside the triangle
+            Rectangle mark = Pixels.bounds(drawn.getSubimage(icon.x, icon.y, icon.width, icon.height),
+                testTheWindowShowsTheConnection::dark);
+
+            assertTrue(mark != null, "nothing drawn in " + icon);
+
+            mark.translate(icon.x, icon.y);
+
+            int left = mark.x, right = mark.x + mark.width - 1, bottom = mark.y + mark.height - 1;
+
+            // The icon's middle: its outline's antialiasing need not fall evenly on the two sides at 1x
+            double middle = icon.x + (icon.width - 1) / 2.0;
+
+            assertEquals((left + right) / 2.0, middle, 0.01, "the mark is not on the triangle's middle: mark"
+                + " columns " + left + ".." + right + ", icon " + icon.x + ".." + (icon.x + icon.width - 1));
+
+            for (int y = icon.y; y < icon.y + icon.height; y++)
             {
-                java.awt.Container row = ui.getContentPane();
-
-                java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(row.getWidth(), row.getHeight(),
-                    java.awt.image.BufferedImage.TYPE_INT_RGB);
-                java.awt.Graphics2D g = drawn.createGraphics();
-
-                // The words aside: where the label's painter measures them to the pixel is its own, and this is the icon
-                String words = shown.getText();
-
-                shown.setText(null);
-                row.paint(g);
-                g.dispose();
-
-                java.awt.Rectangle icon = iconIn(shown, null);
-
-                shown.setText(words);
-
-                icon = SwingUtilities.convertRectangle(shown, icon, row);
-
-                int back = drawn.getRGB(icon.x, icon.y);
-
-                // The mark: near-black inside the triangle
-                int[] mark = inkBox(drawn, icon, rgb -> ((rgb >> 16) & 255) < 100 && ((rgb >> 8) & 255) < 100);
-
-                // The icon's middle: its outline's antialiasing need not fall evenly on the two sides at 1x
-                double middle = icon.x + (icon.width - 1) / 2.0;
-
-                assertEquals((mark[0] + mark[2]) / 2.0, middle, 0.01, "the mark is not on the triangle's middle: mark"
-                    + " columns " + mark[0] + ".." + mark[2] + ", icon " + icon.x + ".." + (icon.x + icon.width - 1));
-
-                for (int y = icon.y; y < icon.y + icon.height; y++)
+                for (int x = icon.x; x < icon.x + icon.width; x++)
                 {
-                    for (int x = icon.x; x < icon.x + icon.width; x++)
-                    {
-                        int mirror = (int) Math.round(2 * middle - x);
+                    int mirror = (int) Math.round(2 * middle - x);
 
-                        assertEquals(dark(drawn.getRGB(x, y)), dark(drawn.getRGB(mirror, y)), "the mark is not mirror-even:"
-                            + " row " + (y - icon.y) + ", columns " + (x - icon.x) + " and " + (mirror - icon.x));
-                    }
+                    assertEquals(dark(drawn.getRGB(x, y)), dark(drawn.getRGB(mirror, y)), "the mark is not mirror-even:"
+                        + " row " + (y - icon.y) + ", columns " + (x - icon.x) + " and " + (mirror - icon.x));
                 }
+            }
 
-                // Below the dot, before the base's edge, a row of the triangle's amber
-                int column = (int) Math.floor(middle);
+            // Below the dot, before the base's edge, a row of the triangle's amber
+            int column = (int) Math.floor(middle);
 
-                assertTrue(amber(drawn.getRGB(column, mark[3] + 1)), "the dot sits on the base, with no amber between");
-            });
-        }
-        finally
-        {
-            Reflect.set(MarklinControlStation.class, model, "simulation", false);
-            notAnswering(false);
-        }
+            assertTrue(amber(drawn.getRGB(column, bottom + 1)), "the dot sits on the base, with no amber between");
+        });
     }
 
     /** The triangle shown or taken down, as a connection being replaced does, and the row laid out. */
     private static void notAnswering(boolean not) throws Exception
     {
-        Reflect.set(NetworkProxy.class, proxy, "replacing", not);
+        ofTheConnection("replacing", not);
 
         answered();
 
-        Components.run(() -> ui.validate());
+        Components.run(ui::validate);
     }
 
     /** The window's locomotive panel, which holds Power OFF and the function tabs. */
-    private static java.awt.Container panel()
+    private static Container panel()
     {
         return MainWindow.part(ui, "LocFunctionsPanel");
     }
@@ -983,13 +993,13 @@ public class testTheWindowShowsTheConnection
     {
         return Components.onTheEventThread(() ->
         {
-            java.awt.Container panel = panel();
+            Container panel = panel();
             StringBuilder out = new StringBuilder("panel " + panel.getSize());
 
             for (String name : new String[] {"PowerOff", "OnButton", "CurrentKeyLabel", "ActiveLocLabel", "Backward",
                 "Forward", "SpeedSlider", "locIcon", "FunctionTabs"})
             {
-                java.awt.Component c = MainWindow.part(ui, name);
+                Component c = MainWindow.part(ui, name);
 
                 if (name.equals("FunctionTabs") && !withTabs) continue;
 
@@ -1008,7 +1018,7 @@ public class testTheWindowShowsTheConnection
 
         for (String name : new String[] {"PowerOff", "OnButton", "CurrentKeyLabel", "ActiveLocLabel"})
         {
-            java.awt.Component c = MainWindow.part(ui, name);
+            Component c = MainWindow.part(ui, name);
 
             out.append(name).append(' ').append(SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), panel()))
                 .append(';');
@@ -1018,12 +1028,13 @@ public class testTheWindowShowsTheConnection
     }
 
     /** Makes `loc` (null for none) the active locomotive and lets the window draw it, then lays the window out. */
-    private static void show(org.traincontrol.base.Locomotive loc) throws Exception
+    private static void show(Locomotive loc) throws Exception
     {
-        Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
-        SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+        MainWindow.set(ui, "activeLoc", loc);
+
+        Components.run(() -> ui.repaintLoc(true, null));
         Components.waitForTheLocRender(ui);
-        Components.run(() -> ui.validate());
+        Components.run(ui::validate);
     }
 
     /**
@@ -1042,19 +1053,18 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheTriangleStandsInTheLowerRightPastTheFunctionTabs() throws Exception
     {
-        JLabel triangle = MainWindow.part(ui, "connectionMark");
-        javax.swing.JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
-        org.traincontrol.marklin.MarklinLocomotive one = model.newMM2Locomotive("TriangleOne", 4001);
-        org.traincontrol.marklin.MarklinLocomotive two = model.newMFXLocomotive("TriangleTwo", 4002);
+                JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
+        MarklinLocomotive one = model.newMM2Locomotive("TriangleOne", 4001);
+        MarklinLocomotive two = model.newMFXLocomotive("TriangleTwo", 4002);
 
-        java.awt.Rectangle[] first = new java.awt.Rectangle[1];
+        Rectangle[] first = new Rectangle[1];
         String[] firstTop = new String[1];
 
         model.setNetworkCommState(true);
 
         try
         {
-            for (org.traincontrol.base.Locomotive loc : new org.traincontrol.base.Locomotive[] {one, null, two})
+            for (Locomotive loc : Arrays.<Locomotive>asList(one, null, two))
             {
                 show(loc);
 
@@ -1064,14 +1074,14 @@ public class testTheWindowShowsTheConnection
                 assertEquals(tabsShown, loc != null, "precondition: tabs shown with " + what);
 
                 // In a simulation the triangle shows with no help from the connection
-                Reflect.set(MarklinControlStation.class, model, "simulation", true);
+                ofTheStation("simulation", true);
                 notAnswering(false);
                 assertNotNull(words(), what + ": no triangle in a simulation");
 
                 String without = others(tabsShown);
 
                 // And a station that is not answering shows it, too: nothing moves
-                Reflect.set(MarklinControlStation.class, model, "simulation", false);
+                ofTheStation("simulation", false);
 
                 try
                 {
@@ -1084,20 +1094,19 @@ public class testTheWindowShowsTheConnection
                 }
                 finally
                 {
-                    Reflect.set(MarklinControlStation.class, model, "simulation", false);
+                    ofTheStation("simulation", false);
                     notAnswering(false);
                 }
 
                 Components.run(() ->
                 {
-                    java.awt.Container panel = panel();
-                    java.awt.Rectangle at = SwingUtilities.convertRectangle(triangle.getParent(), triangle.getBounds(), panel);
-                    java.awt.Rectangle strip = SwingUtilities.convertRectangle(tabs, tabs.getBoundsAt(tabs.getTabCount() - 1),
-                        panel);
+                    Container panel = panel();
+                    Rectangle at = cornerInThePanel();
+                    Rectangle strip = lastTabInThePanel(tabs);
 
                     assertTrue(loc == null || tabs.getTabCount() == (loc == two ? 2 : 1), what + ": tabs: " + tabs.getTabCount());
                     assertTrue(at.width > 0 && at.height > 0, what + ": the triangle has no size");
-                    assertTrue(new java.awt.Rectangle(panel.getSize()).contains(at), what + ": the triangle is outside the panel");
+                    assertTrue(new Rectangle(panel.getSize()).contains(at), what + ": the triangle is outside the panel");
                     assertTrue(at.x >= strip.x + strip.width, what + ": the triangle is not right of the last tab: " + at
                         + " tab " + strip);
                     assertTrue(at.x > panel.getWidth() / 2, what + ": the triangle is not on the right: " + at);
@@ -1116,35 +1125,11 @@ public class testTheWindowShowsTheConnection
         }
         finally
         {
-            disconnect();
             show(null);
+
             model.deleteLoc("TriangleOne");
             model.deleteLoc("TriangleTwo");
         }
-    }
-
-    /** {left, top, right, bottom} of the pixels in `in` that pass; fails where none do. */
-    private static int[] inkBox(java.awt.image.BufferedImage drawn, java.awt.Rectangle in,
-        java.util.function.IntPredicate ink)
-    {
-        int[] out = {Integer.MAX_VALUE, Integer.MAX_VALUE, -1, -1};
-
-        for (int y = in.y; y < in.y + in.height; y++)
-        {
-            for (int x = in.x; x < in.x + in.width; x++)
-            {
-                if (!ink.test(drawn.getRGB(x, y))) continue;
-
-                out[0] = Math.min(out[0], x);
-                out[1] = Math.min(out[1], y);
-                out[2] = Math.max(out[2], x);
-                out[3] = Math.max(out[3], y);
-            }
-        }
-
-        assertTrue(out[2] >= 0, "nothing drawn in " + in);
-
-        return out;
     }
 
     private static boolean dark(int rgb)
