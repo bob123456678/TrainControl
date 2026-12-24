@@ -183,8 +183,8 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
   turned, a train's two ways are those of the railway's copies, which turned along. A closed side that meets no track
   stays closed while the piece has it (OB-704).
 - Track cut on one page and pasted on another brings its settings as on one page (FR-352). Until the paste they stay
-  with the squares emptied, which count as there for whoever drops what a missing square keeps, the save and the fold
-  (`AutonomySession.squaresThere`); the editor holds the cut and is asked. Once it is pasted, let go of, or the editor
+  with the squares emptied, which count as there for every save (`AutonomySession.squaresThere`), and the railway folds no
+  train meanwhile, as after a move; the editor holds the cut and is asked. Once it is pasted, let go of, or the editor
   closes, the next save tells what no paste took. The paste's undo step holds the setup of
   both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none, nor
   does a cut whose page was renamed or deleted since.

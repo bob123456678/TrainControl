@@ -174,6 +174,12 @@ public class AutonomySession
     /** Squares moved, turned, removed or built over since the railway was built: no fold until `open`. */
     boolean squaresMoved = false;
 
+    /** Whether the railway was built of other squares than these, a cut's on their way too: it folds no train. */
+    boolean railwayHasOtherSquares()
+    {
+        return pagesStale || squaresMoved || !squaresCut.get().isEmpty();
+    }
+
     /** A page renamed: the setup's squares on it, and the railway's. */
     public void renamePage(String from, String to)
     {

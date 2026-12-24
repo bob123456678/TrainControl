@@ -1,6 +1,7 @@
 package org.traincontrol.automationui;
 
 import java.util.Arrays;
+import java.util.Collections;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.annotations.Test;
@@ -127,9 +128,10 @@ public class testRailwayFold
     }
 
     /**
-     * No train is folded by a railway older than a page's new name or a moved square, until the pages are read again.
+     * No train is folded by a railway older than a page's new name or a moved square, until the pages are read again, nor
+     * while the track editor holds a cut.
      *
-     * MUTATION: in `capture`, drop either half of `owner.pagesStale || owner.squaresMoved`, and this fails.
+     * MUTATION: in `AutonomySession.railwayHasOtherSquares`, drop any of the three, and this fails.
      */
     @Test
     public void testNoTrainIsFoldedOnceAPageOrASquareMoved() throws Exception
@@ -148,6 +150,11 @@ public class testRailwayFold
 
         session.save();
         session.open(session.getPages());
+        session.setSquaresCutSource(() -> Collections.singleton(WEST));
+        session.fold().captureFromLayout(theRailwaysIceOnEast());
+        assertNull(session.trains().getLocomotiveNameAt(EAST), "folded with a cut held");
+
+        session.setSquaresCutSource(Collections::emptySet);
         session.fold().captureFromLayout(theRailwaysIceOnEast());
         assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE", "control: the pages were read again");
     }

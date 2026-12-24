@@ -76,7 +76,7 @@ public final class RailwayFold
 
         // Not after a rename or move (MT-135): this session's naming is stale and would place every train twice.
         // The settings name no square, so they are folded still (OB-657).
-        if (owner.pagesStale || owner.squaresMoved)
+        if (owner.railwayHasOtherSquares())
         {
             if (!placementsOnly) captureTheRailwaysSettings(layoutJson, configurationName, asBuilt);
             return;
@@ -335,7 +335,7 @@ public final class RailwayFold
             if (asBuilt != null && asBuilt.has(key) && sameSetting(asBuilt.get(key), now.get(key))) continue;
 
             // While pages are stale the railway still has the old Point names
-            if ((owner.pagesStale || owner.squaresMoved) && "timetable".equals(key))
+            if (owner.railwayHasOtherSquares() && "timetable".equals(key))
             {
                 changed |= takeTheTimetableInTheSetupsNames(now.getJSONArray(key), asBuilt, globals);
                 continue;
