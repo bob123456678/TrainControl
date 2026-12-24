@@ -8,6 +8,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -20,6 +21,7 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
@@ -31,6 +33,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
@@ -858,6 +861,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         return new TileGraph.TileKey(layout.getName(), x, y);
+    }
+
+    /** Whether a dialog that blocks this window is showing. */
+    private static boolean aQuestionIsUp()
+    {
+        return Arrays.stream(Window.getWindows()).anyMatch(each -> each.isShowing() && each instanceof Dialog
+            && ((Dialog) each).getModalityType() == Dialog.ModalityType.APPLICATION_MODAL);
     }
 
     /** A Control shortcut's prompt, given `hoveredSquare` where there is one and an autonomy panel to ask. */
@@ -5101,6 +5111,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Handle key shortcuts
         javax.swing.SwingUtilities.invokeLater(() ->
         {
+            // Pressed before the question now up, which blocks this window's keys
+            if (aQuestionIsUp()) return;
+
             // The keys that show or hide something, and so work in autonomy mode too, come before the guard below.
             if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_G)
             {
