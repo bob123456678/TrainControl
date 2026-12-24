@@ -16,6 +16,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -439,8 +440,7 @@ public class testTheFunctionButtonsFollowTheConsist
     /**
      * A late picture that fails, for the locomotive a key had, leaves the picture of the one put on it since (OB-598).
      *
-     * MUTATION: drop `|| !l.equals(this.getButtonLocomotive(b))` in `repaintIcon`, or call `noImageButton` on a
-     * failure before that check: red.
+     * MUTATION: drop both tests of `repaintIcon`'s late half, or call `noImageButton` on a failure before them: red.
      */
     @Test
     public void testALateFailedPictureStaysOffTheKeysNextLocomotive() throws Exception
@@ -513,6 +513,29 @@ public class testTheFunctionButtonsFollowTheConsist
             settleTheKeys();
 
             assertNotNull(key.getIcon(), "the key on the page turned to stays without the picture");
+        });
+    }
+
+    /**
+     * A local picture chosen while the Central Station's still loads stays when that one arrives (OB-709); redrawn as
+     * `LocomotiveIconActions.setLocIcon` ends.
+     *
+     * MUTATION: in `repaintIcon`'s late half, leave out the test on `pictureAsked`: red.
+     */
+    @Test
+    public void testALatePictureDoesNotReplaceTheOneChosenSince() throws Exception
+    {
+        aLatePicture((slow, key) ->
+        {
+            slow.setLocalImageURL(picture("chosen", 40, 30));
+            ui.repaintMappings(java.util.Collections.singletonList(slow), true);
+            assertTrue(Components.waitFor(() -> key.getIcon() != null, 10000), "precondition: the one chosen never showed");
+            javax.swing.Icon chosen = key.getIcon();
+
+            release.countDown();
+            settleTheKeys();
+
+            assertSame(key.getIcon(), chosen, "the late picture took the place of the one chosen since");
         });
     }
 

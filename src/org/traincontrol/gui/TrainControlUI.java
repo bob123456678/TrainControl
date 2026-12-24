@@ -6240,6 +6240,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (this.locMappingNumber != correspondingLocMappingNumber) return;
 
         noImageButton(b); // makes icons appear consistent on slow networks
+        final Object asked = new Object();
+        b.putClientProperty("pictureAsked", asked);
 
         if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;
 
@@ -6274,10 +6276,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             final ImageIcon shown = ic;
 
-            // On the event thread (OB-598), and only while the button's locomotive is the same, on any page (OB-708)
+            // On the event thread (OB-598), and only while the button's locomotive is the same, on any page (OB-708),
+            // and no newer picture was asked for (OB-709)
             SwingUtilities.invokeLater(() ->
             {
-                if (!l.equals(this.getButtonLocomotive(b))) return;
+                if (b.getClientProperty("pictureAsked") != asked || !l.equals(this.getButtonLocomotive(b))) return;
 
                 if (shown == null)
                 {
