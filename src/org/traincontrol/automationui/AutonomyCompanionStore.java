@@ -61,6 +61,9 @@ public class AutonomyCompanionStore
     /** A name refused because it would be saved in another configuration's file - see `ConfigurationFiles`. */
     public static final String ERROR_NAME_SHARES_A_FILE = "autosetup.ui.errorNameSharesAFile";
 
+    /** A configuration name too long for a file name, as a message key. */
+    static final String ERROR_NAME_TOO_LONG = "autosetup.ui.errorNameTooLong";
+
     /** A repair of a setup nothing has open that left these configurations as they were on disk. */
     public static final class NotWritten extends IOException
     {
