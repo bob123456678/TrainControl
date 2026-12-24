@@ -146,7 +146,7 @@ public class testATrainIsDispatchedOnce
         new Layout(model).runs().makeCurrent();
 
         everySensorReads(true);
-        for (Thread thread : THREADS) thread.join(10000);
+        for (Thread thread : THREADS) thread.join(DEADLINE_SECONDS * 1000L);
         everySensorReads(false);
 
         for (Runnable back : TRAINS.values()) back.run();
