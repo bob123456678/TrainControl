@@ -17,6 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.LanguageFit;
 import support.SourceOf;
 
 /**
@@ -384,7 +385,8 @@ public class testTranslationsKeepTheirShape
 
             while (sink.find())
             {
-                String args = topLevelOnly(text.substring(sink.end(), closing(text, sink.end())));
+                int end = SourceOf.closing(text, sink.end() - 1);
+                String args = topLevelOnly(text.substring(sink.end(), end < 0 ? text.length() : end + 1));
                 Matcher literal = LITERAL.matcher(args);
 
                 while (literal.find())
@@ -441,14 +443,14 @@ public class testTranslationsKeepTheirShape
     {
         Map<String, Properties> out = new TreeMap<>();
 
-        for (File bundle : testMessageBundles.bundles())
+        for (File bundle : SourceOf.bundles())
         {
             String name = bundle.getName();
             out.put(name.equals("messages.properties") ? "en" : name.substring(9, name.indexOf('.')),
-                testMessageBundles.valuesOf(bundle));
+                SourceOf.messagesOf(bundle));
         }
 
-        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList(support.LanguageFit.BUNDLED)),
+        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList(LanguageFit.BUNDLED)),
             "precondition: the bundles found");
 
         return out;
@@ -467,23 +469,6 @@ public class testTranslationsKeepTheirShape
         while (m.find()) out.add(m.group());
 
         return out;
-    }
-
-    /** Where the parenthesis opened just before `from` closes, skipping string literals. */
-    private static int closing(String text, int from)
-    {
-        int end = from;
-
-        for (int depth = 1; end < text.length() && depth > 0; end++)
-        {
-            char c = text.charAt(end);
-
-            if (c == '"') end = Math.max(text.indexOf('"', end + 1), end);
-            else if (c == '(') depth++;
-            else if (c == ')') depth--;
-        }
-
-        return end;
     }
 
     /** The arguments with everything inside a nested call blanked: a key there is handed to a helper that asks for it. */

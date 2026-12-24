@@ -1,21 +1,25 @@
 package core;
 
 import java.io.File;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.LanguageFit;
 import support.SourceOf;
 
 /**
@@ -37,8 +41,11 @@ import support.SourceOf;
  */
 public class testMessageBundles
 {
-    private static final String BUNDLE_DIR = "/org/traincontrol/resources/";
     private static final String ENGLISH_BUNDLE = "messages.properties";
+
+    /** The starts of the keys the program builds by joining, so no literal call names one whole. */
+    private static final List<String> BUILT = Arrays.asList("route.kind.", "route.ui.setting.", "autosetup.ui.side",
+        "autosetup.ui.facing", "autolayout.ui.pathPreference", "autolayout.ui.tooltip.pathPreference");
 
     /**
      * The key a line defines, or null if the line is blank, a comment, or carries no '='.
@@ -57,32 +64,20 @@ public class testMessageBundles
         return split < 0 ? null : line.substring(0, split).trim();
     }
 
-    /**
-     * Every message bundle on the test classpath, discovered rather than listed, so that adding a
-     * locale brings it under these checks automatically.
-     */
-    static List<File> bundles() throws Exception
+    /** The lines of a bundle.  ISO-8859-1 never throws on a stray byte: a non-ASCII character is another claim's to report. */
+    private static List<String> linesOf(File bundle) throws Exception
     {
-        URL dir = testMessageBundles.class.getResource(BUNDLE_DIR);
+        return Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1);
+    }
 
-        assertNotNull(dir, BUNDLE_DIR + " is not on the test classpath");
+    /** The source files whose calls ask for a message: all but I18n's own, whose javadoc has example keys. */
+    private static Map<String, String> askingSources()
+    {
+        Map<String, String> sources = SourceOf.textsUnder("src", ".java");
 
-        // Resources are compiled to a directory, not a jar, so the URL is expected to be a file.
-        // Asserting it explains the failure if that ever stops being true.
-        assertEquals(dir.getProtocol(), "file", "expected " + BUNDLE_DIR + " to resolve to a directory");
+        sources.keySet().removeIf(path -> path.endsWith("/I18n.java"));
 
-        File[] found = new File(dir.toURI()).listFiles(
-            (folder, name) -> name.startsWith("messages") && name.endsWith(".properties"));
-
-        assertNotNull(found, BUNDLE_DIR + " is not a readable directory");
-
-        List<File> output = new ArrayList<>(Arrays.asList(found));
-
-        // A lint that silently finds nothing is worse than no lint at all
-        assertTrue(output.size() >= 2,
-            "expected the English bundle and at least one translation, found " + output);
-
-        return output;
+        return sources;
     }
 
     /**
@@ -98,33 +93,21 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
             int lineNumber = 0;
 
-            // ISO-8859-1 never throws on a stray byte, so a non-ASCII character is reported by
-            // testBundlesAreAsciiOnly rather than crashing this check
-            for (String line : Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1))
+            for (String line : linesOf(bundle))
             {
                 lineNumber++;
 
-                String trimmed = line.trim();
+                String key = keyOf(line);
 
-                if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("!"))
+                if (key == null) continue;
+
+                if (line.substring(line.indexOf('=') + 1).indexOf('\'') >= 0)
                 {
-                    continue;
-                }
-
-                int split = line.indexOf('=');
-
-                if (split < 0)
-                {
-                    continue;
-                }
-
-                if (line.substring(split + 1).indexOf('\'') >= 0)
-                {
-                    offenders.add(bundle.getName() + ":" + lineNumber + " (" + line.substring(0, split) + ")");
+                    offenders.add(bundle.getName() + ":" + lineNumber + " (" + key + ")");
                 }
             }
         }
@@ -142,7 +125,7 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
             byte[] content = Files.readAllBytes(bundle.toPath());
 
@@ -173,11 +156,11 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
             int lineNumber = 0;
 
-            for (String line : Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1))
+            for (String line : linesOf(bundle))
             {
                 lineNumber++;
 
@@ -214,13 +197,13 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
             Map<String, Integer> seen = new HashMap<>();
 
             int lineNumber = 0;
 
-            for (String line : Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1))
+            for (String line : linesOf(bundle))
             {
                 lineNumber++;
 
@@ -258,11 +241,11 @@ public class testMessageBundles
     {
         Map<String, Set<String>> byBundle = new HashMap<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
             Set<String> keys = new HashSet<>();
 
-            for (String line : Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1))
+            for (String line : linesOf(bundle))
             {
                 String key = keyOf(line);
 
@@ -343,9 +326,9 @@ public class testMessageBundles
 
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            List<String> lines = Files.readAllLines(bundle.toPath(), StandardCharsets.ISO_8859_1);
+            List<String> lines = linesOf(bundle);
 
             for (int i = 0; i < lines.size(); i++)
             {
@@ -383,9 +366,9 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File file : bundles())
+        for (File file : SourceOf.bundles())
         {
-            java.util.Properties properties = valuesOf(file);
+            Properties properties = SourceOf.messagesOf(file);
 
             for (String key : properties.stringPropertyNames())
             {
@@ -415,30 +398,13 @@ public class testMessageBundles
     @Test
     public void testEveryFormattedMessageHasAPlaceholder() throws Exception
     {
-        java.util.Properties english = null;
-
-        for (File file : bundles())
-        {
-            if ("messages.properties".equals(file.getName())) english = valuesOf(file);
-        }
-
-        assertNotNull(english, "the English bundle was not found");
+        Properties english = SourceOf.english();
 
         List<String> offenders = new ArrayList<>();
 
-        List<File> sources = javaSources(new File("src"));
-
-        // javaSources returns empty, not a failure, when listFiles() is null (run from anywhere but the project root),
-        // which would scan zero files, indistinguishable from "no offenders".  Two sibling tests guard it the same way.
-        assertFalse(sources.isEmpty(),
-            "precondition: nothing was scanned under src/ - run from the project root");
-
-        for (File source : sources)
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String text = new String(java.nio.file.Files.readAllBytes(source.toPath()), "UTF-8");
-
-            java.util.regex.Matcher m = Pattern.compile(
-                "I18n\\.f\\(\\s*\"([^\"]+)\"\\s*,").matcher(text);
+            Matcher m = Pattern.compile("I18n\\.f\\(\\s*\"([^\"]+)\"\\s*,").matcher(source.getValue());
 
             while (m.find())
             {
@@ -447,7 +413,7 @@ public class testMessageBundles
 
                 if (value != null && !value.contains("{0}"))
                 {
-                    offenders.add(key + " (" + source.getName() + ")");
+                    offenders.add(key + " (" + SourceOf.nameOf(source.getKey()) + ")");
                 }
             }
         }
@@ -466,7 +432,7 @@ public class testMessageBundles
     @Test
     public void testTheRouteKindLabelsAreCapitalised() throws Exception
     {
-        java.util.Properties english = valuesOf(new File("src" + BUNDLE_DIR + ENGLISH_BUNDLE));
+        Properties english = SourceOf.english();
 
         StringBuilder wrong = new StringBuilder();
 
@@ -519,15 +485,15 @@ public class testMessageBundles
     @Test
     public void testNoRouteKindAbbreviatesLocomotiveAndTheSimulateTipSaysHowToStart() throws Exception
     {
-        File[] bundles = new File("src" + BUNDLE_DIR).listFiles((d, n) -> n.startsWith("messages") && n.endsWith(".properties"));
+        List<File> bundles = SourceOf.bundles();
 
-        assertTrue(bundles != null && bundles.length >= support.LanguageFit.BUNDLED.length, "the bundles were not found");
+        assertTrue(bundles.size() >= LanguageFit.BUNDLED.length, "the bundles were not found");
 
         StringBuilder wrong = new StringBuilder();
 
         for (File bundle : bundles)
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             for (String key : values.stringPropertyNames())
             {
@@ -544,45 +510,6 @@ public class testMessageBundles
         }
 
         assertEquals(wrong.toString(), "", "an abbreviated route kind or a Simulate tooltip without the start option:" + wrong);
-    }
-
-    /**
-     * A bundle's key/value pairs.
-     *
-     * Read as ISO-8859-1, which is what Java 8's PropertyResourceBundle does, so what this sees is
-     * what the application sees.
-     */
-    static java.util.Properties valuesOf(File file) throws Exception
-    {
-        java.util.Properties properties = new java.util.Properties();
-
-        try (java.io.InputStreamReader in = new java.io.InputStreamReader(
-            new java.io.FileInputStream(file), "ISO-8859-1"))
-        {
-            properties.load(in);
-        }
-
-        return properties;
-    }
-
-    /**
-     * Every .java file under a directory.
-     */
-    private static List<File> javaSources(File dir)
-    {
-        List<File> found = new ArrayList<>();
-
-        File[] children = dir.listFiles();
-
-        if (children == null) return found;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) found.addAll(javaSources(child));
-            else if (child.getName().endsWith(".java")) found.add(child);
-        }
-
-        return found;
     }
 
     /**
@@ -607,14 +534,9 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        List<File> sources = javaSources(new File("src"));
-
-        assertFalse(sources.isEmpty(),
-            "precondition: nothing was scanned under src/ - run from the project root");
-
-        for (File source : sources)
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String text = new String(java.nio.file.Files.readAllBytes(source.toPath()), "UTF-8");
+            String text = source.getValue();
 
             int at = text.indexOf("showConfirmDialog(");
 
@@ -624,7 +546,7 @@ public class testMessageBundles
 
                 if (message != null && message.startsWith("I18n."))
                 {
-                    offenders.add(source.getName() + ": " + message);
+                    offenders.add(SourceOf.nameOf(source.getKey()) + ": " + message);
                 }
 
                 at = text.indexOf("showConfirmDialog(", at + 1);
@@ -686,9 +608,9 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String error = values.getProperty("autosetup.ui.checkTerminusTwoWaysIn");
 
@@ -733,9 +655,9 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String said = values.getProperty("autosetup.ui.cycledSwitch");
 
@@ -782,9 +704,9 @@ public class testMessageBundles
     {
         List<String> offenders = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String train = values.getProperty("autosetup.ui.checkNoTrainLength");
             String station = values.getProperty("autosetup.ui.checkNoMaxTrainLength");
@@ -811,9 +733,9 @@ public class testMessageBundles
         // {1}, so {0} silently changes meaning the day an existing finding gains a tile and its sentence is swallowed
         // by the tile description.  Checked for the one finding that names its whole subject in a sentence: no way to
         // ask a bundle which findings carry tiles, so this pins the one that changed.
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            String duplicate = valuesOf(bundle).getProperty("autosetup.ui.checkDuplicateSensorPage");
+            String duplicate = SourceOf.messagesOf(bundle).getProperty("autosetup.ui.checkDuplicateSensorPage");
 
             assertTrue(duplicate != null && duplicate.contains("{1}") && !duplicate.contains("{0}"),
                 bundle.getName() + " must render the duplicate-sensor sentence from {1}: it carries a "
@@ -848,50 +770,25 @@ public class testMessageBundles
     @Test
     public void testNothingAsksForAKeyThatIsNotThere() throws Exception
     {
-        java.util.Properties english = null;
-
-        for (File bundle : bundles())
-        {
-            if (ENGLISH_BUNDLE.equals(bundle.getName())) english = valuesOf(bundle);
-        }
-
-        assertNotNull(english, "no English bundle among " + bundles());
+        Properties english = SourceOf.english();
 
         assertTrue(english.size() > 1000, "the bundle did not parse: " + english.size() + " keys");
 
-        java.util.List<String> built = Arrays.asList(
-            "route.kind.", "route.ui.setting.", "autosetup.ui.side", "autosetup.ui.facing",
-            "autolayout.ui.pathPreference", "autolayout.ui.tooltip.pathPreference");
+        Pattern call = Pattern.compile("I18n\\.[tf]\\(\\s*\"([^\"]+)\"");
 
-        java.util.regex.Pattern call =
-            java.util.regex.Pattern.compile("I18n\\.[tf]\\(\\s*\"([^\"]+)\"");
+        List<String> missing = new ArrayList<>();
 
-        java.util.List<String> missing = new ArrayList<>();
-
-        List<File> sources = javaSources(new File("src"));
-
-        // A FLOOR, like the two other scans in this file: `javaSources` answers empty rather than failing when
-        // `listFiles()` returns null (run from anywhere but the project root), which is indistinguishable from finding
-        // no offenders.
-        assertFalse(sources.isEmpty(),
-            "precondition: nothing was scanned under src/ - run from the project root");
-
-        for (File source : sources)
+        for (Map.Entry<String, String> source : askingSources().entrySet())
         {
-            // I18n's own javadoc shows the idiom with example keys.
-            if (source.getName().equals("I18n.java")) continue;
-
-            java.util.regex.Matcher m = call.matcher(new String(
-                java.nio.file.Files.readAllBytes(source.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8));
+            Matcher m = call.matcher(source.getValue());
 
             while (m.find())
             {
                 String asked = m.group(1);
 
-                if (english.containsKey(asked) || built.contains(asked)) continue;
+                if (english.containsKey(asked) || BUILT.contains(asked)) continue;
 
-                missing.add(asked + " (" + source.getName() + ")");
+                missing.add(asked + " (" + SourceOf.nameOf(source.getKey()) + ")");
             }
         }
 
@@ -926,24 +823,11 @@ public class testMessageBundles
 
         Set<String> inConstants = new TreeSet<>();
 
-        List<String> built = Arrays.asList(
-            "route.kind.", "route.ui.setting.", "autosetup.ui.side", "autosetup.ui.facing",
-            "autolayout.ui.pathPreference", "autolayout.ui.tooltip.pathPreference");
-
-        List<File> sources = javaSources(new File("src"));
-
-        assertFalse(sources.isEmpty(), "precondition: nothing was scanned under src/ - run from the project root");
-
-        for (File source : sources)
+        for (String text : askingSources().values())
         {
-            // I18n's own javadoc shows the idiom with example keys.
-            if (source.getName().equals("I18n.java")) continue;
+            Matcher m = i18n.matcher(text);
 
-            String text = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
-
-            java.util.regex.Matcher m = i18n.matcher(text);
-
-            while (m.find()) if (!built.contains(m.group(1))) asked.add(m.group(1));
+            while (m.find()) if (!BUILT.contains(m.group(1))) asked.add(m.group(1));
 
             m = generated.matcher(text);
 
@@ -956,11 +840,7 @@ public class testMessageBundles
 
         // A CONSTANT COUNTS ONLY WHERE IT HOLDS A KEY OF THE ENGLISH BUNDLE, so one holding anything else - a file name, a
         // preference - is not taken for one.
-        java.util.Properties english = null;
-
-        for (File bundle : bundles()) if (bundle.getName().equals("messages.properties")) english = valuesOf(bundle);
-
-        assertNotNull(english, "precondition: no messages.properties among the bundles");
+        Properties english = SourceOf.english();
 
         int keysInConstants = 0;
 
@@ -972,19 +852,9 @@ public class testMessageBundles
         assertTrue(keysInConstants > 30, "precondition: the constants gave only " + keysInConstants + " keys the other roads"
             + " do not see");
 
-        // Walked, not listed: the forms live in gui's sub-packages too.
-        List<File> forms = new ArrayList<>();
-
-        try (java.util.stream.Stream<java.nio.file.Path> walked = Files.walk(new File("src/org/traincontrol/gui").toPath()))
+        for (String text : SourceOf.textsUnder("src/org/traincontrol/gui", ".form").values())
         {
-            walked.filter(path -> path.toString().endsWith(".form")).forEach(path -> forms.add(path.toFile()));
-        }
-
-        assertTrue(!forms.isEmpty(), "precondition: no .form files were found under src/org/traincontrol/gui");
-
-        for (File file : forms)
-        {
-            java.util.regex.Matcher m = form.matcher(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            Matcher m = form.matcher(text);
 
             while (m.find()) fromTheForms.add(m.group(1));
         }
@@ -997,9 +867,9 @@ public class testMessageBundles
 
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             for (String key : asked)
             {
@@ -1026,19 +896,15 @@ public class testMessageBundles
     @Test
     public void testEveryKeyHasAValueInEveryLanguage() throws Exception
     {
-        java.util.Properties english = null;
-
-        for (File bundle : bundles()) if (bundle.getName().equals("messages.properties")) english = valuesOf(bundle);
-
-        assertNotNull(english, "precondition: no messages.properties among the bundles");
+        Properties english = SourceOf.english();
 
         assertTrue(english.size() > 1500, "precondition: the English bundle holds only " + english.size() + " keys");
 
         List<String> empty = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             for (String key : english.stringPropertyNames())
             {
@@ -1062,9 +928,9 @@ public class testMessageBundles
     {
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String item = values.getProperty("autosetup.ui.stationTurning");
 
@@ -1073,8 +939,8 @@ public class testMessageBundles
             {
                 String text = values.getProperty(key);
 
-                if (item == null || text == null || !text.toLowerCase(java.util.Locale.ROOT).contains(
-                    item.toLowerCase(java.util.Locale.ROOT)))
+                if (item == null || text == null || !text.toLowerCase(Locale.ROOT).contains(
+                    item.toLowerCase(Locale.ROOT)))
                 {
                     wrong.add(bundle.getName() + " " + key + " does not quote \"" + item + "\": " + text);
                 }
@@ -1096,9 +962,9 @@ public class testMessageBundles
     {
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String text = values.getProperty("ui.startupSyncFailed");
 
@@ -1131,9 +997,9 @@ public class testMessageBundles
     {
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String confirm = values.getProperty("autolayout.ui.confirmAllowEveryPath");
 
@@ -1180,9 +1046,9 @@ public class testMessageBundles
 
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
 
             String[] its = nouns.get(bundle.getName());
 
@@ -1212,7 +1078,7 @@ public class testMessageBundles
     @Test
     public void testTheLighterTouchKeptTheReasonsItNeeds() throws Exception
     {
-        java.util.Properties english = valuesOf(new File(new File("src" + BUNDLE_DIR), ENGLISH_BUNDLE));
+        Properties english = SourceOf.english();
 
         assertTrue(english.getProperty("autosetup.ui.checkHalfMeasuredApproach").contains("have no length while others"
             + " do"), "the half-measured approach's finding no longer says when it applies, so"
@@ -1230,7 +1096,7 @@ public class testMessageBundles
     @Test
     public void testPlaceAllSaysTrains() throws Exception
     {
-        java.util.Properties english = valuesOf(new File(new File("src" + BUNDLE_DIR), ENGLISH_BUNDLE));
+        Properties english = SourceOf.english();
 
         assertEquals(english.getProperty("autolayout.ui.menuPlaceEveryTrainAtHome"), "Place All Trains at Their Homes ({0})",
             "the right-click menu's item does not say what it places - Adam asked for it to read Place All Trains at"
@@ -1247,7 +1113,7 @@ public class testMessageBundles
     @Test
     public void testTheExitWarningNamesEverythingItLeavesUnsaved() throws Exception
     {
-        java.util.Properties english = valuesOf(new File(new File("src" + BUNDLE_DIR), ENGLISH_BUNDLE));
+        Properties english = SourceOf.english();
 
         String said = english.getProperty("autolayout.ui.confirmExitAutonomyRunning");
 
@@ -1272,22 +1138,22 @@ public class testMessageBundles
     @Test
     public void testALocomotiveCardsLineFitsTheCard() throws Exception
     {
-        Map<String, Integer> mark = new java.util.LinkedHashMap<>();
+        Map<String, Integer> mark = new LinkedHashMap<>();
 
         mark.put("autolayout.ui.locNotOnGraph", 0);
         mark.put("autolayout.ui.noActivePath", 18);
         mark.put("autolayout.ui.doubleClickExecute", 18);
         mark.put("autolayout.ui.noAvailPaths", 35);
 
-        File[] files = new File("src" + BUNDLE_DIR).listFiles((folder, name) -> name.matches("messages.*\\.properties"));
+        List<File> files = SourceOf.bundles();
         List<String> over = new ArrayList<>();
 
-        assertEquals(files == null ? 0 : files.length, support.LanguageFit.BUNDLED.length,
+        assertEquals(files.size(), LanguageFit.BUNDLED.length,
             "precondition: a bundle for each of LanguageFit.BUNDLED");
 
         for (File file : files)
         {
-            java.util.Properties values = valuesOf(file);
+            Properties values = SourceOf.messagesOf(file);
 
             for (Map.Entry<String, Integer> key : mark.entrySet())
             {
@@ -1315,15 +1181,15 @@ public class testMessageBundles
     {
         List<String> wrong = new ArrayList<>();
 
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
-            String said = values.getProperty("autosetup.ui.checkStationAtTheEndOfALine").toLowerCase(java.util.Locale.ROOT);
+            Properties values = SourceOf.messagesOf(bundle);
+            String said = values.getProperty("autosetup.ui.checkStationAtTheEndOfALine").toLowerCase(Locale.ROOT);
 
             for (String label : new String[] {"autosetup.ui.stationTurning", "autosetup.ui.stationTurnMust",
                 "autosetup.ui.menuStationSettings"})
             {
-                String named = values.getProperty(label).replaceAll("[.\u2026]+$", "").toLowerCase(java.util.Locale.ROOT);
+                String named = values.getProperty(label).replaceAll("[.\u2026]+$", "").toLowerCase(Locale.ROOT);
                 if (!said.contains(named)) wrong.add(bundle.getName() + " does not name " + label + " (" + named + ")");
             }
         }
@@ -1341,17 +1207,15 @@ public class testMessageBundles
     @Test
     public void testEverySentenceNamesReturnHomeAsItsButton() throws Exception
     {
-        java.util.Properties english = null;
-        for (File bundle : bundles()) if (bundle.getName().equals(ENGLISH_BUNDLE)) english = valuesOf(bundle);
-        assertNotNull(english, "no English bundle");
+        Properties english = SourceOf.english();
         List<String> keys = new ArrayList<>();
         for (String key : english.stringPropertyNames()) if (english.getProperty(key).contains("Return Home")) keys.add(key);
         assertTrue(keys.contains("autosetup.ui.promptHomeFor"), "precondition: the Home picker's prompt names Return Home");
 
         List<String> wrong = new ArrayList<>();
-        for (File bundle : bundles())
+        for (File bundle : SourceOf.bundles())
         {
-            java.util.Properties values = valuesOf(bundle);
+            Properties values = SourceOf.messagesOf(bundle);
             String button = values.getProperty("ui.main.returnHome");
             for (String key : keys)
             {
