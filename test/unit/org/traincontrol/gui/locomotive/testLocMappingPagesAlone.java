@@ -431,6 +431,24 @@ public class testLocMappingPagesAlone
         return l == null ? "null" : l.getName();
     }
 
+    /**
+     * A page named `<html>Big` has that name on its tab, no wider for what keeps it from being read as HTML (OB-651).
+     *
+     * MUTATION: in `LocomotiveKeyboardPages.getLocMappingPageTabTitle`, return the title as it is.
+     */
+    @Test
+    public void testATabShowsANameThatLooksLikeHtml()
+    {
+        Fake ui = new Fake(2);
+        ui.names.put(1, "<html>Big");
+        String title = ui.pages().getLocMappingPageTabTitle(1);
+        java.awt.FontMetrics font = ui.tabs.getFontMetrics(new java.awt.Font("Segoe UI Semibold", java.awt.Font.BOLD, 13));
+
+        assertTrue(title.endsWith("<html>Big"), "the tab's name is " + title);
+        assertFalse(javax.swing.plaf.basic.BasicHTML.isHTMLString(title), "the tab's name is drawn as HTML");
+        assertEquals(font.stringWidth(title), font.stringWidth("<html>Big"), "something shows before the name");
+    }
+
     /** Pages 2, 3 and 4's tab titles, then page 4's label, as the pages word them now. */
     private static List<String> words(LocomotiveKeyboardPages pages)
     {
