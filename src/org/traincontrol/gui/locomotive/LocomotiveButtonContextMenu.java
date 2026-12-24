@@ -49,6 +49,13 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
         return l != null && l.getPreferredSpeed() > 0;
     }
 
+    /** Whether Swap has two locomotives to exchange, the source key's and the one on `b`: for the menu and Control+S. */
+    public static boolean canSwap(Main ui, JButton b)
+    {
+        return ui.hasCopyTarget() && ui.getSwapTarget() != null && ui.getButtonLocomotive(b) != null
+            && !ui.getButtonLocomotive(b).getName().equals(ui.getSwapTarget().getName());
+    }
+
     public LocomotiveButtonContextMenu(Main u, JButton source)
     {
         this.ui = u;
@@ -154,9 +161,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                 keyed(menuItem, "move onto the button");
                 add(menuItem);
 
-                if (ui.getSwapTarget() != null
-                    && ui.getButtonLocomotive(source) != null
-                    && !ui.getButtonLocomotive(source).getName().equals(ui.getSwapTarget().getName()))
+                if (canSwap(ui, source))
                 {
                     menuItem = new JMenuItem(
                         I18n.f("loc.ui.menuSwapLocomotive", ui.getSwapTarget().getName())

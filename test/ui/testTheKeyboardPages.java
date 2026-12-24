@@ -497,6 +497,41 @@ public class testTheKeyboardPages
         Components.settle();
     }
 
+    /**
+     * Control+S asks what the menu's Swap asks: after a cut, over a key with a locomotive, it does nothing and the cut
+     * one stays cut (OB-698).  An empty key has nothing to give back, and still takes the locomotive as Move does.
+     *
+     * MUTATION: in the row "swap with the button", ask `hasCopyTarget()` alone, and W's locomotive leaves the keyboard;
+     * leave out the test on the empty key, and E stays empty.
+     */
+    @Test
+    public void testSwapAfterACutLeavesTheOtherLocomotive() throws Exception
+    {
+        put(1, KeyEvent.VK_D, one);
+        put(1, KeyEvent.VK_W, more);
+        choose(KeyEvent.VK_D);
+        Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
+        assertTrue(Components.waitFor(ui::hasCopyTarget, WAIT), "precondition: Control+X cut nothing");
+
+        choose(KeyEvent.VK_W);
+        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+        assertSame(onKey(1, KeyEvent.VK_W), more, "Control+S took W's locomotive off the keyboard");
+        assertTrue(ui.hasCopyTarget(), "Control+S let go of the cut locomotive");
+
+        choose(KeyEvent.VK_E);
+        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+        assertSame(onKey(1, KeyEvent.VK_E), one, "Control+S on an empty key did not put the cut locomotive down");
+
+        copyTheKey(1, KeyEvent.VK_E);
+        choose(KeyEvent.VK_D);
+        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+        assertSame(onKey(1, KeyEvent.VK_D), one, "Control+S on an empty key did not bring the copied locomotive");
+        assertNull(onKey(1, KeyEvent.VK_E), "the copied locomotive is still on E too");
+    }
+
     /** The page in the row over the locomotive's name. */
     private static int pageOverTheName()
     {

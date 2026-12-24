@@ -13181,10 +13181,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             });
             row("swap with the button", Held.CONTROL.on(KeyEvent.VK_S), key ->
             {
-                if (key.ui.hasCopyTarget())
-                {
-                    key.ui.doPaste(key.ui.currentButton, true, false);
-                }
+                // An empty key has nothing to give back, so there it moves; else as the menu's Swap (OB-698)
+                boolean swap = LocomotiveButtonContextMenu.canSwap(key.ui, key.ui.currentButton);
+                if (swap || key.ui.hasCopyTarget() && !key.ui.buttonHasLocomotive(key.ui.currentButton))
+                    key.ui.doPaste(key.ui.currentButton, swap, true);
             });
             row("cut the button", Held.CONTROL.on(KeyEvent.VK_X), key ->
             {
