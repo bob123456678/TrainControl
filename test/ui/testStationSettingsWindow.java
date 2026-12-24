@@ -6654,7 +6654,8 @@ public class testStationSettingsWindow extends FrozenWindowTest
      * pixels and in Station Settings' picture.  The old mark is drawn here as it was, the triangle filled and edged
      * with a span/22 stroke, where the unchanged barred chevron is drawn.
      *
-     * MUTATION: in `TileAnnotation.paintArrival`, leave the allowed mark where the barred one is, and this fails.
+     * MUTATION: in `TileAnnotation.paintArrival`, move the allowed mark four times its growth toward the track, and this
+     * fails.  Left where the barred one is, it covers no more either: it lies clear of the outline by more than it grew.
      */
     @Test(timeOut = 240000)
     public void testAWayInCoversNoMoreTrackThanItDid() throws Exception

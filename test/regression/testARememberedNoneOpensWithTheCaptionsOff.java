@@ -40,8 +40,8 @@ import support.FrozenWindowTest;
  * alone, and so does a switch that latches off).  The Text Labels box is the fifth state's home (FR-133); a remembered
  * 4 (the old Labels Only) opens as Station Names with the box ticked.
  *
- * MUTATION: remove `applyRememberedCaptionMode` from `LayoutEditor.setAutonomyMode` and the None opening draws every
- * caption the Station Names ones do.
+ * MUTATION: let `AutonomyEditorPanel.isDrawingCaptions` answer true, and the None opening draws every caption the
+ * Station Names ones do.
  *
  * @author Adam
  */

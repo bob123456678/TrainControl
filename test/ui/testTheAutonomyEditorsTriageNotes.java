@@ -735,9 +735,11 @@ public class testTheAutonomyEditorsTriageNotes extends FrozenWindowTest
     }
 
     /**
-     * The guard window itself closes with Station Settings: `StationWindows.closed` calls `closeTheGuardWindow`.
+     * The guard window itself closes with Station Settings, held by two things: it hangs off it, and
+     * `StationWindows.closed` calls `closeTheGuardWindow`.
      *
-     * MUTATION: drop the closeTheGuardWindow call in StationWindows.closed, and this fails.
+     * MUTATION: no single fault turns this red.  Drop that call and in `EditorSignals.askAboutSignals` hang the window
+     * off the editor, and this fails.
      */
     @Test(timeOut = 180000)
     public void testClosingStationSettingsClosesTheOpenGuardWindow() throws Exception

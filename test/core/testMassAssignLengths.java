@@ -1,17 +1,46 @@
 package core;
 
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import javax.swing.AbstractButton;
+import javax.swing.JDialog;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.SkipException;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.SetupDirections;
@@ -29,6 +58,23 @@ import support.Reflect;
 import support.SourceOf;
 import support.Trees;
 import org.traincontrol.automation.TrainFit;
+import org.traincontrol.automationui.AutonomyChecks;
+import org.traincontrol.automationui.SetupChecks;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import support.Answering;
+import support.AutonomyPanel;
+import support.Components;
+import support.LanguageFit;
+import support.LayoutSandbox;
+import support.Menus;
+import support.Questions;
+import support.Scenario;
+import support.StationDoors;
+import support.TestStation;
 
 /**
  * Mass Assign Lengths and the Unmeasured Track display: which squares they ask for, and how a piece's whole length is
@@ -53,6 +99,8 @@ public class testMassAssignLengths
     @AfterMethod
     public void tearDown()
     {
+        closeEveryDialog();
+
         Trees.delete(folder);
     }
 
@@ -64,56 +112,31 @@ public class testMassAssignLengths
     @Test
     public void testHowManySharedSquaresHisOwnMainPageAsksAbout() throws Exception
     {
-        // Opened inside the try (OB-111): the open redirects the machine-global layout preference, and anything
-        // throwing before the try would leave it pointing under %TEMP%.
-        support.LayoutSandbox sandbox = null;
-
-        try
+        onACopyOf("live-snapshot", (model, copy) ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            List<LayoutDiagram> pages = new ArrayList<>();
 
-            org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulated();
+            for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
 
-            try
-            {
-                java.util.List<org.traincontrol.base.LayoutDiagram> pages = new java.util.ArrayList<>();
+            assertFalse(pages.isEmpty(), "precondition: the snapshot opened with no pages at all");
 
-                for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
+            session.open(pages);
+            session.initialize("Lengths");
+            session.rebuild();
 
-                assertFalse(pages.isEmpty(), "precondition: the snapshot opened with no pages at all");
+            Set<TileKey> shared = session.lengths().sharedSquaresALengthRuleReads();
 
-                session.open(pages);
-                session.initialize("Lengths");
-                session.rebuild();
+            long onMain = shared.stream().filter(square -> MAIN.equals(square.getPage())).count();
 
-                java.util.Set<TileKey> shared = session.lengths().sharedSquaresALengthRuleReads();
+            assertEquals(onMain, 0,
+                "the crossing prompt asks about " + onMain + " squares of 1 - Main.  It asked about"
+                + " none when this was measured, and MT-459 tells him so - if it has moved, the entry"
+                + " has gone stale: " + shared);
 
-                int onMain = 0;
-
-                for (TileKey square : shared)
-                {
-                    if ("1 - Main".equals(square.getPage())) onMain++;
-                }
-
-                assertEquals(onMain, 0,
-                    "the crossing prompt asks about " + onMain + " squares of 1 - Main.  It asked about"
-                    + " none when this was measured, and MT-459 tells him so - if it has moved, the entry"
-                    + " has gone stale: " + shared);
-
-                assertFalse(shared.isEmpty(),
-                    "the rule found no shared squares anywhere on his railway, so the nought above says"
-                    + " nothing about 1 - Main");
-            }
-            finally
-            {
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+            assertFalse(shared.isEmpty(),
+                "the rule found no shared squares anywhere on his railway, so the nought above says"
+                + " nothing about 1 - Main");
+        });
     }
 
     // ------------------------------------------------------------------------------------------------ which squares
@@ -130,7 +153,8 @@ public class testMassAssignLengths
 
         assertEquals(tileSets(session.lengths().stretchesALengthRuleReads()),
             new HashSet<>(Arrays.asList(set(key(1, 1), key(2, 1)), set(key(4, 1), key(5, 1)), set(key(3, 0)))),
-            "the pieces are the track either side of the switch and the branch: " + describe(session.lengths().stretchesALengthRuleReads()));
+            "the pieces are the track either side of the switch and the branch: "
+            + describe(session.lengths().stretchesALengthRuleReads()));
 
         assertEquals(session.lengths().switchesALengthRuleReads(), set(key(3, 1)), "the switch square is asked for on its own");
 
@@ -179,14 +203,11 @@ public class testMassAssignLengths
         Diagrams.straight(page, 4, 1);
         Diagrams.feedback(page, 5, 1, 6, 12);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.stations().setStation(key(1, 1), true);
         session.rebuild();
 
-        assertTrue(edge(key(5, 1), key(1, 1)).getPath().stream().anyMatch(step -> key(3, 1).equals(step.getTile())),
+        assertTrue(timesOver(edge(key(5, 1), key(1, 1)), key(3, 1)) > 0,
             "precondition: the leg from 5,1 to 1,1 does not run over the permanent turnout");
 
         assertFalse(session.lengths().sharedSquaresALengthRuleReads().contains(key(3, 1)), "precondition: two legs run over the"
@@ -324,11 +345,11 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(2, 1), 3);
 
-        java.util.Set<TileKey> switches = session.lengths().switchesNeedingALengthOn("main");
+        Set<TileKey> switches = session.lengths().switchesNeedingALengthOn("main");
 
         assertEquals(switches, set(key(3, 1)), "precondition: the switch without a length is the one asked about");
 
-        assertTrue(session.lengths().assignSwitchLength(java.util.Arrays.asList(key(2, 1), key(3, 1)), 0),
+        assertTrue(session.lengths().assignSwitchLength(Arrays.asList(key(2, 1), key(3, 1)), 0),
             "0 was refused for the switches");
 
         assertTrue(session.lengths().switchesNeedingALengthOn("main").isEmpty(), "a switch answered 0 is still offered");
@@ -367,7 +388,7 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         panel.getShowUnmeasured().setSelected(false);
 
@@ -391,7 +412,7 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         panel.getShowUnmeasured().setSelected(true);
 
@@ -399,7 +420,7 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(4, 1), 3);
 
-        Reflect.method(AutonomyEditorPanel.class, "setupChanged").invoke(panel);
+        AutonomyPanel.setupChanged(panel);
 
         assertFalse(marked(panel, key(4, 1)), "the square was measured through Control+E's path and is still amber");
         assertFalse(marked(panel, key(5, 1)), "the rest of a piece that now has a length is still amber");
@@ -443,82 +464,50 @@ public class testMassAssignLengths
     @Test
     public void testTheWalkPromptStaysWhereItWasLeftUntilANewRound() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
-        final java.awt.Point movedTo = new java.awt.Point(37, 41);
+        Point movedTo = new Point(37, 41);
 
-        startTheWalk(panel, "massAssignLengths");
+        Components.press(AutonomyPanel.bulkItem(panel, LENGTHS));
 
-        javax.swing.JDialog first = awaitPrompt(null);
+        JDialog first = awaitPrompt(LENGTHS);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> first.setLocation(movedTo));
+        Components.run(() -> first.setLocation(movedTo));
 
-        answer(first, org.traincontrol.util.I18n.t("autosetup.ui.btnSkipOne"));
+        Questions.answer(first, SKIP);
 
-        javax.swing.JDialog second = awaitPrompt(first);
+        Point secondAt = cancelTheWalk(LENGTHS);
 
-        final java.awt.Point[] secondAt = new java.awt.Point[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> secondAt[0] = second.getLocation());
-
-        answer(second, org.traincontrol.util.I18n.t("ui.cancel"));
-
-        assertEquals(secondAt[0], movedTo, "the next prompt of the same walk was centred again instead of opening where"
+        assertEquals(secondAt, movedTo, "the next prompt of the same walk was centred again instead of opening where"
             + " the last one was left - Adam: \"every skip press re centers it\"");
 
-        awaitNoPrompt();
+        Components.press(AutonomyPanel.bulkItem(panel, LENGTHS));
 
-        startTheWalk(panel, "massAssignLengths");
-
-        javax.swing.JDialog fresh = awaitPrompt(second);
-
-        final java.awt.Point[] freshAt = new java.awt.Point[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> freshAt[0] = fresh.getLocation());
-
-        answer(fresh, org.traincontrol.util.I18n.t("ui.cancel"));
-
-        awaitNoPrompt();
-
-        assertNotEquals(freshAt[0], movedTo, "a new round from the menu opened where the last round left its prompt");
+        assertNotEquals(cancelTheWalk(LENGTHS), movedTo, "a new round from the menu opened where the last round left its prompt");
     }
 
     /** A number typed and answered with OK is the first piece's length, and the walk moves on (MT-454). */
     @Test
     public void testTheNumberTypedInTheLengthsWalkIsWritten() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
-        startTheWalk(panel, "massAssignLengths");
+        Components.press(AutonomyPanel.bulkItem(panel, LENGTHS));
 
-        final javax.swing.JDialog first = awaitPrompt(null);
+        enter(LENGTHS, "3");
 
-        type(first, "3");
-        answer(first, org.traincontrol.util.I18n.t("ui.ok"));
+        cancelTheWalk(LENGTHS);
 
-        javax.swing.JDialog second = awaitPrompt(first);
-
-        answer(second, org.traincontrol.util.I18n.t("ui.cancel"));
-        awaitNoPrompt();
-
-        int written = 0;
-
-        for (SetupLengths.Stretch piece : session.lengths().stretchesALengthRuleReads())
-        {
-            int total = 0;
-
-            for (TileKey square : piece.getTiles()) total += session.getStore().getTileLength(square);
-
-            if (total == 3) written++;
-        }
+        long written = session.lengths().stretchesALengthRuleReads().stream().filter(piece ->
+            piece.getTiles().stream().mapToInt(this::length).sum() == 3).count();
 
         assertEquals(written, 1, "OK after typing 3 did not give the first piece its length before moving on");
     }
@@ -536,14 +525,14 @@ public class testMassAssignLengths
         openBerthBehindASwitch(key(5, 1));
 
         session.stations().setStation(key(3, 0), true);
-        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 6);
+        setMaximum(key(3, 0), 6);
 
         assertFalse(session.getStore().measuresAnyTrack(), "precondition: something on this railway is measured");
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(5, 1)),
             "the stations without a maximum are not the ones asked about - 3,0 has one and 1,1 is no station");
 
-        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 0);
+        setMaximum(key(3, 0), 0);
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(3, 0), key(5, 1)),
             "a maximum of 0 is any length, so that station is asked about too - and the upper row first");
@@ -561,13 +550,13 @@ public class testMassAssignLengths
         openBerthBehindASwitch(key(5, 1));
 
         assertFalse(session.lengths().assignMaxTrainLength(key(5, 1), 0), "a maximum of 0 was taken");
-        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "a refused 0 was written anyway");
+        assertNull(maximum(key(5, 1)), "a refused 0 was written anyway");
 
         assertTrue(session.lengths().assignMaxTrainLength(key(5, 1), 8), "a real maximum was refused");
-        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8);
+        assertEquals(maximum(key(5, 1)), 8);
 
         assertFalse(session.lengths().assignMaxTrainLength(key(5, 1), 9), "a station that has a maximum was given another");
-        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8, "the maximum already set was overwritten");
+        assertEquals(maximum(key(5, 1)), 8, "the maximum already set was overwritten");
 
         assertFalse(session.lengths().assignMaxTrainLength(key(1, 1), 5), "a square that is not a station was given a maximum");
     }
@@ -579,7 +568,7 @@ public class testMassAssignLengths
     @Test
     public void testTheMaximumWalkWritesWhatIsTypedAndMovesOn() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
@@ -587,35 +576,20 @@ public class testMassAssignLengths
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(3, 0), key(5, 1)), "precondition");
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
-        startTheWalk(panel, "massAssignMaxTrainLengths");
+        Components.press(AutonomyPanel.bulkItem(panel, MAXIMA));
 
-        final javax.swing.JDialog first = awaitPrompt(null, MAXIMA);
+        enter(MAXIMA, "7");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JTextField field = findField(first.getContentPane());
+        Questions.answer(awaitPrompt(MAXIMA), SKIP);
 
-            assertNotNull(field, "the prompt has no number box");
+        awaitTheWalksEnd(MAXIMA);
 
-            field.setText("7");
-        });
-
-        // OK, not Enter: Enter needs the prompt to have the keyboard focus, which a battery machine does not always
-        // give.
-        answer(first, org.traincontrol.util.I18n.t("ui.ok"));
-
-        javax.swing.JDialog second = awaitPrompt(first, MAXIMA);
-
-        answer(second, org.traincontrol.util.I18n.t("autosetup.ui.btnSkipOne"));
-
-        awaitNoPrompt(MAXIMA);
-
-        assertEquals(session.stations().getPointProperty(key(3, 0), "maxTrainLength"), 7,
+        assertEquals(maximum(key(3, 0)), 7,
             "the maximum typed for the first station was not written to it");
 
-        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the skipped station was given a maximum");
+        assertNull(maximum(key(5, 1)), "the skipped station was given a maximum");
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(5, 1)),
             "the walk's own list does not know the first station now has a maximum");
@@ -631,18 +605,18 @@ public class testMassAssignLengths
     {
         openBerthAndASecondPage();
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
+        setMaximum(key(5, 1), 8);
         session.stations().setStation(key(3, 0), true);
-        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 0);
-        session.stations().setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
+        setMaximum(key(3, 0), 0);
+        setMaximum(new TileKey("other", 3, 1), 5);
 
         assertEquals(new HashSet<>(session.lengths().tilesWithAMaxTrainLength()),
             set(key(5, 1), new TileKey("other", 3, 1)), "the stations with a maximum are not the ones counted");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 2, "the clear did not report the two maxima it took");
 
-        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the maximum on this page survived");
-        assertNull(session.stations().getPointProperty(new TileKey("other", 3, 1), "maxTrainLength"),
+        assertNull(maximum(key(5, 1)), "the maximum on this page survived");
+        assertNull(maximum(new TileKey("other", 3, 1)),
             "the maximum on the other page survived - Clear All is across every page");
 
         assertTrue(session.lengths().tilesWithAMaxTrainLength().isEmpty());
@@ -660,18 +634,18 @@ public class testMassAssignLengths
     {
         openBerthAndASecondPage();
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
-        session.stations().setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
+        setMaximum(key(5, 1), 8);
+        setMaximum(new TileKey("other", 3, 1), 5);
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
-        javax.swing.JMenuItem item = clearMaximaItem(panel);
+        JMenuItem item = clearMaximaItem(panel);
 
         assertNotNull(item, "the Bulk Tools menu has no Clear All Station Max Train Lengths item");
         assertTrue(item.isEnabled(), "the item is greyed with two maxima to clear");
-        assertEquals(item.getText(), org.traincontrol.util.I18n.f("autolayout.ui.menuClearAllMaxTrainLengths", 2));
-        assertEquals(item.getToolTipText().replaceAll("<[^>]*>", ""),
-            org.traincontrol.util.I18n.f("autosetup.ui.tipClearAllMaxTrainLengths", 2),
+        assertEquals(item.getText(), I18n.f("autolayout.ui.menuClearAllMaxTrainLengths", 2));
+        assertEquals(stripped(item.getToolTipText()),
+            I18n.f("autosetup.ui.tipClearAllMaxTrainLengths", 2),
             "the tooltip is not the short form of the sentence the confirmation shows");
 
         session.lengths().clearEveryMaxTrainLength();
@@ -679,34 +653,39 @@ public class testMassAssignLengths
         item = clearMaximaItem(panel);
 
         assertFalse(item.isEnabled(), "the item offers to clear maxima on a railway that has none");
-        assertEquals(item.getToolTipText().replaceAll("<[^>]*>", ""),
-            org.traincontrol.util.I18n.t("autosetup.ui.infoNoMaxTrainLengthsToClear"), "the greyed item does not say why");
+        assertEquals(stripped(item.getToolTipText()),
+            I18n.t("autosetup.ui.infoNoMaxTrainLengthsToClear"), "the greyed item does not say why");
     }
 
     /** The item, off the Bulk Tools menu as the right-click menu builds it, found by the clear it sits after. */
-    private static javax.swing.JMenuItem clearMaximaItem(AutonomyEditorPanel panel) throws Exception
+    private static JMenuItem clearMaximaItem(AutonomyEditorPanel panel)
     {
-        final javax.swing.JMenuItem[] found = new javax.swing.JMenuItem[1];
+        List<JMenuItem> items = bulkItems(panel);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        return items.get(items.indexOf(clearLengthsItem(items)) + 1);
+    }
+
+    /** The Clear All Track Lengths item, whose label carries a count. */
+    private static JMenuItem clearLengthsItem(List<JMenuItem> items)
+    {
+        String label = Questions.before(I18n.t("autolayout.ui.menuClearAllTrackLengths"), "(");
+
+        return items.stream().filter(item -> item != null && item.getText().startsWith(label)).findFirst()
+            .orElseThrow(() -> new AssertionError("precondition: Bulk Tools has no item starting " + label));
+    }
+
+    /** The items of Bulk Tools as the right-click menu builds it, null for a line between two. */
+    private static List<JMenuItem> bulkItems(AutonomyEditorPanel panel)
+    {
+        return Components.onTheEventThread(() ->
         {
-            javax.swing.JMenu bulk = panel.buildBulkMenuForTest();
+            JMenu bulk = panel.buildBulkMenuForTest();
+            List<JMenuItem> items = new ArrayList<>();
 
-            String lengths = org.traincontrol.util.I18n.f("autolayout.ui.menuClearAllTrackLengths", 0);
-            lengths = lengths.substring(0, lengths.indexOf('(')).trim();
+            for (int i = 0; i < bulk.getItemCount(); i++) items.add(bulk.getItem(i));
 
-            for (int i = 0; i + 1 < bulk.getItemCount(); i++)
-            {
-                javax.swing.JMenuItem item = bulk.getItem(i);
-
-                if (item != null && item.getText() != null && item.getText().startsWith(lengths))
-                {
-                    found[0] = bulk.getItem(i + 1);
-                }
-            }
+            return items;
         });
-
-        return found[0];
     }
 
     // ---------------------------------------------------------------- on his railway (MT-518, 519, 520, 521, 530)
@@ -724,11 +703,11 @@ public class testMassAssignLengths
     @Test
     public void testClearAllMaximaOnHisRailwayAsksAndClearsEveryPage() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the confirmation needs a display");
+        needsADisplay();
 
-        onHisRailway(model ->
+        onHisRailway((model, copy) ->
         {
-            java.util.Map<TileKey, Object> before = maxima();
+            Map<TileKey, Object> before = maxima();
 
             TileKey onMain = firstOn(before.keySet(), MAIN);
             TileKey onBottom = firstOn(before.keySet(), BOTTOM);
@@ -739,32 +718,19 @@ public class testMassAssignLengths
             assertNotNull(onBottom, "precondition: no station on " + BOTTOM + " has a maximum on the frozen railway,"
                 + " so \"every page\" is not asked: " + before);
 
-            final int count = before.size();
+            int count = before.size();
 
-            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, MAIN);
+            AutonomyEditorPanel panel = StationDoors.inAWindow(session, MAIN);
 
-            final javax.swing.JMenuItem item = clearMaximaItem(panel);
+            JMenuItem item = clearMaximaItem(panel);
 
             assertNotNull(item, "the Bulk Tools menu has no Clear All Station Max Train Lengths item");
 
-            assertEquals(item.getText(), org.traincontrol.util.I18n.f("autolayout.ui.menuClearAllMaxTrainLengths",
+            assertEquals(item.getText(), I18n.f("autolayout.ui.menuClearAllMaxTrainLengths",
                 count), "the item does not carry the number of stations with a maximum");
 
-            final String title = item.getText();
-            final String no = String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[1]);
-            final String yes = String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]);
-
-            javax.swing.SwingUtilities.invokeLater(item::doClick);
-
-            javax.swing.JDialog asked = awaitDialogTitled(title);
-
-            assertEquals(String.valueOf(initialValueOf(asked)), no, "the confirmation does not start on No");
-
-            answer(asked, no);
-
-            awaitNoDialogTitled(title);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            assertEquals(confirm(item, item.getText(), Questions.NO).startsOn, Questions.NO, "the confirmation does not start on"
+                + " No");
 
             assertEquals(maxima(), before, "answered No, Clear All Station Max Train Lengths changed a maximum (MT-518)");
 
@@ -774,17 +740,9 @@ public class testMassAssignLengths
             assertEquals(maximumShown(BOTTOM, onBottom), shownAs(before.get(onBottom)), "answered No, Station Settings"
                 + " of " + session.getStore().getPointName(onBottom) + " does not show its maximum (MT-518 step 4)");
 
-            javax.swing.SwingUtilities.invokeLater(item::doClick);
+            confirm(item, item.getText(), Questions.YES);
 
-            asked = awaitDialogTitled(title);
-
-            answer(asked, yes);
-
-            awaitNoDialogTitled(title);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(hintOf(panel), org.traincontrol.util.I18n.f("autosetup.ui.infoMaxTrainLengthsCleared", count),
+            assertEquals(AutonomyPanel.hint(panel), I18n.f("autosetup.ui.infoMaxTrainLengthsCleared", count),
                 "the hint line does not say the " + count + " stations the item named were cleared (MT-519 step 3)");
 
             assertTrue(session.lengths().tilesWithAMaxTrainLength().isEmpty(), "answered Yes, a maximum survived - Clear All is"
@@ -811,9 +769,9 @@ public class testMassAssignLengths
     @Test
     public void testTheMaximumWalkOnHisRailway() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
-        onHisRailway(model ->
+        onHisRailway((model, copy) ->
         {
             session.lengths().clearEveryMaxTrainLength();
 
@@ -822,65 +780,57 @@ public class testMassAssignLengths
             assertTrue(stations.size() >= 2, "precondition: " + MAIN + " has fewer than two stations to ask about, so"
                 + " the walk moving on is not seen: " + stations);
 
-            final TileKey first = stations.get(0);
-            final TileKey second = stations.get(1);
+            TileKey first = stations.get(0);
+            TileKey second = stations.get(1);
 
-            final Object firstBefore = session.stations().getPointProperty(first, "maxTrainLength");
-            final Object secondBefore = session.stations().getPointProperty(second, "maxTrainLength");
+            Object firstBefore = maximum(first);
+            Object secondBefore = maximum(second);
 
-            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, MAIN);
+            AutonomyEditorPanel panel = StationDoors.inAWindow(session, MAIN);
 
-            final javax.swing.JMenuItem item = bulkItemNamed(panel, org.traincontrol.util.I18n.t(MAXIMA));
+            Components.press(AutonomyPanel.bulkItem(panel, MAXIMA));
 
-            javax.swing.SwingUtilities.invokeLater(item::doClick);
+            JDialog prompt = awaitPrompt(MAXIMA);
 
-            javax.swing.JDialog prompt = awaitPrompt(null, MAXIMA);
+            String question = I18n.f("autosetup.ui.promptMassAssignMaxTrainLength", 1,
+                stations.size(), AutonomyPanel.nameInAWalk(panel, first));
 
-            String question = org.traincontrol.util.I18n.f("autosetup.ui.promptMassAssignMaxTrainLength", 1,
-                stations.size(), nameForPrompt(panel, first));
-
-            assertEquals(promptText(prompt).trim(), question, "the first prompt does not name the station and which of"
+            assertEquals(Questions.words(prompt).trim(), question, "the first prompt does not name the station and which of"
                 + " how many it is (MT-520)");
 
-            assertEquals(selectionOf(panel), java.util.Collections.singleton(first), "the station asked about is not"
+            assertEquals(selectionOf(panel), Collections.singleton(first), "the station asked about is not"
                 + " the one outlined (MT-520)");
 
-            type(prompt, "0");
-            answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
+            enter(MAXIMA, "0");
 
-            assertEquals(refusalMessage(MAXIMA), org.traincontrol.util.I18n.t("autosetup.ui.errorMaxTrainLengthZero"),
+            assertEquals(closeTheRefusal(), I18n.t("autosetup.ui.errorMaxTrainLengthZero"),
                 "0 was not refused with the sentence that says 0 means any length (MT-521)");
 
-            prompt = awaitPrompt(prompt, MAXIMA);
+            prompt = awaitPrompt(MAXIMA);
 
-            assertEquals(promptText(prompt).trim(), question, "after refusing 0 the walk did not ask about the same"
+            assertEquals(Questions.words(prompt).trim(), question, "after refusing 0 the walk did not ask about the same"
                 + " station again (MT-521)");
 
-            assertEquals(session.stations().getPointProperty(first, "maxTrainLength"), firstBefore, "a refused 0 was written"
+            assertEquals(maximum(first), firstBefore, "a refused 0 was written"
                 + " (MT-521)");
 
-            type(prompt, "7");
-            answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
+            enter(MAXIMA, "7");
 
-            javax.swing.JDialog next = awaitPrompt(prompt, MAXIMA);
+            JDialog next = awaitPrompt(MAXIMA);
 
-            assertEquals(promptText(next).trim(), org.traincontrol.util.I18n.f("autosetup.ui.promptMassAssignMaxTrainLength",
-                2, stations.size(), nameForPrompt(panel, second)), "after OK the walk did not move on to the next"
+            assertEquals(Questions.words(next).trim(), I18n.f("autosetup.ui.promptMassAssignMaxTrainLength",
+                2, stations.size(), AutonomyPanel.nameInAWalk(panel, second)), "after OK the walk did not move on to the next"
                 + " station (MT-520 step 3)");
 
-            answer(next, org.traincontrol.util.I18n.t("ui.cancel"));
+            cancelTheWalk(MAXIMA);
 
-            awaitNoPrompt(MAXIMA);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(session.stations().getPointProperty(first, "maxTrainLength"), 7, "the number typed and entered was not"
+            assertEquals(maximum(first), 7, "the number typed and entered was not"
                 + " recorded for " + session.getStore().getPointName(first) + " (MT-520)");
 
             assertEquals(maximumShown(MAIN, first), shownAs(7), "Station Settings of "
                 + session.getStore().getPointName(first) + " does not show the number typed (MT-520 step 5)");
 
-            assertEquals(session.stations().getPointProperty(second, "maxTrainLength"), secondBefore, "Cancel gave the next station"
+            assertEquals(maximum(second), secondBefore, "Cancel gave the next station"
                 + " a maximum");
 
             assertTrue(selectionOf(panel).isEmpty(), "the outline stayed on the diagram after the walk ended");
@@ -898,57 +848,37 @@ public class testMassAssignLengths
     @Test
     public void testTheCrossingPromptOnHisBottomPage() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
-        onHisRailway(model ->
+        onHisRailway((model, copy) ->
         {
-            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, BOTTOM);
+            AutonomyEditorPanel panel = StationDoors.inAWindow(session, BOTTOM);
 
-            final javax.swing.JMenuItem clear = bulkItemStarting(panel, org.traincontrol.util.I18n.f(
-                "autolayout.ui.menuClearAllTrackLengths", 0).replaceAll("\\s*\\(.*$", ""));
+            JMenuItem clear = clearLengthsItem(bulkItems(panel));
 
-            final String title = clear.getText();
+            confirm(clear, clear.getText(), Questions.YES);
 
-            javax.swing.SwingUtilities.invokeLater(clear::doClick);
-
-            answer(awaitDialogTitled(title),
-                String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]));
-
-            awaitNoDialogTitled(title);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            Set<TileKey> crossings = new java.util.TreeSet<>(java.util.Comparator.comparing(TileKey::toString));
-
-            for (TileKey square : session.lengths().sharedSquaresALengthRuleReads())
-            {
-                if (BOTTOM.equals(square.getPage())) crossings.add(square);
-            }
+            Set<TileKey> crossings = session.lengths().sharedSquaresALengthRuleReads().stream()
+                .filter(square -> BOTTOM.equals(square.getPage())).collect(Collectors.toSet());
 
             assertFalse(crossings.isEmpty(), "precondition: " + BOTTOM + " has no square two roads cross, so there is"
                 + " no crossing prompt to reach");
 
             for (TileKey crossing : crossings)
             {
-                assertEquals(session.getStore().getTileLength(crossing), 0, "precondition: Clear All Track Lengths left"
+                assertEquals(length(crossing), 0, "precondition: Clear All Track Lengths left"
                     + " crossing " + crossing + " with a length");
             }
 
             assertTrue(session.lengths().squaresNeedingALength().containsAll(crossings), "precondition: the cleared crossings"
                 + " are not highlighted, so losing the highlight would say nothing");
 
-            final javax.swing.JMenuItem walk = bulkItemNamed(panel, org.traincontrol.util.I18n.t(LENGTHS));
+            Components.press(AutonomyPanel.bulkItem(panel, LENGTHS));
 
-            javax.swing.SwingUtilities.invokeLater(walk::doClick);
-
-            String crossingPrompt = org.traincontrol.util.I18n.f("autosetup.ui.promptMassAssignCrossings",
+            String crossingPrompt = I18n.f("autosetup.ui.promptMassAssignCrossings",
                 crossings.size());
 
-            String stretchPrompt = org.traincontrol.util.I18n.t("autosetup.ui.promptMassAssignLength");
-
-            stretchPrompt = stretchPrompt.substring(0, stretchPrompt.indexOf('{')).trim();
-
-            javax.swing.JDialog prompt = null;
+            String stretchPrompt = Questions.before(I18n.t("autosetup.ui.promptMassAssignLength"), "{");
 
             String text = null;
 
@@ -956,9 +886,9 @@ public class testMassAssignLengths
 
             for (int asked = 0; asked < 400; asked++)
             {
-                prompt = awaitPrompt(prompt, LENGTHS);
+                JDialog prompt = awaitPrompt(LENGTHS);
 
-                text = promptText(prompt).trim();
+                text = Questions.words(prompt).trim();
 
                 if (text.equals(crossingPrompt)) break;
 
@@ -966,7 +896,7 @@ public class testMassAssignLengths
                 {
                     stretches++;
 
-                    Set<TileKey> outlined = new HashSet<>(selectionOf(panel));
+                    Set<TileKey> outlined = selectionOf(panel);
 
                     outlined.retainAll(crossings);
 
@@ -974,7 +904,7 @@ public class testMassAssignLengths
                         + " (MT-530): " + text);
                 }
 
-                answer(prompt, org.traincontrol.util.I18n.t("autosetup.ui.btnSkipOne"));
+                Questions.answer(prompt, SKIP);
             }
 
             assertEquals(text, crossingPrompt, "the walk did not come to a prompt for the " + crossings.size()
@@ -983,19 +913,17 @@ public class testMassAssignLengths
             assertTrue(stretches > 0, "CONTROL: no stretch prompt came before the crossings, so none of them including"
                 + " a crossing says nothing");
 
-            assertEquals(new HashSet<>(selectionOf(panel)), new HashSet<>(crossings), "the crossing prompt does not"
+            assertEquals(selectionOf(panel), crossings, "the crossing prompt does not"
                 + " outline the squares it asks about");
 
-            type(prompt, "3");
-            answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
+            enter(LENGTHS, "3");
 
-            stopTheWalk(prompt);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            // The walk goes on to ask for more
+            closeEveryDialog();
 
             for (TileKey crossing : crossings)
             {
-                assertEquals(session.getStore().getTileLength(crossing), 3, "crossing " + crossing + " did not take the"
+                assertEquals(length(crossing), 3, "crossing " + crossing + " did not take the"
                     + " one length typed (MT-530)");
             }
 
@@ -1017,51 +945,38 @@ public class testMassAssignLengths
     @Test
     public void testOneWayRunOnHisRailwayIsGreyedWhereThePageIsLeftOut() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the question needs a display");
+        needsADisplay();
 
-        onHisRailway(model ->
+        onHisRailway((model, copy) ->
         {
             assertTrue(session.getStore().getExcludedPages().contains(LEFT_OUT), "precondition: " + LEFT_OUT + " is not"
                 + " left out of autonomy on the frozen railway");
 
-            final AutonomyEditorPanel there = support.StationDoors.inAWindow(session, LEFT_OUT);
+            AutonomyEditorPanel there = StationDoors.inAWindow(session, LEFT_OUT);
 
-            assertFalse(oneWayButtonOf(there).isEnabled(), "the One-Way Run button is offered on " + LEFT_OUT + ", which"
+            assertFalse(oneWay(there).isEnabled(), "the One-Way Run button is offered on " + LEFT_OUT + ", which"
                 + " is left out of autonomy (MT-568 step 2)");
 
-            javax.swing.JMenuItem item = bulkItemNamed(there, org.traincontrol.util.I18n.t("autosetup.ui.toolOneWay"));
+            AbstractButton item = AutonomyPanel.bulkItem(there, I18n.t("autosetup.ui.toolOneWay"));
 
             assertFalse(item.isEnabled(), "Bulk Tools > One-Way Run is offered on " + LEFT_OUT + " (MT-568 step 2)");
 
             assertEquals(stripped(item.getToolTipText()),
-                org.traincontrol.util.I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure"), "the greyed One-Way Run"
+                I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure"), "the greyed One-Way Run"
                 + " item's tooltip does not say the page is left out (MT-568 step 2)");
 
-            final AutonomyEditorPanel main = support.StationDoors.inAWindow(session, MAIN);
+            AutonomyEditorPanel main = StationDoors.inAWindow(session, MAIN);
 
-            final javax.swing.AbstractButton oneWay = oneWayButtonOf(main);
+            AbstractButton oneWay = oneWay(main);
 
-            javax.swing.SwingUtilities.invokeAndWait(oneWay::doClick);
+            Components.run(oneWay::doClick);
 
-            String first = org.traincontrol.util.I18n.t("autosetup.ui.promptOneWayFrom");
+            String first = I18n.t("autosetup.ui.promptOneWayFrom");
 
-            assertTrue(oneWay.isSelected() && String.valueOf(hintOf(main)).contains(first), "precondition: One-Way Run"
-                + " did not arm on " + MAIN + ", or does not ask for the first square: " + hintOf(main));
+            assertTrue(oneWay.isSelected() && AutonomyPanel.hint(main).contains(first), "precondition: One-Way Run"
+                + " did not arm on " + MAIN + ", or does not ask for the first square: " + AutonomyPanel.hint(main));
 
-            java.lang.reflect.Field boxField = Reflect.field(AutonomyEditorPanel.class, "excludePage");
-
-            final javax.swing.AbstractButton box = (javax.swing.AbstractButton) boxField.get(main);
-
-            final String question = org.traincontrol.util.I18n.t("autosetup.ui.btnExcludeThisPage");
-
-            javax.swing.SwingUtilities.invokeLater(box::doClick);
-
-            answer(awaitDialogTitled(question),
-                String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]));
-
-            awaitNoDialogTitled(question);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            confirm(main.getExcludePage(), I18n.t("autosetup.ui.btnExcludeThisPage"), Questions.YES);
 
             assertTrue(session.getStore().getExcludedPages().contains(MAIN), "precondition: answered Yes, " + MAIN
                 + " was not left out");
@@ -1072,17 +987,17 @@ public class testMassAssignLengths
             assertFalse(oneWay.isSelected(), "with " + MAIN + " left out, One-Way Run is still pressed - a click waits"
                 + " for its second square (MT-568 step 3)");
 
-            assertFalse(String.valueOf(hintOf(main)).contains(first), "with " + MAIN + " left out, the hint still asks"
-                + " for the first square (MT-568 step 3): " + hintOf(main));
+            assertFalse(AutonomyPanel.hint(main).contains(first), "with " + MAIN + " left out, the hint still asks"
+                + " for the first square (MT-568 step 3): " + AutonomyPanel.hint(main));
         });
     }
 
     /** The page of the frozen railway left out of autonomy, which MT-568 opens. */
     private static final String LEFT_OUT = "4 - Combined";
 
-    private static javax.swing.AbstractButton oneWayButtonOf(AutonomyEditorPanel panel) throws Exception
+    private static AbstractButton oneWay(AutonomyEditorPanel panel)
     {
-        return (javax.swing.AbstractButton) Reflect.get(AutonomyEditorPanel.class, panel, "oneWayButton");
+        return AutonomyPanel.toolButton(panel, AutonomyEditorPanel.Tool.ONE_WAY);
     }
 
     private static String stripped(String html)
@@ -1092,69 +1007,56 @@ public class testMassAssignLengths
     }
 
     /** What a refusal over the walk's prompt says - its message, as read - after closing it as its OK does. */
-    private static String refusalMessage(String walkTitleKey) throws Exception
+    private static String closeTheRefusal()
     {
-        return closeTheRefusal(walkTitleKey, "the walk did not refuse with a message",
-            (dialog, pane) -> stripped(String.valueOf(pane.getMessage())));
+        JOptionPane refusal = Questions.awaitPane(null, 10000);
+
+        assertNotNull(refusal, "the walk did not refuse with a message");
+
+        Components.run(() -> refusal.setValue(JOptionPane.OK_OPTION));
+
+        return stripped(String.valueOf(refusal.getMessage()));
     }
 
     /**
      * Closes every dialog still showing, as Escape closes it, until none is left; a walk asks again a moment after a
      * refusal.
      */
-    private static void closeEveryDialog() throws Exception
+    private static void closeEveryDialog()
     {
         for (int round = 0; round < 50; round++)
         {
-            // Returns once the walk has reached its next modal prompt, or finished: the prompt pumps this task.
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            // Returns once the walk has reached its next modal prompt, or finished: the prompt pumps what is queued.
+            Components.settle();
 
-            boolean any = false;
+            JOptionPane asked = Questions.awaitPane(null, 0);
 
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
+            if (asked == null) return;
 
-                final javax.swing.JDialog dialog = (javax.swing.JDialog) window;
-
-                final JOptionPane[] pane = new JOptionPane[1];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> pane[0] = findPane(dialog.getContentPane()));
-
-                if (pane[0] == null) continue;
-
-                any = true;
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> pane[0].setValue(Integer.valueOf(JOptionPane.CLOSED_OPTION)));
-            }
-
-            if (!any) return;
-
-            Thread.sleep(100);
+            Components.run(() -> asked.setValue(JOptionPane.CLOSED_OPTION));
         }
     }
 
     /**
-     * A claim's body on the frozen railway in a sandbox (OB-111); every dialog closed, the model stopped and the
-     * sandbox closed after.
+     * The claim on a copy of a railway (OB-111), a folder under `test/layouts` or, with null, the fixture; every dialog
+     * closed, the model stopped and the copy closed after.
      */
-    private void onHisRailway(OnTheRailway body) throws Exception
+    private static void onACopyOf(String railway, OnTheRailway claim) throws Exception
     {
-        support.LayoutSandbox sandbox = null;
+        LayoutSandbox copy = null;
 
         try
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            copy = railway == null ? LayoutSandbox.open() : LayoutSandbox.open(Scenario.folderFor(railway));
 
-            org.traincontrol.marklin.MarklinControlStation model = openHisRailway(sandbox);
+            MarklinControlStation model = TestStation.simulated();
 
             try
             {
-                body.run(model);
+                claim.run(model, copy);
             }
             finally
             {
-                // A claim that fails with a prompt up leaves it modal on the screen.
                 closeEveryDialog();
 
                 model.stop();
@@ -1162,27 +1064,41 @@ public class testMassAssignLengths
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (copy != null) copy.close();
         }
+    }
+
+    /** The claim on the frozen copy of his railway, opened into this class's session as the window opens it. */
+    private void onHisRailway(OnTheRailway claim) throws Exception
+    {
+        onACopyOf("live-snapshot", (model, copy) ->
+        {
+            session = new AutonomySession(copy.getFolder());
+
+            session.open(LayoutSandbox.wiredPages(model));
+
+            claim.run(model, copy);
+        });
     }
 
     /**
      * Whatever a page is called, Mass Assign Lengths asks for the same 13 pieces, of the same squares: a leg that crosses
      * pages never takes a square from a leg on one page (OB-684).
      *
-     * MUTATION: key the legs by page name, or let the ones crossing pages come first, and this fails.
+     * MUTATION: in `SetupLengths.legKey`, let the legs crossing pages come first, and this fails.  Keyed by page name in
+     * `byPageId` alone, it does not.
      */
     @Test
     public void testRenamingAPageChangesNoPiece() throws Exception
     {
-        onHisRailway(model ->
+        onHisRailway((model, copy) ->
         {
-            java.util.List<org.traincontrol.base.LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
-            java.util.Set<String> before = piecesAsked("", "");
+            List<LayoutDiagram> pages = LayoutSandbox.wiredPages(model);
+            Set<String> before = piecesAsked("", "");
 
             assertEquals(session.lengths().stretchesNeedingALengthOn("1 - Main").size(), 13);
 
-            for (org.traincontrol.base.LayoutDiagram page : pages)
+            for (LayoutDiagram page : pages)
             {
                 String was = page.getName();
 
@@ -1196,73 +1112,39 @@ public class testMassAssignLengths
         });
     }
 
-    private void rename(org.traincontrol.base.LayoutDiagram page, String now,
-        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws Exception
+    private void rename(LayoutDiagram page, String now,
+        List<LayoutDiagram> pages) throws Exception
     {
         session.renamePage(page.getName(), now);
-        Reflect.set(org.traincontrol.base.LayoutDiagram.class, page, "name", now);
+        Reflect.set(LayoutDiagram.class, page, "name", now);
         assertTrue(session.saveQuietly());
         session.open(pages);
     }
 
     /** The squares of each piece still asked for, one page's name written as another. */
-    private java.util.Set<String> piecesAsked(String page, String as)
+    private Set<String> piecesAsked(String page, String as)
     {
-        java.util.Set<String> out = new java.util.TreeSet<>();
-
-        for (SetupLengths.Stretch piece : session.lengths().stretchesNeedingALength())
-        {
-            java.util.Set<String> squares = new java.util.TreeSet<>();
-
-            for (TileKey square : piece.getTiles()) squares.add(String.valueOf(square).replace(page, as));
-
-            out.add(squares.toString());
-        }
-
-        return out;
+        return session.lengths().stretchesNeedingALength().stream().map(piece -> piece.getTiles().stream()
+            .map(square -> square.toString().replace(page, as)).sorted().collect(Collectors.joining(", ")))
+            .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private interface OnTheRailway
     {
-        void run(org.traincontrol.marklin.MarklinControlStation model) throws Exception;
-    }
-
-    /** The frozen copy of his railway, opened into this class's session as the window opens it. */
-    private org.traincontrol.marklin.MarklinControlStation openHisRailway(support.LayoutSandbox sandbox) throws Exception
-    {
-        org.traincontrol.marklin.MarklinControlStation model =
-            support.TestStation.simulated();
-
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-
-        return model;
+        void run(MarklinControlStation model, LayoutSandbox copy) throws Exception;
     }
 
     /** Every station with a maximum, and that maximum. */
-    private java.util.Map<TileKey, Object> maxima()
+    private Map<TileKey, Object> maxima()
     {
-        java.util.Map<TileKey, Object> out = new java.util.HashMap<>();
-
-        for (TileKey station : session.lengths().tilesWithAMaxTrainLength())
-        {
-            out.put(station, session.stations().getPointProperty(station, "maxTrainLength"));
-        }
-
-        return out;
+        return session.lengths().tilesWithAMaxTrainLength().stream().collect(Collectors.toMap(station -> station,
+            this::maximum));
     }
 
-    private static TileKey firstOn(java.util.Collection<TileKey> keys, String page)
+    private static TileKey firstOn(Collection<TileKey> keys, String page)
     {
-        TileKey first = null;
-
-        for (TileKey key : keys)
-        {
-            if (page.equals(key.getPage()) && (first == null || key.toString().compareTo(first.toString()) < 0)) first = key;
-        }
-
-        return first;
+        return keys.stream().filter(key -> page.equals(key.getPage())).min(Comparator.comparing(TileKey::toString))
+            .orElse(null);
     }
 
     /** The Maximum train length field's text for this maximum: Any for any length (FR-234). */
@@ -1270,198 +1152,34 @@ public class testMassAssignLengths
     {
         int value = maximum instanceof Number ? ((Number) maximum).intValue() : 0;
 
-        return value == 0 ? org.traincontrol.util.I18n.t("autosetup.ui.stationLengthAny") : String.valueOf(value);
+        return value == 0 ? I18n.t("autosetup.ui.stationLengthAny") : String.valueOf(value);
     }
 
     /** The Maximum train length field of Station Settings, opened from the station's right-click menu on its page. */
     private String maximumShown(String page, TileKey station) throws Exception
     {
-        final AutonomyEditorPanel onItsPage = support.StationDoors.inAWindow(session, page);
+        AutonomyEditorPanel onItsPage = StationDoors.inAWindow(session, page);
 
-        support.Components.run(() ->
-        {
-            javax.swing.AbstractButton item = support.Components.withText(onItsPage.buildTileMenu(station, null),
-                org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
+        Components.press(Menus.item(AutonomyPanel.menuOn(onItsPage, station), I18n.t("autosetup.ui.menuStationSettings")));
 
-            if (item != null) item.doClick();
-        });
-
-        StationSettingsWindow window = support.StationDoors.showing(StationSettingsWindow.class);
-
-        if (window == null) return "no Station Settings item";
+        StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
 
         try
         {
-            support.StationDoors.current(window);
+            StationDoors.current(window);
 
-            return support.StationDoors.text(window, "station.maxLength");
+            return StationDoors.text(window, "station.maxLength");
         }
         finally
         {
-            support.StationDoors.close(window);
+            StationDoors.close(window);
         }
     }
 
-    /** The Bulk Tools item whose text starts so - for an item that carries a count. */
-    private static javax.swing.JMenuItem bulkItemStarting(AutonomyEditorPanel panel, String start) throws Exception
+    /** The squares outlined. */
+    private static Set<TileKey> selectionOf(AutonomyEditorPanel panel)
     {
-        final javax.swing.JMenuItem[] found = new javax.swing.JMenuItem[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JMenu bulk = panel.buildBulkMenuForTest();
-
-            for (int i = 0; i < bulk.getItemCount(); i++)
-            {
-                javax.swing.JMenuItem item = bulk.getItem(i);
-
-                if (item != null && item.getText() != null && item.getText().startsWith(start)) found[0] = item;
-            }
-        });
-
-        assertNotNull(found[0], "precondition: Bulk Tools has no item starting " + start);
-
-        return found[0];
-    }
-
-    private static String hintOf(AutonomyEditorPanel panel) throws Exception
-    {
-        String text = ((javax.swing.JLabel) Reflect.get(AutonomyEditorPanel.class, panel, "hint")).getText();
-
-        return text == null ? null : text.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
-            .replace("&amp;", "&").trim();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Set<TileKey> selectionOf(AutonomyEditorPanel panel) throws Exception
-    {
-        java.lang.reflect.Field field = Reflect.field(AutonomyEditorPanel.class, "selection");
-
-        final Set<TileKey> out = new java.util.LinkedHashSet<>();
-
-        support.Components.run(() -> out.addAll((Set<TileKey>) field.get(panel)));
-
-        return out;
-    }
-
-    private static String nameForPrompt(AutonomyEditorPanel panel, TileKey tile) throws Exception
-    {
-        Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
-
-        return (String) Reflect.method(assign.getClass(), "nameForPrompt", TileKey.class).invoke(assign, tile);
-    }
-
-    private static Object initialValueOf(final javax.swing.JDialog dialog) throws Exception
-    {
-        final Object[] value = new Object[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            JOptionPane pane = findPane(dialog.getContentPane());
-
-            value[0] = pane == null ? null : pane.getInitialValue();
-        });
-
-        return value[0];
-    }
-
-    private static javax.swing.JDialog awaitDialogTitled(String title) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle()))
-                {
-                    return (javax.swing.JDialog) window;
-                }
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail("no dialog titled \"" + title + "\" appeared");
-
-        return null;
-    }
-
-    private static void awaitNoDialogTitled(String title) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            boolean showing = false;
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) showing = true;
-            }
-
-            if (!showing) return;
-
-            Thread.sleep(50);
-        }
-
-        fail("the dialog titled \"" + title + "\" did not close");
-    }
-
-    /** Escape on whatever Mass Assign Lengths asks after this prompt, until it asks nothing. */
-    private static void stopTheWalk(javax.swing.JDialog answered) throws Exception
-    {
-        String title = org.traincontrol.util.I18n.t(LENGTHS);
-
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            javax.swing.JDialog next = null;
-            boolean answeredShowing = false;
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()
-                    || !title.equals(((javax.swing.JDialog) window).getTitle())) continue;
-
-                if (window == answered) answeredShowing = true;
-                else next = (javax.swing.JDialog) window;
-            }
-
-            if (next != null)
-            {
-                final javax.swing.JDialog closing = next;
-
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                    findPane(closing.getContentPane()).setValue(Integer.valueOf(JOptionPane.CLOSED_OPTION)));
-
-                awaitNoPrompt(LENGTHS);
-
-                return;
-            }
-
-            if (!answeredShowing)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                boolean more = false;
-
-                for (java.awt.Window window : java.awt.Window.getWindows())
-                {
-                    if (window instanceof javax.swing.JDialog && window.isShowing()
-                        && title.equals(((javax.swing.JDialog) window).getTitle())) more = true;
-                }
-
-                if (!more) return;
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail("the walk did not stop");
+        return Components.onTheEventThread(() -> new HashSet<>(AutonomyPanel.selection(panel)));
     }
 
     // ------------------------------------------------------------------------------ OB-273: route tiles take no length
@@ -1543,13 +1261,13 @@ public class testMassAssignLengths
 
         session.getStore().setTileLength(key(2, 1), 2);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "CONTROL: with the straight at 4,1 unmeasured the berth is not reported half measured, so the check"
             + " below could pass by never firing at all");
 
         session.getStore().setTileLength(key(4, 1), 2);
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertFalse(halfMeasured(key(5, 1)),
             "the berth is reported half measured when every square that takes a length is measured - the route tile"
             + " is being counted as unmeasured track");
     }
@@ -1572,37 +1290,23 @@ public class testMassAssignLengths
 
         wire(page, 3, 1, 7);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.stations().setStation(key(5, 1), true);
         session.rebuild();
 
-        GraphReducer.ReducedEdge arriving = null;
+        GraphReducer.ReducedEdge arriving = edge(key(1, 1), key(5, 1));
 
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            if (edge.getEnd().equals(key(5, 1)) && edge.getStart().equals(key(1, 1))) arriving = edge;
-        }
-
-        assertNotNull(arriving, "precondition: no edge runs from 1,1 over the switch and the route tile to 5,1");
-
-        boolean overTheRouteTile = false;
-
-        for (GraphReducer.TileStep step : arriving.getPath()) if (key(4, 1).equals(step.getTile())) overTheRouteTile = true;
-
-        assertTrue(overTheRouteTile, "precondition: the edge does not run over the route tile - " + arriving.getPath());
+        assertTrue(timesOver(arriving, key(4, 1)) > 0, "precondition: the edge does not run over the route tile - "
+            + arriving.getPath());
 
         assertFalse(session.getReducer().unmeasuredAfterTheLastSwitch(arriving).contains(key(4, 1)),
             "the route tile is named as unmeasured track after the switch, so the notice asks for its length");
     }
 
     /** 1,1 sensor - 2,1 - ROUTE TILE 3,1 - 4,1 - 5,1 sensor, with 5,1 a station. */
-    private void openARouteTileInARun() throws IOException
+    private static LayoutDiagram aRouteTileInARun() throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
-
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.straight(page, 2, 1);
         Diagrams.put(page, componentType.ROUTE, 3, 1, 0, 0, 0);
@@ -1611,8 +1315,12 @@ public class testMassAssignLengths
 
         page.setPageId("1");
 
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        return page;
+    }
+
+    private void openARouteTileInARun() throws IOException
+    {
+        openWithNothingSet(aRouteTileInARun());
         session.stations().setStation(key(5, 1), true);
         session.rebuild();
     }
@@ -1631,16 +1339,7 @@ public class testMassAssignLengths
         session.lengths().answerTileLengthsZero(Arrays.asList(key(1, 1), key(2, 1), key(4, 1), key(5, 1)));
         session.rebuild();
 
-        GraphReducer.ReducedEdge leg = null;
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            if (edge.getStart().equals(key(1, 1)) && edge.getEnd().equals(key(5, 1))) leg = edge;
-        }
-
-        assertNotNull(leg, "precondition: no edge from 1,1 to 5,1 through the route tile");
-
-        for (GraphReducer.Place place : session.getReducer().placesAlong(leg))
+        for (GraphReducer.Place place : session.getReducer().placesAlong(edge(key(1, 1), key(5, 1))))
         {
             assertTrue(place.isAnswered(), "the leg's every square was answered 0 and its route tile takes no length, and"
                 + " the railway is told " + place.getId() + " has no answer - so the leg reads as unmeasured track");
@@ -1667,11 +1366,11 @@ public class testMassAssignLengths
         assertFalse(session.lengths().stretchesNeedingALength().isEmpty(), "precondition: nothing on the leg is measured, and Mass"
             + " Assign Lengths asks for nothing");
 
-        org.json.JSONObject built = inspected();
+        JSONObject built = inspected();
 
         for (String end : new String[] {"main:5,1", "main:1,1"})
         {
-            org.json.JSONArray places = placesEndingAt(built, end);
+            JSONArray places = placesEndingAt(built, end);
 
             assertNotNull(places, "precondition: no edge over the route tile ends at " + end);
 
@@ -1679,7 +1378,7 @@ public class testMassAssignLengths
 
             for (int i = 0; i < places.length(); i++)
             {
-                org.json.JSONObject place = places.getJSONObject(i);
+                JSONObject place = places.getJSONObject(i);
 
                 if (place.getString("at").startsWith("main:3,1"))
                 {
@@ -1711,7 +1410,7 @@ public class testMassAssignLengths
 
         for (String end : new String[] {"main:5,1", "main:1,1"})
         {
-            org.json.JSONArray places = placesEndingAt(built, end);
+            JSONArray places = placesEndingAt(built, end);
 
             for (int i = 0; i < places.length(); i++)
             {
@@ -1734,9 +1433,7 @@ public class testMassAssignLengths
     {
         openTwoSwitchesBackToBack();
 
-        java.lang.reflect.Method asked = Reflect.method(SetupLengths.class, "piecesToMeasure");
-
-        java.util.Map<TileKey, String> keys = (java.util.Map<TileKey, String>) asked.invoke(session.lengths());
+        Map<TileKey, String> keys = Reflect.call(SetupLengths.class, session.lengths(), "piecesToMeasure");
 
         assertTrue(keys.containsKey(key(2, 1)) && keys.containsKey(key(3, 1)), "precondition: the two switches are not"
             + " both still wanting a length: " + keys);
@@ -1744,12 +1441,7 @@ public class testMassAssignLengths
         assertEquals(keys.get(key(2, 1)), keys.get(key(3, 1)), "Mass Assign Lengths asks one length for all of a page's"
             + " switches, and the note counts each switch on the way round as one more thing to measure: " + keys);
 
-        java.util.Properties english = new java.util.Properties();
-
-        try (java.io.InputStream in = new java.io.FileInputStream("src/org/traincontrol/resources/messages.properties"))
-        {
-            english.load(in);
-        }
+        Properties english = messagesIn(new File(BUNDLES, "messages.properties"));
 
         String note = english.getProperty("autolayout.errorOwnTailPartlyUnmeasured");
 
@@ -1757,19 +1449,32 @@ public class testMassAssignLengths
             + " Lengths asks for and calls it stretches of track (ADU2-C4): " + note);
     }
 
-    private org.json.JSONObject inspected() throws Exception
+    private JSONObject inspected()
     {
-        return (org.json.JSONObject) Reflect.method(org.traincontrol.automationui.SetupChecks.class, "builtForInspection")
-            .invoke(session.checks());
+        return Reflect.call(SetupChecks.class, session.checks(), "builtForInspection");
     }
 
-    private static org.json.JSONArray placesEndingAt(org.json.JSONObject built, String end)
+    private static final File BUNDLES = new File("src/org/traincontrol/resources");
+
+    private static Properties messagesIn(File bundle) throws IOException
     {
-        org.json.JSONArray edges = built.getJSONArray("edges");
+        Properties messages = new Properties();
+
+        try (InputStream in = new FileInputStream(bundle))
+        {
+            messages.load(in);
+        }
+
+        return messages;
+    }
+
+    private static JSONArray placesEndingAt(JSONObject built, String end)
+    {
+        JSONArray edges = built.getJSONArray("edges");
 
         for (int i = 0; i < edges.length(); i++)
         {
-            org.json.JSONArray places = edges.getJSONObject(i).optJSONArray("places");
+            JSONArray places = edges.getJSONObject(i).optJSONArray("places");
 
             if (places == null || places.length() == 0) continue;
 
@@ -1801,27 +1506,17 @@ public class testMassAssignLengths
 
         session.save();
 
-        LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
+        session.open(Arrays.asList(aRouteTileInARun()));
 
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.put(page, componentType.ROUTE, 3, 1, 0, 0, 0);
-        Diagrams.straight(page, 4, 1);
-        Diagrams.feedback(page, 5, 1, 6, 12);
-
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-
-        assertEquals(session.getStore().getTileLength(key(3, 1)), 0,
+        assertEquals(length(3, 1), 0,
             "the route tile at 3,1 still holds a length after the setup was opened - Adam: \"Fold them\"");
 
-        int beside = session.getStore().getTileLength(key(2, 1)) + session.getStore().getTileLength(key(4, 1));
+        int beside = length(2, 1) + length(4, 1);
 
         assertEquals(beside, 6, "the track either side of the route tile measures " + beside + " rather than the 2 + 1 +"
             + " 3 the piece measured - the route tile's unit was dropped rather than folded");
 
-        assertEquals(session.migration().getFoldedRouteTiles().keySet(), java.util.Collections.singleton(key(3, 1)),
+        assertEquals(session.migration().getFoldedRouteTiles().keySet(), Collections.singleton(key(3, 1)),
             "the fold does not say which route tile it moved");
     }
 
@@ -1855,10 +1550,10 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
 
-        assertEquals(session.getStore().getTileLength(key(4, 1)), 2, "the route tile's unit was folded onto the sensor at"
+        assertEquals(length(4, 1), 2, "the route tile's unit was folded onto the sensor at"
             + " 4,1 - which lengthens every other approach to that sensor as well");
 
-        assertEquals(session.getStore().getTileLength(key(2, 1)), 1, "the route tile's unit did not go to the straight at"
+        assertEquals(length(2, 1), 1, "the route tile's unit did not go to the straight at"
             + " 2,1, the plain track beside it");
     }
 
@@ -1871,35 +1566,24 @@ public class testMassAssignLengths
     @Test
     public void testHisFiveRouteTilesAreFoldedWhenHisRailwayIsOpened() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
-
-        try
+        onACopyOf("unfolded-route-tiles", (model, copy) ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("unfolded-route-tiles"));
+            AutonomySession his = new AutonomySession(copy.getFolder());
 
-            org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulated();
+            his.open(LayoutSandbox.wiredPages(model));
 
-            AutonomySession his = new AutonomySession(sandbox.getFolder());
-
-            his.open(support.LayoutSandbox.wiredPages(model));
-
-            Set<TileKey> expected = new java.util.LinkedHashSet<>(Arrays.asList(
+            Set<TileKey> expected = new LinkedHashSet<>(Arrays.asList(
                 new TileKey("2 - Bottom", 19, 3), new TileKey("2 - Bottom", 4, 11), new TileKey("1 - Main", 6, 7),
                 new TileKey("1 - Main", 16, 12), new TileKey("1 - Main", 15, 13)));
 
-            assertEquals(new java.util.LinkedHashSet<>(his.migration().getFoldedRouteTiles().keySet()), expected,
+            assertEquals(new LinkedHashSet<>(his.migration().getFoldedRouteTiles().keySet()), expected,
                 "opening his railway folded " + his.migration().getFoldedRouteTiles() + " rather than his five route tiles");
 
             for (TileKey routeTile : expected)
             {
                 assertEquals(his.getStore().getTileLength(routeTile), 0, routeTile + " still holds a length");
             }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /** A route tile at 2,2 with a sensor on each side - two roads through it, north-south and east-west. */
@@ -1913,10 +1597,7 @@ public class testMassAssignLengths
         Diagrams.feedback(page, 3, 2, 23, 23);
         Diagrams.put(page, componentType.FEEDBACK, 2, 3, 1, 24, 24);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.stations().setStation(key(2, 1), true);
         session.stations().setStation(key(2, 3), true);
         session.stations().setStation(key(1, 2), true);
@@ -1933,8 +1614,8 @@ public class testMassAssignLengths
      */
     private static final class Lengths implements AutonomyEditorPanel.TrainLengthDoor
     {
-        final java.util.Map<String, Integer> length = new java.util.TreeMap<>();
-        final java.util.List<String> written = new java.util.ArrayList<>();
+        final Map<String, Integer> length = new TreeMap<>();
+        final List<String> written = new ArrayList<>();
 
         Lengths(Object... pairs)
         {
@@ -1942,11 +1623,11 @@ public class testMassAssignLengths
         }
 
         @Override
-        public java.util.List<String> trainsWithoutALength()
+        public List<String> trainsWithoutALength()
         {
-            java.util.List<String> out = new java.util.ArrayList<>();
+            List<String> out = new ArrayList<>();
 
-            for (java.util.Map.Entry<String, Integer> e : length.entrySet())
+            for (Map.Entry<String, Integer> e : length.entrySet())
             {
                 if (e.getValue() == null || e.getValue() <= 0) out.add(e.getKey());
             }
@@ -1961,40 +1642,10 @@ public class testMassAssignLengths
             written.add(train + "=" + units);
         }
 
-        public java.util.Map<String, Integer> trainLengths()
+        public Map<String, Integer> trainLengths()
         {
-            return new java.util.TreeMap<>(length);
+            return new TreeMap<>(length);
         }
-    }
-
-    /** Starts the named mass-assign walk of the panel on the event thread without waiting for it, as its menu item does. */
-    private static void startTheWalk(final AutonomyEditorPanel panel, String name) throws Exception
-    {
-        final Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
-        final java.lang.reflect.Method walk = Reflect.method(assign.getClass(), name);
-        final Runnable item = () ->
-        {
-            try { walk.invoke(assign); } catch (Exception e) { throw new RuntimeException(e); }
-        };
-
-        javax.swing.SwingUtilities.invokeLater(item);
-    }
-
-    private static void invokeTheTrainWalk(final AutonomyEditorPanel panel) throws Exception
-    {
-        startTheWalk(panel, "massAssignTrainLengths");
-    }
-
-    private static void type(final javax.swing.JDialog prompt, final String text) throws Exception
-    {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JTextField field = findField(prompt.getContentPane());
-
-            assertNotNull(field, "the prompt has no number box");
-
-            field.setText(text);
-        });
     }
 
     /**
@@ -2005,36 +1656,32 @@ public class testMassAssignLengths
     @Test
     public void testTheTrainWalkWritesWhatIsTypedAndSkipLeavesATrainAlone() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
         Lengths lengths = new Lengths("Alpha", 0, "Bravo", 0, "Charlie", 5);
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
-        invokeTheTrainWalk(panel);
+        Components.press(trainWalkItem(panel));
 
-        javax.swing.JDialog first = awaitPrompt(null, TRAINS);
+        JDialog first = awaitPrompt(TRAINS);
 
-        assertTrue(promptText(first).contains("Alpha"), "the first prompt does not name the first train: " + promptText(first));
+        assertTrue(Questions.words(first).contains("Alpha"), "the first prompt does not name the first train: "
+            + Questions.words(first));
 
-        type(first, "3");
-        answer(first, org.traincontrol.util.I18n.t("ui.ok"));
+        enter(TRAINS, "3");
 
-        javax.swing.JDialog second = awaitPrompt(first, TRAINS);
+        JDialog second = awaitPrompt(TRAINS);
 
-        assertTrue(promptText(second).contains("Bravo"), "the second prompt does not name the second train");
+        assertTrue(Questions.words(second).contains("Bravo"), "the second prompt does not name the second train");
 
-        answer(second, org.traincontrol.util.I18n.t("autosetup.ui.btnSkipOne"));
+        Questions.answer(second, SKIP);
 
-        awaitNoPrompt(TRAINS);
-
-        // The last prompt closing is not the walk ending: an empty task queued behind the walk runs only once it
-        // returned.
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        awaitTheWalksEnd(TRAINS);
 
         assertEquals(lengths.written, Arrays.asList("Alpha=3"),
             "the walk wrote something other than the one length typed - a skip must write nothing, and a train that"
@@ -2049,40 +1696,31 @@ public class testMassAssignLengths
     @Test
     public void testATrainLengthOfZeroOrPastTheMaximumIsRefusedAndAskedAgain() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
         Lengths lengths = new Lengths("Alpha", 0);
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
-        invokeTheTrainWalk(panel);
-
-        javax.swing.JDialog prompt = awaitPrompt(null, TRAINS);
+        Components.press(trainWalkItem(panel));
 
         for (String refused : new String[] { "0", String.valueOf(AutonomySession.ROUTE_TRAIN_LENGTH_MAX + 1) })
         {
-            type(prompt, refused);
-            answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
+            enter(TRAINS, refused);
 
-            dismissTheRefusal(TRAINS);
+            closeTheRefusal();
 
             assertTrue(lengths.written.isEmpty(), "a train length of " + refused + " was written: " + lengths.written);
 
-            prompt = awaitPrompt(prompt, TRAINS);
         }
 
-        type(prompt, "4");
-        answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
+        enter(TRAINS, "4");
 
-        awaitNoPrompt(TRAINS);
-
-        // The last prompt closing is not the walk ending: an empty task queued behind the walk runs only once it
-        // returned.
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        awaitTheWalksEnd(TRAINS);
 
         assertEquals(lengths.written, Arrays.asList("Alpha=4"), "the length typed after the refusals was not written once");
     }
@@ -2109,16 +1747,16 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         panel.setTrainLengthDoorForTest(new Lengths("Alpha", 0, "Bravo", 0, "Charlie", 5));
 
-        javax.swing.JMenuItem item = trainWalkItem(panel);
+        JMenuItem item = trainWalkItem(panel);
 
         assertNotNull(item, "the Bulk Tools menu has no Mass Assign Locomotive Train Lengths item");
         assertTrue(item.isEnabled(), "the item is greyed with two trains to ask about");
-        assertEquals(item.getToolTipText().replaceAll("<[^>]*>", ""),
-            org.traincontrol.util.I18n.f("autosetup.ui.tooltipMassAssignTrainLengths", 2));
+        assertEquals(stripped(item.getToolTipText()),
+            I18n.f("autosetup.ui.tooltipMassAssignTrainLengths", 2));
 
         panel.setTrainLengthDoorForTest(new Lengths("Charlie", 5));
 
@@ -2130,12 +1768,12 @@ public class testMassAssignLengths
         assertTrue(item.isEnabled(), "the item is greyed when every train has a length - Adam, MT-533: \"This option"
             + " should never be greyed out completely\"");
 
-        assertEquals(item.getText(), org.traincontrol.util.I18n.f(TRAINS_COUNTED, 0), "the item does not say how many"
+        assertEquals(item.getText(), I18n.f(TRAINS_COUNTED, 0), "the item does not say how many"
             + " trains are missing a length - Adam, MT-533: \"show the number of missing trains in parens\"");
 
         panel.setTrainLengthDoorForTest(new Lengths("Alpha", 0, "Bravo", 0, "Charlie", 5));
 
-        assertEquals(trainWalkItem(panel).getText(), org.traincontrol.util.I18n.f(TRAINS_COUNTED, 2),
+        assertEquals(trainWalkItem(panel).getText(), I18n.f(TRAINS_COUNTED, 2),
             "the item's count is not the number of trains missing a length");
     }
 
@@ -2148,67 +1786,53 @@ public class testMassAssignLengths
     @Test
     public void testWithEveryTrainMeasuredTheWalkShowsEachAndSkipKeepsIt() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the walk's prompt needs a display");
+        needsADisplay();
 
         openBerthBehindASwitch(key(5, 1));
 
         Lengths lengths = new Lengths("Charlie", 5, "Delta", 2);
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
-        invokeTheTrainWalk(panel);
+        Components.press(trainWalkItem(panel));
 
-        javax.swing.JDialog first = awaitPrompt(null, TRAINS);
+        JDialog first = awaitPrompt(TRAINS);
 
-        assertTrue(promptText(first).contains("Charlie") && promptText(first).contains("5"), "the first prompt does not"
-            + " name Charlie and the length it has: " + promptText(first));
+        assertTrue(Questions.words(first).contains("Charlie") && Questions.words(first).contains("5"), "the first prompt does not"
+            + " name Charlie and the length it has: " + Questions.words(first));
 
-        final String[] boxed = new String[1];
+        JTextField field = Questions.field(first);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JTextField field = findField(first.getContentPane());
-
-            boxed[0] = field == null ? null : field.getText();
-        });
-
-        assertEquals(boxed[0], "5", "the length box is empty for Charlie, whose length is 5 (MT-566)");
+        assertEquals(Components.onTheEventThread(field::getText), "5", "the length box is empty for Charlie, whose length is 5 (MT-566)");
 
         // Run here since a test cannot count on the window being given the focus: selected, so a number typed replaces
         // it (MT-566).
-        final String[] selected = new String[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        String selected = Components.onTheEventThread(() ->
         {
-            javax.swing.JTextField field = findField(first.getContentPane());
-
             field.select(0, 0);
 
-            for (java.awt.event.FocusListener listener : field.getFocusListeners())
+            for (FocusListener listener : field.getFocusListeners())
             {
-                listener.focusGained(new java.awt.event.FocusEvent(field, java.awt.event.FocusEvent.FOCUS_GAINED));
+                listener.focusGained(new FocusEvent(field, FocusEvent.FOCUS_GAINED));
             }
 
-            selected[0] = field.getSelectedText();
+            return field.getSelectedText();
         });
 
-        assertEquals(selected[0], "5", "Charlie's 5 is not selected when the box takes the keyboard, so a number typed is"
+        assertEquals(selected, "5", "Charlie's 5 is not selected when the box takes the keyboard, so a number typed is"
             + " added to it - 5 and 7 make 57 (MT-566, RLV9-C7)");
 
-        answer(first, org.traincontrol.util.I18n.t("autosetup.ui.btnSkipOne"));
+        Questions.answer(first, SKIP);
 
-        javax.swing.JDialog second = awaitPrompt(first, TRAINS);
+        JDialog second = awaitPrompt(TRAINS);
 
-        assertTrue(promptText(second).contains("Delta"), "the second prompt does not name Delta");
+        assertTrue(Questions.words(second).contains("Delta"), "the second prompt does not name Delta");
 
-        type(second, "4");
-        answer(second, org.traincontrol.util.I18n.t("ui.ok"));
+        enter(TRAINS, "4");
 
-        awaitNoPrompt(TRAINS);
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        awaitTheWalksEnd(TRAINS);
 
         assertEquals(lengths.written, Arrays.asList("Delta=4"), "the walk wrote something other than the one length"
             + " typed - Skip must keep the length a train has");
@@ -2227,48 +1851,34 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(new Lengths());
 
-        javax.swing.JMenuItem item = trainWalkItem(panel);
+        JMenuItem item = trainWalkItem(panel);
 
         assertNotNull(item, "the Bulk Tools menu has no train walk with no trains placed");
 
-        assertEquals(item.getToolTipText().replaceAll("<[^>]*>", ""),
-            org.traincontrol.util.I18n.t("autosetup.ui.infoNoTrainToMeasure"), "with no train placed, the train walk's"
+        assertEquals(stripped(item.getToolTipText()),
+            I18n.t("autosetup.ui.infoNoTrainToMeasure"), "with no train placed, the train walk's"
             + " tooltip does not say so - it says every locomotive has a length, and a click says none is placed");
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) return;
+        if (GraphicsEnvironment.isHeadless()) return;
 
         panel.setTrainLengthDoorForTest(new Lengths("Charlie", 5));
 
-        invokeTheTrainWalk(panel);
+        Components.press(trainWalkItem(panel));
 
-        javax.swing.JDialog first = awaitPrompt(null, TRAINS);
+        enter(TRAINS, "0");
 
-        type(first, "0");
-        answer(first, org.traincontrol.util.I18n.t("ui.ok"));
+        String refused = closeTheRefusal();
 
-        String refused = refusalText(TRAINS);
-
-        assertFalse(refused.contains(org.traincontrol.util.I18n.f("autosetup.ui.errorTrainLengthOutOfRange",
+        assertFalse(refused.contains(I18n.f("autosetup.ui.errorTrainLengthOutOfRange",
             AutonomySession.ROUTE_TRAIN_LENGTH_MAX).replaceAll("<[^>]*>", "").substring(60)),
             "0 typed for Charlie, whose prompt says it is 5 long, was answered with the sentence for a train with no"
             + " length - \"leave this train without a length\": " + refused);
 
-        javax.swing.JDialog again = awaitPrompt(null, TRAINS);
-
-        answer(again, org.traincontrol.util.I18n.t("ui.cancel"));
-
-        awaitNoPrompt(TRAINS);
-    }
-
-    /** The text of the refusal the walk shows over its own prompt, which is then closed the way its OK button does. */
-    private static String refusalText(String walkTitleKey) throws Exception
-    {
-        return closeTheRefusal(walkTitleKey, "the walk did not refuse the length with a message",
-            (dialog, pane) -> promptText(dialog));
+        cancelTheWalk(TRAINS);
     }
 
     /**
@@ -2279,21 +1889,18 @@ public class testMassAssignLengths
     @Test
     public void testTrainLengthsAndStationMaximaAreNamedApart() throws Exception
     {
-        java.util.Properties english = new java.util.Properties();
-
-        try (java.io.InputStream in = new java.io.FileInputStream("src/org/traincontrol/resources/messages.properties"))
-        {
-            english.load(in);
-        }
+        Properties english = messagesIn(new File(BUNDLES, "messages.properties"));
 
         assertEquals(english.getProperty(TRAINS_COUNTED), "Mass Assign Train Lengths ({0} missing)...", "the train walk's"
             + " label is not the one Adam asked for on MT-567");
 
-        assertEquals(english.getProperty(TRAINS), "Mass Assign Train Lengths...", "the train walk's label, uncounted, is"
+        assertEquals(english.getProperty("autosetup.ui.menuMassAssignTrainLengths"), "Mass Assign Train Lengths...",
+            "the train walk's label, uncounted, is"
             + " not the one Adam asked for on MT-567");
 
-        assertTrue(String.valueOf(english.getProperty(MAXIMA)).contains("Station"), "the maximum walk's label does not say"
-            + " it is about stations: " + english.getProperty(MAXIMA));
+        assertTrue(String.valueOf(english.getProperty("autosetup.ui.menuMassAssignMaxTrainLengths")).contains("Station"),
+            "the maximum walk's label does not say"
+            + " it is about stations: " + english.getProperty("autosetup.ui.menuMassAssignMaxTrainLengths"));
 
         assertTrue(String.valueOf(english.getProperty("autolayout.ui.menuClearAllMaxTrainLengths")).contains("Station"),
             "Clear All Station Max Train Lengths does not say it is about stations: "
@@ -2311,19 +1918,19 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
-        assertTrue(bulkItemNamed(panel, org.traincontrol.util.I18n.t("autosetup.ui.toolOneWay")).isEnabled(),
+        assertTrue(AutonomyPanel.bulkItem(panel, I18n.t("autosetup.ui.toolOneWay")).isEnabled(),
             "precondition: One-way run is greyed on a page autonomy uses");
 
         session.setPageExcluded("main", true);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.refresh());
+        Components.run(panel::refresh);
 
-        assertFalse(bulkItemNamed(panel, org.traincontrol.util.I18n.t("autosetup.ui.menuMassAssignLengths")).isEnabled(),
+        assertFalse(AutonomyPanel.bulkItem(panel, I18n.t("autosetup.ui.menuMassAssignLengths")).isEnabled(),
             "precondition: Mass Assign Lengths is not greyed on a page left out (MT-528)");
 
-        assertFalse(bulkItemNamed(panel, org.traincontrol.util.I18n.t("autosetup.ui.toolOneWay")).isEnabled(),
+        assertFalse(AutonomyPanel.bulkItem(panel, I18n.t("autosetup.ui.toolOneWay")).isEnabled(),
             "One-way run is offered on a page left out of autonomy - Adam, MT-528: \"works, but one-way run isn't\"");
     }
 
@@ -2339,59 +1946,34 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
-        java.lang.reflect.Field field = Reflect.field(AutonomyEditorPanel.class, "oneWayButton");
-
-        final javax.swing.AbstractButton oneWay = (javax.swing.AbstractButton) field.get(panel);
+        AbstractButton oneWay = oneWay(panel);
 
         assertTrue(oneWay.isEnabled(), "precondition: the One-Way Run button is greyed on a page autonomy uses");
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> oneWay.doClick());
+        Components.run(oneWay::doClick);
 
         assertTrue(oneWay.isSelected(), "precondition: One-Way Run did not arm");
 
         session.setPageExcluded("main", true);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.refresh());
+        Components.run(panel::refresh);
 
         assertFalse(oneWay.isEnabled(), "the One-Way Run button is offered on a page left out of autonomy (OB-235)");
 
         assertFalse(oneWay.isSelected(), "One-Way Run was left armed on a page left out of autonomy - a click there waits"
             + " for its second square (OB-235)");
 
-        java.lang.reflect.Field toolField = Reflect.field(AutonomyEditorPanel.class, "tool");
-
-        assertEquals(String.valueOf(toolField.get(panel)), "NONE", "the One-Way Run button was put down on a page left"
+        assertEquals(panel.getTool(), AutonomyEditorPanel.Tool.NONE, "the One-Way Run button was put down on a page left"
             + " out, and the tool it arms was not - tick the page back in and the next click starts a one-way run with"
             + " nothing pressed (TDD2-C7)");
 
-        String hint = ((javax.swing.JLabel) Reflect.get(AutonomyEditorPanel.class, panel, "hint")).getText();
+        String hint = AutonomyPanel.hint(panel);
 
-        assertFalse(hint != null && hint.contains(org.traincontrol.util.I18n.t("autosetup.ui.promptOneWayFrom")),
+        assertFalse(hint.contains(I18n.t("autosetup.ui.promptOneWayFrom")),
             "One-Way Run was put down on a page left out and its prompt still asks for the first square (TDD2-C7): "
             + hint);
-    }
-
-    private static javax.swing.JMenuItem bulkItemNamed(AutonomyEditorPanel panel, String text) throws Exception
-    {
-        final javax.swing.JMenuItem[] found = new javax.swing.JMenuItem[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JMenu bulk = panel.buildBulkMenuForTest();
-
-            for (int i = 0; i < bulk.getItemCount(); i++)
-            {
-                javax.swing.JMenuItem item = bulk.getItem(i);
-
-                if (item != null && text.equals(item.getText())) found[0] = item;
-            }
-        });
-
-        assertNotNull(found[0], "precondition: Bulk Tools has no item " + text);
-
-        return found[0];
     }
 
     /**
@@ -2409,7 +1991,7 @@ public class testMassAssignLengths
         assertTrue(door.contains("window.applyTrainLength("),
             "the walk no longer writes through applyTrainLength, so the findings and the grey are not told");
 
-        assertTrue(SourceOf.declaration("public java.util.List<String> trainsWithoutALength()\n    {")
+        assertTrue(SourceOf.declaration("public List<String> trainsWithoutALength()\n    {")
             .contains("trainsWithNoLength()"),
             "TrainControlUI.trainsWithoutALength no longer asks TrainFit.trainsWithNoLength, the refusal's own list");
 
@@ -2417,98 +1999,9 @@ public class testMassAssignLengths
             "the walk sets a length itself, past applyTrainLength");
     }
 
-    private static javax.swing.JMenuItem trainWalkItem(AutonomyEditorPanel panel) throws Exception
+    private static JMenuItem trainWalkItem(AutonomyEditorPanel panel)
     {
-        final javax.swing.JMenuItem[] found = new javax.swing.JMenuItem[1];
-
-        final String text = org.traincontrol.util.I18n.t(TRAINS);
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            javax.swing.JMenu bulk = panel.buildBulkMenuForTest();
-
-            for (int i = 0; i < bulk.getItemCount(); i++)
-            {
-                javax.swing.JMenuItem item = bulk.getItem(i);
-
-                if (item != null && (TRAIN_WALK_ITEM.equals(item.getName()) || text.equals(item.getText())))
-                {
-                    found[0] = item;
-                }
-            }
-        });
-
-        return found[0];
-    }
-
-    private static String promptText(final javax.swing.JDialog prompt) throws Exception
-    {
-        final StringBuilder out = new StringBuilder();
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> collectLabels(prompt.getContentPane(), out));
-
-        return out.toString().replaceAll("<[^>]*>", "");
-    }
-
-    private static void collectLabels(java.awt.Container container, StringBuilder out)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.JLabel) out.append(((javax.swing.JLabel) child).getText()).append(' ');
-
-            if (child instanceof java.awt.Container) collectLabels((java.awt.Container) child, out);
-        }
-    }
-
-    private static void dismissTheRefusal(String walkTitleKey) throws Exception
-    {
-        closeTheRefusal(walkTitleKey, "the walk did not refuse the length with a message", (dialog, pane) -> null);
-    }
-
-    /** What is taken from the refusal's dialog and option pane before it is closed. */
-    private interface Reading<T>
-    {
-        T of(javax.swing.JDialog dialog, JOptionPane pane) throws Exception;
-    }
-
-    /**
-     * Waits for the refusal the walk shows over its own prompt, takes `reading` of it, and closes it the way its OK
-     * button does; fails with `failure` when none comes.
-     */
-    private static <T> T closeTheRefusal(String walkTitleKey, String failure, Reading<T> reading) throws Exception
-    {
-        String walkTitle = org.traincontrol.util.I18n.t(walkTitleKey);
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
-
-                final javax.swing.JDialog dialog = (javax.swing.JDialog) window;
-
-                if (walkTitle.equals(dialog.getTitle())) continue;
-
-                final JOptionPane[] pane = new JOptionPane[1];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> pane[0] = findPane(dialog.getContentPane()));
-
-                if (pane[0] == null) continue;
-
-                T read = reading.of(dialog, pane[0]);
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> pane[0].setValue(JOptionPane.OK_OPTION));
-
-                return read;
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail(failure);
-
-        return null;
+        return Components.onTheEventThread(() -> Components.named(panel.buildBulkMenuForTest(), TRAIN_WALK_ITEM, JMenuItem.class));
     }
 
     /**
@@ -2550,7 +2043,7 @@ public class testMassAssignLengths
         assertEquals(edge(key(1, 2), key(5, 2)).getLength(), 12, "the east-west road does not add up");
         assertEquals(edge(key(3, 0), key(3, 4)).getLength(), 12, "the north-south road does not add up");
 
-        assertEquals(session.getStore().getTileLength(crossing), 3,
+        assertEquals(length(crossing), 3,
             "the crossing holds something other than the one length typed for it");
 
         assertTrue(session.lengths().squaresNeedingALength().isEmpty(),
@@ -2591,10 +2084,7 @@ public class testMassAssignLengths
         Diagrams.straight(page, 4, 2);
         Diagrams.feedback(page, 5, 2, 6, 12);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.rebuild();
 
         assertTrue(session.directions().getRoutes(key(3, 2)).size() > 1,
@@ -2629,13 +2119,9 @@ public class testMassAssignLengths
         Diagrams.straight(page, 3, 3, 1);
         Diagrams.put(page, componentType.FEEDBACK, 3, 4, 1, 8, 14);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.rebuild();
     }
-
 
     /**
      * A negative maximum train length is refused at the door, and one already stored can be cleared.  `promptNumber` is
@@ -2656,14 +2142,14 @@ public class testMassAssignLengths
 
         openBerthBehindASwitch(key(5, 1));
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", -3);
+        setMaximum(key(5, 1), -3);
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)),
             "Clear All Station Max Train Lengths cannot see a negative maximum, so it greys itself on the setting that is"
             + " stopping the railway loading");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 1, "the clear did not take it off");
-        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"));
+        assertNull(maximum(key(5, 1)));
     }
 
     /**
@@ -2682,12 +2168,12 @@ public class testMassAssignLengths
         assertEquals(pieces.size(), 1, "precondition: the fixture made " + pieces.size() + " pieces");
         assertTrue(session.lengths().assignStretchLength(pieces.get(0), 7), "the walk refused 7");
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         TileKey leader = panel.squareTheLengthWouldGoOn(key(3, 1));
 
         assertNotNull(leader, "precondition: the menu offers no length on a plain square of the run");
-        assertTrue(session.getStore().getTileLength(leader) < 7,
+        assertTrue(length(leader) < 7,
             "precondition: the walk did not share the length out, so there is nothing for this to be about");
 
         // The walk gave the four squares of the piece 2, 2, 1 and 2; the RUN is the two plain squares, so the dialog
@@ -2697,7 +2183,7 @@ public class testMassAssignLengths
 
         panel.setRunLength(key(3, 1), 4);
 
-        int run = session.getStore().getTileLength(key(2, 1)) + session.getStore().getTileLength(key(3, 1));
+        int run = length(2, 1) + length(3, 1);
 
         assertEquals(run, 4, "the run was given 4 through Segment Length and measures " + run);
 
@@ -2716,7 +2202,7 @@ public class testMassAssignLengths
     {
         openARunOfTwoPlainSquares();
 
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         TileKey[] run = { key(2, 1), key(3, 1) };
 
@@ -2728,8 +2214,8 @@ public class testMassAssignLengths
                 "Segment Length was given 0 on the run and " + square + " is not recorded as answered - so Mass Assign"
                 + " Lengths offers it again, and the 0 typed on purpose reads as a length never given");
 
-            assertEquals(session.getStore().getTileLength(square), 0,
-                "an answered 0 is still a 0: " + square + " measures " + session.getStore().getTileLength(square));
+            assertEquals(length(square), 0,
+                "an answered 0 is still a 0: " + square + " measures " + length(square));
         }
 
         panel.applyLengthAnswer(key(3, 1), null);
@@ -2750,7 +2236,7 @@ public class testMassAssignLengths
     @Test
     public void testALengthForASelectionRebuildsTheSetupOnce() throws Exception
     {
-        final Set<Object> graphs = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        Set<Object> graphs = Collections.newSetFromMap(new IdentityHashMap<>());
 
         // Every re-derivation ends by asking its directions for the run leaders, so the graphs seen there count them.
         session = new AutonomySession(folder)
@@ -2765,12 +2251,12 @@ public class testMassAssignLengths
 
         openARunOfTwoPlainSquares();
 
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         TileKey[] picked = { key(2, 1), key(3, 1) };
 
         // Picked out with a shift-click, as a length for several squares is
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (TileKey square : picked) panel.tileClicked(square, null, true);
         });
@@ -2781,13 +2267,13 @@ public class testMassAssignLengths
 
         graphs.clear();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.applyLengthAnswer(key(3, 1), 5));
+        Components.run(() -> panel.applyLengthAnswer(key(3, 1), 5));
 
         graphs.remove(before);
 
         for (TileKey square : picked)
         {
-            assertEquals(session.getStore().getTileLength(square), 5, square + " did not get the length typed");
+            assertEquals(length(square), 5, square + " did not get the length typed");
         }
 
         assertEquals(graphs.size(), 1, "a length for two selected squares re-derived the setup " + graphs.size()
@@ -2809,13 +2295,13 @@ public class testMassAssignLengths
 
         session.getStore().setTileLength(key(2, 1), 2);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "CONTROL: with the straight at 4,1 unmeasured the berth is not reported half measured, so the check below"
             + " could pass by never firing at all");
 
         session.getStore().answerTileLengthZero(key(4, 1));
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertFalse(halfMeasured(key(5, 1)),
             "the straight at 4,1 was answered 0 on purpose and the berth is still reported half measured - an answered"
             + " zero listed as missing");
     }
@@ -2831,19 +2317,19 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(5, 1), 3);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "CONTROL: a berth measured on its own square with nothing behind, and no longest train, is not reported - so"
             + " the claim below could pass by never firing at all");
 
         assertTrue(session.lengths().assignMaxTrainLength(key(5, 1), 3), "precondition: the berth was not given a longest train");
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertFalse(halfMeasured(key(5, 1)),
             "a berth whose own square measures 3, taking trains of 3 at most, is warned that it can refuse trains that"
             + " would otherwise fit - no train it takes ever reaches an unmeasured square (OB-288)");
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 4);
+        setMaximum(key(5, 1), 4);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "a berth taking trains of 4, with 3 measured before an unmeasured square, is no longer warned about - and a"
             + " four-unit train is refused there for the hole in the measurements");
     }
@@ -2858,28 +2344,28 @@ public class testMassAssignLengths
     @Test
     public void testASquareWithNoLengthBeforeTheSwitchDoesNotEndTheCount() throws IOException
     {
-        openBerthBehindALongerRun();
+        openBerthBehindALongerRun(componentType.SWITCH_LEFT, key(7, 1));
 
         TileKey berth = key(7, 1);
 
         session.lengths().setTileLength(berth, 1);
         session.lengths().setTileLength(key(5, 1), 1);
         session.lengths().setTileLength(key(4, 1), 1);
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 3, with 1"
+        assertFalse(halfMeasured(berth), "a berth taking trains of 3, with 1"
             + " on its own square, nothing on the next and 1 on each of the two before the switch, is warned that it can"
             + " refuse trains that would otherwise fit - the walk passes the square with no length and a three-unit train"
             + " is spent before the switch.  Adam, MT-552: \"trains of length 3 can hold there\"");
 
-        session.stations().setPointProperty(berth, "maxTrainLength", 4);
+        setMaximum(berth, 4);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 4, with 3"
+        assertTrue(halfMeasured(berth), "a berth taking trains of 4, with 3"
             + " measured before the switch, is not warned about - so the claim above could pass by never firing");
 
         session.lengths().setTileLength(key(2, 1), 5);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "measured track beyond the switch"
+        assertTrue(halfMeasured(berth), "measured track beyond the switch"
             + " was counted as room for the berth's longest train - a train spent there lies across the points");
     }
 
@@ -2900,9 +2386,9 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(atTheTurnout, 1);
         session.lengths().setTileLength(key(4, 1), 5);
-        session.stations().setPointProperty(atTheTurnout, "maxTrainLength", 2);
+        setMaximum(atTheTurnout, 2);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(atTheTurnout), "a berth taking trains of 2,"
+        assertTrue(halfMeasured(atTheTurnout), "a berth taking trains of 2,"
             + " with 1 measured before a permanent turnout, is not warned about - the count ran on past the turnout and"
             + " counted the 5 beyond it, where the room walk stops (OB-233)");
 
@@ -2917,9 +2403,9 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(berth, 1);
         session.lengths().setTileLength(key(4, 1), 3);
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 3, with 1"
+        assertTrue(halfMeasured(berth), "a berth taking trains of 3, with 1"
             + " measured before a crossing, is not warned about - the count ran on past the crossing and counted the 3"
             + " beyond it, and the berth rule refuses a three-unit train at the crossing");
 
@@ -2947,29 +2433,24 @@ public class testMassAssignLengths
         session.lengths().setTileLength(key(3, 1), 1);
         session.lengths().setTileLength(key(2, 1), 1);
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(6, 1)));
-        session.stations().setPointProperty(berth, "maxTrainLength", 5);
+        setMaximum(berth, 5);
         session.rebuild();
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertFalse(said.containsKey(berth), "a parking berth with nothing but answered zeros before a crossing takes no"
             + " train, and the run-in notice - written for a berth that holds something - still says it: "
-            + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
+            + figures(said, berth));
 
-        org.traincontrol.automationui.AutonomyChecks.Finding own = null;
+        List<AutonomyChecks.Finding> own = findings(BERTH_GIVEN_NO_ROOM, berth);
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (BERTH_GIVEN_NO_ROOM.equals(finding.getMessageKey()) && berth.equals(finding.getTile())) own = finding;
-        }
-
-        assertNotNull(own, "a parking berth whose track before the crossing was all answered 0 takes no train, and has"
+        assertFalse(own.isEmpty(), "a parking berth whose track before the crossing was all answered 0 takes no train, and has"
             + " no sentence of its own saying so (TDA4-C2): " + session.checks().check());
 
-        assertEquals(own.getSeverity(), org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, "a berth that"
+        assertEquals(own.get(0).getSeverity(), AutonomyChecks.Severity.WARNING, "a berth that"
             + " takes no train is a warning, as the half-measured berth beside it is (TDA4-C2)");
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: answered zeros are"
+        assertFalse(halfMeasured(berth), "precondition: answered zeros are"
             + " named by the half-measured notice");
 
         session.lengths().setTileLength(berth, 0);
@@ -2978,12 +2459,12 @@ public class testMassAssignLengths
 
         said = runInsSaid();
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: two unanswered squares"
+        assertTrue(halfMeasured(berth), "precondition: two unanswered squares"
             + " before the crossing are not named by the half-measured notice");
 
         assertFalse(said.containsKey(berth), "with nothing measured before the crossing the run-in notice quotes the room"
             + " to the switch, a figure the berth rule never gives - the half-measured notice beside it names the squares"
-            + " (TDA3-C1): " + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : ""));
+            + " (TDA3-C1): " + figures(said, berth));
     }
 
     private static final String BERTH_GIVEN_NO_ROOM = "autosetup.ui.checkBerthTrackGivenNoLength";
@@ -2992,23 +2473,16 @@ public class testMassAssignLengths
     @Test
     public void testTheBerthGivenNoRoomIsSaidInEveryLanguage() throws Exception
     {
-        java.io.File[] bundles = new java.io.File("src/org/traincontrol/resources").listFiles(
+        File[] bundles = BUNDLES.listFiles(
             (dir, name) -> name.startsWith("messages") && name.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length == support.LanguageFit.BUNDLED.length, "precondition: the message"
+        assertTrue(bundles != null && bundles.length == LanguageFit.BUNDLED.length, "precondition: the message"
             + " bundles of LanguageFit.BUNDLED are not where"
             + " this looks for them");
 
-        for (java.io.File bundle : bundles)
+        for (File bundle : bundles)
         {
-            java.util.Properties read = new java.util.Properties();
-
-            try (java.io.InputStream in = new java.io.FileInputStream(bundle))
-            {
-                read.load(in);
-            }
-
-            String sentence = read.getProperty(BERTH_GIVEN_NO_ROOM);
+            String sentence = messagesIn(bundle).getProperty(BERTH_GIVEN_NO_ROOM);
 
             assertNotNull(sentence, bundle.getName() + " has no " + BERTH_GIVEN_NO_ROOM);
 
@@ -3024,7 +2498,7 @@ public class testMassAssignLengths
                     + " at all, and closes by saying only trains with a length are refused (ADU2-C3): " + sentence);
             }
 
-            java.util.Map<String, String> openedWith = new java.util.HashMap<>();
+            Map<String, String> openedWith = new HashMap<>();
 
             openedWith.put("messages_da.properties", "kan ikke tage imod et tog");
             openedWith.put("messages_de.properties", "kann keinen Zug aufnehmen");
@@ -3049,73 +2523,55 @@ public class testMassAssignLengths
     @Test
     public void testTheBerthRuleRefusesAtTheCrossing() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
-
-        try
+        onACopyOf(null, (model, copy) ->
         {
-            sandbox = support.LayoutSandbox.open();
+            openBerthBehindACrossing();
 
-            org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulated();
+            TileKey berth = key(7, 1);
+
+            for (int x = 2; x <= 7; x++) session.lengths().setTileLength(key(x, 1), x == 4 ? 3 : 1);
+
+            session.rebuild();
+
+            model.parseAuto(session.buildConfiguration());
+
+            Layout layout = model.getAutoLayout();
+
+            assertNotNull(layout, "precondition: the page did not build a railway");
+
+            String name = session.getStationIndex().nameOf(berth);
+
+            Edge in = null;
+
+            for (Edge edge : layout.getEdges())
+            {
+                if (edge.getEnd() != null && edge.getEnd().getName().startsWith(name)
+                    && edge.getPlaceIds().size() > 3) in = edge;
+            }
+
+            assertNotNull(in, "precondition: no rail into the berth over the crossing on the built railway");
+
+            Locomotive train = model.newMM2Locomotive("TDA3-C2 train", 2310);
 
             try
             {
-                openBerthBehindACrossing();
+                train.setTrainLength(2);
 
-                TileKey berth = key(7, 1);
+                assertNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(in), train),
+                    "the berth rule refused a two-unit train, which is spent on the berth's own square and the one"
+                    + " before the crossing");
 
-                for (int x = 2; x <= 7; x++) session.lengths().setTileLength(key(x, 1), x == 4 ? 3 : 1);
+                train.setTrainLength(3);
 
-                session.rebuild();
-
-                model.parseAuto(session.buildConfiguration());
-
-                org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-                assertNotNull(layout, "precondition: the page did not build a railway");
-
-                String name = session.getStationIndex().nameOf(berth);
-
-                org.traincontrol.automation.Edge in = null;
-
-                for (org.traincontrol.automation.Edge edge : layout.getEdges())
-                {
-                    if (edge.getEnd() != null && edge.getEnd().getName().startsWith(name)
-                        && edge.getPlaceIds().size() > 3) in = edge;
-                }
-
-                assertNotNull(in, "precondition: no rail into the berth over the crossing on the built railway");
-
-                org.traincontrol.base.Locomotive train = model.newMM2Locomotive("TDA3-C2 train", 2310);
-
-                try
-                {
-                    train.setTrainLength(2);
-
-                    assertNull(org.traincontrol.automation.TrainFit.whyABerthCannotHoldIt(java.util.Arrays.asList(in), train),
-                        "the berth rule refused a two-unit train, which is spent on the berth's own square and the one"
-                        + " before the crossing");
-
-                    train.setTrainLength(3);
-
-                    assertNotNull(org.traincontrol.automation.TrainFit.whyABerthCannotHoldIt(java.util.Arrays.asList(in),
-                        train), "the berth rule held a three-unit train whose spending reaches the crossing - the two"
-                        + " notices say it refuses there, and it does not (TDA3-C2)");
-                }
-                finally
-                {
-                    model.deleteLoc("TDA3-C2 train");
-                }
+                assertNotNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(in),
+                    train), "the berth rule held a three-unit train whose spending reaches the crossing - the two"
+                    + " notices say it refuses there, and it does not (TDA3-C2)");
             }
             finally
             {
-                model.stop();
+                model.deleteLoc("TDA3-C2 train");
             }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -3131,14 +2587,14 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(key(4, 1), key(5, 1), key(6, 1), berth));
         session.lengths().setTileLength(key(2, 1), 1);
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
         session.rebuild();
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertFalse(said.containsKey(berth), "a parking berth with nothing but answered zeros before its switch takes no"
             + " train, and the run-in notice still says it (TDA4-C2): "
-            + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
+            + figures(said, berth));
 
         assertTrue(warnsOfNoRoom(berth), "a parking berth with nothing but answered zeros before its switch refuses every"
             + " train, and is not warned about (TDA4-C2): " + session.checks().check());
@@ -3159,7 +2615,7 @@ public class testMassAssignLengths
         TileKey berth = key(7, 1);
 
         session.lengths().answerTileLengthsZero(Arrays.asList(key(2, 1), key(3, 1), key(4, 1), key(5, 1), key(6, 1), berth));
-        session.stations().setPointProperty(berth, "maxTrainLength", 5);
+        setMaximum(berth, 5);
 
         // Something is measured off the approach, or the railway reads as one that models no lengths and gives no
         // length notice (`measuresAnyTrack`: a deliberate 0 alone does not arm them).
@@ -3174,23 +2630,26 @@ public class testMassAssignLengths
     }
 
     /** What the berths' run-in notice says, read from the session by reflection: tile to the figures quoted. */
-    @SuppressWarnings("unchecked")
-    private java.util.Map<TileKey, int[]> runInsSaid() throws Exception
+    private Map<TileKey, int[]> runInsSaid()
     {
-        java.lang.reflect.Method runIns =
-            Reflect.method(SetupLengths.class, "runInsShorterThanTheBerth");
+        return Reflect.call(SetupLengths.class, session.lengths(), "runInsShorterThanTheBerth");
+    }
 
-        return (java.util.Map<TileKey, int[]>) runIns.invoke(session.lengths());
+    private static String figures(Map<TileKey, int[]> said, TileKey berth)
+    {
+        return said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry";
     }
 
     private boolean warnsOfNoRoom(TileKey berth)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (BERTH_GIVEN_NO_ROOM.equals(finding.getMessageKey()) && berth.equals(finding.getTile())) return true;
-        }
+        return !findings(BERTH_GIVEN_NO_ROOM, berth).isEmpty();
+    }
 
-        return false;
+    /** The notices with this message about this square. */
+    private List<AutonomyChecks.Finding> findings(String message, TileKey square)
+    {
+        return session.checks().check().stream().filter(finding -> message.equals(finding.getMessageKey())
+            && square.equals(finding.getTile())).collect(Collectors.toList());
     }
 
     /**
@@ -3209,14 +2668,14 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(2, 1)));
         session.lengths().setTileLength(key(4, 1), 5);
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
         session.rebuild();
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertFalse(said.containsKey(berth), "behind a permanent turnout whose other road ends at the berth nothing refuses"
             + " a three-unit train, and the run-in notice says everything longer than 0 is (TDA5-C1): "
-            + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : ""));
+            + figures(said, berth));
 
         assertFalse(warnsOfNoRoom(berth), "behind a permanent turnout whose other road ends at the berth nothing refuses a"
             + " three-unit train, and the berth is warned it takes none (TDA5-C1, TDA4-C2)");
@@ -3238,13 +2697,13 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(6, 1)));
         session.lengths().setTileLength(key(5, 2), 1);
-        session.stations().setPointProperty(berth, "maxTrainLength", 5);
+        setMaximum(berth, 5);
         session.rebuild();
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertFalse(said.containsKey(berth), "a berth on a leg nothing measures - which the berth rule does not judge - is"
-            + " said to refuse every train: " + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : ""));
+            + " said to refuse every train: " + figures(said, berth));
 
         assertFalse(warnsOfNoRoom(berth), "a berth on a leg nothing measures - which the berth rule does not judge - is"
             + " warned it takes no train (TDA4-C3, TDA4-C2)");
@@ -3265,14 +2724,14 @@ public class testMassAssignLengths
 
         for (int x = 2; x <= 7; x++) session.lengths().setTileLength(key(x, 1), x == 4 ? 3 : 1);
 
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
         session.rebuild();
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertTrue(said.containsKey(berth) && said.get(berth)[1] == 2, "a parking berth set to take a train of 3, with 2"
             + " measured before a crossing on a leg with no switch, is not warned: "
-            + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
+            + figures(said, berth));
     }
 
     /**
@@ -3294,17 +2753,17 @@ public class testMassAssignLengths
         session.lengths().setTileLength(key(4, 1), 3);
         session.lengths().setTileLength(key(3, 1), 1);
         session.lengths().setTileLength(key(2, 1), 1);
-        session.stations().setPointProperty(berth, "maxTrainLength", 3);
+        setMaximum(berth, 3);
         session.rebuild();
 
-        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: every square is"
+        assertFalse(halfMeasured(berth), "precondition: every square is"
             + " measured, and the berth is warned about as half measured");
 
-        java.util.Map<TileKey, int[]> said = runInsSaid();
+        Map<TileKey, int[]> said = runInsSaid();
 
         assertTrue(said.containsKey(berth) && said.get(berth)[1] == 2, "a berth set to take a train of 3, with 2 measured"
             + " before a crossing, is not warned that a train longer than 2 is refused - the berth rule refuses it at the"
-            + " crossing: " + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
+            + " crossing: " + figures(said, berth));
 
         session.stations().setAutoDestination(berth, true);
         session.rebuild();
@@ -3315,27 +2774,25 @@ public class testMassAssignLengths
             + " warned that a train of 3 is refused - the berth rule does not judge it");
     }
 
-    /** The same run with a permanent turnout, or a switch, at 3,1, and the berth where asked. */
+    /**
+     * 1,1 sensor - 2,1 - 3,1 switch or permanent turnout - 4,1 - 5,1 - 6,1 - 7,1 sensor, its branch to a sensor at 3,0: three
+     * plain squares behind it; the parking berth at the end asked for.
+     */
     private void openBerthBehindALongerRun(componentType atThree, TileKey berth) throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 11, 4, null, null);
 
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.straight(page, 2, 1);
-        page.addComponent(atThree, 3, 1, 3, 0, 7, 7, accessoryDecoderType.MM2, null);
+        Diagrams.put(page, atThree, 3, 1, 3, 7, 7);
         Diagrams.row(page, 4, 1, "SSS");
         Diagrams.feedback(page, 7, 1, 6, 12);
         Diagrams.put(page, componentType.FEEDBACK, 3, 0, 1, 7, 13);
 
         if (atThree == componentType.SWITCH_LEFT) wire(page, 3, 1, 7);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
-        session.stations().setStation(berth, true);
-        session.stations().setAutoDestination(berth, false);
-        session.rebuild();
+        openWithNothingSet(page);
+        parkAt(berth);
     }
 
     /**
@@ -3383,40 +2840,9 @@ public class testMassAssignLengths
 
         if (withTheSwitch) wire(page, 3, 1, 7);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Crossing");
-        session.stations().setStation(key(7, 1), true);
-        session.stations().setAutoDestination(key(7, 1), false);
+        openWithNothingSet(page, "Crossing");
         session.stations().setStation(key(5, 2), true);
-        session.rebuild();
-    }
-
-    /**
-     * 1,1 sensor - 2,1 - 3,1 switch - 4,1 - 5,1 - 6,1 - 7,1 berth, the switch's branch to a sensor at 3,0: three plain
-     * squares between berth and switch.
-     */
-    private void openBerthBehindALongerRun() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 11, 4, null, null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.put(page, componentType.SWITCH_LEFT, 3, 1, 3, 7, 7);
-        Diagrams.row(page, 4, 1, "SSS");
-        Diagrams.feedback(page, 7, 1, 6, 12);
-        Diagrams.put(page, componentType.FEEDBACK, 3, 0, 1, 7, 13);
-
-        wire(page, 3, 1, 7);
-
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
-        session.stations().setStation(key(7, 1), true);
-        session.stations().setAutoDestination(key(7, 1), false);
-        session.rebuild();
+        parkAt(key(7, 1));
     }
 
     /** 1,1 sensor - 2,1 - 3,1 - 4,1 station: a run of two plain squares between two sensors. */
@@ -3429,118 +2855,79 @@ public class testMassAssignLengths
         Diagrams.straight(page, 3, 1);
         Diagrams.feedback(page, 4, 1, 6, 12);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.stations().setStation(key(4, 1), true);
         session.rebuild();
     }
 
-    private static final String LENGTHS = "autosetup.ui.menuMassAssignLengths";
-    private static final String MAXIMA = "autosetup.ui.menuMassAssignMaxTrainLengths";
+    private static final String LENGTHS = I18n.t("autosetup.ui.menuMassAssignLengths");
+    private static final String MAXIMA = I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths");
+
+    private static final String SKIP = I18n.t("autosetup.ui.btnSkipOne");
 
     /** The train walk's menu item's name, which does not change with the count its text carries (MT-533). */
     private static final String TRAIN_WALK_ITEM = "massAssignTrainLengths";
 
     /** The train walk's label, with the count of trains missing a length (MT-533). */
     private static final String TRAINS_COUNTED = "autosetup.ui.menuMassAssignTrainLengthsCounted";
-    private static final String TRAINS = "autosetup.ui.menuMassAssignTrainLengths";
+    private static final String TRAINS = I18n.t("autosetup.ui.menuMassAssignTrainLengths");
 
-    private static javax.swing.JTextField findField(java.awt.Container container)
+    private static JDialog awaitPrompt(String title)
     {
-        return support.Components.inside(container, javax.swing.JTextField.class);
+        assertTrue(Components.waitFor(() -> Questions.titled(title) != null, 10000), "no " + title + " prompt appeared.  Showing"
+            + " now: " + Questions.onScreen());
+
+        return Questions.titled(title);
     }
 
-    private static javax.swing.JDialog awaitPrompt(javax.swing.JDialog notThisOne) throws Exception
+    /**
+     * Types this into the walk's prompt and answers OK.  Not Enter: that needs the prompt to have the keyboard focus, which
+     * a battery machine does not always give.
+     */
+    private static void enter(String title, String length)
     {
-        return awaitPrompt(notThisOne, LENGTHS);
+        JDialog prompt = awaitPrompt(title);
+
+        Components.run(() -> Questions.field(prompt).setText(length));
+
+        Questions.answer(prompt, I18n.t("ui.ok"));
     }
 
-    private static javax.swing.JDialog awaitPrompt(javax.swing.JDialog notThisOne, String titleKey) throws Exception
+    /** Answers the walk's prompt with Cancel, which ends it; where the prompt stood. */
+    private static Point cancelTheWalk(String title)
     {
-        String title = org.traincontrol.util.I18n.t(titleKey);
-        long giveUp = System.currentTimeMillis() + 10000;
+        JDialog prompt = awaitPrompt(title);
+        Point at = Components.onTheEventThread(prompt::getLocation);
 
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle()))
-                {
-                    return (javax.swing.JDialog) window;
-                }
-            }
+        Questions.answer(prompt, I18n.t("ui.cancel"));
 
-            Thread.sleep(50);
-        }
+        awaitTheWalksEnd(title);
 
-        // What was on screen instead: "no prompt appeared" is the same message whether none opened or an earlier dialog
-        // is still up.
-        StringBuilder open = new StringBuilder();
-
-        for (java.awt.Window window : java.awt.Window.getWindows())
-        {
-            if (!window.isShowing()) continue;
-
-            open.append(open.length() > 0 ? ", " : "").append(window.getClass().getSimpleName());
-
-            if (window instanceof javax.swing.JDialog) open.append(" \"").append(((javax.swing.JDialog) window).getTitle()).append("\"");
-            if (window instanceof javax.swing.JFrame) open.append(" \"").append(((javax.swing.JFrame) window).getTitle()).append("\"");
-        }
-
-        fail("no " + title + " prompt appeared.  Showing now: " + (open.length() == 0 ? "nothing" : open));
-
-        return null;
+        return at;
     }
 
-    private static void awaitNoPrompt() throws Exception
+    /** The last prompt closing is not the walk ending: what is queued behind the walk runs only once it returned. */
+    private static void awaitTheWalksEnd(String title)
     {
-        awaitNoPrompt(LENGTHS);
+        Components.settle();
+
+        Questions.awaitGone(title, "the " + title + " prompt did not close");
     }
 
-    private static void awaitNoPrompt(String titleKey) throws Exception
+    /** Clicks what asks one question, titled so, and answers it with this button. */
+    private static Answering.Question confirm(AbstractButton button, String title, String answer) throws Exception
     {
-        String title = org.traincontrol.util.I18n.t(titleKey);
-        long giveUp = System.currentTimeMillis() + 10000;
+        List<Answering.Question> asked = StationDoors.pressAndAsk(button, message -> Answering.press(answer));
 
-        while (System.currentTimeMillis() < giveUp)
-        {
-            boolean showing = false;
+        assertEquals(asked.stream().map(question -> question.title).collect(Collectors.toList()), Arrays.asList(title),
+            "not the one question");
 
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) showing = true;
-            }
-
-            if (!showing) return;
-
-            Thread.sleep(50);
-        }
-
-        fail("the " + title + " prompt did not close");
+        return asked.get(0);
     }
 
-    private static void answer(javax.swing.JDialog dialog, String button) throws Exception
+    private static void needsADisplay()
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            JOptionPane pane = findPane(dialog.getContentPane());
-
-            assertNotNull(pane, "the prompt has no option pane to answer");
-
-            for (Object option : pane.getOptions())
-            {
-                if (button.equals(option)) pane.setValue(option);
-            }
-        });
-    }
-
-    private static JOptionPane findPane(java.awt.Container container)
-    {
-        return support.Components.inside(container, JOptionPane.class);
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the walk's prompts need a display");
     }
 
     // ------------------------------------------------------------------------------------------------ the railways
@@ -3551,21 +2938,44 @@ public class testMassAssignLengths
      */
     private void openBerthBehindASwitch(TileKey berth) throws IOException
     {
-        LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
+        openWithNothingSet(aSwitchBetweenThreeSensors());
+        parkAt(berth);
+    }
 
+    private static LayoutDiagram aSwitchBetweenThreeSensors() throws IOException
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.straight(page, 2, 1);
         Diagrams.put(page, componentType.SWITCH_LEFT, 3, 1, 3, 7, 7);
         Diagrams.straight(page, 4, 1);
         Diagrams.feedback(page, 5, 1, 6, 12);
         Diagrams.put(page, componentType.FEEDBACK, 3, 0, 1, 7, 13);
-
         wire(page, 3, 1, 7);
 
         page.setPageId("1");
 
+        return page;
+    }
+
+    /** Opens one page as the whole railway, with nothing set yet. */
+    private void openWithNothingSet(LayoutDiagram page) throws IOException
+    {
+        openWithNothingSet(page, "Lengths");
+    }
+
+    /** The same under a setup name of its own, for a claim that opens a second railway. */
+    private void openWithNothingSet(LayoutDiagram page, String setup) throws IOException
+    {
+        page.setPageId("1");
+
         session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        session.initialize(setup);
+    }
+
+    /** Makes a square a station autonomy parks at and does not choose. */
+    private void parkAt(TileKey berth) throws IOException
+    {
         session.stations().setStation(berth, true);
         session.stations().setAutoDestination(berth, false);
         session.rebuild();
@@ -3574,26 +2984,13 @@ public class testMassAssignLengths
     /** The berth railway on "main", and a second page, "other": 1,1 sensor - 2,1 - 3,1 sensor, with 3,1 a station. */
     private void openBerthAndASecondPage() throws IOException
     {
-        LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.put(page, componentType.SWITCH_LEFT, 3, 1, 3, 7, 7);
-        Diagrams.straight(page, 4, 1);
-        Diagrams.feedback(page, 5, 1, 6, 12);
-        Diagrams.put(page, componentType.FEEDBACK, 3, 0, 1, 7, 13);
-
-        wire(page, 3, 1, 7);
-
-        page.setPageId("1");
-
         LayoutDiagram other = new LayoutDiagram("other", 9, 4, null, null);
 
         Diagrams.row(other, 1, 1, "FSF", 21, 22);
 
         other.setPageId("2");
 
-        session.open(Arrays.asList(page, other));
+        session.open(Arrays.asList(aSwitchBetweenThreeSensors(), other));
         session.initialize("Lengths");
         session.stations().setStation(key(5, 1), true);
         session.stations().setStation(new TileKey("other", 3, 1), true);
@@ -3615,18 +3012,15 @@ public class testMassAssignLengths
         wire(page, 2, 1, 7);
         wire(page, 3, 1, 8);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.stations().setStation(key(4, 1), true);
         session.rebuild();
     }
 
     private static void wire(LayoutDiagram page, int x, int y, int address)
     {
-        page.getComponent(x, y).setAccessory(new org.traincontrol.marklin.MarklinAccessory(
-            null, address, org.traincontrol.base.Accessory.accessoryType.SWITCH, accessoryDecoderType.MM2,
+        page.getComponent(x, y).setAccessory(new MarklinAccessory(
+            null, address, Accessory.accessoryType.SWITCH, accessoryDecoderType.MM2,
             "Switch " + address, false, 0));
     }
 
@@ -3644,7 +3038,34 @@ public class testMassAssignLengths
 
     private int length(int x, int y)
     {
-        return session.getStore().getTileLength(key(x, y));
+        return length(key(x, y));
+    }
+
+    private int length(TileKey square)
+    {
+        return session.getStore().getTileLength(square);
+    }
+
+    /** What the store holds as a station's longest train, or null. */
+    private Object maximum(TileKey square)
+    {
+        return session.stations().getPointProperty(square, "maxTrainLength");
+    }
+
+    private void setMaximum(TileKey square, int length) throws IOException
+    {
+        session.stations().setPointProperty(square, "maxTrainLength", length);
+    }
+
+    private boolean halfMeasured(TileKey berth)
+    {
+        return session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth);
+    }
+
+    /** The editor's panel on this page, in no window. */
+    private AutonomyEditorPanel panel()
+    {
+        return new AutonomyEditorPanel(session, "main", () -> { });
     }
 
     private SetupLengths.Stretch piece(TileKey containing)
@@ -3661,12 +3082,8 @@ public class testMassAssignLengths
 
     private boolean pieceNeedsALength(TileKey containing)
     {
-        for (SetupLengths.Stretch piece : session.lengths().stretchesNeedingALengthOn("main"))
-        {
-            if (piece.getTiles().contains(containing)) return true;
-        }
-
-        return false;
+        return session.lengths().stretchesNeedingALengthOn("main").stream().anyMatch(piece -> piece.getTiles()
+            .contains(containing));
     }
 
     private GraphReducer.ReducedEdge edge(TileKey start, TileKey end)
@@ -3681,13 +3098,15 @@ public class testMassAssignLengths
         return null;
     }
 
+    /** How often a leg runs over this square. */
+    private static long timesOver(GraphReducer.ReducedEdge leg, TileKey square)
+    {
+        return leg.getPath().stream().filter(step -> square.equals(step.getTile())).count();
+    }
+
     private static Set<Set<TileKey>> tileSets(List<SetupLengths.Stretch> pieces)
     {
-        Set<Set<TileKey>> out = new HashSet<>();
-
-        for (SetupLengths.Stretch piece : pieces) out.add(new HashSet<>(piece.getTiles()));
-
-        return out;
+        return pieces.stream().map(piece -> new HashSet<>(piece.getTiles())).collect(Collectors.toSet());
     }
 
     private static void assertNoSquareIsInTwoPieces(List<SetupLengths.Stretch> pieces)
@@ -3734,13 +3153,13 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
+        setMaximum(key(5, 1), 8);
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)), "precondition");
 
         session.stations().setStation(key(5, 1), false);
 
-        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8, "the square was made pass-through and lost"
+        assertEquals(maximum(key(5, 1)), 8, "the square was made pass-through and lost"
             + " its maximum of 8 - Adam, OB-291: \"make max train length be remembered if a station is changed to a"
             + " non-station\"");
 
@@ -3765,18 +3184,18 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", -1);
+        setMaximum(key(5, 1), -1);
 
         session.stations().setStation(key(5, 1), false);
 
-        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), -1, "precondition: the negative was not kept");
+        assertEquals(maximum(key(5, 1)), -1, "precondition: the negative was not kept");
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)), "a negative maximum on a square that"
             + " is not a station stops the railway loading, and Clear All Station Max Train Lengths does not offer to clear it");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 1);
 
-        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the bulk clear left the negative in place");
+        assertNull(maximum(key(5, 1)), "the bulk clear left the negative in place");
     }
 
     /**
@@ -3793,7 +3212,7 @@ public class testMassAssignLengths
 
         session.stations().setStation(key(1, 1), true);
 
-        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
+        setMaximum(key(5, 1), 8);
 
         assertEquals(noMaximumNoticesAbout(key(1, 1)), 1, "precondition: with a station carrying a maximum, the other"
             + " station is not listed as having none, so this fixture cannot show the notice at all");
@@ -3807,18 +3226,7 @@ public class testMassAssignLengths
 
     private int noMaximumNoticesAbout(TileKey square)
     {
-        int seen = 0;
-
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.NO_MAX_TRAIN_LENGTH.equals(finding.getMessageKey())
-                && square.equals(finding.getTile()))
-            {
-                seen++;
-            }
-        }
-
-        return seen;
+        return findings(AutonomyChecks.NO_MAX_TRAIN_LENGTH, square).size();
     }
 
     /**
@@ -3847,31 +3255,15 @@ public class testMassAssignLengths
         // leg: only then does the off-by-one (`i + 1 < leg.size() - 1`, dropping that square) differ from the rule.
         Diagrams.put(page, componentType.FEEDBACK, 3, 3, 1, 6, 12);
 
-        page.setPageId("1");
-
-        session.open(Arrays.asList(page));
-        session.initialize("Lengths");
+        openWithNothingSet(page);
         session.rebuild();
 
         TileKey crossing = key(3, 2);
 
         // Precondition: one leg really does run over the crossing twice, or this tests nothing on a loop that never
         // joined up.
-        int twice = 0;
-
-        for (GraphReducer.ReducedEdge leg : session.getReducer().getEdges())
-        {
-            int over = 0;
-
-            for (GraphReducer.TileStep step : leg.getPath())
-            {
-                if (crossing.equals(step.getTile())) over++;
-            }
-
-            if (over > 1) twice++;
-        }
-
-        assertTrue(twice > 0, "precondition: no leg runs over the crossing twice, so the fixture does not show this");
+        assertTrue(session.getReducer().getEdges().stream().anyMatch(leg -> timesOver(leg, crossing) > 1),
+            "precondition: no leg runs over the crossing twice, so the fixture does not show this");
 
         assertTrue(session.lengths().sharedSquaresALengthRuleReads().contains(crossing),
             "a square one leg runs over twice is left inside that leg's piece, so its share is counted on both of"
@@ -3879,7 +3271,8 @@ public class testMassAssignLengths
 
         for (SetupLengths.Stretch piece : session.lengths().stretchesNeedingALength())
         {
-            assertFalse(piece.getTiles().contains(crossing), "the crossing is in a piece: " + describe(session.lengths().stretchesNeedingALength()));
+            assertFalse(piece.getTiles().contains(crossing), "the crossing is in a piece: "
+                + describe(session.lengths().stretchesNeedingALength()));
         }
 
         // Every piece 4, the crossing 3: the leg runs over the crossing twice, so it counts 3 twice, and the pieces'
@@ -3894,24 +3287,17 @@ public class testMassAssignLengths
 
         session.rebuild();
 
-        int pieces = 0;
-
-        for (SetupLengths.Stretch piece : session.lengths().stretchesALengthRuleReads()) pieces++;
+        int pieces = session.lengths().stretchesALengthRuleReads().size();
 
         for (GraphReducer.ReducedEdge leg : session.getReducer().getEdges())
         {
-            int over = 0;
-
-            for (GraphReducer.TileStep step : leg.getPath())
-            {
-                if (crossing.equals(step.getTile())) over++;
-            }
+            long over = timesOver(leg, crossing);
 
             if (over < 2) continue;
 
             // The endpoint term is not zero here (`getTileLength(leg.getStart())` is 2), so the subtraction does work:
             // a piece's length is shared over its squares, and the square this leg starts on takes a share.
-            int expected = 4 * pieces + 3 * over - session.getStore().getTileLength(leg.getStart());
+            long expected = 4 * pieces + 3 * over - length(leg.getStart());
 
             assertEquals(leg.getLength(), expected,
                 "the figure of eight does not add up: its pieces total " + (4 * pieces) + ", it runs over the"
@@ -3935,21 +3321,11 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(3, 1), 1);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "the berth behind a measured switch and an unmeasured piece takes no train at all, and nothing says so");
 
-        boolean warned = false;
-
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.HALF_MEASURED_APPROACH.equals(finding.getMessageKey())
-                && key(5, 1).equals(finding.getTile()))
-            {
-                warned = true;
-            }
-        }
-
-        assertTrue(warned, "the editor's findings say nothing about a berth that is closed to every train");
+        assertFalse(findings(AutonomyChecks.HALF_MEASURED_APPROACH, key(5, 1)).isEmpty(),
+            "the editor's findings say nothing about a berth that is closed to every train");
 
         session.lengths().setTileLength(key(4, 1), 2);
         session.lengths().setTileLength(key(2, 1), 2);
@@ -3973,7 +3349,7 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(3, 1), 1);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
+        assertTrue(halfMeasured(key(5, 1)),
             "precondition: the parking berth is not warned about, so the exemption below shows nothing");
 
         session.stations().setAutoDestination(key(5, 1), true);
@@ -3996,7 +3372,7 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(key(5, 1), 2);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)), "a berth measured on its own"
+        assertTrue(halfMeasured(key(5, 1)), "a berth measured on its own"
             + " square with nothing behind it is judged by the berth rule, which then refuses every train longer than the"
             + " berth - and the notice says nothing: " + session.lengths().stationsWithAHalfMeasuredApproach());
 
@@ -4005,7 +3381,7 @@ public class testMassAssignLengths
         session.lengths().setTileLength(key(3, 1), 1);
         session.lengths().setTileLength(key(2, 1), 2);
 
-        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)), "the approach is measured and"
+        assertTrue(halfMeasured(key(5, 1)), "the approach is measured and"
             + " the berth itself is not, which the berth rule counts as a square with no length - and the notice does"
             + " not: " + session.lengths().stationsWithAHalfMeasuredApproach());
     }
@@ -4021,13 +3397,13 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        AutonomyEditorPanel panel = panel();
 
         assertEquals(panel.segmentLengthPrefill(key(4, 1), true), "", "Segment Length opens holding a 0 on a run nobody"
             + " has measured or answered, so pressing OK records a deliberate 0 - off Mass Assign Lengths and off every"
             + " list of what still needs measuring - that nobody typed (GUI-B2)");
 
-        session.lengths().answerTileLengthsZero(java.util.Collections.singleton(key(4, 1)));
+        session.lengths().answerTileLengthsZero(Collections.singleton(key(4, 1)));
 
         assertEquals(panel.segmentLengthPrefill(key(4, 1), false), "0", "a square answered 0 opens empty, hiding the"
             + " answer that was given");
@@ -4047,7 +3423,7 @@ public class testMassAssignLengths
     {
         openARunOfTwoPlainSquares();
 
-        java.util.Map<TileKey, Integer> run = new java.util.LinkedHashMap<>();
+        Map<TileKey, Integer> run = new LinkedHashMap<>();
 
         run.put(key(2, 1), 3);
         run.put(key(3, 1), 0);
@@ -4058,8 +3434,8 @@ public class testMassAssignLengths
 
         assertNotSame(session.getGraph(), before, "precondition: nothing was re-derived at all, so nothing was written");
 
-        assertEquals(session.getStore().getTileLength(key(2, 1)), 3, "the run did not take its length");
-        assertEquals(session.getStore().getTileLength(key(3, 1)), 0, "the follower was not cleared");
+        assertEquals(length(2, 1), 3, "the run did not take its length");
+        assertEquals(length(3, 1), 0, "the follower was not cleared");
 
         // One per call, not one per square: two writes of two squares are two derivations and not four.
         Object after = session.getGraph();

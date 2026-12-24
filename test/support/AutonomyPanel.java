@@ -367,4 +367,30 @@ public final class AutonomyPanel
 
         MainWindow.set(ui, "openEditor", null);
     }
+
+    /** Puts a train on a square from a press in this window, as its Train tab's list does. */
+    public static void placeFromAPress(AutonomyEditorPanel panel, Window window, TileKey square, String train)
+    {
+        Components.run(() -> call(panel, "pressedFrom", window, (Runnable) () -> call(panel, "placeLocomotive", square, train)));
+    }
+
+    /** Whether a press of the panel's is still under way, as one waiting on a question is. */
+    public static boolean inGesture(AutonomyEditorPanel panel)
+    {
+        return part(panel, "inGesture");
+    }
+
+    /** What a mass-assign walk's prompt calls a station or a stretch's end. */
+    public static String nameInAWalk(AutonomyEditorPanel panel, TileKey square)
+    {
+        final Object walks = part(panel, "massAssignment");
+
+        return Reflect.call(walks.getClass(), walks, "nameForPrompt", square);
+    }
+
+    /** Tells the panel the setup has changed, as each edit made on the diagram ends. */
+    public static void setupChanged(AutonomyEditorPanel panel)
+    {
+        Components.run(() -> call(panel, "setupChanged"));
+    }
 }
