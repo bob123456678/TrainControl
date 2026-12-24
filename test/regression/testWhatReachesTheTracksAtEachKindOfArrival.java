@@ -1,26 +1,22 @@
 package regression;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.MarklinFeedback;
+import support.LayoutSandbox;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import support.WireRecorder;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 /**
  * A reversal command reaches the tracks at every kind of square that should turn a train, and at no other kind.
@@ -52,18 +48,15 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
 {
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
-    private static support.WireRecorder wire;
+    private static WireRecorder wire;
 
     private static final String DRIVER = "arrival wire probe";
 
     private static final int ADDRESS = 65;
 
-    /**
-     * Where this class's feedback addresses start, clear of the other reversal classes' so a stray fixture left by a
-     * crash is identifiable.
-     */
+    /** Clear of the other reversal classes' sensors. */
     private static final int FIRST_SENSOR = 8460;
 
     @BeforeClass
@@ -71,11 +64,11 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own
         // railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
         // DEBUG, and it is not optional: `setSimulate` refuses outside it, and the not-connected branch of `exec` only
         // logs the message it would have sent while debugging, which is how this class sees the wire.
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
         assertNotNull(model.newMM2Locomotive(DRIVER, ADDRESS),
@@ -87,7 +80,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
         // destination here has.
         model.getLocByName(DRIVER).setReversible(true);
 
-        wire = support.WireRecorder.open();
+        wire = WireRecorder.open();
     }
 
     @AfterClass(alwaysRun = true)
@@ -95,16 +88,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     {
         if (wire != null) wire.close();
 
-        if (model != null)
-        {
-            try
-            {
-                model.deleteLoc(DRIVER);
-            }
-            catch (Exception alreadyGone)
-            {
-            }
-        }
+        if (model != null) model.deleteLoc(DRIVER);
 
         if (sandbox != null) sandbox.close();
     }
@@ -118,9 +102,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     {
         wire.clear();
 
-        Ride ride = ride("HEARS", 0, Kind.PLAIN);
-
-        run(ride, null, "the hearing check");
+        run(aRow(), null, "the hearing check");
 
         assertTrue(wire.size() > 0,
             "the control station logged nothing at all during a whole journey, so this class is"
@@ -142,9 +124,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     @Test
     public void testAPlainArrivalPutsNoDirectionCommandOnTheWire() throws Exception
     {
-        Ride ride = ride("PLAIN", 10, Kind.PLAIN);
-
-        int atTheArrival = run(ride, null, "the plain journey");
+        int atTheArrival = run(aRow(), null, "the plain journey");
 
         assertEquals(wire.directionCommandsSince(atTheArrival), 0,
             "a train arriving at a plain station put a direction command on the wire: "
@@ -160,12 +140,11 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     @Test
     public void testATerminusArrivalAlwaysPutsOneOnTheWire() throws Exception
     {
-        Ride ride = ride("TERM", 20, Kind.TERMINUS);
+        Layout row = aRow();
 
-        assertTrue(ride.destination.isTerminus(),
-            "the fixture's destination is not a terminus, so this claim is about some other square");
+        row.getPoint("END").setTerminus(true);
 
-        int atTheArrival = run(ride, null, "the terminus journey");
+        int atTheArrival = run(row, null, "the terminus journey");
 
         assertEquals(wire.directionCommandsSince(atTheArrival), 1,
             "a train arriving at a TERMINUS put " + wire.directionCommandsSince(atTheArrival)
@@ -177,9 +156,9 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     @Test
     public void testAReversingPointAnsweredYesPutsOneOnTheWire() throws Exception
     {
-        Ride ride = ride("REVYES", 30, Kind.REVERSING);
+        Layout row = aRowToAMayTurnSquare();
 
-        int atTheArrival = run(ride, answering(true, ride.destination), "the answered-yes journey");
+        int atTheArrival = run(row, Trips.answering(true, row.getPoint("END")), "the answered-yes journey");
 
         assertEquals(wire.directionCommandsSince(atTheArrival), 1,
             "a train arriving at a reversing point the operator said YES to put "
@@ -196,9 +175,9 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     @Test
     public void testAReversingPointAnsweredNoPutsNoneOnTheWire() throws Exception
     {
-        Ride ride = ride("REVNO", 40, Kind.REVERSING);
+        Layout row = aRowToAMayTurnSquare();
 
-        int atTheArrival = run(ride, answering(false, ride.destination), "the answered-no journey");
+        int atTheArrival = run(row, Trips.answering(false, row.getPoint("END")), "the answered-no journey");
 
         assertEquals(wire.directionCommandsSince(atTheArrival), 0,
             "a train arriving at a reversing point the operator said NO to still put a direction"
@@ -214,144 +193,63 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     @Test
     public void testPassingThroughAMayReverseSquareLeavesTheArrivalAlone() throws Exception
     {
-        Ride ride = ride("THROUGH", 50, Kind.REVERSING_MIDDLE);
+        Layout row = aRow();
 
-        assertTrue(ride.middle.isReversing(),
-            "the fixture's middle square is not a reversing point, so nothing is being passed through");
+        row.getPoint("MIDDLE").setReversing(true);
 
-        int atTheArrival = run(ride, answering(false, ride.middle), "the pass-through journey");
+        int atTheArrival = run(row, Trips.answering(false, row.getPoint("MIDDLE")), "the pass-through journey");
 
         assertEquals(wire.directionCommandsSince(atTheArrival), 0,
             "a train that ran THROUGH a may-reverse square and came to rest at a plain station beyond"
             + " it put a direction command on the wire at that arrival: " + wire.since(atTheArrival));
     }
 
-    /** What the destination of a fixture is. */
-    private enum Kind
+    /** START, MIDDLE and END in a row, plain stations with no pauses between them, and the driver at START. */
+    private static Layout aRow() throws Exception
     {
-        /** A destination that is neither a terminus nor a reversing point. */
-        PLAIN,
-
-        /** A dead end: every train that arrives turns, and nobody is asked. */
-        TERMINUS,
-
-        /** A square trains MAY turn at, so the policy decides. */
-        REVERSING,
-
-        /** A plain destination, with a may-reverse square on the way to it. */
-        REVERSING_MIDDLE
-    }
-
-    /** One built fixture and the journey across it. */
-    private static final class Ride
-    {
-        private Layout layout;
-
-        private List<Edge> path;
-
-        private Point middle;
-
-        private Point destination;
-    }
-
-    /**
-     * A straight run of two legs, with the destination made whatever kind is asked for; `tag` distinguishes this
-     * fixture's squares and `offset` how far along the x axis and the sensor range it sits.
-     */
-    private static Ride ride(String tag, int offset, Kind kind) throws Exception
-    {
-        Ride ride = new Ride();
-
-        ride.layout = new Layout(model);
-
-        int first = FIRST_SENSOR + offset;
-
-        MarklinFeedback a = model.newFeedback(first, null);
-        MarklinFeedback b = model.newFeedback(first + 1, null);
-        MarklinFeedback c = model.newFeedback(first + 2, null);
-
-        model.setFeedbackState(a.getName(), true);
-        model.setFeedbackState(b.getName(), false);
-        model.setFeedbackState(c.getName(), false);
-
-        ride.layout.createPoint(tag + "_START", true, a.getName());
-        ride.layout.createPoint(tag + "_MIDDLE", true, b.getName());
-        ride.layout.createPoint(tag + "_END", true, c.getName());
+        Layout row = TrackPlan.on(model, FIRST_SENSOR).stations("START", "MIDDLE", "END").line("START", "MIDDLE", "END")
+            .simulated();
 
         // COORDINATES, because `sideTowards` answers from them and the turn rule asks it; a hand-built graph has none.
-        place(ride.layout, tag + "_START", offset, 0);
-        place(ride.layout, tag + "_MIDDLE", offset + 1, 0);
-        place(ride.layout, tag + "_END", offset + 2, 0);
+        place(row, "START", 0);
+        place(row, "MIDDLE", 1);
+        place(row, "END", 2);
 
-        ride.middle = ride.layout.getPoint(tag + "_MIDDLE");
-        ride.destination = ride.layout.getPoint(tag + "_END");
+        model.setFeedbackState(row.getPoint("START").getS88(), true);
+        row.getPoint("START").setLocomotive(model.getLocByName(DRIVER));
 
-        if (kind == Kind.TERMINUS) ride.destination.setTerminus(true);
-
-        if (kind == Kind.REVERSING) ride.destination.setReversing(true);
-
-        if (kind == Kind.REVERSING_MIDDLE) ride.middle.setReversing(true);
-
-        ride.layout.createEdge(tag + "_START", tag + "_MIDDLE");
-        ride.layout.createEdge(tag + "_MIDDLE", tag + "_END");
-
-        // A SQUARE TRAINS MAY TURN AT, as the build makes one a train can stand on facing on: its turning copy and a plain
-        // copy beside it, one piece of track on one sensor, the plain one reached from the same approach.  A
-        // lone turning Point is the end of a line - TERMINUS above - where a train is turned whatever is answered.
-        if (kind == Kind.REVERSING)
-        {
-            ride.layout.createPoint(tag + "_END_PLAIN", true, c.getName());
-            place(ride.layout, tag + "_END_PLAIN", offset + 2, 0);
-            ride.destination.setBlock(tag + "_ENDS");
-            ride.layout.getPoint(tag + "_END_PLAIN").setBlock(tag + "_ENDS");
-            ride.layout.createEdge(tag + "_MIDDLE", tag + "_END_PLAIN");
-        }
-
-        ride.layout.getPoint(tag + "_START").setLocomotive(model.getLocByName(DRIVER));
-
-        ride.layout.setSimulate(true);
-        ride.layout.setMinDelay(0);
-        ride.layout.setMaxDelay(0);
-
-        ride.path = new ArrayList<>();
-
-        ride.path.add(ride.layout.getEdge(tag + "_START", tag + "_MIDDLE"));
-        ride.path.add(ride.layout.getEdge(tag + "_MIDDLE", tag + "_END"));
-
-        return ride;
-    }
-
-    private static void place(Layout layout, String name, int x, int y)
-    {
-        layout.getPoint(name).setX(x);
-        layout.getPoint(name).setY(y);
-    }
-
-    /** The answer, for one square, as the prompt's policy expresses it. */
-    private static Layout.ReversalPolicy answering(final boolean turn, final Point asked)
-    {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(Locomotive train, Point at)
-            {
-                return turn && at == asked;
-            }
-
-            @Override
-            public boolean asksAbout(Point at)
-            {
-                return at == asked;
-            }
-        };
+        return row;
     }
 
     /**
-     * Runs the journey and returns the position in the log at its pre-arrival: `CB_PRE_ARRIVAL` fires once, on the
+     * The same with END a square trains MAY turn at, as the build makes one a train can stand on facing on: its turning
+     * copy and a plain copy beside it, one piece of track on one sensor, the plain one reached from the same approach.
+     * A lone turning Point is the end of a line - a terminus - where a train is turned whatever is answered.
+     */
+    private static Layout aRowToAMayTurnSquare() throws Exception
+    {
+        Layout row = TrackPlan.on(aRow(), model, 0).onTheSensorOf("END", true, "END_PLAIN").block("ENDS", "END", "END_PLAIN")
+            .rail("MIDDLE", "END_PLAIN").layout();
+
+        place(row, "END_PLAIN", 2);
+
+        row.getPoint("END").setReversing(true);
+
+        return row;
+    }
+
+    private static void place(Layout layout, String name, int x)
+    {
+        layout.getPoint(name).setX(x);
+        layout.getPoint(name).setY(0);
+    }
+
+    /**
+     * Runs the driver to END and returns the position in the log at its pre-arrival: `CB_PRE_ARRIVAL` fires once, on the
      * last leg, so counting from it excludes the departure's direction command.  `answered` is the reversal policy, or
      * null for the default; `which` names the journey in a failure.
      */
-    private static int run(Ride ride, Layout.ReversalPolicy answered, String which) throws Exception
+    private static int run(Layout row, Layout.ReversalPolicy answered, String which) throws Exception
     {
         Locomotive driver = model.getLocByName(DRIVER);
 
@@ -365,29 +263,18 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
 
         driver.setCallback(Layout.CB_PRE_ARRIVAL, (l) -> atTheArrival[0] = wire.mark());
 
-        ride.layout.runLocomotives();
+        List<Edge> path = TrackPlan.path(row, "START", "MIDDLE", "END");
 
-        ExecutorService watchdog = Executors.newSingleThreadExecutor();
+        row.runLocomotives();
 
         try
         {
-            Future<Boolean> leg = watchdog.submit(
-                () -> ride.layout.journeys().executePath(ride.path, driver, 20, null, answered));
-
-            assertTrue(leg.get(30, TimeUnit.SECONDS),
-                which + " reported failure rather than completing");
-        }
-        catch (TimeoutException wedged)
-        {
-            ride.layout.stopLocomotives();
-
-            fail(which + " never arrived");
+            assertTrue(Settle.ended(() -> row.journeys().executePath(path, driver, 20, null, answered), 30000,
+                which + " never arrived"), which + " reported failure rather than completing");
         }
         finally
         {
-            watchdog.shutdownNow();
-
-            ride.layout.stopLocomotives();
+            row.stopLocomotives();
         }
 
         assertTrue(atTheArrival[0] >= 0,

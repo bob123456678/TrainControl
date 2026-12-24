@@ -1,23 +1,19 @@
 package regression;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.MarklinFeedback;
+import support.LayoutSandbox;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.*;
 
 /**
  * Answering "no, do not keep the direction" turns the train round when it gets there (OB-189): these assert the
@@ -29,7 +25,7 @@ public class testAReversalCommandIsEmitted
 {
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     private static final String DRIVER = "OB189 driver";
 
@@ -39,10 +35,10 @@ public class testAReversalCommandIsEmitted
     public static void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
         // DEBUG ON, because setSimulate refuses outside it, and simulation is the only way the train ever arrives here.
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
         model.newMM2Locomotive(DRIVER, ADDRESS);
@@ -55,148 +51,52 @@ public class testAReversalCommandIsEmitted
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (model != null)
-        {
-            try { model.deleteLoc(DRIVER); } catch (Exception ignored) { }
-        }
+        if (model != null) model.deleteLoc(DRIVER);
 
         if (sandbox != null) sandbox.close();
     }
 
     /**
-     * A policy that answers for one square, the way the prompt's does, built here because
-     * `ManualReversalPrompt.forJourney` puts a dialog on the screen.  `asksAbout` names the square so `shouldReverseAt`
-     * can tell a turn the operator has a say over from a compulsory one.
+     * Stations in a line, a sensor each, the driver standing at the first and the last one trains MAY turn at, as the
+     * build makes one: its turning copy and a plain copy beside it, one piece of track on one sensor.  A lone turning
+     * Point is the end of a line, where a train is turned whatever is answered, so "keep" could not be asked about.
      */
-    private static Layout.ReversalPolicy answering(final boolean turn, final Point asked)
+    private static Layout railway(int firstSensor, String... line) throws Exception
     {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(Locomotive train, Point at)
-            {
-                return turn && at == asked;
-            }
+        String end = line[line.length - 1];
+        String plain = end + "_PLAIN";
 
-            @Override
-            public boolean asksAbout(Point at)
-            {
-                return at == asked;
-            }
-        };
-    }
+        // Simulated, or the train never arrives: the run waits for the destination's sensor
+        Layout layout = TrackPlan.on(model, firstSensor).stations(line).line(line)
+            .onTheSensorOf(end, true, plain).rail(line[line.length - 2], plain).block(end + "S", end, plain).simulated();
 
-    /**
-     * Two points and the edge between them, the destination being one trains may turn at; `tag` distinguishes this
-     * fixture's names and sensors, and the driver stands at START.
-     */
-    private static Layout railway(String tag, int from) throws Exception
-    {
-        Layout layout = new Layout(model);
+        layout.getPoint(end).setReversing(true);
 
-        MarklinFeedback start = model.newFeedback(from, null);
-        MarklinFeedback end = model.newFeedback(from + 1, null);
+        for (String name : line) model.setFeedbackState(layout.getPoint(name).getS88(), name.equals(line[0]));
 
-        model.setFeedbackState(start.getName(), true);
-        model.setFeedbackState(end.getName(), false);
-
-        layout.createPoint(tag + "_START", true, start.getName());
-        layout.createPoint(tag + "_END", true, end.getName());
-
-        layout.getPoint(tag + "_END").setReversing(true);
-
-        layout.createEdge(tag + "_START", tag + "_END");
-
-        withAPlainCopy(layout, tag, end, tag + "_START");
-
-        layout.getPoint(tag + "_START").setLocomotive(model.getLocByName(DRIVER));
-
-        // Without this the train never arrives: `executePath` blocks on the destination sensor and nothing on this
-        // machine trips it.
-        layout.setSimulate(true);
+        layout.getPoint(line[0]).setLocomotive(model.getLocByName(DRIVER));
 
         return layout;
     }
 
     /**
-     * Makes the destination a square trains MAY turn at, as the build makes one: its turning copy and a plain copy
-     * beside it, one piece of track on one sensor.  A lone turning Point is the end of a line, where a train is turned
-     * whatever is answered, so "keep" could not be asked about.
+     * Runs the driver over the whole line with this answer about its last square, insists it arrived, and says whether
+     * it then faces forward.  A journey that never completes would leave the direction unchanged and read as the defect
+     * being looked for, so the timeout is a failure with its own message rather than a hang.
      */
-    private static void withAPlainCopy(Layout layout, String tag, MarklinFeedback sensor, String approach)
-        throws Exception
+    private static boolean forwardAfter(Layout layout, boolean turn, String which, String... line) throws Exception
     {
-        layout.createPoint(tag + "_END_PLAIN", true, sensor.getName());
+        Locomotive driver = model.getLocByName(DRIVER);
+        List<Edge> path = TrackPlan.path(layout, line);
+        Layout.ReversalPolicy answered = Trips.answering(turn, layout.getPoint(line[line.length - 1]));
 
-        layout.getPoint(tag + "_END").setBlock(tag + "_ENDS");
-        layout.getPoint(tag + "_END_PLAIN").setBlock(tag + "_ENDS");
+        layout.runLocomotives();
 
-        layout.createEdge(approach, tag + "_END_PLAIN");
-    }
+        assertTrue(Settle.ended(() -> layout.journeys().executePath(path, driver, 20, null, answered), 30000,
+            which + " never arrived, so whether it would have turned around is unknown"),
+            which + " reported failure rather than completing, so nothing below was exercised");
 
-    /**
-     * Three points in a line, the last being one trains may turn at; `tag` distinguishes this fixture's names and
-     * sensors, and the driver stands at START.
-     */
-    private static Layout longerRailway(String tag, int from) throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback start = model.newFeedback(from, null);
-        MarklinFeedback middle = model.newFeedback(from + 1, null);
-        MarklinFeedback end = model.newFeedback(from + 2, null);
-
-        model.setFeedbackState(start.getName(), true);
-        model.setFeedbackState(middle.getName(), false);
-        model.setFeedbackState(end.getName(), false);
-
-        layout.createPoint(tag + "_START", true, start.getName());
-        layout.createPoint(tag + "_MIDDLE", true, middle.getName());
-        layout.createPoint(tag + "_END", true, end.getName());
-
-        // Only the destination turns: the middle is an ordinary through square, so anything that happens there is not a
-        // reversal anybody asked for.
-        layout.getPoint(tag + "_END").setReversing(true);
-
-        layout.createEdge(tag + "_START", tag + "_MIDDLE");
-        layout.createEdge(tag + "_MIDDLE", tag + "_END");
-
-        withAPlainCopy(layout, tag, end, tag + "_MIDDLE");
-
-        layout.getPoint(tag + "_START").setLocomotive(model.getLocByName(DRIVER));
-
-        layout.setSimulate(true);
-
-        return layout;
-    }
-
-    /**
-     * Runs one leg and insists it actually arrived: a journey that never completes would leave the direction unchanged
-     * and read as the defect being looked for, so the timeout is a failure with its own message rather than a hang.
-     */
-    private static void run(Layout layout, List<Edge> path, Locomotive driver,
-        Layout.ReversalPolicy answered, String which) throws Exception
-    {
-        ExecutorService watchdog = Executors.newSingleThreadExecutor();
-
-        try
-        {
-            Future<Boolean> leg = watchdog.submit(
-                () -> layout.journeys().executePath(path, driver, 20, null, answered));
-
-            assertTrue(leg.get(30, TimeUnit.SECONDS),
-                which + " reported failure rather than completing, so nothing below was exercised");
-        }
-        catch (TimeoutException wedged)
-        {
-            layout.stopLocomotives();
-
-            fail(which + " never arrived, so whether it would have turned around is unknown");
-        }
-        finally
-        {
-            watchdog.shutdownNow();
-        }
+        return driver.goingForward();
     }
 
     /**
@@ -208,25 +108,13 @@ public class testAReversalCommandIsEmitted
     @Test
     public void testAnsweringNoTurnsTheTrainRound() throws Exception
     {
-        Layout layout = railway("REV", 8400);
+        String[] line = {"REV_START", "REV_END"};
 
-        Locomotive driver = model.getLocByName(DRIVER);
+        Layout layout = railway(8400, line);
 
-        Point end = layout.getPoint("REV_END");
+        boolean before = model.getLocByName(DRIVER).goingForward();
 
-        List<Edge> path = new ArrayList<>();
-
-        path.add(layout.getEdge("REV_START", "REV_END"));
-
-        assertNotNull(path.get(0), "the fixture produced no edge, so nothing below is exercised");
-
-        boolean before = driver.goingForward();
-
-        layout.runLocomotives();
-
-        run(layout, path, driver, answering(true, end), "the answered journey");
-
-        assertNotEquals(driver.goingForward(), before,
+        assertNotEquals(forwardAfter(layout, true, "the answered journey", line), before,
             "the train arrived at a may-reverse square it had been asked about, the answer was no -"
             + " do not keep the direction - and it is still facing the way it started. That is OB-189:"
             + " every decision on the way to this point was made correctly and no command was sent");
@@ -240,23 +128,13 @@ public class testAReversalCommandIsEmitted
     @Test
     public void testAnsweringYesLeavesTheDirectionAlone() throws Exception
     {
-        Layout layout = railway("KEEP", 8402);
+        String[] line = {"KEEP_START", "KEEP_END"};
 
-        Locomotive driver = model.getLocByName(DRIVER);
+        Layout layout = railway(8402, line);
 
-        Point end = layout.getPoint("KEEP_END");
+        boolean before = model.getLocByName(DRIVER).goingForward();
 
-        List<Edge> path = new ArrayList<>();
-
-        path.add(layout.getEdge("KEEP_START", "KEEP_END"));
-
-        boolean before = driver.goingForward();
-
-        layout.runLocomotives();
-
-        run(layout, path, driver, answering(false, end), "the kept-direction journey");
-
-        assertEquals(driver.goingForward(), before,
+        assertEquals(forwardAfter(layout, false, "the kept-direction journey", line), before,
             "the answer was yes - keep the direction - and the train turned around anyway. A dialog"
             + " whose answer is discarded is worse than no dialog");
     }
@@ -270,27 +148,13 @@ public class testAReversalCommandIsEmitted
     @Test
     public void testTwoLegsStillTurnTheTrainExactlyOnce() throws Exception
     {
-        Layout layout = longerRailway("TWO", 8410);
+        String[] line = {"TWO_START", "TWO_MIDDLE", "TWO_END"};
 
-        Locomotive driver = model.getLocByName(DRIVER);
+        Layout layout = railway(8410, line);
 
-        Point end = layout.getPoint("TWO_END");
+        boolean before = model.getLocByName(DRIVER).goingForward();
 
-        List<Edge> path = new ArrayList<>();
-
-        path.add(layout.getEdge("TWO_START", "TWO_MIDDLE"));
-        path.add(layout.getEdge("TWO_MIDDLE", "TWO_END"));
-
-        assertNotNull(path.get(0), "the fixture produced no first edge");
-        assertNotNull(path.get(1), "the fixture produced no second edge");
-
-        boolean before = driver.goingForward();
-
-        layout.runLocomotives();
-
-        run(layout, path, driver, answering(true, end), "the two-leg journey");
-
-        assertNotEquals(driver.goingForward(), before,
+        assertNotEquals(forwardAfter(layout, true, "the two-leg journey", line), before,
             "the train ran two legs to a may-reverse square, was asked, and the answer was no - do not"
             + " keep the direction - and it is facing the way it started. Turning it twice leaves it"
             + " where it began, and to the operator that is indistinguishable from never turning at"
@@ -312,43 +176,23 @@ public class testAReversalCommandIsEmitted
     @Test
     public void testTheAnswerStillChangesTheOutcomeThroughAReversingSquare() throws Exception
     {
-        Layout layout = longerRailway("VIA", 8420);
+        String[] line = {"VIA_START", "VIA_MIDDLE", "VIA_END"};
 
-        // The difference from the test above, and the whole of this fixture: the square in the middle is one trains
-        // turn at, which no other hand-built layout in this suite has.
+        Layout layout = railway(8420, line);
+
+        // The difference from the test above, and the whole of this fixture: the square in the middle turns trains too
         layout.getPoint("VIA_MIDDLE").setReversing(true);
 
-        Locomotive driver = model.getLocByName(DRIVER);
-
-        Point end = layout.getPoint("VIA_END");
-
-        List<Edge> path = new ArrayList<>();
-
-        path.add(layout.getEdge("VIA_START", "VIA_MIDDLE"));
-        path.add(layout.getEdge("VIA_MIDDLE", "VIA_END"));
-
-        layout.runLocomotives();
-
-        run(layout, path, driver, answering(true, end), "the reversed journey through a reversal");
-
-        boolean afterNo = driver.goingForward();
+        boolean afterNo = forwardAfter(layout, true, "the reversed journey through a reversal", line);
 
         // The same journey again, the other answer, on its own railway so nothing carries over.
-        Layout second = longerRailway("VIA2", 8424);
+        String[] again = {"VIA2_START", "VIA2_MIDDLE", "VIA2_END"};
+
+        Layout second = railway(8424, again);
 
         second.getPoint("VIA2_MIDDLE").setReversing(true);
 
-        List<Edge> back = new ArrayList<>();
-
-        back.add(second.getEdge("VIA2_START", "VIA2_MIDDLE"));
-        back.add(second.getEdge("VIA2_MIDDLE", "VIA2_END"));
-
-        second.runLocomotives();
-
-        run(second, back, driver, answering(false, second.getPoint("VIA2_END")),
-            "the kept-direction journey through a reversal");
-
-        assertNotEquals(driver.goingForward(), afterNo,
+        assertNotEquals(forwardAfter(second, false, "the kept-direction journey through a reversal", again), afterNo,
             "the two answers produced the same final direction, so the dialog did nothing on a journey"
             + " that passes a reversing square. Measured on 2026-09-08 they differ - keep-direction"
             + " ends backward, reverse ends forward - because the compulsory turn at the square in the"

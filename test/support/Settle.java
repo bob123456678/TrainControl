@@ -1,6 +1,8 @@
 package support;
 
 import java.util.Arrays;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
@@ -149,5 +151,27 @@ public final class Settle
     {
         return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
             .anyMatch(f -> f.getMethodName().contains(method)));
+    }
+
+    /**
+     * What this run returned, on a thread of its own, so that one that never ends fails with `stuck` instead of hanging
+     * the suite; what it threw comes out as the cause.
+     */
+    public static <T> T ended(Callable<T> run, long atMostMs, String stuck) throws Exception
+    {
+        FutureTask<T> task = new FutureTask<>(run);
+        Thread thread = new Thread(task, "a run waited for");
+
+        thread.setDaemon(true);
+        thread.start();
+
+        if (!until(task::isDone, atMostMs))
+        {
+            thread.interrupt();
+
+            throw new AssertionError(stuck);
+        }
+
+        return task.get();
     }
 }
