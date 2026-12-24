@@ -2,16 +2,23 @@ package support;
 
 import java.awt.Window;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.AbstractButton;
+import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 
@@ -46,6 +53,19 @@ public final class AutonomyPanel
         }
     }
 
+    /** Sets a private field of the panel, on this thread. */
+    public static void set(AutonomyEditorPanel panel, String name, Object value)
+    {
+        try
+        {
+            Reflect.set(AutonomyEditorPanel.class, panel, name, value);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(name + " is not on the autonomy editor's panel: " + missing, missing);
+        }
+    }
+
     /** Calls a private method of the panel on this thread, as {@link Reflect#call}. */
     public static <T> T call(AutonomyEditorPanel panel, String name, Object... args)
     {
@@ -66,12 +86,111 @@ public final class AutonomyPanel
         Components.run(() -> Reflect.method(clicks.getClass(), "cycle", TileKey.class).invoke(clicks, square));
     }
 
+    /** The button of a tool of its two or three clicks: Test a Path, Why Not Moving? or Make One Way. */
+    public static JToggleButton toolButton(AutonomyEditorPanel panel, AutonomyEditorPanel.Tool tool)
+    {
+        switch (tool)
+        {
+            case TEST: return part(panel, "testButton");
+            case WHY: return part(panel, "whyButton");
+            case ONE_WAY: return part(panel, "oneWayButton");
+            default: throw new AssertionError("precondition: " + tool + " has no button of its own");
+        }
+    }
+
+    /** A click of Test a Path on this square: the first names the start, the second draws the test. */
+    public static void testClick(AutonomyEditorPanel panel, TileKey square)
+    {
+        final Object answers = part(panel, "whyAnswers");
+
+        Components.run(() -> Reflect.call(answers.getClass(), answers, "applyTest", square, call(panel, "componentAt", square)));
+    }
+
+    /** Lets go of a tool or a half-made pick, as a right-click does before its menu opens. */
+    public static void letGo(AutonomyEditorPanel panel)
+    {
+        Components.run(() -> call(panel, "cancelPendingGesture"));
+    }
+
+    /** Whether Why Not Moving?'s worker finished its answer in this time; what it paints may still be queued. */
+    public static boolean awaitWhy(AutonomyEditorPanel panel, long millis)
+    {
+        final Object answers = part(panel, "whyAnswers");
+
+        return Reflect.<Boolean>call(answers.getClass(), answers, "awaitWhy", millis);
+    }
+
+    /** The routes drawn on the diagram now, square by square. */
+    public static Map<TileKey, List<TileAnnotation.Trace>> routesDrawn(AutonomyEditorPanel panel)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Map<TileKey, List<TileAnnotation.Trace>> out = new LinkedHashMap<>();
+
+            AutonomyPanel.<Map<TileKey, List<TileAnnotation.Trace>>>part(panel, "traces")
+                .forEach((square, lines) -> out.put(square, new ArrayList<>(lines)));
+
+            return out;
+        });
+    }
+
+    /** The squares Why Not Moving?'s answer colors, and how. */
+    public static Map<TileKey, TileAnnotation.ToolMark> whyMarks(AutonomyEditorPanel panel)
+    {
+        return Components.onTheEventThread(() -> new LinkedHashMap<>(
+            AutonomyPanel.<Map<TileKey, TileAnnotation.ToolMark>>part(panel, "whyMarks")));
+    }
+
+    /** How a square is marked for the tool in hand, or null. */
+    public static TileAnnotation.ToolMark toolMark(AutonomyEditorPanel panel, TileKey square)
+    {
+        return Components.onTheEventThread(() -> panel.annotationFor(square).getToolMark());
+    }
+
+    /** What the strip across the editor says, as it was given it, or null; it keeps that after it has gone. */
+    public static String strip(AutonomyEditorPanel panel)
+    {
+        return Components.onTheEventThread(() -> stripPart(panel, "saying"));
+    }
+
+    /** The clock that takes the strip's message off. */
+    public static Timer stripClock(AutonomyEditorPanel panel)
+    {
+        return stripPart(panel, "clear");
+    }
+
+    /** The text the strip shows. */
+    public static JEditorPane stripText(AutonomyEditorPanel panel)
+    {
+        return stripPart(panel, "message");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T stripPart(AutonomyEditorPanel panel, String name)
+    {
+        assertNotNull(panel.notice(), "precondition: the editor has no strip");
+
+        try
+        {
+            return (T) Reflect.get(AutonomyBanner.class, panel.notice(), name);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(name + " is not on the editor's strip: " + missing, missing);
+        }
+    }
+
+    /** Its message line as it was given, mark-up included; null when it says nothing. */
+    public static String hintMarkup(AutonomyEditorPanel panel)
+    {
+        return Components.onTheEventThread(() -> AutonomyPanel.<JLabel>part(panel, "hint").getText());
+    }
+
     /** The words of its message line, without the HTML. */
     public static String hint(AutonomyEditorPanel panel)
     {
-        final String text = Components.onTheEventThread(() -> String.valueOf(AutonomyPanel.<JLabel>part(panel, "hint").getText()));
-
-        return text.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+        return String.valueOf(hintMarkup(panel)).replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&amp;", "&");
     }
 
     /** The lines of its list of notices, top to bottom. */
