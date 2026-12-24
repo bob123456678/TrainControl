@@ -80,7 +80,7 @@ public final class Pixels
         return seen;
     }
 
-    /** The color most pixels carry, the brighter red where two carry as many; 0 when there is none. */
+    /** The color most pixels carry, the first met where two carry as many; 0 when there is none. */
     public static int commonest(Map<Integer, Integer> colors)
     {
         int commonest = 0;
@@ -88,7 +88,7 @@ public final class Pixels
 
         for (Map.Entry<Integer, Integer> each : colors.entrySet())
         {
-            if (each.getValue() > most || each.getValue() == most && each.getKey() > commonest)
+            if (each.getValue() > most)
             {
                 commonest = each.getKey();
                 most = each.getValue();
