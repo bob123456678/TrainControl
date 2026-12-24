@@ -71,7 +71,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     {
         return imageCache;
     }
-    private String imageName;
+    private volatile String imageName;
     private final int size;
     private final DiagramHost tcUI;
     
@@ -850,8 +850,11 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 }
                 else
                 {
-                    // One reading of the state names the key, the picture and what `updateImage` compares with
+                    // One reading of the state names the key, the picture and what `updateImage` compares with, which
+                    // is forgotten first: a change during the reading or the drawing is drawn after it (OB-699)
+                    this.imageName = null;
                     final String shown = this.component.getImageName(size, ignoresState());
+                    this.imageName = shown;
 
                     try
                     {
@@ -942,8 +945,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                     {
                         this.tcUI.getModel().log(ex.getMessage());
                     }
-
-                    this.imageName = shown;
                 }
                 
                 if (update)
