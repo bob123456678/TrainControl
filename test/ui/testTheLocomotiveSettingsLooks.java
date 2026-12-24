@@ -1,34 +1,66 @@
 package ui;
 
+import support.LanguageFit;
 import support.MainWindow;
+import support.Mouse;
 import support.ProgramConstants;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.AbstractButton;
 import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.table.JTableHeader;
+import javax.swing.text.View;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.InfoMark;
+import org.traincontrol.gui.widgets.RowIcons;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.SettingsClass;
 import support.SettingsWindow;
 
 /** What the Locomotive Settings window looks like: its tab icons, its label style, and the (i) marks. */
-public class testTheLocomotiveSettingsLooks extends support.SettingsClass
+public class testTheLocomotiveSettingsLooks extends SettingsClass
 {
     private static final String NAME = "LK train";
     private static final String LONG = "LK train with a long long name";
 
     /** As long as a name may be, in the widest letter. */
     private static final String WIDEST = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
-    private static final String[] LANGUAGES = support.LanguageFit.BUNDLED;
-
+    private static final String[] LANGUAGES = LanguageFit.BUNDLED;
 
     @Override
     protected String[] made()
@@ -69,7 +101,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     public void testEachTabCarriesItsOwnIcon() throws Exception
     {
         JTabbedPane tabs = opened();
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> seen = new HashSet<>();
 
         assertEquals(tabs.getTabCount(), 5);
 
@@ -89,6 +121,38 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         }
     }
 
+    private interface InALanguage
+    {
+        void run(String lang) throws Exception;
+    }
+
+    /** Makes the claim in each of these languages, and goes back to English. */
+    private static void inEveryLanguage(String[] languages, InALanguage claim) throws Exception
+    {
+        try
+        {
+            for (String lang : languages)
+            {
+                I18n.setLocale(new Locale(lang));
+
+                claim.run(lang);
+            }
+        }
+        finally
+        {
+            I18n.setLocale(Locale.ENGLISH);
+        }
+    }
+
+    /** The window's label of this text that is on screen. */
+    private static JLabel labelShowing(String key)
+    {
+        String text = UiStyle.withoutColon(I18n.t(key));
+
+        return Components.find(SettingsWindow.showing().getContentPane(), JLabel.class, l -> l.isShowing() && text.equals(l.getText()));
+    }
+
+    /** The window's label of this text, on any tab. */
     private static JLabel labelFor(String key)
     {
         String text = UiStyle.withoutColon(I18n.t(key));
@@ -110,15 +174,15 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         int w = tab.getIconWidth();
         int h = tab.getIconHeight();
 
-        BufferedImage sidebar = new BufferedImage(((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).getIconWidth(),
-            ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        Icon picture = (Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY");
+        BufferedImage sidebar = new BufferedImage(picture.getIconWidth(), picture.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
 
-        ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).paintIcon(null, sidebar.getGraphics(), 0, 0);
+        picture.paintIcon(null, sidebar.getGraphics(), 0, 0);
 
         BufferedImage expected = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = expected.createGraphics();
 
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.drawImage(sidebar, 0, 0, w, h, null);
         g.dispose();
 
@@ -152,7 +216,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         int size = 90;
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 
-        org.traincontrol.gui.widgets.RowIcons.revert(size, java.awt.Color.BLACK).paintIcon(null, img.getGraphics(), 0, 0);
+        RowIcons.revert(size, Color.BLACK).paintIcon(null, img.getGraphics(), 0, 0);
 
         double c = size / 2.0;
         double r = size * 0.30;
@@ -179,7 +243,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         {
             BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 
-            org.traincontrol.gui.widgets.RowIcons.revert(size, java.awt.Color.BLACK).paintIcon(null, img.getGraphics(), 0, 0);
+            RowIcons.revert(size, Color.BLACK).paintIcon(null, img.getGraphics(), 0, 0);
 
             int half = (size + 1) / 2;
             int worst = 0;
@@ -217,9 +281,9 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     {
         opened();
 
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
-        javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+        Container pane = SettingsWindow.showing().getContentPane();
+        JButton copy = SettingsWindow.part("functions.copyIcons", JButton.class);
+        JTable table = SettingsWindow.part("functions.table", JTable.class);
 
         for (JLabel l : Components.all(copy.getParent(), JLabel.class, null))
         {
@@ -227,10 +291,8 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 + "\" stands in the button row");
         }
 
-        int buttons = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(copy.getParent(), copy.getX(), 0,
-            pane).x);
-        int edge = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(table.getParent(), table.getX(), 0,
-            pane).x);
+        int buttons = SettingsWindow.boundsOf(copy).x;
+        int edge = SettingsWindow.boundsOf(table).x;
 
         assertTrue(Math.abs(buttons - edge) <= 1, "the buttons start at " + buttons + " and the table at " + edge);
     }
@@ -249,14 +311,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
         Components.settle();
 
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
-        javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
-        javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+        Container pane = SettingsWindow.showing().getContentPane();
+        JButton copy = SettingsWindow.part("functions.copyIcons", JButton.class);
+        JButton reset = SettingsWindow.part("functions.resetAll", JButton.class);
+        JTable table = SettingsWindow.part("functions.table", JTable.class);
 
-        java.awt.Rectangle c = Components.onTheEventThread(() -> bounds(copy, pane));
-        java.awt.Rectangle r = Components.onTheEventThread(() -> bounds(reset, pane));
-        java.awt.Rectangle t = Components.onTheEventThread(() -> bounds(javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, table), pane));
+        Rectangle c = SettingsWindow.boundsOf(copy);
+        Rectangle r = SettingsWindow.boundsOf(reset);
+        Rectangle t = SettingsWindow.boundsOf(SwingUtilities.getAncestorOfClass(JScrollPane.class, table));
 
         assertTrue(Math.abs(c.getCenterY() - r.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + r);
         assertTrue(c.x + c.width <= r.x && r.x + r.width < t.getCenterX(), "Copy Icons and its revert are not one row on the left");
@@ -264,14 +326,20 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.NOTES.ordinal());
         Components.settle();
 
-        javax.swing.JLabel startYear = Components.find(pane, JLabel.class,
-            l -> UiStyle.withoutColon(I18n.t("loc.ui.labelStartYear")).equals(l.getText()));
+        JLabel startYear = labelFor("loc.ui.labelStartYear");
 
         assertNotNull(startYear, "precondition: no Start Year label on Notes");
 
-        int labels = Components.onTheEventThread(() -> bounds(startYear, pane).x);
+        int labels = SettingsWindow.boundsOf(startYear).x;
 
         assertEquals(t.x, labels, "the Functions table does not start where the Notes labels do");
+    }
+
+    /** The Multi-Unit tab's list of locomotives. */
+    private static JScrollPane memberList()
+    {
+        return Components.find(SettingsWindow.showing().getContentPane(), JScrollPane.class,
+            s -> s.isShowing() && s.getViewport().getView() instanceof JPanel);
     }
 
     /**
@@ -287,37 +355,29 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         fixture.layDcc(NAME, 3805, LocomotiveSettingsWindow.Tab.NOTES);
         Components.settle();
 
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        JLabel startYear = Components.find(pane, JLabel.class,
-            l -> UiStyle.withoutColon(I18n.t("loc.ui.labelStartYear")).equals(l.getText()));
-        int notes = Components.onTheEventThread(() -> bounds(startYear, pane).x);
+        Container pane = SettingsWindow.showing().getContentPane();
+        JLabel startYear = labelFor("loc.ui.labelStartYear");
+        int notes = SettingsWindow.boundsOf(startYear).x;
 
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.MULTI_UNIT.ordinal());
         Components.settle();
 
-        JLabel filter = Components.find(pane, JLabel.class,
-            l -> UiStyle.withoutColon(I18n.t("loc.ui.filterList")).equals(l.getText()));
-        javax.swing.JScrollPane list = (javax.swing.JScrollPane) Components.find(pane, javax.swing.JScrollPane.class,
-            s -> s.isShowing() && s.getViewport().getView() instanceof javax.swing.JPanel);
-        javax.swing.JCheckBox box = Components.find(pane, javax.swing.JCheckBox.class,
-            c -> c.isShowing() && !c.getText().isEmpty());
-        JLabel name = Components.find(pane, JLabel.class,
-            l -> UiStyle.withoutColon(I18n.t("loc.ui.labelLocomotiveName")).equals(l.getText()) && l.isShowing());
-
-        JLabel reverse = Components.find(pane, JLabel.class,
-            l -> UiStyle.withoutColon(I18n.t("loc.ui.labelReverse")).equals(l.getText()) && l.isShowing());
-        javax.swing.JCheckBox reverseBox = Components.find(pane, javax.swing.JCheckBox.class,
-            c -> c.isShowing() && c.getText().isEmpty());
+        JLabel filter = labelFor("loc.ui.filterList");
+        JScrollPane list = memberList();
+        JCheckBox box = Components.find(pane, JCheckBox.class, c -> c.isShowing() && !c.getText().isEmpty());
+        JLabel name = labelShowing("loc.ui.labelLocomotiveName");
+        JLabel reverse = labelShowing("loc.ui.labelReverse");
+        JCheckBox reverseBox = Components.find(pane, JCheckBox.class, c -> c.isShowing() && c.getText().isEmpty());
 
         assertNotNull(box, "precondition: no member row on the Multi-Unit tab");
         assertNotNull(reverseBox, "precondition: no Reverse box on the Multi-Unit tab");
 
-        int filterX = Components.onTheEventThread(() -> bounds(filter, pane).x);
-        int listX = Components.onTheEventThread(() -> bounds(list, pane).x);
-        int headingX = Components.onTheEventThread(() -> bounds(name, pane).x + name.getInsets().left);
-        int boxX = Components.onTheEventThread(() -> bounds(box, pane).x + box.getInsets().left);
-        int reverseX = Components.onTheEventThread(() -> bounds(reverse, pane).x + reverse.getInsets().left);
-        int reverseBoxX = Components.onTheEventThread(() -> bounds(reverseBox, pane).x + reverseBox.getInsets().left);
+        int filterX = SettingsWindow.boundsOf(filter).x;
+        int listX = SettingsWindow.boundsOf(list).x;
+        int headingX = SettingsWindow.boundsOf(name).x + name.getInsets().left;
+        int boxX = SettingsWindow.boundsOf(box).x + box.getInsets().left;
+        int reverseX = SettingsWindow.boundsOf(reverse).x + reverse.getInsets().left;
+        int reverseBoxX = SettingsWindow.boundsOf(reverseBox).x + reverseBox.getInsets().left;
 
         assertEquals(filterX, notes, "the filter row does not start where the Notes labels do");
         assertEquals(listX, notes, "the list does not start where the Notes labels do");
@@ -334,41 +394,25 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheFunctionsRowNeverOverlapsAtTheNarrowestWindow() throws Exception
     {
-        try
+        inEveryLanguage(new String[] {"en", "de", "pl", "fr", "es"}, lang ->
         {
-            for (String lang : new String[] {"en", "de", "pl", "fr", "es"})
-            {
-                I18n.setLocale(new java.util.Locale(lang));
+            opened();
+            SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
+            Components.settle();
 
-                opened();
-                SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
-                Components.settle();
+            LocomotiveSettingsWindow window = SettingsWindow.showing();
 
-                LocomotiveSettingsWindow window = SettingsWindow.showing();
+            dragTo(window, 400, window.getHeight());
 
-                // A drag to 400 pixels, as far as a minimum the window has set lets it go (an unset one stops nothing)
-                Components.run(() ->
-                {
-                    window.setSize(window.isMinimumSizeSet() ? Math.max(400, window.getMinimumSize().width) : 400, window.getHeight());
-                    window.validate();
-                });
-                Components.settle();
+            Container pane = window.getContentPane();
+            Rectangle copy = SettingsWindow.boundsOf(SettingsWindow.part("functions.copyGroup", JPanel.class));
+            Rectangle mark = SettingsWindow.boundsOf(Components.find(
+                SettingsWindow.part("functions.table", JTable.class).getTableHeader(), JLabel.class, null));
 
-                java.awt.Container pane = window.getContentPane();
-                java.awt.Rectangle copy = Components.onTheEventThread(
-                    () -> bounds(SettingsWindow.part("functions.copyGroup", javax.swing.JPanel.class), pane));
-                java.awt.Rectangle mark = Components.onTheEventThread(() -> bounds(Components.find(
-                    SettingsWindow.part("functions.table", javax.swing.JTable.class).getTableHeader(), JLabel.class, null), pane));
-
-                assertTrue(copy.x + copy.width <= pane.getWidth(), lang + ": at " + pane.getWidth() + " wide the copy buttons end at "
-                    + (copy.x + copy.width));
-                assertTrue(mark.x + mark.width <= pane.getWidth(), lang + ": the Preset heading's (i) runs past the window");
-            }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+            assertTrue(copy.x + copy.width <= pane.getWidth(), lang + ": at " + pane.getWidth() + " wide the copy buttons end at "
+                + (copy.x + copy.width));
+            assertTrue(mark.x + mark.width <= pane.getWidth(), lang + ": the Preset heading's (i) runs past the window");
+        });
     }
 
     /**
@@ -380,42 +424,28 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheTabsStayOnOneRowAtTheNarrowestWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            JTabbedPane tabs = opened();
+            LocomotiveSettingsWindow window = SettingsWindow.showing();
+
+            for (boolean narrowed : new boolean[] {false, true})
             {
-                I18n.setLocale(new java.util.Locale(lang));
+                if (narrowed) dragTo(window, 300, window.getHeight());
 
-                JTabbedPane tabs = opened();
-                LocomotiveSettingsWindow window = SettingsWindow.showing();
-
-                for (boolean narrowed : new boolean[] {false, true})
+                List<Integer> rows = Components.onTheEventThread(() ->
                 {
-                    java.util.List<Integer> rows = Components.onTheEventThread(() ->
-                    {
-                        if (narrowed)
-                        {
-                            window.setSize(window.isMinimumSizeSet() ? Math.max(300, window.getMinimumSize().width) : 300,
-                                window.getHeight());
-                            window.validate();
-                        }
+                    List<Integer> y = new ArrayList<>();
 
-                        java.util.List<Integer> y = new java.util.ArrayList<>();
+                    for (int i = 0; i < tabs.getTabCount(); i++) y.add(tabs.getBoundsAt(i).y);
 
-                        for (int i = 0; i < tabs.getTabCount(); i++) y.add(tabs.getBoundsAt(i).y);
+                    return y;
+                });
 
-                        return y;
-                    });
-
-                    assertEquals(new java.util.HashSet<>(rows).size(), 1, lang + (narrowed ? ": at the narrowest, " : ": as it opens, ")
-                        + window.getWidth() + " wide, the tabs are on more than one row: " + rows);
-                }
+                assertEquals(new HashSet<>(rows).size(), 1, lang + (narrowed ? ": at the narrowest, " : ": as it opens, ")
+                    + window.getWidth() + " wide, the tabs are on more than one row: " + rows);
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+        });
     }
 
     /**
@@ -428,44 +458,35 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheTabsAndSaveStayWholeAtTheShortestWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            JTabbedPane tabs = opened();
+            LocomotiveSettingsWindow window = SettingsWindow.showing();
+
+            for (int t = 0; t < tabs.getTabCount(); t++)
             {
-                I18n.setLocale(new java.util.Locale(lang));
+                SettingsWindow.selectTab(t);
+                shortest(window);
 
-                JTabbedPane tabs = opened();
-                LocomotiveSettingsWindow window = SettingsWindow.showing();
+                String at = lang + ", tab " + t + ", " + Components.onTheEventThread(window::getHeight) + " tall: ";
 
-                for (int t = 0; t < tabs.getTabCount(); t++)
+                Components.run(() ->
                 {
-                    SettingsWindow.selectTab(t);
-                    shortest(window);
+                    int tallest = 0;
 
-                    String at = lang + ", tab " + t + ", " + Components.onTheEventThread(window::getHeight) + " tall: ";
-
-                    Components.run(() ->
+                    for (int i = 0; i < tabs.getTabCount(); i++)
                     {
-                        int tallest = 0;
+                        assertTrue(shown(tabs, tabs.getBoundsAt(i)), at + "tab " + i + " is cut off");
 
-                        for (int i = 0; i < tabs.getTabCount(); i++)
-                        {
-                            assertTrue(shown(tabs, tabs.getBoundsAt(i)), at + "tab " + i + " is cut off");
+                        tallest = Math.max(tallest, tabs.getComponentAt(i).getMinimumSize().height);
+                    }
 
-                            tallest = Math.max(tallest, tabs.getComponentAt(i).getMinimumSize().height);
-                        }
-
-                        assertEquals(tabs.getSelectedComponent().getHeight(), tallest,
-                            at + "the tab's height is not the tallest tab's least");
-                    });
-                    assertWholeAtTheShortest(window, at, tabs.getSelectedIndex() == 0);
-                }
+                    assertEquals(tabs.getSelectedComponent().getHeight(), tallest,
+                        at + "the tab's height is not the tallest tab's least");
+                });
+                assertWholeAtTheShortest(window, at, tabs.getSelectedIndex() == 0);
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+        });
     }
 
     /**
@@ -491,10 +512,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
         SettingsWindow.type("settings.address", "3931");
         Components.settle();
-        support.Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
+        Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
         Components.settle();
 
-        javax.swing.JPanel strip = SettingsWindow.part("settings.sharedStrip", javax.swing.JPanel.class);
+        JPanel strip = SettingsWindow.part("settings.sharedStrip", JPanel.class);
         int up = Components.onTheEventThread(window::getHeight);
 
         assertEquals(up, least + Components.onTheEventThread(strip::getHeight), "opening the strip took Add to " + up);
@@ -504,7 +525,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         assertEquals((int) Components.onTheEventThread(window::getHeight), up, "the strip's least is not " + up);
         assertWholeAtTheShortest(window, "Add under the strip, " + up + " tall: ", true);
 
-        Components.press(SettingsWindow.part("settings.sharedClose", javax.swing.JButton.class));
+        Components.press(SettingsWindow.part("settings.sharedClose", JButton.class));
         Components.settle();
 
         assertEquals((int) Components.onTheEventThread(window::getHeight), least, "closing the strip kept its height");
@@ -515,36 +536,44 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     {
         Components.run(() ->
         {
-            for (javax.swing.JButton b : new javax.swing.JButton[] { SettingsWindow.save(), SettingsWindow.cancel() })
+            for (JButton b : new JButton[] { SettingsWindow.save(), SettingsWindow.cancel() })
             {
-                assertTrue(shown(b, new java.awt.Rectangle(b.getSize())), at + b.getText() + " is cut off");
+                assertTrue(shown(b, new Rectangle(b.getSize())), at + b.getText() + " is cut off");
             }
 
             String text = I18n.t("loc.ui.settingsNameAndAddress");
             JLabel heading = Components.find(window, JLabel.class, l -> l.isShowing() && text.equals(l.getText()));
 
-            assertTrue(!basic || heading != null && shown(heading, new java.awt.Rectangle(heading.getSize())),
+            assertTrue(!basic || heading != null && shown(heading, new Rectangle(heading.getSize())),
                 at + "the " + text + " heading is cut off");
         });
     }
 
-    /** Drags the window as short as it lets itself go (an unset minimum stops nothing: to 1). */
-    private static void shortest(LocomotiveSettingsWindow window)
+    /** Drags the window to a size, or as near it as the least size it has set lets it go. */
+    private static void dragTo(LocomotiveSettingsWindow window, int width, int height)
     {
         Components.run(() ->
         {
-            window.setSize(window.getWidth(), window.isMinimumSizeSet() ? window.getMinimumSize().height : 1);
+            Dimension least = window.isMinimumSizeSet() ? window.getMinimumSize() : new Dimension();
+
+            window.setSize(Math.max(width, least.width), Math.max(height, least.height));
             window.validate();
         });
         Components.settle();
     }
 
-    /** Whether an area of a part lies whole inside the part and each of its parents up to its window. */
-    private static boolean shown(java.awt.Component part, java.awt.Rectangle area)
+    /** Drags the window as short as it lets itself go. */
+    private static void shortest(LocomotiveSettingsWindow window)
     {
-        java.awt.Rectangle r = new java.awt.Rectangle(area);
+        dragTo(window, window.getWidth(), 1);
+    }
 
-        for (java.awt.Component at = part; at != null; at = at.getParent())
+    /** Whether an area of a part lies whole inside the part and each of its parents up to its window. */
+    private static boolean shown(Component part, Rectangle area)
+    {
+        Rectangle r = new Rectangle(area);
+
+        for (Component at = part; at != null; at = at.getParent())
         {
             if (r.x < 0 || r.y < 0 || r.x + r.width > at.getWidth() || r.y + r.height > at.getHeight()) return false;
 
@@ -557,13 +586,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * Opens the window on a tab, or as Add Locomotive for a null tab, in a language, and drags it as narrow as it lets
-     * itself go (an unset minimum stops nothing: to 200).
+     * Opens the window on a tab, or as Add Locomotive for a null tab, and drags it as narrow as it lets itself go.
      */
-    private static LocomotiveSettingsWindow narrowest(String lang, LocomotiveSettingsWindow.Tab tab) throws Exception
+    private static LocomotiveSettingsWindow narrowest(LocomotiveSettingsWindow.Tab tab) throws Exception
     {
-        I18n.setLocale(new java.util.Locale(lang));
-
         if (tab != null) fixture.layDcc(NAME, 3806, tab);
 
         return narrowed(tab == null ? openAdd() : SettingsWindow.showing());
@@ -572,12 +598,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     /** Drags the window as narrow as it lets itself go. */
     private static LocomotiveSettingsWindow narrowed(LocomotiveSettingsWindow window)
     {
-        Components.run(() ->
-        {
-            window.setSize(window.isMinimumSizeSet() ? window.getMinimumSize().width : 200, window.getHeight());
-            window.validate();
-        });
-        Components.settle();
+        dragTo(window, 200, window.getHeight());
 
         return window;
     }
@@ -591,9 +612,9 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /** Whether a label or a button shows its whole text: no narrower than its text, icon and border need. */
-    private static boolean whole(javax.swing.JComponent c)
+    private static boolean whole(JComponent c)
     {
-        javax.swing.plaf.ComponentUI look = c instanceof JLabel ? ((JLabel) c).getUI() : ((javax.swing.AbstractButton) c).getUI();
+        javax.swing.plaf.ComponentUI look = c instanceof JLabel ? ((JLabel) c).getUI() : ((AbstractButton) c).getUI();
 
         return look.getPreferredSize(c).width <= c.getWidth();
     }
@@ -607,39 +628,30 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheReverseColumnIsWholeAtTheNarrowestWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            Container pane = narrowest(LocomotiveSettingsWindow.Tab.MULTI_UNIT).getContentPane();
+            JScrollPane list = memberList();
+            Component view = list.getViewport().getView();
+            JLabel heading = labelShowing("loc.ui.labelReverse");
+            List<Component> ends = new ArrayList<>(Components.all(view, JCheckBox.class,
+                c -> c.isShowing() && c.getText().isEmpty()));
+
+            assertTrue(!ends.isEmpty() && Components.onTheEventThread(list.getVerticalScrollBar()::isShowing),
+                "precondition: no Reverse box, or no scroll bar, on the Multi-Unit tab");
+            assertTrue(Components.onTheEventThread(() -> whole(heading)), lang + ": the Reverse heading is cut short");
+
+            ends.add(heading);
+
+            for (Component c : ends)
             {
-                java.awt.Container pane = narrowest(lang, LocomotiveSettingsWindow.Tab.MULTI_UNIT).getContentPane();
-                javax.swing.JScrollPane list = Components.find(pane, javax.swing.JScrollPane.class,
-                    s -> s.isShowing() && s.getViewport().getView() instanceof javax.swing.JPanel);
-                java.awt.Component view = list.getViewport().getView();
-                JLabel heading = Components.find(pane, JLabel.class,
-                    l -> UiStyle.withoutColon(I18n.t("loc.ui.labelReverse")).equals(l.getText()) && l.isShowing());
-                java.util.List<java.awt.Component> ends = new java.util.ArrayList<>(Components.all(view, javax.swing.JCheckBox.class,
-                    c -> c.isShowing() && c.getText().isEmpty()));
+                int right = Components.onTheEventThread(() -> SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), view).x + c.getWidth());
+                int visible = Components.onTheEventThread(() -> list.getViewport().getViewRect().x + list.getViewport().getWidth());
 
-                assertTrue(!ends.isEmpty() && Components.onTheEventThread(list.getVerticalScrollBar()::isShowing),
-                    "precondition: no Reverse box, or no scroll bar, on the Multi-Unit tab");
-                assertTrue(Components.onTheEventThread(() -> whole(heading)), lang + ": the Reverse heading is cut short");
-
-                ends.add(heading);
-
-                for (java.awt.Component c : ends)
-                {
-                    int right = Components.onTheEventThread(() -> bounds(c, (java.awt.Container) view).x + c.getWidth());
-                    int visible = Components.onTheEventThread(() -> list.getViewport().getViewRect().x + list.getViewport().getWidth());
-
-                    assertTrue(right <= visible, lang + ": at " + pane.getWidth() + " wide the Reverse column ends at " + right
-                        + ", under the scroll bar from " + visible);
-                }
+                assertTrue(right <= visible, lang + ": at " + pane.getWidth() + " wide the Reverse column ends at " + right
+                    + ", under the scroll bar from " + visible);
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+        });
     }
 
     /**
@@ -651,50 +663,43 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheTestHeadingIsWholeAtTheNarrowestPresetColumn() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            narrowest(LocomotiveSettingsWindow.Tab.FUNCTIONS);
+
+            JTable table = SettingsWindow.part("functions.table", JTable.class);
+            JTableHeader header = Components.onTheEventThread(table::getTableHeader);
+
+            // The Behavior|Preset edge dragged to the heading's right end, through the heading's own mouse handling; the
+            // table lays its columns out before the release, as between a real drag's moves
+            Rectangle behavior = Components.onTheEventThread(() -> header.getHeaderRect(2));
+
+            for (int[] e : new int[][] {{MouseEvent.MOUSE_PRESSED, behavior.x + behavior.width - 1},
+                {MouseEvent.MOUSE_DRAGGED, header.getWidth()}, {MouseEvent.MOUSE_RELEASED, header.getWidth()}})
             {
-                narrowest(lang, LocomotiveSettingsWindow.Tab.FUNCTIONS);
-
-                javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
-                javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
-
-                // The Behavior|Preset edge dragged to the heading's right end, through the heading's own mouse handling; the
-                // table lays its columns out before the release, as between a real drag's moves
-                java.awt.Rectangle behavior = Components.onTheEventThread(() -> header.getHeaderRect(2));
-
-                for (int[] e : new int[][] {{java.awt.event.MouseEvent.MOUSE_PRESSED, behavior.x + behavior.width - 1},
-                    {java.awt.event.MouseEvent.MOUSE_DRAGGED, header.getWidth()}, {java.awt.event.MouseEvent.MOUSE_RELEASED, header.getWidth()}})
+                Components.run(() ->
                 {
-                    Components.run(() ->
-                    {
-                        header.dispatchEvent(new java.awt.event.MouseEvent(header, e[0], System.currentTimeMillis(),
-                            e[0] == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
-                            e[1], behavior.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
-                    });
-                    Components.settle();
-                }
-
-                // Preset's width and least width, Test's width and its heading's need, all columns' width, the list's
-                int[] w = Components.onTheEventThread(() ->
-                {
-                    javax.swing.table.TableColumnModel columns = table.getColumnModel();
-
-                    return new int[] {columns.getColumn(3).getWidth(), columns.getColumn(3).getMinWidth(), columns.getColumn(4).getWidth(),
-                        header.getDefaultRenderer().getTableCellRendererComponent(table, columns.getColumn(4).getHeaderValue(), false,
-                        false, -1, 4).getPreferredSize().width, columns.getTotalColumnWidth(), table.getParent().getWidth()};
+                    header.dispatchEvent(new MouseEvent(header, e[0], System.currentTimeMillis(),
+                        e[0] == MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                        e[1], behavior.height / 2, 1, false, MouseEvent.BUTTON1));
                 });
-
-                assertEquals(w[0], w[1], lang + ": precondition: the drag did not take the Preset column to its least width");
-                assertTrue(w[3] <= w[2], lang + ": the Test heading needs " + w[3] + " pixels and has " + w[2]);
-                assertTrue(w[4] <= w[5], lang + ": the columns take " + w[4] + " pixels of the list's " + w[5]);
+                Components.settle();
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+
+            // Preset's width and least width, Test's width and its heading's need, all columns' width, the list's
+            int[] w = Components.onTheEventThread(() ->
+            {
+                javax.swing.table.TableColumnModel columns = table.getColumnModel();
+
+                return new int[] {columns.getColumn(3).getWidth(), columns.getColumn(3).getMinWidth(), columns.getColumn(4).getWidth(),
+                    header.getDefaultRenderer().getTableCellRendererComponent(table, columns.getColumn(4).getHeaderValue(), false,
+                    false, -1, 4).getPreferredSize().width, columns.getTotalColumnWidth(), table.getParent().getWidth()};
+            });
+
+            assertEquals(w[0], w[1], lang + ": precondition: the drag did not take the Preset column to its least width");
+            assertTrue(w[3] <= w[2], lang + ": the Test heading needs " + w[3] + " pixels and has " + w[2]);
+            assertTrue(w[4] <= w[5], lang + ": the columns take " + w[4] + " pixels of the list's " + w[5]);
+        });
     }
 
     /**
@@ -706,38 +711,31 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testNoBasicSettingsLabelIsCutShortAtTheNarrowestWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            for (LocomotiveSettingsWindow.Tab tab : new LocomotiveSettingsWindow.Tab[] {LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null})
             {
-                for (LocomotiveSettingsWindow.Tab tab : new LocomotiveSettingsWindow.Tab[] {LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null})
+                LocomotiveSettingsWindow window = narrowest(tab);
+                List<String> cut = Components.onTheEventThread(() -> Components.all(window.getContentPane(), JLabel.class,
+                    l -> l.isShowing() && l.getText() != null && !l.getText().isEmpty() && !whole(l)).stream()
+                    .map(l -> "'" + l.getText() + "' " + l.getWidth() + " wide").collect(java.util.stream.Collectors.toList()));
+
+                assertTrue(cut.isEmpty(), lang + (tab == null ? ": Add Locomotive" : ": Basic Settings") + " at "
+                    + window.getWidth() + " wide cuts " + cut);
+
+                JButton save = SettingsWindow.save();
+
+                for (JComponent c : new JComponent[] {save, SettingsWindow.cancel(),
+                    Components.find(save.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon())})
                 {
-                    LocomotiveSettingsWindow window = narrowest(lang, tab);
-                    java.util.List<String> cut = Components.onTheEventThread(() -> Components.all(window.getContentPane(), JLabel.class,
-                        l -> l.isShowing() && l.getText() != null && !l.getText().isEmpty() && !whole(l)).stream()
-                        .map(l -> "'" + l.getText() + "' " + l.getWidth() + " wide").collect(java.util.stream.Collectors.toList()));
+                    Rectangle r = SettingsWindow.boundsOf(c);
 
-                    assertTrue(cut.isEmpty(), lang + (tab == null ? ": Add Locomotive" : ": Basic Settings") + " at "
-                        + window.getWidth() + " wide cuts " + cut);
-
-                    javax.swing.JButton save = SettingsWindow.save();
-
-                    for (javax.swing.JComponent c : new javax.swing.JComponent[] {save, SettingsWindow.cancel(),
-                        Components.find(save.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon())})
-                    {
-                        java.awt.Rectangle r = inWindow(c);
-
-                        assertTrue(Components.onTheEventThread(() -> whole(c)) && r.x >= 0 && r.x + r.width <= window.getContentPane().getWidth(),
-                            lang + (tab == null ? ": Add Locomotive" : ": Basic Settings") + " at " + window.getWidth() + " wide shows "
-                            + c.getClass().getSimpleName() + " '" + (c instanceof JLabel ? "(i)" : ((javax.swing.AbstractButton) c).getText()) + "' at " + r + ", cut or outside");
-                    }
+                    assertTrue(Components.onTheEventThread(() -> whole(c)) && r.x >= 0 && r.x + r.width <= window.getContentPane().getWidth(),
+                        lang + (tab == null ? ": Add Locomotive" : ": Basic Settings") + " at " + window.getWidth() + " wide shows "
+                        + c.getClass().getSimpleName() + " '" + (c instanceof JLabel ? "(i)" : ((AbstractButton) c).getText()) + "' at " + r + ", cut or outside");
                 }
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+        });
     }
 
     /**
@@ -750,77 +748,67 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheLockStripIsWholeAtTheNarrowestWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            for (boolean moving : new boolean[] {true, false})
             {
-                for (boolean moving : new boolean[] {true, false})
+                // A window of its own each time: the strip first comes up with no width
+                SettingsWindow.closeIfOpen();
+
+                MarklinLocomotive train = fixture.layDcc(LONG, 3807, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
+
+                LocomotiveSettingsWindow window = narrowed(SettingsWindow.showing());
+
+                JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
+
+                try
                 {
-                    I18n.setLocale(new java.util.Locale(lang));
-
-                    // A window of its own each time: the strip first comes up with no width
-                    SettingsWindow.closeIfOpen();
-
-                    org.traincontrol.marklin.MarklinLocomotive train = fixture.layDcc(LONG, 3807,
-                        LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
-
-                    LocomotiveSettingsWindow window = narrowed(SettingsWindow.showing());
-
-                    JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
-
-                    try
+                    if (moving)
                     {
-                        if (moving)
-                        {
-                            MainWindow.power(ui, fixture.model, true);
-                            train.setSpeed(40);
-                        }
-                        else
-                        {
-                            fixture.model.getAutoLayout().setStagingInProgress(true);
-                        }
-
-                        assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isShowing), 8000),
-                            "precondition: no strip came up");
-
-                        Components.settle();
-                        Components.settle();
-
-                        assertTrue(Components.onTheEventThread(() -> wholeSentence(strip)), lang + ": at " + window.getWidth()
-                            + " wide, the strip cuts '" + Components.onTheEventThread(strip::getText) + "' to "
-                            + Components.onTheEventThread(strip::getSize));
+                        MainWindow.power(ui, fixture.model, true);
+                        train.setSpeed(40);
                     }
-                    finally
+                    else
                     {
-                        train.setSpeed(0);
-                        MainWindow.power(ui, fixture.model, false);
-                        fixture.model.getAutoLayout().setStagingInProgress(false);
+                        fixture.model.getAutoLayout().setStagingInProgress(true);
                     }
+
+                    assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isShowing), 8000),
+                        "precondition: no strip came up");
+
+                    Components.settle();
+                    Components.settle();
+
+                    assertTrue(Components.onTheEventThread(() -> wholeSentence(strip)), lang + ": at " + window.getWidth()
+                        + " wide, the strip cuts '" + Components.onTheEventThread(strip::getText) + "' to "
+                        + Components.onTheEventThread(strip::getSize));
+                }
+                finally
+                {
+                    train.setSpeed(0);
+                    MainWindow.power(ui, fixture.model, false);
+                    fixture.model.getAutoLayout().setStagingInProgress(false);
                 }
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+        });
     }
 
     /** Whether a label's text, plain or wrapped as HTML, fits the room it shows: its own, cut to its parents'. */
     private static boolean wholeSentence(JLabel label)
     {
         java.awt.Insets in = label.getInsets();
-        java.awt.Rectangle shown = label.getVisibleRect();
+        Rectangle shown = label.getVisibleRect();
 
         int width = shown.width - in.left - in.right;
 
-        javax.swing.text.View html = javax.swing.plaf.basic.BasicHTML.createHTMLView(label, "<html>"
+        View html = BasicHTML.createHTMLView(label, "<html>"
             + label.getText().replace("&", "&amp;").replace("<", "&lt;") + "</html>");
 
         html.setSize(width, 0);
 
-        return html.getMinimumSpan(javax.swing.text.View.X_AXIS) <= width && (label.getClientProperty(
-            javax.swing.plaf.basic.BasicHTML.propertyKey) == null ? label.getFontMetrics(label.getFont()).stringWidth(
-            label.getText()) <= width : html.getPreferredSpan(javax.swing.text.View.Y_AXIS) <= shown.height - in.top - in.bottom);
+        return html.getMinimumSpan(View.X_AXIS) <= width && (label.getClientProperty(
+            BasicHTML.propertyKey) == null ? label.getFontMetrics(label.getFont()).stringWidth(
+            label.getText()) <= width : html.getPreferredSpan(View.Y_AXIS) <= shown.height - in.top - in.bottom);
     }
 
     /**
@@ -833,43 +821,33 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheLockStripNeverWidensTheWindow() throws Exception
     {
-        try
+        inEveryLanguage(LANGUAGES, lang ->
         {
-            for (String lang : LANGUAGES)
+            MarklinLocomotive train = fixture.layDcc(WIDEST, 3808, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
+
+            int atRest = Components.onTheEventThread(SettingsWindow.showing()::getWidth);
+
+            SettingsWindow.closeIfOpen();
+
+            try
             {
-                I18n.setLocale(new java.util.Locale(lang));
+                MainWindow.power(ui, fixture.model, true);
+                train.setSpeed(40);
+                fixture.show(train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
-                org.traincontrol.marklin.MarklinLocomotive train = fixture.layDcc(WIDEST, 3808,
-                    LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
+                LocomotiveSettingsWindow locked = SettingsWindow.showing();
+                JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
 
-                int atRest = Components.onTheEventThread(SettingsWindow.showing()::getWidth);
-
-                SettingsWindow.closeIfOpen();
-
-                try
-                {
-                    MainWindow.power(ui, fixture.model, true);
-                    train.setSpeed(40);
-                    fixture.show(train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
-
-                    LocomotiveSettingsWindow locked = SettingsWindow.showing();
-                    JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
-
-                    assertTrue(Components.onTheEventThread(strip::isVisible), lang + ": precondition: no strip at opening");
-                    assertEquals((int) Components.onTheEventThread(locked::getWidth), atRest, lang + ": the strip '"
-                        + Components.onTheEventThread(strip::getText) + "' widened the window");
-                }
-                finally
-                {
-                    train.setSpeed(0);
-                    MainWindow.power(ui, fixture.model, false);
-                }
+                assertTrue(Components.onTheEventThread(strip::isVisible), lang + ": precondition: no strip at opening");
+                assertEquals((int) Components.onTheEventThread(locked::getWidth), atRest, lang + ": the strip '"
+                    + Components.onTheEventThread(strip::getText) + "' widened the window");
             }
-        }
-        finally
-        {
-            I18n.setLocale(java.util.Locale.ENGLISH);
-        }
+            finally
+            {
+                train.setSpeed(0);
+                MainWindow.power(ui, fixture.model, false);
+            }
+        });
     }
 
     /**
@@ -884,23 +862,21 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     {
         fixture.layDcc(LONG, 3807, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
-        LocomotiveSettingsWindow window = SettingsWindow.showing();
         JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
-        java.lang.reflect.Method tick = support.Reflect.method(LocomotiveSettingsWindow.class, "refresh");
 
         try
         {
             fixture.model.getAutoLayout().setStagingInProgress(true);
-            Components.onTheEventThread(() -> tick.invoke(window));
+            SettingsWindow.lookNow();
 
-            Object drawn = Components.onTheEventThread(() -> strip.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+            Object drawn = Components.onTheEventThread(() -> strip.getClientProperty(BasicHTML.propertyKey));
 
             assertNotNull(drawn, "precondition: the strip is not drawn as HTML");
 
-            Components.onTheEventThread(() -> tick.invoke(window));
+            SettingsWindow.lookNow();
 
             org.testng.Assert.assertSame(Components.onTheEventThread(() -> strip.getClientProperty(
-                javax.swing.plaf.basic.BasicHTML.propertyKey)), drawn, "the watch drew the same sentence again");
+                BasicHTML.propertyKey)), drawn, "the watch drew the same sentence again");
         }
         finally
         {
@@ -941,7 +917,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
         Components.settle();
 
-        java.util.concurrent.atomic.AtomicInteger resized = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger resized = new AtomicInteger();
         java.awt.event.ComponentListener count = new java.awt.event.ComponentAdapter()
         {
             @Override
@@ -963,11 +939,6 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         {
             Components.run(() -> tabs.removeComponentListener(count));
         }
-    }
-
-    private static java.awt.Rectangle bounds(java.awt.Component c, java.awt.Container pane)
-    {
-        return javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), pane);
     }
 
     /**
@@ -1011,13 +982,12 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
             assertEquals(l.getFont(), UiStyle.LABEL_FONT, key + " is not Semibold 13");
         }
 
-        javax.swing.table.JTableHeader header = SettingsWindow.part("functions.table", javax.swing.JTable.class)
-            .getTableHeader();
+        JTableHeader header = SettingsWindow.part("functions.table", JTable.class).getTableHeader();
 
         assertEquals(header.getForeground(), UiStyle.TEXT, "the column headings are not black");
         assertEquals(header.getFont(), UiStyle.LABEL_FONT, "the column headings are not Semibold 13");
 
-        java.util.List<JLabel> blues = Components.all(SettingsWindow.showing().getContentPane(), JLabel.class,
+        List<JLabel> blues = Components.all(SettingsWindow.showing().getContentPane(), JLabel.class,
             l -> UiStyle.BLUE.equals(l.getForeground()));
 
         assertEquals(blues.size(), blue.length, "the blue labels are not just the seven headings");
@@ -1043,29 +1013,23 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         assertEquals(heading.getForeground(), UiStyle.BLUE, "the Metadata heading is not blue");
         assertEquals(heading.getFont(), UiStyle.LABEL_FONT, "the Metadata heading is not Semibold 13");
 
-        java.awt.Rectangle h = inWindow(heading);
-        java.awt.Rectangle s = inWindow(start);
+        Rectangle h = SettingsWindow.boundsOf(heading);
+        Rectangle s = SettingsWindow.boundsOf(start);
 
         assertTrue(h.y + h.height <= s.y, "the Metadata heading at " + h + " is not above Start Year at " + s);
         assertEquals(h.x, s.x, "the Metadata heading does not start where Start Year does");
     }
 
     /** Where a named part of the window is, in the window's own coordinates. */
-    private static java.awt.Rectangle at(String name, Class<? extends java.awt.Component> type)
+    private static Rectangle at(String name, Class<? extends Component> type)
     {
-        return inWindow(SettingsWindow.part(name, type));
+        return SettingsWindow.boundsOf(SettingsWindow.part(name, type));
     }
 
     /** Where the first tab's divider is. */
-    private static java.awt.Rectangle divider()
+    private static Rectangle divider()
     {
-        return inWindow(Components.find(SettingsWindow.showing().getContentPane(), javax.swing.JSeparator.class, null));
-    }
-
-    private static java.awt.Rectangle inWindow(java.awt.Component c)
-    {
-        return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(),
-            SettingsWindow.showing().getContentPane()));
+        return SettingsWindow.boundsOf(Components.find(SettingsWindow.showing().getContentPane(), javax.swing.JSeparator.class, null));
     }
 
     /**
@@ -1079,9 +1043,9 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     {
         opened();
 
-        java.awt.Rectangle can = at("settings.address", javax.swing.JTextField.class);
-        java.awt.Rectangle heading = inWindow(labelFor("loc.ui.settingsCustomizeBehavior"));
-        java.awt.Rectangle line = divider();
+        Rectangle can = at("settings.address", JTextField.class);
+        Rectangle heading = SettingsWindow.boundsOf(labelFor("loc.ui.settingsCustomizeBehavior"));
+        Rectangle line = divider();
 
         int above = line.y - (can.y + can.height);
         int below = heading.y - (line.y + line.height);
@@ -1103,26 +1067,26 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         opened();
 
         JLabel label = labelFor("loc.ui.settingsPresetSpeed");
-        javax.swing.JSpinner speed = SettingsWindow.part("settings.speed", javax.swing.JSpinner.class);
-        java.awt.Container row = speed.getParent();
+        JSpinner speed = SettingsWindow.part("settings.speed", JSpinner.class);
+        Container row = speed.getParent();
         JLabel percent = Components.find(row, JLabel.class, l -> "%".equals(l.getText()));
         JLabel info = Components.find(row, JLabel.class, l -> l != percent && l.getIcon() != null || l != percent && l.getText() != null && l.getText().length() > 1);
 
         assertNotNull(percent, "no % sign");
         assertNotNull(info, "no (i) mark");
 
-        int center = inWindow(speed).y + inWindow(speed).height / 2;
+        int center = SettingsWindow.boundsOf(speed).y + SettingsWindow.boundsOf(speed).height / 2;
 
-        for (java.awt.Component c : new java.awt.Component[] { label, percent, info })
+        for (Component c : new Component[] { label, percent, info })
         {
-            java.awt.Rectangle r = inWindow(c);
+            Rectangle r = SettingsWindow.boundsOf(c);
 
             assertTrue(Math.abs(r.y + r.height / 2 - center) <= 1, c + " is not on the spinner's center line");
         }
 
-        int field = at("settings.name", javax.swing.JTextField.class).height;
+        int field = at("settings.name", JTextField.class).height;
 
-        assertEquals(inWindow(speed).height, field, "the spinner is not as tall as the fields");
+        assertEquals(SettingsWindow.boundsOf(speed).height, field, "the spinner is not as tall as the fields");
     }
 
     /**
@@ -1141,14 +1105,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         opened();
 
         JLabel picture = SettingsWindow.part("settings.picture", JLabel.class);
-        javax.swing.JButton trash = SettingsWindow.part("settings.trash", javax.swing.JButton.class);
-        java.awt.Rectangle box = inWindow(picture);
-        java.awt.Rectangle can = inWindow(trash);
-        java.awt.Rectangle name = at("settings.name", javax.swing.JTextField.class);
-        java.awt.Rectangle address = at("settings.address", javax.swing.JTextField.class);
-        java.awt.Rectangle nameLabel = inWindow(labelFor("ui.name"));
-        java.awt.Rectangle cancel = inWindow(SettingsWindow.cancel());
-        java.awt.Rectangle line = divider();
+        JButton trash = SettingsWindow.part("settings.trash", JButton.class);
+        Rectangle box = SettingsWindow.boundsOf(picture);
+        Rectangle can = SettingsWindow.boundsOf(trash);
+        Rectangle name = at("settings.name", JTextField.class);
+        Rectangle address = at("settings.address", JTextField.class);
+        Rectangle nameLabel = SettingsWindow.boundsOf(labelFor("ui.name"));
+        Rectangle cancel = SettingsWindow.boundsOf(SettingsWindow.cancel());
+        Rectangle line = divider();
         JLabel caption = labelFor("loc.ui.settingsLocomotiveIcon");
 
         assertTrue(box.width >= 260 && box.height >= 130, "the picture box is only " + box.width + " by " + box.height);
@@ -1162,20 +1126,20 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
         assertNotNull(caption, "no Locomotive Icon label");
         assertEquals(caption.getForeground(), UiStyle.BLUE, "the Locomotive Icon label is not blue");
-        assertTrue(inWindow(caption).y + inWindow(caption).height <= box.y, "the label is not above the picture");
-        assertTrue(Math.abs(inWindow(caption).x - box.x) <= 1, "the label starts at " + inWindow(caption).x + ", the picture at "
+        assertTrue(SettingsWindow.boundsOf(caption).y + SettingsWindow.boundsOf(caption).height <= box.y, "the label is not above the picture");
+        assertTrue(Math.abs(SettingsWindow.boundsOf(caption).x - box.x) <= 1, "the label starts at " + SettingsWindow.boundsOf(caption).x + ", the picture at "
             + box.x);
 
-        java.awt.Rectangle nameHeading = inWindow(labelFor("loc.ui.settingsNameAndAddress"));
-        java.awt.Rectangle behaviorHeading = inWindow(labelFor("loc.ui.settingsCustomizeBehavior"));
-        java.awt.Rectangle presetLabel = inWindow(labelFor("loc.ui.settingsPresetSpeed"));
+        Rectangle nameHeading = SettingsWindow.boundsOf(labelFor("loc.ui.settingsNameAndAddress"));
+        Rectangle behaviorHeading = SettingsWindow.boundsOf(labelFor("loc.ui.settingsCustomizeBehavior"));
+        Rectangle presetLabel = SettingsWindow.boundsOf(labelFor("loc.ui.settingsPresetSpeed"));
 
         assertTrue(nameHeading.y + nameHeading.height <= name.y, "Name and Address is not above the fields");
         assertEquals(nameHeading.x, nameLabel.x, "Name and Address is not at the labels' left edge");
         assertEquals(behaviorHeading.x, presetLabel.x, "Customize Behavior is not at its label's left edge");
         assertTrue(behaviorHeading.y + behaviorHeading.height <= presetLabel.y, "Customize Behavior is not above Preset Speed");
 
-        java.awt.Rectangle tab = inWindow(trash.getParent());
+        Rectangle tab = SettingsWindow.boundsOf(trash.getParent());
         int content = tab.y + tab.height - Components.onTheEventThread(() -> trash.getParent().getInsets().bottom);
 
         assertTrue(address.y + address.height <= line.y && line.y + line.height <= behaviorHeading.y
@@ -1207,7 +1171,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         int box = Components.onTheEventThread(picture::getWidth);
 
         assertTrue(shown.getIconWidth() <= box - 2 && shown.getIconHeight() <= picture.getHeight() - 2, "the stand-in does not fit the box");
-        assertEquals(pixels(shown), pixels(new javax.swing.ImageIcon(
+        assertEquals(pixels(shown), pixels(new ImageIcon(
             org.traincontrol.gui.locomotive.LocomotivePlaceholder.image(shown.getIconWidth()))),
             "the box does not show the application's stand-in locomotive");
     }
@@ -1221,10 +1185,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheRevertIconsLightWhenThereIsSomethingToReset() throws Exception
     {
-        org.traincontrol.marklin.MarklinLocomotive loc = fixture.layDcc(NAME, 3802, LocomotiveSettingsWindow.Tab.FUNCTIONS);
-        javax.swing.JButton clear = SettingsWindow.part("functions.clearPreset", javax.swing.JButton.class);
-        javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
-        javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+        MarklinLocomotive loc = fixture.layDcc(NAME, 3802, LocomotiveSettingsWindow.Tab.FUNCTIONS);
+        JButton clear = SettingsWindow.part("functions.clearPreset", JButton.class);
+        JButton reset = SettingsWindow.part("functions.resetAll", JButton.class);
+        JTable table = SettingsWindow.part("functions.table", JTable.class);
 
         assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no preset");
         assertTrue(!Components.onTheEventThread(reset::isEnabled), "Reset All is lit with nothing customized");
@@ -1253,9 +1217,9 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheFnColumnKeepsItsWidthWhenTheWindowResizes() throws Exception
     {
-        org.traincontrol.marklin.MarklinLocomotive loc = fixture.layDcc(NAME, 3803, LocomotiveSettingsWindow.Tab.FUNCTIONS);
+        MarklinLocomotive loc = fixture.layDcc(NAME, 3803, LocomotiveSettingsWindow.Tab.FUNCTIONS);
         LocomotiveSettingsWindow window = SettingsWindow.showing();
-        javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+        JTable table = SettingsWindow.part("functions.table", JTable.class);
 
         int before = Components.onTheEventThread(() -> table.getColumnModel().getColumn(0).getWidth());
         int needs = Components.onTheEventThread(() -> table.getFontMetrics(table.getFont()).stringWidth("F" + (loc.getNumF() - 1)));
@@ -1291,17 +1255,17 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
         int was = ToolTipManager.sharedInstance().getDismissDelay();
 
-        for (java.awt.event.MouseListener l : mark.getMouseListeners())
+        for (MouseListener l : mark.getMouseListeners())
         {
-            l.mouseEntered(new java.awt.event.MouseEvent(mark, java.awt.event.MouseEvent.MOUSE_ENTERED, 0, 0, 1, 1, 0, false));
+            l.mouseEntered(new MouseEvent(mark, MouseEvent.MOUSE_ENTERED, 0, 0, 1, 1, 0, false));
         }
 
         assertTrue(ToolTipManager.sharedInstance().getDismissDelay() >= 20000, "the tooltip would vanish in "
             + ToolTipManager.sharedInstance().getDismissDelay() + " ms");
 
-        for (java.awt.event.MouseListener l : mark.getMouseListeners())
+        for (MouseListener l : mark.getMouseListeners())
         {
-            l.mouseExited(new java.awt.event.MouseEvent(mark, java.awt.event.MouseEvent.MOUSE_EXITED, 0, 0, 1, 1, 0, false));
+            l.mouseExited(new MouseEvent(mark, MouseEvent.MOUSE_EXITED, 0, 0, 1, 1, 0, false));
         }
 
         assertEquals(ToolTipManager.sharedInstance().getDismissDelay(), was);
@@ -1315,18 +1279,18 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     @Test
     public void testTheInfoMarkIsLightGray()
     {
-        javax.swing.ImageIcon icon = InfoMark.icon();
+        ImageIcon icon = InfoMark.icon();
 
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
+            BufferedImage.TYPE_INT_ARGB);
 
         icon.paintIcon(null, image.getGraphics(), 0, 0);
 
         int[] all = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
 
-        long gray = java.util.Arrays.stream(all).filter(p -> p >>> 24 != 0 && (p & 0xffffff) == 0xCCCCCC).count();
-        long white = java.util.Arrays.stream(all).filter(p -> p >>> 24 != 0 && (p & 0xffffff) == 0xFFFFFF).count();
-        long dark = java.util.Arrays.stream(all).filter(p -> p >>> 24 != 0).count() - gray - white;
+        long gray = Arrays.stream(all).filter(p -> p >>> 24 != 0 && (p & 0xffffff) == 0xCCCCCC).count();
+        long white = Arrays.stream(all).filter(p -> p >>> 24 != 0 && (p & 0xffffff) == 0xFFFFFF).count();
+        long dark = Arrays.stream(all).filter(p -> p >>> 24 != 0).count() - gray - white;
 
         assertEquals(dark, 0, "pixels of the mark are neither the gray disk nor the white i");
         assertTrue(gray > 60, "the disk is not #CCCCCC: " + gray + " pixels");
@@ -1335,7 +1299,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /** Where the text starts in a field, from the left edge of the box it sits in (the field itself, or its spinner). */
-    private static int textStart(javax.swing.text.JTextComponent field, java.awt.Component box)
+    private static int textStart(javax.swing.text.JTextComponent field, Component box)
     {
         return Components.onTheEventThread(() ->
         {
@@ -1343,7 +1307,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
             try
             {
-                return javax.swing.SwingUtilities.convertPoint(field, field.modelToView(0).x, 0, box).x;
+                return SwingUtilities.convertPoint(field, field.modelToView(0).x, 0, box).x;
             }
             catch (javax.swing.text.BadLocationException e)
             {
@@ -1364,9 +1328,9 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     {
         opened();
 
-        javax.swing.JTextField name = SettingsWindow.part("settings.name", javax.swing.JTextField.class);
-        javax.swing.JTextField address = SettingsWindow.part("settings.address", javax.swing.JTextField.class);
-        javax.swing.JSpinner spinner = SettingsWindow.part("settings.addressSpinner", javax.swing.JSpinner.class);
+        JTextField name = SettingsWindow.part("settings.name", JTextField.class);
+        JTextField address = SettingsWindow.part("settings.address", JTextField.class);
+        JSpinner spinner = SettingsWindow.part("settings.addressSpinner", JSpinner.class);
 
         assertTrue(!address.getText().isEmpty(), "precondition: the address field is empty");
 
