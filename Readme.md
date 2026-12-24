@@ -52,7 +52,7 @@ Locomotives can be MM2, MFX or DCC, and switches and signals MM2 or DCC. Full au
 
 **3. Start TrainControl and connect.** Make sure the track is clear, because TrainControl turns the track power on when it starts. (You can turn this off later under `Preferences` > `Startup`.) Then run `TrainControl.jar`. If Windows Firewall asks, allow Java on private networks.
 
-When asked for the Central Station's IP address, press `Auto-Detect`. It finds the Central Station if your computer is on the same network. Once connected, the address is shown at the lower right of the main window. Write it down for the next step. If a warning says that no CAN messages have been detected, step 4 takes care of it.
+When asked for the Central Station's IP address, press `Auto-Detect`. It finds the Central Station if your computer is on the same network. Once connected, the address is shown on the first tab, to the right of `Primary Keyboard Controls`. Write it down for the next step. If a warning says that no CAN messages have been detected, step 4 takes care of it.
 
 You can also enter the address yourself. A Central Station 3 shows it under `System` > `IP`, and a Central Station 2 under `Setup` > `IP`.
 
@@ -256,9 +256,7 @@ Note that `Locomotive Stop & Reverse Direction` stops the locomotive and turns i
 
 The `Signals & Switches` tab has a key for each of the 2,048 digital addresses, on 16 tabs of 128. This is useful for testing. Click the red or green half of a key to send that color, even if it is already lit.
 
-Tick `Show Counts` to see how often each one was switched. `Export Counts` saves the counts to a CSV file, and `Reset Counts` sets them back to zero.
-
-<img src="assets/ui_keyboard.png?raw=true" alt="Accessory keyboard in TrainControl, with Show Counts ticked so each key shows how many times it was switched, and Reset Counts and Export Counts beside it" width="792">
+<img src="assets/ui_keyboard.png?raw=true" alt="Accessory keyboard in TrainControl, with a red and a green half on the key of each address" width="792">
 
 ### Statistics
 
@@ -282,14 +280,16 @@ See how long each locomotive has run, and how much your trains ran each day.
 
 ## What's new in 3.1
 
-* All settings of a station are now in one window, `Station Settings`, and all settings of a locomotive in `Locomotive Settings`.
-* When you sync with the Central Station, you choose which changes to take.
-* `Force End Autonomy...` ends a run and turns the track power off in an emergency.
-* TrainControl is now also in Swedish.
+**Visual autonomy editing is now both more powerful and easier to use.** Version 3.0 replaced configuration files with an editor on your own track diagram, where you see and change stations, directions and trains in place. Version 3.1 builds on it:
 
-Since 3.0.0, autonomy is set up directly on the track diagram, with no files to write.
+* **One window for each station.** `Station Settings` has everything in one place, with presets for the usual kinds of station. Its picture shows the station and its tracks, and you click them to change the directions.
+* **Faster editing.** Drag trains between stations, change several stations at once with `Mass Edit...`, and use keyboard shortcuts for the most common steps.
+* **Finer control.** Choose which trains may stop at a station, even separately for each side they arrive from.
+* **Clear answers.** `Why Not Moving?` lists every station a train could go to, and what keeps it from getting there.
 
-The [Changelog](Changelog.md) has everything else, version by version.
+Version 3.1 also connects to a Central Station 3 over TCP, so the diagram shows every sensor's current state from the start. All settings of a locomotive are in one window too, and TrainControl looks sharp on scaled displays with Java 21.
+
+The [Changelog](Changelog.md) lists everything, version by version.
 
 ## Command line, API and building
 
