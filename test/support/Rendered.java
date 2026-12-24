@@ -13,9 +13,12 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 
 /**
  * A page of the track diagram, held open, so a test can look at what is actually drawn (OB-180).  Held open is the
@@ -285,6 +288,31 @@ public final class Rendered
         }
 
         return false;
+    }
+
+    /** Gives a tile built without a window the square of a diagram it draws; its picture is not decoded. */
+    public static void setSquare(LayoutLabel tile, LayoutDiagramComponent square)
+    {
+        try
+        {
+            Reflect.set(LayoutLabel.class, tile, "component", square);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("a tile keeps no component: " + missing, missing);
+        }
+    }
+
+    /** How wide the program draws a train's icon on a tile this size. */
+    public static int trainIconOn(int size)
+    {
+        return Reflect.call(TileOverlay.class, null, "iconSide", size, size);
+    }
+
+    /** How wide the program draws a train's dot on a tile this size. */
+    public static int trainDotOn(int size)
+    {
+        return Reflect.call(TileOverlay.class, null, "dotDiameter", size, size);
     }
 
     private static void layoutEverything(Container container)

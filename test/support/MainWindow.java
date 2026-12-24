@@ -1,18 +1,33 @@
 package support;
 
+import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.event.MenuListener;
@@ -24,12 +39,17 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
 import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layout.DiagramMonitorDriver;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.locomotive.CurrentKeyRow;
+import org.traincontrol.gui.locomotive.KeyboardPageContextMenu;
+import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
@@ -385,5 +405,265 @@ public final class MainWindow
         Reflect.set(MarklinControlStation.class, model, "powerState", on);
 
         set(ui, "powerHeard", true);
+    }
+
+    /** The keyboard, whose key map a key pressed on it reaches. */
+    public static JTabbedPane keyboard(TrainControlUI ui)
+    {
+        return part(ui, "KeyboardTab");
+    }
+
+    /** The key chosen last, whose locomotive is the one driven; null before the first. */
+    public static JButton chosenKey(TrainControlUI ui)
+    {
+        return part(ui, "currentButton");
+    }
+
+    /** What each key holds, one map for each page of the keyboard; a page not shown yet holds none. */
+    public static List<Map<JButton, Locomotive>> keyPages(TrainControlUI ui)
+    {
+        return part(ui, "locMapping");
+    }
+
+    /** The tabs of the keyboard's pages, page 1's at 0. */
+    public static JTabbedPane pageTabs(TrainControlUI ui)
+    {
+        return part(ui, "locKeyTabs");
+    }
+
+    /** The label naming the page showing, where the pages have no tabs. */
+    public static Component pageLabel(TrainControlUI ui)
+    {
+        return part(ui, "LocMappingNumberLabel");
+    }
+
+    /** The page the chosen key was chosen on, which need not be the one showing. */
+    public static int chosenKeyPage(TrainControlUI ui)
+    {
+        return part(ui, "currentButtonlocMappingNumber");
+    }
+
+    /** The row over the locomotive's name, which says its page and key. */
+    public static CurrentKeyRow keyRow(TrainControlUI ui)
+    {
+        return part(ui, "currentKeyRow");
+    }
+
+    /** Has the window count this many keyboard pages, with none built and nothing stored. */
+    public static void setPageCount(TrainControlUI ui, int pages)
+    {
+        Components.run(() -> set(ui, "numLocMappings", pages));
+    }
+
+    /** Puts a locomotive on the throttle, whatever key is chosen. */
+    public static void setActiveLocomotive(TrainControlUI ui, Locomotive loc)
+    {
+        Components.run(() -> set(ui, "activeLoc", loc));
+    }
+
+    /** Puts a locomotive on the throttle and asks for its drawing, waiting for no picture. */
+    public static void askToShow(TrainControlUI ui, Locomotive loc)
+    {
+        setActiveLocomotive(ui, loc);
+
+        Components.run(() -> ui.repaintLoc(true, null));
+    }
+
+    /**
+     * Puts a locomotive on the throttle and waits until it is drawn.  Any drawing under way is waited out first, as a
+     * repaint asked for during one is not made at once.
+     */
+    public static void show(TrainControlUI ui, Locomotive loc) throws Exception
+    {
+        Components.waitForTheLocRender(ui);
+
+        askToShow(ui, loc);
+
+        Components.waitForTheLocRender(ui);
+    }
+
+    /** Runs this on the render thread before each drawing of the throttle is handed to the event thread; null for nothing. */
+    public static void beforeADrawingIsPosted(Runnable hook)
+    {
+        set(null, "beforeARenderIsPosted", hook);
+    }
+
+    /** Waits until the throttle is drawn, not for a picture still loading as {@link Components#waitForTheLocRender} does. */
+    public static void awaitTheDrawingWithoutAPicture(TrainControlUI ui) throws Exception
+    {
+        Assert.assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() -> part(ui, "locRenderInFlight")),
+            10000), "precondition: the render never ended");
+
+        MainWindow.<ExecutorService>part(ui, "ImageLoaderLoc").submit(() -> null).get(10, TimeUnit.SECONDS);
+
+        Components.drain(2);
+    }
+
+    /** The picture of the locomotive on the throttle. */
+    public static JLabel drivenPicture(TrainControlUI ui)
+    {
+        return part(ui, "locIcon");
+    }
+
+    /** Draws a key of the page showing with this locomotive's picture, which it then loads. */
+    public static void drawKey(TrainControlUI ui, JButton key, Locomotive loc)
+    {
+        Components.run(() -> call(ui, "repaintIcon", key, loc, ui.getLocMappingNumber()));
+    }
+
+    /** Waits until no key's picture is loading and the event thread is past what the last one posted. */
+    public static void awaitTheKeysPictures(TrainControlUI ui) throws Exception
+    {
+        final ThreadPoolExecutor loader = part(ui, "ImageLoader");
+
+        Components.drain(2);
+
+        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 10000),
+            "precondition: the keys' pictures never finished loading");
+
+        Components.drain(2);
+    }
+
+    /** The locomotive's name under a key. */
+    public static String nameUnder(TrainControlUI ui, JButton key)
+    {
+        return Components.onTheEventThread(MainWindow.<Map<JButton, JTextField>>part(ui, "labelMapping").get(key)::getText);
+    }
+
+    /** Gives the keys the letters of a "QWERTY", "AZERTY" or "QWERTZ" keyboard, as Preferences does, on a later turn. */
+    public static void setKeyboardLayout(TrainControlUI ui, String letters)
+    {
+        Components.run(() -> call(ui, "applyKeyboardType", letters));
+    }
+
+    /** The autonomy setup the window holds, or null; `ui.getAutonomySession()` would build one. */
+    public static AutonomySession sessionHeld(TrainControlUI ui) throws ReflectiveOperationException
+    {
+        return (AutonomySession) Reflect.getRun(ui, "autonomySession");
+    }
+
+    /** Has the window hold this autonomy setup; null for none, as after a reset. */
+    public static void setSession(TrainControlUI ui, AutonomySession session) throws ReflectiveOperationException
+    {
+        Reflect.setRun(ui, "autonomySession", session);
+    }
+
+    /** The names of the keyboard's pages, by page number; a change here retitles nothing. */
+    public static Map<Integer, String> pageNames(TrainControlUI ui)
+    {
+        return part(ui, "pageNames");
+    }
+
+    /** The names no other page of the keyboard may be given. */
+    public static Set<String> namesOfPages(TrainControlUI ui)
+    {
+        return Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(), "namesOfPages");
+    }
+
+    /** Names the page showing as Rename does with its answer, null for none, and waits until the line over the locomotive says so. */
+    public static void renameThePageShowing(TrainControlUI ui, String name) throws Exception
+    {
+        Components.run(() -> Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(), "setPageName", name));
+
+        Components.waitForTheLocRender(ui);
+    }
+
+    /** Waits until the window has titled its keyboard pages, which another thread works out. */
+    public static void awaitThePageTitles(TrainControlUI ui) throws Exception
+    {
+        Components.waitForTheLocRender(ui);
+
+        MainWindow.<ExecutorService>part(ui, "MappingRenderer").submit(() -> { }).get(10, TimeUnit.SECONDS);
+
+        Components.drain(2);
+    }
+
+    /** Preferences > Locomotive > Show Page Numbers. */
+    public static JCheckBoxMenuItem pageNumbersItem(TrainControlUI ui)
+    {
+        return part(ui, "showPageNumbersMenuItem");
+    }
+
+    /** The menu of a right-click on the name of the keyboard's page, built and not shown. */
+    public static JPopupMenu pageMenu(TrainControlUI ui) throws Exception
+    {
+        final Constructor<?> menu = Class.forName(KeyboardPageContextMenu.class.getName() + "$RightClickMenu")
+            .getDeclaredConstructors()[0];
+
+        menu.setAccessible(true);
+
+        return Components.onTheEventThread(() -> (JPopupMenu) menu.newInstance(new KeyboardPageContextMenu(ui), ui,
+            new MouseEvent(new JPanel(), MouseEvent.MOUSE_PRESSED, 0L, 0, 1, 1, 1, true)));
+    }
+
+    /** "Show autonomy" over the diagram. */
+    public static JCheckBox showAutonomyBox(TrainControlUI ui) throws ReflectiveOperationException
+    {
+        return (JCheckBox) Reflect.get(AutonomyOverlayToggle.class, part(ui, "autonomyOverlayToggle"), "show");
+    }
+
+    /** The key pressed over a square as {@link #keyOver} presses it, posted and not waited for. */
+    public static void keyOverLater(TrainControlUI ui, TileKey square, int key, boolean control)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
+
+            call(ui, "locomotiveGestureOnDiagram", key, control);
+        });
+    }
+
+    /** Forgets which station the last placement asked about, so what the next one asks can be read. */
+    public static void forgetWhatThePlacementAsked() throws ReflectiveOperationException
+    {
+        Reflect.set(FacingPrompt.class, null, "askedAboutByATest", null);
+        Reflect.set(ArrivalSidePrompt.class, null, "askedAboutByATest", null);
+    }
+
+    /** The sensors lit on the diagram for a tail question, a click on one answering it; none while no question waits there. */
+    @SuppressWarnings("unchecked")
+    public static Set<TileKey> sensorsLitForTheTail()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            final Object asking = Reflect.get(TailCrossedPrompt.class, null, "armed");
+
+            return asking == null ? Collections.<TileKey>emptySet()
+                : ((Map<TileKey, ?>) Reflect.get(asking.getClass(), asking, "bySquare")).keySet();
+        });
+    }
+
+    /** Opens the Locomotive Database window, picking no locomotive for a key. */
+    public static void openTheDatabase(TrainControlUI ui)
+    {
+        Components.run(() -> call(ui, "showLocSelector", false));
+    }
+
+    /** Has the window owe a sync, as an edit of the layout leaves it; the next sync pays it. */
+    public static void oweASync(TrainControlUI ui)
+    {
+        MainWindow.<AtomicBoolean>part(ui, "syncOwed").set(true);
+    }
+
+    /** Has the window hold that an editor is about to open, or no more. */
+    public static void setEditorOnItsWay(TrainControlUI ui, boolean onItsWay)
+    {
+        set(ui, "editorOnItsWay", onItsWay);
+    }
+
+    /** Opens a page in a window of its own at this tile size, as the Layout tab's buttons do; it shows on a later turn. */
+    public static void openPageWindow(TrainControlUI ui, String page, int tile)
+    {
+        Components.run(() -> call(ui, "showLayoutPopup", page, tile));
+    }
+
+    /** The page windows the window keeps that are open. */
+    public static List<LayoutPopupWindow> pageWindows(TrainControlUI ui)
+    {
+        List<LayoutPopupWindow> open = new ArrayList<>(MainWindow.<List<LayoutPopupWindow>>part(ui, "popups"));
+
+        open.removeIf(page -> !page.isVisible());
+
+        return open;
     }
 }

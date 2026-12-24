@@ -5,8 +5,12 @@ import java.awt.Window;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.testng.Assert;
@@ -223,5 +227,45 @@ public final class Questions
     public static String before(String sentence, String placeholder)
     {
         return sentence.substring(0, sentence.indexOf(placeholder)).trim();
+    }
+
+    /** Presses this button of a question on the screen, which is gone when this returns. */
+    public static void answer(JDialog question, String button)
+    {
+        Components.run(() ->
+        {
+            JOptionPane pane = pane(question);
+
+            Assert.assertTrue(pane != null && Arrays.asList(pane.getOptions()).contains(button),
+                "precondition: the question \"" + question.getTitle() + "\" has no button " + button);
+
+            pane.setValue(button);
+        });
+    }
+
+    /** The box a question on the screen has for a number or a name. */
+    public static JTextField field(JDialog question)
+    {
+        JTextField field = Components.inside(question.getContentPane(), JTextField.class);
+
+        Assert.assertNotNull(field, "precondition: the question \"" + question.getTitle() + "\" has no box to type in");
+
+        return field;
+    }
+
+    /** What the labels of a question on the screen say, one after the other, without mark-up. */
+    public static String words(JDialog question)
+    {
+        return Components.onTheEventThread(() -> Components.all(question.getContentPane(), JLabel.class, null).stream()
+            .map(JLabel::getText).collect(Collectors.joining(" "))).replaceAll("<[^>]*>", "");
+    }
+
+    /** Every window on the screen by kind and title, for a failure to say what showed instead. */
+    public static String onScreen()
+    {
+        return Arrays.stream(Window.getWindows()).filter(Window::isShowing).map(window -> window.getClass().getSimpleName()
+            + (window instanceof JDialog ? " \"" + ((JDialog) window).getTitle() + "\"" : "")
+            + (window instanceof JFrame ? " \"" + ((JFrame) window).getTitle() + "\"" : ""))
+            .collect(Collectors.joining(", ", "[", "]"));
     }
 }
