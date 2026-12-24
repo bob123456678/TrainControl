@@ -204,6 +204,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 String held = I18n.f("autosetup.ui.tooltipFolderHeld", folder);
                 assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
                     + " not be read: " + ui.whyAutonomyIsUnavailable());
+                assertEquals(Components.onTheEventThread(() -> ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class,
+                    ui, "KeyboardTab")).getToolTipTextAt(2)), org.traincontrol.gui.util.TooltipText.wrappedIfLong(held),
+                    "the gray Auto tab, held (D537)");
                 assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
                     + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
                     + " the bar's already gives (OB-558)");

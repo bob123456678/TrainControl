@@ -478,6 +478,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         {
             List<LayoutEditorUndo.Step> steps = new ArrayList<>(this.previousLayoutComponents);
             steps.addAll(this.previousLayoutComponentsRedo);
+            if (undoPoint.pageAsOpened != null) steps.add(undoPoint.pageAsOpened);
             for (LayoutEditorUndo.Step was : steps) LayoutDiagram.renumber(was.page, from, to);
         }
         catch (Exception e)
@@ -648,7 +649,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         });
 
         this.parent = ui;
-        this.undoPoint = new EditorUndoPoint(ui, session -> rememberAutonomy(session));
+        this.undoPoint = new EditorUndoPoint(ui, () -> this.layout, session -> rememberAutonomy(session));
         this.size = size;
         this.layout = l;
 

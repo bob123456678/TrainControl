@@ -1670,7 +1670,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 return true;
             }
             ui.noteIfTheSetupWasNotTidied(report);
-            String tidied = report == null || report.wasDeclined() ? "" : AutonomyReport.describe(report);
+            String tidied = report.wasDeclined() ? "" : AutonomyReport.describe(report);
             if (!tidied.isEmpty()) ui.getModel().log(tidied);
             return true;
         }

@@ -475,8 +475,10 @@ Tab icons provided by Freepik.
             - Fixed a bug where your answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
             - Fixed a bug where a train you had cut was forgotten when you pressed Ctrl+X again, or Delete, over an empty station on the track diagram.
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
+            - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
             - Fixed a bug where items such as `Clear All Track Lengths` did nothing when another page was opening in the autonomy editor.
+            - Fixed a bug where an empty list opened when you chose `Place a Locomotive Here...` with no locomotives in the autonomy editor.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
             - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had fixed when you used Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
@@ -505,9 +507,12 @@ Tab icons provided by Freepik.
             - Fixed a bug where copied locomotives and mappings pointed at the wrong page when you deleted a page of the locomotive keyboard.
             - Fixed a bug where `Turn On All Lights` did nothing when a key was cleared in the locomotive keyboard.
             - Fixed a bug where a function button showed the last locomotive's icon when you changed locomotives in the main window.
+            - Fixed a bug where the message about having no locomotives appeared twice when you changed the locomotive of an empty key in the locomotive keyboard.
+            - Fixed a bug where TrainControl asked for a name or offered a sync when you used Quick Find by key or `Sync Full Function State` with no locomotives in the `Locomotives` menu.
         - Routes
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
+            - Fixed a bug where `Save` and `Cancel` were hidden behind the taskbar when you opened a route on a small screen in the route editor.
         - Track Diagram
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
@@ -519,7 +524,10 @@ Tab icons provided by Freepik.
             - Fixed a bug where an edit, or a station's settings, could be lost without a question when you left the track diagram editor after more than 100 edits that you then undid.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
+            - Fixed a bug where files of the sample layout were added to an existing layout when you chose its folder for `Create New Layout...` in the `Layouts` menu.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.
+            - Fixed a bug where track directions and station settings changed, and trains were taken off the railway, when you canceled or discarded an edit that moved track in the track diagram editor.
+            - Fixed a bug where elements TrainControl does not know were saved one square off when you had undone a shift in the track diagram editor.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
