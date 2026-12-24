@@ -70,7 +70,7 @@ public class testAutonomyDiagramReducer
         assertNotNull(reducer.findPath(a, c, none, none, noBars),
             "control: there must be a path from A to C with nothing closed");
 
-        Set<TileKey> closed = new java.util.LinkedHashSet<>(java.util.Arrays.asList(b));
+        Set<TileKey> closed = new LinkedHashSet<>(Arrays.asList(b));
 
         assertFalse(builtReaches(reducer, a, c, none, none, noBars, closed),
             "the build still reaches C through a closed square");
@@ -189,12 +189,7 @@ public class testAutonomyDiagramReducer
     {
         LayoutDiagram page = twoSquaresPastASwitch();
 
-        Map<TileKey, Integer> lengths = new HashMap<>();
-        lengths.put(key("main", 2, 1), 5);
-        lengths.put(key("main", 3, 1), 7);
-        lengths.put(key("main", 4, 1), 3);
-        lengths.put(key("main", 5, 1), 4);
-        lengths.put(key("main", 6, 1), 2);
+        Map<TileKey, Integer> lengths = measuredFrom("main", 2, 5, 7, 3, 4, 2);
 
         GraphReducer reducer = reduce(graph(page), authored(lengths, null, null));
 
@@ -205,12 +200,12 @@ public class testAutonomyDiagramReducer
         assertEquals(through.get(0).getRoomAtTheEnd(), 9,
             "precondition: the reducer must have measured the room, or nothing below means anything");
 
-        org.json.JSONObject built = new org.json.JSONObject(
-            new org.traincontrol.automationui.AutonomyBuilder(reducer, null).build());
+        JSONObject built = new JSONObject(
+            new AutonomyBuilder(reducer, null).build());
 
-        org.json.JSONObject carried = null;
+        JSONObject carried = null;
 
-        org.json.JSONArray edges = built.getJSONArray("edges");
+        JSONArray edges = built.getJSONArray("edges");
 
         for (int i = 0; i < edges.length(); i++)
         {
@@ -241,7 +236,7 @@ public class testAutonomyDiagramReducer
             + "route however carefully the builder measured it");
 
         // AND WRITES IT OUT AGAIN, so an exported configuration does not lose it.
-        org.json.JSONObject again = fresh.toJSON();
+        JSONObject again = fresh.toJSON();
 
         assertTrue(again.has("roomAtTheEnd"),
             "the export drops the room after the last switch, so a setup written by this version and "
@@ -345,11 +340,7 @@ public class testAutonomyDiagramReducer
     public void testARunOfTrackBetweenTwoSensorsBecomesOneEdgeEachWay() throws IOException
     {
         LayoutDiagram page = page("main", 8, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 12);
+        row(page, 1, 1, "FSSSF", 11, 12);
 
         GraphReducer reducer = reduce(graph(page), null);
 
@@ -375,9 +366,7 @@ public class testAutonomyDiagramReducer
     public void testARebuildDoesNotChangeWhatAReaderIsWalking() throws IOException
     {
         LayoutDiagram page = page("main", 8, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
+        row(page, 1, 1, "FSF", 11, 12);
 
         GraphReducer reducer = reduce(graph(page), null);
 
@@ -431,8 +420,7 @@ public class testAutonomyDiagramReducer
     public void testAdjacentSensorsConnectDirectly() throws IOException
     {
         LayoutDiagram page = page("main", 5, 3);
-        feedback(page, 1, 1, 11);
-        feedback(page, 2, 1, 12);
+        row(page, 1, 1, "FF", 11, 12);
 
         GraphReducer reducer = reduce(graph(page), null);
 
@@ -451,12 +439,7 @@ public class testAutonomyDiagramReducer
     {
         // sensor - switch - two sensors, one straight ahead and one to the west
         // SWITCH_LEFT at orientation 0 has its toe south, straight ahead north, and its branch west
-        LayoutDiagram page = page("main", 6, 6);
-        feedbackNS(page, 2, 3, 11);
-        add(page, componentType.SWITCH_LEFT, 2, 2, 0, 7);
-        wire(page, 2, 2, 7, Accessory.accessoryType.SWITCH);
-        feedbackNS(page, 2, 1, 12);
-        feedback(page, 1, 2, 13);
+        LayoutDiagram page = aSwitchBetweenThreeSensors();
 
         GraphReducer reducer = reduce(graph(page), null);
 
@@ -506,18 +489,13 @@ public class testAutonomyDiagramReducer
     public void testLengthIsTheSumOfTheTilesCovered() throws IOException
     {
         LayoutDiagram page = page("main", 8, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        straight(page, 3, 1);
-        feedback(page, 4, 1, 12);
+        row(page, 1, 1, "FSSF", 11, 12);
 
         // nothing authored: no lengths anywhere
         assertEquals(edgesBetween(reduce(graph(page), null),
             key("main", 1, 1), key("main", 4, 1)).get(0).getLength(), 0);
 
-        Map<TileKey, Integer> lengths = new HashMap<>();
-        lengths.put(key("main", 2, 1), 40);
-        lengths.put(key("main", 3, 1), 2);
+        Map<TileKey, Integer> lengths = measuredFrom("main", 2, 40, 2);
         // a length on an endpoint must not count - the Point is not track between the two
         lengths.put(key("main", 1, 1), 999);
 
@@ -618,12 +596,8 @@ public class testAutonomyDiagramReducer
         // sensor - track - SWITCH - track - track - sensor, the switch's branch going somewhere: a real fork.
         LayoutDiagram page = twoSquaresPastASwitch();
 
-        Map<TileKey, Integer> lengths = new HashMap<>();
-        lengths.put(key("main", 2, 1), 5);
-        lengths.put(key("main", 3, 1), 7);   // the switch itself, which must NOT be counted
-        lengths.put(key("main", 4, 1), 3);
-        lengths.put(key("main", 5, 1), 4);
-        lengths.put(key("main", 6, 1), 2);   // the far endpoint, which IS part of the edge's length
+        // The switch itself, 7, must NOT be counted; the far endpoint, 2, IS part of the edge's length
+        Map<TileKey, Integer> lengths = measuredFrom("main", 2, 5, 7, 3, 4, 2);
 
         GraphReducer reducer = reduce(graph(page), authored(lengths, null, null));
 
@@ -646,9 +620,7 @@ public class testAutonomyDiagramReducer
             + "the wrong switch or none gives the whole 21");
 
         LayoutDiagram plain = page("plain", 6, 3);
-        feedback(plain, 1, 1, 21);
-        straight(plain, 2, 1);
-        feedback(plain, 3, 1, 22);
+        row(plain, 1, 1, "FSF", 21, 22);
 
         ReducedEdge noSwitch = edgesBetween(reduce(graph(plain), null),
             key("plain", 1, 1), key("plain", 3, 1)).get(0);
@@ -746,25 +718,13 @@ public class testAutonomyDiagramReducer
     @Test
     public void testTheRoomWalkStopsAtASwitchAndAPermanentTurnoutButNotACrossing() throws IOException
     {
-        // A - track - SWITCH - track - CROSSING - track - B, the switch's branch going to a sensor: a real fork.
-        LayoutDiagram page = page("main", 10, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
-        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        add(page, componentType.CROSSING, 5, 1, 0);   // N-S and E-W, and no address to throw
-        straight(page, 6, 1);
-        feedback(page, 7, 1, 12);
-        feedbackNS(page, 3, 0, 13);
+        // A - track - SWITCH - track - CROSSING - track - B, the switch's branch going to a sensor: a real fork.  The
+        // crossing is N-S and E-W, with no address to throw.
+        LayoutDiagram page = aRunPastASwitchAnd(componentType.CROSSING, 0, "main", 7, 11);
 
-        Map<TileKey, Integer> lengths = new HashMap<>();
-        lengths.put(key("main", 2, 1), 5);
-        lengths.put(key("main", 3, 1), 7);   // the switch, which the walk stops at and does not count
-        lengths.put(key("main", 4, 1), 3);
-        lengths.put(key("main", 5, 1), 2);   // the crossing, which it counts and walks past
-        lengths.put(key("main", 6, 1), 4);
-        lengths.put(key("main", 7, 1), 1);   // the far sensor, which is part of the stretch
+        // The walk stops at the switch, 7, and does not count it; it counts the crossing, 2, and walks past.  The far
+        // sensor, 1, is part of the stretch.
+        Map<TileKey, Integer> lengths = measuredFrom("main", 2, 5, 7, 3, 2, 4, 1);
 
         List<ReducedEdge> through = edgesBetween(reduce(graph(page), authored(lengths, null, null)),
             key("main", 1, 1), key("main", 7, 1));
@@ -780,24 +740,9 @@ public class testAutonomyDiagramReducer
         // THE PERMANENT TURNOUT, the other half of the same ruling.  A defective switch takes trailing moves only
         // (`into(toward, from)` means travel INTO the toe), so at orientation 1 the toe is east and the road through it
         // runs W-E, with the other leg trailing in from the south.
-        LayoutDiagram perm = page("perm", 10, 4);
-        feedback(perm, 1, 1, 21);
-        straight(perm, 2, 1);
-        add(perm, componentType.SWITCH_LEFT, 3, 1, 3, 8);
-        wire(perm, 3, 1, 8, Accessory.accessoryType.SWITCH);
-        straight(perm, 4, 1);
-        add(perm, componentType.CUSTOM_PERM_LEFT, 5, 1, 1);   // toe east: W-E and S-E, no address
-        straight(perm, 6, 1);
-        feedback(perm, 7, 1, 22);
-        feedbackNS(perm, 3, 0, 23);
+        LayoutDiagram perm = aRunPastASwitchAnd(componentType.CUSTOM_PERM_LEFT, 1, "perm", 8, 21);
 
-        Map<TileKey, Integer> permLengths = new HashMap<>();
-        permLengths.put(key("perm", 2, 1), 5);
-        permLengths.put(key("perm", 3, 1), 7);
-        permLengths.put(key("perm", 4, 1), 3);
-        permLengths.put(key("perm", 5, 1), 2);
-        permLengths.put(key("perm", 6, 1), 4);
-        permLengths.put(key("perm", 7, 1), 1);
+        Map<TileKey, Integer> permLengths = measuredFrom("perm", 2, 5, 7, 3, 2, 4, 1);
 
         GraphReducer permReducer = reduce(graph(perm), authored(permLengths, null, null));
 
@@ -820,14 +765,7 @@ public class testAutonomyDiagramReducer
     public void testEdgesSharingATileAreLockedAgainstEachOther() throws IOException
     {
         // two routes meeting at a crossing: north-south and east-west
-        LayoutDiagram page = page("main", 6, 6);
-        feedbackNS(page, 2, 1, 11);
-        feedbackNS(page, 2, 3, 12);
-        add(page, componentType.CROSSING, 2, 2, 0);
-        feedback(page, 1, 2, 13);
-        feedback(page, 3, 2, 14);
-
-        GraphReducer reducer = reduce(graph(page), null);
+        GraphReducer reducer = reduce(graph(twoRoadsThrough(componentType.CROSSING)), null);
 
         ReducedEdge northSouth = edgesBetween(reducer, key("main", 2, 1), key("main", 2, 3)).get(0);
         ReducedEdge eastWest = edgesBetween(reducer, key("main", 1, 2), key("main", 3, 2)).get(0);
@@ -844,14 +782,7 @@ public class testAutonomyDiagramReducer
     @Test
     public void testAnOverpassDoesNotLockItsTwoLevelsAgainstEachOther() throws IOException
     {
-        LayoutDiagram page = page("main", 6, 6);
-        feedbackNS(page, 2, 1, 11);
-        feedbackNS(page, 2, 3, 12);
-        add(page, componentType.OVERPASS, 2, 2, 0);
-        feedback(page, 1, 2, 13);
-        feedback(page, 3, 2, 14);
-
-        GraphReducer reducer = reduce(graph(page), null);
+        GraphReducer reducer = reduce(graph(twoRoadsThrough(componentType.OVERPASS)), null);
 
         ReducedEdge northSouth = edgesBetween(reducer, key("main", 2, 1), key("main", 2, 3)).get(0);
         ReducedEdge eastWest = edgesBetween(reducer, key("main", 1, 2), key("main", 3, 2)).get(0);
@@ -885,14 +816,7 @@ public class testAutonomyDiagramReducer
      */
     private Set<String> placesBothRoadsShare(componentType type) throws IOException
     {
-        LayoutDiagram page = page("main", 6, 6);
-        feedbackNS(page, 2, 1, 11);
-        feedbackNS(page, 2, 3, 12);
-        add(page, type, 2, 2, 0);
-        feedback(page, 1, 2, 13);
-        feedback(page, 3, 2, 14);
-
-        GraphReducer reducer = reduce(graph(page), null);
+        GraphReducer reducer = reduce(graph(twoRoadsThrough(type)), null);
 
         List<ReducedEdge> northSouth = edgesBetween(reducer, key("main", 2, 1), key("main", 2, 3));
         List<ReducedEdge> eastWest = edgesBetween(reducer, key("main", 1, 2), key("main", 3, 2));
@@ -925,9 +849,7 @@ public class testAutonomyDiagramReducer
     public void testOppositeDirectionsOfOneRunAreNotLockedAgainstEachOther() throws IOException
     {
         LayoutDiagram page = page("main", 6, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
+        row(page, 1, 1, "FSF", 11, 12);
 
         GraphReducer reducer = reduce(graph(page), null);
 
@@ -943,9 +865,7 @@ public class testAutonomyDiagramReducer
     public void testAOneWayTileSuppressesExactlyTheOpposingEdge() throws IOException
     {
         LayoutDiagram page = page("main", 6, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
+        row(page, 1, 1, "FSF", 11, 12);
 
         TileGraph graph = graph(page);
         TileKey middle = key("main", 2, 1);
@@ -973,11 +893,7 @@ public class testAutonomyDiagramReducer
     {
         // three sensors in a row: A - B - C, with the track between B and C one-way toward C
         LayoutDiagram page = page("main", 8, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 13);
+        row(page, 1, 1, "FSFSF", 11, 12, 13);
 
         TileGraph graph = graph(page);
         TileKey oneWay = key("main", 4, 1);
@@ -1121,9 +1037,7 @@ public class testAutonomyDiagramReducer
     public void testIsolatedSensorsAreSkippedAndCounted() throws IOException
     {
         LayoutDiagram page = page("main", 8, 5);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
+        row(page, 1, 1, "FSF", 11, 12);
 
         // marooned in a blank area
         feedback(page, 6, 3, 99);
@@ -1143,9 +1057,7 @@ public class testAutonomyDiagramReducer
     public void testPointsAreNamedAndStationsAreDesignated() throws IOException
     {
         LayoutDiagram page = page("main", 6, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 11);
+        row(page, 1, 1, "FSF", 11, 11);
 
         Map<TileKey, String> names = new HashMap<>();
         names.put(key("main", 1, 1), "Track 14 entrance");
@@ -1232,12 +1144,7 @@ public class testAutonomyDiagramReducer
     @Test
     public void testReductionIsDeterministic() throws IOException
     {
-        LayoutDiagram page = page("main", 8, 6);
-        feedbackNS(page, 2, 3, 11);
-        add(page, componentType.SWITCH_LEFT, 2, 2, 0, 7);
-        wire(page, 2, 2, 7, Accessory.accessoryType.SWITCH);
-        feedbackNS(page, 2, 1, 12);
-        feedback(page, 1, 2, 13);
+        LayoutDiagram page = aSwitchBetweenThreeSensors();
 
         GraphReducer first = reduce(graph(page), null);
         GraphReducer second = reduce(graph(page), null);
@@ -1267,14 +1174,8 @@ public class testAutonomyDiagramReducer
         //     (1,2) sensor        the branch
         //
         // Two reduced edges leave (2,3) and cross the switch, so the reduction locks them against each other.
-        LayoutDiagram page = page("main", 6, 6);
-
-        feedbackNS(page, 2, 3, 11);
-        add(page, componentType.SWITCH_LEFT, 2, 2, 0, 7);
-        wire(page, 2, 2, 7, Accessory.accessoryType.SWITCH);
-        feedbackNS(page, 2, 1, 12);
+        LayoutDiagram page = aSwitchBetweenThreeSensors();
         feedbackNS(page, 2, 0, 14);
-        feedback(page, 1, 2, 13);
 
         // The reversible square must NOT be a dead end: `nodesFor` does not emit the plain copy of a dead end that can
         // turn, so the square would be emitted once however it is marked; hence track on both sides of (2,1).
@@ -1390,16 +1291,85 @@ public class testAutonomyDiagramReducer
     private LayoutDiagram twoSquaresPastASwitch() throws IOException
     {
         LayoutDiagram page = page("main", 9, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
+        row(page, 1, 1, "FS", 11);
         add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
         wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        straight(page, 5, 1);
-        feedback(page, 6, 1, 12);
+        row(page, 4, 1, "SSF", 12);
         feedbackNS(page, 3, 0, 13);
 
         return page;
+    }
+
+    /**
+     * That run with a square of this type after the switch: sensor, track, switch, track, the square, track, sensor.
+     * The run's sensors are this one and the next, the branch's the one after.
+     */
+    private LayoutDiagram aRunPastASwitchAnd(componentType type, int orientation, String name, int address, int sensor)
+        throws IOException
+    {
+        LayoutDiagram page = page(name, 10, 4);
+        feedback(page, 1, 1, sensor);
+        straight(page, 2, 1);
+        add(page, componentType.SWITCH_LEFT, 3, 1, 3, address);
+        wire(page, 3, 1, address, Accessory.accessoryType.SWITCH);
+        straight(page, 4, 1);
+        add(page, type, 5, 1, orientation);
+        straight(page, 6, 1);
+        feedback(page, 7, 1, sensor + 1);
+        feedbackNS(page, 3, 0, sensor + 2);
+
+        return page;
+    }
+
+    /**
+     * A wired switch at 2,2 with a sensor at each of its ends: the toe at 2,3, straight ahead at 2,1 and the branch at
+     * 1,2, which is where SWITCH_LEFT at orientation 0 has them.
+     */
+    private LayoutDiagram aSwitchBetweenThreeSensors() throws IOException
+    {
+        LayoutDiagram page = page("main", 6, 6);
+        feedbackNS(page, 2, 3, 11);
+        add(page, componentType.SWITCH_LEFT, 2, 2, 0, 7);
+        wire(page, 2, 2, 7, Accessory.accessoryType.SWITCH);
+        feedbackNS(page, 2, 1, 12);
+        feedback(page, 1, 2, 13);
+
+        return page;
+    }
+
+    /** A square of this type at 2,2 with a sensor on each side of it: one road north to south, one west to east. */
+    private LayoutDiagram twoRoadsThrough(componentType type) throws IOException
+    {
+        LayoutDiagram page = page("main", 6, 6);
+        feedbackNS(page, 2, 1, 11);
+        feedbackNS(page, 2, 3, 12);
+        add(page, type, 2, 2, 0);
+        feedback(page, 1, 2, 13);
+        feedback(page, 3, 2, 14);
+
+        return page;
+    }
+
+    /** Squares eastward from (x, y), one per letter: S a straight, F a feedback on the next of these raw addresses. */
+    private static void row(LayoutDiagram page, int x, int y, String squares, int... rawAddresses) throws IOException
+    {
+        int next = 0;
+
+        for (char square : squares.toCharArray())
+        {
+            if (square == 'F') feedback(page, x++, y, rawAddresses[next++]);
+            else straight(page, x++, y);
+        }
+    }
+
+    /** These track lengths on the squares of the page's row 1, from this column eastward. */
+    private static Map<TileKey, Integer> measuredFrom(String page, int x, int... lengths)
+    {
+        Map<TileKey, Integer> measured = new HashMap<>();
+
+        for (int length : lengths) measured.put(key(page, x++, 1), length);
+
+        return measured;
     }
 
     /**
@@ -1413,14 +1383,12 @@ public class testAutonomyDiagramReducer
         //  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)
         LayoutDiagram page = page("main", 10, 5);
 
-        feedback(page, 0, 1, 11);
-        straight(page, 1, 1);
+        row(page, 0, 1, "FS", 11);
 
         add(page, componentType.SWITCH_LEFT, 2, 1, 3, 40);   // E-W, and W-N into the loop
         wire(page, 2, 1, 40, Accessory.accessoryType.SWITCH);
 
-        straight(page, 3, 1);
-        straight(page, 4, 1);
+        row(page, 3, 1, "SS");
 
         add(page, componentType.SWITCH_RIGHT, 5, 1, 1, 41);  // W-E, and E-N out of the loop
         wire(page, 5, 1, 41, Accessory.accessoryType.SWITCH);
@@ -1428,8 +1396,7 @@ public class testAutonomyDiagramReducer
         feedback(page, 6, 1, 12);
 
         add(page, componentType.CURVE, 2, 0, 0);   // E and S
-        straight(page, 3, 0);
-        straight(page, 4, 0);
+        row(page, 3, 0, "SS");
         add(page, componentType.CURVE, 5, 0, 3);   // S and W
 
         return reduce(bothWays(graph(page)), null);
@@ -1489,11 +1456,7 @@ public class testAutonomyDiagramReducer
     private GraphReducer aRunOfThreeStations() throws IOException
     {
         LayoutDiagram page = page("main", 8, 3);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 13);
+        row(page, 1, 1, "FSFSF", 11, 12, 13);
 
         return reduce(graph(page), everySensorAStation());
     }
@@ -1609,15 +1572,12 @@ public class testAutonomyDiagramReducer
         // A loop of straight track through one CROSSING tile on both of its routes.
         LayoutDiagram page = page("main", 8, 8);
 
-        feedback(page, 0, 3, 11);
-        straight(page, 1, 3);
-        straight(page, 2, 3);
+        row(page, 0, 3, "FSS", 11);
 
         // the crossing: N-S and E-W, two routes with no connection between them
         add(page, componentType.CROSSING, 3, 3, 0);
 
-        straight(page, 4, 3);
-        straight(page, 5, 3);
+        row(page, 4, 3, "SS");
 
         // up, over and back down into the crossing's OTHER route
         curve(page, 6, 3, 2);      // N and W
@@ -1711,16 +1671,11 @@ public class testAutonomyDiagramReducer
     {
         LayoutDiagram page = page("main", 6, 4);
 
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        feedback(page, 3, 1, 12);
+        row(page, 1, 1, "FSF", 11, 12);
 
-        final TileKey middle = key("main", 2, 1);
-        final TileKey end = key("main", 3, 1);
+        TileKey end = key("main", 3, 1);
 
-        java.util.Map<TileKey, Integer> lengths = new java.util.LinkedHashMap<>();
-        lengths.put(middle, 2);
-        lengths.put(end, 5);
+        Map<TileKey, Integer> lengths = measuredFrom("main", 2, 2, 5);
 
         GraphReducer reducer = reduce(graph(page), authored(lengths, null, null));
 
@@ -1750,7 +1705,7 @@ public class testAutonomyDiagramReducer
         TileKey r = key("main", 5, 1);
 
         Set<TileKey> none = Collections.emptySet();
-        Set<TileKey> mayTurn = java.util.Collections.singleton(r);
+        Set<TileKey> mayTurn = Collections.singleton(r);
         Map<TileKey, Set<Side>> noBars = Collections.emptyMap();
 
         // CONTROLS: without them a fault that breaks the fixture rather than the rule reads as a pass.
@@ -1784,8 +1739,7 @@ public class testAutonomyDiagramReducer
     {
         LayoutDiagram page = page("main", 8, 8);
 
-        feedback(page, 0, 2, 11);
-        straight(page, 1, 2);
+        row(page, 0, 2, "FS", 11);
         add(page, componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 22);
         add(page, componentType.STRAIGHT, 2, 1, 1);
         add(page, componentType.CURVE, 2, 0, 0);
@@ -1797,25 +1751,13 @@ public class testAutonomyDiagramReducer
         add(page, componentType.STRAIGHT, 2, 3, 1);
         page.addComponent(componentType.FEEDBACK, 2, 4, 1, 0, 7, 14, accessoryDecoderType.MM2, null);
 
-        TileGraph graph = graph(page);
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (RouteId routeId : graph.getRoutes(tile).keySet()) graph.setDirection(tile, routeId, Direction.BOTH);
-        }
+        TileGraph graph = bothWays(graph(page));
 
         TileKey a = key("main", 0, 2);
         TileKey dc = key("main", 2, 2);
         Set<TileKey> stations = new HashSet<>(Arrays.asList(a, dc));
 
-        GraphReducer reducer = reduce(graph, new GraphReducer.NothingAuthored()
-        {
-            @Override
-            public boolean isStation(TileKey tile)
-            {
-                return stations.contains(tile);
-            }
-        });
+        GraphReducer reducer = reduce(graph, authored(null, null, stations));
 
         Map<TileKey, Set<Side>> barred = new HashMap<>();
 
@@ -1846,7 +1788,7 @@ public class testAutonomyDiagramReducer
 
         TileKey a = key("main", 1, 1);
         TileKey x = key("main", 3, 1);
-        Set<TileKey> mayTurn = java.util.Collections.singleton(key("main", 5, 1));
+        Set<TileKey> mayTurn = Collections.singleton(key("main", 5, 1));
         Set<TileKey> none = Collections.emptySet();
 
         assertTrue(builtReaches(reducer, a, x, mayTurn, none, Collections.<TileKey, Set<Side>>emptyMap(), none),
@@ -1874,8 +1816,7 @@ public class testAutonomyDiagramReducer
         LayoutDiagram page = page("main", 8, 6);
 
         // Road one, west to north through the double curve at 3,2.
-        feedback(page, 1, 2, 11);
-        straight(page, 2, 2);
+        row(page, 1, 2, "FS", 11);
         add(page, componentType.DOUBLE_CURVE, 3, 2, 0);
         straightNS(page, 3, 1);
         feedbackNS(page, 3, 0, 12);
@@ -1888,8 +1829,8 @@ public class testAutonomyDiagramReducer
 
         GraphReducer reduced = reduce(graph(page), authored(new HashMap<>(), null, null));
 
-        java.util.Set<String> north = new java.util.LinkedHashSet<>();
-        java.util.Set<String> south = new java.util.LinkedHashSet<>();
+        Set<String> north = new LinkedHashSet<>();
+        Set<String> south = new LinkedHashSet<>();
 
         for (ReducedEdge edge : reduced.getEdges())
         {
@@ -1947,11 +1888,9 @@ public class testAutonomyDiagramReducer
     {
         LayoutDiagram page = page("main", 8, 6);
 
-        feedback(page, 1, 2, 11);
-        straight(page, 2, 2);
+        row(page, 1, 2, "FS", 11);
         add(page, type, 3, 2, 0);
-        straight(page, 4, 2);
-        feedback(page, 5, 2, 12);
+        row(page, 4, 2, "SF", 12);
 
         feedbackNS(page, 3, 0, 13);
         straightNS(page, 3, 1);
@@ -1960,24 +1899,16 @@ public class testAutonomyDiagramReducer
 
         if (type == componentType.SWITCH_CROSSING) wire(page, 3, 2, 77, Accessory.accessoryType.SWITCH);
 
-        TileGraph graph = graph(page);
-
         // A switch defaults to one state; both roads have to be open for the question to be about the tile.
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (RouteId routeId : graph.getRoutes(tile).keySet())
-            {
-                graph.setDirection(tile, routeId, Direction.BOTH);
-            }
-        }
+        TileGraph graph = bothWays(graph(page));
 
         GraphReducer reduced = reduce(graph, authored(new HashMap<>(), null, null));
 
         // EVERY LEG OVER THE SQUARE, not the first of each kind: the first match made the answer depend on the order
         // `getEdges()` yielded.  Every ordered pair across the two roads is asked, so a tile that locked some pairs and
         // not others fails here rather than answering differently on different runs.
-        java.util.List<ReducedEdge> eastWest = new java.util.ArrayList<>();
-        java.util.List<ReducedEdge> northSouth = new java.util.ArrayList<>();
+        List<ReducedEdge> eastWest = new ArrayList<>();
+        List<ReducedEdge> northSouth = new ArrayList<>();
 
         for (ReducedEdge edge : reduced.getEdges())
         {
@@ -2015,7 +1946,7 @@ public class testAutonomyDiagramReducer
                 // locks itself, which the lock rule does not answer and the occupancy rule does.
                 if (one.getStart().equals(two.getEnd()) && one.getEnd().equals(two.getStart())) continue;
 
-                java.util.Set<ReducedEdge> locked = reduced.getLocks().get(one);
+                Set<ReducedEdge> locked = reduced.getLocks().get(one);
 
                 boolean locks = locked != null && locked.contains(two);
 
