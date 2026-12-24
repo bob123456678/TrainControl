@@ -211,7 +211,7 @@ public class testEveryLanguageFitsThePopups
 
             assertEquals(linesOf(new javax.swing.JOptionPane("Saved.")), Collections.singletonList("Saved."),
                 "a short message was not left on one line");
-            assertEquals(linesOf(new javax.swing.JOptionPane(html)), Collections.singletonList(html),
+            assertEquals(linesOf(new javax.swing.JOptionPane(new javax.swing.JLabel(html))), Collections.singletonList(html),
                 "an HTML message was not shown as given");
 
             return null;
