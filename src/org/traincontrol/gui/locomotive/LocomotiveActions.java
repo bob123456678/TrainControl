@@ -560,10 +560,10 @@ public final class LocomotiveActions
                     int oneBasedIndex = i + 1;
                     if (oneBasedIndex != this.ui.getLocMappingNumber())
                     {
-                        String name = this.ui.pageNames().getOrDefault(
+                        String name = CurrentKeyRow.pageWords(oneBasedIndex, this.ui.pageNames().getOrDefault(
                             oneBasedIndex,
                             I18n.f("page.ui.labelDefaultPageName", oneBasedIndex)
-                        );
+                        ), false, whole -> whole);
                         pageDropdown.addItem(name);
                         pageNameToIndex.put(name, oneBasedIndex);
                     }

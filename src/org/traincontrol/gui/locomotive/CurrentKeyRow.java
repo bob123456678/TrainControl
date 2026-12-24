@@ -121,7 +121,10 @@ public class CurrentKeyRow extends JComponent
 
         if (cut == null || cut.isEmpty()) return page + ".";
 
-        return showNumber ? pageNumberPrefix(page) + cut : cut;
+        // "Page 5" typed as another page's name: with its number, or two pages would read the same (OB-725)
+        boolean anothers = named.matches(I18n.f("page.ui.pageNo", "\\d+")) && !named.equals(I18n.f("page.ui.pageNo", page));
+
+        return showNumber || anothers ? pageNumberPrefix(page) + cut : cut;
     }
 
     /**
