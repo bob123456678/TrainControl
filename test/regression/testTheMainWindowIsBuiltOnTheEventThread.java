@@ -141,7 +141,7 @@ public class testTheMainWindowIsBuiltOnTheEventThread
      * A test wires its window through `support.SandboxedWindow.wire`, which calls `setViewListener` on the event
      * thread, as the application does: off it the call holds the AWT tree lock while the event thread's resize holds a
      * selector's monitor, and the start-up hangs (a 3600 s hang in a battery).  No other test code calls it, and each
-     * call in test/support sits inside `onTheEventThread` or `invokeAndWait`.
+     * call in test/support sits inside `onTheEventThread`, `Components.run` or `invokeAndWait`.
      *
      * MUTATION: call `setViewListener` in any test class, or in `SandboxedWindow.wire` on the caller's own thread, and
      * this fails.
@@ -202,7 +202,7 @@ public class testTheMainWindowIsBuiltOnTheEventThread
 
         String posted = opener + lines.get(at);
 
-        return posted.contains("onTheEventThread(") || posted.contains("invokeAndWait(");
+        return posted.contains("onTheEventThread(") || posted.contains("Components.run(") || posted.contains("invokeAndWait(");
     }
 
     private static int indentOf(String line)
