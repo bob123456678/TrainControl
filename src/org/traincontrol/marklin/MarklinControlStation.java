@@ -621,7 +621,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
                     // The folder is tried again at the next sync, by when the type may be known
                     requireTheTypeKnown();
-                    this.logf(java.util.logging.Level.SEVERE, "layout.revertToDefaultSource", !debug ? " Enable debug mode for details." : "");
+                    this.logf(Level.SEVERE, "layout.ui.warnFolderUnreadAtStart", overrideLayoutPath);
                     this.layoutFolderHeld = overrideLayoutPath;
                     fileParser.setDefaultLayoutDataLoc();
                     syncLayouts();
