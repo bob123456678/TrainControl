@@ -1,17 +1,75 @@
 package ui;
 
-import org.traincontrol.util.Preference;
+import com.sun.net.httpserver.HttpServer;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.Shape;
+import java.awt.Window;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Constructor;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.prefs.Preferences;
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
+import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveIconActions;
+import org.traincontrol.gui.locomotive.LocomotiveIconCropDialog;
+import org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.Util;
+import support.Answering;
 import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Pixels;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.SavedData;
+import support.SettingsWindow;
 import support.Settle;
 import support.SourceOf;
+import support.Teardown;
+import support.TestStation;
 
 /**
  * FR-032: a crop remembers the picture it was cut from, so it can be cropped again.
@@ -48,133 +106,119 @@ public class testLocIconCrop
     @Test
     public void testACropRemembersWhereItCameFrom() throws Exception
     {
-        // On the EDT, as every test in this package builds one. The window reads the layout preference in its
-        // constructor, so without the sandbox it opens the operator's own railway (OB-111).
-        support.LayoutSandbox sandbox = null;
+        TrainControlUI ui = SandboxedWindow.build();
+
+        File folder = Files.createTempDirectory("fr032").toFile();
+
+        folder.deleteOnExit();
+
+        File crop = new File(folder, "crop.png");
+        File source = new File(folder, "photograph.jpg");
+
+        write(crop, "not really a png");
+        write(source, "not really a jpeg");
+
+        // A crop of OURS is the only kind that carries a note: `cropSourceOf` asks isLocIconFile first. A name of
+        // its own, so no other run can collide with it.
+        File ours = anIconFile("fr032_test_");
 
         try
         {
-            // INSIDE the try, because everything below it throws, including the SkipException: opened outside, each of
-            // those left the layout preference pointing at a %TEMP% folder (OB-111).
-            sandbox = support.LayoutSandbox.open();
+            // Inside the try, so a failure here is tidied up like everything else.
+            assertNull(ui.locIconActions().cropSourceOf(crop.toPath().toUri().toString()),
+                "a file outside the application's own icon folder came back with a source, which "
+                + "would mean writing notes beside the user's own pictures");
 
-            final TrainControlUI[] built = new TrainControlUI[1];
+            write(ours, "not really a png either");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> built[0] = new TrainControlUI());
+            ui.locIconActions().rememberCropSource(ours, source);
 
-            TrainControlUI ui = built[0];
+            String url = ours.toPath().toUri().toString();
 
-            File folder = java.nio.file.Files.createTempDirectory("fr032").toFile();
+            assertEquals(ui.locIconActions().cropSourceOf(url), source,
+                "what rememberCropSource wrote is not what cropSourceOf reads back, so re-cropping "
+                + "would silently fall back to cropping the crop");
 
-            folder.deleteOnExit();
+            // The photograph goes away, as the user's files may at any time.
+            assertTrue(source.delete(), "could not delete the test photograph");
 
-            File crop = new File(folder, "crop.png");
-            File source = new File(folder, "photograph.jpg");
+            assertNull(ui.locIconActions().cropSourceOf(url),
+                "a note naming a photograph that is no longer there was believed. Re-cropping would "
+                + "then try to read a file that does not exist rather than falling back to the crop");
 
-            write(crop, "not really a png");
-            write(source, "not really a jpeg");
+            // And the note goes with the crop it belongs to.
+            File note = new File(ours.getAbsolutePath() + ".source");
 
-            // A crop of OURS is the only kind that carries a note: `cropSourceOf` asks isLocIconFile first. A name of
-            // its own, so no other run can collide with it.
-            File ours = org.traincontrol.util.Util.getLocIconFile(
-                "fr032_test_" + java.util.UUID.randomUUID() + ".png");
+            write(source, "back again");
+            ui.locIconActions().rememberCropSource(ours, source);
 
-            if (ours == null)
-            {
-                throw new org.testng.SkipException("the icon folder could not be created here");
-            }
+            assertTrue(note.exists(), "the note was not written at all");
 
-            try
-            {
-                // Inside the try, so a failure here is tidied up like everything else.
-                assertNull(ui.locIconActions().cropSourceOf(crop.toPath().toUri().toString()),
-                    "a file outside the application's own icon folder came back with a source, which "
-                    + "would mean writing notes beside the user's own pictures");
+            ui.locIconActions().deleteLocIconFile(url);
 
-                write(ours, "not really a png either");
+            assertFalse(note.exists(),
+                "the crop was deleted and its note was left behind - a file in the application's own "
+                + "folder that nothing points at and nothing would ever remove");
 
-                ui.locIconActions().rememberCropSource(ours, source);
+            // And that anybody calls any of it: the helper checks above pass with the feature unwired. Read rather
+            // than run (private, on a frame, driven by a modal dialog); this catches the wiring being dropped.
+            assertTrue(SourceOf.declaration("private String cropLocIcon(").contains("rememberCropSource("),
+                "a crop is saved without noting where it came from, so re-cropping it can never pan "
+                + "back out to anything the crop discarded");
 
-                String url = ours.toPath().toUri().toString();
+            String recrop = SourceOf.declarationIn(SourceOf.fileDeclaring("final class LocomotiveIconActions"),
+                "void recropLocIcon(");
 
-                assertEquals(ui.locIconActions().cropSourceOf(url), source,
-                    "what rememberCropSource wrote is not what cropSourceOf reads back, so re-cropping "
-                    + "would silently fall back to cropping the crop");
+            assertTrue(recrop.contains("cropSourceOf("),
+                "re-crop no longer looks for the original picture, so it always crops the crop");
 
-                // The photograph goes away, as the user's files may at any time.
-                assertTrue(source.delete(), "could not delete the test photograph");
+            assertTrue(recrop.contains("cropSourceNoteOf("),
+                "re-crop no longer READS the note when the picture is missing");
 
-                assertNull(ui.locIconActions().cropSourceOf(url),
-                    "a note naming a photograph that is no longer there was believed. Re-cropping would "
-                    + "then try to read a file that does not exist rather than falling back to the crop");
+            // And writes it back, the half that carries the path: checking only the read let an emptied write-back
+            // pass with the data-loss defect restored.
+            assertTrue(recrop.contains("rememberCropSource(fresh, remembered)"),
+                "re-crop reads the old note and never writes it over the fresh one, so the fresh note "
+                + "names the crop this was cut from and the path to the photograph is gone the moment "
+                + "the old crop is deleted - which is the whole of the defect this exists to stop");
 
-                // And the note goes with the crop it belongs to.
-                File note = new File(ours.getAbsolutePath() + ".source");
+            // In that ORDER: written after the new crop exists, before the old one is deleted.
+            assertTrue(recrop.indexOf("rememberCropSource(fresh, remembered)")
+                    < recrop.indexOf("deleteLocIconFile("),
+                "the old crop is deleted before its note is carried forward, so the note being copied "
+                + "is read from a file that has already gone");
 
-                write(source, "back again");
-                ui.locIconActions().rememberCropSource(ours, source);
-
-                assertTrue(note.exists(), "the note was not written at all");
-
-                ui.locIconActions().deleteLocIconFile(url);
-
-                assertFalse(note.exists(),
-                    "the crop was deleted and its note was left behind - a file in the application's own "
-                    + "folder that nothing points at and nothing would ever remove");
-
-                // And that anybody calls any of it: the helper checks above pass with the feature unwired. Read rather
-                // than run (private, on a frame, driven by a modal dialog); this catches the wiring being dropped.
-                assertTrue(SourceOf.declaration("private String cropLocIcon(").contains("rememberCropSource("),
-                    "a crop is saved without noting where it came from, so re-cropping it can never pan "
-                    + "back out to anything the crop discarded");
-
-                String recrop = SourceOf.declarationIn(SourceOf.fileDeclaring("final class LocomotiveIconActions"), "void recropLocIcon(");
-
-                assertTrue(recrop.contains("cropSourceOf("),
-                    "re-crop no longer looks for the original picture, so it always crops the crop");
-
-                assertTrue(recrop.contains("cropSourceNoteOf("),
-                    "re-crop no longer READS the note when the picture is missing");
-
-                // And writes it back, the half that carries the path: checking only the read let an emptied write-back
-                // pass with the data-loss defect restored.
-                assertTrue(recrop.contains("rememberCropSource(fresh, remembered)"),
-                    "re-crop reads the old note and never writes it over the fresh one, so the fresh note "
-                    + "names the crop this was cut from and the path to the photograph is gone the moment "
-                    + "the old crop is deleted - which is the whole of the defect this exists to stop");
-
-                // In that ORDER: written after the new crop exists, before the old one is deleted.
-                assertTrue(recrop.indexOf("rememberCropSource(fresh, remembered)")
-                        < recrop.indexOf("deleteLocIconFile("),
-                    "the old crop is deleted before its note is carried forward, so the note being copied "
-                    + "is read from a file that has already gone");
-
-                assertTrue(recrop.contains("deleteLocIconFile("),
-                    "re-crop leaves the crop it replaced behind, so the icon folder grows by one file "
-                    + "every time the user adjusts a crop");
-            }
-            finally
-            {
-                new File(ours.getAbsolutePath() + ".source").delete();
-
-                ours.delete();
-                crop.delete();
-                source.delete();
-                folder.delete();
-
-            }
+            assertTrue(recrop.contains("deleteLocIconFile("),
+                "re-crop leaves the crop it replaced behind, so the icon folder grows by one file "
+                + "every time the user adjusts a crop");
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            new File(ours.getAbsolutePath() + ".source").delete();
+
+            ours.delete();
+            crop.delete();
+            source.delete();
+            folder.delete();
+
+            Components.run(ui::dispose);
         }
+    }
+
+    /** A file for a crop in the application's icon folder, of a name no other run can have. */
+    private static File anIconFile(String prefix)
+    {
+        File ours = Util.getLocIconFile(prefix + UUID.randomUUID() + ".png");
+
+        if (ours == null) throw new SkipException("the icon folder could not be created here");
+
+        return ours;
     }
 
     /** Writes a small file, since none of these are ever decoded as pictures. */
     private void write(File where, String what) throws Exception
     {
-        java.nio.file.Files.write(where.toPath(),
-            what.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Files.write(where.toPath(), what.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -223,124 +267,95 @@ public class testLocIconCrop
     @Test
     public void testACropRemembersTheViewItWasTakenAt() throws Exception
     {
-        // The window reads the layout preference in its constructor: the sandbox keeps it off the operator's railway
-        // (OB-111).
-        support.LayoutSandbox sandbox = null;
+        TrainControlUI ui = SandboxedWindow.build();
+
+        File folder = Files.createTempDirectory("ob125").toFile();
+
+        folder.deleteOnExit();
+
+        File source = new File(folder, "photograph.jpg");
+
+        write(source, "not really a jpeg");
+
+        File ours = anIconFile("ob125_test_");
 
         try
         {
-            // INSIDE the try, because everything below it throws, including the SkipException: opened outside, each of
-            // those left the layout preference pointing at a %TEMP% folder (OB-111).
-            sandbox = support.LayoutSandbox.open();
+            write(ours, "not really a png");
 
-            final TrainControlUI[] built = new TrainControlUI[1];
+            String url = ours.toPath().toUri().toString();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> built[0] = new TrainControlUI());
+            // AN OLDER NOTE - a bare path, which is every note written before this.
+            ui.locIconActions().rememberCropSource(ours, source);
 
-            TrainControlUI ui = built[0];
+            assertEquals(ui.locIconActions().cropSourceOf(url), source,
+                "a note without a view no longer reads back as a path, so every crop made before "
+                + "this change has lost the photograph behind it");
 
-            File folder = java.nio.file.Files.createTempDirectory("ob125").toFile();
+            assertNull(ui.locIconActions().cropViewOf(url),
+                "a note with no view line answered with one anyway, so the panel would be opened on "
+                + "numbers nobody wrote");
 
-            folder.deleteOnExit();
+            // AND ONE WITH A VIEW.
+            double[] view = { 250.5, 200.25, 0.4, 2.5, 0.7 };
 
-            File source = new File(folder, "photograph.jpg");
+            ui.locIconActions().rememberCropSource(ours, source, view);
 
-            write(source, "not really a jpeg");
+            assertEquals(ui.locIconActions().cropSourceOf(url), source,
+                "the path no longer reads back once a view is stored beside it - the whole file is "
+                + "being taken for a filename, so re-crop would look for a photograph whose name has "
+                + "the view appended to it");
 
-            File ours = org.traincontrol.util.Util.getLocIconFile(
-                "ob125_test_" + java.util.UUID.randomUUID() + ".png");
+            double[] read = ui.locIconActions().cropViewOf(url);
 
-            if (ours == null)
+            assertNotNull(read, "the view was written and did not come back");
+
+            for (int i = 0; i < 5; i++)
             {
-                throw new org.testng.SkipException("the icon folder could not be created here");
+                assertEquals(read[i], view[i], 1e-9,
+                    "the view came back changed at position " + i + " - it was written as "
+                    + view[i] + " and read as " + read[i]);
             }
 
-            try
+            // AND WITH THE CROP'S WIDTH IN THE PHOTOGRAPH, the sixth number (OB-257): written, read back,
+            // and in the array the crop dialog opens on and writes into
+            double[] six = { 250.5, 200.25, 0.4, 2.5, 0.7, 812.5 };
+
+            ui.locIconActions().rememberCropSource(ours, source, six);
+
+            double[] readSix = ui.locIconActions().cropViewOf(url);
+
+            assertNotNull(readSix, "a note with the crop's width was not read back as a view at all, so re-crop opens"
+                + " on the covering crop (OB-257)");
+
+            assertEquals(readSix.length, 6, "the crop's width did not come back with the view (OB-257)");
+
+            for (int i = 0; i < 6; i++)
             {
-                write(ours, "not really a png");
-
-                String url = ours.toPath().toUri().toString();
-
-                // AN OLDER NOTE - a bare path, which is every note written before this.
-                ui.locIconActions().rememberCropSource(ours, source);
-
-                assertEquals(ui.locIconActions().cropSourceOf(url), source,
-                    "a note without a view no longer reads back as a path, so every crop made before "
-                    + "this change has lost the photograph behind it");
-
-                assertNull(ui.locIconActions().cropViewOf(url),
-                    "a note with no view line answered with one anyway, so the panel would be opened on "
-                    + "numbers nobody wrote");
-
-                // AND ONE WITH A VIEW.
-                double[] view = { 250.5, 200.25, 0.4, 2.5, 0.7 };
-
-                ui.locIconActions().rememberCropSource(ours, source, view);
-
-                assertEquals(ui.locIconActions().cropSourceOf(url), source,
-                    "the path no longer reads back once a view is stored beside it - the whole file is "
-                    + "being taken for a filename, so re-crop would look for a photograph whose name has "
-                    + "the view appended to it");
-
-                double[] read = ui.locIconActions().cropViewOf(url);
-
-                assertNotNull(read, "the view was written and did not come back");
-
-                for (int i = 0; i < 5; i++)
-                {
-                    assertEquals(read[i], view[i], 1e-9,
-                        "the view came back changed at position " + i + " - it was written as "
-                        + view[i] + " and read as " + read[i]);
-                }
-
-                // AND WITH THE CROP'S WIDTH IN THE PHOTOGRAPH, the sixth number (OB-257): written, read back,
-                // and in the array the crop dialog opens on and writes into
-                double[] six = { 250.5, 200.25, 0.4, 2.5, 0.7, 812.5 };
-
-                ui.locIconActions().rememberCropSource(ours, source, six);
-
-                double[] readSix = ui.locIconActions().cropViewOf(url);
-
-                assertNotNull(readSix, "a note with the crop's width was not read back as a view at all, so re-crop opens"
-                    + " on the covering crop (OB-257)");
-
-                assertEquals(readSix.length, 6, "the crop's width did not come back with the view (OB-257)");
-
-                for (int i = 0; i < 6; i++)
-                {
-                    assertEquals(readSix[i], six[i], 1e-9, "the six-number view came back changed at position " + i);
-                }
-
-                java.lang.reflect.Method toOpenOn = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions")
-                    .getDeclaredMethod("viewToOpenOn", double[].class);
-
-                toOpenOn.setAccessible(true);
-
-                double[] fromFive = (double[]) toOpenOn.invoke(null, (Object) view);
-
-                assertEquals(fromFive.length, 6, "the crop dialog is given no slot for the crop's width, so a crop never"
-                    + " records it (OB-257)");
-
-                assertEquals(fromFive[4], view[4], 1e-9, "an older note's five numbers are not what the dialog opens on");
-
-                assertTrue(Double.isNaN(fromFive[5]), "an older note opens with a crop width nobody wrote");
-
-                // A note that says something else on its second line is not a view.
-                ui.locIconActions().rememberCropSource(ours, source);
-
-                assertNull(ui.locIconActions().cropViewOf(url),
-                    "re-recording the source without a view left the OLD view in place, so the panel "
-                    + "would open on where a crop that no longer exists was taken");
+                assertEquals(readSix[i], six[i], 1e-9, "the six-number view came back changed at position " + i);
             }
-            finally
-            {
-                ui.locIconActions().deleteLocIconFile(ours.toPath().toUri().toString());
 
-            }
+            double[] fromFive = Reflect.call(LocomotiveIconActions.class, null, "viewToOpenOn", (Object) view);
+
+            assertEquals(fromFive.length, 6, "the crop dialog is given no slot for the crop's width, so a crop never"
+                + " records it (OB-257)");
+
+            assertEquals(fromFive[4], view[4], 1e-9, "an older note's five numbers are not what the dialog opens on");
+
+            assertTrue(Double.isNaN(fromFive[5]), "an older note opens with a crop width nobody wrote");
+
+            // A note that says something else on its second line is not a view.
+            ui.locIconActions().rememberCropSource(ours, source);
+
+            assertNull(ui.locIconActions().cropViewOf(url),
+                "re-recording the source without a view left the OLD view in place, so the panel "
+                + "would open on where a crop that no longer exists was taken");
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            ui.locIconActions().deleteLocIconFile(ours.toPath().toUri().toString());
+
+            Components.run(ui::dispose);
         }
     }
 
@@ -355,32 +370,14 @@ public class testLocIconCrop
     @Test
     public void testTheCropPanelOpensOnARememberedView() throws Exception
     {
-        java.awt.image.BufferedImage picture =
-            new java.awt.image.BufferedImage(800, 600, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        BufferedImage picture = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
 
         double[] wanted = { 250.5, 200.25, 0.4, 2.5, 0.7 };
 
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel restored =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
-
-        restored.setSize(600, 420);
-        restored.setView(wanted);
-        restored.getScale();
-
-        double[] got = new double[5];
-
-        restored.copyViewInto(got);
+        double[] got = viewOf(openedOn(picture, 600, 420, wanted), 5);
 
         // THE CONTROL: what the same panel does with no view to open on.
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel plain =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
-
-        plain.setSize(600, 420);
-        plain.getScale();
-
-        double[] byDefault = new double[5];
-
-        plain.copyViewInto(byDefault);
+        double[] byDefault = viewOf(openedOn(picture, 600, 420, null), 5);
 
         boolean differs = false;
 
@@ -403,16 +400,7 @@ public class testLocIconCrop
         }
 
         // An unusable view is ignored rather than believed.
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel nonsense =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
-
-        nonsense.setSize(600, 420);
-        nonsense.setView(new double[] { 1, 2, Double.NaN, 4, 5 });
-        nonsense.getScale();
-
-        double[] fallback = new double[5];
-
-        nonsense.copyViewInto(fallback);
+        double[] fallback = viewOf(openedOn(picture, 600, 420, new double[] { 1, 2, Double.NaN, 4, 5 }), 5);
 
         for (int i = 0; i < 5; i++)
         {
@@ -420,6 +408,31 @@ public class testLocIconCrop
                 "a view with a NaN in it was applied rather than ignored, so a half-written note "
                 + "opens the panel on nothing at position " + i);
         }
+    }
+
+    /** A crop window's panel this size over a picture, opened on a view, or on the covering crop (null). */
+    private static CropPanel openedOn(BufferedImage picture, int width, int height, double[] view)
+    {
+        CropPanel panel = new CropPanel(picture, 100, 50);
+
+        panel.setSize(width, height);
+
+        if (view != null) panel.setView(view);
+
+        // Settles the opening view
+        panel.getScale();
+
+        return panel;
+    }
+
+    /** The first `numbers` of the numbers a panel's view is kept as. */
+    private static double[] viewOf(CropPanel panel, int numbers)
+    {
+        double[] view = new double[numbers];
+
+        panel.copyViewInto(view);
+
+        return view;
     }
 
     /**
@@ -432,42 +445,22 @@ public class testLocIconCrop
     @Test
     public void testARememberedViewCropsTheSameRectangleInAnotherShape() throws Exception
     {
-        java.awt.image.BufferedImage picture =
-            new java.awt.image.BufferedImage(800, 600, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        BufferedImage picture = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
 
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel first =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
+        CropPanel first = openedOn(picture, 600, 420, new double[] { 250.5, 200.25, 0.4, 2.5, 0.7 });
 
-        first.setSize(600, 420);
-        first.setView(new double[] { 250.5, 200.25, 0.4, 2.5, 0.7 });
-        first.getScale();
+        Rectangle taken = first.sourceRect();
 
-        java.awt.Rectangle taken = first.sourceRect();
-
-        double[] saved = new double[6];
-
-        first.copyViewInto(saved);
+        double[] saved = viewOf(first, 6);
 
         // ANOTHER SHAPE OF DIALOG: tall rather than wide
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel again =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
-
-        again.setSize(420, 640);
-        again.setView(saved);
-        again.getScale();
-
-        java.awt.Rectangle reopened = again.sourceRect();
+        Rectangle reopened = openedOn(picture, 420, 640, saved).sourceRect();
 
         // THE CONTROL: the five numbers alone, in the same tall dialog
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel byZoom =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(picture, 100, 50);
+        Rectangle byZoom = openedOn(picture, 420, 640, Arrays.copyOf(saved, 5)).sourceRect();
 
-        byZoom.setSize(420, 640);
-        byZoom.setView(java.util.Arrays.copyOf(saved, 5));
-        byZoom.getScale();
-
-        assertTrue(Math.abs(byZoom.sourceRect().width - taken.width) > 2, "precondition: the five numbers alone crop the"
-            + " same width in the tall dialog, so this shape proves nothing: " + byZoom.sourceRect() + " against " + taken);
+        assertTrue(Math.abs(byZoom.width - taken.width) > 2, "precondition: the five numbers alone crop the"
+            + " same width in the tall dialog, so this shape proves nothing: " + byZoom + " against " + taken);
 
         assertTrue(Math.abs(reopened.width - taken.width) <= 1 && Math.abs(reopened.height - taken.height) <= 1,
             "the remembered view crops " + reopened + " in a dialog of another shape, where it was taken as " + taken
@@ -486,7 +479,8 @@ public class testLocIconCrop
     @Test
     public void testTheViewOnlyTravelsWithItsOwnPicture() throws Exception
     {
-        String recrop = SourceOf.declarationIn(SourceOf.fileDeclaring("final class LocomotiveIconActions"), "void recropLocIcon(");
+        String recrop = SourceOf.declarationIn(SourceOf.fileDeclaring("final class LocomotiveIconActions"),
+                "void recropLocIcon(");
 
         assertTrue(recrop.contains("fromOriginal ? cropViewOf(l.getLocalImageURL()) : null)"),
             "re-crop no longer asks for the stored view, or asks for it whatever it is cropping - "
@@ -517,32 +511,20 @@ public class testLocIconCrop
         final int OUT_WIDTH = 296;
         final int OUT_HEIGHT = 114;
 
-        java.awt.image.BufferedImage source =
-            new java.awt.image.BufferedImage(8000, 6000, java.awt.image.BufferedImage.TYPE_INT_RGB);
-
         // Painted, so the composition can be asserted and not only its size: with two blocks of different colors "where
         // did it land" is answerable (swapping the scale and the offset gives identical dimensions).
-        java.awt.Graphics2D paint = source.createGraphics();
-
-        try
+        BufferedImage source = Pixels.on(Color.BLUE, 8000, 6000, g ->
         {
-            paint.setColor(java.awt.Color.RED);
-            paint.fillRect(0, 0, 8000, 3000);
-            paint.setColor(java.awt.Color.BLUE);
-            paint.fillRect(0, 3000, 8000, 3000);
-        }
-        finally
-        {
-            paint.dispose();
-        }
+            g.setColor(Color.RED);
+            g.fillRect(0, 0, 8000, 3000);
+        });
 
-        org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel panel =
-            new org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel(source, OUT_WIDTH, OUT_HEIGHT);
+        CropPanel panel = new CropPanel(source, OUT_WIDTH, OUT_HEIGHT);
 
         panel.setSize(600, 420);
         panel.setZoomFraction(0.0);
 
-        java.awt.Rectangle region = panel.sourceRect();
+        Rectangle region = panel.sourceRect();
 
         // PRECONDITION: at the left end of the slider the frame hangs off the photograph both ways, so the getSubimage
         // branch is not the one taken.
@@ -550,12 +532,7 @@ public class testLocIconCrop
             "the rectangle at full zoom-out no longer overhangs the source, so this test is not "
             + "exercising the branch it is about: " + region);
 
-        java.lang.reflect.Method contentOf =
-            Reflect.method(org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel.class,
-                "contentOf", java.awt.Rectangle.class);
-
-        java.awt.image.BufferedImage cut =
-            (java.awt.image.BufferedImage) contentOf.invoke(panel, region);
+        BufferedImage cut = Reflect.call(CropPanel.class, panel, "contentOf", region);
 
         long asked = (long) cut.getWidth() * cut.getHeight() * 4L;
         long region_bytes = (long) region.width * region.height * 4L;
@@ -579,7 +556,7 @@ public class testLocIconCrop
             + " against " + got + "), so the picture would be stretched into the icon");
 
         // AND THE WHOLE WAY THROUGH still gives the icon that was asked for.
-        java.awt.image.BufferedImage icon = panel.getCroppedImage();
+        BufferedImage icon = panel.getCroppedImage();
 
         // Structural: every return path of getCroppedImage is CONSTRUCTED at the icon size, so these cannot fail; a
         // shape check, not evidence.
@@ -590,8 +567,8 @@ public class testLocIconCrop
         // the middle of the cut is the middle of the photograph (red above, blue below).
         int middle = cut.getWidth() / 2;
 
-        java.awt.Color above = new java.awt.Color(cut.getRGB(middle, cut.getHeight() / 2 - 1), true);
-        java.awt.Color below = new java.awt.Color(cut.getRGB(middle, cut.getHeight() / 2 + 1), true);
+        Color above = new Color(cut.getRGB(middle, cut.getHeight() / 2 - 1), true);
+        Color below = new Color(cut.getRGB(middle, cut.getHeight() / 2 + 1), true);
 
         assertTrue(above.getRed() > above.getBlue(),
             "the top half of the crop is not the red half of the photograph, so the picture was not "
@@ -612,67 +589,44 @@ public class testLocIconCrop
     @Test
     public void testTheWrenchSaysItOpensTheMenuAndThePointerIsPlain() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
-        try
+        onAWindow((ui, model) ->
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
+            final JLabel picture = MainWindow.part(ui, "locIcon");
 
-            model = support.TestStation.simulated();
-
-            ui = windowOver(model);
-
-            final javax.swing.JLabel picture = field(ui, "locIcon", javax.swing.JLabel.class);
-
-            assertEquals(picture.getCursor().getType(), java.awt.Cursor.DEFAULT_CURSOR, "the pointer over the locomotive"
+            assertEquals(picture.getCursor().getType(), Cursor.DEFAULT_CURSOR, "the pointer over the locomotive"
                 + " picture is still a hand - Adam, FR-104: \"change the cover icon for the loc icon from the hand to"
                 + " regular\"");
 
-            final javax.swing.JLabel wrench = field(ui, "iconWrench", javax.swing.JLabel.class);
+            final JLabel wrench = MainWindow.part(ui, "iconWrench");
 
-            assertEquals(wrench.getToolTipText(), org.traincontrol.util.I18n.t("loc.ui.tooltip.openSettingsFromPicture"),
+            assertEquals(wrench.getToolTipText(), I18n.t("loc.ui.tooltip.openSettingsFromPicture"),
                 "the wrench does not say that it opens the locomotive's menu");
 
             // THE UPPER LEFT, shown as a hover shows it, and laid out
-            final java.awt.Point[] at = new java.awt.Point[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            final Point at = Components.onTheEventThread(() ->
             {
                 wrench.setVisible(true);
                 picture.setSize(296, 116);
                 picture.invalidate();
                 picture.validate();
 
-                at[0] = javax.swing.SwingUtilities.convertPoint(wrench, 0, 0, picture);
+                return SwingUtilities.convertPoint(wrench, 0, 0, picture);
             });
 
-            assertTrue(javax.swing.SwingUtilities.isDescendingFrom(wrench, picture), "the wrench is not on the picture");
+            assertTrue(SwingUtilities.isDescendingFrom(wrench, picture), "the wrench is not on the picture");
 
-            assertTrue(at[0].x < picture.getWidth() / 4 && at[0].y < picture.getHeight() / 4, "the wrench is not in the"
-                + " picture's upper left - it is at " + at[0] + " (FR-104)");
+            assertTrue(at.x < picture.getWidth() / 4 && at.y < picture.getHeight() / 4, "the wrench is not in the"
+                + " picture's upper left - it is at " + at + " (FR-104)");
 
             // NO CROP OR REVERT ON THIS PICTURE: they are on the picture in Locomotive Settings (OB-443)
-            for (javax.swing.JLabel mark : Components.all(picture, javax.swing.JLabel.class, l -> l.getIcon() != null))
+            for (JLabel mark : Components.all(picture, JLabel.class, l -> l.getIcon() != null))
             {
                 String drawn = mark.getIcon().getClass().getSimpleName();
 
                 assertFalse(drawn.contains("Crop") || drawn.contains("Revert"), "the main window's picture carries a "
                     + drawn + " (OB-443)");
             }
-        }
-        finally
-        {
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -685,48 +639,28 @@ public class testLocIconCrop
     @Test
     public void testACentralStationPictureCanBeCropped() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
-        String crop = null;
-        File kept = null;
-
-        try
+        onAWindow((ui, model) ->
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulated();
-
-            ui = windowOver(model);
-
             // THE CENTRAL STATION'S PICTURE, as a URL the way the station's are
-            File folder = java.nio.file.Files.createTempDirectory("fr104").toFile();
+            File folder = Files.createTempDirectory("fr104").toFile();
 
             folder.deleteOnExit();
 
             File station = new File(folder, "BR 101.png");
 
-            java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(400, 160,
-                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            BufferedImage drawn = Pixels.on(null, 400, 160, g ->
+            {
+                g.setColor(Color.RED);
+                g.fillRect(0, 0, 400, 80);
+                g.setColor(Color.BLUE);
+                g.fillRect(0, 80, 400, 80);
+            });
 
-            java.awt.Graphics2D g = drawn.createGraphics();
-
-            g.setColor(java.awt.Color.RED);
-            g.fillRect(0, 0, 400, 80);
-            g.setColor(java.awt.Color.BLUE);
-            g.fillRect(0, 80, 400, 80);
-            g.dispose();
-
-            assertTrue(javax.imageio.ImageIO.write(drawn, "png", station), "precondition: the picture was not written");
+            assertTrue(ImageIO.write(drawn, "png", station), "precondition: the picture was not written");
 
             station.deleteOnExit();
 
-            final org.traincontrol.marklin.MarklinLocomotive loc = new org.traincontrol.marklin.MarklinLocomotive(model,
-                85, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "FR-104 station picture");
+            final MarklinLocomotive loc = aLocomotive(model, 85, "FR-104 station picture");
 
             loc.setImageURL(station.toURI().toString());
 
@@ -735,68 +669,62 @@ public class testLocIconCrop
             // THE CROP MARK'S DOOR
             ui.locIconActions().recropLocIcon(loc, ui);
 
-            final javax.swing.JDialog window = awaitADialogTitled(org.traincontrol.util.I18n.t("loc.ui.cropTitle"), 15000);
+            final JDialog window = await(() -> Questions.titled(I18n.t("loc.ui.cropTitle")), 15000);
 
             assertNotNull(window, "no crop window opened for a Central Station picture (FR-104)");
 
-            final javax.swing.AbstractButton ok = buttonIn(window, org.traincontrol.util.I18n.t("ui.ok"));
+            final AbstractButton ok = Components.withText(window, I18n.t("ui.ok"));
 
             assertNotNull(ok, "the crop window has no OK");
 
-            javax.swing.SwingUtilities.invokeAndWait(ok::doClick);
+            Components.run(ok::doClick);
 
-            Settle.until(() -> !(loc.getLocalImageURL() == null), 10000);
+            Settle.until(() -> loc.getLocalImageURL() != null, 10000);
 
-            crop = loc.getLocalImageURL();
+            final String crop = loc.getLocalImageURL();
 
             assertNotNull(crop, "OK on the crop of a Central Station picture set no icon (FR-104)");
 
-            assertTrue(org.traincontrol.util.Util.isLocIconFile(crop), "the crop is not kept among this computer's icons: "
-                + crop);
+            // THE STATION'S PICTURE KEPT TO CROP AGAIN FROM, outside the crops that are tidied away
+            final File kept = ui.locIconActions().cropSourceOf(crop);
 
-            // AND THE STATION'S PICTURE KEPT TO CROP AGAIN FROM, outside the crops that are tidied away
-            kept = ui.locIconActions().cropSourceOf(crop);
+            try
+            {
+                assertTrue(Util.isLocIconFile(crop), "the crop is not kept among this computer's icons: " + crop);
 
-            assertNotNull(kept, "the crop remembers no picture to crop again from, so a second crop could only go"
-                + " tighter");
+                assertNotNull(kept, "the crop remembers no picture to crop again from, so a second crop could only go"
+                    + " tighter");
 
-            assertFalse(org.traincontrol.util.Util.isLocIconFile(kept.toURI().toString()), "the Central Station's picture"
-                + " is kept among the crops, where replacing the crop would delete it: " + kept);
+                assertFalse(Util.isLocIconFile(kept.toURI().toString()), "the Central Station's picture"
+                    + " is kept among the crops, where replacing the crop would delete it: " + kept);
 
-            assertTrue(kept.getCanonicalPath().startsWith(org.traincontrol.util.Util.locIconFolder()
-                .getCanonicalPath()), "the Central Station's picture is kept outside the application's icon folder: "
-                + kept);
+                assertTrue(kept.getCanonicalPath().startsWith(Util.locIconFolder()
+                    .getCanonicalPath()),
+                    "the Central Station's picture is kept outside the application's icon folder: "
+                    + kept);
 
-            java.awt.image.BufferedImage whole = javax.imageio.ImageIO.read(kept);
+                BufferedImage whole = ImageIO.read(kept);
 
-            assertTrue(whole != null && whole.getWidth() == 400 && whole.getHeight() == 160, "what is kept to crop again"
-                + " from is not the whole of the Central Station's picture");
+                assertTrue(whole != null && whole.getWidth() == 400 && whole.getHeight() == 160,
+                    "what is kept to crop again"
+                    + " from is not the whole of the Central Station's picture");
 
-            // AND THE MARK IS OFFERED OVER SUCH A PICTURE - and over no picture at all, nothing
-            java.lang.reflect.Method offers =
-                Reflect.method(org.traincontrol.gui.locomotive.LocomotiveIconActions.class, "offersACrop", org.traincontrol.base.Locomotive.class);
+                // AND THE MARK IS OFFERED OVER SUCH A PICTURE - and over no picture at all, nothing
+                loc.setLocalImageURL(null);
 
-            loc.setLocalImageURL(null);
+                assertTrue(offersACrop(loc), "the crop mark is not offered over a Central Station picture"
+                    + " (FR-104)");
 
-            assertTrue((Boolean) offers.invoke(null, loc), "the crop mark is not offered over a Central Station picture"
-                + " (FR-104)");
+                assertFalse(offersACrop(aLocomotive(model, 86, "FR-104 no picture")), "the crop mark is"
+                    + " offered over a locomotive with no picture at all");
+            }
+            finally
+            {
+                ui.locIconActions().deleteLocIconFile(crop);
 
-            assertFalse((Boolean) offers.invoke(null, new org.traincontrol.marklin.MarklinLocomotive(model, 86,
-                org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "FR-104 no picture")), "the crop mark is"
-                + " offered over a locomotive with no picture at all");
-        }
-        finally
-        {
-            if (crop != null && ui != null) ui.locIconActions().deleteLocIconFile(crop);
-
-            if (kept != null) kept.delete();
-
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+                if (kept != null) kept.delete();
+            }
+        });
     }
 
     /**
@@ -811,14 +739,11 @@ public class testLocIconCrop
     @Test
     public void testFetchingACentralStationPictureShowsTheBusySignOnce() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
         // A STATION THAT HOLDS ITS ANSWER until let go, then has no such picture; a pool, so a second fetch is counted
-        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
-        final com.sun.net.httpserver.HttpServer station = com.sun.net.httpserver.HttpServer.create(
-            new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        final CountDownLatch letGo = new CountDownLatch(1);
+        final AtomicInteger asked = new AtomicInteger();
+        final ExecutorService pool = Executors.newCachedThreadPool();
+        final HttpServer station = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 
         station.setExecutor(pool);
         station.createContext("/", exchange ->
@@ -827,7 +752,7 @@ public class testLocIconCrop
 
             try
             {
-                letGo.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                letGo.await(30, TimeUnit.SECONDS);
             }
             catch (InterruptedException e)
             {
@@ -839,112 +764,110 @@ public class testLocIconCrop
         });
         station.start();
 
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
         try
         {
-            sandbox = support.LayoutSandbox.open();
-            model = support.TestStation.simulated();
-            ui = windowOver(model);
-
-            final String url = "http://127.0.0.1:" + station.getAddress().getPort() + "/ob597.png";
-            final String busy = org.traincontrol.util.I18n.t("ui.busySyncingWithCS");
-            final org.traincontrol.marklin.MarklinLocomotive loc = new org.traincontrol.marklin.MarklinLocomotive(model,
-                87, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 slow picture");
-
-            // PRESSED IN LOCOMOTIVE SETTINGS, open on a locomotive with no picture: on this one it would fetch it too
-            assertTrue(support.SettingsWindow.open(ui, new org.traincontrol.marklin.MarklinLocomotive(model, 88,
-                org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 no picture"),
-                org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
-                "the settings window did not open");
-
-            final org.traincontrol.gui.locomotive.LocomotiveSettingsWindow window = support.SettingsWindow.awaited();
-            final TrainControlUI actions = ui;
-            final Runnable press = () -> actions.locIconActions().recropLocIcon(loc, window);
-
-            assertNotNull(window, "the settings window is not on screen");
-
-            loc.setImageURL(url);
-
-            // THE FIRST PRESS: the fetch waits on the station behind the busy sign, over the settings window
-            javax.swing.SwingUtilities.invokeLater(press);
-
-            assertTrue(Settle.until(() -> asked.get() == 1, 10000), "the crop mark did not fetch the picture");
-
-            assertTrue(Settle.until(() ->
+            onAWindow((ui, model) ->
             {
-                java.util.List<String> says = Components.busySignsIfAnswering(2000);
-
-                return says != null && says.contains(busy);
-            }, 5000), "no busy sign while the Central Station's picture is fetched, so the window looks idle (OB-597)");
-
-            assertSame(Components.onTheEventThread(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows())
+                try
                 {
-                    if (w instanceof org.traincontrol.gui.widgets.BusyDialog && w.isShowing()) return w.getOwner();
+                    final String url = "http://127.0.0.1:" + station.getAddress().getPort() + "/ob597.png";
+                    final String busy = I18n.t("ui.busySyncingWithCS");
+                    final MarklinLocomotive loc = aLocomotive(model, 87, "OB-597 slow picture");
+
+                    // PRESSED IN LOCOMOTIVE SETTINGS, open on a locomotive with no picture: on this one it would
+                    // fetch it too
+                    assertTrue(SettingsWindow.open(ui, aLocomotive(model, 88, "OB-597 no picture"),
+                        LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
+
+                    final LocomotiveSettingsWindow window = SettingsWindow.awaited();
+                    final Runnable press = () -> ui.locIconActions().recropLocIcon(loc, window);
+
+                    assertNotNull(window, "the settings window is not on screen");
+
+                    loc.setImageURL(url);
+
+                    // THE FIRST PRESS: the fetch waits on the station behind the busy sign, over the settings window
+                    SwingUtilities.invokeLater(press);
+
+                    assertTrue(Settle.until(() -> asked.get() == 1, 10000), "the crop mark did not fetch the picture");
+
+                    assertTrue(Settle.until(() ->
+                    {
+                        List<String> says = Components.busySignsIfAnswering(2000);
+
+                        return says != null && says.contains(busy);
+                    }, 5000),
+                    "no busy sign while the Central Station's picture is fetched, so the window looks idle (OB-597)");
+
+                    assertSame(Components.onTheEventThread(() ->
+                    {
+                        for (Window w : Window.getWindows())
+                        {
+                            if (w instanceof BusyDialog && w.isShowing()) return w.getOwner();
+                        }
+
+                        return null;
+                    }), window, "the busy sign is not over the settings window whose crop mark was pressed");
+
+                    // THE SECOND PRESS while it waits; the busy sign answering means the press has run
+                    SwingUtilities.invokeLater(press);
+
+                    assertNotNull(Components.busySignsIfAnswering(5000), "the event thread stopped answering");
+
+                    assertFalse(Settle.until(() -> asked.get() > 1, 2000),
+                        "a second press started a second fetch of the"
+                        + " picture while the first was still waiting (OB-597)");
+
+                    // THE FAILURE, said in front of the window
+                    letGo.countDown();
+
+                    final String title = I18n.t("loc.ui.cropTitle");
+                    final JDialog said = await(() -> Questions.titled(title), 20000);
+
+                    assertNotNull(said,
+                        "a picture the Central Station did not send is only logged, or said under no title of"
+                        + " its own; the user is not told (OB-597)");
+
+                    final JOptionPane message = Questions.pane(said);
+
+                    assertEquals(message.getMessageType(), JOptionPane.ERROR_MESSAGE, "the failure is not said as"
+                        + " an error");
+
+                    assertEquals(message.getMessage(), I18n.t("loc.ui.errorStationPictureUnread"),
+                        "the message is not the worded one with its remedy (a URL belongs in the log)");
+
+                    assertSame(said.getOwner(), window,
+                        "the failure is not said in front of the settings window that asked");
+
+                    Components.run(said::dispose);
+
+                    assertTrue(Components.busySignsIfAnswering(5000).isEmpty(),
+                        "the busy sign stayed up after the fetch failed");
+
+                    assertNull(loc.getLocalImageURL(), "a failed fetch set an icon");
+
+                    // A LATER PRESS fetches again: the guard ends with the fetch
+                    SwingUtilities.invokeLater(press);
+
+                    assertTrue(Settle.until(() -> asked.get() == 2, 10000),
+                        "a press after a failed fetch fetched nothing: the"
+                        + " crop mark stays dead once a fetch has ended (OB-597)");
+
+                    final JDialog again = await(() -> Questions.titled(title), 20000);
+
+                    if (again != null) Components.run(again::dispose);
                 }
+                finally
+                {
+                    letGo.countDown();
 
-                return null;
-            }), window, "the busy sign is not over the settings window whose crop mark was pressed");
-
-            // THE SECOND PRESS while it waits; the busy sign answering means the press has run
-            javax.swing.SwingUtilities.invokeLater(press);
-
-            assertNotNull(Components.busySignsIfAnswering(5000), "the event thread stopped answering");
-
-            assertFalse(Settle.until(() -> asked.get() > 1, 2000), "a second press started a second fetch of the"
-                + " picture while the first was still waiting (OB-597)");
-
-            // THE FAILURE, said in front of the window
-            letGo.countDown();
-
-            final String title = org.traincontrol.util.I18n.t("loc.ui.cropTitle");
-            final javax.swing.JDialog said = awaitADialogTitled(title, 20000);
-
-            assertNotNull(said, "a picture the Central Station did not send is only logged, or said under no title of"
-                + " its own; the user is not told (OB-597)");
-
-            final javax.swing.JOptionPane message = Components.inside(said.getContentPane(),
-                javax.swing.JOptionPane.class);
-
-            assertEquals(message.getMessageType(), javax.swing.JOptionPane.ERROR_MESSAGE, "the failure is not said as"
-                + " an error");
-
-            assertEquals(message.getMessage(), org.traincontrol.util.I18n.t("loc.ui.errorStationPictureUnread"),
-                "the message is not the worded one with its remedy (a URL belongs in the log)");
-
-            assertSame(said.getOwner(), window, "the failure is not said in front of the settings window that asked");
-
-            javax.swing.SwingUtilities.invokeAndWait(said::dispose);
-
-            assertTrue(Components.busySignsIfAnswering(5000).isEmpty(), "the busy sign stayed up after the fetch failed");
-
-            assertNull(loc.getLocalImageURL(), "a failed fetch set an icon");
-
-            // A LATER PRESS fetches again: the guard ends with the fetch
-            javax.swing.SwingUtilities.invokeLater(press);
-
-            assertTrue(Settle.until(() -> asked.get() == 2, 10000), "a press after a failed fetch fetched nothing: the"
-                + " crop mark stays dead once a fetch has ended (OB-597)");
-
-            final javax.swing.JDialog again = awaitADialogTitled(title, 20000);
-
-            if (again != null) javax.swing.SwingUtilities.invokeAndWait(again::dispose);
+                    SettingsWindow.closeIfOpen();
+                }
+            });
         }
         finally
         {
             letGo.countDown();
-
-            support.SettingsWindow.closeIfOpen();
-
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
 
             station.stop(0);
 
@@ -961,194 +884,176 @@ public class testLocIconCrop
     @Test
     public void testAnUnreadablePictureLeavesTheIconAsItWas() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
         // The locomotive database is saved, so only into a data folder of the run's own
-        if (System.getProperty(org.traincontrol.util.Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
+        if (System.getProperty(Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
         {
-            throw new org.testng.SkipException("this saves the locomotive database, and this run has no data folder of"
+            throw new SkipException("this saves the locomotive database, and this run has no data folder of"
                 + " its own (one.sh and battery.sh give it one)");
         }
 
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
-        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        Preferences prefs = TrainControlUI.getPrefs();
 
         boolean cropWas = prefs.getBoolean(Preference.CROP_ICON.key, false);
 
         // The save below changes the run's data; the classes after this one in the lane read it
-        support.SavedData found = support.SavedData.take();
+        SavedData found = SavedData.take();
 
-        File folder = java.nio.file.Files.createTempDirectory("p6icon").toFile();
+        File folder = Files.createTempDirectory("p6icon").toFile();
 
         File good = new File(folder, "p6-good.png");
         File unreadable = new File(folder, "p6-unreadable-" + System.nanoTime() + ".png");
 
         try
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulated();
-
-            ui = windowOver(model);
-
-            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB),
-                "png", good);
-
-            write(unreadable, "a png in name only");
-
-            // Its own locomotive: the run's database is a copy of the worktree's, which may hold none
-            final org.traincontrol.base.Locomotive loc = model.newDCCLocomotive("FR-022 unreadable", 8022);
-
-            final String goodUrl = good.toPath().toUri().toString();
-
-            loc.setLocalImageURL(goodUrl);
-
-            Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
-
-            // CROP UNTICKED, as the chooser opens
-            prefs.putBoolean(Preference.CROP_ICON.key, false);
-
-            java.util.List<String> said;
-
-            try (support.Answering answering = support.Answering.start(message -> null).choosing(unreadable))
+            onAWindow((ui, model) ->
             {
-                ui.locIconActions().setLocIcon(loc, null);
+                ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", good);
 
-                assertTrue(answering.awaitAsked(1, 10000), "an unreadable picture was taken without a word");
+                write(unreadable, "a png in name only");
 
-                said = answering.asked();
-            }
+                // Its own locomotive: the run's database is a copy of the worktree's, which may hold none
+                final Locomotive loc = model.newDCCLocomotive("FR-022 unreadable", 8022);
 
-            assertEquals(said.get(0), org.traincontrol.util.I18n.f("loc.ui.errorPictureCouldNotBeRead",
-                unreadable.getName()), "the refusal does not name the picture");
+                final String goodUrl = good.toPath().toUri().toString();
 
-            Components.drain(4);
+                loc.setLocalImageURL(goodUrl);
 
-            assertEquals(loc.getLocalImageURL(), goodUrl, "an unreadable picture replaced the locomotive's icon");
+                MainWindow.set(ui, "activeLoc", loc);
 
-            model.saveState(false);
+                // CROP UNTICKED, as the chooser opens
+                prefs.putBoolean(Preference.CROP_ICON.key, false);
 
-            String saved = new String(java.nio.file.Files.readAllBytes(new File(org.traincontrol.util.Util.dataPath(
-                org.traincontrol.marklin.MarklinControlStation.DATA_FILE_NAME)).toPath()),
-                java.nio.charset.StandardCharsets.ISO_8859_1);
+                List<String> said;
 
-            assertTrue(saved.contains(good.getName()), "precondition: the saved database does not hold the icon at all");
+                try (Answering answering = Answering.start(message -> null).choosing(unreadable))
+                {
+                    ui.locIconActions().setLocIcon(loc, null);
 
-            assertFalse(saved.contains(unreadable.getName()), "the saved locomotive database names the unreadable"
-                + " picture");
+                    assertTrue(answering.awaitAsked(1, 10000), "an unreadable picture was taken without a word");
+
+                    said = answering.asked();
+                }
+
+                assertEquals(said.get(0), I18n.f("loc.ui.errorPictureCouldNotBeRead",
+                    unreadable.getName()), "the refusal does not name the picture");
+
+                Components.drain(4);
+
+                assertEquals(loc.getLocalImageURL(), goodUrl, "an unreadable picture replaced the locomotive's icon");
+
+                model.saveState(false);
+
+                String saved = new String(Files.readAllBytes(new File(Util.dataPath(
+                    MarklinControlStation.DATA_FILE_NAME)).toPath()),
+                    StandardCharsets.ISO_8859_1);
+
+                assertTrue(saved.contains(good.getName()),
+                    "precondition: the saved database does not hold the icon at all");
+
+                assertFalse(saved.contains(unreadable.getName()), "the saved locomotive database names the unreadable"
+                    + " picture");
+            });
         }
         finally
         {
             prefs.putBoolean(Preference.CROP_ICON.key, cropWas);
 
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
             good.delete();
             unreadable.delete();
             folder.delete();
 
-            try
-            {
-                if (sandbox != null) sandbox.close();
-            }
-            finally
-            {
-                found.putBack();
-            }
+            found.putBack();
         }
     }
 
-    /** The main window over a model, as the application builds it. */
-    private static TrainControlUI windowOver(final org.traincontrol.marklin.MarklinControlStation model) throws Exception
+    /** What a claim does with its main window and the simulated station behind it. */
+    private interface OnTheWindow
     {
-        final TrainControlUI[] made = new TrainControlUI[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-        support.SandboxedWindow.wire(made[0], model);
-
-        // Start-up's posts land first: they set the active locomotive (the database's first, or none) over a claim's
-        Components.drain(4);
-
-        return made[0];
+        void run(TrainControlUI ui, MarklinControlStation model) throws Exception;
     }
 
-    private static void closeTheWindow(final TrainControlUI ui) throws Exception
+    /** Runs a claim on a main window of its own over a simulated station in a sandbox, all closed after it. */
+    private static void onAWindow(OnTheWindow claim) throws Exception
     {
-        if (ui != null) javax.swing.SwingUtilities.invokeAndWait(ui::dispose);
-    }
+        Display.needed("the window needs a display");
 
-    private static <T> T field(Object owner, String name, Class<T> type) throws Exception
-    {
-        return type.cast(Reflect.get(owner.getClass(), owner, name));
-    }
+        LayoutSandbox sandbox = null;
+        MarklinControlStation model = null;
+        TrainControlUI ui = null;
 
-    /** A file chooser showing in a window, within the time, or null. */
-    private static javax.swing.JFileChooser awaitAChooser(long millis) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + millis;
-
-        while (System.currentTimeMillis() < giveUp)
+        try
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
+            // OPENED INSIDE THE TRY (OB-111)
+            sandbox = LayoutSandbox.open();
+            model = TestStation.simulated();
+            ui = Components.onTheEventThread(() -> new TrainControlUI());
 
-                javax.swing.JFileChooser found = chooserIn(((javax.swing.JDialog) window).getContentPane());
+            SandboxedWindow.wire(ui, model);
 
-                if (found != null) return found;
-            }
+            // Start-up's posts land first: they set the active locomotive (the database's first, or none) over a
+            // claim's
+            Components.drain(4);
 
-            Thread.sleep(50);
+            claim.run(ui, model);
         }
-
-        return null;
-    }
-
-    private static javax.swing.JFileChooser chooserIn(java.awt.Container container)
-    {
-        return support.Components.inside(container, javax.swing.JFileChooser.class);
-    }
-
-    /** A showing dialog titled so, within the time, or null. */
-    private static javax.swing.JDialog awaitADialogTitled(String title, long millis) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + millis;
-
-        while (System.currentTimeMillis() < giveUp)
+        finally
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) return (javax.swing.JDialog) window;
-            }
-
-            Thread.sleep(50);
+            Teardown.close(sandbox, model, ui);
         }
-
-        return null;
     }
 
-    private static javax.swing.AbstractButton buttonIn(java.awt.Container container, String text)
+    private static MarklinLocomotive aLocomotive(MarklinControlStation model, int address, String name)
     {
-        for (java.awt.Component child : container.getComponents())
+        return new MarklinLocomotive(model, address, MarklinLocomotive.decoderType.MM2, name);
+    }
+
+    /** What the window's picture tools go by: the power as the station last told it. */
+    private static void setPower(MarklinControlStation model, boolean on) throws Exception
+    {
+        Reflect.set(MarklinControlStation.class, model, "powerState", on);
+    }
+
+    private static boolean offersACrop(Locomotive loc)
+    {
+        return Reflect.<Boolean>call(LocomotiveIconActions.class, null, "offersACrop", loc);
+    }
+
+    /** One of the picture's marks, a private icon of `LocomotiveIconActions`. */
+    private static Icon mark(String name) throws Exception
+    {
+        Constructor<?> made = Class.forName(LocomotiveIconActions.class.getName() + "$" + name)
+            .getDeclaredConstructor();
+
+        made.setAccessible(true);
+
+        return (Icon) made.newInstance();
+    }
+
+    /** What this finds, once it finds something within the time; null when it does not. */
+    private static <T> T await(Supplier<T> what, long millis)
+    {
+        final List<T> found = new ArrayList<>();
+
+        Components.waitFor(() ->
         {
-            if (child instanceof javax.swing.AbstractButton && text.equals(((javax.swing.AbstractButton) child).getText()))
-            {
-                return (javax.swing.AbstractButton) child;
-            }
+            T now = what.get();
 
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.AbstractButton found = buttonIn((java.awt.Container) child, text);
+            return now != null && found.add(now);
+        }, millis);
 
-                if (found != null) return found;
-            }
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** A file chooser showing in a window, or null. */
+    private static JFileChooser chooserShowing()
+    {
+        for (Window window : Window.getWindows())
+        {
+            if (!(window instanceof JDialog) || !window.isShowing()) continue;
+
+            JFileChooser found = Components.inside(((JDialog) window).getContentPane(), JFileChooser.class);
+
+            if (found != null) return found;
         }
 
         return null;
@@ -1163,21 +1068,7 @@ public class testLocIconCrop
     @Test
     public void testTheWrenchHasAJawAtEachEnd() throws Exception
     {
-        java.lang.reflect.Constructor<?> made = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions$WrenchMark")
-            .getDeclaredConstructor();
-
-        made.setAccessible(true);
-
-        javax.swing.Icon wrench = (javax.swing.Icon) made.newInstance();
-
-        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(wrench.getIconWidth(),
-            wrench.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        wrench.paintIcon(null, g, 0, 0);
-
-        g.dispose();
+        BufferedImage drawn = Pixels.of(mark("WrenchMark"));
 
         int w = drawn.getWidth();
         int h = drawn.getHeight();
@@ -1213,104 +1104,62 @@ public class testLocIconCrop
     @Test
     public void testTheIconToolsFollowTheStartUpPowerUntilTheStationSays() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
-        java.lang.reflect.Field power =
-            Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "powerState");
-
-        try
+        onAWindow((ui, model) ->
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
+            MainWindow.set(ui, "activeLoc", aLocomotive(model, 88, "RSA89 start-up"));
 
-            model = support.TestStation.simulated();
+            final JRadioButtonMenuItem on = MainWindow.part(ui, "powerOnStartup");
+            final JRadioButtonMenuItem unchanged = MainWindow.part(ui, "powerNoChangeStartup");
+            final JRadioButtonMenuItem off = MainWindow.part(ui, "powerOffStartup");
 
-            ui = windowOver(model);
+            final JRadioButtonMenuItem was = on.isSelected() ? on : off.isSelected() ? off : unchanged;
+            final boolean startedOn = MainWindow.<Boolean>part(ui, "poweredOnAtStartUp");
 
-            final TrainControlUI window = ui;
-
-            java.lang.reflect.Field active = Reflect.field(TrainControlUI.class, "activeLoc");
-            active.set(ui, new org.traincontrol.marklin.MarklinLocomotive(model, 88,
-                org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "RSA89 start-up"));
-
-            java.lang.reflect.Method offers = Reflect.method(TrainControlUI.class, "offersTheIconTools");
-
-            java.lang.reflect.Field heard = TrainControlUI.class.getDeclaredField("powerHeard");
-            java.lang.reflect.Field atStartUp = TrainControlUI.class.getDeclaredField("poweredOnAtStartUp");
-
-            heard.setAccessible(true);
-            atStartUp.setAccessible(true);
-
-            final javax.swing.JRadioButtonMenuItem on = field(ui, "powerOnStartup", javax.swing.JRadioButtonMenuItem.class);
-            final javax.swing.JRadioButtonMenuItem unchanged = field(ui, "powerNoChangeStartup",
-                javax.swing.JRadioButtonMenuItem.class);
-
-            final javax.swing.JRadioButtonMenuItem off = field(ui, "powerOffStartup", javax.swing.JRadioButtonMenuItem.class);
-
-            final javax.swing.JRadioButtonMenuItem was = on.isSelected() ? on : off.isSelected() ? off : unchanged;
-            final boolean startedOn = atStartUp.getBoolean(ui);
-
-            java.util.concurrent.Callable<Boolean> offered = () ->
+            Callable<Boolean> offered = () ->
             {
-                final boolean[] out = new boolean[1];
+                Components.drain(4);
 
-                for (int pass = 0; pass < 4; pass++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                Components.run(() -> out[0] = (Boolean) offers.invoke(window));
-
-                return out[0];
+                return Components.onTheEventThread(ui::offersTheIconTools);
             };
 
             try
             {
                 // AS AT START-UP, which left the power alone: the model's default, nothing heard, and the preference
                 // changed to Power On since
-                power.set(model, true);
-                heard.set(ui, false);
-                atStartUp.set(ui, false);
+                setPower(model, true);
+                MainWindow.set(ui, "powerHeard", false);
+                MainWindow.set(ui, "poweredOnAtStartUp", false);
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> on.setSelected(true));
+                Components.run(() -> on.setSelected(true));
 
                 assertTrue(offered.call(), "with start-up leaving the power alone and nothing heard, the picture's"
                     + " tools are hidden as if the power were known to be on, as the preference now says Power On");
 
                 // Start-up that turned it on, the preference changed to leave it alone since
-                atStartUp.set(ui, true);
+                MainWindow.set(ui, "poweredOnAtStartUp", true);
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> unchanged.setSelected(true));
+                Components.run(() -> unchanged.setSelected(true));
 
                 assertFalse(offered.call(), "with start-up turning the power on, the picture's tools are offered,"
                     + " because the preference no longer says Power On");
 
                 // And the station saying the power is on, start-up having left it alone
-                atStartUp.set(ui, false);
+                MainWindow.set(ui, "poweredOnAtStartUp", false);
 
-                window.updatePowerState();
+                ui.updatePowerState();
 
                 assertFalse(offered.call(), "with the station saying the power is on, the picture's tools are offered");
             }
             finally
             {
-                javax.swing.SwingUtilities.invokeAndWait(() -> was.setSelected(true));
+                Components.run(() -> was.setSelected(true));
 
-                heard.set(ui, true);
-                atStartUp.set(ui, startedOn);
+                MainWindow.set(ui, "powerHeard", true);
+                MainWindow.set(ui, "poweredOnAtStartUp", startedOn);
+
+                setPower(model, true);
             }
-        }
-        finally
-        {
-            if (model != null) power.set(model, true);
-
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -1324,56 +1173,36 @@ public class testLocIconCrop
     @Test
     public void testTheIconToolsWaitForThePowerOff() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
-        java.lang.reflect.Field power =
-            Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "powerState");
-
-        try
+        onAWindow((ui, model) ->
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
+            final JLabel picture = MainWindow.part(ui, "locIcon");
 
-            model = support.TestStation.simulated();
-
-            ui = windowOver(model);
-
-            final javax.swing.JLabel picture = field(ui, "locIcon", javax.swing.JLabel.class);
-
-            java.lang.reflect.Field active = Reflect.field(TrainControlUI.class, "activeLoc");
-            active.set(ui, new org.traincontrol.marklin.MarklinLocomotive(model, 87,
-                org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "MT-591 power"));
-
-            java.lang.reflect.Method offers = Reflect.method(TrainControlUI.class, "offersTheIconTools");
+            MainWindow.set(ui, "activeLoc", aLocomotive(model, 87, "MT-591 power"));
 
             // THE POWER ON, told as the station tells it
-            power.set(model, true);
+            setPower(model, true);
 
             ui.updatePowerState();
 
             Components.drain(4);
 
-            final String menu = org.traincontrol.util.I18n.t("ui.main.tooltip.locIcon");
+            final String menu = I18n.t("ui.main.tooltip.locIcon");
 
-            assertFalse((Boolean) offers.invoke(ui), "the picture's tools are offered while the power is on (MT-591)");
+            assertFalse(ui.offersTheIconTools(), "the picture's tools are offered while the power is on (MT-591)");
             assertEquals(picture.getToolTipText(), menu, "with the power on the picture does not say it opens the menu");
 
             // AND OFF
-            power.set(model, false);
+            setPower(model, false);
 
             ui.updatePowerState();
 
             Components.drain(4);
 
-            assertTrue((Boolean) offers.invoke(ui), "the picture's tools are not offered with the power off");
+            assertTrue(ui.offersTheIconTools(), "the picture's tools are not offered with the power off");
             assertEquals(picture.getToolTipText(), menu, "with the power off the picture does not say it opens the menu");
 
             // AND THE LOCOMOTIVE LET GO, with nothing left to right-click
-            active.set(ui, null);
+            MainWindow.set(ui, "activeLoc", null);
 
             ui.repaintLoc();
 
@@ -1382,24 +1211,22 @@ public class testLocIconCrop
             assertNull(picture.getToolTipText(), "with no locomotive, the picture still says to right-click it");
 
             // THE POWER TOLD BEFORE A LOCOMOTIVE WITH NO PICTURE IS SHOWN, and after (OB-517): no image load fits it
-            org.traincontrol.base.Locomotive loc = model.getLocByName(model.getLocList().get(0));
+            Locomotive loc = model.getLocByName(model.getLocList().get(0));
 
             loc.setImageURL(null);
             loc.setLocalImageURL(null);
 
-            java.lang.reflect.Field heard = Reflect.field(TrainControlUI.class, "powerHeard");
-
-            power.set(model, true);
+            setPower(model, true);
 
             for (boolean powerFirst : new boolean[] {true, false})
             {
-                heard.set(ui, false);
-                active.set(ui, null);
+                MainWindow.set(ui, "powerHeard", false);
+                MainWindow.set(ui, "activeLoc", null);
                 ui.repaintLoc(true, null);
                 if (powerFirst) ui.updatePowerState();
                 Components.waitForTheLocRender(ui);
 
-                active.set(ui, loc);
+                MainWindow.set(ui, "activeLoc", loc);
                 ui.repaintLoc(true, null);
                 Components.waitForTheLocRender(ui);
                 if (!powerFirst) ui.updatePowerState();
@@ -1408,19 +1235,7 @@ public class testLocIconCrop
                 assertEquals(picture.getToolTipText(), menu,
                     "power told " + (powerFirst ? "before" : "after") + " the locomotive was shown: no tooltip");
             }
-        }
-        finally
-        {
-            closeTheWindow(ui);
-
-            if (model != null)
-            {
-                power.set(model, true);
-                model.stop();
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -1433,92 +1248,69 @@ public class testLocIconCrop
     @Test
     public void testTheIconChooserCanClearTheIcon() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-        File ours = null;
+        // A name of its own in the icon folder, which is the real one (see the first claim of this class)
+        final File ours = anIconFile("fr142_test_");
 
         try
         {
-            // OPENED INSIDE THE TRY (OB-111)
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulated();
-
-            ui = windowOver(model);
-
-            // A name of its own in the icon folder, which is the real one (see the first claim of this class)
-            ours = org.traincontrol.util.Util.getLocIconFile("fr142_test_" + java.util.UUID.randomUUID() + ".png");
-
-            if (ours == null) throw new org.testng.SkipException("the icon folder could not be created here");
-
-            write(ours, "not really a png");
-
-            final String label = org.traincontrol.util.I18n.t("loc.ui.menuClearLocalLocomotiveIcon");
-
-            // A LOCOMOTIVE WITH AN ICON OF THIS COMPUTER'S: the button is there, enabled, and clears it
-            final org.traincontrol.marklin.MarklinLocomotive iconed = new org.traincontrol.marklin.MarklinLocomotive(model,
-                85, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "FR-142 with an icon");
-
-            iconed.setLocalImageURL(ours.toPath().toUri().toString());
-
-            ui.locIconActions().setLocIcon(iconed, null);
-
-            javax.swing.JFileChooser chooser = awaitAChooser(10000);
-
-            assertNotNull(chooser, "Set Local Locomotive Icon opened no icon chooser");
-
-            javax.swing.AbstractButton clear = support.Components.withText(chooser, label);
-
-            assertNotNull(clear, "the icon chooser has no button labelled \"" + label + "\" (FR-142)");
-
-            assertTrue(clear.isEnabled(), "the Clear Icon button is disabled over a locomotive that has an icon");
-
-            javax.swing.SwingUtilities.invokeAndWait(clear::doClick);
-
-            long giveUp = System.currentTimeMillis() + 10000;
-
-            while ((iconed.getLocalImageURL() != null || ours.exists()) && System.currentTimeMillis() < giveUp)
+            onAWindow((ui, model) ->
             {
-                Thread.sleep(50);
-            }
+                write(ours, "not really a png");
 
-            assertNull(iconed.getLocalImageURL(), "the Clear Icon button did not clear the locomotive's icon (FR-142)");
+                final String label = I18n.t("loc.ui.menuClearLocalLocomotiveIcon");
 
-            assertFalse(ours.exists(), "the icon file the locomotive had was left behind, as clearing the icon does not"
-                + " (FR-142)");
+                // A LOCOMOTIVE WITH AN ICON OF THIS COMPUTER'S: the button is there, enabled, and clears it
+                final MarklinLocomotive iconed = aLocomotive(model, 85, "FR-142 with an icon");
 
-            assertNull(awaitAChooser(500), "the chooser was still open after Clear Icon");
+                iconed.setLocalImageURL(ours.toPath().toUri().toString());
 
-            // A LOCOMOTIVE WITH NO ICON: nothing to clear, so the button is disabled
-            final org.traincontrol.marklin.MarklinLocomotive bare = new org.traincontrol.marklin.MarklinLocomotive(model,
-                86, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "FR-142 without an icon");
+                ui.locIconActions().setLocIcon(iconed, null);
 
-            ui.locIconActions().setLocIcon(bare, null);
+                JFileChooser chooser = await(testLocIconCrop::chooserShowing, 10000);
 
-            chooser = awaitAChooser(10000);
+                assertNotNull(chooser, "Set Local Locomotive Icon opened no icon chooser");
 
-            assertNotNull(chooser, "Set Local Locomotive Icon opened no chooser over the locomotive with no icon");
+                AbstractButton clear = Components.withText(chooser, label);
 
-            clear = support.Components.withText(chooser, label);
+                assertNotNull(clear, "the icon chooser has no button labelled \"" + label + "\" (FR-142)");
 
-            assertNotNull(clear, "the icon chooser has no Clear Icon button over a locomotive with no icon");
+                assertTrue(clear.isEnabled(), "the Clear Icon button is disabled over a locomotive that has an icon");
 
-            assertFalse(clear.isEnabled(), "the Clear Icon button is enabled over a locomotive with no icon to clear");
+                Components.run(clear::doClick);
 
-            javax.swing.SwingUtilities.invokeAndWait(chooser::cancelSelection);
+                Components.waitFor(() -> iconed.getLocalImageURL() == null && !ours.exists(), 10000);
+
+                assertNull(iconed.getLocalImageURL(),
+                    "the Clear Icon button did not clear the locomotive's icon (FR-142)");
+
+                assertFalse(ours.exists(),
+                    "the icon file the locomotive had was left behind, as clearing the icon does not"
+                    + " (FR-142)");
+
+                assertNull(await(testLocIconCrop::chooserShowing, 500), "the chooser was still open after Clear Icon");
+
+                // A LOCOMOTIVE WITH NO ICON: nothing to clear, so the button is disabled
+                final MarklinLocomotive bare = aLocomotive(model, 86, "FR-142 without an icon");
+
+                ui.locIconActions().setLocIcon(bare, null);
+
+                chooser = await(testLocIconCrop::chooserShowing, 10000);
+
+                assertNotNull(chooser, "Set Local Locomotive Icon opened no chooser over the locomotive with no icon");
+
+                clear = Components.withText(chooser, label);
+
+                assertNotNull(clear, "the icon chooser has no Clear Icon button over a locomotive with no icon");
+
+                assertFalse(clear.isEnabled(),
+                    "the Clear Icon button is enabled over a locomotive with no icon to clear");
+
+                Components.run(chooser::cancelSelection);
+            });
         }
         finally
         {
-            if (ours != null) ours.delete();
-
-            closeTheWindow(ui);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
+            ours.delete();
         }
     }
 
@@ -1530,29 +1322,16 @@ public class testLocIconCrop
     @Test
     public void testTheRevertHasASolidArrowhead() throws Exception
     {
-        Class<?> mark = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions$RevertMark");
+        Icon revert = mark("RevertMark");
 
-        java.lang.reflect.Constructor<?> made = mark.getDeclaredConstructor();
+        Shape shape = Reflect.call(revert.getClass(), null, "head");
 
-        made.setAccessible(true);
-
-        javax.swing.Icon revert = (javax.swing.Icon) made.newInstance();
-
-        java.awt.Shape shape = (java.awt.Shape) Reflect.method(mark, "head").invoke(null);
-
-        java.awt.geom.Rectangle2D bounds = shape.getBounds2D();
+        Rectangle2D bounds = shape.getBounds2D();
 
         assertTrue(bounds.getWidth() >= 3 && bounds.getHeight() >= 3, "the arrowhead is too small to read as one: "
             + bounds);
 
-        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(revert.getIconWidth(),
-            revert.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        revert.paintIcon(null, g, 0, 0);
-
-        g.dispose();
+        BufferedImage drawn = Pixels.of(revert);
 
         // THE MIDDLE OF THE HEAD, where two barbs leave a gap and a solid head is ink
         int x = (int) Math.floor(bounds.getCenterX());
@@ -1565,18 +1344,6 @@ public class testLocIconCrop
             + " prominent\": " + Integer.toHexString(argb));
     }
 
-    private static void invoke(java.lang.reflect.Method method, Object on)
-    {
-        try
-        {
-            method.invoke(on);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new RuntimeException(e);
-        }
-    }
-
     /**
      * The crop window is owned by the window it is given (MT-703): `crop` asked for the window AROUND its parent, and
      * the main window has none, so the modal crop window opened under an always-on-top main window.
@@ -1586,28 +1353,28 @@ public class testLocIconCrop
     @Test
     public void testTheCropWindowIsOwnedByTheWindowItIsGiven() throws Exception
     {
-        java.lang.reflect.Method ownerOf = Reflect.method(org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.class,
-            "ownerOf", java.awt.Component.class);
-
-        final javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0] = new javax.swing.JFrame());
+        final JFrame frame = Components.onTheEventThread(() -> new JFrame());
 
         try
         {
-            final javax.swing.JPanel inside = new javax.swing.JPanel();
+            final JPanel inside = new JPanel();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].add(inside));
+            Components.run(() -> frame.add(inside));
 
-            assertSame(ownerOf.invoke(null, frame[0]), frame[0], "the crop window given a window is owned by none - the"
+            assertSame(ownerOf(frame), frame, "the crop window given a window is owned by none - the"
                 + " window around it, which a window has not - so it opens under an always-on-top main window");
 
-            assertSame(ownerOf.invoke(null, inside), frame[0], "the crop window given a panel is not owned by the"
+            assertSame(ownerOf(inside), frame, "the crop window given a panel is not owned by the"
                 + " panel's window");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+            Components.run(frame::dispose);
         }
+    }
+
+    private static Window ownerOf(Component parent)
+    {
+        return Reflect.call(LocomotiveIconCropDialog.class, null, "ownerOf", parent);
     }
 }
