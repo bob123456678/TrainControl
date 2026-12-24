@@ -1,6 +1,7 @@
 package org.traincontrol.automation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -115,6 +116,34 @@ public final class TrainFit
         }
 
         return null;
+    }
+
+    /** Where a train's body lies: how far behind the head each place begins, and the rails it is sure to lie on, as driven. */
+    static final class Body
+    {
+        final Map<String, Integer> reach = new LinkedHashMap<>();
+        List<Edge> rails = Collections.emptyList();
+    }
+
+    /** The same rule, with the cars' own switches: a turned train leaves by no other leg of a switch they lie on (OB-741). */
+    static String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc, Body body)
+    {
+        for (int i = 0; i < path.size() && i < body.rails.size(); i++)
+        {
+            Edge in = body.rails.get(body.rails.size() - 1 - i);
+            List<String> out = path.get(i).getPlaceIds(), came = in.getPlaceIds();
+            if (!in.getEnd().isSamePlaceAs(path.get(i).getStart())) break;
+
+            // The rail it came in by, backwards: from the square before the one it ends on to the place it starts at
+            int at = 0, back = came.size() - 2;
+            while (back >= 0 && at < out.size() && out.get(at).equals(came.get(back--))) at++;
+
+            if (at == came.size() - 1 && path.get(i).getEnd().isSamePlaceAs(in.getStart())) continue;
+            if (at == 0 || at == out.size() || !body.reach.containsKey(out.get(at - 1))) break;
+            return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(path.get(i)));
+        }
+
+        return whyItWouldMeetItsOwnTail(path, loc, body.reach);
     }
 
     /**
@@ -682,23 +711,16 @@ public final class TrainFit
      * Where a train's body lies at a Point, with how far behind the head each place begins (OB-294): along the road
      * given (a Return Home plan's), else what the Point records.
      */
-    Map<String, Integer> bodyOfATrainAt(Point standing, Locomotive loc, List<Edge> road)
+    Body bodyOfATrainAt(Point standing, Locomotive loc, List<Edge> road)
     {
-        Map<String, Integer> reach = new LinkedHashMap<>();
+        Body body = new Body();
+        if (standing == null || loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return body;
 
-        if (standing == null || loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return reach;
+        boolean given = road != null && !road.isEmpty();
+        body.rails = owner.standingTrains().walkTail(standing, loc, given
+            ? owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing) : standing.getArrivedFrom(),
+            given ? road : standing.getArrivedAlong(), new LinkedHashMap<>(), new LinkedHashMap<>(), body.reach);
 
-        if (road != null && !road.isEmpty())
-        {
-            owner.standingTrains().walkTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road,
-                new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
-        }
-        else
-        {
-            owner.standingTrains().walkTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
-                new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
-        }
-
-        return reach;
+        return body;
     }
 }

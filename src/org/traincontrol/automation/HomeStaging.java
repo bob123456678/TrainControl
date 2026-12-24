@@ -102,7 +102,7 @@ public final class HomeStaging
     private Map<Locomotive, List<Edge>> movedAlong = new HashMap<>();
 
     /** A train's body at a square, by the square, the train and the road the plan moved it along (OB-294). */
-    private final Map<List<Object>, Map<String, Integer>> bodies = new HashMap<>();
+    private final Map<List<Object>, TrainFit.Body> bodies = new HashMap<>();
 
     /** What the greedy pass left in `movedAlong`, for A* to start from. */
     private Map<Locomotive, List<Edge>> greedyMovedAlong = new HashMap<>();
@@ -938,7 +938,7 @@ public final class HomeStaging
             cameAlong = null;
         }
 
-        final Map<String, Integer> ownBody = this.layout == null ? null
+        final TrainFit.Body ownBody = this.layout == null ? new TrainFit.Body()
             : this.bodies.computeIfAbsent(java.util.Arrays.asList(from, loc, cameAlong),
                 key -> this.layout.fit().bodyOfATrainAt(from, loc, (List<Edge>) key.get(2)));
 

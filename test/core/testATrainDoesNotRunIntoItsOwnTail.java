@@ -713,4 +713,70 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
         }
     }
+
+    /**
+     * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
+     * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
+     * its cars are across it (OB-741).  A train of 1 stops short of the switch and goes, as does one with no length.
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, and this fails.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
+    {
+        java.lang.reflect.Method route = Reflect.method(org.traincontrol.automation.HomeStaging.class,
+            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+
+        // The first station that way, by LowerFrontPre, too short for a train of 4
+        Point beyond = layout.getPoint("ParkingTrack11");
+        layout.setSimulate(true);
+
+        for (int length : new int[] {4, 2, 1, 0})
+        {
+            train.setTrainLength(length);
+            assertTrue(layout.moveLocomotive(OUR_TRAIN, "ParkingTrack12", true), "precondition: no ParkingTrack12");
+
+            try
+            {
+                List<Edge> in = null;
+                for (List<Edge> path : layout.getPossiblePaths(train, true))
+                {
+                    if (path.size() == 1 && lowerFront.contains(path.get(0).getEnd()) && path.get(0).getEnd().isTerminus()) in = path;
+                }
+                assertNotNull(in, "precondition: ParkingTrack12 offers no way to LowerFront for a train of " + length);
+                assertTrue(layout.journeys().executePathByHand(in, train, 40, null, -1), "precondition: it did not go there");
+
+                Point at = layout.getLocomotiveLocation(train);
+                Edge other = null;
+                for (Edge out : layout.getNeighbors(at)) if (out.getEnd().getName().startsWith("LowerFrontPre")) other = out;
+                assertNotNull(other, "precondition: no rail from " + at + " to LowerFrontPre");
+
+                boolean goes = length < 2;
+                String which = "a train of " + length + " turned at LowerFront with its cars back to ParkingTrack12";
+
+                boolean offered = false;
+                for (List<Edge> path : layout.getPossiblePaths(train, false)) offered |= path.get(0) == other;
+                assertEquals(offered, goes, which + ": offered LowerFrontPre over the switch at 10,14");
+                assertEquals(layout.isPathClear(Arrays.asList(other), train, false), goes, which + ": the path check itself");
+
+                List<Edge> picked = layout.pickPath(train);
+                assertTrue(goes || picked == null || picked.get(0) != other, which + ": autonomy picks " + picked);
+
+                org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+                Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.field(
+                    org.traincontrol.automation.HomeStaging.class, "start").get(staging);
+                assertEquals(route.invoke(staging, start, new java.util.HashSet<String>(), train, at, beyond) != null,
+                    goes, which + ": Return Home plans it over the switch");
+
+                String said = layout.explainDestinations(train, true).get(beyond.getName());
+                if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
+                    Reflect.method(Layout.class, "placeNameOf", Edge.class).invoke(null, other)), which + ": Why Not Moving?");
+            }
+            finally
+            {
+                layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
+            }
+        }
+    }
 }
