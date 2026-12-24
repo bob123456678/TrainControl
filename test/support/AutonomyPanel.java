@@ -2,29 +2,29 @@ package support;
 
 import java.awt.Window;
 import java.util.ArrayList;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import javax.swing.AbstractButton;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import support.Components;
 
 /** The autonomy editor's panel, in an editor or alone: opened, clicked and read, and the only class that names its private members. */
 public final class AutonomyPanel
@@ -328,7 +328,7 @@ public final class AutonomyPanel
 
         while (System.currentTimeMillis() < until)
         {
-            Components.run(() -> { });
+            SwingUtilities.invokeAndWait(() -> { });
 
             editor = MainWindow.openEditor(ui);
 
@@ -340,11 +340,11 @@ public final class AutonomyPanel
         assertTrue(editor != null && AutonomyEditorPanel.of(editor) != null, "precondition: the autonomy editor did not open");
 
         // The reveal and the outline are posted twice over behind the editor's own build.
-        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
+        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
         Thread.sleep(500);
 
-        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
+        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
         return AutonomyEditorPanel.of(editor);
     }
@@ -363,7 +363,7 @@ public final class AutonomyPanel
             ui.editorWindows().autonomyEditorClosed();
         });
 
-        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
+        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
         MainWindow.set(ui, "openEditor", null);
     }
