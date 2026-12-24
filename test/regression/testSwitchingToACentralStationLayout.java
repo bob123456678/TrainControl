@@ -689,10 +689,10 @@ public class testSwitchingToACentralStationLayout
             + " recorded. Lower MODELS_WITHOUT_A_SANDBOX to " + loose + " so the improvement is kept.");
     }
 
-    /** Where a window is built, qualified or not, or by the helper that opens no sandbox of its own. */
+    /** Where a window is built, qualified or not, or by a helper that opens no sandbox of its own. */
     private static final java.util.regex.Pattern WINDOW_BUILT =
         java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(|"
-            + "SandboxedWindow\\s*\\.\\s*openSettled\\s*\\(");
+            + "SandboxedWindow\\s*\\.\\s*openSettled\\s*\\(|\\.\\s*openWindow\\s*\\(");
 
     /** Calls to the support helpers that build a window behind their own sandbox. */
     private static final java.util.regex.Pattern WINDOW_HELPER_CALLED = java.util.regex.Pattern.compile(

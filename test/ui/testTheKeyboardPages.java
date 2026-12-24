@@ -25,7 +25,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ThreadPoolExecutor;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -462,7 +461,7 @@ public class testTheKeyboardPages
     @Test
     public void testAPictureNotReadIsAskedForAgainAtTheNextSync() throws Exception
     {
-        ThreadPoolExecutor loader = (ThreadPoolExecutor) field0("ImageLoader");
+        ThreadPoolExecutor loader = MainWindow.part(ui, "ImageLoader");
         File picture = pictureFile();
         byte[] readable = java.nio.file.Files.readAllBytes(picture.toPath());
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
