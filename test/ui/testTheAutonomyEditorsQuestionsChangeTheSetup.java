@@ -1037,6 +1037,29 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         }
     }
 
+    /**
+     * Exclude Page puts Mass Edit down, prompt included, and grays it.
+     *
+     * MUTATION: put down One-Way Run only, or leave Mass Edit enabled, and this fails.
+     */
+    @Test
+    public void testExcludePagePutsMassEditDown() throws Exception
+    {
+        AbstractButton pick = support.StationDoors.part(editor, "autonomy.pickStations", AbstractButton.class);
+
+        Components.press(pick);
+        Components.settle();
+
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.STATIONS, "precondition: Mass Edit is not armed");
+
+        pressAndAnswer(Components.withText(editor, I18n.t("autosetup.ui.btnExcludeThisPage")), message -> yes());
+
+        assertTrue(session.getStore().getExcludedPages().contains(PAGE), "precondition: the page was not excluded");
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.NONE, "Mass Edit is still armed");
+        assertFalse(pick.isSelected() || pick.isEnabled(), "the Mass Edit button is still offered");
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());

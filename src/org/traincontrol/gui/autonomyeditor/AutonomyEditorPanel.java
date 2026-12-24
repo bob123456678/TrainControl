@@ -4108,20 +4108,17 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // Nothing else here works on an ignored page: grayed, not hidden, so the column keeps its shape.
         if (testButton != null) testButton.setEnabled(!ignored);
         if (whyButton != null) whyButton.setEnabled(!ignored);
+        if (oneWayButton != null) oneWayButton.setEnabled(!ignored);
+        if (pickButton != null) pickButton.setEnabled(!ignored);
 
-        // And One-Way Run (OB-235), put down here if armed, not through cancelPendingGesture, which refreshes.
-        if (oneWayButton != null)
+        // An armed one is put down here (OB-235), not through cancelPendingGesture, which refreshes.
+        if (ignored && tool != Tool.NONE)
         {
-            oneWayButton.setEnabled(!ignored);
+            for (JToggleButton each : toolButtons) each.setSelected(false);
 
-            if (ignored && tool == Tool.ONE_WAY)
-            {
-                tool = Tool.NONE;
-                oneWayFrom = null;
-                oneWayButton.setSelected(false);
-
-                say(hint, I18n.t("autosetup.ui.hintClickToCycle"));
-            }
+            tool = Tool.NONE;
+            clearGesture();
+            backToEditing();
         }
 
         // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
