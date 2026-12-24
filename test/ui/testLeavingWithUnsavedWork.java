@@ -2281,22 +2281,21 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
     }
 
-    @DataProvider(name = "waysToDeleteATrain")
-    public static Object[][] waysToDeleteATrain()
-    {
-        return new Object[][] {{"Cancel"}, {"page"}};
-    }
-
     /**
      * A train deleted with the track editor open leaves nothing at its station once an edit is thrown away: no facing
      * and no side it arrived by for the next train there (OB-682).
      *
      * MUTATION: in `SetupRepairs.repairLocomotiveInPoints`, leave out the facing.
      */
-    @Test(timeOut = 120000, dataProvider = "waysToDeleteATrain")
-    public void testATrainDeletedBeforeADiscardLeavesNothingAtItsStation(String way) throws Exception
+    @Test(timeOut = 120000)
+    public void testATrainDeletedBeforeADiscardLeavesNothingAtItsStation() throws Exception
     {
-        final String train = "EN57-947";
+        deleteAndThrowAwayBy("Cancel", "EN57-947");
+        deleteAndThrowAwayBy("page", "EN57-203");
+    }
+
+    private void deleteAndThrowAwayBy(String way, String train) throws Exception
+    {
         final TileKey station = org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
             ui.whereTheTrainsAre().get(train)[3]);
         final Watched editor = editPage(MAIN, false);

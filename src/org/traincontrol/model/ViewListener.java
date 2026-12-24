@@ -358,7 +358,7 @@ public interface ViewListener
         logf(key, args);
     }
     public Feedback newFeedback(int id, CANMessage message);
-    /** Has every accessory, sensor and route redraw its squares and drop those of closed windows. */
+    /** Redraws every device's squares, dropping closed windows'. */
     public void updateDiagramTiles();
 
     /**
