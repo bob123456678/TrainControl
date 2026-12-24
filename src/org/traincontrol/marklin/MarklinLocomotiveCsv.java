@@ -818,7 +818,7 @@ public final class MarklinLocomotiveCsv
 
     static
     {
-        for (String language : new String[] {"", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
+        for (String language : new String[] {"", "cs", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
         {
             ResourceBundle bundle = ResourceBundle.getBundle("org.traincontrol.resources.messages",
                 language.isEmpty() ? Locale.ROOT : new Locale(language));

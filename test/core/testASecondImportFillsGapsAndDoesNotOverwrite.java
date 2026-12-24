@@ -191,12 +191,13 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         }
 
         // AND IN EACH LANGUAGE'S OWN FORM: French says 0 in the singular, and Polish has a form for 2 to 4 but not 12
-        // to 14 - asked of the bundle's own One, Few and plain keys
+        // to 14, and for 22, where Czech has it for 2 to 4 alone (22 and 0 take the plain one) - asked of the bundle's own One, Few and plain keys
         String[][] keys = {{"sharedSquaresSentence", "autosetup.ui.importSharedSquares"},
             {"leftBehindSentence", "autosetup.ui.leftBehind"}};
 
         Object[][] forms = {{"fr", 0, "One"}, {"fr", 2, ""}, {"pl", 1, "One"}, {"pl", 2, "Few"}, {"pl", 5, ""},
-            {"pl", 12, ""}, {"pl", 22, "Few"}};
+            {"pl", 12, ""}, {"pl", 22, "Few"}, {"cs", 0, ""}, {"cs", 1, "One"}, {"cs", 2, "Few"}, {"cs", 4, "Few"},
+            {"cs", 5, ""}, {"cs", 22, ""}};
 
         java.util.Locale was = org.traincontrol.util.I18n.getLocale();
 

@@ -2151,8 +2151,10 @@ public class testLocMappingPages
         assertTrue(lower.contains("name of the locomotive"), "the tooltip no longer says the number goes above the name of the"
             + " locomotive: " + english);
 
-        for (String language : new String[] {"da", "de", "es", "fr", "it", "nl", "pl", "sv"})
+        for (String language : support.LanguageFit.BUNDLED)
         {
+            if ("en".equals(language)) continue;
+
             String there = bundleValue("messages_" + language + ".properties", key);
 
             assertNotNull(there, "the " + language + " bundle has no tooltip for Show Page Numbers");
