@@ -692,10 +692,10 @@ public class testDownloadingTheStationsLayout
 
             if (fromLocal)
             {
-                String master = ((org.traincontrol.marklin.file.CS2File) Reflect.get(
-                    org.traincontrol.marklin.MarklinControlStation.class, rig.model, "fileParser")).getLayoutMasterURL();
+                String reads = ((org.traincontrol.marklin.file.CS2File) Reflect.get(
+                    org.traincontrol.marklin.MarklinControlStation.class, rig.model, "fileParser")).localLayoutFolder();
 
-                assertTrue(master.contains(local.getAbsolutePath()), "from a folder, the parser reads " + master);
+                assertEquals(reads, local.getAbsolutePath(), "from a folder, the parser reads another");
                 continue;
             }
 

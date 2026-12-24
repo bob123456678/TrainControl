@@ -584,7 +584,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
             if (!"".equals(overrideLayoutPath) && Preference.node() != null)
             {
-                fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
+                fileParser.setLayoutDataLoc(new File(overrideLayoutPath).toURI().toString());
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
                 if (debug) this.logf("layout.configFolderStructureHint");
             
@@ -611,7 +611,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                             this.layoutFolderUnread = overrideLayoutPath;
                             this.logf(Level.SEVERE, "layout.ui.errorFolderUnreadLayoutKept", overrideLayoutPath);
                         }
-                        if (this.layoutFolderRead != null) fileParser.setLayoutDataLoc("file:///" + this.layoutFolderRead + "/");
+                        if (this.layoutFolderRead != null) fileParser.setLayoutDataLoc(new File(this.layoutFolderRead).toURI().toString());
                         else fileParser.setDefaultLayoutDataLoc();
                         return;
                     }
@@ -4406,8 +4406,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private static String pathOf(String url)
     {
         if (url == null || !url.startsWith("file:")) return url;
-        // Built from the folder's path as it is (CS2File.getLayoutURL), so nothing in it is escaped
-        return new File(url.substring(5).replaceFirst("^/+(?=[A-Za-z]:)", "")).getPath();
+        return new File(java.net.URI.create(url)).getPath();
     }
 
     /** Per page file that missed route renumbers, those renumbers, {from, to}, in order (OB-579). */
