@@ -8,6 +8,7 @@ import javax.swing.table.DefaultTableModel;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -274,8 +275,9 @@ public final class TimetableTab
 
                     if (!input.trim().matches("[0-9]{1,6}"))
                     {
-                        JOptionPane.showMessageDialog(this.ui.frame(),
-                            I18n.f("timetable.ui.errorDelayOutOfRange", "999999"));
+                        Dialogs.option(null, this.ui.frame(), I18n.f("timetable.ui.errorDelayOutOfRange", "999999"),
+                            I18n.t("timetable.ui.menuChangeDelay"), JOptionPane.DEFAULT_OPTION,
+                            JOptionPane.INFORMATION_MESSAGE, null, null);
                         return;
                     }
 

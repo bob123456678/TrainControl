@@ -122,9 +122,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         if (ui.getActiveLoc() == null || !name.equals(ui.getActiveLoc().getName())) ui.mapLocToCurrentButton(name);
 
-        for (long end = System.currentTimeMillis() + 10000; (ui.getActiveLoc() == null
-            || !name.equals(ui.getActiveLoc().getName())) && System.currentTimeMillis() < end; )
-                Components.drain(1);
+        Components.waitFor(() -> ui.getActiveLoc() != null && name.equals(ui.getActiveLoc().getName()), 10000);
 
         assertNotNull(ui.getActiveLoc(), "precondition: " + name + " could not be made the active locomotive");
 
