@@ -2080,7 +2080,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
             "testAStationTurnedWithItsTrainAndBackIsAsItWas", "testACutPastedOnAnotherPageBringsItsSettings",
-            "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift").contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
+            "testACutStationBuiltOnIsToldOnce", "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift")
+                .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
 
@@ -2478,6 +2479,56 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertNotEquals(atStation(station, "facing"), facing, "the change of direction is lost");
         theTrainAsRailwayAndSetupHaveIt(station);
+    }
+
+    /**
+     * A piece put down or dragged onto the empty square of a station cut takes the station's settings, and that is told
+     * once, also after a visit to another page; Undo brings it back (OB-729).
+     *
+     * MUTATION: in `LayoutEditorUndo.tellTheSetup`, say nothing of the names lost, and this fails.
+     */
+    @Test(timeOut = 200000, dataProvider = "waysToBuildOnACut")
+    public void testACutStationBuiltOnIsToldOnce(boolean dragged, boolean visit) throws Exception
+    {
+        final Watched editor = editPage(MAIN, false);
+        final TileKey station = new TileKey(MAIN, 13, 9);
+
+        cutX = station.getX();
+        cutY = station.getY();
+        cutWide = cutHigh = 1;
+        for (String step : visit ? new String[] {"cut", "go B", "go A"} : new String[] {"cut"}) doStep(editor, step, null);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            // Off the page, or off the palette, which has no square
+            final org.traincontrol.gui.layout.LayoutLabel piece = Components.find(editor.window,
+                org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+                && each.getComponent().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT
+                && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) >= 0 == dragged);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                editor.window.initCopy(piece, dragged ? null : piece.getComponent(), dragged);
+                editor.window.executeTool(Components.find(editor.window, org.traincontrol.gui.layout.LayoutLabel.class, each ->
+                    each.getComponent() == null && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) == 13
+                    && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getY", each) == 9));
+            });
+            answering.awaitAsked(1, 10000);
+            SwingUtilities.invokeAndWait(editor.window::undo);
+            assertTrue(ui.getAutonomySession().getStore().isStation(station), "Undo did not bring the station back: " + answering.asked());
+            SwingUtilities.invokeAndWait(editor.window::redo);
+            saveAndClose(editor);
+            Components.settle();
+
+            assertEquals(answering.asked().stream().filter(each -> each.contains("BottomInner")).count(), 1,
+                "told: " + answering.asked());
+        }
+    }
+
+    @DataProvider(name = "waysToBuildOnACut")
+    public static Object[][] waysToBuildOnACut()
+    {
+        return new Object[][] {{false, false}, {false, true}, {true, true}};
     }
 
     private void doStep(Watched editor, String step, Map<String, int[]> places) throws Exception

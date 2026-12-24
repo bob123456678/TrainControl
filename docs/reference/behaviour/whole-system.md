@@ -187,8 +187,9 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
 - Track cut on one page and pasted on another brings its settings as on one page (FR-352). Until the paste they stay
   with the squares emptied, which count as there for every save (`AutonomySession.squaresThere`), and the railway folds no
   train meanwhile, as after a move; the editor holds the cut and is asked. Once it is pasted, let go of, or the editor
-  closes, the next save tells what no paste took. The paste's undo step holds the setup of
-  both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none, nor
+  closes, the next save tells what no paste took; a station whose empty square is built on is told at once (OB-729). A
+  train whose direction changes meanwhile takes the other way of the piece held (OB-728). The paste's undo step holds the
+  setup of both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none, nor
   does a cut whose page was renamed or deleted since.
 - Cancel also keeps what the railway changed alone while the editor was open (an Auto tab setting, a timetable entry, a
   card's pause), with the legs of a kept timetable carried to the names of the edit's last build (OB-343). That holds

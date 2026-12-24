@@ -12,12 +12,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.gui.util.Dialogs;
+import org.traincontrol.util.I18n;
 
 /**
  * The track editor's undo and redo: taking a snapshot of the page and of its station captions before an edit, and
@@ -187,11 +191,13 @@ final class LayoutEditorUndo
         AutonomyCompanionStore store = autonomy.getStore();
         LayoutEditor.HeldGroup held = this.editor.groupClipboard;
         boolean changed;
+        Map<TileGraph.TileKey, String> lost = namesOnEmptySquares(store);
         // What is waiting is in the setup for the change alone, to follow it: nothing off the page is ever written
         if (held != null) store.restorePage(AWAY, held.waiting);
         try
         {
             changed = change.test(autonomy);
+            lost.values().removeAll(store.getPointNames().values());
         }
         finally
         {
@@ -200,7 +206,22 @@ final class LayoutEditorUndo
         }
 
         if (changed) this.editor.rememberAutonomy(autonomy);
+        if (!lost.isEmpty()) SwingUtilities.invokeLater(() -> Dialogs.option(this.editor, this.editor.parent.frame(),
+            I18n.t("autosetup.ui.infoNamesForgotten") + "\n\n    " + String.join("\n    ", lost.values()),
+            I18n.t("autosetup.ui.titleSetupTidied"), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null));
         return changed;
+    }
+
+    /** The stations kept for squares empty before this edit, as a cut leaves them: lost, and told, when built on (OB-729). */
+    private Map<TileGraph.TileKey, String> namesOnEmptySquares(AutonomyCompanionStore store)
+    {
+        Map<TileGraph.TileKey, String> names = new HashMap<>();
+        for (TileGraph.TileKey at : store.getNamedTiles())
+        {
+            if (at.getPage().equals(this.editor.layout.getName()) && this.editor.previousLayoutComponents.peek().page.stream()
+                .noneMatch(was -> was.getX() == at.getX() && was.getY() == at.getY())) names.put(at, store.getPointName(at));
+        }
+        return names;
     }
 
     /** Every snapshot of the setup held here, for a repair of what they name. */
