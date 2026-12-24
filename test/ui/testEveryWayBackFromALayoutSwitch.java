@@ -1,14 +1,18 @@
 package ui;
 
+import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.swing.AbstractButton;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -17,12 +21,14 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.layout.LayoutPopupWindow;
-import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
-import support.Reflect;
+import support.EditorWindow;
+import support.MainWindow;
+import support.Mouse;
+import support.PageWindow;
 import support.StandInStation;
 import support.StationRig;
 import support.Trees;
@@ -40,34 +46,24 @@ public class testEveryWayBackFromALayoutSwitch
     private File a;
     private File b;
     private int made;
-    /** The station has no track diagram stored. */
-    private volatile boolean emptied;
-    private String recentWas;
-    private String lastLocalWas;
 
     @BeforeMethod
     public void openOnTheStation() throws Exception
     {
         support.Display.needed("the doors are menu items of the main window");
 
-        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
-        lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
         root = Files.createTempDirectory("tc-way-back").toFile();
-        a = copyOfTheTestLayout(new File(root, "A"));
-        b = copyOfTheTestLayout(new File(root, "B"));
+        a = new File(root, "A");
+        b = new File(root, "B");
+        Trees.copyForTheRun(new File("test/test_layout"), a);
+        Trees.copyForTheRun(new File("test/test_layout"), b);
 
-        emptied = false;
-        java.util.function.BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", null);
-        rig = new StationRig(root, (path, n) -> emptied && "/config/gleisbild.cs2".equals(path)
-            ? "[gleisbild]\nversion\n .major=1\n".getBytes() : cs3.apply(path, n),
-            true, true);
-        ui = (TrainControlUI) rig.model.getGUI();
+        rig = new StationRig(root, StandInStation.cs3("260", null), true, true);
+        ui = rig.ui();
 
         assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty(), 30000),
             "precondition: the window did not read the station's pages");
-
-        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, a.getPath() + "\n" + b.getPath());
-
+        recentLayoutsAre(a, b);
         Components.settle();
     }
 
@@ -76,27 +72,14 @@ public class testEveryWayBackFromALayoutSwitch
     {
         try
         {
-            support.EditorWindow.closeAll();
+            EditorWindow.closeAll();
+            StationRig.closeThePageWindows();
 
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof LayoutPopupWindow) w.dispose();
-
-                    closing.dispose();
-                });
-            }
+            if (ui != null) Components.run(ui::dispose);
         }
         finally
         {
             if (rig != null) rig.close();
-
-            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
-            putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
-
             Trees.delete(root);
         }
     }
@@ -126,11 +109,44 @@ public class testEveryWayBackFromALayoutSwitch
         everySwitchThenEveryWayBack(false);
     }
 
+    private void everySwitchThenEveryWayBack(boolean withWindows) throws Exception
+    {
+        List<String> wrong = new ArrayList<>();
+
+        for (Door first : Door.values())
+        {
+            for (Door back : new Door[] {Door.RECENT, Door.OPEN, Door.CREATE, Door.STATION})
+            {
+                if (first == Door.STATION && back == Door.STATION) continue;
+
+                // Download needs the station's layout, every other switch a local one
+                if (first == Door.DOWNLOAD && !ui.isRemoteLayout())
+                {
+                    assertLands(Door.STATION, null, "setting up on the station's layout");
+                }
+                else if (first != Door.DOWNLOAD && !a.getPath().equals(ui.localLayoutPath()))
+                {
+                    assertLands(Door.OPEN, a, "setting up on A");
+                }
+
+                if (withWindows) twoPageWindows();
+                String one = whatIsWrongAfter(first);
+
+                if (withWindows) twoPageWindows();
+                String two = whatIsWrongAfter(back);
+
+                if (one != null || two != null) wrong.add(first + " then " + back + ": " + one + " / " + two);
+            }
+        }
+
+        assertEquals(wrong, new ArrayList<String>(), "a way back did not land on the layout chosen");
+    }
+
     /**
-     * Opening a layout while a sync runs is refused on screen, at Recent Layouts, at Create New Layout and at Switch to Central Station Layout, and the
-     * layout open stays the one open: the sync it needs would be turned away, reading nothing, while the window took
-     * the new folder for the layout and logged it loaded (MT-996).  The log says which folder Recent Layouts was asked
-     * for, before any gate, so a choice that seems to do nothing shows whether it arrived.
+     * Opening a layout while a sync runs is refused on screen, at Recent Layouts, at Create New Layout and at Switch to
+     * Central Station Layout, and the layout open stays the one open: the sync it needs would be turned away, reading
+     * nothing, while the window took the new folder for the layout and logged it loaded (MT-996).  The log says which
+     * folder Recent Layouts was asked for, before any gate, so a choice that seems to do nothing shows whether it arrived.
      *
      * MUTATION: leave out the `refuseWhileASyncRuns()` of `TrainControlUI.openLayoutFolder`, and Recent Layouts says
      * nothing and records B as the layout open over A's pages; leave it out of `createAndApplyEmptyLayout`, and Create
@@ -140,9 +156,9 @@ public class testEveryWayBackFromALayoutSwitch
     @Test(timeOut = 120000)
     public void testOpeningALayoutWhileASyncRunsSaysSoAndChangesNothing() throws Exception
     {
-        landed(Door.RECENT.go(this, a), "setting up on A");
+        assertLands(Door.RECENT, a, "setting up on A");
 
-        AtomicBoolean syncing = (AtomicBoolean) Reflect.get(TrainControlUI.class, ui, "syncInFlight");
+        AtomicBoolean syncing = MainWindow.part(ui, "syncInFlight");
         String running = I18n.t("ui.infoSyncAlreadyRunning");
 
         syncing.set(true);
@@ -156,12 +172,10 @@ public class testEveryWayBackFromALayoutSwitch
 
                 try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(target))
                 {
-                    door.press(this, target);
-
+                    press(door, target);
                     assertTrue(answering.awaitAsked(door == Door.CREATE ? 2 : 1, 15000)
                         && answering.asked().contains(running), door + " did not say a sync is running: "
                         + answering.asked());
-
                     Components.settle();
                 }
 
@@ -183,7 +197,7 @@ public class testEveryWayBackFromALayoutSwitch
             syncing.set(false);
         }
 
-        landed(Door.RECENT.go(this, b), "Recent Layouts once the sync had ended");
+        assertLands(Door.RECENT, b, "Recent Layouts once the sync had ended");
     }
 
     /**
@@ -196,25 +210,22 @@ public class testEveryWayBackFromALayoutSwitch
     @Test(timeOut = 120000)
     public void testAfterAGoneFolderTheOthersStillOpen() throws Exception
     {
-        landed(Door.RECENT.go(this, a), "setting up on A");
+        assertLands(Door.RECENT, a, "setting up on A");
 
         File gone = new File(root, "gone");
 
-        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key,
-            a.getPath() + "\n" + gone.getPath() + "\n" + b.getPath());
+        recentLayoutsAre(a, gone, b);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             chooseFromRecentLayouts(gone);
-
             assertTrue(answering.awaitAsked(1, 15000), "choosing a folder that is gone said nothing");
             assertEquals(answering.asked().get(0), I18n.f("ui.main.toolbar.errorRecentLayoutGone", gone.getPath()));
-
             Components.settle();
         }
 
-        landed(Door.RECENT.go(this, b), "Recent Layouts after a gone folder was said");
-        landed(Door.RECENT.go(this, a), "Recent Layouts a second time after a gone folder was said");
+        assertLands(Door.RECENT, b, "Recent Layouts after a gone folder was said");
+        assertLands(Door.RECENT, a, "Recent Layouts a second time after a gone folder was said");
     }
 
     /**
@@ -231,63 +242,62 @@ public class testEveryWayBackFromALayoutSwitch
         final String diagram = I18n.t("ui.tooltip.Layout"), edit = I18n.t("ui.main.tooltip.editLayout");
         final String none = I18n.t("layout.ui.tooltipNoDiagramYet");
         final String localOnly = I18n.t("layout.ui.errorEditingOnlySupportedForLocalFiles");
+        final String needsLoaded = I18n.t("autosetup.ui.tooltipNeedsLoaded");
 
-        says("on the station's layout", diagram, I18n.t("autosetup.ui.tooltipNeedsLocalLayout"), localOnly);
+        assertTooltips("on the station's layout", diagram, I18n.t("autosetup.ui.tooltipNeedsLocalLayout"), localOnly);
 
-        landed(Door.OPEN.go(this, a), "setting up on A");
-        says("on a folder with nothing loaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+        assertLands(Door.OPEN, a, "setting up on A");
+        assertTooltips("on a folder with nothing loaded", diagram, needsLoaded, edit);
 
-        Components.press((AbstractButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton"));
-        assertTrue(Components.waitFor(() -> !support.EditorWindow.editors().isEmpty()
-            && support.EditorWindow.editors().get(0).isShowing(), 30000), "precondition: Edit opened no editor");
-        says("with an editor open", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"),
-            I18n.t("autosetup.ui.errorEditorAlreadyOpen"));
-        final java.awt.Window editor = support.EditorWindow.editors().get(0);
-        SwingUtilities.invokeLater(() -> editor.dispatchEvent(new java.awt.event.WindowEvent(editor,
-            java.awt.event.WindowEvent.WINDOW_CLOSING)));
-        says("with the editor closed", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+        Components.press(MainWindow.part(ui, "editLayoutButton"));
+        assertTrue(Components.waitFor(() -> !EditorWindow.editors().isEmpty()
+            && EditorWindow.editors().get(0).isShowing(), 30000), "precondition: Edit opened no editor");
+        assertTooltips("with an editor open", diagram, needsLoaded, I18n.t("autosetup.ui.errorEditorAlreadyOpen"));
 
-        emptied = true;
-        Door.STATION.go(this, null);
+        final Window editor = EditorWindow.editors().get(0);
+
+        SwingUtilities.invokeLater(() -> editor.dispatchEvent(new WindowEvent(editor, WindowEvent.WINDOW_CLOSING)));
+        assertTooltips("with the editor closed", diagram, needsLoaded, edit);
+
+        // The station has no track diagram stored
+        rig.station.instead.put("/config/gleisbild.cs2",
+            "[gleisbild]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
+        go(Door.STATION, null);
         assertTrue(rig.model.getLayoutList().isEmpty(), "precondition: the station still has pages: " + state());
-        says("with no diagram", none, I18n.t("autosetup.ui.tooltipNoLayout"), none);
-        assertFalse(tabs().isEnabledAt(1), "precondition: the diagram tab is not gray");
+        assertTooltips("with no diagram", none, I18n.t("autosetup.ui.tooltipNoLayout"), none);
+        assertFalse(MainWindow.<JTabbedPane>part(ui, "KeyboardTab").isEnabledAt(1),
+            "precondition: the diagram tab is not gray");
         assertEquals(plain(Components.onTheEventThread(() ->
         {
             ui.layoutMenus().guardLayoutMenu();
+
             return ui.layoutMenus().managePagesItem().getToolTipText();
         })), none, "the gray Edit/Add Pages...");
 
-        landed(Door.OPEN.go(this, b), "a folder again");
-        says("on a folder again", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+        assertLands(Door.OPEN, b, "a folder again");
+        assertTooltips("on a folder again", diagram, needsLoaded, edit);
 
-        landed(Door.CREATE.go(this, null), "a new layout, with its sample setup");
-        says("with the sample not loaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
-        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().loadActive());
-        says("with a configuration loaded", diagram, I18n.t("ui.tooltip.FullAutomation"), edit);
+        assertLands(Door.CREATE, null, "a new layout, with its sample setup");
+        assertTooltips("with the sample not loaded", diagram, needsLoaded, edit);
+        Components.run(() -> ui.getAutonomyViewerPanel().loadActive());
+        assertTooltips("with a configuration loaded", diagram, I18n.t("ui.tooltip.FullAutomation"), edit);
 
-        landed(Door.OPEN.go(this, a), "away from the loaded one");
-        says("with it unloaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+        assertLands(Door.OPEN, a, "away from the loaded one");
+        assertTooltips("with it unloaded", diagram, needsLoaded, edit);
 
-        Files.write(new File(b, "config/autonomy/setup.json").toPath(), "{ broken".getBytes());
-        landed(Door.OPEN.go(this, b), "a folder whose setup will not read");
-        says("on a setup that will not read", diagram, I18n.f("autosetup.ui.errorSetupUnreadable",
+        Files.write(new File(b, "config/autonomy/setup.json").toPath(), "{ broken".getBytes(StandardCharsets.UTF_8));
+        assertLands(Door.OPEN, b, "a folder whose setup will not read");
+        assertTooltips("on a setup that will not read", diagram, I18n.f("autosetup.ui.errorSetupUnreadable",
             ui.whyTheSetupCannotBeRead()), edit);
     }
 
-    private javax.swing.JTabbedPane tabs() throws Exception
+    /** The tooltips of the diagram tab, the Auto tab and Edit, once they are these. */
+    private void assertTooltips(String when, String diagram, String autonomy, String edit)
     {
-        return (javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
-    }
-
-    /** The tooltips of the diagram tab, the Auto tab and Edit. */
-    private void says(String when, String diagram, String autonomy, String edit) throws Exception
-    {
-        final javax.swing.JTabbedPane tabs = tabs();
-        final AbstractButton button = (AbstractButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton");
-        final List<String> wanted = java.util.Arrays.asList(plain(diagram), plain(autonomy), plain(edit));
-        final java.util.concurrent.Callable<List<String>> now = () -> java.util.Arrays.asList(plain(tabs.getToolTipTextAt(1)),
-            plain(tabs.getToolTipTextAt(2)), plain(button.getToolTipText()));
+        final JTabbedPane tabs = MainWindow.part(ui, "KeyboardTab");
+        final List<String> wanted = Arrays.asList(plain(diagram), plain(autonomy), plain(edit));
+        final Callable<List<String>> now = () -> Arrays.asList(plain(tabs.getToolTipTextAt(1)),
+            plain(tabs.getToolTipTextAt(2)), plain(MainWindow.control(ui, "editLayoutButton").getToolTipText()));
 
         Components.waitFor(() -> wanted.equals(Components.onTheEventThread(now)), 10000);
         assertEquals(Components.onTheEventThread(now), wanted, when);
@@ -300,56 +310,15 @@ public class testEveryWayBackFromALayoutSwitch
             .replaceAll("\\s+", " ").trim();
     }
 
-    private void everySwitchThenEveryWayBack(boolean withWindows) throws Exception
-    {
-        List<String> wrong = new ArrayList<>();
-
-        for (Door first : Door.values())
-        {
-            for (Door back : new Door[] {Door.RECENT, Door.OPEN, Door.CREATE, Door.STATION})
-            {
-                if (first == Door.STATION && back == Door.STATION) continue;
-
-                // Download needs the station's layout, every other switch a local one
-                if (first == Door.DOWNLOAD && !ui.isRemoteLayout())
-                {
-                    landed(Door.STATION.go(this, null), "setting up on the station's layout");
-                }
-                else if (first != Door.DOWNLOAD && !a.getPath().equals(ui.localLayoutPath()))
-                {
-                    landed(Door.OPEN.go(this, a), "setting up on A");
-                }
-
-                if (withWindows) twoPageWindows();
-                String one = Door.check(this, first, first.go(this, other()));
-
-                if (withWindows) twoPageWindows();
-                String two = Door.check(this, back, back.go(this, other()));
-
-                if (one != null || two != null) wrong.add(first + " then " + back + ": " + one + " / " + two);
-            }
-        }
-
-        assertEquals(wrong, new ArrayList<String>(), "a way back did not land on the layout chosen");
-    }
-
-    /** A, unless A is open; then B. */
-    private File other()
-    {
-        return a.getPath().equals(ui.localLayoutPath()) ? b : a;
-    }
-
-    private static void landed(String wrong, String what)
-    {
-        assertEquals(wrong, null, what);
-    }
+    // ---------------------------------------------------------------- the doors
 
     /** The doors, as the user presses them: each its menu item's own handler, its questions answered. */
     private enum Door
     {
-        OPEN("chooseLocalDataFolderMenuItem"), RECENT(null), CREATE("initializeLocalLayoutMenuItem"),
-        STATION("switchCSLayoutMenuItem"), DOWNLOAD("downloadCSLayoutMenuItem");
+        OPEN("openLayout"), RECENT(null), CREATE("createLayout"), STATION("switchToCSLayout"),
+            DOWNLOAD("downloadCSLayout");
 
+        /** What the Layouts menu calls it, less the start of the bundle key; null for Recent Layouts, a menu. */
         private final String item;
 
         Door(String item)
@@ -364,56 +333,72 @@ public class testEveryWayBackFromALayoutSwitch
 
             return this == CREATE || this == DOWNLOAD ? new File(t.root, name() + (++t.made)) : asked;
         }
+    }
 
-        /** Presses the door toward `asked` and waits for it to settle; null when it landed, else what it left. */
-        String go(testEveryWayBackFromALayoutSwitch t, File asked) throws Exception
+    private void press(Door door, File folder)
+    {
+        if (door == Door.RECENT) chooseFromRecentLayouts(folder);
+        else
         {
-            File folder = target(t, asked);
+            JMenuItem item = MainWindow.menuItem(ui, "ui.main.toolbar.layouts", "ui.main.toolbar." + door.item);
 
-            if (this == DOWNLOAD) folder.mkdirs();
-
-            try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(folder))
-            {
-                press(t, folder);
-
-                String where = folder == null ? "" : folder.getPath();
-
-                boolean switched = Components.waitFor(() -> where.equals(t.ui.isRemoteLayout() ? ""
-                    : String.valueOf(t.ui.localLayoutPath())) && !t.rig.model.getLayoutList().isEmpty(), 20000);
-
-                Components.waitFor(testEveryWayBackFromALayoutSwitch::loading, 2000);
-                Components.waitFor(() -> !loading(), 60000);
-                Components.settle();
-
-                return switched ? null : "not on " + (folder == null ? "the station" : folder.getName()) + " but "
-                    + t.state() + ", asked " + answering.asked();
-            }
+            SwingUtilities.invokeLater(() -> StationRig.fire(item));
         }
+    }
 
-        /** What the switch left wrong besides where it went: a page box of the layout left, or its page windows. */
-        static String check(testEveryWayBackFromALayoutSwitch t, Door door, String went)
+    /** Presses the door toward `asked` and waits for it to settle; null when it landed, else what it left. */
+    private String go(Door door, File asked)
+    {
+        File folder = door.target(this, asked);
+
+        if (door == Door.DOWNLOAD) folder.mkdirs();
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(folder))
         {
-            if (went != null) return went;
+            press(door, folder);
 
-            List<String> listed = t.listed();
-            List<String> pages = t.rig.model.getLayoutList();
+            String where = folder == null ? "" : folder.getPath();
+            boolean switched = Components.waitFor(() -> where.equals(ui.isRemoteLayout() ? ""
+                : String.valueOf(ui.localLayoutPath())) && !rig.model.getLayoutList().isEmpty(), 20000);
 
-            if (!listed.equals(pages)) return door + " lists " + listed + " for the pages " + pages;
+            Components.waitFor(() -> StationRig.busyWindow() != null, 2000);
+            Components.waitFor(() -> StationRig.busyWindow() == null, 60000);
+            Components.settle();
 
-            return t.windows().isEmpty() ? null : door + " left the page windows " + t.windows();
+            return switched ? null : "not on " + (folder == null ? "the station" : folder.getName()) + " but "
+                + state() + ", asked " + answering.asked();
         }
+    }
 
-        void press(testEveryWayBackFromALayoutSwitch t, File folder)
-        {
-            if (this == RECENT)
-            {
-                t.chooseFromRecentLayouts(folder);
-            }
-            else
-            {
-                SwingUtilities.invokeLater(() -> t.fire(this.item));
-            }
-        }
+    private void assertLands(Door door, File asked, String what)
+    {
+        assertEquals(go(door, asked), null, what);
+    }
+
+    /** Presses the door toward the folder not open: where it landed instead, or a page box or page windows left; or null. */
+    private String whatIsWrongAfter(Door door)
+    {
+        String went = go(door, a.getPath().equals(ui.localLayoutPath()) ? b : a);
+
+        if (went != null) return went;
+
+        List<String> listed = StationRig.pagesListed(ui);
+        List<String> pages = rig.model.getLayoutList();
+
+        if (!listed.equals(pages)) return door + " lists " + listed + " for the pages " + pages;
+
+        List<String> windows = StationRig.pageWindows();
+
+        return windows.isEmpty() ? null : door + " left the page windows " + windows;
+    }
+
+    private static void recentLayoutsAre(File... folders)
+    {
+        List<String> paths = new ArrayList<>();
+
+        for (File folder : folders) paths.add(folder.getPath());
+
+        TrainControlUI.getPrefs().put(Preference.RECENT_LAYOUTS.key, String.join("\n", paths));
     }
 
     /**
@@ -422,144 +407,39 @@ public class testEveryWayBackFromALayoutSwitch
      */
     private void chooseFromRecentLayouts(File folder)
     {
-        final JMenu layouts = (JMenu) Components.withText(ui, I18n.t("ui.main.toolbar.layouts"));
+        final JMenu layouts = MainWindow.menu(ui, "ui.main.toolbar.layouts");
+        final JMenu recent = (JMenu) MainWindow.menuItem(ui, "ui.main.toolbar.layouts",
+            "ui.main.toolbar.recentLayouts");
 
-        support.Mouse.click(layouts);
-
+        Mouse.click(layouts);
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(layouts::isPopupMenuVisible), 5000),
             "a click on Layouts did not open it");
 
-        final JMenu recent = Components.onTheEventThread(() ->
-        {
-            for (java.awt.Component each : layouts.getMenuComponents())
-            {
-                if (each instanceof JMenu && I18n.t("ui.main.toolbar.recentLayouts").equals(((JMenu) each).getText()))
-                    return (JMenu) each;
-            }
-
-            return null;
-        });
-
-        assertTrue(recent != null, "the Layouts menu on screen has no Recent Layouts");
-
-        support.Mouse.enter(recent);
-
+        Mouse.enter(recent);
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(recent::isPopupMenuVisible), 5000),
             "pointing at Recent Layouts did not open it");
 
-        JMenuItem item = Components.onTheEventThread(() ->
-        {
-            for (java.awt.Component each : recent.getPopupMenu().getComponents())
-            {
-                if (each instanceof JMenuItem && each.isShowing() && ((JMenuItem) each).getToolTipText() != null
-                    && ((JMenuItem) each).getToolTipText().replaceAll("<[^>]*>", "").trim().equals(folder.getPath()))
-                    return (JMenuItem) each;
-            }
-
-            return null;
-        });
+        JMenuItem item = Components.onTheEventThread(() -> Components.find(recent.getPopupMenu(), JMenuItem.class,
+            each -> each.isShowing() && each.getToolTipText() != null
+                && each.getToolTipText().replaceAll("<[^>]*>", "").trim().equals(folder.getPath())));
 
         assertTrue(item != null, "Recent Layouts does not show " + folder);
-
-        support.Mouse.click(item);
+        Mouse.click(item);
     }
 
     /** S then M on the page shown, as the user opens two page windows. */
     private void twoPageWindows() throws Exception
     {
-        support.PageWindow.open(ui);
-
-        Components.press((AbstractButton) Reflect.get(TrainControlUI.class, ui, "mediumButton"));
-
-        assertTrue(Components.waitFor(() -> windows().size() == 2, 10000), "two page windows did not open: " + windows());
-    }
-
-    private List<String> windows()
-    {
-        return Components.onTheEventThread(() ->
-        {
-            List<String> pages = new ArrayList<>();
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof LayoutPopupWindow && w.isShowing()) pages.add(((LayoutPopupWindow) w).getLayoutTitle());
-            }
-
-            return pages;
-        });
-    }
-
-    /** The page box's items. */
-    private List<String> listed()
-    {
-        return Components.onTheEventThread(() ->
-        {
-            List<String> names = new ArrayList<>();
-            javax.swing.JComboBox<?> box = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "LayoutList");
-
-            for (int i = 0; i < box.getItemCount(); i++) names.add(String.valueOf(box.getItemAt(i)));
-
-            return names;
-        });
+        PageWindow.open(ui);
+        Components.press(MainWindow.part(ui, "mediumButton"));
+        assertTrue(Components.waitFor(() -> StationRig.pageWindows().size() == 2, 10000),
+            "two page windows did not open: "
+            + StationRig.pageWindows());
     }
 
     private String state()
     {
-        return "folder " + ui.localLayoutPath() + ", pages " + rig.model.getLayoutList() + ", page windows " + windows();
-    }
-
-    /** The menu item's own handler: the station's items are grayed in simulation. */
-    private void fire(String field)
-    {
-        JMenuItem door;
-
-        try
-        {
-            door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, field);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
-
-        for (java.awt.event.ActionListener listener : door.getActionListeners())
-        {
-            listener.actionPerformed(new java.awt.event.ActionEvent(door, java.awt.event.ActionEvent.ACTION_PERFORMED,
-                door.getActionCommand()));
-        }
-    }
-
-    private static boolean loading()
-    {
-        for (java.awt.Window w : java.awt.Window.getWindows())
-        {
-            if (w instanceof BusyDialog && w.isShowing()) return true;
-        }
-
-        return false;
-    }
-
-    private static File copyOfTheTestLayout(File copy) throws java.io.IOException
-    {
-        Path from = new File("test/test_layout").toPath();
-
-        try (java.util.stream.Stream<Path> walk = Files.walk(from))
-        {
-            for (Path p : (Iterable<Path>) walk::iterator)
-            {
-                Path to = copy.toPath().resolve(from.relativize(p).toString());
-
-                if (Files.isDirectory(p)) Files.createDirectories(to);
-                else Files.copy(p, to);
-            }
-        }
-
-        return copy;
-    }
-
-    private static void putBack(String key, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, was);
+        return "folder " + ui.localLayoutPath() + ", pages " + rig.model.getLayoutList() + ", page windows "
+            + StationRig.pageWindows();
     }
 }
