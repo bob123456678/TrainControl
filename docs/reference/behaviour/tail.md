@@ -147,8 +147,8 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so a
   four-unit train goes and a twenty-unit one does not.
   `core.testATrainDoesNotRunIntoItsOwnTail`, `core.testTheOwnTailArithmetic`.
-- **And out over its own cars only by the leg they lie on** (OB-741; Adam: *"Refuse those routes, in 3.1.8. The train can
-  still leave the way it came in. A train whose length isn't filled in is not affected"*). A station takes a train as long as
+- **And out over its own cars only by the leg they lie on** (OB-741, D550 A: such routes are refused, the way it came in
+  stays open, and a train whose length is not filled in is not affected). A station takes a train as long as
   its measured way in (FR-087), so its cars may lie over the switch behind it; turned there, the other leg would move that
   switch under them. The way out is followed square by square along the rails the walk is sure of (`StandingTrains.walkTail`):
   where the two part on a square a car lies on, the last one included, the route is refused with the sentence other trains get.
