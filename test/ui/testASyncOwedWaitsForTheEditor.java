@@ -176,18 +176,18 @@ public class testASyncOwedWaitsForTheEditor
         return name;
     }
 
-    /** Disable Auto Execution from the route's right-click menu, waited out until the route is disarmed. */
+    /** Disable Automatic Firing from the route's right-click menu, waited out until the route is disarmed. */
     private void disarm(String route) throws Exception
     {
         AbstractButton disable = Components.withText(support.RouteListDoors.rightClick(ui, route),
             I18n.t("route.ui.menuDisableAutoExecution"));
 
-        assertNotNull(disable, "precondition: the armed route's menu has no Disable Auto Execution");
+        assertNotNull(disable, "precondition: the armed route's menu has no Disable Automatic Firing");
 
         SwingUtilities.invokeLater(disable::doClick);
 
         assertTrue(Components.waitFor(() -> model.getRoute(route) != null && !model.getRoute(route).isEnabled(), 10000),
-            "Disable Auto Execution with the editor open did not disarm " + route);
+            "Disable Automatic Firing with the editor open did not disarm " + route);
 
         support.Mouse.closeMenus();
     }
@@ -561,7 +561,7 @@ public class testASyncOwedWaitsForTheEditor
     }
 
     /**
-     * With a station rather than a simulation, the sync a door runs after its own edit (Disable Auto Execution, no
+     * With a station rather than a simulation, the sync a door runs after its own edit (Disable Automatic Firing, no
      * editor open) says its failure once, over the main window, as a pressed Sync says it (OB-596).
      *
      * MUTATION: in `TrainControlUI.runTheOwedSync`, leave out the `offerSyncRetry` call, and nothing is said.

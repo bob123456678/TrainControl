@@ -45,7 +45,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 {
 
     /**
-     * A page left out grays the routing tools, Test a Path and Why not Moving?, which test what trains may do there
+     * A page left out grays the routing tools, Test a Path and Why Not Moving?, which test what trains may do there
      * (FR-105), and has no path type left to gray (FR-221).
      *
      * MUTATION: leave Test a Path live on a page left out, and this fails.

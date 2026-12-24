@@ -34,6 +34,7 @@ public class testEditorUndoPoint
     private File folder;
     private AutonomySession session;
     private EditorUndoPoint point;
+    private LayoutDiagram page;
 
     /** What the fake window and the save were asked, in order. */
     private final List<String> asked = new ArrayList<>();
@@ -47,7 +48,7 @@ public class testEditorUndoPoint
         asked.clear();
         folder = Files.createTempDirectory("tc-undo-point").toFile();
         session = aSession();
-        point = new EditorUndoPoint(fakeWindow(), s -> asked.add("remember"));
+        point = new EditorUndoPoint(fakeWindow(), () -> page, s -> asked.add("remember"));
     }
 
     /** The setup's folder, deepest first so each folder is empty when its turn comes. */
@@ -89,6 +90,28 @@ public class testEditorUndoPoint
 
         assertFalse(session.getStore().editNote().hasUnfinishedEditNote(), "the note stayed after the window closed, and would "
             + "revert saved work at the next start");
+    }
+
+    /**
+     * Cancel puts the track back before the setup, whose rebuild fits it to the track it finds and saves it (OB-678).
+     *
+     * MUTATION: in `undoAutonomyEdits`, put the page back after `restoreSetup`, or not at all.
+     */
+    @Test
+    public void testTheTrackIsPutBackBeforeTheSetup() throws IOException
+    {
+        point.takeTheUndoPoint(session);
+
+        page.setEdit();
+        page.shiftRight(2);
+        assertNotEquals(page.getComponent(3, 1).getType(), componentType.FEEDBACK, "precondition: the track did not move");
+
+        point.undoAutonomyEdits();
+
+        assertEquals(page.getComponent(3, 1).getType(), componentType.FEEDBACK, "the track was not put back");
+        assertEquals(page.getSx(), 8, "the page keeps the column the edit added");
+        assertTrue(session.getReducer().getPoints().containsKey(NEAR), "the setup was rebuilt on the edited track, not on "
+            + "the track as opened: " + session.getReducer().getPoints().keySet());
     }
 
     /**
@@ -181,7 +204,7 @@ public class testEditorUndoPoint
     /** A setup of one line of sensors, 1 to 7, stations at 3 and 5, in its own folder. */
     private AutonomySession aSession() throws IOException
     {
-        LayoutDiagram page = new LayoutDiagram("main", 8, 2, null, null);
+        page = new LayoutDiagram("main", 8, 2, null, null);
 
         for (int x = 1; x <= 7; x++)
             page.addComponent(x % 2 == 1 ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, 0, x % 2 * x,

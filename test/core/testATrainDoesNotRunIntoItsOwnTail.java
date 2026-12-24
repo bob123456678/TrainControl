@@ -289,7 +289,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         assertTrue(gap > 0 && gap < 20, "the gap named is " + gap + ", which a 20-unit train would not be refused for");
 
-        // WHAT ADAM SEES AT 20 (MT-571): LowerFront not offered by the send doors, Why not Moving? giving the own-tail
+        // WHAT ADAM SEES AT 20 (MT-571): LowerFront not offered by the send doors, Why Not Moving? giving the own-tail
         // sentence for it, and the refusal naming where the way round comes back.
         assertFalse(offersLowerFront(), "a 20-unit EN57-203 at BottomSecondary is still offered LowerFront (MT-571)");
 
@@ -303,7 +303,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
         }
 
-        assertTrue(told, "Why not Moving? does not give the own-tail sentence for LowerFront at 20 units (MT-571)");
+        assertTrue(told, "Why Not Moving? does not give the own-tail sentence for LowerFront at 20 units (MT-571)");
 
         String tightest = routesToLowerFront().get(route);
 

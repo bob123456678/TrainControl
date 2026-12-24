@@ -68,13 +68,13 @@ public class testMessagesStayShort
     /** Keys over each kind's cap, as they stand.  Lower a number whenever keys come under the cap; never raise one. */
     private static final String[] OVER_BY_KIND = {
         "menu: 1",
-        "tooltip: 4",
+        "tooltip: 3",
         "banner: 1",
         "exception: 0",
         "popup: 0",
-        "finding: 35",
-        "why: 6",
-        "other: 7",
+        "finding: 15",
+        "why: 4",
+        "other: 0",
     };
 
     private static final Set<String> EXEMPT = new HashSet<>(Arrays.asList("route.ui.frameHelp", "ui.aboutText"));

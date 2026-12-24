@@ -162,7 +162,7 @@ answered 0 throughout ties there with a route of one unmeasured section.
 **Segment Length's 0 is the same answer, and Clear is its own button** (FR-097; Adam: *"no, add a clear
 button"*). A 0 typed there records the run, or each selected square, as answered 0; **Clear**, or an emptied field,
 removes the length and the answer. **An answered 0 is not listed as missing** (*"stop listing answered zeros as
-missing"*): the half-measured berth notice, the reversal notice and the berth refusal's "N squares still have no length"
+missing"*): the half-measured berth notice, the reversal notice and the berth refusal's "N squares on the way in have no length yet"
 leave answered squares out. The build marks an answered place and the runtime keeps the mark.
 `core.testMassAssignLengths.testSegmentLengthZeroIsAnAnswerAndClearTakesItAway`, `core.testAnAnsweredZeroIsNotMissing`.
 
@@ -196,7 +196,8 @@ items are about the whole setup. `ui.testBulkToolsHoldsTheWholeLayoutTools.testA
 
 **Segment Length speaks for the whole run.** A run of plain track has one square that speaks for it: the dialog opens
 on what the RUN measures and writes the typed total to the run, leaving the squares that follow the leader at nothing.
-A shift-click selection is squares rather than runs, and gives each selected square the number typed.
+A shift-click selection is squares rather than runs, and gives each selected square the number typed; asked on a
+square that is neither selected nor on a selected square's run, the number is that square's alone.
 
 The editor notice about turn-round squares with no length is a different question, said unprompted and so asking less
 (MT-305).

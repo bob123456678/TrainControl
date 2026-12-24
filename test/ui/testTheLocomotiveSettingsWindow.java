@@ -2831,6 +2831,42 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /**
+     * The Multi-Unit tab's filter searches the whole name, past what the row shows of it, and again once a locomotive is
+     * renamed (OB-653).
+     *
+     * MUTATION: in `MultiUnitPanel.render`, search the box's text; or in `refreshNames`, take out `render()`.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMultiUnitFilterSearchesTheWholeNameItHasNow() throws Exception
+    {
+        String name = "LS BR 103 Rheingold 113";
+
+        assertTrue(Components.onTheEventThread(() -> model.renameLoc(OTHER, name)), "precondition: not renamed");
+        open(3);
+        SettingsWindow.type("multi.filter", "gold 113");
+
+        assertEquals(listed(), Arrays.asList(name), "the rows for the end of a long name");
+
+        Components.onTheEventThread(() ->
+        {
+            model.renameLoc(name, "LS elsewhere");
+            SettingsWindow.showing().refresh();
+
+            return null;
+        });
+
+        assertEquals(listed(), Arrays.asList(), "the rows once the locomotive has another name");
+    }
+
+    /** The whole names of the rows the Multi-Unit tab shows. */
+    private static List<String> listed()
+    {
+        return Components.onTheEventThread(() -> Components.all(SettingsWindow.showing().getContentPane(),
+            javax.swing.JCheckBox.class, b -> b.isShowing() && b.getToolTipText() != null).stream()
+            .map(b -> b.getToolTipText()).collect(java.util.stream.Collectors.toList()));
+    }
+
+    /**
      * A member at the address typed is still refused by Save after it is renamed, with or without another tick changed:
      * the sentence has its name now, and nothing is written (OB-645).
      *

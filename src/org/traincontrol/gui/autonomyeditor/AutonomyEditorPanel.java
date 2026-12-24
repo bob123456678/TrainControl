@@ -1026,15 +1026,21 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             clearGesture();
 
             if (tool == Tool.NONE) backToEditing();
-            else say(hint, tool == Tool.TEST ? I18n.t("autosetup.ui.promptTestStart")
-                : tool == Tool.WHY ? I18n.t("autosetup.ui.promptWhy")
-                : tool == Tool.STATIONS ? I18n.t("autosetup.ui.promptPickStations")
-                : I18n.t("autosetup.ui.promptOneWayFrom"));
+            else say(hint, whatAClickDoes());
 
             refresh();
         });
 
         return button;
+    }
+
+    /** What the next click does: the armed tool's prompt, or how directions change. */
+    String whatAClickDoes()
+    {
+        return I18n.t(tool == Tool.TEST ? "autosetup.ui.promptTestStart"
+            : tool == Tool.WHY ? "autosetup.ui.promptWhy"
+            : tool == Tool.STATIONS ? "autosetup.ui.promptPickStations"
+            : tool == Tool.ONE_WAY ? "autosetup.ui.promptOneWayFrom" : "autosetup.ui.hintClickToCycle");
     }
 
     /** Lets go of any half-made gesture, keeping the tool armed; a waiting one-way run would swallow the next click. */
@@ -1903,18 +1909,19 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        List<String> names = new ArrayList<>();
+        // By the name listed, which is made up for a station without one
+        Map<String, TileKey> stations = new java.util.TreeMap<>();
 
         if (session.getReducer() != null)
         {
             for (GraphReducer.ReducedPoint point
                 : session.getReducer().getPoints().values())
             {
-                if (point.isStation() && point.getName() != null) names.add(point.getName());
+                if (point.isStation() && point.getName() != null) stations.put(point.getName(), point.getTile());
             }
         }
 
-        Collections.sort(names);
+        List<String> names = new ArrayList<>(stations.keySet());
 
         if (names.isEmpty())
         {
@@ -1952,7 +1959,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        applyCaption(tile, stationTileNamed((String) choice.getSelectedItem()));
+        applyCaption(tile, stations.get(choice.getSelectedItem()));
     }
 
     /** Shows a station's name on a square, or stops, and says so; the caption is the setup's, not the layout file's. */
@@ -1979,19 +1986,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         for (String name : names)
         {
             if (tile.equals(session.stations().tileForPointName(name))) return name;
-        }
-
-        return null;
-    }
-
-    /** The square of the station with this authored name, turning a chooser's answer back into a square. */
-    private TileKey stationTileNamed(String name)
-    {
-        if (name == null || session.getReducer() == null) return null;
-
-        for (TileKey tile : session.getReducer().getPoints().keySet())
-        {
-            if (name.equals(session.getStore().getPointName(tile))) return tile;
         }
 
         return null;
@@ -2051,7 +2045,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (!offersStationSettings(tile))
         {
-            if (tile != null && session.getGraph() != null) say(hint, I18n.t("autosetup.ui.infoNoStationSettings"));
+            if (tile != null && session.getGraph() != null)
+            {
+                say(hint, session.getStore().getExcludedPages().contains(tile.getPage()) ? session.whyIgnored(tile)
+                    : I18n.t("autosetup.ui.infoNoStationSettings"));
+            }
             return null;
         }
 
@@ -2072,7 +2070,19 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         cancelPendingGesture();
 
+        if (saidThereAreNoLocomotives()) return null;
+
         return showTab(stationWindows.station(annotations.leaderOf(tile)), true);
+    }
+
+    /** No locomotive anywhere: says so, for a door whose window would have none to offer (D443 A, OB-672). */
+    private boolean saidThereAreNoLocomotives()
+    {
+        if (!allLocomotives().isEmpty() || !placedLocomotives().isEmpty()) return false;
+
+        JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
+
+        return true;
     }
 
     private static StationSettingsWindow showTab(StationSettingsWindow window, boolean train)
@@ -2721,18 +2731,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (!offersAHome(tile))
         {
             // Its own reason
-            say(hint, session.ignores(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
+            say(hint, session.ignores(tile) ? session.whyIgnored(tile)
                 : I18n.t("autosetup.ui.infoNotAStationForAHome"));
 
             return;
         }
 
-        // No locomotive anywhere: today's message, and no window (D443 A)
-        if (allLocomotives().isEmpty() && placedLocomotives().isEmpty())
-        {
-            JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
-            return;
-        }
+        if (saidThereAreNoLocomotives()) return;
 
         StationSettingsWindow settings = openStationSettings(tile);
         if (settings != null) settings.dropHomeOpen();
@@ -3311,7 +3316,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (!offersAStationName(tile))
         {
-            if (session.ignores(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            if (session.ignores(tile)) say(hint, session.whyIgnored(tile));
 
             return;
         }
@@ -3378,7 +3383,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (tile != null && session != null && session.getGraph() != null)
         {
-            say(hint, I18n.t(session.ignores(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
+            say(hint, session.ignores(tile) ? session.whyIgnored(tile) : I18n.t(nothingHere));
         }
 
         return false;
@@ -3517,7 +3522,21 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (at < 0) return;
 
-        session.pairPortals(tile, candidates.get(at));
+        TileKey partner = candidates.get(at);
+        StringBuilder alone = new StringBuilder();
+
+        // The links these two led to until now
+        for (TileKey left : Arrays.asList(session.getStore().getPortalPartner(tile), session.getStore().getPortalPartner(partner)))
+        {
+            if (left != null && !left.equals(tile) && !left.equals(partner))
+            {
+                alone.append(I18n.f("autosetup.ui.warnLinkNeverPaired", linkLabel(left))).append(" ");
+            }
+        }
+
+        session.pairPortals(tile, partner);
+
+        if (alone.length() > 0) say(hint, alone.toString().trim());
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
@@ -3714,18 +3733,15 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     private static final int MAX_LENGTH_DIGITS = 3;
 
     /**
-     * Asks for a length and writes it to the selection, or the square's leader (FR-066); others use `promptLengthFor`.
+     * Asks for a length and writes it to the squares picked with it, or its leader (FR-066); others use `promptLengthFor`.
      */
     void applyLength(TileKey tile)
     {
-        Set<TileKey> targets = selection.isEmpty()
-            ? new LinkedHashSet<>(Arrays.asList(tile)) : new LinkedHashSet<>(selection);
+        Set<TileKey> targets = pickedWith(tile);
 
-        // Read from a square that will change, which with a selection need not be the clicked one.
-        TileKey sample = targets.iterator().next();
-
-        // Digits only (OB-043).
-        final JTextField field = digitsOnly(segmentLengthPrefill(sample, selection.isEmpty()));
+        // Digits only (OB-043).  Read from a square that will change, which with a selection need not be the clicked one.
+        final JTextField field = digitsOnly(segmentLengthPrefill(targets.isEmpty() ? tile : targets.iterator().next(),
+            targets.isEmpty()));
 
         // Selected, so it can be typed over (OB-176), once the dialog is showing.
         field.addAncestorListener(new javax.swing.event.AncestorListener()
@@ -3772,6 +3788,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         applyLengthAnswer(tile, entered.isEmpty() ? null : Integer.valueOf(entered));
     }
 
+    /** The picked squares, where this one or its run is among them (OB-652); none where it stands apart from them. */
+    private Set<TileKey> pickedWith(TileKey tile)
+    {
+        return Collections.disjoint(selection, annotations.runTilesOf(tile)) ? Collections.<TileKey>emptySet()
+            : new LinkedHashSet<>(selection);
+    }
+
     /**
      * What Segment Length's box opens holding.
      * @param sample the square read: the one clicked, or the first of a selection
@@ -3795,12 +3818,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     public void applyLengthAnswer(TileKey tile, Integer length)
     {
-        Set<TileKey> targets = selection.isEmpty()
-            ? new LinkedHashSet<>(Arrays.asList(tile)) : new LinkedHashSet<>(selection);
+        Set<TileKey> targets = pickedWith(tile);
 
         if (length != null && length == 0)
         {
-            session.lengths().answerTileLengthsZero(selection.isEmpty() ? annotations.runTilesOf(tile) : targets);
+            session.lengths().answerTileLengthsZero(targets.isEmpty() ? annotations.runTilesOf(tile) : targets);
 
             selection.clear();
 
@@ -3811,7 +3833,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         int typed = length == null ? 0 : length;
 
-        if (selection.isEmpty())
+        if (targets.isEmpty())
         {
             // One square speaks for the run, which measures what was typed; this announces itself.
             annotations.setRunLength(tile, typed);
@@ -4094,21 +4116,20 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // Nothing else here works on an ignored page: grayed, not hidden, so the column keeps its shape.
         if (testButton != null) testButton.setEnabled(!ignored);
         if (whyButton != null) whyButton.setEnabled(!ignored);
+        if (oneWayButton != null) oneWayButton.setEnabled(!ignored);
 
-        // And One-Way Run (OB-235), put down here if armed, not through cancelPendingGesture, which refreshes.
-        if (oneWayButton != null)
+        // An armed one is put down here (OB-235), not through cancelPendingGesture, which refreshes; Mass Edit goes on
+        // for stations picked on other pages.
+        if (ignored && tool != Tool.NONE && stationPicks.stream().allMatch(this::onThisPage))
         {
-            oneWayButton.setEnabled(!ignored);
+            for (JToggleButton each : toolButtons) each.setSelected(false);
 
-            if (ignored && tool == Tool.ONE_WAY)
-            {
-                tool = Tool.NONE;
-                oneWayFrom = null;
-                oneWayButton.setSelected(false);
-
-                say(hint, I18n.t("autosetup.ui.hintClickToCycle"));
-            }
+            tool = Tool.NONE;
+            clearGesture();
+            backToEditing();
         }
+
+        if (pickButton != null) pickButton.setEnabled(!ignored || tool == Tool.STATIONS);
 
         // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
         Map<AutonomyChecks.Severity, List<Object[]>> sorted =
@@ -4341,6 +4362,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         session.setPageExcluded(page, excluded);
+
+        // Or the strip still says that the page is left out
+        if (!excluded) say(hint, whatAClickDoes());
     }
 
     /** Walks this page's unnamed sensors, one highlighted prompt each: a generated name surfaces in a timetable. */

@@ -309,7 +309,6 @@ final class ConditionTable extends HandledTable
             int at = rowOf(line);
 
             if (at < 0 || column == HANDLE) return "";
-
             if (column == TRASH) return window.conditionsEditable ? DELETE_ROW : "";
             if (column == COPY) return window.conditionsEditable ? COPY_ROW : "";
 
@@ -317,7 +316,6 @@ final class ConditionTable extends HandledTable
             CommandRow term = window.asShown(CommandRow.of(row.getCommand()));
 
             if (term == null) return column == KIND ? String.valueOf(row.getCommand()) : "";
-
             if (column == KIND) return CommandRow.labelFor(term.getKind());
             if (column == TARGET) return CommandRow.hasTarget(term.getKind()) ? term.getTarget() : "";
             if (column == SETTING) return CommandRow.hasSetting(term.getKind()) ? term.getSetting() : "";
@@ -345,7 +343,6 @@ final class ConditionTable extends HandledTable
             CommandRow term = window.asShown(CommandRow.of(rows.get(at).getCommand()));
 
             if (term == null) return false;
-
             if (column == TARGET) return CommandRow.hasTarget(term.getKind());
             if (column == SETTING) return CommandRow.hasSetting(term.getKind());
             if (column == PROTOCOL) return CommandRow.hasProtocol(term.getKind());
@@ -559,7 +556,6 @@ final class ConditionTable extends HandledTable
         int at = rowOf(line);
 
         if (at < 0) return super.getCellEditor(line, column);
-
         if (column == KIND) return kindEditor;
 
         // As shown, not stored: a dropdown built from the stored kind would offer "straight" and "turn" for a cell
@@ -573,7 +569,6 @@ final class ConditionTable extends HandledTable
             String[] words = window.settingWords(term);
 
             if (words != null) return chooseSetting(words);
-
             if (CommandRow.asksWhereATrainIs(term.getKind())) return digitsOnly();
         }
 
@@ -607,7 +602,6 @@ final class ConditionTable extends HandledTable
     ConditionOutline.Joiner wordOf(ConditionOutline.Group group)
     {
         if (group == null) return ConditionOutline.Joiner.AND;
-
         if (group.getWord() != null) return group.getWord();
 
         List<Integer> inside = group.getConditions();
@@ -1206,7 +1200,6 @@ final class ConditionTable extends HandledTable
         int row = rowOf(line);
 
         if (row >= 0) return changed.contains(rows.get(row));
-
         if (line < 0 || line >= lines.size()) return false;
 
         ConditionOutline.Group group = lines.get(line).group;

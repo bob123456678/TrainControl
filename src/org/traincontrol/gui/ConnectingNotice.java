@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
@@ -189,6 +190,14 @@ public final class ConnectingNotice
 
         javax.swing.Timer settle = new javax.swing.Timer(FOREGROUND_SETTLE_MS, event ->
         {
+            // Not under an open menu, which Windows closes as the flag changes: asked again until it has closed
+            if (MenuSelectionManager.defaultManager().getSelectedPath().length > 0)
+            {
+                ((javax.swing.Timer) event.getSource()).restart();
+
+                return;
+            }
+
             // The setting back, off under an editor, which a second try would cover
             this.ui.editorWindows.applyAlwaysOnTop();
 

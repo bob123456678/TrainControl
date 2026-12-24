@@ -542,7 +542,7 @@ public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
 
     /**
      * From the track diagram's Station Settings, the Train tab's Pick on the Diagram hands the pick to the editor as
-     * Unavailable while's does (Adam: "yes, same flow for tail crossed"): the editor opens on the station with the tail
+     * Closed while occupied's does (Adam: "yes, same flow for tail crossed"): the editor opens on the station with the tail
      * pick waiting, and the track diagram's window closes; a second press meanwhile says nothing.  During a run it
      * opens nothing and says why.
      *

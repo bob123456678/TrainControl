@@ -1,5 +1,6 @@
 package org.traincontrol.gui;
 
+import java.awt.Color;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import org.traincontrol.gui.widgets.ApplicationLook;
@@ -135,6 +137,14 @@ public final class Startup implements StartUpScreen
         return onTheEventThread(() -> theAddress(lastIP));
     }
 
+    /** The gray line under both questions for the address. */
+    static JLabel whereTheAddressIs()
+    {
+        JLabel line = new JLabel(I18n.t("ui.hintCentralStationIp"));
+        line.setForeground(new Color(110, 110, 110));
+        return line;
+    }
+
     private static Map.Entry<Integer, String> theAddress(String lastIP)
     {
         JTextField ipField = new JTextField();
@@ -148,6 +158,7 @@ public final class Startup implements StartUpScreen
 
         Object[] message = {
             I18n.t("ui.enterCentralStationIp"),
+            whereTheAddressIs(),
             ipField
         };
 

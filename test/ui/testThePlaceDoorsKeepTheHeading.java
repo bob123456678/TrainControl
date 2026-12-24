@@ -38,7 +38,7 @@ import static support.StandingTrain.squareNamed;
  * Adam's railway with its bars as he left them, so BottomMainA takes no arrivals from the east.
  *
  * His own 75 407 DB, made the active locomotive the way the window makes one; read back where the steps read it: the
- * diagram's *... Is Facing* menu, and the autonomy editor's Why not Moving?.  MT-581 is BottomMainB, which holds both
+ * diagram's *... Is Facing* menu, and the autonomy editor's Why Not Moving?.  MT-581 is BottomMainB, which holds both
  * headings; MT-585 and MT-498 are BottomMainA facing west, the way no train may arrive there.
  *
  * @author Adam
@@ -206,7 +206,7 @@ public class testThePlaceDoorsKeepTheHeading
 
     /**
      * At BottomMainA, which takes no arrivals from the east, the right-click Place keeps a train facing west, and Why
-     * not Moving? says trains may not arrive there facing that way, so autonomy will not start it there (MT-585).
+     * Not Moving? says trains may not arrive there facing that way, so autonomy will not start it there (MT-585).
      *
      * MUTATION: let the right-click Place choose among the copies trains may arrive at only, and this fails.
      */
@@ -234,7 +234,7 @@ public class testThePlaceDoorsKeepTheHeading
         String expected = I18n.f("autolayout.why.startFacingBarred", "BottomMainA",
             I18n.t("autosetup.ui.menuArrivalsGroup")).replaceAll("\\s+", " ");
 
-        assertTrue(said.contains(expected), "Why not Moving? for the train facing west at BottomMainA does not say trains"
+        assertTrue(said.contains(expected), "Why Not Moving? for the train facing west at BottomMainA does not say trains"
             + " may not arrive there facing that way (MT-585): " + said);
     }
 
@@ -454,7 +454,7 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
-     * The same where the tail question waits inside another press's gesture: Unavailable While's red X, pressed before the
+     * The same where the tail question waits inside another press's gesture: Closed While Occupied's red X, pressed before the
      * placement was finished and answered No (FR-345).
      *
      * MUTATION: in `AutonomyEditorPanel.gesture`, announce whether an editor is open or not, and this fails.
@@ -1487,7 +1487,7 @@ public class testThePlaceDoorsKeepTheHeading
             && System.currentTimeMillis() < end; ) Thread.sleep(50);
     }
 
-    /** Presses Why not Moving? in the autonomy editor on this square's page, clicks the square, and reads the answer. */
+    /** Presses Why Not Moving? in the autonomy editor on this square's page, clicks the square, and reads the answer. */
     private static String whyNotMoving(TileKey square) throws Exception
     {
         final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, square.getPage(), () -> { });

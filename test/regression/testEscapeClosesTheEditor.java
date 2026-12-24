@@ -13,7 +13,7 @@ import support.Components;
 /**
  * FR-065: Escape closes the editor, after it has let go of whatever the editor was holding.  The order is the whole
  * design: made to close outright, Escape would take a half-finished gesture with it, through `mayLeave`, and a user who
- * armed "Test a path" by mistake would be asked whether to throw their edits away.
+ * armed "Test a Path" by mistake would be asked whether to throw their edits away.
  *
  * Behaviorally, at the key: every test dispatches a real `KEY_PRESSED` to the frame (not posted to the queue, which
  * routes by the OS's idea of the focus owner; see `testTheWindowTakesTheKeyboard`) and asks what happened to the
@@ -199,7 +199,7 @@ public class testEscapeClosesTheEditor extends support.FrozenWindowTest
     }
 
     /**
-     * Arms the "Test a path" tool the way a user does, through its button so the action listener that arms the tool
+     * Arms the "Test a Path" tool the way a user does, through its button so the action listener that arms the tool
      * runs; reached by reflection.
      */
     private static void arm(final LayoutEditor editor) throws Exception
@@ -212,7 +212,7 @@ public class testEscapeClosesTheEditor extends support.FrozenWindowTest
         final javax.swing.JToggleButton arming =
             (javax.swing.JToggleButton) button.get(AutonomyEditorPanel.of(editor));
 
-        assertNotNull(arming, "there is no Test a path button to arm");
+        assertNotNull(arming, "there is no Test a Path button to arm");
 
         SwingUtilities.invokeAndWait(() -> arming.doClick());
 

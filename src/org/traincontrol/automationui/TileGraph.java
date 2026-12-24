@@ -132,7 +132,6 @@ public class TileGraph
     public static Side gridSideTowards(TileKey from, TileKey to)
     {
         if (from == null || to == null) return null;
-
         if (!from.getPage().equals(to.getPage())) return null;
 
         if (to.getY() == from.getY())
@@ -397,7 +396,6 @@ public class TileGraph
     private boolean portalClosed(TileKey tile)
     {
         if (tile == null) return false;
-
         if (disabledPortals.contains(tile)) return true;
 
         TileKey partner = portals.get(tile);
@@ -540,7 +538,6 @@ public class TileGraph
         LayoutDiagramComponent component = tiles.get(tile);
 
         if (component == null) return Direction.BOTH;
-
         if (crossingPartners.containsKey(tile)) return Direction.BOTH;
 
         Route route = routeOf(component, routeId);
@@ -553,7 +550,6 @@ public class TileGraph
         Side toe = TilePorts.deriveToe(component.getType(), component.getOrientation());
 
         if (toe == null) return Direction.BOTH;
-
         if (route.getA() == toe) return Direction.TOWARD_B;
         if (route.getB() == toe) return Direction.TOWARD_A;
 
@@ -621,9 +617,7 @@ public class TileGraph
                 Route route = routes.get(index);
 
                 if (route.getA() == route.getB()) continue;
-
                 if (!route.touches(entrySide)) continue;
-
                 if (!route.isTraversableFrom(entrySide)) continue;
 
                 RouteId routeId = new RouteId(state, index);
@@ -747,7 +741,6 @@ public class TileGraph
     private boolean closedAsATurnout(TileKey tile, RouteId routeId, Direction direction)
     {
         if (direction == Direction.NONE) return true;
-
         if (direction == null || direction == Direction.BOTH) return false;
 
         Route road = getRoutes(tile).get(routeId);
@@ -768,7 +761,6 @@ public class TileGraph
         RouteId across = crossingRouteOnPartner(tile, routeId);
 
         if (across == null) return null;
-
         if (direction == null || direction == Direction.BOTH || direction == Direction.NONE) return direction;
 
         TileKey partner = crossingPartner(tile);
@@ -905,7 +897,6 @@ public class TileGraph
             TileKey to = entry.getValue();
 
             if (!tiles.containsKey(from)) continue;
-
             if (portalClosed(from)) continue;
 
             if (!tiles.containsKey(to))
@@ -931,9 +922,7 @@ public class TileGraph
         for (Map.Entry<TileKey, LayoutDiagramComponent> entry : tiles.entrySet())
         {
             if (!TilePorts.hasPortal(entry.getValue().getType())) continue;
-
             if (portals.containsKey(entry.getKey())) continue;
-
             if (portalClosed(entry.getKey())) continue;
 
             // An unpaired link leads nowhere; whether that blocks depends on whether a train could arrive (track joined
@@ -1002,7 +991,6 @@ public class TileGraph
     private boolean leadsOutsideAutonomy(LayoutDiagramComponent link)
     {
         if (link == null) return false;
-
         if (link.getLinkPageId() != null) return link.getLinkPageName() == null || !pages.contains(link.getLinkPageName());
 
         int address = link.getRawAddress();
@@ -1953,7 +1941,6 @@ public class TileGraph
     public List<TileKey> findUndirectedPath(TileKey from, TileKey to)
     {
         if (from == null || to == null || !tiles.containsKey(from) || !tiles.containsKey(to)) return null;
-
         if (from.equals(to)) return new ArrayList<>(Collections.singletonList(from));
 
         // Walked as (square, entry side), not squares: a square can carry two tracks (a crossing, a double curve), and
@@ -2018,7 +2005,6 @@ public class TileGraph
             Step here = frontier.poll();
 
             if (!seen.add(here.key())) continue;
-
             if (here.tile.equals(from)) continue;
 
             if (stops.contains(here.tile))
@@ -2040,7 +2026,6 @@ public class TileGraph
     public boolean runsOutLeaving(TileKey from, Side side, Set<TileKey> stops)
     {
         if (from == null || side == null || stops == null || !tiles.containsKey(from)) return false;
-
         if (!hasTrackBy(from, side)) return false;
 
         Step start = firstStep(from, side);
@@ -2057,7 +2042,6 @@ public class TileGraph
             Step here = frontier.poll();
 
             if (!seen.add(here.key())) continue;
-
             if (here.tile.equals(from) || stops.contains(here.tile)) return false;
 
             frontier.addAll(continuations(here));
@@ -2186,9 +2170,7 @@ public class TileGraph
                 Side leg = route.other(toe);
 
                 if (leg == null || leg == toe) continue;
-
                 if (here.entrySide != null && !route.touches(here.entrySide)) continue;
-
                 if (here.lane != null && leg != here.lane) continue;
 
                 if (here.entrySide != toe)

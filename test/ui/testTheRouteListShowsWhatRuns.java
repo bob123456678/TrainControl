@@ -534,7 +534,7 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * A route replaced under the list, as Enable Auto Execution's delete-and-re-add does before the list is rebuilt, is
+     * A route replaced under the list, as Enable Automatic Firing's delete-and-re-add does before the list is rebuilt, is
      * drawn as the model now has it, armed in red bold, not as the disabled object it replaced (OB-534).
      *
      * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, `shown = live != null ? live : (Route) value`
@@ -1331,11 +1331,11 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Change Route ID, answered with text that is no number, says the id must be a positive integer and leaves the
-     * route its own id.
+     * Change Route ID, answered with text that is no number, 0 or a negative number (OB-653), says the id must be a
+     * positive integer and leaves the route its own id.
      *
      * MUTATION: in `RouteListPanel.changeRouteId`, `route.ui.errorIdMustBePositiveInteger` to
-     * `route.ui.errorDuplicateRouteId`.
+     * `route.ui.errorDuplicateRouteId`, or take out the check for a number under 1.
      */
     @Test
     public void testChangeRouteIdToTextSaysItMustBeANumberAndKeepsTheId() throws Exception
@@ -1344,16 +1344,21 @@ public class testTheRouteListShowsWhatRuns
 
         final int was = model.getRouteId(route);
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.type("abc")))
+        for (String typed : new String[] {"abc", "0", "-94713"})
         {
-            SwingUtilities.invokeLater(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.type(typed)))
+            {
+                SwingUtilities.invokeLater(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
 
-            assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to text did not say so: " + answering.asked());
+                assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to " + typed + " did not say so: "
+                    + answering.asked());
 
-            assertEquals(answering.asked().get(1), org.traincontrol.util.I18n.t("route.ui.errorIdMustBePositiveInteger"));
+                assertEquals(answering.asked().get(1),
+                    org.traincontrol.util.I18n.t("route.ui.errorIdMustBePositiveInteger"));
+            }
+
+            assertEquals(model.getRouteId(route), was, "the route lost its id to " + typed);
         }
-
-        assertEquals(model.getRouteId(route), was, "the route lost its id to a non-numeric answer");
     }
 
     /**
@@ -1439,7 +1444,7 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Enable Auto Execution from the right-click menu arms the route, and the station reporting its sensor clear then
+     * Enable Automatic Firing from the right-click menu arms the route, and the station reporting its sensor clear then
      * made then fires it: its accessories switch.
      *
      * MUTATION: in `RouteListPanel.enableOrDisableRoute`, `writeRouteEnabledState(r, enable);` to
@@ -1457,16 +1462,16 @@ public class testTheRouteListShowsWhatRuns
             final javax.swing.AbstractButton enable = support.Components.withText(rightClickTheRoute(route),
                 org.traincontrol.util.I18n.t("route.ui.menuEnableAutoExecution"));
 
-            assertNotNull(enable, "the right-click menu of a route with a sensor has no Enable Auto Execution");
+            assertNotNull(enable, "the right-click menu of a route with a sensor has no Enable Automatic Firing");
 
             support.Mouse.choose((javax.swing.JMenuItem) enable);
 
             assertTrue(until(() -> model.getRoute(route) != null && model.getRoute(route).isEnabled(), 10000),
-                "Enable Auto Execution did not arm the route");
+                "Enable Automatic Firing did not arm the route");
 
             // Its monitor on the sensor before the station reports it, or the report comes too soon to be heard
             assertTrue(until(() -> support.RouteMonitor.watching(model.getRoute(route)), 10000),
-                "Enable Auto Execution armed the route and nothing is watching its sensor");
+                "Enable Automatic Firing armed the route and nothing is watching its sensor");
 
             pulse(sensor);
 
@@ -1482,7 +1487,7 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Disable Auto Execution from the right-click menu disarms the route: the station reporting its sensor clear then
+     * Disable Automatic Firing from the right-click menu disarms the route: the station reporting its sensor clear then
      * made runs nothing.
      *
      * MUTATION: in `RouteListPanel.enableOrDisableRoute`, `writeRouteEnabledState(r, enable);` to
@@ -1503,12 +1508,12 @@ public class testTheRouteListShowsWhatRuns
             final javax.swing.AbstractButton disable = support.Components.withText(rightClickTheRoute(route),
                 org.traincontrol.util.I18n.t("route.ui.menuDisableAutoExecution"));
 
-            assertNotNull(disable, "the right-click menu of an armed route has no Disable Auto Execution");
+            assertNotNull(disable, "the right-click menu of an armed route has no Disable Automatic Firing");
 
             support.Mouse.choose((javax.swing.JMenuItem) disable);
 
             assertTrue(until(() -> model.getRoute(route) != null && !model.getRoute(route).isEnabled(), 10000),
-                "Disable Auto Execution did not disarm the route");
+                "Disable Automatic Firing did not disarm the route");
 
             pulse(sensor);
 
@@ -1524,7 +1529,7 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Enable Auto Execution on a route with no sensor is refused, saying a sensor is required, and the route stays
+     * Enable Automatic Firing on a route with no sensor is refused, saying a sensor is required, and the route stays
      * disabled.
      *
      * MUTATION: in `RouteListPanel.enableOrDisableRoute`, `if (!enable || r.hasS88())` to `if (true)`.
@@ -1538,7 +1543,7 @@ public class testTheRouteListShowsWhatRuns
         {
             Narrowed.enableOrDisableRoute(ui.routeListPanel(), route, true);
 
-            assertTrue(answering.awaitAsked(1, 10000), "Enable Auto Execution on a route with no sensor said nothing");
+            assertTrue(answering.awaitAsked(1, 10000), "Enable Automatic Firing on a route with no sensor said nothing");
 
             assertEquals(answering.asked().get(0), org.traincontrol.util.I18n.f("route.ui.errorS88RequiredForAutoFire",
                 route));
@@ -1762,8 +1767,8 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * The route's own settings each count as a change: typed into the editor (name, sensor, trigger, Automatically
-     * Fire), the editor holds unsaved work until it is put back; saved elsewhere (sensor, trigger, Automatically Fire),
+     * The route's own settings each count as a change: typed into the editor (name, sensor, trigger, Fire
+     * Automatically), the editor holds unsaved work until it is put back; saved elsewhere (sensor, trigger, Fire Automatically),
      * the editor sees the route changed until it is put back.
      *
      * MUTATION: in `RouteEditorWindow.head`, leave out `.append(enabled)`, and this fails.
@@ -1788,7 +1793,7 @@ public class testTheRouteListShowsWhatRuns
             final String[] was = Components.onTheEventThread(() -> new String[] {name.getText(), s88.getText()});
             final int triggerWas = Components.onTheEventThread(trigger::getSelectedIndex);
 
-            String[] fields = {"name", "sensor", "trigger", "Automatically Fire"};
+            String[] fields = {"name", "sensor", "trigger", "Fire Automatically"};
 
             for (int i = 0; i < fields.length; i++)
             {

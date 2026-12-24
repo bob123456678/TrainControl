@@ -732,6 +732,56 @@ public class testLogPanel
         assertEquals(Components.onTheEventThread(panel.search::getText), "");
     }
 
+    /**
+     * Messages that come while the window is busy are drawn in one edit, and one cut at the cap, newest on top with
+     * their marks: one edit each for the thousands Sync Full Function State logs would freeze the window for seconds.
+     *
+     * MUTATION: in `LogPanel.drawWaiting`, `int count = this.waiting.size()` to `Math.min(1, this.waiting.size())`.
+     */
+    @Test
+    public void testABurstIsDrawnInOneEdit() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        hundreds(settled(panel), FULL);
+        settled(panel);
+
+        int[] edits = new int[2];
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            panel.area.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+            {
+                @Override
+                public void insertUpdate(javax.swing.event.DocumentEvent e)
+                {
+                    edits[0]++;
+                }
+                @Override
+                public void removeUpdate(javax.swing.event.DocumentEvent e)
+                {
+                    edits[1]++;
+                }
+                @Override
+                public void changedUpdate(javax.swing.event.DocumentEvent e)
+                {
+                }
+            });
+
+            hundreds(panel, 500);
+            panel.log("last but one", Level.WARNING);
+            panel.log("last", Level.INFO);
+        });
+
+        String text = Components.onTheEventThread(settled(panel)::text);
+
+        assertTrue(Pattern.compile("^" + STAMP + "last\n" + STAMP + "last but one\n" + STAMP
+            + String.format("%090d", 499) + "\n").matcher(text).find(), "the burst is not newest first");
+        assertEquals(text.length(), LogPanel.MAX_CHARS, "the text is not cut at the cap");
+        assertEquals(levels(panel, 3), new Level[] {Level.INFO, Level.WARNING, Level.INFO}, "the marks moved");
+        assertEquals(edits, new int[] {1, 1}, "502 messages logged at once took more than one insert and one cut");
+    }
+
     /** A focus loss as the focus manager reports one; dispatched, it is dropped while nothing holds the keyboard. */
     private static void lose(java.awt.Component box, boolean temporary)
     {

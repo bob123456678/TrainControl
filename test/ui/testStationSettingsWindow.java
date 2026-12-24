@@ -494,7 +494,7 @@ public class testStationSettingsWindow
                 assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                     pencil + " did not say why during a run: " + said);
                 assertNull(StationDoors.guardWindow(), pencil + " opened the guard window during a run");
-                assertNull(dialogTitled(BLOCKERS), pencil + " opened the Unavailable while list during a run");
+                assertNull(dialogTitled(BLOCKERS), pencil + " opened the Closed while occupied list during a run");
                 assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
                     pencil + " opened the editor during a run");
             }
@@ -557,7 +557,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Opened from the track diagram, Unavailable while's Pick on the Diagram goes on in the editor: it opens on the
+     * Opened from the track diagram, Closed while occupied's Pick on the Diagram goes on in the editor: it opens on the
      * station with its Station Settings and waits for the click there, after which the list comes back over that Station
      * Settings with the square ticked; the track diagram's Station Settings closes (Adam: "finish it for the other
      * flows").
@@ -604,7 +604,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Unavailable while's Pick on the Diagram from the track diagram: the editor shows before the main window redraws
+     * Closed while occupied's Pick on the Diagram from the track diagram: the editor shows before the main window redraws
      * its diagram for the answer, which it still does, behind the editor.
      *
      * MUTATION: in `EditorPrompts.promptBlockingPoints`, run `placementChanged` before the hand-over, and this fails.
@@ -642,7 +642,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The ticks Unavailable while's Pick on the Diagram carries from the track diagram are in the setup the editor opens
+     * The ticks Closed while occupied's Pick on the Diagram carries from the track diagram are in the setup the editor opens
      * on, so the editor's Cancel keeps them.
      *
      * MUTATION: in `EditorPrompts.promptBlockingPoints`, store the ticks with the posted redraws, and this fails.
@@ -674,7 +674,7 @@ public class testStationSettingsWindow
         }
     }
 
-    /** Unavailable while's pencil, `tick` (or null) ticked, then Pick on the Diagram; nothing else may be asked. */
+    /** Closed while occupied's pencil, `tick` (or null) ticked, then Pick on the Diagram; nothing else may be asked. */
     private static AutonomyEditorPanel pickedFromTheTrackDiagram(StationSettingsWindow window, String tick) throws Exception
     {
         final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
@@ -1044,10 +1044,10 @@ public class testStationSettingsWindow
     }
 
     /**
-     * A second press on Unavailable while's pencil while its pick has the editor on its way from the track diagram does
+     * A second press on Closed while occupied's pencil while its pick has the editor on its way from the track diagram does
      * nothing, leaving no message behind the editor.
      *
-     * MUTATION: have the Unavailable while pencil call `actAlone` rather than `pressPencil`, and this fails.
+     * MUTATION: have the Closed while occupied pencil call `actAlone` rather than `pressPencil`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testASecondUnavailableWhilePressDuringTheHandOverLeavesNoMessage() throws Exception
@@ -1087,7 +1087,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * A run begun while the track diagram's Unavailable while list is open: Pick on the Diagram stores none of the ticks,
+     * A run begun while the track diagram's Closed while occupied list is open: Pick on the Diagram stores none of the ticks,
      * opens no editor and says why, and the track diagram's Station Settings stays (OB-047; Adam: "it should never be
      * possible to edit during a run or start a run while editing").  OK stores none of them either.
      *
@@ -2300,7 +2300,7 @@ public class testStationSettingsWindow
     // ------------------------------------------------------------------------------------------------------ Which Trains
 
     /**
-     * Whitelist with nothing on the list opens the list; Cancel leaves All and no list; a pick is the list.
+     * Only with nothing on the list opens the list; Cancel leaves All and no list; a pick is the list.
      *
      * MUTATION: have `pressWhich` set the mode with no list asked for, and this fails.
      */
@@ -2321,7 +2321,7 @@ public class testStationSettingsWindow
 
         List<String> asked = StationDoors.press(window, "station.whichWhite", message -> Answering.pressAt(1));
 
-        assertEquals(asked.size(), 1, "Whitelist on an empty list did not open the list: " + asked);
+        assertEquals(asked.size(), 1, "Only on an empty list did not open the list: " + asked);
 
         assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "Cancel left a list in force");
 
@@ -3163,7 +3163,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The two share one list, and All keeps it: Blacklist after All asks nothing and finds the same names.
+     * The two share one list, and All keeps it: All except after All asks nothing and finds the same names.
      *
      * MUTATION: have `setWhichTrains(ALL)` clear the list, and this fails.
      */
@@ -3184,7 +3184,7 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
-        assertTrue(StationDoors.live(window, "station.whichChoose"), "the list cannot be changed under Whitelist");
+        assertTrue(StationDoors.live(window, "station.whichChoose"), "the list cannot be changed under Only");
 
         StationDoors.press(window, "station.whichAll", message -> { throw new AssertionError("All asked: " + message); });
 
@@ -3192,15 +3192,15 @@ public class testStationSettingsWindow
         assertEquals(session.stations().getTrainList(square), Arrays.asList(train), "All threw the list away");
         assertFalse(StationDoors.live(window, "station.whichChoose"), "the list can be changed under All");
 
-        StationDoors.press(window, "station.whichBlack", message -> { throw new AssertionError("Blacklist asked: " + message); });
+        StationDoors.press(window, "station.whichBlack", message -> { throw new AssertionError("All except asked: " + message); });
 
-        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "Blacklist did not take");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "All except did not take");
         assertEquals(session.stations().getTrainList(square), Arrays.asList(train), "the blacklist is not the same list");
     }
 
     /**
-     * The list of trains is titled by what it does: Whitelist's, from its radio on an empty list and from Choose, as the
-     * trains let in; Blacklist's, from Choose, as the trains kept out.
+     * The list of trains is titled by what it does: Only's, from its radio on an empty list and from Choose, as the
+     * trains let in; All except's, from Choose, as the trains kept out.
      *
      * MUTATION: title `EditorPrompts.promptTrainList`'s list "Locomotive Exclusions" whatever `which` is, and this fails.
      */
@@ -3214,7 +3214,7 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() -> { session.stations().setPointProperty(square, "home", null); return null; });
 
         assertTitled(titlesAsked(StationDoors.open(panel, square), "station.whichWhite"), WhichTrains.WHITELIST,
-            "Whitelist on an empty list");
+            "Only on an empty list");
 
         for (WhichTrains which : new WhichTrains[] {WhichTrains.WHITELIST, WhichTrains.BLACKLIST})
         {
@@ -3616,7 +3616,7 @@ public class testStationSettingsWindow
         List<String> asked = StationDoors.press(window, "station.whichBlack",
             message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1])));
 
-        assertEquals(asked, Arrays.asList(warned), "Blacklist over a kept list naming the home did not warn");
+        assertEquals(asked, Arrays.asList(warned), "All except over a kept list naming the home did not warn");
 
         assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "No put the list in force");
 
@@ -3690,7 +3690,7 @@ public class testStationSettingsWindow
         {
             Components.press(StationDoors.part(window, "station.whichWhite", AbstractButton.class));
 
-            assertTrue(answering.awaitAsked(1, 15000), "Whitelist asked nothing");
+            assertTrue(answering.awaitAsked(1, 15000), "Only asked nothing");
 
             question[0] = answering.questions().get(0);
         }
@@ -5199,10 +5199,10 @@ public class testStationSettingsWindow
 
     /**
      * While a run holds the setup, a click on a station still opens its Station Settings, read-only, as its other doors
-     * do, `Per side...` and Unavailable while's signals grayed (FR-260).
+     * do, `Per side...` and Closed while occupied's signals grayed (FR-260).
      *
      * MUTATION: have `tileClicked` ask `heldByARun` before every click again, and no window opens; leave `Per side...`
-     * live in `fill`, or Unavailable while's signals out of `otherControls`, and this fails.
+     * live in `fill`, or Closed while occupied's signals out of `otherControls`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAClickDuringARunOpensStationSettingsReadOnly() throws Exception
@@ -6047,7 +6047,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The row choosing All, Blacklist or Whitelist under Advanced is labeled "Allowed trains" (Adam, FR-182).
+     * The row choosing All, All except or Only under Advanced is labeled "Allowed trains" (Adam, FR-182).
      *
      * MUTATION: put "Which trains" back in the bundle, and this fails.
      */
@@ -8330,7 +8330,7 @@ public class testStationSettingsWindow
     /**
      * The Advanced heading wears a * while a setting under it is not its default, and says so when hovered (FR-226;
      * Adam: "If any advanced settings are set, add a * next to it so the users know to look there."): a plain station's
-     * reads Advanced; a priority or a speed typed, Blacklist pressed, or a square made to stop it from another door each
+     * reads Advanced; a priority or a speed typed, All except pressed, or a square made to stop it from another door each
      * star it as it is set, and each put back clears it.
      *
      * MUTATION: leave the speed out of `altered` in `StationSettingsForm.fill`, and this fails.
@@ -8338,7 +8338,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testAdvancedWearsAStarWhileASettingUnderItIsSet() throws Exception
     {
-        // A station with nothing under Advanced set: no priority, speed, list in force or Unavailable while
+        // A station with nothing under Advanced set: no priority, speed, list in force or Closed while occupied
         TileKey square = stationsOn(PAGE).stream().filter(each -> Components.onTheEventThread(() ->
             session.stations().getPointProperty(each, "priority") == null && session.stations().getPointProperty(each, "speedMultiplier") == null
             && session.stations().getWhichTrains(each) == WhichTrains.ALL && session.getStore().getBlockingPoints(each).isEmpty()))
@@ -8348,7 +8348,7 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() ->
         {
-            // A list on file, so Blacklist sets it without asking for one
+            // A list on file, so All except sets it without asking for one
             session.stations().setTrainList(square, java.util.Collections.singletonList(train));
 
             return null;
@@ -8372,7 +8372,7 @@ public class testStationSettingsWindow
 
         StationDoors.press(window, "station.whichBlack");
         StationDoors.current(window);
-        assertAdvanced(window, true, "Blacklist pressed");
+        assertAdvanced(window, true, "All except pressed");
         StationDoors.press(window, "station.whichAll");
         StationDoors.current(window);
         assertAdvanced(window, false, "All trains pressed again");
@@ -8390,7 +8390,7 @@ public class testStationSettingsWindow
 
             Components.settle();
             StationDoors.current(window);
-            assertAdvanced(window, !blockers.isEmpty(), "Unavailable while set to " + blockers);
+            assertAdvanced(window, !blockers.isEmpty(), "Closed while occupied set to " + blockers);
         }
 
         StationDoors.close(window);
@@ -9368,7 +9368,7 @@ public class testStationSettingsWindow
 
     // ----------------------------------------------------------------------------------------- the X beside each pencil
 
-    /** Each pencil beside its X: the two guards, Allowed trains' list and Unavailable while (FR-263). */
+    /** Each pencil beside its X: the two guards, Allowed trains' list and Closed while occupied (FR-263). */
     private static final String[][] RESETS = {{"station.exitGuardChange", "station.exitGuardReset"},
         {"station.entryGuardChange", "station.entryGuardReset"}, {"station.whichChoose", "station.whichReset"},
         {"station.unavailableChoose", "station.unavailableReset"}};
@@ -9564,7 +9564,7 @@ public class testStationSettingsWindow
 
     /**
      * Yes at an X's question resets that choice to the default the model reads for a new square, and the X hides: no
-     * guard signals, Unavailable while none, Allowed trains All with no list.  The X of the line set per side, asking
+     * guard signals, Closed while occupied none, Allowed trains All with no list.  The X of the line set per side, asking
      * first with No chosen, sets every side back to one list of All, stored exactly as before any list, and unticks.
      *
      * MUTATION: have an X's door in `StationSettingsForm.build` skip its write, or the line's keep the lists per side, and this fails.
@@ -9757,7 +9757,7 @@ public class testStationSettingsWindow
         return window;
     }
 
-    /** Sets both guards, Unavailable while and a blacklist of one train, as their pencils would; the train. */
+    /** Sets both guards, Closed while occupied and a blacklist of one train, as their pencils would; the train. */
     private String awayFromTheDefaults(StationSettingsWindow window, TileKey square) throws Exception
     {
         TileKey blocker = aSecondStation(square);
@@ -9814,7 +9814,7 @@ public class testStationSettingsWindow
         {
             assertTrue(in.guards().getProtectingSignals(square).isEmpty(), where + ": an exit guard is left");
             assertTrue(in.guards().getEntrySignals(square).isEmpty(), where + ": an entry guard is left");
-            assertTrue(in.getStore().getBlockingPoints(square).isEmpty(), where + ": Unavailable while is left");
+            assertTrue(in.getStore().getBlockingPoints(square).isEmpty(), where + ": Closed while occupied is left");
             assertEquals(in.stations().getWhichTrains(square), WhichTrains.ALL, where + ": a list is in force");
             assertTrue(in.stations().getTrainList(square).isEmpty(), where + ": the list is kept");
             return null;

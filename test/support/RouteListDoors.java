@@ -242,7 +242,7 @@ public final class RouteListDoors
         return out;
     }
 
-    /** What the route's right-click menu offers: Enable or Disable Auto Execution, as it reads, or null for neither. */
+    /** What the route's right-click menu offers: Enable or Disable Automatic Firing, as it reads, or null for neither. */
     public static String autoExecutionOffered(TrainControlUI ui, String route)
     {
         JPopupMenu menu = rightClick(ui, route);
@@ -262,7 +262,7 @@ public final class RouteListDoors
         }
     }
 
-    /** Chooses Enable or Disable Auto Execution from the route's right-click menu, and waits for the route to follow. */
+    /** Chooses Enable or Disable Automatic Firing from the route's right-click menu, and waits for the route to follow. */
     public static void switchAutoExecution(TrainControlUI ui, String route, boolean on)
     {
         String item = I18n.t(on ? "route.ui.menuEnableAutoExecution" : "route.ui.menuDisableAutoExecution");

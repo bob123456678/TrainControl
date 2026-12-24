@@ -16,6 +16,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -194,6 +195,25 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * Start with no locomotive in the database at all says to add some first, as there is none to place (D536).
+     *
+     * MUTATION: always say `infoPleaseAddLocomotivesToGraph` in `startAutonomyActionPerformed`, and this fails.
+     */
+    @Test
+    public void testStartWithAnEmptyDatabaseSaysToAddLocomotives() throws Exception
+    {
+        support.Railway.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        {
+            model.getAutoLayout().getLocomotivesToRun().clear();
+
+            assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(
+                I18n.t("error.noLocs")), "Start with an empty database did not say so, or said more");
+
+            assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+        });
+    }
+
+    /**
      * Start on a railway made invalid since it was loaded says to load it again, and starts nothing.
      *
      * MUTATION: drop the sentence, and this fails.
@@ -208,10 +228,131 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
 
         assertEquals(said(asked), java.util.Collections.singletonList(
-            I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")), "Start on an invalid railway did not say so,"
-            + " or said more");
+            I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", I18n.t("autolayout.noReasonRecorded"))), "Start on"
+            + " an invalid railway did not say so, or said more");
 
         assertFalse(model.getAutoLayout().isAutoRunning(), "autonomy started on an invalid railway");
+    }
+
+    /** A setting the loader refuses, and the reason it gives. */
+    @DataProvider
+    public static Object[][] refusedSettings()
+    {
+        return new Object[][] {{"minDelay", 100000, "autolayout.errorMinDelayRange"},
+            {"defaultLocSpeed", 0, "autolayout.errorDefaultLocSpeedRange"},
+            {"maxLatency", "soon", "autolayout.errorMaxLatencyInvalid"}};
+    }
+
+    /**
+     * A saved setup with a value the loader refuses loads as a railway without trains: Start and Return Home say the
+     * value is why, not that trains are missing (OB-680).
+     *
+     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`; leave the reason's "Auto layout error:"
+     * in `ReturnHomeController.whyTheRailwayIsInvalid`; or drop the validity check of its `refreshReturnHomeButton`.
+     */
+    @Test(dataProvider = "refusedSettings")
+    public void testARefusedSetupSaysWhichValueIsWrong(String setting, Object value, String reason) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            session.fold().setGlobal(setting, value);
+            ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), false, false);
+
+            return null;
+        });
+        Components.settle();
+
+        assertFalse(model.getAutoLayout().isValid(), "precondition: the loader takes " + setting + " " + value);
+
+        String why = I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
+            I18n.t(reason).replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
+
+        assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(why),
+            "Start over a refused " + setting + " did not say so, or said more");
+        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+
+        assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
+            "precondition: the Return Home triage did not settle");
+        Components.settle();
+
+        List<String> log = logged(() -> control(KeyEvent.VK_H, message -> null));
+        assertTrue(log.contains(why), "Control+H over a refused " + setting + " did not say so: " + log);
+    }
+
+    /**
+     * A setup with many errors, each quoting long data without a space, gives a message of a readable size: three
+     * reasons, each with its start and its end, and how many more the log has.
+     *
+     * MUTATION: in `ReturnHomeController.whyTheRailwayIsInvalid`, join every reason, or leave a long one whole; or
+     * leave out the places to break in its `tip`.
+     */
+    @Test
+    public void testManyErrorsAreAMessageThatFitsTheScreen() throws Exception
+    {
+        String data = String.join("", java.util.Collections.nCopies(400, "{\"a\":1},"));
+
+        for (int i = 1; i <= 50; i++) model.getAutoLayout().invalidate("Point " + i + " " + data + " wrong " + i);
+
+        java.awt.Dimension[] size = new java.awt.Dimension[1];
+        List<String> asked;
+
+        try (Answering answering = Answering.start(message -> null).looking(dialog -> size[0] = dialog.getSize()))
+        {
+            Components.press(start());
+            assertTrue(answering.awaitAsked(1, 30000), "Start said nothing");
+            Components.settle();
+            asked = answering.asked();
+        }
+
+        int tooltip = Components.onTheEventThread(() ->
+        {
+            Reflect.method(home().getClass(), "refreshReturnHomeButton").invoke(home());
+            javax.swing.JToolTip tip = ((JButton) MainWindow.part(ui, "returnHomeButton")).createToolTip();
+            tip.setTipText(((JButton) MainWindow.part(ui, "returnHomeButton")).getToolTipText());
+            return tip.getPreferredSize().width;
+        });
+
+        System.out.println("The message for 50 errors: " + size[0] + ", Return Home's tooltip " + tooltip + " wide");
+        assertTrue(tooltip <= 700, "Return Home's tooltip is " + tooltip + " pixels wide");
+        assertTrue(size[0].width <= 700 && size[0].height <= 600, "the message is " + size[0]);
+        for (int i = 1; i <= 3; i++) assertTrue(asked.get(0).contains("Point " + i + " {") && asked.get(0).contains(" wrong " + i),
+            "reason " + i + " is not told apart: " + asked);
+        assertTrue(!asked.get(0).contains("Point 4 ") && asked.get(0).endsWith(I18n.f("autolayout.ui.moreErrorsInTheLog", 47)),
+            "the rest is not counted: " + asked);
+    }
+
+    /**
+     * A program that makes the railway invalid at rest: Return Home, still offered, says the reason when pressed and
+     * grays; and an answer worked out before does not offer it again.
+     *
+     * MUTATION: drop the validity check of `ReturnHomeController.requestReturnToHome`, or that of
+     * `paintReturnHomeFromTheAnswer`.
+     */
+    @Test
+    public void testReturnHomeOnARailwayMadeInvalidAtRestSaysWhy() throws Exception
+    {
+        final JButton button = MainWindow.part(ui, "returnHomeButton");
+        final Object home = home();
+
+        offerReturnHome();
+        model.getAutoLayout().invalidate("a program said so");
+
+        assertEquals(said(press(button, message -> null, 1)), java.util.Collections.singletonList(
+            I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", "a program said so")), "Return Home, pressed");
+        assertFalse(button.isEnabled(), "Return Home is still offered");
+
+        atRest();
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(home.getClass(), home, "returnHomeTriage", null);
+            model.getAutoLayout().invalidate("a program said so");
+            Reflect.method(home.getClass(), "paintReturnHomeFromTheAnswer", Layout.class).invoke(home, model.getAutoLayout());
+
+            return null;
+        });
+
+        assertFalse(button.isEnabled(), "an answer from before offers Return Home again");
+        assertTrue(button.getToolTipText().contains("a program said so"), "no reason: " + button.getToolTipText());
     }
 
     /**

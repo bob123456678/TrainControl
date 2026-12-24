@@ -14,8 +14,10 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.Icon;
 import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.filechooser.FileSystemView;
+import javax.swing.plaf.basic.BasicFileChooserUI;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.I18n;
 
@@ -84,23 +86,61 @@ public class QuickFileChooser extends javax.swing.JFileChooser
         super.setCurrentDirectory(theShellsFolder(dir));
     }
 
-    /** A Save under a name Windows cannot hold says so and leaves the chooser up, whichever export opened it (OB-648). */
+    /**
+     * A Save under a name Windows cannot hold says so and leaves the chooser up, whichever export opened it (OB-648).  A
+     * name without the offered type's extension gets it, and a file already there is asked about first (OB-653).
+     */
     @Override
     public void approveSelection()
     {
-        try
+        if (getDialogType() == SAVE_DIALOG && getSelectedFile() != null)
         {
-            if (getDialogType() == SAVE_DIALOG && getSelectedFile() != null) getSelectedFile().toPath();
-        }
-        catch (InvalidPathException e)
-        {
-            Dialogs.option(this, this, I18n.f("ui.errorFileNameNotAllowed", getSelectedFile().getName()),
-                getUI().getDialogTitle(this), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null);
+            try
+            {
+                getSelectedFile().toPath();
+            }
+            catch (InvalidPathException e)
+            {
+                refuseTheName(getSelectedFile().getName());
+                return;
+            }
 
-            return;
+            for (FileFilter type : getChoosableFileFilters())
+            {
+                if (type instanceof FileNameExtensionFilter && !type.accept(getSelectedFile())) setSelectedFile(new File(
+                    getSelectedFile().getPath() + "." + ((FileNameExtensionFilter) type).getExtensions()[0]));
+            }
+
+            if (getSelectedFile().isFile() && Dialogs.option(this, this,
+                I18n.f("ui.confirmReplaceFile", getSelectedFile().getName()), getUI().getDialogTitle(this),
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
         }
 
         super.approveSelection();
+    }
+
+    /** The type shown before Swing cleared it to list by a pattern. */
+    private FileFilter typeShown;
+
+    /** Swing lists by a typed ? or * instead of saving: at a Save that name is refused as the others are (OB-653). */
+    @Override
+    public void setFileFilter(FileFilter filter)
+    {
+        boolean pattern = getDialogType() == SAVE_DIALOG && filter != null
+            && filter.getClass().getSimpleName().equals("GlobFilter");
+
+        if (filter == null) typeShown = getFileFilter();
+
+        super.setFileFilter(pattern ? typeShown : filter);
+
+        if (pattern) refuseTheName(((BasicFileChooserUI) getUI()).getFileName());
+    }
+
+    private void refuseTheName(String name)
+    {
+        Dialogs.option(this, this, I18n.f("ui.errorFileNameNotAllowed", name), getUI().getDialogTitle(this),
+            JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null);
     }
 
     /**
@@ -491,7 +531,10 @@ public class QuickFileChooser extends javax.swing.JFileChooser
         @Override
         public File createFileObject(String path)
         {
-            return SHELL.createFileObject(path);
+            File file = SHELL.createFileObject(path);
+
+            // "b:c.csv" is a name Windows cannot hold, not a new file on drive B as the shell has it (OB-653)
+            return path.matches("[A-Za-z]:[^\\\\/].*") && !file.exists() ? new File(path) : file;
         }
 
         @Override

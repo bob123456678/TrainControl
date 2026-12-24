@@ -20,6 +20,7 @@ import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import javax.swing.SwingUtilities;
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -29,14 +30,19 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.PageWindow;
 import support.Railway;
 import support.Reflect;
 import support.TestStation;
@@ -312,6 +318,204 @@ public class testAClosedWindowAndItsStationLetGo
         {
             close(second);
         }
+    }
+
+    /**
+     * A closed editor goes, the track diagram's, one that changed page and the autonomy editor alike, while the main
+     * window and a page window on the same page still follow a sensor (OB-683).  The main window keeps the last one.
+     *
+     * MUTATION: in `TrainControlUI.forgetClosedWindows`, drop `updateDiagramTiles` or the registry's call; or have
+     * `MarklinFeedback.updateTiles` drop every square.
+     */
+    @Test(timeOut = 200000)
+    public void testAClosedEditorIsLetGo() throws Exception
+    {
+        final Railway railway = Railway.open("live-snapshot");
+        final String page = "1 - Main";
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, railway.ui, "showLayoutPopup", page, 30));
+            Components.settle();
+
+            final java.util.Map<String, WeakReference<?>> closed = new java.util.LinkedHashMap<>();
+
+            closed.put("track", openAndCloseAnEditor(railway.ui, page, false, null));
+            closed.put("track, page changed", openAndCloseAnEditor(railway.ui, page, false, "2 - Bottom"));
+            closed.put("autonomy", openAndCloseAnEditor(railway.ui, page, true, null));
+
+            final LayoutEditor last = openAnEditor(railway.ui, page, true);
+
+            // In one event, before a picture of the trains is published, which clears the registry too
+            assertTrue(Components.onTheEventThread(() ->
+            {
+                last.dispose();
+
+                return theRegistryHoldsOpenWindowsAlone(railway, page);
+            }), "the registry still holds squares of a closed editor");
+
+            assertAllGone(closed);
+
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each == railway.ui || each instanceof LayoutPopupWindow && each.isShowing()) followsASensor(each);
+            }
+        }
+        finally
+        {
+            close(railway);
+        }
+    }
+
+    /**
+     * A page window closed with X goes, one that changed page and one closed with a redraw still to come alike, its
+     * place remembered as it closed, while the main window and another page window follow a sensor and that one alone
+     * is remembered for the next start (OB-685).
+     *
+     * MUTATION: in `LayoutPopupWindow`, hide on close again, leave out `forgetClosedWindows`, or draw a window closed
+     * since; or in `TrainControlUI.forgetClosedWindows`, keep the window in `popups`.
+     */
+    @Test(timeOut = 200000)
+    public void testAPageWindowClosedWithXIsLetGo() throws Exception
+    {
+        final Railway railway = Railway.open("live-snapshot");
+        final String page = "1 - Main";
+        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, false);
+
+        try
+        {
+            prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+
+            final LayoutPopupWindow stays = openAPage(railway.ui, page, 30);
+            final java.util.Map<String, WeakReference<?>> closed = new java.util.LinkedHashMap<>();
+
+            closed.put("as opened", openAndCloseAPage(railway.ui, page, window -> window.setLocation(123, 87)));
+            assertEquals(prefs.getInt("LayoutPopupUI_" + page + "_60_x", -1), 123, "the window's place was not remembered");
+
+            closed.put("page changed", openAndCloseAPage(railway.ui, page, window -> window.goToLayoutPage(1)));
+            closed.put("redraw to come", openAndCloseAPage(railway.ui, page, null));
+
+            // Opened first: Java itself holds the window active last until another one is
+            final LayoutPopupWindow last = openAPage(railway.ui, page, 60);
+
+            assertAllGone(closed);
+
+            assertTrue(Components.onTheEventThread(() ->
+            {
+                closeWithX(last);
+
+                return theRegistryHoldsOpenWindowsAlone(railway, page);
+            }), "the registry still holds squares of a closed page window");
+
+            followsASensor(railway.ui);
+            followsASensor(stays);
+
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, railway.ui, "saveLayoutTitles"));
+            assertEquals(prefs.get(Preference.PAGE_TITLES.key + "_30", "") + "/"
+                + prefs.get(Preference.PAGE_TITLES.key + "_60", ""), page + "/", "remembered for the next start");
+        }
+        finally
+        {
+            prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
+            close(railway);
+        }
+    }
+
+    private static LayoutPopupWindow openAPage(TrainControlUI ui, String page, int size) throws Exception
+    {
+        final java.util.Set<java.awt.Window> before = new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
+
+        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "showLayoutPopup", page, size));
+
+        return PageWindow.opened(before, "no page window opened");
+    }
+
+    /** Opens a page window, does this in it and closes it with X; null: a redraw is asked for in the event it closes. */
+    private static WeakReference<LayoutPopupWindow> openAndCloseAPage(TrainControlUI ui, String page,
+        java.util.function.Consumer<LayoutPopupWindow> first) throws Exception
+    {
+        final LayoutPopupWindow window = openAPage(ui, page, 60);
+
+        if (first != null)
+        {
+            SwingUtilities.invokeAndWait(() -> first.accept(window));
+            Components.settle();
+        }
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            if (first == null) window.goToLayoutPage(0);
+            closeWithX(window);
+        });
+        Components.settle();
+
+        return new WeakReference<>(window);
+    }
+
+    private static void closeWithX(java.awt.Window window)
+    {
+        window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
+    }
+
+    private static boolean theRegistryHoldsOpenWindowsAlone(Railway railway, String page)
+    {
+        return railway.model.getLayout(page).getAll().stream().flatMap(each -> railway.ui.getDiagramTileRegistry()
+            .labelsFor(new TileKey(page, each.getX(), each.getY())).stream()).allMatch(LayoutLabel::isParentVisible);
+    }
+
+    private static void assertAllGone(java.util.Map<String, WeakReference<?>> closed) throws Exception
+    {
+        Components.waitFor(() ->
+        {
+            System.gc();
+            closed.values().removeIf(each -> each.get() == null);
+
+            return closed.isEmpty();
+        }, PATIENCE_MS);
+
+        assertTrue(closed.isEmpty(), "closed windows still reachable after a garbage collection: " + closed.keySet());
+    }
+
+    private static WeakReference<LayoutEditor> openAndCloseAnEditor(TrainControlUI ui, String page, boolean autonomy,
+        String then) throws Exception
+    {
+        final LayoutEditor editor = openAnEditor(ui, page, autonomy);
+
+        if (then != null)
+        {
+            SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor, "leaveFor", then, false));
+            assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(then) == editor, PATIENCE_MS), "no page change");
+            Components.settle();
+        }
+
+        support.EditorWindow.closeAnsweringYes(ui, editor);
+        Components.settle();
+
+        return new WeakReference<>(editor);
+    }
+
+    private static LayoutEditor openAnEditor(TrainControlUI ui, String page, boolean autonomy) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(page) != null, PATIENCE_MS), "no editor opened");
+        Components.settle();
+
+        return support.EditorWindow.editorOn(page);
+    }
+
+    private static void followsASensor(java.awt.Window window) throws Exception
+    {
+        final LayoutLabel square = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
+            each -> each.getComponent() != null && each.getComponent().getFeedback() != null));
+        final org.traincontrol.base.Feedback sensor = square.getComponent().getFeedback();
+        final int[] before = Components.onTheEventThread(() -> support.Pixels.asPainted(square));
+
+        sensor.setState(!sensor.isSet());
+
+        assertTrue(Components.waitFor(() -> !Arrays.equals(before,
+            Components.onTheEventThread(() -> support.Pixels.asPainted(square))), PATIENCE_MS), "a sensor square of "
+            + window.getClass().getSimpleName() + " no longer follows its sensor after a window closed");
     }
 
     /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */

@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyChecks;
@@ -1458,6 +1459,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         if (configuration == null) return;
 
         JFileChooser chooser = chooser();
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter(I18n.t("ui.jsonFile"), "json"));
         chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), name + ".json"));
 
         if (chooser.showSaveDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
@@ -1670,7 +1672,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 return true;
             }
             ui.noteIfTheSetupWasNotTidied(report);
-            String tidied = report == null || report.wasDeclined() ? "" : AutonomyReport.describe(report);
+            String tidied = report.wasDeclined() ? "" : AutonomyReport.describe(report);
             if (!tidied.isEmpty()) ui.getModel().log(tidied);
             return true;
         }

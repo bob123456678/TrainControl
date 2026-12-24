@@ -135,10 +135,12 @@ public final class ReturnHomeController extends SettledQuestion
         final int stopsAtPress = layout.runs().stopsOrdered();
         final int gracefulAtPress = layout.runs().gracefulStops();
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        if (this.ui.isAutonomyBusy() || layout.runs().claimTheRun(true) == 0)
+        final boolean busy = this.ui.isAutonomyBusy();
+        if (busy || !layout.isValid() || layout.runs().claimTheRun(true) == 0)
         {
-            JOptionPane.showMessageDialog(asked,
-                describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+            refreshReturnHomeButton();
+            JOptionPane.showMessageDialog(asked, busy || layout.isValid()
+                ? describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null) : whyTheRailwayIsInvalid(layout));
             return;
         }
 
@@ -304,8 +306,31 @@ public final class ReturnHomeController extends SettledQuestion
             return;
         }
 
-        // Both answered here, on the event thread, as neither costs a monitor; only the third question goes to a worker
+        // Not "no trains", which is only what follows from it (OB-680)
+        if (!layout.isValid())
+        {
+            disable(whyTheRailwayIsInvalid(layout));
+            return;
+        }
+
+        // All answered here, on the event thread, as none costs a monitor; only the last question goes to a worker
         askForReturnHomeTriage(layout);
+    }
+
+    /**
+     * What is wrong with a railway its loader refused, each reason without its own "Auto layout error: " (OB-680).  The
+     * first three, one that quotes long data without its middle: the log has them all, and a message must fit the screen.
+     */
+    public static String whyTheRailwayIsInvalid(Layout railway)
+    {
+        String[] reasons = railway.getInvalidReason().replace(I18n.f("autolayout.errorGenericWithMessage", ""), "").split("\n");
+        String said = java.util.Arrays.stream(reasons).limit(3)
+            .map(reason -> reason.replaceAll("^(.{150}).{10,}(.{150})$", "$1 ... $2"))
+            .collect(Collectors.joining("\n"));
+
+        if (reasons.length > 3) said += "\n" + I18n.f("autolayout.ui.moreErrorsInTheLog", reasons.length - 3);
+
+        return I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", said);
     }
 
     /** Puts one worker on "is there anything to send home" unless one is on it, coalesced (`CoalescedWorker`). */
@@ -362,6 +387,12 @@ public final class ReturnHomeController extends SettledQuestion
         if (this.ui.isAutonomyBusy() || run().startPending)
         {
             disable(describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+            return;
+        }
+
+        if (!asked.isValid())
+        {
+            disable(whyTheRailwayIsInvalid(asked));
             return;
         }
 
@@ -552,8 +583,9 @@ public final class ReturnHomeController extends SettledQuestion
     private void tip(String why)
     {
         this.reason = why;
-        this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null ? why
-            : I18n.t("ui.main.tooltip.returnHome")));
+        // HTML breaks no line inside a word, so data quoted without a space gets places to break, which show nothing
+        this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null
+            ? why.replaceAll("\\S{40}(?=\\S)", "$0\u200B") : I18n.t("ui.main.tooltip.returnHome")));
     }
 
     /**

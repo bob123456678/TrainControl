@@ -879,7 +879,7 @@ public class Layout
      */
     public String getInvalidReason()
     {
-        return this.invalidReason;
+        return NO_REASON_RECORDED.equals(this.invalidReason) ? I18n.t("autolayout.noReasonRecorded") : this.invalidReason;
     }
     
     /**

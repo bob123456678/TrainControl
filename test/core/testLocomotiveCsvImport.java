@@ -531,6 +531,27 @@ public class testLocomotiveCsvImport
     }
 
     /**
+     * Every word a version has written for a multi-unit is one, so a file outlives a change of the word (OB-653).
+     *
+     * MUTATION: in `MarklinLocomotiveCsv`, leave a word out of `MULTI_UNIT_LABELS` that no language uses now.
+     */
+    @Test
+    public void testEveryWordAMultiUnitHasHadIsKnown()
+    {
+        String[] words = {"Multi_Unit", "Multi Unit", "Multi-Unit", "Multitraktion", "Mehrfachtraktion",
+            "Tracci\u00f3n m\u00faltiple", "Unit\u00e9 multiple", "Trazione multipla", "Meervoudige tractie",
+            "Trakcja wielokrotna", "Multipelkoppling"};
+        StringBuilder rows = new StringBuilder(OLD);
+
+        for (int i = 0; i < words.length; i++) rows.append("FR049 word ").append(i).append(",,").append(words[i])
+            .append(",").append(3 + i).append(",0,0:00:00,0,0,,\n");
+
+        MarklinLocomotiveCsv.Result result = importText(rows.toString());
+
+        assertEquals(result.leftOutMultiUnit, words.length, "the words known; the rows left out: " + result.skipped);
+    }
+
+    /**
      * A name of the longest length rename allows is read; one longer is not.
      *
      * MUTATION: refuse the longest name, or accept a longer one, and this fails.

@@ -77,6 +77,7 @@ public final class CS2File
         return "http://" + this.IP;
     }
     
+    /** The station or folder to read layouts from, as a URL: a folder's is `File.toURI()`, as its name may hold a % or #. */
     public void setLayoutDataLoc(String path)
     {
         this.layoutDataLoc = path;
@@ -229,7 +230,7 @@ public final class CS2File
 
         CS2File reader = new CS2File(null, null);
 
-        reader.setLayoutDataLoc("file:///" + folder.getPath() + "/");
+        reader.setLayoutDataLoc(folder.toURI().toString());
 
         try
         {
@@ -280,7 +281,7 @@ public final class CS2File
     public String getLayoutURL(String dataPath, String layoutName)
     {
         return dataPath + "/config/gleisbilder/"
-                + (dataPath.contains("http://") ? sanitizeURL(layoutName) : sanitizeFilename(layoutName))
+                + sanitizeURL(dataPath.contains("http://") ? layoutName : sanitizeFilename(layoutName))
                 + ".cs2";
     }
 

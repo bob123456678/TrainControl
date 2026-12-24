@@ -1166,6 +1166,62 @@ public class testMassAssignLengths
         }
     }
 
+    /**
+     * Whatever a page is called, Mass Assign Lengths asks for the same 13 pieces, of the same squares: a leg that crosses
+     * pages never takes a square from a leg on one page (OB-684).
+     *
+     * MUTATION: key the legs by page name, or let the ones crossing pages come first, and this fails.
+     */
+    @Test
+    public void testRenamingAPageChangesNoPiece() throws Exception
+    {
+        onHisRailway(model ->
+        {
+            java.util.List<org.traincontrol.base.LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
+            java.util.Set<String> before = piecesAsked("", "");
+
+            assertEquals(session.lengths().stretchesNeedingALengthOn("1 - Main").size(), 13);
+
+            for (org.traincontrol.base.LayoutDiagram page : pages)
+            {
+                String was = page.getName();
+
+                for (String now : new String[] {"0 First", "zz Last"})
+                {
+                    rename(page, now, pages);
+                    assertEquals(piecesAsked(now + ":", was + ":"), before, was + " renamed " + now);
+                    rename(page, was, pages);
+                }
+            }
+        });
+    }
+
+    private void rename(org.traincontrol.base.LayoutDiagram page, String now,
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws Exception
+    {
+        session.renamePage(page.getName(), now);
+        Reflect.set(org.traincontrol.base.LayoutDiagram.class, page, "name", now);
+        assertTrue(session.saveQuietly());
+        session.open(pages);
+    }
+
+    /** The squares of each piece still asked for, one page's name written as another. */
+    private java.util.Set<String> piecesAsked(String page, String as)
+    {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+
+        for (SetupLengths.Stretch piece : session.lengths().stretchesNeedingALength())
+        {
+            java.util.Set<String> squares = new java.util.TreeSet<>();
+
+            for (TileKey square : piece.getTiles()) squares.add(String.valueOf(square).replace(page, as));
+
+            out.add(squares.toString());
+        }
+
+        return out;
+    }
+
     private interface OnTheRailway
     {
         void run(org.traincontrol.marklin.MarklinControlStation model) throws Exception;
@@ -1512,7 +1568,7 @@ public class testMassAssignLengths
 
     /**
      * The reducer never names a route tile as the unmeasured track after the last switch (OB-273): that list feeds the
-     * "no length recorded" notice, which would ask for a length the tile does not take.
+     * "no length" notice, which would ask for a length the tile does not take.
      */
     @Test
     public void testTheReducerNeverAsksForARouteTilesLength() throws IOException
@@ -2171,8 +2227,8 @@ public class testMassAssignLengths
     }
 
     /**
-     * In its every-train mode the walk says what is true of the trains it goes through (MT-533): no "0 means the train
-     * has no length" for a train that has one, and no tooltip claiming every locomotive has a length while a click says
+     * In its every-train mode the walk says what is true of the trains it goes through (MT-533): no "leave this
+     * train without a length" for a train that has one, and no tooltip claiming every locomotive has a length while a click says
      * none is placed.
      *
      * MUTATION: answer 0 in that mode with the missing-length sentence, or choose the tooltip on the missing count
@@ -2211,7 +2267,7 @@ public class testMassAssignLengths
         assertFalse(refused.contains(org.traincontrol.util.I18n.f("autosetup.ui.errorTrainLengthOutOfRange",
             AutonomySession.ROUTE_TRAIN_LENGTH_MAX).replaceAll("<[^>]*>", "").substring(60)),
             "0 typed for Charlie, whose prompt says it is 5 long, was answered with the sentence for a train with no"
-            + " length - \"which is what it has now\": " + refused);
+            + " length - \"leave this train without a length\": " + refused);
 
         javax.swing.JDialog again = awaitPrompt(null, TRAINS);
 

@@ -14,6 +14,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
@@ -683,20 +684,14 @@ public final class LayoutMenus
         JFileChooser chooser = new QuickFileChooser();
 
         chooser.setDialogTitle(I18n.t("layout.ui.menuExportDiagram"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("PNG", "png"));
 
         // A sensible name that is also a legal one, since a page may be called anything at all
         chooser.setSelectedFile(new File(page.replaceAll("[^a-zA-Z0-9 _-]", "_") + ".png"));
 
         if (chooser.showSaveDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
-        File destination = chooser.getSelectedFile();
-
-        if (!destination.getName().toLowerCase().endsWith(".png"))
-        {
-            destination = new File(destination.getParentFile(), destination.getName() + ".png");
-        }
-
-        final File writeTo = destination;
+        final File writeTo = chooser.getSelectedFile();
         final int pixels = tileSize;
         final String chosen = page;
         final Exception[] failed = new Exception[1];

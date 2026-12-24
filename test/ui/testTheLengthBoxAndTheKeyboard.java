@@ -287,7 +287,7 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
-     * The same for `Pick on the Diagram...` in the Unavailable while list.
+     * The same for `Pick on the Diagram...` in the Closed while occupied list.
      *
      * MUTATION: drop the `refusesAValue` stop from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
      */

@@ -408,19 +408,23 @@ public class testTheLogIsStampedAndExports
     /** What the door said when the chooser was told to save to `target`, which it cannot write. */
     private static String saidWhenWritingFails(TrainControlUI ui, File target) throws Exception
     {
-        try (support.Answering answering = support.Answering.start(message -> null).choosing(target))
+        // A file already there is asked about first (OB-653)
+        final int said = target.isFile() ? 2 : 1;
+
+        try (support.Answering answering = support.Answering.start(message -> message.equals(I18n.f("ui.confirmReplaceFile",
+            target.getName())) ? support.Answering.press(I18n.t("ui.yes")) : null).choosing(target))
         {
             SwingUtilities.invokeLater(item(ui)::doClick);
 
-            assertTrue(answering.awaitAsked(1, 60000), "a failed write said nothing");
+            assertTrue(answering.awaitAsked(said, 60000), "a failed write said nothing: " + answering.asked());
 
             assertTrue(cancelTheChooserThatCameBack(), "the chooser did not come back for another place");
 
             support.Components.settle();
 
-            assertEquals(answering.asked().size(), 1, "the failed write was not said once: " + answering.asked());
+            assertEquals(answering.asked().size(), said, "the failed write was not said once: " + answering.asked());
 
-            return answering.asked().get(0);
+            return answering.asked().get(said - 1);
         }
     }
 

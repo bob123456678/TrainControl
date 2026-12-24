@@ -25,6 +25,8 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.logging.Level;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -41,8 +43,6 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.Document;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.util.I18n;
@@ -74,6 +74,8 @@ public final class LogPanel extends JPanel
     private final ArrayDeque<Entry> entries = new ArrayDeque<>();
     /** The characters the entries hold. */
     private int chars = 0;
+    /** Logged and not yet drawn, oldest first. */
+    private final Queue<Entry> waiting = new ConcurrentLinkedQueue<>();
     final JCheckBox infoBox;
     final JCheckBox warningBox;
     final JCheckBox errorBox;
@@ -262,54 +264,56 @@ public final class LogPanel extends JPanel
     /** Puts a message on top, stamped now rather than when the event thread gets to it (FR-051). */
     public void log(String message, Level level)
     {
-        final String entry = LocalTime.now().format(STAMP) + " " + message + "\n";
-        SwingUtilities.invokeLater(() ->
+        this.waiting.add(new Entry(level, LocalTime.now().format(STAMP) + " " + message + "\n"));
+        SwingUtilities.invokeLater(this::drawWaiting);
+    }
+
+    /** Draws all that waits in one edit: with one per message, a burst of thousands freezes the window for seconds. */
+    private void drawWaiting()
+    {
+        ArrayDeque<String> shown = new ArrayDeque<>();
+        int count = this.waiting.size();
+        if (count == 0) return;
+        for (; count > 0; count--)
         {
-            Entry added = new Entry(level, entry);
+            Entry added = this.waiting.remove();
             added.shown = shows(added);
             this.entries.addFirst(added);
-            this.chars += entry.length();
-            if (added.shown)
-            {
-                // The newest line shows at the top, but a sideways position the reader chose stays (OB-471)
-                int across = this.scroll.getHorizontalScrollBar().getValue();
-                this.area.insert(entry, 0);
-                this.area.setCaretPosition(0);
-                // After the caret's own scroll, which is queued by the insert
-                SwingUtilities.invokeLater(() -> this.scroll.getHorizontalScrollBar().setValue(across));
-            }
-            trim();
-            this.gutter.revalidate();
-            this.gutter.repaint();
-        });
+            this.chars += added.text.length();
+            if (added.shown) shown.addFirst(added.text);
+        }
+        if (!shown.isEmpty())
+        {
+            // The newest line shows at the top, but a sideways position the reader chose stays (OB-471)
+            int across = this.scroll.getHorizontalScrollBar().getValue();
+            this.area.insert(String.join("", shown), 0);
+            this.area.setCaretPosition(0);
+            // After the caret's own scroll, which is queued by the insert
+            SwingUtilities.invokeLater(() -> this.scroll.getHorizontalScrollBar().setValue(across));
+        }
+        trim();
+        this.gutter.revalidate();
+        this.gutter.repaint();
     }
 
     /** Cuts the oldest messages' text at the cap, as every insert at the front shifts it all, and forgets the empty. */
     private void trim()
     {
-        Document document = this.area.getDocument();
         int excess = this.chars - MAX_CHARS;
+        int gone = 0;
         while (excess > 0)
         {
             Entry last = this.entries.getLast();
             int cut = Math.min(excess, last.text.length());
             // The oldest message's text ends the shown text only while it is shown
-            if (last.shown)
-            {
-                try
-                {
-                    document.remove(document.getLength() - cut, cut);
-                }
-                catch (BadLocationException e)
-                {
-                    // Unreachable: both offsets come from the document itself
-                }
-            }
+            if (last.shown) gone += cut;
             this.chars -= cut;
             excess -= cut;
             if (cut == last.text.length()) this.entries.removeLast();
             else last.keep(last.text.length() - cut);
         }
+        int end = this.area.getDocument().getLength();
+        if (gone > 0) this.area.replaceRange("", end - gone, end);
     }
 
     /** The log as it shows, newest first, stamps included: plain text, as copied and exported. */

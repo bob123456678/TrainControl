@@ -21,7 +21,7 @@ If you are new to autonomy, read [What you need](#what-you-need), [Getting start
     - [Several stations at once](#several-stations-at-once)
     - [The Train Placement tab](#the-train-placement-tab)
 - [Bulk Tools](#bulk-tools)
-- [Test a path, Why not Moving? and One-Way Run](#test-a-path-why-not-moving-and-one-way-run)
+- [Test a Path, Why Not Moving? and One-Way Run](#test-a-path-why-not-moving-and-one-way-run)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [The setup check](#the-setup-check)
 - [Example 1: a shuttle between two stations](#example-1-a-shuttle-between-two-stations)
@@ -77,7 +77,7 @@ The pictures in this guide show a small demo layout: an oval with stations Ashby
 
 ## Getting started
 
-**1. Make a configuration.** Choose `Autonomy` > `Add a Configuration...` and give it a name. A configuration holds one way of running your layout, and you can have [several](#configurations).
+**1. Make a configuration.** Choose `Autonomy` > `Add a Configuration...` and give it a name. A configuration holds one way of running your layout, and you can have [several](#configurations). The sample layout TrainControl creates already has one: if `Load this configuration` is shown above the track diagram, press it, and go on with step 2.
 
 ![Step 1: the Autonomy menu, with Add a Configuration... marked](assets/automation/02-add-configuration.png)
 
@@ -129,7 +129,7 @@ You can try all of this [without a Central Station](#trying-it-out-without-a-cen
 3. **Your diagram.** Click track to set which way trains may run, and right-click any square for everything else.
 4. **`Things to look at`** lists what the [setup check](#the-setup-check) has found. Click a finding to go to its square, or double-click it to open that station's `Station Settings`. Type in the `Filter` box to narrow the list.
 5. **The status line** says whether the setup is ready to run.
-6. **`Path Debugging`** has [`Test a path` and `Why not Moving?`](#test-a-path-why-not-moving-and-one-way-run). Under it, `Mass Edit...` changes [several stations at once](#several-stations-at-once).
+6. **`Check Paths`** has [`Test a Path` and `Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run). Under it, `Mass Edit...` changes [several stations at once](#several-stations-at-once).
 7. **`Page Settings`**: `Exclude Page` leaves this page out of autonomy. To put it back, use `Autonomy` > `Pages with Autonomy Enabled`.
 8. **`Visible Elements`** chooses what is drawn (see below).
 9. **`Station Labels`** chooses what the station captions show: `Station Names`, `Standing Locs` (the train standing there), `Home Locs` (the station's home locomotive), or `Hide`.
@@ -273,9 +273,9 @@ Rest the pointer on an (i) to read what a setting does.
 | `Home locomotive` | The train [Return Home](#sending-every-train-home) brings here. `Another Locomotive...`, at the end of the list, opens a list of all your locomotives with a `Find` box |
 | `Trains can pass through` | Whether trains may run over the square without stopping |
 | `Importance` | Under `Advanced`. Autonomy prefers stations with a higher number. 0 is the default, and a negative number makes the station a last choice |
-| `Speed into here` | Under `Advanced`. Trains arrive at this percentage of their own speed, from 1 to 200 |
-| `Allowed trains` | Under `Advanced`. `Blacklist`: the trains you list may not stop here. `Whitelist`: only the trains you list may |
-| `Unavailable while` | Under `Advanced`. No train is sent here while a train stands at one of the stations you list |
+| `Arrival speed` | Under `Advanced`. Trains arrive at this percentage of their own speed, from 1 to 200 |
+| `Allowed trains` | Under `Advanced`. `All except`: the trains you list may not stop here. `Only`: no other trains may |
+| `Closed while occupied` | Under `Advanced`. No train is sent here while a train stands at one of the stations you list |
 
 A `*` beside `Advanced` means something under it has been changed.
 
@@ -283,7 +283,7 @@ With both `Trains can stop here` and `Trains can pass through` unticked, the sta
 
 **Guard signals.** Click the pencil (from the track diagram, this opens the autonomy editor), then add signals with `Click It on the Diagram` or `Enter Its Address...`. You can enter several addresses, with a protocol after one where it matters (`88 DCC`). A signal is remembered by its address, so if you change the signal's address in the track diagram editor, pick it again here. Do not enter the address of a switch, as the switch would then be thrown as trains come and go; TrainControl warns you if you do. A station that trains reach from both ends can have an exit guard signal at each end.
 
-**Allowed trains.** The pencil opens the list of trains. A train kept out of a station can still run through it, but a train kept out of a sensor that is not a station cannot pass it at all. An empty whitelist keeps every train out. Tick `Different per side` to use separate lists for each side trains arrive from. They appear under `Trains can stop here` and `Trains can pass through`, and the red X goes back to one list; [Example 5](#example-5-one-train-turns-around-at-a-station-the-others-run-through) uses them.
+**Allowed trains.** The pencil opens the list of trains. A train kept out of a station can still run through it, but a train kept out of a sensor that is not a station cannot pass it at all. `Only` with an empty list keeps every train out. Tick `Different per side` to use separate lists for each side trains arrive from. They appear under `Trains can stop here` and `Trains can pass through`, and the red X goes back to one list; [Example 5](#example-5-one-train-turns-around-at-a-station-the-others-run-through) uses them.
 
 ### What is allowed here, and the picture
 
@@ -342,21 +342,21 @@ When you put a train on a station, TrainControl may ask which side it came in by
 | `Allow Every Path` | Opens every switch, and all one-way and closed track, both ways on every page. A switch without an address stays one-way |
 | `Home All Trains Where They Stand` | Makes the station each train stands at its home |
 | `Place All Trains at Their Homes` | Records each train as standing at its home, and takes trains without a home off. No train moves |
-| `Activate All Trains`, `Deactivate All Trains` | Sets every paused train going again, or pauses every train on the layout |
+| `Activate All Trains`, `Deactivate All Trains` | Activates every paused train, or pauses every train on the layout |
 
 ---
 
-## Test a path, Why not Moving? and One-Way Run
+## Test a Path, Why Not Moving? and One-Way Run
 
 Each of these stays switched on until you press its button again, press Escape, or right-click.
 
-**`Test a path`** shows whether a train can get from one sensor to another. Click the first, then the second. The route there is drawn in yellow and the route back in amber, and the message strip counts the routes. A route in purple is one that autonomy will not take but you can send a train over yourself. Changes you have not saved are included.
+**`Test a Path`** shows whether a train can get from one sensor to another. Click the first, then the second. The route there is drawn in yellow and the route back in amber, and the message strip counts the routes. A route in purple is one that autonomy will not take but you can send a train over yourself. Changes you have not saved are included.
 
-![Test a path from Ashby to Carlton: the route there is drawn in yellow, and the message strip counts the routes](assets/automation/07-test-path.png)
+![Test a Path from Ashby to Carlton: the route there is drawn in yellow, and the message strip counts the routes](assets/automation/07-test-path.png)
 
-**`Why not Moving?`** shows why a train is not being sent anywhere. Click the square the train is standing on. For each station, the message strip says whether the train can go there now, can go by hand only, or cannot go, and why. The stations are marked green, purple and gray on the diagram in the same order. This tool reads the setup as you last saved it.
+**`Why Not Moving?`** shows why a train is not being sent anywhere. Click the square the train is standing on. For each station, the message strip says whether the train can go there now, can go by hand only, or cannot go, and why. The stations are marked green, purple and gray on the diagram in the same order. This tool reads the setup as you last saved it.
 
-![Why not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them in yellow, while Thornbury, where ICE 3 is standing, is gray](assets/automation/08-why-not-moving.png)
+![Why Not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them in yellow, while Thornbury, where ICE 3 is standing, is gray](assets/automation/08-why-not-moving.png)
 
 **`One-Way Run`** (in `Bulk Tools`) makes a longer stretch of track one way. Click one end, then the other, and choose the direction.
 
@@ -517,8 +517,8 @@ Dunmore is a station on a through line. The locomotive Q should stop there when 
 
 | | `Allowed from the east` | `Allowed from the west` |
 | --- | --- | --- |
-| Under `Trains can stop here` | `Whitelist`, with Q on it | `Whitelist`, with nobody on it |
-| Under `Trains can pass through` | `Blacklist`, with Q on it | `All` |
+| Under `Trains can stop here` | `Only`, with Q on it | `Only`, with nobody on it |
+| Under `Trains can pass through` | `All except`, with Q on it | `All` |
 
 Q is now the only train that may stop at Dunmore, and only from the east. As it may not run through from the east, it has to turn around there. If you leave `Changing direction` at `Never`, autonomy never sends Q to Dunmore, and the setup check warns you.
 
@@ -769,8 +769,8 @@ The configuration you used last is loaded when TrainControl starts. To prevent t
 | --- | --- |
 | Which squares are stations, and their names and captions | Where each train stands and faces, and which trains are paused |
 | Track directions and lengths | `Changing direction`, `Trains can pass through` and `May choose this station` |
-| Page links | Each station's home locomotive, `Maximum train length`, `Importance`, `Speed into here` and `Allowed trains` |
-| `May arrive from`, `Unavailable while`, and guard signals | The timetable |
+| Page links | Each station's home locomotive, `Maximum train length`, `Importance`, `Arrival speed` and `Allowed trains` |
+| `May arrive from`, `Closed while occupied`, and guard signals | The timetable |
 | The pages autonomy uses | Everything on the Auto tab's `Settings` tab |
 
 **Importing an `autonomy.json`.** Its stations, trains and settings are brought across. Its timetable, its linked routes, and the commands, lengths and locks of its connections are not, and the import lists what it left out. If you import into a configuration that already exists, the file only fills in what is not set there. A setting you left at its default counts as not set.
@@ -783,7 +783,7 @@ Look in these places first:
 
 1. Above the track diagram: a red count means the setup has errors.
 2. On the train's card on the Auto tab: click "No available paths" to see the reason for each station.
-3. In the editor: [`Why not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
+3. In the editor: [`Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
 4. In the log, which names the train, the route and the reason.
 
 ### Nothing is sent at all
@@ -804,7 +804,7 @@ Look in these places first:
 | Cause | What to do |
 | --- | --- |
 | Every station is occupied | Take a train off, or make another station. There must be a free station for a train to go to |
-| The track is closed | Set `Track Directions` to `Restrictions only` to see it, or try `Test a path` |
+| The track is closed | Set `Track Directions` to `Restrictions only` to see it, or try `Test a Path` |
 | A station on the way does not let trains through | Tick `Trains can pass through` there |
 | Another train is in the way | A long train at a short platform reaches further back than you may expect. The orange line shows how far; see [Track lengths](#track-lengths) |
 

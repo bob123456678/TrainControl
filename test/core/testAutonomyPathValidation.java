@@ -653,23 +653,174 @@ public class testAutonomyPathValidation
         assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the echo must land");
 
         MarklinLocomotive loc = dummyLoc();
-        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
-
-        try
-        {
-            assertFalse(tp.layout.configureAndLockPath(tp.path, loc), "precondition: the path fails on its silent switch");
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-        }
+        List<String> said = saidWhile(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
+            "precondition: the path fails on its silent switch"));
 
         assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
             tp.acc2.getName() + " (turn)")), "The failure must name only the switch never confirmed: " + said);
+    }
+
+    /**
+     * A switch thrown the other way, or there and back, just before a path takes it is confirmed only once the station
+     * has carried out every one of those throws: not by the echo from before, by a doubled one, by one other throw of
+     * someone else's, nor by the echo of an earlier throw (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, drop `|| unanswered(accessories) > 0`; the wait ends at once.
+     * And: in `MarklinAccessory.parseMessage`, count down on every echo; the doubled one lets it start.
+     */
+    @Test
+    public void testASwitchJustThrownIsConfirmedOnlyByItsLastThrow() throws Exception
+    {
+        MarklinAccessory other = model.newSwitch(259, MM2, false);
+        int address = 250;
+
+        for (boolean[] thrown : new boolean[][] {{false}, {false, true}, {false, true, false}})
+        {
+            TestPath tp = oneSwitchTurned(address, thrown);
+            Layout.PATH_VALIDATION_MS = 1000;
+            java.util.concurrent.Future<Boolean> path = setting(tp);
+
+            // Someone else's throw, to where the switch already was; then what was commanded, each answered twice
+            echo(tp.acc1, true);
+
+            for (int i = 0; i < (thrown.length + 1) / 2; i++)
+            {
+                for (boolean position : new boolean[] {false, true})
+                {
+                    assertFalse(waitFor(path::isDone, 400), "The path started with throw " + (2 * i + 1) + " of "
+                        + thrown.length + " still queued at the station");
+                    echo(tp.acc1, position);
+                    // Another switch's in between, or the double is dropped as the CS3's second packet
+                    echo(other, position);
+                    echo(tp.acc1, position);
+                }
+            }
+
+            assertTrue(path.get(1, java.util.concurrent.TimeUnit.SECONDS), "The path must start on its own echo");
+            address += 2;
+        }
+    }
+
+    /**
+     * An echo that never comes for a throw just before does not hold a path for good: once the station has been quiet
+     * for the path's wait it starts on what the station last said, and the next path over the switch does not wait
+     * again; a station still busy at the longest wait refuses it, naming the switch, and a Stop gives it back (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, `quiet = false`; the first path fails.  Or drop
+     * `forgetUnanswered`; it fails too.  Or `quiet = remaining <= 0`; the busy station's path starts.
+     * And: in `MarklinAccessory.setSwitched`, set `unansweredSince` at every throw; the lost echo keeps counting.
+     */
+    @Test
+    public void testALostEchoOfAThrowJustBeforeHoldsThePathOnlySoLong() throws Exception
+    {
+        TestPath tp = oneSwitchTurned(260, false);
+        long start = System.currentTimeMillis();
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "A lost echo must not fail the path");
+        assertTrue(System.currentTimeMillis() - start < 1500, "The path waited too long for a lost echo");
+        assertEquals(tp.acc1.getUnanswered(), 0, "The next path must not wait for the lost echo again");
+
+        tp.acc1.setSwitched(false);
+        assertEquals(tp.acc1.getUnanswered(), 1, "precondition: a throw the station has not answered");
+        support.Reflect.set(org.traincontrol.base.Accessory.class, tp.acc1, "unansweredSince",
+            System.nanoTime() - 61L * 1000000000L);
+        assertEquals(tp.acc1.getUnanswered(), 0, "A throw unanswered for a minute must hold no path");
+        tp.acc1.setSwitched(true);
+        assertEquals(tp.acc1.getUnanswered(), 0, "The throw given up on must not count again with the next command");
+
+        // Behind a busy station, paths wanting the switch each way in turn: their throws must not renew the minute
+        tp.acc1.setSwitched(false);
+        support.Reflect.set(org.traincontrol.base.Accessory.class, tp.acc1, "unansweredSince",
+            System.nanoTime() - 59500L * 1000000L);
+        tp.acc1.setSwitched(true);
+        assertEquals(tp.acc1.getUnanswered(), 2, "precondition: a lost echo, then a throw the other way");
+        assertTrue(waitFor(() -> tp.acc1.getUnanswered() == 0, 1500), "A later throw kept a lost echo counting");
+
+        TestPath busy = oneSwitchTurned(262, false);
+        List<String> said = saidWhile(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
+            "The path started though the station was still busy and may yet throw its switch the other way"));
+        assertTrue(said.toString().contains(busy.acc1.getName() + " (turn)"), "The failure must name the switch: " + said);
+
+        TestPath stopped = oneSwitchTurned(267, false);
+        assertEndedUncounted(stopped, behindABusyStation(stopped, 269, 200, stopped.layout::stopEveryTrainWhereItIs));
+    }
+
+    /**
+     * The echo of an earlier throw shows the station is still at work, so a path whose own answer comes after its first
+     * deadline is not refused (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, drop `|| left < fewest`; the path is refused.
+     */
+    @Test
+    public void testAnEarlierThrowsEchoExtendsTheWait() throws Exception
+    {
+        TestPath tp = oneSwitchTurned(272, false);
+        Layout.PATH_VALIDATION_MS = 500;
+        java.util.concurrent.Future<Boolean> path = setting(tp);
+
+        // Two waits past the first deadline, 1 s after the switches are set, and within 1 s of the echo
+        assertFalse(waitFor(path::isDone, 800), "The path started on the echo from before");
+        echo(tp.acc1, false);
+        assertFalse(waitFor(path::isDone, 700), "The path was refused while its own command was next");
+        echo(tp.acc1, true);
+        assertTrue(path.get(1, java.util.concurrent.TimeUnit.SECONDS), "The path must start on its own echo");
+    }
+
+    /** The station as the class starts with it, after the claims that silence it with oneSwitchTurned. */
+    @org.testng.annotations.AfterMethod(alwaysRun = true)
+    public void answerAgain()
+    {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        Layout.PATH_VALIDATION_MS = 100;
+    }
+
+    private java.util.concurrent.Future<Boolean> setting(TestPath tp)
+    {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
+    }
+
+    private interface Step
+    {
+        void run() throws Exception;
+    }
+
+    /** What the log said while `step` ran. */
+    private static List<String> saidWhile(Step step) throws Exception
+    {
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+
+        try
+        {
+            step.run();
+        }
+        finally
+        {
+            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        }
+
+        return said;
+    }
+
+    /** A path over one switch, confirmed turned as the path wants it and then `thrown`, the station answering nothing. */
+    private TestPath oneSwitchTurned(int address, boolean... thrown) throws Exception
+    {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        model.go();
+        waitForPower(true, 1000);
+
+        TestPath tp = buildPath(address, "_thrown" + address);
+        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        echo(tp.acc1, true);
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        for (boolean position : thrown) tp.acc1.setSwitched(position);
+
+        return tp;
+    }
+
+    private static void echo(MarklinAccessory accessory, boolean switched)
+    {
+        model.receiveMessage(support.Packets.accessoryEcho(accessory, switched));
     }
 
     /**

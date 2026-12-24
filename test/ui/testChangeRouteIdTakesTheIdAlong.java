@@ -165,7 +165,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
      * With the page editor open and an undo step pending, Change Route ID reaches that step too: Undo puts the page
      * back with the route's squares still on the new id, running the route (OB-577).
      *
-     * MUTATION: leave out the undo stacks in `LayoutEditor.routeRenumbered`, and this fails.
+     * MUTATION: leave out the undo stacks, or `pageAsOpened`, in `LayoutEditor.routeRenumbered`, and this fails.
      */
     @Test
     public void testAnUndoAfterChangeRouteIdKeepsTheNewId() throws Exception
@@ -196,6 +196,12 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         Components.settle();
 
         assertEquals(squaresOf(to), squares, "Undo put the route's squares back on " + id + ", not " + to);
+
+        // And the page as opened, which Cancel puts back before the setup (OB-678)
+        final Object opened = Reflect.get(LayoutEditor.class, open, "undoPoint");
+
+        Components.onTheEventThread(() -> Reflect.call(opened.getClass(), opened, "undoAutonomyEdits"));
+        assertEquals(squaresOf(to), squares, "Cancel put the route's squares back on " + id + ", not " + to);
     }
 
     /**
@@ -408,14 +414,8 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         assertEquals(savedAgain(), Collections.singletonList(last), "the setup activates another list");
     }
 
-    /**
-     * A held folder's renumber paid in full asks nothing as it reads (OB-579).
-     *
-     * MUTATION: in `MarklinControlStation.payTheRenumbersOwed`, say every page paid, not only those left owed; and this
-     * fails.
-     */
-    @Test
-    public void testAHeldFolderPaidInFullSaysNothing() throws Exception
+    /** Renumbers a routed square's route, its setup active, while the layout's folder is held; the new id. */
+    private int renumberedWhileHeld() throws Exception
     {
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
@@ -425,6 +425,37 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         int to = aFreeLocalRouteId();
 
         whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
+
+        return to;
+    }
+
+    /** Reads the layout, then does this, while the setup's file cannot be written. */
+    private void readingWithTheSetupReadOnly(java.util.concurrent.Callable<?> then) throws Exception
+    {
+        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+
+        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
+        try
+        {
+            askedAsItReads(1, PATIENCE_MS);
+            then.call();
+        }
+        finally
+        {
+            configuration.setWritable(true);
+        }
+    }
+
+    /**
+     * A held folder's renumber paid in full asks nothing as it reads (OB-579).
+     *
+     * MUTATION: in `MarklinControlStation.payTheRenumbersOwed`, say every page paid, not only those left owed; and this
+     * fails.
+     */
+    @Test
+    public void testAHeldFolderPaidInFullSaysNothing() throws Exception
+    {
+        renumberedWhileHeld();
 
         assertEquals(askedAsItReads(1, 3000), Collections.<String>emptyList(), "the read said something");
     }
@@ -439,24 +470,9 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
     @Test
     public void testAHeldFolderSetupShowsAndKeepsTheNewId() throws Exception
     {
-        int id = aRoutedSquareId();
-        String name = model.getRoute(id).getName();
-        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        int to = renumberedWhileHeld();
 
-        activate(id);
-
-        int to = aFreeLocalRouteId();
-
-        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
-        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
-        try
-        {
-            askedAsItReads(1, PATIENCE_MS);
-        }
-        finally
-        {
-            configuration.setWritable(true);
-        }
+        readingWithTheSetupReadOnly(() -> null);
 
         assertEquals(activatedInTheSession(), Collections.singletonList(to), "the setup built since shows another id");
         assertEquals(savedInTheSession(), Collections.singletonList(to), "its save wrote another id");
@@ -473,30 +489,19 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
     @Test
     public void testAChainAcrossAHeldReadEndsAtTheLastId() throws Exception
     {
-        int id = aRoutedSquareId();
-        String name = model.getRoute(id).getName();
-        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        int to = renumberedWhileHeld();
+        String name = model.getRoute(to).getName();
 
-        activate(id);
-
-        int to = aFreeLocalRouteId();
-
-        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
-        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
-        try
+        readingWithTheSetupReadOnly(() ->
         {
-            askedAsItReads(1, PATIENCE_MS);
             Components.onTheEventThread(() ->
             {
                 Reflect.setRun(ui, "autonomySession", null);
                 return null;
             });
             renumber(name, to + 1, 2, PATIENCE_MS);
-        }
-        finally
-        {
-            configuration.setWritable(true);
-        }
+            return null;
+        });
         askedAsItReads(1, 3000);
 
         assertEquals(savedAgain(), Collections.singletonList(to + 1), "the chain lost the route");

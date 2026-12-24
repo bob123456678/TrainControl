@@ -24,7 +24,7 @@ import org.traincontrol.util.I18n;
  * Since `8370abb1` a train can stand on a copy of a station square that trains may not arrive at - reversed on the
  * throttle at BottomMainA, arrivals from the east barred - and the build records it there.  The loader then logged
  * *"placed on a non-station and will not be run automatically"* for it on every load: the noun taken out of the
- * other two sentences, because the square IS a station and Why not Moving? says what is wrong.  It could not tell the
+ * other two sentences, because the square IS a station and Why Not Moving? says what is wrong.  It could not tell the
  * two apart, because it wrote the warning while reading the points, before the square's other copies were read.
  *
  * On the blessed build, `BottomMainA (westbound)` is such a copy (its eastbound twin is the station) and
@@ -140,6 +140,6 @@ public class testTheLoaderDoesNotCallAStationANonStation
             + " station, is not warned about - so the claim below would pass for nothing.  Logged: " + seen);
 
         assertFalse(seen.contains(barredWarning), "the loader called BottomMainA, a station, a non-station for the"
-            + " train on its barred copy (GUI4-C5) - Why not Moving? already says what is wrong there");
+            + " train on its barred copy (GUI4-C5) - Why Not Moving? already says what is wrong there");
     }
 }

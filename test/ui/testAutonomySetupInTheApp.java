@@ -436,7 +436,7 @@ public class testAutonomySetupInTheApp
     }
 
     /**
-     * Unavailable while occupied set through the setup and not saved, then Export: the Export saves it first, so the
+     * Closed while occupied set through the setup and not saved, then Export: the Export saves it first, so the
      * running railway holds the new rule.
      *
      * MUTATION: in `AutonomySetup.Station.setUnavailableWhileOccupied`, skip `s.touched()` and the railway lacks it.

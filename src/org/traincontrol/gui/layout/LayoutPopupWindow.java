@@ -4,8 +4,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -185,13 +183,14 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         return null;
     }
 
-    /** Closes the window for good, its grid stopped first. */
-    public void close()
+    /** Every way of closing ends here: the grid is stopped and nothing holds the window (OB-685). */
+    @Override
+    public void dispose()
     {
         if (this.grid != null) this.grid.discard();
 
-        setVisible(false);
-        dispose();
+        super.dispose();
+        this.parent.forgetClosedWindows();
     }
 
     public String getLayoutTitle()
@@ -227,16 +226,8 @@ public class LayoutPopupWindow extends PositionAwareJFrame
     public void render()
     {
         this.setAlwaysOnTop(parent.isAlwaysOnTop());
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         drawGrid(true);
-        // Hide the window on close so that LayoutLabels know they can be deleted
-        addWindowListener(new WindowAdapter()
-        {
-            @Override
-            public void windowClosing(WindowEvent e)
-            {
-                e.getComponent().setVisible(false);
-            }
-        });
     }
     
     /**
@@ -310,6 +301,9 @@ public class LayoutPopupWindow extends PositionAwareJFrame
     {
         javax.swing.SwingUtilities.invokeLater( () -> 
         {
+            // Closed since: a drawing would open it again, unseen
+            if (!isDisplayable()) return;
+
             int page = index + 1;
             // The list is read once: a reread may remove the page at any time
             List<String> pages = this.parent.getModel().getLayoutList();

@@ -24,7 +24,7 @@ import org.traincontrol.automation.TrainFit;
  * A square answered 0 on purpose is not called unmeasured when a berth is refused.
  *
  * A berth refused because its approach is partly unmeasured counted a square the operator answered 0 on purpose
- * (OB-274) among those that "still have no length".  The rule itself is unchanged; the build now marks a place answered
+ * (OB-274) among those that "have no length yet".  The rule itself is unchanged; the build now marks a place answered
  * and the runtime keeps the mark.  Run on Adam's measured TunnelLongPark.
  *
  * @author Adam
@@ -208,7 +208,7 @@ public class testAnAnsweredZeroIsNotMissing
      * Adam to read, off the list model the panel fills (`refresh`).
      *
      * MUTATION: drop the refusing figure from the sentence, put a platform's notice under another heading, or give a
-     * platform the berth's "is refused" notice, and this fails.
+     * platform the berth's "are refused" notice, and this fails.
      */
     @Test
     public void testTheWorthTidyingListSaysWhatEachPlatformDoes() throws Exception
@@ -257,8 +257,12 @@ public class testAnAnsweredZeroIsNotMissing
             + everything);
 
         // The wording of the message pass, and of the refusing notice's shorter one
-        String stands = "stands across that switch here and may block other trains until it leaves";
-        String blocks = "longer trains stand across that switch";
+        String stands = "stand across that switch and may block others";
+        String blocks = "Longer trains stand across that switch";
+        String berth = "are refused.";
+
+        assertTrue(I18n.t("autosetup.ui.checkRunInShorterThanTheBerth").contains(berth), "precondition: the parking berth's"
+            + " notice does not say \"" + berth + "\", so its absence below shows nothing");
 
         java.util.Map<String, Integer> figures = new java.util.LinkedHashMap<>();
 
@@ -275,7 +279,7 @@ public class testAnAnsweredZeroIsNotMissing
             for (String row : notices)
             {
                 if (row.contains(" " + platform.getKey() + " ") || row.contains(" " + platform.getKey() + ",")
-                    || row.contains(platform.getKey() + " is set for a train"))
+                    || row.contains(platform.getKey() + " has a maximum train length"))
                 {
                     if (row.contains(stands) || row.contains(blocks)) line = row;
                 }
@@ -300,8 +304,8 @@ public class testAnAnsweredZeroIsNotMissing
             // And not the berth's notice anywhere (MT-559): a platform autonomy may choose admits the train.
             for (String row : everything)
             {
-                assertFalse((row.contains(" " + platform.getKey() + " ") || row.contains(platform.getKey() + " is"))
-                    && row.contains("is refused here"), platform.getKey() + " is also given the parking berth's notice,"
+                assertFalse((row.contains(" " + platform.getKey() + " ") || row.contains(platform.getKey() + " has a"))
+                    && row.contains(berth), platform.getKey() + " is also given the parking berth's notice,"
                     + " which says a longer train is refused (MT-559): " + row);
             }
         }

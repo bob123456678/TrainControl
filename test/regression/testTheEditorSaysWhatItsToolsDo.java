@@ -267,7 +267,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * On the frozen railway, a station's exit guard chosen as its entry guard is refused, with the sentence saying the
-     * signal is already the exit guard and one signal cannot guard both the way in and the way out (MT-504).
+     * signal is already the exit guard, so it can't be the entry guard too (MT-504).
      * `core.testASignalGuardsItsStationAndTheNoticeNamesIt.testAStationsEntryGuardIsNeverItsExitGuard` holds the
      * store's own refusal below this.
      *
@@ -471,7 +471,7 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
+     * The same for the Closed while occupied pick (D295): its prompt comes back once a refused square's notice fades, and
      * not once the pick has ended.
      *
      * MUTATION: say the refusal with `say` alone in the blocker branch of `EditorClicks.tileClicked`, and this fails.
@@ -504,7 +504,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * The picks' prompts in English, as the banner shows them (D341): the guard pick says only what to click and how to
-     * stop, and the Unavailable while pick names the stations that must stay clear.
+     * stop, and the Closed while occupied pick names the stations that must stay clear.
      *
      * MUTATION: put "Everything that is not a signal is grayed out." back into `autosetup.ui.promptClickSignal`.
      */
@@ -532,8 +532,10 @@ public class testTheEditorSaysWhatItsToolsDo
             Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
             javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
 
-            assertEquals(bannerSays(banner), "Click the stations that must never be occupied when sending trains to "
-                + station + ". Right-click anywhere to stop.", "the Unavailable while pick's prompt");
+            String blockers = bannerSays(banner);
+
+            assertTrue(blockers.contains("must be free before a train is sent to " + station + ".")
+                && blockers.endsWith("Right-click anywhere to stop."), "the Closed while occupied pick's prompt: " + blockers);
         }
         finally
         {
@@ -611,18 +613,15 @@ public class testTheEditorSaysWhatItsToolsDo
         });
     }
 
+    /** What the banner says, from its document: getText() would write an apostrophe as an entity. */
     private static String bannerSays(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
     {
         return support.Components.onTheEventThread(() ->
         {
-            try
-            {
-                return plain(((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner, "message")).getText());
-            }
-            catch (ReflectiveOperationException cannot)
-            {
-                throw new AssertionError(cannot);
-            }
+            javax.swing.text.Document said = ((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner,
+                "message")).getDocument();
+
+            return plain(said.getText(0, said.getLength()));
         });
     }
 

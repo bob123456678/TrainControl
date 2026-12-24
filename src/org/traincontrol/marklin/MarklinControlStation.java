@@ -319,6 +319,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     private static final long DUPLICATE_WINDOW_NS = 250L * 1000000L;
 
+    /** How long new trips wait at most for the sensor frames already received to be applied. */
+    private static final long SENSORS_APPLIED_LIMIT_MS = 5000;
+
     /**
      * How long the Central Station may take to acknowledge a power command: the echo takes milliseconds or never
      * comes, so two seconds never trips on a busy station and costs only a pause when it is off.
@@ -584,7 +587,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
             if (!"".equals(overrideLayoutPath) && Preference.node() != null)
             {
-                fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
+                fileParser.setLayoutDataLoc(new File(overrideLayoutPath).toURI().toString());
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
                 if (debug) this.logf("layout.configFolderStructureHint");
             
@@ -611,7 +614,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                             this.layoutFolderUnread = overrideLayoutPath;
                             this.logf(Level.SEVERE, "layout.ui.errorFolderUnreadLayoutKept", overrideLayoutPath);
                         }
-                        if (this.layoutFolderRead != null) fileParser.setLayoutDataLoc("file:///" + this.layoutFolderRead + "/");
+                        if (this.layoutFolderRead != null) fileParser.setLayoutDataLoc(new File(this.layoutFolderRead).toURI().toString());
                         else fileParser.setDefaultLayoutDataLoc();
                         return;
                     }
@@ -3221,6 +3224,25 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return this.feedbackDB.getItemIds();
     }
 
+    @Override
+    public void awaitSensorsApplied()
+    {
+        try
+        {
+            this.feedbackMessageProcessor.submit(() -> {}).get(SENSORS_APPLIED_LIMIT_MS,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+        catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException
+            | java.util.concurrent.RejectedExecutionException e)
+        {
+            // Shut down, or stuck: waiting longer would hold new trips for ever
+        }
+    }
+
     /**
      * Receives a network messages from the CS2 for interpretation
      */
@@ -4406,8 +4428,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private static String pathOf(String url)
     {
         if (url == null || !url.startsWith("file:")) return url;
-        // Built from the folder's path as it is (CS2File.getLayoutURL), so nothing in it is escaped
-        return new File(url.substring(5).replaceFirst("^/+(?=[A-Za-z]:)", "")).getPath();
+        return new File(java.net.URI.create(url)).getPath();
     }
 
     /** Per page file that missed route renumbers, those renumbers, {from, to}, in order (OB-579). */
@@ -4553,6 +4574,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         if (layout == null) return;
 
         if (!layout.getActivateRouteIDs().contains((Integer) id)) layout.getActivateRouteIDs().add(id);
+    }
+
+    @Override
+    public void updateDiagramTiles()
+    {
+        this.accDB.getItems().forEach(each -> each.updateTiles(false));
+        this.feedbackDB.getItems().forEach(MarklinFeedback::updateTiles);
+        this.routeDB.getItems().forEach(MarklinRoute::updateTiles);
     }
 
     /**

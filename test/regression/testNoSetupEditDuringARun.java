@@ -3991,8 +3991,9 @@ public class testNoSetupEditDuringARun
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        final java.io.File out = java.io.File.createTempFile("rsa11-b1-export", ".json");
+        final java.io.File out = new java.io.File(java.nio.file.Files.createTempDirectory("rsa11-b1").toFile(), "export.json");
 
+        out.getParentFile().deleteOnExit();
         out.deleteOnExit();
 
         SandboxedWindow.with("live-snapshot", ui ->

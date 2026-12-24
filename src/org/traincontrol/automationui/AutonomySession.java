@@ -1233,6 +1233,12 @@ public class AutonomySession
         if (TilePorts.isTransparent(component.getType())) return directions().getRoutes(tile).isEmpty();
         return TilePorts.isDisqualified(component.getType());
     }
+    /** Why, to a user: the page is left out, or the square itself. */
+    public String whyIgnored(TileKey tile)
+    {
+        return I18n.t(store.getExcludedPages().contains(tile.getPage()) ? "autosetup.ui.infoPageIgnored"
+            : "autosetup.ui.infoTileIgnored");
+    }
     /** Whether a square is a link or a tunnel. */
     boolean isLink(TileKey tile)
     {

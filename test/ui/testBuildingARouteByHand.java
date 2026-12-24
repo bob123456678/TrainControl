@@ -232,8 +232,9 @@ public class testBuildingARouteByHand
         final int exitSwitch = switchAt(model(), 40);
         final int sidingSwitch = switchAt(model(), exitSwitch + 1);
 
-        final String unaddressed = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.f("route.ui.frameNotAnAddress",
-            "0 (" + org.traincontrol.base.Accessory.DEFAULT_IMPLICIT_PROTOCOL + ")"));
+        final String unaddressed = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.t("route.ui.frameNoAddressYet"));
+        final String notAnAddress = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.f("route.ui.frameNotAnAddress",
+            "9999 (" + org.traincontrol.base.Accessory.DEFAULT_IMPLICIT_PROTOCOL + ")"));
         final String noSensor = I18n.t("route.ui.frameAutomaticNeedsSensor");
 
         final RouteEditorWindow frame = addRoute(SIDING);
@@ -256,6 +257,12 @@ public class testBuildingARouteByHand
                 + " with no address and the missing sensor: " + first);
             assertTrue(frame.isShowing(), "Go Back and Fix closed the editor");
             assertNull(model().getRoute(SIDING), "a refused Save made the route anyway");
+
+            // An address past the last one is named, as ever
+            type(commands, 0, COMMAND_TARGET, "9999");
+            String high = refusal(frame);
+            assertTrue(high.contains(notAnAddress) && !high.contains(unaddressed), "Save's refusal should name the address"
+                + " that cannot be used: " + high);
 
             type(commands, 0, COMMAND_TARGET, String.valueOf(exitSwitch));
 

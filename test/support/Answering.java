@@ -378,9 +378,15 @@ public final class Answering implements AutoCloseable
         }
     }
 
-    /** What a question says: its message, or the text of the labels and fields it is built from. */
+    /** What a question says: its message, or the text of the parts, labels and fields it is built from. */
     private static String textOf(Object message)
     {
+        if (message instanceof Object[])
+        {
+            return java.util.Arrays.stream((Object[]) message).map(Answering::textOf).filter(part -> !part.isEmpty())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        }
+
         if (!(message instanceof Component)) return String.valueOf(message);
 
         StringBuilder said = new StringBuilder();

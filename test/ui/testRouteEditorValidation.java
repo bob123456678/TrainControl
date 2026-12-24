@@ -256,7 +256,7 @@ public class testRouteEditorValidation
     }
 
     /**
-     * With Automatically Fire off, the conditions say under themselves, in red, that they are only checked when it is
+     * With Fire Automatically off, the conditions say under themselves, in red, that they are only checked when it is
      * on; ticking it takes the warning away, and a route with no conditions has none.
      *
      * MUTATION: show the reading alone whatever the tick, or leave the warning up once it is ticked, and this fails.
@@ -287,7 +287,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertTrue(warns[0], "with Automatically Fire off, the conditions do not say they are only checked when it is"
+            assertTrue(warns[0], "with Fire Automatically off, the conditions do not say they are only checked when it is"
                 + " on: " + frame.readsAsForTest());
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
@@ -296,7 +296,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertFalse(warns[0], "with Automatically Fire ticked, the conditions still say they are not checked");
+            assertFalse(warns[0], "with Fire Automatically ticked, the conditions still say they are not checked");
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
@@ -304,7 +304,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertTrue(warns[0], "unticking Automatically Fire again did not bring the warning back");
+            assertTrue(warns[0], "unticking Fire Automatically again did not bring the warning back");
         });
     }
 
@@ -1478,6 +1478,166 @@ public class testRouteEditorValidation
         {
             java.awt.KeyboardFocusManager.setCurrentKeyboardFocusManager(real);
         }
+    }
+
+    /**
+     * On a screen with less room than the window asks for, it stands clear of the taskbar with Save and Cancel whole and
+     * both tables still showing; where it fits, its size and place are left alone (OB-673).  On a narrow one the fields of
+     * the top line that do not fit beside the others stand under them.
+     *
+     * MUTATION: drop the `setMinimumSize`, the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, its
+     * `taskbar.top` or `taskbar.left`, or its call from the constructor; or `getPreferredSize` from `TopLine`.
+     */
+    @Test
+    public void testTheWindowStaysClearOfTheTaskbar() throws Exception
+    {
+        editing(frame ->
+        {
+            final java.awt.Insets taskbar = new java.awt.Insets(0, 0, 48, 0);
+            final java.awt.Rectangle roomy = new java.awt.Rectangle(0, 0, 3000, 2000);
+            final java.lang.reflect.Method stayOn = Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class,
+                "stayOn", java.awt.Rectangle.class, java.awt.Insets.class);
+
+            final java.awt.Rectangle opened = support.Components.onTheEventThread(() ->
+            {
+                frame.setLocation(20, 20);
+                java.awt.Rectangle was = frame.getBounds();
+                stayOn.invoke(frame, roomy, taskbar);
+                assertEquals(frame.getBounds(), was, "a window that fits was moved or resized");
+                return was;
+            });
+
+            assertTrue(opened.height > 624, "precondition: the window is no taller than the small screen's room: " + opened);
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> frame.setVisible(true));
+
+            for (int[] size : new int[][] {{1366, 720}, {1366, 672}, {1024, 720}})
+            {
+                final int wide = size[0], screen = size[1];
+
+                support.Components.onTheEventThread(() ->
+                {
+                    frame.setLocation(20, 200);
+                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, wide, screen), taskbar);
+                    frame.validate();
+                    return null;
+                });
+
+                support.Components.settle();
+
+                support.Components.onTheEventThread(() ->
+                {
+                    java.awt.Rectangle now = frame.getBounds();
+
+                    assertTrue(now.x >= 0 && now.x + now.width <= wide, "the window is wider than the screen: " + now);
+                    assertTrue(now.y >= 0 && now.y + now.height <= screen - 48, "the window reaches behind the taskbar of a "
+                        + screen + " pixel screen: " + now);
+
+                    for (String key : new String[] {"route.ui.frameSave", "route.ui.frameCancel"})
+                    {
+                        java.awt.Component button = support.Components.withText(frame, I18n.t(key));
+                        java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(button.getParent(),
+                            button.getBounds(), frame);
+
+                        assertTrue(at.height >= button.getPreferredSize().height && at.y + at.height
+                            <= now.height - frame.getInsets().bottom, key + " is cut off: " + at + " in " + now);
+                    }
+
+                    java.awt.Container top = (java.awt.Container) Reflect.get(
+                        org.traincontrol.gui.route.RouteEditorWindow.class, frame, "topLine");
+
+                    for (java.awt.Component field : top.getComponents())
+                    {
+                        assertTrue(field.getX() + field.getWidth() <= top.getWidth() && field.getY() + field.getHeight()
+                            <= top.getHeight(), "a field of the top line is cut off: " + field + " in " + top.getSize());
+                    }
+
+                    for (javax.swing.JTable table : new javax.swing.JTable[] {conditionTable(frame),
+                        support.Components.find(frame, javax.swing.JTable.class,
+                            t -> "CommandTable".equals(t.getClass().getSimpleName()))})
+                    {
+                        int room = javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, table).getHeight();
+
+                        assertTrue(room >= table.getRowHeight(), "a table shows no whole row: " + room);
+                    }
+
+                    return null;
+                });
+            }
+
+            // The taskbar at the top, at the left, and a screen lower than the least height
+            for (java.awt.Rectangle usable : new java.awt.Rectangle[] {new java.awt.Rectangle(0, 40, 1366, 680),
+                new java.awt.Rectangle(62, 0, 1304, 720), new java.awt.Rectangle(0, 0, 1366, 352)})
+            {
+                support.Components.onTheEventThread(() ->
+                {
+                    frame.setLocation(0, 0);
+                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, 1366, usable.y + usable.height),
+                        new java.awt.Insets(usable.y, usable.x, 0, 0));
+                    assertTrue(usable.contains(frame.getBounds()), frame.getBounds() + " is not inside " + usable);
+                    return null;
+                });
+            }
+        });
+
+        final java.awt.Rectangle small = new java.awt.Rectangle(0, 0, 1366, 0);
+        final java.lang.reflect.InvocationHandler main = overAMainWindowOn(small);
+
+        support.Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.route.RouteEditorWindow asked = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
+            small.height = asked.getHeight() - 40;
+            asked.dispose();
+
+            org.traincontrol.gui.route.RouteEditorWindow built = new org.traincontrol.gui.route.RouteEditorWindow(
+                (org.traincontrol.gui.route.RouteEditorWindow.Main) java.lang.reflect.Proxy.newProxyInstance(
+                    testRouteEditorValidation.class.getClassLoader(),
+                    new Class<?>[] {org.traincontrol.gui.route.RouteEditorWindow.Main.class}, main), null, null);
+
+            try
+            {
+                assertTrue(small.contains(built.getBounds()), "the window opened off its screen: " + built.getBounds()
+                    + " on " + small);
+            }
+            finally
+            {
+                built.dispose();
+            }
+
+            return null;
+        });
+    }
+
+    /** A main window with no railway whose screen is `screen`: all the route editor asks of it as it opens. */
+    private static java.lang.reflect.InvocationHandler overAMainWindowOn(java.awt.Rectangle screen) throws Exception
+    {
+        final java.awt.GraphicsConfiguration real = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+            .getDefaultScreenDevice().getDefaultConfiguration();
+
+        final java.awt.GraphicsConfiguration there = new java.awt.GraphicsConfiguration()
+        {
+            @Override
+            public java.awt.GraphicsDevice getDevice() { return real.getDevice(); }
+            @Override
+            public java.awt.image.ColorModel getColorModel() { return real.getColorModel(); }
+            @Override
+            public java.awt.image.ColorModel getColorModel(int transparency) { return real.getColorModel(transparency); }
+            @Override
+            public java.awt.geom.AffineTransform getDefaultTransform() { return real.getDefaultTransform(); }
+            @Override
+            public java.awt.geom.AffineTransform getNormalizingTransform() { return real.getNormalizingTransform(); }
+            @Override
+            public java.awt.Rectangle getBounds() { return screen; }
+        };
+
+        final java.awt.Frame frame = support.Components.onTheEventThread(() -> new java.awt.Frame()
+        {
+            @Override
+            public java.awt.GraphicsConfiguration getGraphicsConfiguration() { return there; }
+        });
+
+        return (proxy, method, args) -> "frame".equals(method.getName()) ? frame
+            : method.getReturnType() == boolean.class ? false : null;
     }
 
     /**
@@ -3920,9 +4080,9 @@ public class testRouteEditorValidation
     }
 
     /**
-     * No checkbox in the editor takes the keyboard: Automatically Fire and Capture are clicked, not typed into.
+     * No checkbox in the editor takes the keyboard: Fire Automatically and Capture are clicked, not typed into.
      *
-     * MUTATION: drop `enabledBox.setFocusable(false)`, and Automatically Fire takes the focus.
+     * MUTATION: drop `enabledBox.setFocusable(false)`, and Fire Automatically takes the focus.
      */
     @Test
     public void testNoCheckBoxTakesTheKeyboard() throws Exception
@@ -3932,7 +4092,7 @@ public class testRouteEditorValidation
             java.util.List<javax.swing.JCheckBox> boxes = support.Components.all(frame, javax.swing.JCheckBox.class,
                 null);
 
-            assertTrue(boxes.size() >= 2, "precondition: the editor has no Automatically Fire and Capture to ask");
+            assertTrue(boxes.size() >= 2, "precondition: the editor has no Fire Automatically and Capture to ask");
 
             java.util.List<javax.swing.JCheckBox> focusable = support.Components.all(frame,
                 javax.swing.JCheckBox.class, javax.swing.JCheckBox::isFocusable);
@@ -4433,7 +4593,7 @@ public class testRouteEditorValidation
 
         assertNotNull(reading, where + ": the reading is not showing");
         assertTrue(support.Components.onTheEventThread(notice::isShowing), where
-            + ": the notice is not showing with Automatically Fire off");
+            + ": the notice is not showing with Fire Automatically off");
         assertNotNull(heading, where + ": the conditions' heading is not showing");
         assertSame(notice.getParent(), heading.getParent(), where + ": the notice is not on the heading's line");
 
@@ -4471,7 +4631,7 @@ public class testRouteEditorValidation
 
     /**
      * OB-396: in every language the window cannot be made narrower than its top line: sized down to 200 pixels, Name,
-     * Automatically Fire, S88 and Trigger stand on one line inside it and the Trigger dropdown keeps the width its
+     * Fire Automatically, S88 and Trigger stand on one line inside it and the Trigger dropdown keeps the width its
      * longest choice asks for.
      *
      * MUTATION: in the constructor, drop `setMinimumSize`, and the window sized down cuts the dropdown off.

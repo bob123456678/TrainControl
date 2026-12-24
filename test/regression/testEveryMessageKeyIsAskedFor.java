@@ -80,7 +80,7 @@ public class testEveryMessageKeyIsAskedFor
         "ui.confirmDeleteFromDatabaseWithRoutesFew",
         "autosetup.ui.facingsGuessedOne",
         "autosetup.ui.facingsGuessedFew",
-        // EditorWhy's Why not Moving? headline, "autosetup.ui.whyCanGo" + I18n.countForm (FR-221, D175)
+        // EditorWhy's Why Not Moving? headline, "autosetup.ui.whyCanGo" + I18n.countForm (FR-221, D175)
         "autosetup.ui.whyCanGoOne",
         "autosetup.ui.whyCanGoFew",
         // EditorSignals.describe's guard row, "autosetup.ui.signalListEntryMore" + I18n.countForm (FR-326, D376)

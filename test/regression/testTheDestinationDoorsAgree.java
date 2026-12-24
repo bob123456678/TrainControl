@@ -112,7 +112,7 @@ public class testTheDestinationDoorsAgree
     }
 
     /**
-     * Every why-window names the tier it asks (OB-225), and the two doors, the locomotive list and Why not Moving?, ask
+     * Every why-window names the tier it asks (OB-225), and the two doors, the locomotive list and Why Not Moving?, ask
      * both through `DestinationTable` (FR-221).  A source census over every file of the program, so a door added later is
      * counted without being listed; each tier's answers are tested where they live (`core.testWhyStuck`).
      *

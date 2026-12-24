@@ -304,11 +304,19 @@ final class MultiUnitPanel extends JPanel
     /** Shows every locomotive under the name it has now, and none deleted since; the ticks and numbers stay. */
     void refreshNames()
     {
-        rows.forEach((rowPanel, loco) ->
+        boolean renamed = false;
+
+        for (Map.Entry<JPanel, Locomotive> row : rows.entrySet())
         {
-            name((JCheckBox) rowPanel.getComponent(0), loco);
-            rowPanel.setVisible(stillThere.test(loco));
-        });
+            JCheckBox checkBox = (JCheckBox) row.getKey().getComponent(0);
+
+            renamed |= !row.getValue().getName().equals(checkBox.getToolTipText());
+            name(checkBox, row.getValue());
+            row.getKey().setVisible(stillThere.test(row.getValue()));
+        }
+
+        // The filter searches the names
+        if (renamed) render();
     }
 
     private void changed()
@@ -335,14 +343,13 @@ final class MultiUnitPanel extends JPanel
 
         boolean hasRows = false;
 
-        for (JPanel rowPanel : rows.keySet())
+        for (Map.Entry<JPanel, Locomotive> row : rows.entrySet())
         {
-            JCheckBox checkBox = (JCheckBox) rowPanel.getComponent(0);
-
-            if (checkBox.getText().toLowerCase(Locale.ROOT).contains(text))
+            // The whole name, which the row may show cut
+            if (row.getValue().getName().toLowerCase(Locale.ROOT).contains(text))
             {
                 scrollGbc.gridy++;
-                scrollPanel.add(rowPanel, scrollGbc);
+                scrollPanel.add(row.getKey(), scrollGbc);
                 hasRows = true;
             }
         }

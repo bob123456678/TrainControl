@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
@@ -77,6 +78,16 @@ public final class LocomotiveActions
         this.ui = ui;
     }
 
+    /** With an empty database says so over `asked`, for a door that needs a locomotive (OB-675). */
+    public boolean refuseWithNoLocomotives(java.awt.Window asked)
+    {
+        if (!this.ui.getModel().getLocomotives().isEmpty()) return false;
+
+        JOptionPane.showMessageDialog(this.ui.stillShowing(asked), I18n.t("error.noLocsShort"));
+
+        return true;
+    }
+
     /** Prompts for a locomotive name, and activates that locomotive if found. */
     public void quickLocSearch()
     {
@@ -84,6 +95,8 @@ public final class LocomotiveActions
 
         javax.swing.SwingUtilities.invokeLater(() ->
         {
+            if (refuseWithNoLocomotives(asked)) return;
+
             String input = JOptionPane.showInputDialog(
                 this.ui.stillShowing(asked),
                 I18n.t("loc.ui.promptEnterLocomotiveNameToJumpTo")
@@ -483,7 +496,7 @@ public final class LocomotiveActions
                         .collect(Collectors.toList());
 
             List<Locomotive> sourceLocs = currentPageOnly.isSelected()
-                ? this.ui.currentLocMapping().values().stream().map(ll -> (Locomotive) ll).collect(Collectors.toList())
+                ? this.ui.currentLocMapping().values().stream().filter(Objects::nonNull).map(ll -> (Locomotive) ll).collect(Collectors.toList())
                 : this.ui.getModel().getLocomotives().stream().map(ll -> (Locomotive) ll).collect(Collectors.toList());
 
             // Narrow to what's on the graph

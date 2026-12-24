@@ -45,6 +45,7 @@ import support.EditorWindow;
 import support.Mouse;
 import support.Narrowed;
 import support.PageWindow;
+import support.Questions;
 import support.Reflect;
 import support.Settle;
 import support.Teardown;
@@ -1482,7 +1483,7 @@ public class testTheTrackEditorByHand
             java.util.Map<String, Object> end = pageAndSetup(editor);
             assertNotEquals(end, start, "precondition: nothing changed");
 
-            key(editor, KeyEvent.VK_ESCAPE, false);
+            play(editor, "escape");
             while (editor.canUndo()) play(editor, "undo");
             assertEquals(pageAndSetup(editor), start, "undone the first time");
 
@@ -1982,6 +1983,9 @@ public class testTheTrackEditorByHand
                     .indexOf(words[0]);
                 key(editor, new int[] {KeyEvent.VK_X, KeyEvent.VK_C, KeyEvent.VK_V, KeyEvent.VK_R, KeyEvent.VK_Z,
                     KeyEvent.VK_Y, KeyEvent.VK_DELETE, KeyEvent.VK_ESCAPE}[key], key < 6);
+
+                // With nothing held it asks to close the editor, and no key works under a question
+                if (words[0].equals("escape")) Questions.closeAll();
             }
 
             Components.settle();
@@ -3193,6 +3197,54 @@ public class testTheTrackEditorByHand
     {
         Components.find(SwingUtilities.getWindowAncestor(box), AbstractButton.class, b -> says.equals(b.getText()))
             .doClick();
+    }
+
+    /**
+     * A key pressed twice before its question is up asks once: Control+T, Control+A, and Escape with an unsaved edit
+     * (OB-652).
+     *
+     * MUTATION: have `aQuestionIsUp` answer false, and this fails.
+     */
+    @Test
+    public void testAKeyPressedTwiceAsksOnce() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        key(editor, KeyEvent.VK_R, true);
+        Components.settle();
+
+        assertTrue(editor.canUndo(), "precondition: nothing is unsaved");
+
+        for (int code : new int[] {KeyEvent.VK_T, KeyEvent.VK_A, KeyEvent.VK_ESCAPE})
+        {
+            Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+
+            // Both in one event, so the second is waiting when the question opens; asked twice, two are up at once
+            SwingUtilities.invokeLater(() ->
+            {
+                for (int press = 0; press < 2; press++)
+                {
+                    editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                        code == KeyEvent.VK_ESCAPE ? 0 : KeyEvent.CTRL_DOWN_MASK, code, KeyEvent.CHAR_UNDEFINED));
+                }
+            });
+
+            assertTrue(Components.waitFor(() -> questionsUp() > 0, 10000), "precondition: key " + code + " asked nothing");
+            Components.settle();
+
+            assertEquals(questionsUp(), 1, "key " + code);
+
+            Questions.closeAll();
+        }
+
+        discard(editor);
+    }
+
+    private static int questionsUp()
+    {
+        return Components.onTheEventThread(() -> (int) java.util.Arrays.stream(java.awt.Window.getWindows())
+            .filter(window -> window instanceof JDialog && window.isShowing() && ((JDialog) window).isModal()).count());
     }
 
     /** The refusal on screen, once it shows, as "title|message type|message", answered with its OK. */

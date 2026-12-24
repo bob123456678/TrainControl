@@ -494,6 +494,18 @@ public class LayoutDiagram
 
         if (!kept.isEmpty()) unmodelledElements.add(kept);
     }
+
+    /** The elements this program could not model, where they are now, for an undo to put back (OB-681). */
+    public List<Map<String, String>> getUnmodelledElements()
+    {
+        return new ArrayList<>(unmodelledElements);
+    }
+
+    public void setUnmodelledElements(List<Map<String, String>> elements)
+    {
+        unmodelledElements.clear();
+        unmodelledElements.addAll(elements);
+    }
     
     /**
      * Gets the path to the layout file
@@ -718,6 +730,8 @@ public class LayoutDiagram
         // A placeholder is never written: its file is the one being recovered.
         if (this.unreadable) throw new Exception(I18n.f("layout.errorPageWasNotReadSoNotSaved", this.getName()));
 
+        Path originalFilePath = getFilePath();
+
         try
         {
             // Retrieve the export data
@@ -727,7 +741,6 @@ public class LayoutDiagram
             String renaming = filename == null ? null
                 : org.traincontrol.util.Util.sanitizeFilename(filename.trim());
 
-            Path originalFilePath = getFilePath();
             Path newFilePath = (renaming != null && !"".equals(renaming))
                     ? originalFilePath.resolveSibling(renaming + ".cs2")
                     : originalFilePath;
@@ -770,9 +783,9 @@ public class LayoutDiagram
                 throw new Exception(why, failed);
             }
         } 
-        catch (IOException | URISyntaxException e)
+        catch (IOException e)
         {
-            throw new Exception(I18n.f("error.savingFileChanges", url), e);
+            throw new Exception(I18n.f("error.savingFileChanges", originalFilePath), e);
         }
     }
 

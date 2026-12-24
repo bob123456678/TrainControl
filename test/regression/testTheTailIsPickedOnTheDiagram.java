@@ -2516,6 +2516,7 @@ public class testTheTailIsPickedOnTheDiagram
         whileItWaits(inStationSettings, (tunnel, train) ->
         {
             final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+            final Object asked = armed();
             final List<String> clicked = squaresOf(tunnelQuestion().tunnelPre.getRoad());
             final int from = logged().length();
 
@@ -2530,6 +2531,10 @@ public class testTheTailIsPickedOnTheDiagram
                 click(onTheMainWindow(pre), 1);
 
                 assertTrue(support.Components.waitFor(() -> armed() == null, 5000), "the click did not answer the question");
+
+                // MUTATION: in `TailCrossedPrompt.finish`, take out `watch.stop()`, and each question leaves a timer going
+                assertFalse(((javax.swing.Timer) Reflect.get(asked.getClass(), asked, "watch")).isRunning(),
+                    "the answered question goes on watching");
 
                 support.Components.waitFor(() -> roadBehind(train) != null, 5000);
 

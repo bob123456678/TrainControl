@@ -286,7 +286,7 @@ public class testChangingARouteByHand
      * Scenario 4: Cancel keeps the route.  The yard route is renamed, made manual, readdressed, reordered, cut and added
      * to, and its conditions ungrouped, added to and given another rule; Cancel asks whether to throw the changes away,
      * and Yes closes the editor.  The model's route is as it was, no route has the new name, and Edit Route opens it
-     * again showing the original: its name, its sensor, Automatically Fire ticked, its commands' targets and its
+     * again showing the original: its name, its sensor, Fire Automatically ticked, its commands' targets and its
      * conditions.  Cancel there closes without asking.
      *
      * MUTATION: in `RouteEditorWindow.build`, give Cancel `this::onSave` rather than `this::closeIfThrowingNothingAway`,

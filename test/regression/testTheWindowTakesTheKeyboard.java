@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -468,6 +469,56 @@ public class testTheWindowTakesTheKeyboard
                 org.traincontrol.gui.TrainControlUI.getPrefs()
                     .remove(Preference.ALWAYS_ON_TOP.key);
             }
+
+            up.close();
+        }
+    }
+
+    /**
+     * With Always on Top unticked, a menu opened while the start-up raise holds the flag stays open, and the flag is
+     * handed back once it has closed.
+     *
+     * MUTATION: leave out the open-menu return in `raiseOnce`'s timer, and Layouts closes by itself; leave out its
+     * `restart()`, and the window stays on top.
+     */
+    @Test(timeOut = 300000)
+    public void testAMenuOpenedDuringTheRaiseStaysOpen() throws Exception
+    {
+        Display.needed("the window is a window");
+
+        Started up = start();
+
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        String onTopWas = prefs.get(Preference.ALWAYS_ON_TOP.key, null);
+
+        try
+        {
+            prefs.putBoolean(Preference.ALWAYS_ON_TOP.key, false);
+
+            final javax.swing.JMenu layouts = (javax.swing.JMenu) Components.withText(up.ui,
+                I18n.t("ui.main.toolbar.layouts"));
+
+            call(up.ui, "comeToTheForeground");
+            support.Mouse.click(layouts);
+
+            assertTrue(Components.onTheEventThread(() -> layouts.isPopupMenuVisible() && up.ui.isAlwaysOnTop()),
+                "precondition: Layouts did not open while the raise held the window on top");
+
+            // Past both tries of the raise, FOREGROUND_SETTLE_MS each
+            assertFalse(Components.waitFor(() -> !Components.onTheEventThread(layouts::isPopupMenuVisible), 1000),
+                "the start-up raise closed the Layouts menu opened meanwhile");
+
+            support.Mouse.closeMenus();
+
+            assertTrue(Components.waitFor(() -> !Components.onTheEventThread(up.ui::isAlwaysOnTop), 4000),
+                "the window stayed on top once the menu had closed");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+
+            if (onTopWas == null) prefs.remove(Preference.ALWAYS_ON_TOP.key);
+            else prefs.put(Preference.ALWAYS_ON_TOP.key, onTopWas);
 
             up.close();
         }

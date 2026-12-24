@@ -195,3 +195,4 @@ not fix it. Name the square.
 - `ui.testCancelingASync`
 - `regression.testTheFeaturesHoldTheirWindow`
 - `regression.testTheLocomotiveFeaturesHoldTheirWindow`
+- `ui.testLeavingWithUnsavedWork`

@@ -34,7 +34,7 @@ public final class LogExport
         String name = "TrainControl-log-" + new SimpleDateFormat("yyyy-MM-dd-HHmm").format(new Date()) + ".txt";
 
         File saved = SaveFileChooser.save(ui.frame(), ui.getFileChooser(JFileChooser.SAVE_DIALOG, "txt"), ui.getModel(),
-            text.getBytes(StandardCharsets.UTF_8), "txt", name,
+            text.getBytes(StandardCharsets.UTF_8), name,
             (file, e) -> I18n.f("ui.errorLogNotSaved", file.getAbsolutePath(), SaveFileChooser.reason(file, e)));
 
         if (saved != null) ui.log(I18n.f("ui.infoLogSaved", saved.getAbsolutePath()));
