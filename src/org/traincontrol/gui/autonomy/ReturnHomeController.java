@@ -273,10 +273,7 @@ public final class ReturnHomeController extends SettledQuestion
         }).start();
     }
 
-    /**
-     * Why a return home is not on offer, for the popup with each name whole, over `whys` in a list that scrolls, if any;
-     * NO_PLAN_FOUND claims no impossibility.
-     */
+    /** Why no return home is on offer, each name whole, over any `whys` in a list; NO_PLAN_FOUND claims no impossibility. */
     private Object describeStagingPlan(HomeStaging.Plan plan, List<String> whys)
     {
         return whys != null ? DetailsArea.message(I18n.f("autolayout.ui.errorCannotReachHome", "").trim(), whys)
