@@ -63,7 +63,7 @@ public class testTranslationsKeepTheirShape
      */
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
         "app.title = da de es fr it nl pl sv; autolayout.ui.reversible = es; "
-        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da de nl sv; "
+        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da nl sv; "
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
@@ -74,7 +74,7 @@ public class testTranslationsKeepTheirShape
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
         + "autosetup.ui.testVia = da fr it nl sv; "
-        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = da es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
         + "autosetup.ui.whyStationOnPage = fr; error.generic = es; layout.dimensions = da de; "
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
@@ -83,7 +83,7 @@ public class testTranslationsKeepTheirShape
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = da de es fr it nl pl sv; loc.ui.settingsColumnTest = nl sv; "
         + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
-        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
+        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da es fr it nl pl; "
         + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da sv; page.ui.labelDefaultPageName = fr; "
         + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr sv; "
         + "route.reads.route = nl; route.reads.signal = da de fr sv; route.ui.frameColProtocol = nl; "

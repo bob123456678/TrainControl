@@ -117,8 +117,8 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   page's switches, or all of its page's crossings; OB-297; Adam: *"Locations of switches are known."*), and the note
   counts those answers once each, so it asks for exactly what the editor offers. A configuration built before the marks
   counts whole legs. **After a turn the body is ahead of the train** and moves with it, so the question starts again.
-  Asked by every tier, Why not Moving? and Return Home's planner. A hand door does not offer a destination the rule
-  refuses on every route; the sentence shows where a menu built before the length changed is used, and in Why not
+  Asked by every tier, Why Not Moving? and Return Home's planner. A hand door does not offer a destination the rule
+  refuses on every route; the sentence shows where a menu built before the length changed is used, and in Why Not
   Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so a
   four-unit train goes and a twenty-unit one does not.
   `core.testATrainDoesNotRunIntoItsOwnTail`, `core.testTheOwnTailArithmetic`.

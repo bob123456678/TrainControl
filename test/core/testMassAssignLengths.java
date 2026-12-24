@@ -1512,7 +1512,7 @@ public class testMassAssignLengths
 
     /**
      * The reducer never names a route tile as the unmeasured track after the last switch (OB-273): that list feeds the
-     * "no length recorded" notice, which would ask for a length the tile does not take.
+     * "no length" notice, which would ask for a length the tile does not take.
      */
     @Test
     public void testTheReducerNeverAsksForARouteTilesLength() throws IOException
@@ -2171,8 +2171,8 @@ public class testMassAssignLengths
     }
 
     /**
-     * In its every-train mode the walk says what is true of the trains it goes through (MT-533): no "0 means the train
-     * has no length" for a train that has one, and no tooltip claiming every locomotive has a length while a click says
+     * In its every-train mode the walk says what is true of the trains it goes through (MT-533): no "leave this
+     * train without a length" for a train that has one, and no tooltip claiming every locomotive has a length while a click says
      * none is placed.
      *
      * MUTATION: answer 0 in that mode with the missing-length sentence, or choose the tooltip on the missing count
@@ -2211,7 +2211,7 @@ public class testMassAssignLengths
         assertFalse(refused.contains(org.traincontrol.util.I18n.f("autosetup.ui.errorTrainLengthOutOfRange",
             AutonomySession.ROUTE_TRAIN_LENGTH_MAX).replaceAll("<[^>]*>", "").substring(60)),
             "0 typed for Charlie, whose prompt says it is 5 long, was answered with the sentence for a train with no"
-            + " length - \"which is what it has now\": " + refused);
+            + " length - \"leave this train without a length\": " + refused);
 
         javax.swing.JDialog again = awaitPrompt(null, TRAINS);
 

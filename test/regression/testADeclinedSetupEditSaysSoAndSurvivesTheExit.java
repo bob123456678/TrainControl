@@ -25,7 +25,7 @@ import support.Teardown;
 
 /**
  * A setup edit that could not be applied says so, and is still there after the exit (MT-267, MT-326).  The message
- * promises the edit "will be picked up the next time the setup is loaded", so the exit's save must not fold the
+ * promises the edit "is used the next time the setup is loaded", so the exit's save must not fold the
  * running layout over it.
  *
  * @author Adam

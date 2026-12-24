@@ -375,7 +375,7 @@ public class testAutonomySetup
     }
 
     /**
-     * Unavailable while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
+     * Closed while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
      * is taken.
      *
      * MUTATION: in `AutonomySetup.Station.getUnavailableWhileOccupied`, add the null name and the list is refused.

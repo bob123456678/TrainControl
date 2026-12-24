@@ -256,7 +256,7 @@ public class testRouteEditorValidation
     }
 
     /**
-     * With Automatically Fire off, the conditions say under themselves, in red, that they are only checked when it is
+     * With Fire Automatically off, the conditions say under themselves, in red, that they are only checked when it is
      * on; ticking it takes the warning away, and a route with no conditions has none.
      *
      * MUTATION: show the reading alone whatever the tick, or leave the warning up once it is ticked, and this fails.
@@ -287,7 +287,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertTrue(warns[0], "with Automatically Fire off, the conditions do not say they are only checked when it is"
+            assertTrue(warns[0], "with Fire Automatically off, the conditions do not say they are only checked when it is"
                 + " on: " + frame.readsAsForTest());
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
@@ -296,7 +296,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertFalse(warns[0], "with Automatically Fire ticked, the conditions still say they are not checked");
+            assertFalse(warns[0], "with Fire Automatically ticked, the conditions still say they are not checked");
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
@@ -304,7 +304,7 @@ public class testRouteEditorValidation
                 warns[0] = frame.warnsTheConditionsAreUnaskedForTest();
             });
 
-            assertTrue(warns[0], "unticking Automatically Fire again did not bring the warning back");
+            assertTrue(warns[0], "unticking Fire Automatically again did not bring the warning back");
         });
     }
 
@@ -4067,9 +4067,9 @@ public class testRouteEditorValidation
     }
 
     /**
-     * No checkbox in the editor takes the keyboard: Automatically Fire and Capture are clicked, not typed into.
+     * No checkbox in the editor takes the keyboard: Fire Automatically and Capture are clicked, not typed into.
      *
-     * MUTATION: drop `enabledBox.setFocusable(false)`, and Automatically Fire takes the focus.
+     * MUTATION: drop `enabledBox.setFocusable(false)`, and Fire Automatically takes the focus.
      */
     @Test
     public void testNoCheckBoxTakesTheKeyboard() throws Exception
@@ -4079,7 +4079,7 @@ public class testRouteEditorValidation
             java.util.List<javax.swing.JCheckBox> boxes = support.Components.all(frame, javax.swing.JCheckBox.class,
                 null);
 
-            assertTrue(boxes.size() >= 2, "precondition: the editor has no Automatically Fire and Capture to ask");
+            assertTrue(boxes.size() >= 2, "precondition: the editor has no Fire Automatically and Capture to ask");
 
             java.util.List<javax.swing.JCheckBox> focusable = support.Components.all(frame,
                 javax.swing.JCheckBox.class, javax.swing.JCheckBox::isFocusable);
@@ -4580,7 +4580,7 @@ public class testRouteEditorValidation
 
         assertNotNull(reading, where + ": the reading is not showing");
         assertTrue(support.Components.onTheEventThread(notice::isShowing), where
-            + ": the notice is not showing with Automatically Fire off");
+            + ": the notice is not showing with Fire Automatically off");
         assertNotNull(heading, where + ": the conditions' heading is not showing");
         assertSame(notice.getParent(), heading.getParent(), where + ": the notice is not on the heading's line");
 
@@ -4618,7 +4618,7 @@ public class testRouteEditorValidation
 
     /**
      * OB-396: in every language the window cannot be made narrower than its top line: sized down to 200 pixels, Name,
-     * Automatically Fire, S88 and Trigger stand on one line inside it and the Trigger dropdown keeps the width its
+     * Fire Automatically, S88 and Trigger stand on one line inside it and the Trigger dropdown keeps the width its
      * longest choice asks for.
      *
      * MUTATION: in the constructor, drop `setMinimumSize`, and the window sized down cuts the dropdown off.

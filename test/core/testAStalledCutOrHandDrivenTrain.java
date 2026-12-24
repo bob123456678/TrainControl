@@ -77,7 +77,7 @@ public class testAStalledCutOrHandDrivenTrain
 
     /**
      * After the stuck-train advisory the journey still holds its route, and a sensor that answers late completes it.
-     * The advisory is a notice, not a give-up: "TrainControl keeps waiting for that sensor".
+     * The advisory is a notice, not a give-up: "TrainControl is still waiting for that sensor".
      *
      * MUTATION: in `Locomotive.waitForOccupiedFeedback`, `return this;` straight after `waitedTooLongFor(...)`, so the
      * wait ends at the advisory, and this fails on the route being held.

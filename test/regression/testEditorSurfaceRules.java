@@ -2357,7 +2357,7 @@ public class testEditorSurfaceRules
     }
 
     /**
-     * Why not Moving? asks the start question of both tiers, a hand send's and autonomy's, each by name (OB-225,
+     * Why Not Moving? asks the start question of both tiers, a hand send's and autonomy's, each by name (OB-225,
      * FR-221): the one-argument form is autonomy's alone, and asked for both it would tell a train a person may send
      * that it cannot be sent anywhere.
      *
@@ -2369,9 +2369,9 @@ public class testEditorSurfaceRules
         String code = SourceOf.allCode();
 
         assertTrue(code.contains("explainCannotStart(loc, true)") && code.contains("explainCannotStart(loc, false)"),
-            "Why not Moving? no longer asks the start question of both tiers by name (OB-225, GUI3-C1, FR-221)");
+            "Why Not Moving? no longer asks the start question of both tiers by name (OB-225, GUI3-C1, FR-221)");
         assertFalse(code.contains("layout.explainCannotStart(loc)") || code.contains("explainCannotStart(standing)"),
-            "Why not Moving? asks autonomy's start question as a hand send's (OB-225, GUI3-C1)");
+            "Why Not Moving? asks autonomy's start question as a hand send's (OB-225, GUI3-C1)");
     }
 
     /**

@@ -11,7 +11,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 
 /**
- * Unavailable While Occupied is answered with stations, by the list and by a click alike (MT-376).
+ * Closed While Occupied is answered with stations, by the list and by a click alike (MT-376).
  *
  * Adam, twice: *"works, but exclude non-station points from the list entirely"*, and then *"if there are no stations
  * on the diagram yet, the 'choose on diagram' button should be greyed out to match the message."*  The two are one

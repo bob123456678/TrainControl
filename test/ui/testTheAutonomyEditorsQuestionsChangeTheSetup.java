@@ -312,7 +312,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * Blacklist with nothing on the list opens it; one chosen and OK: the square keeps that train out, saved.
+     * All except with nothing on the list opens it; one chosen and OK: the square keeps that train out, saved.
      *
      * MUTATION: store the list as empty, and this fails.
      */
@@ -566,7 +566,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * Delete and Control+V while a guard, Unavailable while or tail pick waits for a click change nothing, in the
+     * Delete and Control+V while a guard, Closed while occupied or tail pick waits for a click change nothing, in the
      * editor or once saved: the pick owns the next click, as it owns a press on a train.
      *
      * MUTATION: drop `editor.pickOrReturnInProgress()` from `EditorTileMenus.clickByKey`, and Delete takes the train off.
@@ -586,7 +586,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         org.json.JSONObject saved = disk.edits().snapshotSetup();
         org.json.JSONObject asFound = session.edits().snapshotSetup();
 
-        for (String pick : new String[] {"guard", "Unavailable while", "tail"})
+        for (String pick : new String[] {"guard", "Closed while occupied", "tail"})
         {
             // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims do
             if (pick.equals("guard")) armTheGuardPick(square);
@@ -615,7 +615,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * Delete with Test a Path armed still takes the train off, as it did: only a guard, Unavailable while or tail pick
+     * Delete with Test a Path armed still takes the train off, as it did: only a guard, Closed while occupied or tail pick
      * owns the key.
      *
      * MUTATION: put `editor.isAToolArmed()` back in `EditorTileMenus.clickByKey`, and Delete does nothing.
@@ -726,7 +726,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * With One-Way Run armed, an Unavailable while or guard pick puts it down first: the click on the signal adds it to
+     * With One-Way Run armed, a Closed while occupied or guard pick puts it down first: the click on the signal adds it to
      * the guard and turns no arrow (Adam: "Make sure that when guard signals are clicked, there's no change that
      * direction arrows can be changed.").
      *
@@ -744,7 +744,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         SwingUtilities.invokeAndWait(oneWay::doClick);
         invoke("armBlockerPick", station);
 
-        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.NONE, "One-Way Run stayed armed in an Unavailable while pick");
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.NONE, "One-Way Run stayed armed in a Closed while occupied pick");
 
         invoke("cancelPendingGesture", null);
 

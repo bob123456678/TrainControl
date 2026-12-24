@@ -161,7 +161,7 @@ public class testAPassingTrainMayStandAcrossThePoints
         // AND THE NUMBER THAT REFUSED IT: three units were admitted over this route, so a refusal quoting the room past
         // the switch would say the square holds less than it just held.
         assertTrue(why.contains(org.traincontrol.util.I18n.f("autolayout.errorTrainTooLongForBerth", standing.getName(),
-            "BottomMainA", 3, 4).replaceAll(".*which measures ", "which measures ").replaceAll(" - .*", "")),
+            "BottomMainA", 3, 4)),
             "the four-unit refusal does not say the route in measures three - it quotes another bound: " + why);
     }
 

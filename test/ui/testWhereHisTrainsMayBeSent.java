@@ -34,10 +34,10 @@ import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * Where a train on the frozen copy of Adam's railway may be sent, read where the steps read it: the track diagram's
- * right-click list of destinations, and the autonomy editor's Why not Moving?
+ * right-click list of destinations, and the autonomy editor's Why Not Moving?
  *
  * MT-517 is a train that cannot reverse and a terminus; MT-584 a square closed while a train stands on the one it
- * watches, set through the editor's own Unavailable While Occupied window; MT-495 a train turned at Tunnel and
+ * watches, set through the editor's own Closed While Occupied window; MT-495 a train turned at Tunnel and
  * another's tail across its way out.  His own trains, from the run's copy of his locomotive data.
  *
  * @author Adam
@@ -237,7 +237,7 @@ public class testWhereHisTrainsMayBeSent
     }
 
     /**
-     * EN57-947, which cannot reverse, at BottomSecondary: Why not Moving? shows BottomMainC as a station it cannot go
+     * EN57-947, which cannot reverse, at BottomSecondary: Why Not Moving? shows BottomMainC as a station it cannot go
      * to right now, saying a terminus is not allowed because it is not reversible, and the right-click list does not
      * offer BottomMainC (MT-517).
      *
@@ -285,7 +285,7 @@ public class testWhereHisTrainsMayBeSent
             + "( \\(Page [^)]*\\))? " + java.util.regex.Pattern.quote(I18n.t("autolayout.ui.whyNotRightNow")) + " "
             + java.util.regex.Pattern.quote(reason)).matcher(said);
 
-        assertTrue(row.find(), "Why not Moving? does not show BottomMainC as a station " + CANNOT_REVERSE + " cannot go"
+        assertTrue(row.find(), "Why Not Moving? does not show BottomMainC as a station " + CANNOT_REVERSE + " cannot go"
             + " to right now, a terminus it cannot reverse at (MT-517): " + said);
 
         // STEP 3.
@@ -294,9 +294,9 @@ public class testWhereHisTrainsMayBeSent
     }
 
     /**
-     * BottomMainAPre, set Unavailable While Occupied watching TunnelLeftPark in the editor's own window: with a train
-     * standing on TunnelLeftPark, 75 407 DB at Tunnel facing BottomMainA is not offered BottomMainA and Why not Moving?
-     * says BottomMainAPre is not available while TunnelLeftPark is occupied; with the train gone, it is offered again
+     * BottomMainAPre, set Closed While Occupied watching TunnelLeftPark in the editor's own window: with a train
+     * standing on TunnelLeftPark, 75 407 DB at Tunnel facing BottomMainA is not offered BottomMainA and Why Not Moving?
+     * says BottomMainAPre is closed while TunnelLeftPark is occupied; with the train gone, it is offered again
      * (MT-584).
      *
      * MUTATION: let a train standing on the watched square hold nothing back, and this fails.
@@ -317,11 +317,11 @@ public class testWhereHisTrainsMayBeSent
 
         try
         {
-            // STEP 2: Advanced > Unavailable While, TunnelLeftPark ticked, OK; the editor closed
+            // STEP 2: Advanced > Closed While Occupied, TunnelLeftPark ticked, OK; the editor closed
             // saving it.
             watch(pre, leftPark);
 
-            assertTrue(session.getStore().getBlockingPoints(pre).contains(leftPark), "precondition: the Unavailable While"
+            assertTrue(session.getStore().getBlockingPoints(pre).contains(leftPark), "precondition: the Closed While Occupied"
                 + " Occupied window did not record TunnelLeftPark for BottomMainAPre");
 
             // STEP 3.
@@ -337,7 +337,7 @@ public class testWhereHisTrainsMayBeSent
 
             String said = whyNotMoving(tunnel);
 
-            assertTrue(said.contains(blocked.replaceAll("\\s+", " ")), "Why not Moving? does not say \"" + blocked
+            assertTrue(said.contains(blocked.replaceAll("\\s+", " ")), "Why Not Moving? does not say \"" + blocked
                 + "\" (MT-584): " + said);
 
             // STEP 5: the train taken off TunnelLeftPark.
@@ -353,7 +353,7 @@ public class testWhereHisTrainsMayBeSent
             List<String> again = offered(tunnel);
 
             assertTrue(again.contains("BottomMainA"), "with TunnelLeftPark clear, BottomMainA is not offered again"
-                + " (MT-584): " + again + "; Why not Moving? says: " + whyNotMoving(tunnel));
+                + " (MT-584): " + again + "; Why Not Moving? says: " + whyNotMoving(tunnel));
         }
         finally
         {
@@ -424,7 +424,7 @@ public class testWhereHisTrainsMayBeSent
     }
 
     /**
-     * On 1 - Main with three of his trains standing on it, Why not Moving? outlines every square with a train on it and
+     * On 1 - Main with three of his trains standing on it, Why Not Moving? outlines every square with a train on it and
      * no other while it waits; a click on one answers, and the outlines that marked where to click go (MT-570).  Asked
      * of every square of the page, from the running railway, which is where the outlines are read.
      *
@@ -505,7 +505,7 @@ public class testWhereHisTrainsMayBeSent
 
         assertTrue(asked > withTrains.size(), "precondition: " + page + " has no squares without a train to ask about");
 
-        assertTrue(wrong.isEmpty(), "while Why not Moving? waits, the outlines are not exactly the squares with trains on"
+        assertTrue(wrong.isEmpty(), "while Why Not Moving? waits, the outlines are not exactly the squares with trains on"
             + " them (MT-570 step 1) - trains on " + withTrains + ": " + wrong);
 
         // STEP 2: a click on one.
@@ -790,7 +790,7 @@ public class testWhereHisTrainsMayBeSent
 
     // ---------------------------------------------------------------- the doors
 
-    /** The editor's Unavailable While Occupied window on this square, with one square ticked and OK; then saved. */
+    /** The editor's Closed While Occupied window on this square, with one square ticked and OK; then saved. */
     private static void watch(TileKey square, TileKey watched) throws Exception
     {
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, square.getPage());
@@ -817,7 +817,7 @@ public class testWhereHisTrainsMayBeSent
             pane[0] = Components.inside(dialog.getContentPane(), javax.swing.JOptionPane.class);
         });
 
-        assertNotNull(box[0], "the Unavailable While Occupied window lists no " + label);
+        assertNotNull(box[0], "the Closed While Occupied window lists no " + label);
 
         SwingUtilities.invokeAndWait(() ->
         {
@@ -910,7 +910,7 @@ public class testWhereHisTrainsMayBeSent
         return false;
     }
 
-    /** Presses Why not Moving? in the autonomy editor on this square's page, and clicks it. */
+    /** Presses Why Not Moving? in the autonomy editor on this square's page, and clicks it. */
     private static String whyNotMoving(TileKey square) throws Exception
     {
         final AutonomyEditorPanel panel = whyPressedOn(square.getPage());
@@ -920,7 +920,7 @@ public class testWhereHisTrainsMayBeSent
         return String.valueOf(answerOf(panel));
     }
 
-    /** An autonomy editor on this page, reading the running railway, with Why not Moving? pressed. */
+    /** An autonomy editor on this page, reading the running railway, with Why Not Moving? pressed. */
     private static AutonomyEditorPanel whyPressedOn(String page) throws Exception
     {
         final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, page, () -> { });

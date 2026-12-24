@@ -162,7 +162,7 @@ answered 0 throughout ties there with a route of one unmeasured section.
 **Segment Length's 0 is the same answer, and Clear is its own button** (FR-097; Adam: *"no, add a clear
 button"*). A 0 typed there records the run, or each selected square, as answered 0; **Clear**, or an emptied field,
 removes the length and the answer. **An answered 0 is not listed as missing** (*"stop listing answered zeros as
-missing"*): the half-measured berth notice, the reversal notice and the berth refusal's "N squares still have no length"
+missing"*): the half-measured berth notice, the reversal notice and the berth refusal's "N squares on the way in have no length yet"
 leave answered squares out. The build marks an answered place and the runtime keeps the mark.
 `core.testMassAssignLengths.testSegmentLengthZeroIsAnAnswerAndClearTakesItAway`, `core.testAnAnsweredZeroIsNotMissing`.
 

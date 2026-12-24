@@ -425,7 +425,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     // ---------------------------------------------------------------- the advanced parameters
 
     /**
-     * Unavailable While asks over Station Settings, and Cancel writes nothing.
+     * Closed While Occupied asks over Station Settings, and Cancel writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and it hangs off the window behind.
      */
@@ -442,7 +442,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     }
 
     /**
-     * Blacklist on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
+     * All except on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
      * it; keeping out the station's home locomotive is warned about over it, and No writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and they hang off the window behind.
@@ -649,13 +649,14 @@ public class testAPageWindowsSetupMenuAsksOverIt
     }
 
     /**
-     * With no train left to offer, none placed elsewhere and none in the database, the Train tab's list offers only None.
+     * With no train left to offer, none placed elsewhere and none in the database, the message that says so hangs over
+     * the window whose menu was used, and Station Settings stays shut (OB-672).
      *
      * MUTATION: `dialogOwner` for `((TrainControlUI) dialogOwner).dialogParent()` in `AutonomyEditorPanel.owner`, and it
      * hangs off the main window.
      */
     @Test(priority = 6)
-    public void testTheTrainListOffersNoneWithNoTrain() throws Exception
+    public void testNoTrainToPlaceIsSaidOverTheWindow() throws Exception
     {
         if (session.trains().placementsAutonomyWillWrite().size() > 0)
         {
@@ -669,22 +670,10 @@ public class testAPageWindowsSetupMenuAsksOverIt
         {
             for (Window window : new Window[] {ui, page})
             {
-                JPopupMenu menu = AskingWindows.menuOn(ui, window, station);
+                AskingWindows.assertSaid(press(window, station, menu -> AskingWindows.itemOf(menu, placeHere(menu)),
+                    message -> Answering.press(ok()), 1).get(0), window, I18n.t("error.noLocs"));
 
-                Mouse.choose(AskingWindows.itemOf(menu, placeHere(menu)));
-
-                Components.settle();
-
-                StationSettingsWindow opened = StationDoors.showing(StationSettingsWindow.class);
-
-                assertNotNull(opened, "Station Settings' Train tab did not open");
-
-                assertSame(opened.getOwner(), window, "Station Settings' Train tab hangs off the wrong window");
-
-                assertEquals(StationDoors.part(opened, "train.train", javax.swing.JComboBox.class).getItemCount(), 1,
-                    "the list offers a train where none exists");
-
-                StationDoors.close(opened);
+                assertNull(StationDoors.showing(StationSettingsWindow.class), "Station Settings opened with no train to offer");
             }
         });
     }

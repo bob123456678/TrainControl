@@ -30,7 +30,7 @@ public class testTheAutonomyEditorWearsTheStandard
     }
 
     /**
-     * Test a path, Why not Moving, Pick Stations, Save and Cancel are Bold 12 (OB-438).
+     * Test a Path, Why Not Moving, Pick Stations, Save and Cancel are Bold 12 (OB-438).
      *
      * MUTATION: set `AutonomyEditorPanel.FONT_BUTTON` back to Bold 11, or drop the `UiStyle.button` calls on the editor's
      * Save and Cancel, and this fails.

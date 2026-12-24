@@ -529,7 +529,7 @@ public class testTheAutoTabWaitsForTheTrains
 
     /**
      * A Save and Continue at a switch leaves nothing to ask at a close in the switch's gap: the save must take the undo
-     * point again, or the close asks *"throw away everything changed since you last saved"*.
+     * point again, or the close asks *"lose every change since your last save"*.
      *
      * MUTATION: keep the old undo point at a Save and Continue, and this fails.
      */

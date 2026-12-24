@@ -1047,7 +1047,7 @@ public class testTrainsBySide
      * The setup's checks name a train that may stop from a side, may not run through from it, and cannot reverse: it
      * could neither carry on nor turn.  Q, which can reverse, is not named.
      *
-     * MUTATION: take `checkTrainsThatCannotTurn` out of `AutonomySession.check`, its Blacklist arm, or its arm for a
+     * MUTATION: take `checkTrainsThatCannotTurn` out of `AutonomySession.check`, its All except arm, or its arm for a
      * square that never turns, and this fails.
      */
     @Test

@@ -14,7 +14,7 @@ import support.Components;
 import support.Reflect;
 
 /**
- * Test a path and Why not Moving? show autonomy and a hand send at once in the real autonomy editor (FR-221, OB-225):
+ * Test a Path and Why Not Moving? show autonomy and a hand send at once in the real autonomy editor (FR-221, OB-225):
  * a `LayoutEditor` in autonomy mode on the frozen snapshot, the tool pressed and the squares clicked through
  * `tileClicked` (what the grid calls).
  *
@@ -33,7 +33,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     }
 
     /**
-     * Test a path to a station autonomy leaves alone answers for both tiers at once (FR-221): the leg there is drawn
+     * Test a Path to a station autonomy leaves alone answers for both tiers at once (FR-221): the leg there is drawn
      * purple, the leg back is autonomy's, and the strip says what purple means and why autonomy would not go there.
      *
      * MUTATION: in `EditorWhy.applyTest`, take every leg from `session.testPath` alone, and this fails.
@@ -116,7 +116,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     /**
      * Test a Path outlines in orange what can be clicked: every station once it is armed, the start in blue once
      * clicked, and with the answer both ends in blue and every other station orange, when the next click starts a new
-     * test; nothing once the tool is put down (FR-159).  No station takes Why not Moving?'s colors here: the
+     * test; nothing once the tool is put down (FR-159).  No station takes Why Not Moving?'s colors here: the
      * green/purple station highlighting belongs to "why not moving" (MT-854).
      *
      * MUTATION: drop the `annotation.markedByATool` call in `EditorAnnotations.annotationFor`, mark `testFrom`
@@ -188,7 +188,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     }
 
     /**
-     * Why not Moving? outlines in orange the squares with a train while it waits, then, with its answer, the train's
+     * Why Not Moving? outlines in orange the squares with a train while it waits, then, with its answer, the train's
      * square in blue and each station in the answer's colors: green where it can go now, purple where only a hand send
      * can (OB-394, FR-221), gray where nothing can right now.
      *
@@ -233,10 +233,10 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
             SwingUtilities.invokeAndWait(why::doClick);
             Components.drain(8);
 
-            assertEquals(mark(panel, standing), TileAnnotation.ToolMark.CLICKABLE, "while Why not Moving? waits, the"
+            assertEquals(mark(panel, standing), TileAnnotation.ToolMark.CLICKABLE, "while Why Not Moving? waits, the"
                 + " square with a train is not marked as one to click");
 
-            assertFalse(panel.isOutlined(standing), "while Why not Moving? waits, the square with a train still has"
+            assertFalse(panel.isOutlined(standing), "while Why Not Moving? waits, the square with a train still has"
                 + " the selection's outline");
 
             SwingUtilities.invokeAndWait(() -> panel.tileClicked(standing,
@@ -264,9 +264,9 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
             SwingUtilities.invokeAndWait(why::doClick);
             Components.drain(8);
 
-            assertNull(mark(panel, standing), "putting Why not Moving? down left the train's square marked");
+            assertNull(mark(panel, standing), "putting Why Not Moving? down left the train's square marked");
 
-            assertEquals(markedAtAll(panel), 0, "putting Why not Moving? down kept the answer's marks");
+            assertEquals(markedAtAll(panel), 0, "putting Why Not Moving? down kept the answer's marks");
 
             SwingUtilities.invokeAndWait(why::doClick);
             SwingUtilities.invokeAndWait(() -> panel.tileClicked(standing,
@@ -339,7 +339,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     }
 
     /**
-     * For every train on the page, Why not Moving?'s colors and lines agree with the routes the track diagram's own menu
+     * For every train on the page, Why Not Moving?'s colors and lines agree with the routes the track diagram's own menu
      * offers (`Layout.getPossiblePaths`), worked out here without the answer's reasons (OB-394, FR-221): green where
      * autonomy has a route to a copy, else purple where a hand send has, else gray.  Every green and purple square has
      * a line ending at it, and no square draws one stretch of track twice.  Under a ranked Routing Logic the route is
