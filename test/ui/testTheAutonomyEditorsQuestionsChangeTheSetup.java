@@ -932,6 +932,57 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         }
     }
 
+    // ---------------------------------------------------------------- what the strip and the questions say (OB-652)
+
+    /**
+     * Show a Station Name Here takes a station with no name of its own, which the list gives by its square.
+     *
+     * MUTATION: look the choice up among the names given only, and this fails.
+     */
+    @Test
+    public void testAStationWithNoNameIsShownOnTheSquareAsked() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6), square = new TileKey(PAGE, 9, 0);
+
+        Components.onTheEventThread(() -> { session.stations().setPointName(station, ""); return null; });
+
+        String listed = session.stations().pointNameForTile(station);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+            Components.find(dialog, javax.swing.JComboBox.class, null).setSelectedItem(listed)))
+        {
+            SwingUtilities.invokeLater(tileItem(square, I18n.t("autosetup.ui.menuShowStationHere"))::doClick);
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
+            Components.settle();
+        }
+
+        assertEquals(session.captions().getCaptionTarget(square), station, listed + " was chosen, and the square shows another");
+        assertTrue(strip().startsWith(I18n.f("autosetup.ui.setStationLabel", session.stations().describeTile(station))), strip());
+    }
+
+    private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
+    {
+        return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
+    }
+
+    /** What the strip says. */
+    private String strip()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel(), "messageBanner");
+
+            return String.valueOf(support.Reflect.get(banner.getClass(), banner, "saying"));
+        });
+    }
+
+    private void banner(String method, String text) throws Exception
+    {
+        Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel(), "messageBanner");
+
+        support.Reflect.call(banner.getClass(), banner, method, text);
+    }
+
     // ---------------------------------------------------------------- the station's protecting signals
 
     /**

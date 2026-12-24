@@ -1952,7 +1952,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        applyCaption(tile, stationTileNamed((String) choice.getSelectedItem()));
+        applyCaption(tile, session.stations().tileForPointName((String) choice.getSelectedItem()));
     }
 
     /** Shows a station's name on a square, or stops, and says so; the caption is the setup's, not the layout file's. */
@@ -1979,19 +1979,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         for (String name : names)
         {
             if (tile.equals(session.stations().tileForPointName(name))) return name;
-        }
-
-        return null;
-    }
-
-    /** The square of the station with this authored name, turning a chooser's answer back into a square. */
-    private TileKey stationTileNamed(String name)
-    {
-        if (name == null || session.getReducer() == null) return null;
-
-        for (TileKey tile : session.getReducer().getPoints().keySet())
-        {
-            if (name.equals(session.getStore().getPointName(tile))) return tile;
         }
 
         return null;
