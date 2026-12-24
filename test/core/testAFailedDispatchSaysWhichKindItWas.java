@@ -1168,6 +1168,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     /**
      * The exit guard of the station a trip left, shared with a platform where another train stands, is red over that train
      * at the trip's end, though a program took the train off its start while its route held the guard green (OB-340).
+     * With Atomic Routes off: on, the unlock asks the start's guards itself.
      *
      * MUTATION: in `Journeys.endTrip`, take out `refreshProtectingSignal(on.getStart(), true)`.
      */
@@ -1183,6 +1184,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             out.getStart().setProtectingSignals(Collections.singletonList(guard.getName()));
         }
 
+        two.layout.setAtomicRoutes(false);
         two.hook((said, on) ->
         {
             if (!said.equals("autolayout.infoPreArrivalSpeedForLocomotive") || green[0] != null) return;
@@ -1191,7 +1193,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             green[0] = guard.isGreen();
         });
 
-        assertTrue(two.layout.executePath(two.way(1913, 1), two.train, 40, null), "the train did not go " + tail());
+        assertTrue(two.layout.executePath(two.way(1913, 0), two.train, 40, null), "the train did not go " + tail());
         assertEquals(green[0], Boolean.TRUE, "precondition: whether the route held the guard green");
         assertTrue(guard.isRed(), "a train stands at a platform whose signal was left green");
     }
