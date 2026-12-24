@@ -172,7 +172,7 @@ public class AutonomySession
     boolean pagesStale = false;
 
     /** Squares moved, turned, removed or built over since the railway was built: no fold until `open`. */
-    boolean squaresMoved = false;
+    volatile boolean squaresMoved = false;
 
     /** Whether the railway was built of other squares than these, a cut's on their way too: it folds no train. */
     boolean railwayHasOtherSquares()
