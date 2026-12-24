@@ -485,6 +485,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
             - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had fixed when you used Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
+            - Fixed a bug where the log gave directions as English letters in every language when an older autonomy setup was opened.
             - Fixed a bug where `Toggle specified routes` switched when you right-clicked it in the autonomy settings.
             - Fixed a bug where a station without a name was missing from the list when you chose `Show a Station Name Here...` in the autonomy editor.
             - Fixed a bug where `Segment Length...` changed the selected squares instead of the one you clicked when you right-clicked a square outside the selection in the autonomy editor.
@@ -547,6 +548,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where an edit, or a station's settings, could be lost without a question when you left the track diagram editor after more than 100 edits that you then undid.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
+            - Fixed a bug where the log ended in an English sentence in every language when the layout folder could not be read at start-up.
             - Fixed a bug where files of the sample layout were added to an existing layout when you chose its folder for `Create New Layout...` in the `Layouts` menu.
             - Fixed a bug where a layout could not be created, opened or saved when its folder or a page had a character such as % or # in its name.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.
