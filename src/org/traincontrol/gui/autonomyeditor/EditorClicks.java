@@ -185,7 +185,7 @@ final class EditorClicks
             String refused = panel.signalPairing.addGuardSignal(guard, station, tile, true);
 
             // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
-            if (refused != null) panel.say(panel.hint, refused);
+            panel.say(panel.hint, refused != null ? refused : I18n.t("autosetup.ui.hintClickToCycle"));
 
             panel.signalFor = null;
 
@@ -213,6 +213,9 @@ final class EditorClicks
             }
 
             panel.blockingFor = null;
+
+            // The pick's prompt, or a refusal before it, is answered
+            panel.say(panel.hint, I18n.t("autosetup.ui.hintClickToCycle"));
 
             List<TileKey> held = new ArrayList<>(panel.session.getStore().getBlockingPoints(station));
 

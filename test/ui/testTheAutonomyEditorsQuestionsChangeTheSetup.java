@@ -1083,6 +1083,46 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.ONE_WAY, "One-Way Run was put down");
     }
 
+    /**
+     * An Unavailable while or guard pick that finds its square takes the refusal before it off the strip.
+     *
+     * MUTATION: say nothing once either pick is answered, and this fails.
+     */
+    @Test
+    public void testAPickAnsweredTakesTheRefusalBeforeItOffTheStrip() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6), noStation = new TileKey(PAGE, 5, 9), other = new TileKey(PAGE, 9, 6);
+
+        invoke("armBlockerPick", station);
+        Components.onTheEventThread(() -> { panel().tileClicked(noStation, null, false); return null; });
+
+        assertEquals(strip(), I18n.f("autosetup.ui.errorBlockerNotAStation", session.stations().describeTile(noStation)));
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(() -> panel().tileClicked(other, null, false));
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: the list did not come back");
+            Components.settle();
+        }
+
+        assertTrue(session.getStore().getBlockingPoints(station).contains(other), "precondition: the pick was not taken");
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
+
+        armTheGuardPick(station);
+
+        final TileKey signal = new TileKey(PAGE, 2, 2);
+
+        Components.onTheEventThread(() -> { panel().tileClicked(noStation, componentAt(noStation), false); return null; });
+
+        assertEquals(strip(), I18n.t("autosetup.ui.errorNotASignal"));
+
+        SwingUtilities.invokeLater(() -> panel().tileClicked(signal, componentAt(signal), false));
+        doneWithTheGuardWindow();
+
+        assertTrue(session.guards().getProtectingSignals(station).contains(signal), "precondition: the signal was not added");
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
