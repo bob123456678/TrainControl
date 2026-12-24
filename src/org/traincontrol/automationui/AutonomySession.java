@@ -1383,10 +1383,8 @@ public class AutonomySession
 
         dirty = unsaved && edits().isUnderWay();
     }
-    /**
-     * The squares of a cut the track editor holds and has not pasted: they count as there until the paste, or until the
-     * cut is let go of (FR-352).
-     */
+
+    /** The squares of a cut the track editor holds and has not pasted, which count as there until then (FR-352). */
     private Supplier<Set<TileKey>> squaresCut = Collections::emptySet;
 
     public void setSquaresCutSource(Supplier<Set<TileKey>> source)
@@ -1394,10 +1392,7 @@ public class AutonomySession
         this.squaresCut = source;
     }
 
-    /**
-     * The squares whose settings stay, asked by the save and by the fold: every tile of every page, excluded ones too, as
-     * excluding must be reversible, and those of a cut on its way.
-     */
+    /** The squares whose settings a save and a fold keep: every tile, of excluded pages too, and a held cut's. */
     Set<TileKey> squaresThere()
     {
         Set<TileKey> there = new LinkedHashSet<>(squaresCut.get());

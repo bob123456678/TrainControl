@@ -2414,7 +2414,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @DataProvider(name = "acrossPages")
     public static Object[][] acrossPages()
     {
-        return java.util.Arrays.stream(new String[]
+        return java.util.stream.Stream.of(new String[]
         {
             "link: cut, go B: home: ",
             "loads: cut, go B: home: ",
@@ -2429,6 +2429,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "link: cut, setup B, go B, paste 1: B1: B1",
             "loads: cut, add, go B, paste 1: B1: B1",
             "loads: cut, go B, move 1, move -1, paste 1: B1: B1",
+        }, new String[]
+        {
             "link: cut, go B, turn, paste 1, turn, undo, undo, undo: home: ",
             "loads: cut, go B, paste 1, paste 2: B1: B1 B2",
             "link: cut, go B, paste 1, undo, paste 2: B2: B2",
@@ -2447,7 +2449,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "loads: cut, go B, paste 1, go A, paste 1: B1: B1 A1",
             "link: cut, throw B, paste 1: home: home B1",
             "loads: copy, go B, paste 1: home: home B1",
-        }).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
+        }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
     private void doStep(Watched editor, String step, Map<String, int[]> places) throws Exception
