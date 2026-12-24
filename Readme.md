@@ -464,6 +464,8 @@ Tab icons provided by Freepik.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
     - Bug Fixes
         - Autonomy
+            - Fixed a bug where another train could be sent over a train's cars when that train had gone on to its next station, come through a station where trains may turn, been turned where it stands, or been placed by hand in autonomy.
+            - Fixed a bug where the track under a train's last cars was not kept clear when the train was almost as long as its loop, its length was raised after it arrived, or a configuration was loaded or unloaded while it was moving in autonomy.
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
             - Fixed a bug where a paused train was set going again when you pressed `Cancel` in the autonomy editor, or deleted or moved a square in the track diagram editor.
             - Fixed a bug where changes to the settings and the timetable on the Auto tab were undone when you deleted or moved a square in the track diagram editor.
@@ -479,8 +481,11 @@ Tab icons provided by Freepik.
             - Fixed a bug where your answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
             - Fixed a bug where a train you had cut was forgotten when you pressed Ctrl+X again, or Delete, over an empty station on the track diagram.
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
+            - Fixed a bug where the wrong entry number was shown when you deleted an entry on the `Timetable` tab.
+            - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
+            - Fixed a bug where the wrong reason was given when `Return Home` could not bring a train home in autonomy.
             - Fixed a bug where items such as `Clear All Track Lengths` did nothing when another page was opening in the autonomy editor.
             - Fixed a bug where an empty list opened when you chose `Place a Locomotive Here...` with no locomotives in the autonomy editor.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
@@ -500,12 +505,14 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Mass Assign Lengths...` could ask about a different number of track pieces after you renamed a page in the autonomy editor.
             - Fixed a bug where `OK` could be pressed with no locomotive chosen, buttons were cut off or the chosen locomotive was out of sight in the locomotive lists of `Station Settings`.
             - Improved input validation on the guard signal windows in `Station Settings`.
+            - Improved input validation on the names of autonomy configurations, and on `Change Delay` on the `Timetable` tab.
         - Automation API
             - Fixed a bug where trains stopped with an error, or the saved autonomy setup could not be loaded, when a program deleted a locomotive as its journey was starting.
             - Fixed a bug where track stayed locked when a program deleted a locomotive during its trip.
             - Fixed a bug where the trains kept running when a program asked autonomy to stop while it was starting, or when you pressed `Gracefully Stop Autonomy` after a program had started it.
             - Fixed a bug where each log line was printed several times when a program closed and reopened the connection.
             - Fixed a bug where `Return Home` blamed a blocked path when a program had made the autonomy setup invalid.
+            - Fixed a bug where a station was open to another train, and its own train left on no point, when a program's route passed through its own destination.
         - Central Station
             - Fixed a bug where autonomy could send a train into an occupied station, or start new trips too soon, when a CS3's network connection was lost during a run.
             - Fixed a bug where a train could be sent into an occupied station when the connection to a CS3 had just come back in autonomy.
@@ -520,6 +527,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where an existing file was replaced without asking when you exported under its name.
             - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
+            - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -545,6 +553,7 @@ Tab icons provided by Freepik.
             - Improved input validation on route IDs.
         - Track Diagram
             - Fixed a bug where a sensor could stay red when it was occupied and free again within a moment in the track diagram.
+            - Fixed a bug where the page changed when you right-clicked a page link in the track diagram.
             - Fixed a bug where some squares stopped updating when a switch, signal, sensor or route changed while the page was opening in its own window in the track diagram.
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
