@@ -6,7 +6,7 @@
 
 **Run your Märklin (Marklin), Trix, or DCC model railroad from your computer: easily run large layouts yourself, or let your trains run fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
-Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 Polski · 🇫🇷 Français · 🇮🇹 Italiano · 🇪🇸 Español · 🇳🇱 Nederlands · 🇸🇪 Svenska · 🇨🇿 Čeština
+Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · 🇩🇰 [Dansk](docs/languages/da.md) · 🇵🇱 [Polski](docs/languages/pl.md) · 🇫🇷 [Français](docs/languages/fr.md) · 🇮🇹 [Italiano](docs/languages/it.md) · 🇪🇸 [Español](docs/languages/es.md) · 🇳🇱 [Nederlands](docs/languages/nl.md) · 🇸🇪 [Svenska](docs/languages/sv.md) · 🇨🇿 [Čeština](docs/languages/cs.md)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TrainControl-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/traincontrol)
 

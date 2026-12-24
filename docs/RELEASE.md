@@ -1,9 +1,9 @@
 # Releasing TrainControl
 
 Development happens on `dev`.  `master` is the release: `dev`'s tree less the development records (everything under
-`docs/` except `docs/tools` and the Readme's `docs/keyboard.md`, the four test classes that check those records, and
-the note beside the guide's pictures).  `docs/tools/release-tree.sh` computes that tree, so a release never has a merge
-to resolve.
+`docs/` except `docs/tools` and the Readme's `docs/keyboard.md` and `docs/languages`, the four test classes that check
+those records, and the note beside the guide's pictures).  `docs/tools/release-tree.sh` computes that tree, so a release
+never has a merge to resolve.
 
 ## Before
 
