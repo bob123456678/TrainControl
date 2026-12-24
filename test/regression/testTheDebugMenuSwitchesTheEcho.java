@@ -202,15 +202,22 @@ public class testTheDebugMenuSwitchesTheEcho
      * Sync Full Function State, answered Yes, only reads: it asks the station for each locomotive's state without
      * switching any function off first, and says how far it has got, "12 of 40" (FR-220).  The read is held at this
      * train's speed query, a slow station, while the window is asked: it still answers, with the busy sign and its count
-     * on screen, as the read waits off the event thread (OB-475); released, the read ends and the sign goes.
+     * on screen, as the read waits off the event thread (OB-475); released, the read ends and the sign goes.  The log is
+     * full, as after a long session, when each of the thousands of messages the read logs costs the most to draw.
      *
      * MUTATION: in `TrainControlUI.syncFullLocStateMenuItemActionPerformed`, call `this.model.allFunctionsOff()` before
-     * the read, leave out the `busy.say(...)` of each locomotive, or `run()` the read's thread instead of `start()`.
+     * the read, leave out the `busy.say(...)` of each locomotive, or `run()` the read's thread instead of `start()`; or
+     * in `LogPanel.drawWaiting`, `int count = this.waiting.size()` to `Math.min(1, this.waiting.size())`.
      */
     @Test(timeOut = 120000)
     public void testSyncFullFunctionStateAnsweredYesAsksTheStation() throws Exception
     {
         final org.traincontrol.marklin.MarklinLocomotive train = aTrainWithItsLightsOn("SYNC asked", 68);
+
+        // Many times the short lines the log keeps: each line cut leaves the next edit slower
+        for (int i = 0; i < 6000; i++) model.log(i + new String(new char[13]).replace("\0", "\na line of a command, or so"));
+
+        support.Components.settle();
 
         final java.util.List<org.traincontrol.marklin.udp.CS2Message> sent =
             java.util.Collections.synchronizedList(new java.util.ArrayList<>());

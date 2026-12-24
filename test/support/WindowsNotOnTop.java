@@ -105,7 +105,12 @@ public class WindowsNotOnTop implements ISuiteListener
             {
                 onTopSince.remove(window);
 
-                javax.swing.SwingUtilities.invokeLater(() -> window.setAlwaysOnTop(false));
+                // Not under an open menu, which it would close; the window is looked at again
+                javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    if (javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length == 0)
+                        window.setAlwaysOnTop(false);
+                });
             }
         }
     }

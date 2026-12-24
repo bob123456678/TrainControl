@@ -717,9 +717,7 @@ public class NetworkProxy
                 this.stationAnswered.countDown();
             }
 
-            CANMessage message = model.createMessage(buffer);
-
-            if (!learn(buffer, message)) model.receiveMessage(message);
+            deliver(buffer);
         }
     }
 
@@ -728,9 +726,7 @@ public class NetworkProxy
     {
         try
         {
-            CANMessage message = model.createMessage(frame);
-
-            if (!learn(frame, message)) model.receiveMessage(message);
+            deliver(frame);
         }
         catch (Exception e)
         {
@@ -738,16 +734,46 @@ public class NetworkProxy
         }
     }
 
+    /** Hands a frame on, and only then counts it as an answer: a pass ends with the model holding them all (OB-629). */
+    private void deliver(byte[] frame)
+    {
+        CANMessage message = model.createMessage(frame);
+
+        if (!learn(frame, message)) model.receiveMessage(message);
+
+        if (!isSensorFrame(frame) || frame[9] != frame[10]) return;
+
+        synchronized (this.resyncLock)
+        {
+            if (this.awaiting != null && this.awaiting.remove(contactOf(frame)))
+            {
+                this.answered++;
+                this.resyncLock.notifyAll();
+            }
+        }
+    }
+
+    /** Whether a frame is a sensor's state, a change or an answer, once learnsDevices is set. */
+    private boolean isSensorFrame(byte[] frame)
+    {
+        return this.learnsDevices && command(frame) == CS2Message.CMD_ACC_SENSOR && frame[4] == 8;
+    }
+
+    private static int contactOf(byte[] frame)
+    {
+        return ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
+    }
+
     /**
      * Once learnsDevices is set, notes a contact's device from a sensor event (a state change); a frame with the state
-     * unchanged is an answer, counted for its pass.  True, and not delivered, when it is an answer older than a real
-     * event for the contact since its query (OB-418).  Stamps `message` with the passes under way (OB-490).
+     * unchanged is an answer.  True, and not delivered, when it is an answer older than a real event for the contact
+     * since its query (OB-418).  Stamps `message` with the passes under way (OB-490).
      */
     private boolean learn(byte[] frame, CANMessage message)
     {
-        if (!this.learnsDevices || command(frame) != CS2Message.CMD_ACC_SENSOR || frame[4] != 8) return false;
+        if (!isSensorFrame(frame)) return false;
 
-        int contact = ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
+        int contact = contactOf(frame);
 
         synchronized (this.overtaken)
         {
@@ -763,23 +789,9 @@ public class NetworkProxy
             return false;
         }
 
-        boolean ours;
-
-        synchronized (this.resyncLock)
-        {
-            ours = this.awaiting != null && this.awaiting.remove(contact);
-
-            if (ours)
-            {
-                this.answered++;
-                this.resyncLock.notifyAll();
-            }
-        }
-
         Long event = this.overtaken.get(contact);
-        boolean older = event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
 
-        return older;
+        return event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
     }
 
     /**
@@ -886,6 +898,7 @@ public class NetworkProxy
             try
             {
                 ask(overTcp, epoch, passes, "network.sensorsResynced", true);
+                if (overTcp) model.awaitSensorsApplied();
             }
             finally
             {
@@ -1273,6 +1286,7 @@ public class NetworkProxy
             try
             {
                 if (!this.stopRequested) ask(false, this.liveEpoch.get(), 2, "network.sensorsResynced", true);
+                model.awaitSensorsApplied();
             }
             finally
             {

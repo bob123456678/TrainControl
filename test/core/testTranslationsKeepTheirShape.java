@@ -79,7 +79,7 @@ public class testTranslationsKeepTheirShape
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
-        + "loc.multiUnitLinked = da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
+        + "loc.multiUnit = da es fr; loc.multiUnitLinked = da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = da de es fr it nl pl sv; loc.ui.settingsColumnTest = nl sv; "
         + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
