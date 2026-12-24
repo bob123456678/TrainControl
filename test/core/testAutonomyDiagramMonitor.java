@@ -1,16 +1,42 @@
 package core;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.function.IntPredicate;
+import javax.imageio.ImageIO;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.RepaintManager;
+import javax.swing.SwingUtilities;
+import org.testng.annotations.DataProvider;
 import static support.AutoPages.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.automationui.DiagramMonitor;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.GraphReducer.ReducedEdge;
@@ -22,8 +48,20 @@ import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TileOverlay.State;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.automationui.TilePorts.Route;
+import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.marklin.MarklinLocomotive;
+import support.Components;
+import support.Pixels;
 import support.ProgramConstants;
-import support.Reflect;
+import support.Rendered;
+import support.Trips;
 
 /**
  * Turning what the railway is doing into what each tile shows: a tile lit after its train has gone reads as a train
@@ -169,8 +207,8 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testTheSquareWhereTwoEdgesMeetIsListedOnce()
     {
-        java.util.List<TileKey> run = new java.util.ArrayList<>();
-        java.util.List<State> states = new java.util.ArrayList<>();
+        List<TileKey> run = new ArrayList<>();
+        List<State> states = new ArrayList<>();
 
         DiagramMonitor.append(run, states, tile(0, 0), State.ACTIVE);
         DiagramMonitor.append(run, states, tile(1, 0), State.ACTIVE);
@@ -188,14 +226,14 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testAJumpBetweenPagesHasNoSide()
     {
-        assertNull(org.traincontrol.automationui.TileGraph.gridSideTowards(
+        assertNull(TileGraph.gridSideTowards(
             tile(0, 0), new TileKey("other", 1, 0)),
             "two pages were treated as one grid");
 
-        assertNull(org.traincontrol.automationui.TileGraph.gridSideTowards(tile(0, 0), tile(1, 1)),
+        assertNull(TileGraph.gridSideTowards(tile(0, 0), tile(1, 1)),
             "a diagonal is not a side");
 
-        assertNull(org.traincontrol.automationui.TileGraph.gridSideTowards(tile(0, 0), tile(0, 0)),
+        assertNull(TileGraph.gridSideTowards(tile(0, 0), tile(0, 0)),
             "a square is not beside itself");
     }
 
@@ -245,26 +283,23 @@ public class testAutonomyDiagramMonitor
     {
         WestToEast r = westToEast();
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = new DiagramMonitor(source(r.layout), r.edges, r.tiles,
-            overlays -> published.add(overlays));
+        Shown shown = new Shown(r.layout, r.edges, r.tiles);
 
         for (int i = 0; i < 50; i++)
         {
-            monitor.markDirty();
+            shown.monitor.markDirty();
         }
 
         // MUTATION this catches: `public void markDirty() { dirty.set(true); refresh(); }` - computing
-        // on the firing thread, which may be holding the layout's own monitor.
-        assertTrue(published.isEmpty(), "firing must not publish, however many times it fires");
+        // on the firing thread, which may be holding the layout's own shown.monitor.
+        assertTrue(shown.published.isEmpty(), "firing must not publish, however many times it fires");
 
         // and a burst collapses into ONE recompute rather than fifty: the flag says something moved,
         // not how often, so the first call does the work and the second finds nothing to do
-        assertTrue(monitor.refreshIfDirty(), "fifty firings should leave exactly one recompute owed");
-        assertFalse(monitor.refreshIfDirty(), "and nothing owed after it");
+        assertTrue(shown.monitor.refreshIfDirty(), "fifty firings should leave exactly one recompute owed");
+        assertFalse(shown.monitor.refreshIfDirty(), "and nothing owed after it");
 
-        assertEquals(published.size(), 1,
+        assertEquals(shown.published.size(), 1,
             "the deferred recompute should have published the claimed path exactly once");
     }
 
@@ -277,8 +312,8 @@ public class testAutonomyDiagramMonitor
     {
         final int[] publishes = {0};
 
-        DiagramMonitor monitor = new DiagramMonitor(source(null), new LinkedHashMap<String, ReducedEdge>(),
-            new LinkedHashMap<String, TileKey>(), overlays -> publishes[0]++);
+        DiagramMonitor monitor = new DiagramMonitor(() -> null, new LinkedHashMap<>(),
+            new LinkedHashMap<>(), overlays -> publishes[0]++);
 
         monitor.refresh();
         monitor.refresh();
@@ -295,8 +330,8 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testThePictureCanBeAskedForAgainAfterAViewIsRebuilt()
     {
-        DiagramMonitor monitor = new DiagramMonitor(source(null), new LinkedHashMap<String, ReducedEdge>(),
-            new LinkedHashMap<String, TileKey>(), null);
+        DiagramMonitor monitor = new DiagramMonitor(() -> null, new LinkedHashMap<>(),
+            new LinkedHashMap<>(), null);
 
         assertNotNull(monitor.getPublished(), "there is always a picture, even if it is empty");
         assertTrue(monitor.getPublished().isEmpty());
@@ -316,7 +351,7 @@ public class testAutonomyDiagramMonitor
 
         final int[] publishes = { 0 };
 
-        DiagramMonitor monitor = new DiagramMonitor(source(r.layout), r.edges, r.tiles, overlays -> publishes[0]++);
+        DiagramMonitor monitor = new DiagramMonitor(() -> r.layout, r.edges, r.tiles, overlays -> publishes[0]++);
 
         monitor.refresh();
 
@@ -362,7 +397,7 @@ public class testAutonomyDiagramMonitor
             if (asked[0]++ == 0) throw new IllegalStateException("the layout is being replaced");
 
             return null;
-        }, new LinkedHashMap<String, ReducedEdge>(), new LinkedHashMap<String, TileKey>(), null);
+        }, new LinkedHashMap<>(), new LinkedHashMap<>(), null);
 
         monitor.markDirty();
 
@@ -392,22 +427,20 @@ public class testAutonomyDiagramMonitor
             "the three plain squares should be inside the edge - they are what the line is drawn "
             + "along, and an edge with no path lights only its endpoints");
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = monitorOf(r.layout, r.edges, r.tiles, published);
+        Shown shown = new Shown(r.layout, r.edges, r.tiles);
 
         // 1. the path is claimed and the train has reached nothing yet
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 1,
+        assertEquals(shown.published.size(), 1,
             "the monitor published nothing about a train standing on a claimed path.  Nothing on the "
             + "diagram moves until it does");
 
-        Map<TileKey, TileOverlay> claimed = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> claimed = shown.last();
 
         assertEquals(claimed.keySet(),
-            new LinkedHashSet<>(Arrays.asList(key("main", 1, 1), key("main", 2, 1),
-                key("main", 3, 1), key("main", 4, 1), key("main", 5, 1))),
+            new LinkedHashSet<>(Arrays.asList(tile(1, 1), tile(2, 1),
+                tile(3, 1), tile(4, 1), tile(5, 1))),
             "the whole run, endpoints included, should be lit - not the endpoints alone and not the "
             + "track in between alone");
 
@@ -417,51 +450,51 @@ public class testAutonomyDiagramMonitor
                 tile + " should be claimed-but-not-reached until the train gets there");
         }
 
-        assertTrue(claimed.get(key("main", 1, 1)).hasTrain(),
+        assertTrue(claimed.get(tile(1, 1)).hasTrain(),
             "the square the train is standing on carries no train mark");
 
-        assertFalse(claimed.get(key("main", 5, 1)).hasTrain(),
+        assertFalse(claimed.get(tile(5, 1)).hasTrain(),
             "a train mark appeared on a square the train has not got to");
 
         // 2. the same picture again publishes nothing - every publish repaints
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 1,
+        assertEquals(shown.published.size(), 1,
             "an identical picture was published twice, so a still layout repaints as often as a "
             + "moving one");
 
         // 3. the train reaches the near Point
         r.layout.milestones.add(r.west88);
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 2, "the train moved and the diagram was not told");
+        assertEquals(shown.published.size(), 2, "the train moved and the diagram was not told");
 
-        Map<TileKey, TileOverlay> partway = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> partway = shown.last();
 
-        assertEquals(partway.get(key("main", 1, 1)).getState(), State.REACHED,
+        assertEquals(partway.get(tile(1, 1)).getState(), State.REACHED,
             "the square the train has passed should show as reached");
 
-        assertEquals(partway.get(key("main", 3, 1)).getState(), State.ACTIVE,
+        assertEquals(partway.get(tile(3, 1)).getState(), State.ACTIVE,
             "the track ahead of the train is claimed, not reached");
 
         // 4. and the far Point.  The mark follows the LAST milestone: getLocomotiveLocation answers an arbitrary one of
         // the several Points a running train reserves and would leave the mark behind
         r.layout.milestones.add(r.east88);
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 3, "the train reached its destination and nothing was drawn");
+        assertEquals(shown.published.size(), 3, "the train reached its destination and nothing was drawn");
 
-        Map<TileKey, TileOverlay> arrived = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> arrived = shown.last();
 
-        assertEquals(arrived.get(key("main", 5, 1)).getState(), State.REACHED,
+        assertEquals(arrived.get(tile(5, 1)).getState(), State.REACHED,
             "the far end of a completed run should show as reached");
 
-        assertTrue(arrived.get(key("main", 5, 1)).hasTrain(),
+        assertTrue(arrived.get(tile(5, 1)).hasTrain(),
             "the train mark did not follow the train to the end of its run");
 
-        assertFalse(arrived.get(key("main", 1, 1)).hasTrain(),
+        assertFalse(arrived.get(tile(1, 1)).hasTrain(),
             "the train mark was left behind on the square the train started from");
     }
 
@@ -487,8 +520,8 @@ public class testAutonomyDiagramMonitor
 
         GraphReducer reducer = reduce(graph(page));
 
-        ReducedEdge taken = edgeBetween(reducer, key("main", 1, 1), key("main", 4, 1));
-        ReducedEdge held = edgeBetween(reducer, key("main", 1, 3), key("main", 4, 3));
+        ReducedEdge taken = edgeBetween(reducer, tile(1, 1), tile(4, 1));
+        ReducedEdge held = edgeBetween(reducer, tile(1, 3), tile(4, 3));
 
         assertNotNull(taken, "the claimed line did not reduce to an edge");
         assertNotNull(held, "the held line did not reduce to an edge, so there is nothing to wash");
@@ -508,35 +541,33 @@ public class testAutonomyDiagramMonitor
         edges.put(conflicting.getName(), held);
 
         Map<String, TileKey> tiles = new LinkedHashMap<>();
-        tiles.put("A", key("main", 1, 1));
-        tiles.put("B", key("main", 4, 1));
-        tiles.put("C", key("main", 1, 3));
-        tiles.put("D", key("main", 4, 3));
-
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
+        tiles.put("A", tile(1, 1));
+        tiles.put("B", tile(4, 1));
+        tiles.put("C", tile(1, 3));
+        tiles.put("D", tile(4, 3));
 
         StubLayout layout = new StubLayout();
 
         layout.active.put(locomotive(), Arrays.asList(claimed));
         layout.standingAt = a;
 
-        DiagramMonitor monitor = monitorOf(layout, edges, tiles, published);
+        Shown shown = new Shown(layout, edges, tiles);
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 1, "nothing was published for a train with a locked path");
+        assertEquals(shown.published.size(), 1, "nothing was published for a train with a locked path");
 
-        Map<TileKey, TileOverlay> picture = published.get(0);
+        Map<TileKey, TileOverlay> picture = shown.published.get(0);
 
-        for (TileKey tile : Arrays.asList(key("main", 1, 1), key("main", 2, 1), key("main", 3, 1),
-            key("main", 4, 1)))
+        for (TileKey tile : Arrays.asList(tile(1, 1), tile(2, 1), tile(3, 1),
+            tile(4, 1)))
         {
             assertEquals(picture.get(tile).getState(), State.ACTIVE,
                 tile + " is on the train's own path and should be claimed, not merely held clear");
         }
 
-        for (TileKey tile : Arrays.asList(key("main", 1, 3), key("main", 2, 3), key("main", 3, 3),
-            key("main", 4, 3)))
+        for (TileKey tile : Arrays.asList(tile(1, 3), tile(2, 3), tile(3, 3),
+            tile(4, 3)))
         {
             assertNotNull(picture.get(tile), tile + " is being held clear for a running train and "
                 + "nothing was drawn on it, so the operator cannot see why it is unavailable");
@@ -555,8 +586,8 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testTheRunIsDrawnInTheDiagramsColours()
     {
-        assertEquals(org.traincontrol.automationui.DiagramColours.PATH_AHEAD,
-            org.traincontrol.automationui.DiagramColours.STATION, "the path ahead is not the stations' blue (FR-106)");
+        assertEquals(DiagramColours.PATH_AHEAD,
+            DiagramColours.STATION, "the path ahead is not the stations' blue (FR-106)");
 
         int size = 60;
 
@@ -565,29 +596,22 @@ public class testAutonomyDiagramMonitor
             TileOverlay overlay = new TileOverlay(state, false,
                 Arrays.asList(new TileOverlay.Segment(Side.W, Side.E, state)));
 
-            java.awt.image.BufferedImage image =
-                new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            BufferedImage image = Pixels.on(null, size, size, g -> overlay.paint(g, size, size, null));
 
-            java.awt.Graphics2D g = image.createGraphics();
-
-            overlay.paint(g, size, size, null);
-
-            g.dispose();
-
-            java.awt.Color expected = state == State.ACTIVE ? org.traincontrol.automationui.DiagramColours.PATH_AHEAD
-                : org.traincontrol.automationui.DiagramColours.PATH_DRIVEN;
+            Color expected = state == State.ACTIVE ? DiagramColours.PATH_AHEAD
+                : DiagramColours.PATH_DRIVEN;
 
             // on the line near the tile's west edge, clear of the arrowhead
-            java.awt.Color drawn = new java.awt.Color(image.getRGB(4, size / 2), true);
+            Color drawn = new Color(image.getRGB(4, size / 2), true);
 
             assertTrue(drawn.getAlpha() > 200 && Math.abs(drawn.getRed() - expected.getRed()) < 12
                 && Math.abs(drawn.getGreen() - expected.getGreen()) < 12
                 && Math.abs(drawn.getBlue() - expected.getBlue()) < 12, state + " is drawn in " + drawn + ", not "
                 + expected + " (FR-106)");
 
-            int white = support.Pixels.count(image, argb ->
+            int white = Pixels.count(image, argb ->
             {
-                java.awt.Color p = new java.awt.Color(argb, true);
+                Color p = new Color(argb, true);
 
                 return p.getAlpha() > 200 && p.getRed() > 230 && p.getGreen() > 230 && p.getBlue() > 230;
             });
@@ -595,9 +619,9 @@ public class testAutonomyDiagramMonitor
             assertTrue(white > 0, "the arrowhead on a " + state + " run is not white, so it does not read on its line"
                 + " (FR-106)");
 
-            int edged = support.Pixels.count(image, argb ->
+            int edged = Pixels.count(image, argb ->
             {
-                java.awt.Color p = new java.awt.Color(argb, true);
+                Color p = new Color(argb, true);
 
                 return p.getAlpha() > 200 && p.getRed() < 70 && p.getGreen() < 70 && p.getBlue() < 70;
             });
@@ -615,21 +639,22 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testTheRailwaySaysWhatARunHasGivenBack() throws Exception
     {
-        org.traincontrol.automation.Layout railway = new org.traincontrol.automation.Layout(null);
+        Layout railway = new Layout(null);
 
-        org.traincontrol.base.Locomotive train = locomotive();
+        Locomotive train = locomotive();
 
         Edge behind = new Edge(new Point("Behind", false, null), new Point("Here", false, null));
 
         assertTrue(railway.releasedBehind(train).isEmpty(), "precondition: a train with no run has given something back");
 
-        List<Edge> given = support.Trips.releasedEarly(railway, train);
+        List<Edge> given = Trips.releasedEarly(railway, train);
 
         given.add(behind);
 
-        java.util.Set<Edge> asked = railway.releasedBehind(train);
+        Set<Edge> asked = railway.releasedBehind(train);
 
-        assertEquals(asked, new java.util.HashSet<>(given), "the railway does not say what the run has given back behind the train (FR-106)");
+        assertEquals(asked, new HashSet<>(given), "the railway does not say what the run has given back"
+            + " behind the train (FR-106)");
 
         asked.clear();
 
@@ -659,9 +684,9 @@ public class testAutonomyDiagramMonitor
 
         GraphReducer reducer = reduce(graph(page));
 
-        ReducedEdge first = edgeBetween(reducer, key("main", 1, 1), key("main", 3, 1));
-        ReducedEdge second = edgeBetween(reducer, key("main", 3, 1), key("main", 5, 1));
-        ReducedEdge beside = edgeBetween(reducer, key("main", 1, 3), key("main", 3, 3));
+        ReducedEdge first = edgeBetween(reducer, tile(1, 1), tile(3, 1));
+        ReducedEdge second = edgeBetween(reducer, tile(3, 1), tile(5, 1));
+        ReducedEdge beside = edgeBetween(reducer, tile(1, 3), tile(3, 3));
 
         assertNotNull(first, "precondition: no edge from the first sensor to the second");
         assertNotNull(second, "precondition: no edge from the second sensor to the third");
@@ -684,9 +709,9 @@ public class testAutonomyDiagramMonitor
         edges.put(ab.getName(), first);
         edges.put(bc.getName(), second);
         edges.put(xy.getName(), beside);
-        tiles.put("A", key("main", 1, 1));
-        tiles.put("B", key("main", 3, 1));
-        tiles.put("C", key("main", 5, 1));
+        tiles.put("A", tile(1, 1));
+        tiles.put("B", tile(3, 1));
+        tiles.put("C", tile(5, 1));
 
         StubLayout layout = new StubLayout();
 
@@ -696,42 +721,40 @@ public class testAutonomyDiagramMonitor
         layout.milestones.add(b);
         layout.standingAt = b;
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = monitorOf(layout, edges, tiles, published);
+        Shown shown = new Shown(layout, edges, tiles);
 
         // ATOMIC: nothing given back
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        Map<TileKey, TileOverlay> held = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> held = shown.last();
 
-        assertTrue(held.containsKey(key("main", 2, 1)) && held.get(key("main", 2, 1)).getState() == State.REACHED,
-            "precondition: the driven edge is not drawn as driven while the run holds it: " + held.get(key("main", 2, 1)));
+        assertTrue(held.containsKey(tile(2, 1)) && held.get(tile(2, 1)).getState() == State.REACHED,
+            "precondition: the driven edge is not drawn as driven while the run holds it: " + held.get(tile(2, 1)));
 
-        assertTrue(held.containsKey(key("main", 2, 3)) && held.get(key("main", 2, 3)).getState() == State.LOCKED,
-            "precondition: the track the driven edge holds clear is not washed as held: " + held.get(key("main", 2, 3)));
+        assertTrue(held.containsKey(tile(2, 3)) && held.get(tile(2, 3)).getState() == State.LOCKED,
+            "precondition: the track the driven edge holds clear is not washed as held: " + held.get(tile(2, 3)));
 
         // NON-ATOMIC: A to B given back as the tail cleared it
         layout.released.add(ab);
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        Map<TileKey, TileOverlay> givenBack = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> givenBack = shown.last();
 
-        TileOverlay behind = givenBack.get(key("main", 2, 1));
+        TileOverlay behind = givenBack.get(tile(2, 1));
 
         assertTrue(behind == null || behind.isBlank(), "track a non-atomic run has given back behind the train is still"
             + " drawn as driven (FR-106): " + behind);
 
-        TileOverlay clear = givenBack.get(key("main", 2, 3));
+        TileOverlay clear = givenBack.get(tile(2, 3));
 
         assertTrue(clear == null || clear.isBlank(), "the track a given-back edge held clear is still washed as held, though"
             + " the railway released it with the edge (RSA25-C2): " + clear);
 
-        assertEquals(givenBack.get(key("main", 4, 1)).getState(), State.ACTIVE, "the track ahead of the train is not drawn"
+        assertEquals(givenBack.get(tile(4, 1)).getState(), State.ACTIVE, "the track ahead of the train is not drawn"
             + " as ahead once the track behind is given back");
 
-        assertTrue(givenBack.get(key("main", 3, 1)).hasTrain(), "the train is not drawn where it stands once the track"
+        assertTrue(givenBack.get(tile(3, 1)).hasTrain(), "the train is not drawn where it stands once the track"
             + " behind it is given back");
     }
 
@@ -739,8 +762,8 @@ public class testAutonomyDiagramMonitor
     private static final class WestToEast
     {
         ReducedEdge west;
-        final Map<String, ReducedEdge> edges = new LinkedHashMap<>();
-        final Map<String, TileKey> tiles = new LinkedHashMap<>();
+        Map<String, ReducedEdge> edges = new LinkedHashMap<>();
+        Map<String, TileKey> tiles = new LinkedHashMap<>();
         Point west88;
         Point east88;
         final StubLayout layout = new StubLayout();
@@ -757,7 +780,7 @@ public class testAutonomyDiagramMonitor
 
         WestToEast r = new WestToEast();
 
-        r.west = edgeBetween(reduce(graph(page)), key("main", 1, 1), key("main", 5, 1));
+        r.west = edgeBetween(reduce(graph(page)), tile(1, 1), tile(5, 1));
 
         assertNotNull(r.west, "the fixture did not reduce to an edge, so there is nothing to light");
 
@@ -767,8 +790,8 @@ public class testAutonomyDiagramMonitor
         Edge run = new Edge(r.west88, r.east88);
 
         r.edges.put(run.getName(), r.west);
-        r.tiles.put("West", key("main", 1, 1));
-        r.tiles.put("East", key("main", 5, 1));
+        r.tiles.put("West", tile(1, 1));
+        r.tiles.put("East", tile(5, 1));
         r.layout.active.put(locomotive(), Arrays.asList(run));
         r.layout.standingAt = r.west88;
 
@@ -779,17 +802,17 @@ public class testAutonomyDiagramMonitor
      * A running Layout stubbed to the three questions `compute` asks it: `getActiveLocomotives`,
      * `getReachedMilestones` and `getLocomotiveLocation`.  A real one needs a train physically moving over sensors.
      */
-    private static final class StubLayout extends org.traincontrol.automation.Layout
+    private static final class StubLayout extends Layout
     {
-        final Map<org.traincontrol.base.Locomotive, List<Edge>> active = new LinkedHashMap<>();
+        Map<Locomotive, List<Edge>> active = new LinkedHashMap<>();
 
-        final List<Point> milestones = new ArrayList<>();
+        List<Point> milestones = new ArrayList<>();
 
         Point standingAt;
 
-        final List<Point> points = new ArrayList<>();
+        List<Point> points = new ArrayList<>();
 
-        final java.util.Set<org.traincontrol.base.Locomotive> claiming = new java.util.HashSet<>();
+        Set<Locomotive> claiming = new HashSet<>();
 
         StubLayout()
         {
@@ -797,68 +820,67 @@ public class testAutonomyDiagramMonitor
         }
 
         @Override
-        public boolean holdsAPath(org.traincontrol.base.Locomotive loc)
+        public boolean holdsAPath(Locomotive loc)
         {
             return claiming.contains(loc);
         }
 
         @Override
-        public java.util.Collection<Point> getPoints()
+        public Collection<Point> getPoints()
         {
             return points;
         }
 
         @Override
-        public Map<org.traincontrol.base.Locomotive, List<Edge>> getActiveLocomotives()
+        public Map<Locomotive, List<Edge>> getActiveLocomotives()
         {
             return active;
         }
 
         @Override
-        public List<Point> getReachedMilestones(org.traincontrol.base.Locomotive loc)
+        public List<Point> getReachedMilestones(Locomotive loc)
         {
             return milestones;
         }
 
         @Override
-        public Point getLocomotiveLocation(org.traincontrol.base.Locomotive loc)
+        public Point getLocomotiveLocation(Locomotive loc)
         {
             return standingAt;
         }
 
-        final java.util.Set<Edge> released = new java.util.HashSet<>();
+        Set<Edge> released = new HashSet<>();
 
         @Override
-        public java.util.Set<Edge> releasedBehind(org.traincontrol.base.Locomotive loc)
+        public Set<Edge> releasedBehind(Locomotive loc)
         {
             return released;
         }
     }
 
-    /** A monitor of the layout that keeps a copy of each picture it publishes in the list. */
-    private static DiagramMonitor monitorOf(StubLayout layout, Map<String, ReducedEdge> edges,
-        Map<String, TileKey> tiles, List<Map<TileKey, TileOverlay>> published)
+    /** A monitor of the layout, and a copy of each picture it published. */
+    private static final class Shown
     {
-        return new DiagramMonitor(source(layout), edges, tiles, overlays -> published.add(new LinkedHashMap<>(overlays)));
-    }
+        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
+        final DiagramMonitor monitor;
 
-    private static DiagramMonitor.LayoutSource source(final org.traincontrol.automation.Layout layout)
-    {
-        return new DiagramMonitor.LayoutSource()
+        Shown(StubLayout layout, Map<String, ReducedEdge> edges, Map<String, TileKey> tiles)
         {
-            @Override
-            public org.traincontrol.automation.Layout get()
-            {
-                return layout;
-            }
-        };
+            monitor = new DiagramMonitor(() -> layout, edges, tiles, overlays -> published.add(new LinkedHashMap<>(overlays)));
+        }
+
+        /** The last picture published, empty before the first. */
+        Map<TileKey, TileOverlay> last()
+        {
+            return published.isEmpty() ? Collections.emptyMap() : published.get(published.size() - 1);
+        }
     }
 
     /** A locomotive with no control station: the monitor only uses it as a map key and hands it back to the layout. */
-    private static org.traincontrol.base.Locomotive locomotive()
+    private static Locomotive locomotive()
     {
-        return new org.traincontrol.marklin.MarklinLocomotive(null, 3,
-            org.traincontrol.marklin.MarklinLocomotive.decoderType.MFX, "BR 89");
+        return new MarklinLocomotive(null, 3,
+            MarklinLocomotive.decoderType.MFX, "BR 89");
     }
 
     // track, built the way testAutonomyDiagramReducer builds it
@@ -897,21 +919,14 @@ public class testAutonomyDiagramMonitor
             Arrays.asList(new TileOverlay.Segment(Side.N, null, State.ACTIVE)));
 
         // The rail's own midpoint, which is what the label knows and the overlay did not.
-        java.awt.image.BufferedImage image = paintedOnTheRail(overlay, size);
+        BufferedImage image = paintedOnTheRail(overlay, size);
 
         assertTrue(painted(image, 45, 15), "nothing was drawn where the rail actually runs");
 
         // The stroke is a seventh of the tile with a round cap, so it reaches a few pixels past where
         // the line ends.  Anything as far down as the tile center is the old straight-down stub.
-        int lowest = -1;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                if (painted(image, x, y)) lowest = y;
-            }
-        }
+        Rectangle line = Pixels.bounds(image, argb -> argb >>> 24 > 0);
+        int lowest = line.y + line.height - 1;
 
         assertTrue(lowest < 26,
             "the line runs down to y=" + lowest + ", past the rail and towards the tile centre at "
@@ -938,7 +953,7 @@ public class testAutonomyDiagramMonitor
     private static void iconsOnEveryRoad(final int size) throws Exception
     {
 
-        java.awt.image.BufferedImage icon = javax.imageio.ImageIO.read(
+        BufferedImage icon = ImageIO.read(
             TileOverlay.class.getResource("/org/traincontrol/gui/resources/running_train.png"));
 
         assertNotNull(icon, "precondition: the locomotive icon cannot be read");
@@ -1009,7 +1024,7 @@ public class testAutonomyDiagramMonitor
                     {
                         cases++;
 
-                        String why = compareTheIcon(size, icon, java.util.Collections.singletonList(road),
+                        String why = compareTheIcon(size, icon, Collections.singletonList(road),
                             train.getValue(), road, heading, arrows);
 
                         if (why != null)
@@ -1037,11 +1052,11 @@ public class testAutonomyDiagramMonitor
     private static final String[] ARROWS = {"arrows on", "arrows off", "arrows off, a station"};
 
     /** A sensor square of the shape these roads make, in the orientation that gives exactly these roads. */
-    private static org.traincontrol.base.LayoutDiagramComponent squareOf(List<Side[]> roads) throws Exception
+    private static LayoutDiagramComponent squareOf(List<Side[]> roads) throws Exception
     {
-        java.util.Set<java.util.Set<Side>> wanted = new java.util.HashSet<>();
+        Set<Set<Side>> wanted = new HashSet<>();
 
-        for (Side[] road : roads) wanted.add(java.util.EnumSet.of(road[0], road[1]));
+        for (Side[] road : roads) wanted.add(EnumSet.of(road[0], road[1]));
 
         boolean curve = Math.abs(roads.get(0)[0].ordinal() - roads.get(0)[1].ordinal()) != 2;
 
@@ -1050,12 +1065,12 @@ public class testAutonomyDiagramMonitor
 
         for (int orientation = 0; orientation < 4; orientation++)
         {
-            java.util.Set<java.util.Set<Side>> made = new java.util.HashSet<>();
+            Set<Set<Side>> made = new HashSet<>();
 
-            for (org.traincontrol.automationui.TilePorts.Route route
-                : org.traincontrol.automationui.TilePorts.ports(type, orientation, 0))
+            for (Route route
+                : TilePorts.ports(type, orientation, 0))
             {
-                made.add(java.util.EnumSet.of(route.getA(), route.getB()));
+                made.add(EnumSet.of(route.getA(), route.getB()));
             }
 
             if (!made.equals(wanted)) continue;
@@ -1063,7 +1078,7 @@ public class testAutonomyDiagramMonitor
             LayoutDiagram page = new LayoutDiagram("arrows", 3, 3, null, null);
 
             page.addComponent(type, 1, 1, orientation, 0, 64, 64,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null);
+                Accessory.accessoryDecoderType.MM2, null);
 
             return page.getComponent(1, 1);
         }
@@ -1095,7 +1110,7 @@ public class testAutonomyDiagramMonitor
      *
      * @return why they differ, or null where they agree
      */
-    private static String compareTheIcon(int size, java.awt.image.BufferedImage icon, List<Side[]> roads,
+    private static String compareTheIcon(int size, BufferedImage icon, List<Side[]> roads,
         TileOverlay train, Side[] road, Side heading, String arrows) throws Exception
     {
         List<TileAnnotation.Mark> marks = new ArrayList<>();
@@ -1104,33 +1119,26 @@ public class testAutonomyDiagramMonitor
 
         // the station, and so the badge, on the first road
         TileAnnotation.Badge badge =
-            new TileAnnotation.Badge(true, false, false, false, true, roads.get(0)[0], roads.get(0)[1]);
+            station(roads.get(0)[0], roads.get(0)[1]);
 
         TileAnnotation annotation = "arrows on".equals(arrows) ? new TileAnnotation(marks, 0, false, badge, false)
             : "arrows off".equals(arrows) ? null
-            : new TileAnnotation(new ArrayList<TileAnnotation.Mark>(), 0, false, badge, false);
+            : new TileAnnotation(new ArrayList<>(), 0, false, badge, false);
 
-        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        LayoutLabel tile = new LayoutLabel(null, null, size, null, false);
 
         // WITH THE ARROWS OFF, A SQUARE OF ITS OWN: the road from its ports, as the diagram's tiles have.  Set after the
         // build, which would otherwise decode its picture through the window this test does not open
         if (!"arrows on".equals(arrows))
         {
-            Reflect.set(org.traincontrol.gui.layout.LayoutLabel.class, tile, "component", squareOf(roads));
+            Rendered.setSquare(tile, squareOf(roads));
         }
 
         tile.setBounds(size, size, size, size);
         tile.setAutonomyAnnotation(annotation);
         tile.setAutonomyOverlay(train);
 
-        java.awt.image.BufferedImage drawn =
-            new java.awt.image.BufferedImage(3 * size, 3 * size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        tile.paintTrainOverCaptions(g);
-
-        g.dispose();
+        BufferedImage drawn = Pixels.on(null, 3 * size, 3 * size, tile::paintTrainOverCaptions);
 
         // THE EXPECTED ICON, from first principles
         int[] ma = TileAnnotation.midpoint(road[0], size, size);
@@ -1176,18 +1184,17 @@ public class testAutonomyDiagramMonitor
             uy = -1;
         }
 
-        int side = iconSideOn(size);
+        int side = Rendered.trainIconOn(size);
 
-        java.awt.image.BufferedImage expected =
-            new java.awt.image.BufferedImage(3 * size, 3 * size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        AffineTransform facing = new AffineTransform(fx, fy, -ux, -uy, 0, 0);
 
-        java.awt.Graphics2D e = expected.createGraphics();
-
-        e.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-        e.translate(size + cx, size + cy);
-        e.transform(new java.awt.geom.AffineTransform(fx, fy, -ux, -uy, 0, 0));
-        e.drawImage(icon, -side / 2, -side / 2, side, side, null);
-        e.dispose();
+        BufferedImage expected = Pixels.on(null, 3 * size, 3 * size, g ->
+        {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(size + cx, size + cy);
+            g.transform(facing);
+            g.drawImage(icon, -side / 2, -side / 2, side, side, null);
+        });
 
         int both = 0, either = 0, outside = 0, expectedOutside = 0;
 
@@ -1236,30 +1243,30 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testATrainLeavingACurveRepaintsWhereItsIconReached()
     {
-        final int size = 60;
+        int size = 60;
 
-        javax.swing.JPanel grid = new javax.swing.JPanel(null);
+        JPanel grid = new JPanel(null);
 
         grid.setSize(3 * size, 3 * size);
 
-        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        LayoutLabel tile = new LayoutLabel(null, null, size, null, false);
 
         tile.setBounds(size, size, size, size);
         tile.setAutonomyAnnotation(new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(Side.N, Side.E, null)), 0,
-            false, new TileAnnotation.Badge(true, false, false, false, true, Side.N, Side.E), false));
+            false, station(Side.N, Side.E), false));
 
         grid.add(tile);
 
-        final List<java.awt.Rectangle> dirty = new ArrayList<>();
+        List<Rectangle> dirty = new ArrayList<>();
 
-        javax.swing.RepaintManager was = javax.swing.RepaintManager.currentManager(grid);
+        RepaintManager was = RepaintManager.currentManager(grid);
 
-        javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+        RepaintManager.setCurrentManager(new RepaintManager()
         {
             @Override
-            public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+            public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
             {
-                dirty.add(javax.swing.SwingUtilities.convertRectangle(c, new java.awt.Rectangle(x, y, w, h), grid));
+                dirty.add(SwingUtilities.convertRectangle(c, new Rectangle(x, y, w, h), grid));
 
                 super.addDirtyRegion(c, x, y, w, h);
             }
@@ -1298,46 +1305,37 @@ public class testAutonomyDiagramMonitor
         }
         finally
         {
-            javax.swing.RepaintManager.setCurrentManager(was);
+            RepaintManager.setCurrentManager(was);
         }
     }
 
     /**
      * The overlay painted on a transparent square with the rail's midpoint at 45,15, both passes (OB-159).
      */
-    private static java.awt.image.BufferedImage paintedOnTheRail(TileOverlay overlay, int size)
+    private static BufferedImage paintedOnTheRail(TileOverlay overlay, int size)
     {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int[] rail = {45, 15};
 
-        java.awt.Graphics2D g = image.createGraphics();
-
-        overlay.paint(g, size, size, new int[] {45, 15});
-        overlay.paintTrain(g, size, size, new int[] {45, 15});
-
-        g.dispose();
-
-        return image;
+        return Pixels.on(null, size, size, g ->
+        {
+            overlay.paint(g, size, size, rail);
+            overlay.paintTrain(g, size, size, rail);
+        });
     }
 
     /** Whether one dirty region holds the tile and the half of each neighbor an icon on a curve can reach. */
-    private static boolean reachIsDirty(List<java.awt.Rectangle> dirty, int size)
+    private static boolean reachIsDirty(List<Rectangle> dirty, int size)
     {
-        java.awt.Rectangle reach = new java.awt.Rectangle(size / 2, size / 2, 2 * size, 2 * size);
+        Rectangle reach = new Rectangle(size / 2, size / 2, 2 * size, 2 * size);
 
-        boolean covered = false;
-
-        for (java.awt.Rectangle r : dirty) covered |= r.contains(reach);
-
-        return covered;
+        return dirty.stream().anyMatch(region -> region.contains(reach));
     }
 
     /** Whether the overlay drew anything at this pixel. */
-    private boolean painted(java.awt.image.BufferedImage image, int x, int y)
+    private boolean painted(BufferedImage image, int x, int y)
     {
         return (image.getRGB(x, y) >>> 24) > 0;
     }
-
 
     /**
      * The dot marking where the train is sits on the rail too: the star is centered on `trackCentre` (MT-057) and so is
@@ -1349,9 +1347,9 @@ public class testAutonomyDiagramMonitor
         int size = 60;
 
         // No segments: the dot and the claim outline, nothing else to confuse the pixels
-        TileOverlay overlay = new TileOverlay(State.ACTIVE, true, new ArrayList<TileOverlay.Segment>());
+        TileOverlay overlay = new TileOverlay(State.ACTIVE, true, new ArrayList<>());
 
-        java.awt.image.BufferedImage image = paintedOnTheRail(overlay, size);
+        BufferedImage image = paintedOnTheRail(overlay, size);
 
         assertTrue(painted(image, 45, 15), "the train dot is not on the rail");
 
@@ -1360,27 +1358,31 @@ public class testAutonomyDiagramMonitor
             + "and away from the badge it is meant to mark");
     }
 
+    /** Track, its two sides, where its middle lies in a square of 60, and what is wrong elsewhere. */
+    @DataProvider
+    public Object[][] tracks()
+    {
+        return new Object[][] {
+            {"a curve", Side.N, Side.E, 45, 15, "is not on the rail. This is the number LayoutLabel hands the overlay, so a run"
+                + " ending here draws its stub across the tile instead of along it (OB-026, NR-9)"},
+            {"a straight", Side.W, Side.E, 30, 30, "moved off the middle of the square"},
+            {"no track known", null, null, 30, 30, "is not the middle of the square"}};
+    }
+
     /**
      * Computes where the rail is (OB-026): `LayoutLabel`'s `annotation.trackCentre` returns the midpoint of the badge's
-     * two sides, else the middle of the square (60-pixel tile N to E: (45,15)).
+     * two sides, else the middle of the square: a corner for a square with nothing known about its track would be wrong.
      */
-    @Test
-    public void testTheAnnotationPutsTheTrackCentreOnTheRailOfACurve()
+    @Test(dataProvider = "tracks")
+    public void testTheTrackCentreIsOnTheRail(String track, Side a, Side b, int x, int y, String wrong)
     {
-        int size = 60;
+        TileAnnotation annotation = a == null ? new TileAnnotation(Collections.emptyList(), 0, false, null, false)
+            : new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(a, b, null)), 0, false, station(a, b), false);
 
-        TileAnnotation curve = new TileAnnotation(
-            Arrays.asList(new TileAnnotation.Mark(Side.N, Side.E, null)), 0, false,
-            new TileAnnotation.Badge(true, false, false, false, true, Side.N, Side.E), false);
+        int[] centre = annotation.trackCentre(60, 60);
 
-        int[] centre = curve.trackCentre(size, size);
-
-        assertEquals(centre[0], 45,
-            "the track centre of an N-E curve is not on the rail. This is the number LayoutLabel hands "
-            + "the overlay, so a run ending here draws its stub across the tile instead of along it "
-            + "(OB-026, NR-9)");
-
-        assertEquals(centre[1], 15, "the track centre of an N-E curve is not on the rail");
+        assertEquals(centre[0], x, "the track centre of " + track + " " + wrong);
+        assertEquals(centre[1], y, "the track centre of " + track + " " + wrong);
     }
 
     /**
@@ -1392,13 +1394,13 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testASquareNothingCanPassIsOrange() throws Exception
     {
-        final int size = 40;
+        int size = 40;
 
         // THE CROSS'S OWN COLOR: a station's cross is drawn over its closed icon, which outweighs it
-        java.awt.Color shut = crossColour(plainBadge(true, true), size);
-        java.awt.Color shutAlone = crossColour(plainBadge(false, true), size);
-        java.awt.Color parking = markColour(plainBadge(true, false), size);
-        java.awt.Color working = markColour(plainBadge(false, false), size);
+        Color shut = crossColour(plainBadge(true, true), size);
+        Color shutAlone = crossColour(plainBadge(false, true), size);
+        Color parking = markColour(plainBadge(true, false), size);
+        Color working = markColour(plainBadge(false, false), size);
 
         assertTrue(shut.getRed() > 200 && shut.getGreen() > 60 && shut.getGreen() < 150 && shut.getBlue() < 60,
             "a square nothing can pass is not drawn orange - Adam: \"make the nothing can pass (X stations) be orange"
@@ -1419,14 +1421,14 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testASquareAutonomyWillNotChooseIsGrey() throws Exception
     {
-        java.awt.Color parking = markColour(plainBadge(true, false), 40);
+        Color parking = markColour(plainBadge(true, false), 40);
 
         int spread = Math.max(parking.getRed(), Math.max(parking.getGreen(), parking.getBlue()))
             - Math.min(parking.getRed(), Math.min(parking.getGreen(), parking.getBlue()));
 
         assertTrue(spread <= 16, "a square autonomy will not choose is not drawn grey (FR-103): " + parking);
 
-        int label = org.traincontrol.gui.layout.StationCaption.PILL_GREY.getRed();
+        int label = StationCaption.PILL_GREY.getRed();
 
         assertTrue(parking.getRed() < label && parking.getRed() >= label - 90, "a square autonomy will not choose is not"
             + " a medium dark grey just darker than the grey station labels (" + label + ") (FR-103): " + parking);
@@ -1443,8 +1445,10 @@ public class testAutonomyDiagramMonitor
     {
         // A PASSING POINT'S, the cross alone: a station's sits on its closed icon, whose ink grows with the
         // square of the tile whatever the cross does
-        int small = inkOf(badgeAt(false, true, true, 40));
-        int large = inkOf(badgeAt(false, true, true, 80));
+        TileAnnotation.Badge shut = new TileAnnotation.Badge(false, false, true, false, true, Side.W, Side.E, false, true);
+
+        int small = inkOf(painted(shut, 40));
+        int large = inkOf(painted(shut, 80));
 
         assertTrue(small > 0, "the cross drew nothing at all at the smaller size");
 
@@ -1456,11 +1460,11 @@ public class testAutonomyDiagramMonitor
     // The station icons
 
     /** The art turned a quarter turn at a time until its track runs along the road; "which" names it in the failure. */
-    private static java.awt.image.BufferedImage turnedToRun(java.awt.image.BufferedImage art, Side[] road, String which)
+    private static BufferedImage turnedToRun(BufferedImage art, Side[] road, String which)
     {
         for (int k = 0; k < 4; k++)
         {
-            java.awt.image.BufferedImage image = turned(art, k);
+            BufferedImage image = turned(art, k);
 
             if (runs(image, road)) return image;
         }
@@ -1483,7 +1487,7 @@ public class testAutonomyDiagramMonitor
                 station(Side.W, Side.E, false, false, false, false, null), station(Side.W, Side.E, true, false, false, false, null),
                 station(Side.W, Side.E, true, true, false, false, null)})
             {
-                java.awt.image.BufferedImage image = onItsSensor(badge, size);
+                BufferedImage image = onItsSensor(badge, size);
 
                 int c = contact(size), from = (size - c) / 2, band = size * 4 / 30;
 
@@ -1497,7 +1501,7 @@ public class testAutonomyDiagramMonitor
 
                         assertFalse(Math.max(r, Math.max(g, b)) < 215 && Math.max(r, Math.max(g, b))
                             - Math.min(r, Math.min(g, b)) < 40, "the s88's contact shows at " + x + "," + y + " round "
-                            + badge + " at " + size + " pixels: " + new java.awt.Color(rgb) + " - Adam: \"make sure the"
+                            + badge + " at " + size + " pixels: " + new Color(rgb) + " - Adam: \"make sure the"
                             + " white would cover an s88 circle\"");
                     }
                 }
@@ -1532,24 +1536,12 @@ public class testAutonomyDiagramMonitor
 
                 for (TileAnnotation.Badge badge : kinds)
                 {
-                    java.awt.image.BufferedImage canvas = new java.awt.image.BufferedImage(size * 3, size * 3,
-                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-                    java.awt.Graphics2D g = canvas.createGraphics();
-
-                    try
+                    BufferedImage canvas = Pixels.on(null, size * 3, size * 3, g ->
                     {
                         g.translate(size, size);
 
-                        TileAnnotation annotation = new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(road[0],
-                            road[1], null)), 0, false, badge, false, false, false, null, true, null);
-
-                        annotation.paintBadgeOverRun(g, size, size);
-                    }
-                    finally
-                    {
-                        g.dispose();
-                    }
+                        onItsRoad(badge).paintBadgeOverRun(g, size, size);
+                    });
 
                     int outside = 0;
 
@@ -1592,7 +1584,7 @@ public class testAutonomyDiagramMonitor
 
                 for (TileAnnotation.Badge badge : everyKind(road[0], road[1]))
                 {
-                    java.awt.image.BufferedImage image = overTheArt(badge, road, size);
+                    BufferedImage image = overTheArt(badge, road, size);
 
                     int showing = ringShowing(ring, image);
 
@@ -1611,7 +1603,7 @@ public class testAutonomyDiagramMonitor
      * The pixels of a sensor's art that are dark near its contact and off the rails along the road from one side to
      * the other: the contact's ring, which an icon has to cover.
      */
-    private static List<int[]> ringOffItsRails(java.awt.image.BufferedImage art, Side[] road, int size)
+    private static List<int[]> ringOffItsRails(BufferedImage art, Side[] road, int size)
     {
         double cx = (midpointOf(road[0], size)[0] + midpointOf(road[1], size)[0]) / 2.0;
         double cy = (midpointOf(road[0], size)[1] + midpointOf(road[1], size)[1]) / 2.0;
@@ -1634,7 +1626,7 @@ public class testAutonomyDiagramMonitor
     }
 
     /** How many of the ring's pixels are dark in the image. */
-    private static int ringShowing(List<int[]> ring, java.awt.image.BufferedImage image)
+    private static int ringShowing(List<int[]> ring, BufferedImage image)
     {
         int showing = 0;
 
@@ -1697,9 +1689,9 @@ public class testAutonomyDiagramMonitor
     {
         int size = 150;
 
-        java.awt.image.BufferedImage image = paintedOn(badge, size);
+        BufferedImage image = paintedOn(badge, size);
 
-        java.awt.Rectangle fill = extent(image, BLUE);
+        Rectangle fill = Pixels.bounds(image, BLUE);
 
         assertNotNull(fill, "precondition: " + badge + " drew none of its colour");
 
@@ -1729,7 +1721,7 @@ public class testAutonomyDiagramMonitor
                 TileAnnotation.Badge sensor = new TileAnnotation.Badge(false, true, false, false, true, road[0], road[1],
                     true, false, null);
 
-                java.awt.Rectangle fill = extent(paintedOn(station, size), BLUE);
+                Rectangle fill = Pixels.bounds(paintedOn(station, size), BLUE);
 
                 assertNotNull(fill, "precondition: a may-turn station on " + road[0] + "-" + road[1] + " at " + size
                     + " pixels drew none of its colour");
@@ -1744,7 +1736,7 @@ public class testAutonomyDiagramMonitor
                     + ", off its rails, whose middle is " + chord[0] + "," + chord[1] + " - Adam: \"make sure that the"
                     + " diamonds are correctly aligned on curves\"");
 
-                java.awt.Rectangle small = extent(paintedOn(sensor, size), BLUE);
+                Rectangle small = Pixels.bounds(paintedOn(sensor, size), BLUE);
 
                 assertNotNull(small, "precondition: a may-turn sensor on " + road[0] + "-" + road[1] + " at " + size
                     + " pixels drew none of its colour");
@@ -1797,7 +1789,7 @@ public class testAutonomyDiagramMonitor
         TileAnnotation.Badge badge = new TileAnnotation.Badge(isStation, turns, false, false, false, Side.W, Side.E,
             turns && may, false, null);
 
-        java.awt.Rectangle ring = extent(paintedOn(badge, size), BLUE);
+        Rectangle ring = Pixels.bounds(paintedOn(badge, size), BLUE);
 
         assertNotNull(ring, "precondition: " + badge + " at " + size + " pixels drew none of its colour");
 
@@ -1808,55 +1800,9 @@ public class testAutonomyDiagramMonitor
     }
 
     /** A badge painted alone on a square of white, on straight track. */
-    private static java.awt.image.BufferedImage paintedOn(TileAnnotation.Badge badge, int size)
+    private static BufferedImage paintedOn(TileAnnotation.Badge badge, int size)
     {
-        return onWhite(size, size, g -> new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(badge.getA(),
-            badge.getB(), null)), -1, false, badge, false, false, false, null, true, null).paint(g, size, size));
-    }
-
-    /** A new white image, width by height, with the step painting on its graphics, which are disposed afterwards. */
-    private static java.awt.image.BufferedImage onWhite(int width, int height,
-        java.util.function.Consumer<java.awt.Graphics2D> painting)
-    {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        try
-        {
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, width, height);
-
-            painting.accept(g);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return image;
-    }
-
-    /** A new transparent image, width by height, with the step painting on its graphics, disposed afterwards. */
-    private static java.awt.image.BufferedImage onNothing(int width, int height,
-        java.util.function.Consumer<java.awt.Graphics2D> painting)
-    {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        try
-        {
-            painting.accept(g);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return image;
+        return Pixels.on(Color.WHITE, size, size, g -> onItsRoad(badge).paint(g, size, size));
     }
 
     /**
@@ -1875,7 +1821,7 @@ public class testAutonomyDiagramMonitor
                 TileAnnotation.Badge badge = new TileAnnotation.Badge(isStation, false, false, true, false, Side.W, Side.E,
                     false, true, null);
 
-                java.awt.Rectangle sign = extent(paintedOn(badge, size), ORANGE);
+                Rectangle sign = Pixels.bounds(paintedOn(badge, size), ORANGE);
 
                 assertNotNull(sign, "precondition: a " + (isStation ? "station" : "sensor") + " out of service at " + size
                     + " pixels drew no orange");
@@ -1890,30 +1836,30 @@ public class testAutonomyDiagramMonitor
                     : "\"1px more radius on the non station out of service\""));
 
                 // between the X's arms, on the level with its middle: orange on a station's, white inside a sensor's ring
-                java.awt.image.BufferedImage image = paintedOn(badge, size);
+                BufferedImage image = paintedOn(badge, size);
 
                 double cx = sign.x + (sign.width - 1) / 2.0, cy = sign.y + (sign.height - 1) / 2.0;
 
                 int between = image.getRGB((int) Math.round(cx + 0.3 * sign.width), (int) Math.round(cy));
                 int middle = image.getRGB((int) Math.round(cx), (int) Math.round(cy));
 
-                java.util.function.IntPredicate whitish = rgb -> channel(rgb, 16) > 200 && channel(rgb, 8) > 200
+                IntPredicate whitish = rgb -> channel(rgb, 16) > 200 && channel(rgb, 8) > 200
                     && channel(rgb, 0) > 200;
 
                 if (isStation)
                 {
-                    assertTrue(ORANGE.test(between), what + " is " + new java.awt.Color(between) + " between its X's"
+                    assertTrue(ORANGE.test(between), what + " is " + new Color(between) + " between its X's"
                         + " arms, not solid orange - Adam: \"give the station out of service a solid orange fill\"");
 
-                    assertTrue(whitish.test(middle), what + " has an X that is " + new java.awt.Color(middle) + ", not"
+                    assertTrue(whitish.test(middle), what + " has an X that is " + new Color(middle) + ", not"
                         + " white - Adam: \"with a white X inside instead\"");
                 }
                 else
                 {
-                    assertTrue(PURE_WHITE.test(between), what + " is " + new java.awt.Color(between) + " between its X's"
+                    assertTrue(PURE_WHITE.test(between), what + " is " + new Color(between) + " between its X's"
                         + " arms, not the white inside its orange ring");
 
-                    assertTrue(ORANGE.test(middle), what + " has an X that is " + new java.awt.Color(middle) + ", not"
+                    assertTrue(ORANGE.test(middle), what + " has an X that is " + new Color(middle) + ", not"
                         + " orange");
                 }
             }
@@ -1954,10 +1900,10 @@ public class testAutonomyDiagramMonitor
 
                         String what = stops + " at " + size;
 
-                        java.awt.image.BufferedImage without = onTrack(through, size);
-                        java.awt.image.BufferedImage with = onTrack(stops, size);
+                        BufferedImage without = onTrack(through, size);
+                        BufferedImage with = onTrack(stops, size);
 
-                        java.awt.Rectangle dot = changed(without, with);
+                        Rectangle dot = changed(without, with);
 
                         assertNotNull(dot, what + " wears no dot");
 
@@ -1976,12 +1922,12 @@ public class testAutonomyDiagramMonitor
 
                         boolean filled = named;
 
-                        java.util.function.IntPredicate dotColour = filled ? PURE_WHITE : parking ? GREY : BLUE;
+                        IntPredicate dotColour = filled ? PURE_WHITE : parking ? GREY : BLUE;
 
                         int cx = (int) dot.getCenterX(), cy = (int) dot.getCenterY();
 
                         assertTrue(dotColour.test(with.getRGB(cx, cy)), what + ": the dot is "
-                            + new java.awt.Color(with.getRGB(cx, cy)) + ", not " + (filled ? "white" : "the icon's color"));
+                            + new Color(with.getRGB(cx, cy)) + ", not " + (filled ? "white" : "the icon's color"));
 
                         assertFalse(dotColour.test(without.getRGB(cx, cy)), what + ": a station trains run through"
                             + " is already that color there, so the dot cannot be told from it");
@@ -2019,7 +1965,7 @@ public class testAutonomyDiagramMonitor
                         TileAnnotation.Badge stops = new TileAnnotation.Badge(true, turns, false, false, true,
                             road[0], road[1], may, false, null, true);
 
-                        java.awt.image.BufferedImage without = onTrack(through, size, scale);
+                        BufferedImage without = onTrack(through, size, scale);
 
                         double[] icon = middleOf(without, null), dot = middleOf(onTrack(stops, size, scale), without);
 
@@ -2034,13 +1980,13 @@ public class testAutonomyDiagramMonitor
         }
     }
 
-    private static java.awt.image.BufferedImage onTrack(TileAnnotation.Badge badge, int size)
+    private static BufferedImage onTrack(TileAnnotation.Badge badge, int size)
     {
         return onTrack(badge, size, 1);
     }
 
     /** The middle of a picture's blue, weighed by how blue each pixel is; or, given `base`, of what differs from it. */
-    private static double[] middleOf(java.awt.image.BufferedImage image, java.awt.image.BufferedImage base)
+    private static double[] middleOf(BufferedImage image, BufferedImage base)
     {
         double x = 0, y = 0, sum = 0;
 
@@ -2066,38 +2012,22 @@ public class testAutonomyDiagramMonitor
     }
 
     /** A station on its badge's own road, over dark track, drawn at a display scale as Java 9 and later draw it. */
-    private static java.awt.image.BufferedImage onTrack(TileAnnotation.Badge badge, int size, double scale)
+    private static BufferedImage onTrack(TileAnnotation.Badge badge, int size, double scale)
     {
         int pixels = (int) Math.ceil(size * scale);
 
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(pixels, pixels, java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        try
+        return Pixels.on(new Color(64, 64, 64), pixels, pixels, g ->
         {
-            g.setColor(new java.awt.Color(64, 64, 64));
-            g.fillRect(0, 0, pixels, pixels);
             g.scale(scale, scale);
 
-            TileAnnotation annotation = new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(badge.getA(), badge.getB(), null)),
-                -1, false, badge, false, false, false, null, true, null);
-
-            annotation.paint(g, size, size);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return image;
+            onItsRoad(badge).paint(g, size, size);
+        });
     }
 
     /** The box round every pixel that differs between two pictures of one size, or null where none does. */
-    private static java.awt.Rectangle changed(java.awt.image.BufferedImage a, java.awt.image.BufferedImage b)
+    private static Rectangle changed(BufferedImage a, BufferedImage b)
     {
-        java.awt.Rectangle box = null;
+        Rectangle box = null;
 
         for (int x = 0; x < a.getWidth(); x++)
         {
@@ -2105,8 +2035,8 @@ public class testAutonomyDiagramMonitor
             {
                 if (a.getRGB(x, y) == b.getRGB(x, y)) continue;
 
-                if (box == null) box = new java.awt.Rectangle(x, y, 1, 1);
-                else box.add(new java.awt.Rectangle(x, y, 1, 1));
+                if (box == null) box = new Rectangle(x, y, 1, 1);
+                else box.add(new Rectangle(x, y, 1, 1));
             }
         }
 
@@ -2157,54 +2087,44 @@ public class testAutonomyDiagramMonitor
     }
 
     /**
-     * Counts a square's arrow pixels (red or green) and arrival-mark pixels (yellow), painted on a road one way with an arrival at each end.
+     * Counts a square's arrow pixels (red or green) and arrival-mark pixels (yellow), painted on a road one way with an
+     * arrival at each end.
      *
      * @return the arrows' pixels, then the arrival marks'
      */
     private static int[] arrowAndArrivalInk(TileAnnotation.Badge badge, Side[] road, int size)
     {
-        java.awt.image.BufferedImage image = onWhite(size, size, g ->
+        BufferedImage image = Pixels.on(Color.WHITE, size, size, g ->
         {
             TileAnnotation annotation = new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(road[0],
-                road[1], org.traincontrol.automationui.TileGraph.Direction.TOWARD_B)), -1, false, badge,
+                road[1], TileGraph.Direction.TOWARD_B)), -1, false, badge,
                 false, road[0] != Side.W, false, null, false, Arrays.asList(
                     new TileAnnotation.Arrival(road[0], true), new TileAnnotation.Arrival(road[1], false)));
-
 
             annotation.paint(g, size, size);
         });
 
         return new int[] {
-            support.Pixels.count(image, rgb -> isArrowInk(channel(rgb, 16), channel(rgb, 8), channel(rgb, 0))),
-            support.Pixels.count(image, rgb -> isArrivalInk(channel(rgb, 16), channel(rgb, 8), channel(rgb, 0)))};
-    }
-
-    /** How many pixels of a color an image has. */
-    private static int inkOf(java.awt.image.BufferedImage image, java.util.function.IntPredicate colour)
-    {
-        return support.Pixels.count(image, colour);
+            Pixels.count(image, ARROW_INK), Pixels.count(image, rgb -> isArrivalInk(channel(rgb, 16), channel(rgb, 8),
+                channel(rgb, 0)))};
     }
 
     /** A badge painted as the diagram paints it over its sensor's art (curved or straight), on white. */
-    private static java.awt.image.BufferedImage overTheArt(TileAnnotation.Badge badge, Side[] road, int size)
+    private static BufferedImage overTheArt(TileAnnotation.Badge badge, Side[] road, int size)
         throws Exception
     {
         boolean curve = !(road[0] == Side.W && road[1] == Side.E);
 
-        java.awt.image.BufferedImage image = curve ? curvedSensorArt(size, road) : turned(sensorArt("s88.gif", size), 0);
+        BufferedImage image = curve ? curvedSensorArt(size, road)
+            : turnedToRun(sensorArt("s88.gif", size), road, "the sensor's art");
 
-        if (!curve && !runs(image, road)) image = turned(image, 1);
-
-        assertTrue(runs(image, road), "precondition: no quarter turn of the sensor's art runs " + road[0] + "-" + road[1]);
-
-        java.awt.Graphics2D g = image.createGraphics();
+        Graphics2D g = image.createGraphics();
 
         try
         {
             g.setClip(0, 0, size, size);
 
-            new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(road[0], road[1], null)), -1, false, badge, false,
-                false, false, null, true, null).paint(g, size, size);
+            onItsRoad(badge).paint(g, size, size);
         }
         finally
         {
@@ -2215,44 +2135,33 @@ public class testAutonomyDiagramMonitor
     }
 
     /** The curved sensor's art, turned until its track runs from one side of the road to the other, on white. */
-    private static java.awt.image.BufferedImage curvedSensorArt(int size, Side[] road) throws Exception
+    private static BufferedImage curvedSensorArt(int size, Side[] road) throws Exception
     {
         return turnedToRun(sensorArt("s88_curve.gif", size), road, "the curved sensor's art");
     }
 
-    private static java.awt.image.BufferedImage sensorArt(String name, int size) throws Exception
+    private static BufferedImage sensorArt(String name, int size) throws Exception
     {
-        java.awt.image.BufferedImage art = javax.imageio.ImageIO.read(org.traincontrol.gui.TrainControlUI.class
+        BufferedImage art = ImageIO.read(TrainControlUI.class
             .getResource("/org/traincontrol/gui/resources/icons" + size + "/" + name));
 
-        return onWhite(size, size, g -> g.drawImage(art, 0, 0, null));
+        return Pixels.on(Color.WHITE, size, size, g -> g.drawImage(art, 0, 0, null));
     }
 
     /** The image turned k quarter turns clockwise. */
-    private static java.awt.image.BufferedImage turned(java.awt.image.BufferedImage image, int k)
+    private static BufferedImage turned(BufferedImage image, int k)
     {
         int size = image.getWidth();
 
-        java.awt.image.BufferedImage out =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = out.createGraphics();
-
-        try
+        return Pixels.on(Color.BLACK, size, size, g ->
         {
             g.rotate(k * Math.PI / 2, size / 2.0, size / 2.0);
             g.drawImage(image, 0, 0, null);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return out;
+        });
     }
 
     /** Whether the art's track meets the square's edges at the road's two sides and no other. */
-    private static boolean runs(java.awt.image.BufferedImage image, Side[] road)
+    private static boolean runs(BufferedImage image, Side[] road)
     {
         for (Side side : Side.values())
         {
@@ -2367,12 +2276,11 @@ public class testAutonomyDiagramMonitor
      */
     private static int arrowInk(TileAnnotation.Badge badge, Side[] road, int size, boolean overRun)
     {
-        java.awt.image.BufferedImage image = onWhite(size, size, g ->
+        BufferedImage image = Pixels.on(Color.WHITE, size, size, g ->
         {
             TileAnnotation annotation = new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(road[0], road[1],
-                org.traincontrol.automationui.TileGraph.Direction.TOWARD_B)), -1, false, badge, false, false, false, null,
+                TileGraph.Direction.TOWARD_B)), -1, false, badge, false, false, false, null,
                 false, null);
-
 
             annotation.paint(g, size, size);
 
@@ -2380,39 +2288,7 @@ public class testAutonomyDiagramMonitor
         });
 
         // the arrows' own red and green, solid: an antialiased edge takes the color of what it is drawn over
-        return support.Pixels.count(image, rgb -> isArrowInk(channel(rgb, 16), channel(rgb, 8), channel(rgb, 0)));
-    }
-
-    /** How many pixels of a color lie on one line across the track: a column (`along`), or a row. */
-    private static int count(java.awt.image.BufferedImage image, int line, boolean along, java.util.function.IntPredicate colour)
-    {
-        int n = 0;
-
-        for (int i = 0; i < (along ? image.getHeight() : image.getWidth()); i++)
-        {
-            if (colour.test(along ? image.getRGB(line, i) : image.getRGB(i, line))) n++;
-        }
-
-        return n;
-    }
-
-    /** What the pixels of a color cover, or null for none. */
-    private static java.awt.Rectangle extent(java.awt.image.BufferedImage image, java.util.function.IntPredicate colour)
-    {
-        java.awt.Rectangle out = null;
-
-        for (int x = 0; x < image.getWidth(); x++)
-        {
-            for (int y = 0; y < image.getHeight(); y++)
-            {
-                if (!colour.test(image.getRGB(x, y))) continue;
-
-                if (out == null) out = new java.awt.Rectangle(x, y, 1, 1);
-                else out.add(new java.awt.Rectangle(x, y, 1, 1));
-            }
-        }
-
-        return out;
+        return Pixels.count(image, ARROW_INK);
     }
 
     /** The s88 tile's contact, across, in pixels: 14 at 30 and 26 at 60. */
@@ -2427,37 +2303,39 @@ public class testAutonomyDiagramMonitor
     }
 
     /** The stations' blue, solid - not where it blends into its white outline. */
-    private static final java.util.function.IntPredicate BLUE =
+    private static final IntPredicate BLUE =
         rgb -> channel(rgb, 0) > 150 && channel(rgb, 16) < 90 && channel(rgb, 8) < 90;
 
     /**
      * The gray of a berth autonomy does not choose, the program's own `POINT_INACTIVE`, asked rather than restated: a
      * stale matcher would make every "no grey" claim below pass on nothing.
      */
-    private static final java.awt.Color INACTIVE = ProgramConstants.colour(TileAnnotation.class, "POINT_INACTIVE");
+    private static final Color INACTIVE = ProgramConstants.colour(TileAnnotation.class, "POINT_INACTIVE");
 
-    private static final java.util.function.IntPredicate GREY =
+    private static final IntPredicate GREY =
         rgb -> Math.abs(channel(rgb, 16) - INACTIVE.getRed()) < 10
         && Math.abs(channel(rgb, 8) - INACTIVE.getGreen()) < 10 && Math.abs(channel(rgb, 0) - INACTIVE.getBlue()) < 10
         && channel(rgb, 0) - channel(rgb, 16) >= INACTIVE.getBlue() - INACTIVE.getRed() - 3;
 
     /** The one-way arrows' red (a road shut one way, `CLOSED`) and green (`ONE_WAY`), and the arrival marks' yellow. */
-    private static final java.awt.Color ARROW_RED = ProgramConstants.colour(TileAnnotation.class, "CLOSED");
+    private static final Color ARROW_RED = ProgramConstants.colour(TileAnnotation.class, "CLOSED");
 
-    private static final java.awt.Color ARROW_GREEN = ProgramConstants.colour(TileAnnotation.class, "ONE_WAY");
+    private static final Color ARROW_GREEN = ProgramConstants.colour(TileAnnotation.class, "ONE_WAY");
 
-    private static final java.awt.Color ARRIVAL_YELLOW = ProgramConstants.colour(TileAnnotation.class, "ARRIVAL");
+    private static final Color ARRIVAL_YELLOW = ProgramConstants.colour(TileAnnotation.class, "ARRIVAL");
 
     /**
      * Whether a pixel is one of the arrows' own red or green, solid.  The colors are the program's, so a stale matcher
      * cannot make the "none of it" claims pass on nothing.
      */
-    private static boolean isArrowInk(int r, int gr, int b)
+    private static final IntPredicate ARROW_INK = rgb ->
     {
+        int r = channel(rgb, 16), gr = channel(rgb, 8), b = channel(rgb, 0);
+
         return (Math.abs(r - ARROW_RED.getRed()) < 30 && gr < ARROW_RED.getGreen() + 40 && b < ARROW_RED.getBlue() + 40)
             || (Math.abs(r - ARROW_GREEN.getRed()) < 30 && Math.abs(gr - ARROW_GREEN.getGreen()) < 30
                 && Math.abs(b - ARROW_GREEN.getBlue()) < 30);
-    }
+    };
 
     /** Whether a pixel is the arrival marks' yellow. */
     private static boolean isArrivalInk(int r, int gr, int b)
@@ -2466,37 +2344,13 @@ public class testAutonomyDiagramMonitor
             && b < ARRIVAL_YELLOW.getBlue() + 40;
     }
 
-    /** How wide the program draws the train's icon on a square this size: `TileOverlay.iconSide`. */
-    private static int iconSideOn(int size)
-    {
-        return sizeOfTrainMark("iconSide", size);
-    }
-
-    /** How wide the program draws the train's dot on a square this size: `TileOverlay.dotDiameter`. */
-    private static int dotOn(int size)
-    {
-        return sizeOfTrainMark("dotDiameter", size);
-    }
-
-    private static int sizeOfTrainMark(String method, int size)
-    {
-        try
-        {
-            return (Integer) Reflect.method(TileOverlay.class, method, int.class, int.class).invoke(null, size, size);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("TileOverlay." + method + " is not there to be asked: " + e, e);
-        }
-    }
-
-    private static final java.util.function.IntPredicate ORANGE =
+    private static final IntPredicate ORANGE =
         rgb -> channel(rgb, 16) > 200 && channel(rgb, 8) > 60 && channel(rgb, 8) < 160 && channel(rgb, 0) < 70;
 
-    private static final java.util.function.IntPredicate PURE_WHITE =
+    private static final IntPredicate PURE_WHITE =
         rgb -> channel(rgb, 16) >= 245 && channel(rgb, 8) >= 245 && channel(rgb, 0) >= 245;
 
-    private static final java.util.function.IntPredicate BLACK =
+    private static final IntPredicate BLACK =
         rgb -> channel(rgb, 16) < 70 && channel(rgb, 8) < 70 && channel(rgb, 0) < 70;
 
     /**
@@ -2509,26 +2363,32 @@ public class testAutonomyDiagramMonitor
         return new TileAnnotation.Badge(true, turns, false, parking || shut, true, a, b, turns && may, shut, deadEnd);
     }
 
+    /** One trains run through. */
+    private static TileAnnotation.Badge station(Side a, Side b)
+    {
+        return station(a, b, false, false, false, false, null);
+    }
+
+    /** A square with this badge on its one road, open both ways, as the track diagram builds it. */
+    private static TileAnnotation onItsRoad(TileAnnotation.Badge badge)
+    {
+        return new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(badge.getA(), badge.getB(), null)), -1, false, badge,
+            false, false, false, null, true, null);
+    }
+
     /**
      * A badge painted as the diagram paints it on its sensor's square: over the s88 tile's own art (turned a quarter
      * for a road from N to S), on white.  `size` is 30 or 60, the sizes the art is drawn at.
      */
-    private static java.awt.image.BufferedImage onItsSensor(TileAnnotation.Badge badge, int size) throws Exception
+    private static BufferedImage onItsSensor(TileAnnotation.Badge badge, int size) throws Exception
     {
-        java.awt.image.BufferedImage art = javax.imageio.ImageIO.read(org.traincontrol.gui.TrainControlUI.class
-            .getResource("/org/traincontrol/gui/resources/icons" + size + "/s88.gif"));
+        BufferedImage art = sensorArt("s88.gif", size);
 
-        return onWhite(size, size, g ->
+        return Pixels.on(Color.WHITE, size, size, g ->
         {
-            java.awt.Graphics2D tile = (java.awt.Graphics2D) g.create();
+            g.drawImage(badge.getA() == Side.N || badge.getA() == Side.S ? turned(art, 1) : art, 0, 0, null);
 
-            if (badge.getA() == Side.N || badge.getA() == Side.S) tile.rotate(Math.PI / 2, size / 2.0, size / 2.0);
-
-            tile.drawImage(art, 0, 0, size, size, null);
-            tile.dispose();
-
-            new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(badge.getA(), badge.getB(), null)), 0, false, badge,
-                false, false, false, null, true, null).paintBadgeOverRun(g, size, size);
+            onItsRoad(badge).paintBadgeOverRun(g, size, size);
         });
     }
 
@@ -2536,11 +2396,11 @@ public class testAutonomyDiagramMonitor
      * The color a cross is drawn in, read off the cross alone: the commonest solid color where the badge differs from
      * a gray parking station's icon, which is what a station's cross is drawn over.
      */
-    private static java.awt.Color crossColour(TileAnnotation.Badge b, int size) throws Exception
+    private static Color crossColour(TileAnnotation.Badge b, int size) throws Exception
     {
-        java.awt.image.BufferedImage with = painted(b, size), without = painted(plainBadge(true, false), size);
+        BufferedImage with = painted(b, size), without = painted(plainBadge(true, false), size);
 
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        Map<Integer, Integer> counts = new LinkedHashMap<>();
 
         for (int x = 0; x < size; x++)
         {
@@ -2551,33 +2411,19 @@ public class testAutonomyDiagramMonitor
                 if (argb == without.getRGB(x, y) || (argb >>> 24) < 200) continue;
 
                 // not the white inside the circle, which says nothing about the color chosen
-                if (PURE_WHITE.test(argb)) continue;
-
-                counts.merge(argb & 0xFFFFFF, 1, Integer::sum);
+                if (!PURE_WHITE.test(argb)) counts.merge(argb, 1, Integer::sum);
             }
         }
 
-        int best = -1, most = 0;
+        assertFalse(counts.isEmpty(), "the cross drew nothing apart from the block");
 
-        for (java.util.Map.Entry<Integer, Integer> e : counts.entrySet())
-        {
-            if (e.getValue() > most)
-            {
-                most = e.getValue();
-                best = e.getKey();
-            }
-        }
-
-        assertTrue(best >= 0, "the cross drew nothing apart from the block");
-
-        return new java.awt.Color(best);
+        return new Color(Pixels.commonest(counts));
     }
 
-    /** One badge on a road from W to E, painted over the run as the diagram does, on nothing. */
-    private static java.awt.image.BufferedImage painted(TileAnnotation.Badge b, int size)
+    /** One badge, painted over the run as the diagram does, on nothing. */
+    private static BufferedImage painted(TileAnnotation.Badge badge, int size)
     {
-        return onNothing(size, size, g -> new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(Side.W, Side.E,
-            null)), 0, false, b, false, false, false, null, true, null).paintBadgeOverRun(g, size, size));
+        return Pixels.on(null, size, size, g -> onItsRoad(badge).paintBadgeOverRun(g, size, size));
     }
 
     /** An ordinary station badge, where only the two flags that decide its color vary. */
@@ -2587,100 +2433,22 @@ public class testAutonomyDiagramMonitor
     }
 
     /** The color the mark is drawn in: the commonest solid pixel that is not the white the badge is lined with. */
-    private static java.awt.Color markColour(TileAnnotation.Badge b, int size) throws Exception
+    private static Color markColour(TileAnnotation.Badge badge, int size)
     {
-        // as the running diagram builds one: its road for the badge, and only restricted roads' arrows (`blockedOnly`),
-        // which an open road has none of - the arrows are drawn over the badge (MT-710)
-        java.awt.image.BufferedImage image = painted(b, size);
+        // Solid pixels only: the antialiased fringe of a stroke is every shade between the color and nothing, and counting
+        // it would make the answer depend on the shape.
+        Map<Integer, Integer> solid = Pixels.colors(painted(badge, size), argb -> argb >>> 24 >= 200
+            && (argb & 0xFFFFFF) != 0xFFFFFF);
 
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        assertFalse(solid.isEmpty(), "the badge drew no solid colour at all, so there is nothing to compare");
 
-        for (int x = 0; x < size; x++)
-        {
-            for (int y = 0; y < size; y++)
-            {
-                int argb = image.getRGB(x, y);
-
-                // Solid pixels only: the antialiased fringe of a stroke is every shade between the
-                // color and nothing, and counting it would make the answer depend on the shape.
-                if ((argb >>> 24) < 200) continue;
-
-                int rgb = argb & 0xFFFFFF;
-
-                if (rgb == 0xFFFFFF) continue;
-
-                counts.put(rgb, counts.containsKey(rgb) ? counts.get(rgb) + 1 : 1);
-            }
-        }
-
-        int best = -1;
-        int most = 0;
-
-        for (java.util.Map.Entry<Integer, Integer> e : counts.entrySet())
-        {
-            if (e.getValue() > most)
-            {
-                most = e.getValue();
-                best = e.getKey();
-            }
-        }
-
-        assertTrue(best >= 0, "the badge drew no solid colour at all, so there is nothing to compare");
-
-        return new java.awt.Color(best);
-    }
-
-    /** One badge, painted on its own, for counting; `size` is the tile's edge in pixels. */
-    private static java.awt.image.BufferedImage badgeAt(boolean station, boolean turns, boolean shut,
-        int size) throws Exception
-    {
-        return badgeAt(station, turns, false, shut, size);
-    }
-
-    /**
-     * The same, with parking said separately from shut: tests that vary only `shut` would otherwise pass just as well
-     * against `isImpassable() { return parking; }`.  They share a color, so separating them changes no ink here.
-     */
-    private static java.awt.image.BufferedImage badgeAt(boolean station, boolean turns,
-        boolean parking, boolean shut, int size) throws Exception
-    {
-        return painted(new TileAnnotation.Badge(station, station && turns, !station && turns, parking, true,
-            Side.W, Side.E, false, shut), size);
+        return new Color(Pixels.commonest(solid));
     }
 
     /** How much of the tile the mark actually covers. */
-    private static int inkOf(java.awt.image.BufferedImage image)
+    private static int inkOf(BufferedImage image)
     {
-        return support.Pixels.count(image, rgb -> (rgb >>> 24) > 8);
-    }
-
-    /** And a straight is still the middle of the square, which is the case that must not move. */
-    @Test
-    public void testAStraightKeepsTheMiddleOfTheSquare()
-    {
-        int size = 60;
-
-        TileAnnotation straight = new TileAnnotation(
-            Arrays.asList(new TileAnnotation.Mark(Side.W, Side.E, null)), 0, false,
-            new TileAnnotation.Badge(true, false, false, false, true, Side.W, Side.E), false);
-
-        int[] centre = straight.trackCentre(size, size);
-
-        assertEquals(centre[0], 30, "a straight's track centre moved off the middle of the square");
-        assertEquals(centre[1], 30, "a straight's track centre moved off the middle of the square");
-    }
-
-    /** A square with nothing known about its track falls back to the middle, rather than to a corner. */
-    @Test
-    public void testASquareWithNoRouteFallsBackToTheCentre()
-    {
-        TileAnnotation blank = new TileAnnotation(
-            java.util.Collections.<TileAnnotation.Mark>emptyList(), 0, false, null, false);
-
-        int[] centre = blank.trackCentre(60, 60);
-
-        assertEquals(centre[0], 30, "a square with no route known should answer the middle");
-        assertEquals(centre[1], 30, "a square with no route known should answer the middle");
+        return Pixels.count(image, rgb -> (rgb >>> 24) > 8);
     }
 
     /**
@@ -2692,8 +2460,8 @@ public class testAutonomyDiagramMonitor
     {
         int size = 60;
 
-        java.awt.image.BufferedImage without = painted(bend(null), size);
-        java.awt.image.BufferedImage with =
+        BufferedImage without = painted(bend(null), size);
+        BufferedImage with =
             painted(bend(Arrays.asList(new TileAnnotation.Trace(Side.N, null, true))), size);
 
         assertTrue(addedNear(with, without, 45, 15),
@@ -2703,11 +2471,11 @@ public class testAutonomyDiagramMonitor
     }
 
     /** A square whose track bends from N to E, with or without a traced run ending on it. */
-    private TileAnnotation bend(java.util.List<TileAnnotation.Trace> traces)
+    private TileAnnotation bend(List<TileAnnotation.Trace> traces)
     {
         return new TileAnnotation(
             Arrays.asList(new TileAnnotation.Mark(Side.N, Side.E, null)), 0, false,
-            new TileAnnotation.Badge(true, false, false, false, true, Side.N, Side.E), false, true,
+            station(Side.N, Side.E), false, true,
             false, traces, false, null);
     }
 
@@ -2724,16 +2492,16 @@ public class testAutonomyDiagramMonitor
     {
         int size = 40;
 
-        java.awt.image.BufferedImage moving =
+        BufferedImage moving =
             painted(new TileOverlay(State.IDLE, true, true, null), size);
 
-        java.awt.image.BufferedImage standing =
+        BufferedImage standing =
             painted(new TileOverlay(State.IDLE, true, false, null), size);
 
         // The dot is the program's dot across, so nothing it draws reaches a little more than its radius. The
         // icon is the program's icon across, so it fills most of the way to its own.
-        int near = dotOn(size) / 2 + 3;
-        int far = iconSideOn(size) / 2 - 1;
+        int near = Rendered.trainDotOn(size) / 2 + 3;
+        int far = Rendered.trainIconOn(size) / 2 - 1;
 
         int onMoving = inkInRing(moving, near, far);
         int onStanding = inkInRing(standing, near, far);
@@ -2754,7 +2522,7 @@ public class testAutonomyDiagramMonitor
      * How many pixels carry ink between two radii of the tile's center.  A ring rather than a point, so this asks "is
      * anything drawn out here" rather than betting on where a piece of a replaceable icon lands.
      */
-    private int inkInRing(java.awt.image.BufferedImage image, int from, int to)
+    private int inkInRing(BufferedImage image, int from, int to)
     {
         int centre = image.getWidth() / 2;
         int count = 0;
@@ -2785,12 +2553,12 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testASquareWithARunningTrainLeavesItsLabelsInFront() throws Exception
     {
-        javax.swing.JPanel grid = new javax.swing.JPanel();
+        JPanel grid = new JPanel();
 
-        org.traincontrol.gui.layout.LayoutLabel tile =
-            new org.traincontrol.gui.layout.LayoutLabel(null, null, 30, null, false);
+        LayoutLabel tile =
+            new LayoutLabel(null, null, 30, null, false);
 
-        javax.swing.JLabel address = new javax.swing.JLabel("16");
+        JLabel address = new JLabel("16");
 
         grid.add(tile);
         grid.add(address);
@@ -2803,7 +2571,8 @@ public class testAutonomyDiagramMonitor
 
         tile.setAutonomyOverlay(new TileOverlay(State.IDLE, true, true, null));
 
-        settle();
+        // The lift is posted, because the monitor publishes from its own worker
+        Components.settle();
 
         assertTrue(grid.getComponentZOrder(tile) > grid.getComponentZOrder(address), "a square with a train running on"
             + " it came in front of its address label and, being opaque, painted the number out - the train itself is"
@@ -2811,20 +2580,10 @@ public class testAutonomyDiagramMonitor
 
         tile.setAutonomyOverlay(new TileOverlay(State.IDLE, true, false, null));
 
-        settle();
+        Components.settle();
 
         assertTrue(grid.getComponentZOrder(tile) > grid.getComponentZOrder(address),
             "the square is in front of its address label after its train stopped");
-    }
-
-    /**
-     * Waits for anything already queued on the event thread.  The lift is posted, because the monitor publishes from
-     * its own worker and container order is not thread-safe; an empty task run to completion says "everything before
-     * me has happened".
-     */
-    private void settle() throws Exception
-    {
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
     }
 
     /**
@@ -2844,14 +2603,14 @@ public class testAutonomyDiagramMonitor
         boolean[] north = iconOnly(Side.N, size);
         boolean[] south = iconOnly(Side.S, size);
 
-        assertFalse(java.util.Arrays.equals(east, west),
+        assertFalse(Arrays.equals(east, west),
             "a train going east and one going west are drawn with the locomotive pointing the same "
             + "way, so it is not being turned at all - half the trains on the layout face backwards");
 
-        assertFalse(java.util.Arrays.equals(east, north),
+        assertFalse(Arrays.equals(east, north),
             "a train going north is drawn exactly as one going east");
 
-        assertFalse(java.util.Arrays.equals(north, south),
+        assertFalse(Arrays.equals(north, south),
             "a train going north and one going south are drawn the same way, which is the pair a "
             + "reader is most likely to be trying to tell apart on a vertical run");
 
@@ -2879,13 +2638,13 @@ public class testAutonomyDiagramMonitor
      */
     private boolean[] iconOnly(Side to, int size)
     {
-        java.util.List<TileOverlay.Segment> along =
+        List<TileOverlay.Segment> along =
             Arrays.asList(new TileOverlay.Segment(null, to, State.ACTIVE));
 
-        java.awt.image.BufferedImage moving =
+        BufferedImage moving =
             painted(new TileOverlay(State.ACTIVE, true, true, along), size);
 
-        java.awt.image.BufferedImage standing =
+        BufferedImage standing =
             painted(new TileOverlay(State.ACTIVE, true, false, along), size);
 
         boolean[] differs = new boolean[size * size];
@@ -2913,38 +2672,29 @@ public class testAutonomyDiagramMonitor
         return total;
     }
 
-    private java.awt.image.BufferedImage painted(TileAnnotation annotation, int size)
+    private static BufferedImage painted(TileAnnotation annotation, int size)
     {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        annotation.paint(g, size, size);
-
-        g.dispose();
-
-        return image;
+        return Pixels.on(null, size, size, g -> annotation.paint(g, size, size));
     }
 
     /**
      * The same, for an overlay: TileAnnotation and TileOverlay share no interface, so this is the idea's second half.
      */
-    private java.awt.image.BufferedImage painted(TileOverlay overlay, int size)
+    private static BufferedImage painted(TileOverlay overlay, int size)
     {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
         // BOTH passes, because the diagram draws both (OB-159): the train is drawn in paintTrain() above the station
         // captions, so rendering only the first pass asks about half a square.
-        overlay.paint(g, size, size);
-        overlay.paintTrain(g, size, size, null);
+        return Pixels.on(null, size, size, g ->
+        {
+            overlay.paint(g, size, size);
+            overlay.paintTrain(g, size, size, null);
+        });
+    }
 
-        g.dispose();
-
-        return image;
+    /** Its train alone. */
+    private static BufferedImage trainOf(TileOverlay overlay, int size)
+    {
+        return Pixels.on(null, size, size, g -> overlay.paintTrain(g, size, size, null));
     }
 
     /**
@@ -2952,7 +2702,7 @@ public class testAutonomyDiagramMonitor
      * line has width, and where its pixels fall depends on the join and the antialiasing.  The question is where the
      * line WENT.
      */
-    private boolean addedNear(java.awt.image.BufferedImage with, java.awt.image.BufferedImage without,
+    private boolean addedNear(BufferedImage with, BufferedImage without,
         int x, int y)
     {
         for (int dx = -3; dx <= 3; dx++)
@@ -2981,13 +2731,13 @@ public class testAutonomyDiagramMonitor
     {
         int size = 40;
 
-        java.awt.image.BufferedImage east = painted(TileOverlay.parked(Side.E), size);
-        java.awt.image.BufferedImage west = painted(TileOverlay.parked(Side.W), size);
+        BufferedImage east = painted(TileOverlay.parked(Side.E), size);
+        BufferedImage west = painted(TileOverlay.parked(Side.W), size);
 
-        assertTrue(inkInRing(east, dotOn(size) / 2 + 3, iconSideOn(size) / 2 - 1) > 0, "a parked train is drawn with nothing bigger than the dot, not as the"
-            + " locomotive a run draws (Adam, 2026-10-01)");
+        assertTrue(inkInRing(east, Rendered.trainDotOn(size) / 2 + 3, Rendered.trainIconOn(size) / 2 - 1) > 0, "a parked train is"
+            + " drawn with nothing bigger than the dot, not as the locomotive a run draws (Adam, 2026-10-01)");
 
-        assertFalse(java.util.Arrays.equals(pixels(east), pixels(west)), "a parked train facing east and one facing"
+        assertTrue(Pixels.differing(east, west) > 0, "a parked train facing east and one facing"
             + " west are drawn the same way, so the icon does not face the way the train stands");
     }
 
@@ -3002,20 +2752,11 @@ public class testAutonomyDiagramMonitor
     {
         int size = 60;
 
-        java.awt.image.BufferedImage running = painted(TileOverlay.parked(Side.E), size);
-        java.awt.image.BufferedImage paused = painted(TileOverlay.parked(Side.E).withPaused(true), size);
+        BufferedImage running = painted(TileOverlay.parked(Side.E), size);
+        BufferedImage paused = painted(TileOverlay.parked(Side.E).withPaused(true), size);
 
-        int black = 0, blackPaused = 0, greyPaused = 0;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                if (isBlack(running.getRGB(x, y))) black++;
-                if (isBlack(paused.getRGB(x, y))) blackPaused++;
-                if (isMidGrey(paused.getRGB(x, y))) greyPaused++;
-            }
-        }
+        int black = Pixels.count(running, SOLID_BLACK), blackPaused = Pixels.count(paused, SOLID_BLACK);
+        int greyPaused = Pixels.count(paused, testAutonomyDiagramMonitor::isMidGrey);
 
         assertTrue(black > 50, "precondition: a train that runs is drawn with " + black + " black pixels, too few to tell"
             + " its icon by");
@@ -3027,12 +2768,7 @@ public class testAutonomyDiagramMonitor
             + " runs has " + black + " black ones");
     }
 
-    private static boolean isBlack(int argb)
-    {
-        int a = (argb >>> 24) & 0xFF, r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
-
-        return a >= 200 && Math.max(r, Math.max(g, b)) < 70;
-    }
+    private static final IntPredicate SOLID_BLACK = argb -> argb >>> 24 >= 200 && BLACK.test(argb);
 
     private static boolean isMidGrey(int argb)
     {
@@ -3056,13 +2792,13 @@ public class testAutonomyDiagramMonitor
     {
         Map<String, TileKey> tiles = new LinkedHashMap<>();
 
-        tiles.put("West", key("main", 1, 1));
-        tiles.put("East", key("main", 5, 1));
+        tiles.put("West", tile(1, 1));
+        tiles.put("East", tile(5, 1));
 
         Point west88 = new Point("West", false, null);
         Point east88 = new Point("East", false, null);
 
-        org.traincontrol.base.Locomotive train = locomotive();
+        Locomotive train = locomotive();
 
         west88.setLocomotive(train);
 
@@ -3071,50 +2807,42 @@ public class testAutonomyDiagramMonitor
         layout.points.add(west88);
         layout.points.add(east88);
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = monitorOf(layout, new LinkedHashMap<String, ReducedEdge>(), tiles, published);
+        Shown shown = new Shown(layout, new LinkedHashMap<>(), tiles);
 
         Map<String, Side> facings = new LinkedHashMap<>();
 
         facings.put("West", Side.W);
 
-        monitor.setFacings(facings);
+        shown.monitor.setFacings(facings);
 
         // NOTHING RUNNING: the parked train is still marked
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        assertEquals(published.size(), 1, "nothing was published about a train parked on the railway, so the diagram"
+        assertEquals(shown.published.size(), 1, "nothing was published about a train parked on the railway, so the diagram"
             + " shows no locomotive on its station (Adam, 2026-10-01)");
 
-        TileOverlay parked = published.get(0).get(key("main", 1, 1));
+        TileOverlay parked = shown.published.get(0).get(tile(1, 1));
 
         assertTrue(parked != null && parked.hasTrain() && parked.isParked(), "the square a train is parked on is not"
-            + " marked as a parked train: " + published.get(0));
+            + " marked as a parked train: " + shown.published.get(0));
 
         assertEquals(parked.getFacing(), Side.W, "the parked train's mark does not face the way its Point faces");
 
-        assertNull(published.get(0).get(key("main", 5, 1)), "an empty station was marked");
+        assertNull(shown.published.get(0).get(tile(5, 1)), "an empty station was marked");
 
         // HOLDING A PATH, standing still: the locomotive where it stands, facing its way, not the dot (OB-317)
-        layout.active.put(train, new ArrayList<Edge>());
+        layout.active.put(train, new ArrayList<>());
         layout.standingAt = west88;
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        TileOverlay held = published.get(published.size() - 1).get(key("main", 1, 1));
+        TileOverlay held = shown.last().get(tile(1, 1));
 
         assertTrue(held != null && held.hasTrain() && held.isParked() && !held.isMoving(), "a train holding a path,"
             + " standing still at its start, is not drawn as the locomotive standing there - the icon gave way to the dot"
             + " (OB-317): " + held);
 
         assertEquals(held.getFacing(), Side.W, "the train standing at its start does not face the way its Point faces");
-    }
-
-    /** Every pixel of an image, to compare two. */
-    private static int[] pixels(java.awt.image.BufferedImage image)
-    {
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 
     /**
@@ -3127,13 +2855,13 @@ public class testAutonomyDiagramMonitor
     {
         Map<String, TileKey> tiles = new LinkedHashMap<>();
 
-        tiles.put("West", key("main", 1, 1));
-        tiles.put("East", key("main", 5, 1));
+        tiles.put("West", tile(1, 1));
+        tiles.put("East", tile(5, 1));
 
         Point west88 = new Point("West", false, null);
         Point east88 = new Point("East", false, null);
 
-        org.traincontrol.base.Locomotive train = locomotive();
+        Locomotive train = locomotive();
 
         // RESERVED, both: the route being set up
         west88.setLocomotive(train);
@@ -3146,24 +2874,21 @@ public class testAutonomyDiagramMonitor
         layout.claiming.add(train);
         layout.standingAt = west88;
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
+        Shown shown = new Shown(layout, new LinkedHashMap<>(), tiles);
 
-        DiagramMonitor monitor = monitorOf(layout, new LinkedHashMap<String, ReducedEdge>(), tiles, published);
+        shown.monitor.refresh();
 
-        monitor.refresh();
-
-        Map<TileKey, TileOverlay> picture = published.isEmpty() ? new LinkedHashMap<TileKey, TileOverlay>()
-            : published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> picture = shown.last();
 
         // NOT ON THE FAR POINT OF THE ROUTE IT HAS RESERVED - asserted below, with the far tile drawn nothing
 
         // AND DRAWN ONCE, WHERE IT STANDS: as the locomotive standing there, not the dot (OB-317)
-        TileOverlay where = picture.get(key("main", 1, 1));
+        TileOverlay where = picture.get(tile(1, 1));
 
         assertTrue(where != null && where.hasTrain() && where.isParked() && !where.isMoving(), "a train setting its route"
             + " up is not drawn as the locomotive standing where it stands (RSA18-C2, OB-317): " + picture);
 
-        TileOverlay far = picture.get(key("main", 5, 1));
+        TileOverlay far = picture.get(tile(5, 1));
 
         assertFalse(far != null && far.hasTrain(), "a train setting its route up is drawn at the far end of it too: "
             + picture);
@@ -3180,20 +2905,17 @@ public class testAutonomyDiagramMonitor
     {
         StubLayout layout = new StubLayout();
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = monitorOf(layout, new LinkedHashMap<String, ReducedEdge>(),
-            new LinkedHashMap<String, TileKey>(), published);
+        Shown shown = new Shown(layout, new LinkedHashMap<>(), new LinkedHashMap<>());
 
         Map<TileKey, Side> nowhere = new LinkedHashMap<>();
 
-        nowhere.put(key("main", 3, 1), Side.W);
+        nowhere.put(tile(3, 1), Side.W);
 
-        monitor.setTrainsOnNoPoint(nowhere);
+        shown.monitor.setTrainsOnNoPoint(nowhere);
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        TileOverlay drawn = published.isEmpty() ? null : published.get(published.size() - 1).get(key("main", 3, 1));
+        TileOverlay drawn = shown.last().get(tile(3, 1));
 
         assertTrue(drawn != null && drawn.isParked() && drawn.getFacing() == Side.W, "a train on no Point is not drawn"
             + " parked, facing west, where the setup records it: " + drawn);
@@ -3211,21 +2933,11 @@ public class testAutonomyDiagramMonitor
     {
         int size = 60;
 
-        org.traincontrol.automationui.TileOverlay overlay =
-            org.traincontrol.automationui.TileOverlay.parked(org.traincontrol.automationui.TilePorts.Side.E);
-
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        overlay.paintTrain(g, size, size, null);
-
-        g.dispose();
+        BufferedImage image = trainOf(TileOverlay.parked(Side.E), size);
 
         // How deep each painted pixel lies: 1 at the edge, counting in from the nearest unpainted one
         int[][] depth = new int[size][size];
-        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
 
         for (int y = 0; y < size; y++)
         {
@@ -3271,7 +2983,7 @@ public class testAutonomyDiagramMonitor
 
                 third++;
 
-                java.awt.Color c = new java.awt.Color(image.getRGB(x, y), true);
+                Color c = new Color(image.getRGB(x, y), true);
 
                 if (c.getRed() > 200 && c.getGreen() > 200 && c.getBlue() > 200) white++;
             }
@@ -3306,17 +3018,9 @@ public class testAutonomyDiagramMonitor
     /** From the left edge of a parked train's paint to its dark body, the median over the rows through its middle third. */
     private static int whiteBeforeTheBody(int size)
     {
-        java.awt.image.BufferedImage image =
-            new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = trainOf(TileOverlay.parked(Side.E), size);
 
-        java.awt.Graphics2D g = image.createGraphics();
-
-        org.traincontrol.automationui.TileOverlay.parked(org.traincontrol.automationui.TilePorts.Side.E)
-            .paintTrain(g, size, size, null);
-
-        g.dispose();
-
-        java.util.List<Integer> gaps = new java.util.ArrayList<>();
+        List<Integer> gaps = new ArrayList<>();
 
         for (int y = size / 3; y < size * 2 / 3; y++)
         {
@@ -3340,7 +3044,7 @@ public class testAutonomyDiagramMonitor
 
         assertFalse(gaps.isEmpty(), "precondition: no icon was drawn at " + size + " pixels");
 
-        java.util.Collections.sort(gaps);
+        Collections.sort(gaps);
 
         return gaps.get(gaps.size() / 2);
     }
@@ -3355,26 +3059,23 @@ public class testAutonomyDiagramMonitor
     {
         StubLayout layout = new StubLayout();
 
-        final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
-
-        DiagramMonitor monitor = monitorOf(layout, new LinkedHashMap<String, ReducedEdge>(),
-            new LinkedHashMap<String, TileKey>(), published);
+        Shown shown = new Shown(layout, new LinkedHashMap<>(), new LinkedHashMap<>());
 
         Map<TileKey, Side> nowhere = new LinkedHashMap<>();
 
-        nowhere.put(key("main", 3, 1), Side.W);
-        nowhere.put(key("main", 6, 1), Side.E);
+        nowhere.put(tile(3, 1), Side.W);
+        nowhere.put(tile(6, 1), Side.E);
 
-        monitor.setTrainsOnNoPoint(nowhere, java.util.Collections.singleton(key("main", 3, 1)));
+        shown.monitor.setTrainsOnNoPoint(nowhere, Collections.singleton(tile(3, 1)));
 
-        monitor.refresh();
+        shown.monitor.refresh();
 
-        Map<TileKey, TileOverlay> picture = published.get(published.size() - 1);
+        Map<TileKey, TileOverlay> picture = shown.last();
 
-        assertTrue(picture.get(key("main", 3, 1)) != null && picture.get(key("main", 3, 1)).isPaused(), "a paused train on"
-            + " no Point is drawn as one that runs: " + picture.get(key("main", 3, 1)));
+        assertTrue(picture.get(tile(3, 1)) != null && picture.get(tile(3, 1)).isPaused(), "a paused train on"
+            + " no Point is drawn as one that runs: " + picture.get(tile(3, 1)));
 
-        assertFalse(picture.get(key("main", 6, 1)).isPaused(), "a train on no Point that is not paused is drawn paused");
+        assertFalse(picture.get(tile(6, 1)).isPaused(), "a train on no Point that is not paused is drawn paused");
     }
 
     /**
@@ -3388,24 +3089,24 @@ public class testAutonomyDiagramMonitor
     {
         StubLayout layout = new StubLayout();
 
-        final java.util.concurrent.atomic.AtomicInteger bare = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger bare = new AtomicInteger();
 
-        final TileKey greyed = key("main", 3, 1);
+        TileKey greyed = tile(3, 1);
 
-        final DiagramMonitor monitor = new DiagramMonitor(source(layout), new LinkedHashMap<String, ReducedEdge>(),
-            new LinkedHashMap<String, TileKey>(), overlays ->
+        DiagramMonitor monitor = new DiagramMonitor(() -> layout, new LinkedHashMap<>(),
+            new LinkedHashMap<>(), overlays ->
             {
                 TileOverlay mark = overlays.get(greyed);
 
                 if (mark != null && !mark.isPaused()) bare.incrementAndGet();
             });
 
-        final Map<TileKey, Side> nowhere = new LinkedHashMap<>();
+        Map<TileKey, Side> nowhere = new LinkedHashMap<>();
 
         nowhere.put(greyed, Side.W);
-        nowhere.put(key("main", 6, 1), Side.E);
+        nowhere.put(tile(6, 1), Side.E);
 
-        final java.util.Set<TileKey> paused = java.util.Collections.singleton(greyed);
+        Set<TileKey> paused = Collections.singleton(greyed);
 
         monitor.setTrainsOnNoPoint(nowhere, paused);
 
@@ -3413,7 +3114,7 @@ public class testAutonomyDiagramMonitor
 
         assertEquals(bare.get(), 0, "precondition: the first picture draws the paused train without its grey");
 
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+        final AtomicBoolean going = new AtomicBoolean(true);
 
         Thread frames = new Thread(() ->
         {
@@ -3455,10 +3156,10 @@ public class testAutonomyDiagramMonitor
         {
             for (int orientation = 0; orientation < 4; orientation++)
             {
-                List<org.traincontrol.automationui.TilePorts.Route> roads = org.traincontrol.automationui.TilePorts.ports(
+                List<Route> roads = TilePorts.ports(
                     componentType.FEEDBACK_DOUBLE_CURVE, orientation, 0);
 
-                org.traincontrol.automationui.TilePorts.Route contact = org.traincontrol.automationui.TilePorts.contactRoad(
+                Route contact = TilePorts.contactRoad(
                     componentType.FEEDBACK_DOUBLE_CURVE, orientation);
 
                 for (int open = 0; open < 4; open++)
@@ -3511,12 +3212,12 @@ public class testAutonomyDiagramMonitor
     }
 
     /** These roads, each one-way or both ways. */
-    private static List<TileAnnotation.Mark> marksOf(List<org.traincontrol.automationui.TilePorts.Route> roads,
+    private static List<TileAnnotation.Mark> marksOf(List<Route> roads,
         TileGraph.Direction direction)
     {
         List<TileAnnotation.Mark> marks = new ArrayList<>();
 
-        for (org.traincontrol.automationui.TilePorts.Route road : roads)
+        for (Route road : roads)
         {
             marks.add(new TileAnnotation.Mark(road.getA(), road.getB(), direction));
         }
@@ -3525,7 +3226,7 @@ public class testAutonomyDiagramMonitor
     }
 
     /** Only these arrivals' chevrons: the roads open both ways, which the track diagram draws no arrow for. */
-    private static TileAnnotation chevronsOn(List<org.traincontrol.automationui.TilePorts.Route> roads,
+    private static TileAnnotation chevronsOn(List<Route> roads,
         List<TileAnnotation.Arrival> arrivals)
     {
         return new TileAnnotation(marksOf(roads, TileGraph.Direction.BOTH), -1, false, null, false, true, false, null, true,
@@ -3535,7 +3236,7 @@ public class testAutonomyDiagramMonitor
     /** Which pixels of a white square this annotation draws on. */
     private static boolean[][] ink(TileAnnotation annotation, int size)
     {
-        java.awt.image.BufferedImage shot = onWhite(size, size, g -> annotation.paint(g, size, size));
+        BufferedImage shot = Pixels.on(Color.WHITE, size, size, g -> annotation.paint(g, size, size));
 
         boolean[][] on = new boolean[size][size];
 
@@ -3564,7 +3265,7 @@ public class testAutonomyDiagramMonitor
         {
             for (int size = 20; size <= 60; size += 4)
             {
-                final int span = size;
+                int span = size;
 
                 for (Side side : Side.values())
                 {
@@ -3613,27 +3314,18 @@ public class testAutonomyDiagramMonitor
      * How wide and high a painting on a clear square is, to a fraction of a pixel: each column's (row's) most covered
      * pixel counts its coverage.
      */
-    private static double[] extent(double scale, int size, java.util.function.Consumer<java.awt.Graphics2D> painting)
+    private static double[] extent(double scale, int size, Consumer<Graphics2D> painting)
     {
         int side = (int) Math.ceil(size * scale);
 
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(side, side,
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        try
+        BufferedImage image = Pixels.on(null, side, side, g ->
         {
-            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.scale(scale, scale);
 
             painting.accept(g);
-        }
-        finally
-        {
-            g.dispose();
-        }
+        });
 
         double[] extent = new double[2];
 
@@ -3780,28 +3472,28 @@ public class testAutonomyDiagramMonitor
     {
         final int size;
         final String name;
-        final List<org.traincontrol.automationui.TilePorts.Route> roads;
-        final org.traincontrol.automationui.TilePorts.Route road;
+        final List<Route> roads;
+        final Route road;
         final TileAnnotation.Badge badge;
         final boolean curved;
-        final java.awt.image.BufferedImage art;
+        final BufferedImage art;
 
-        StationSquare(componentType type, int orientation, int size) throws java.io.IOException
+        StationSquare(componentType type, int orientation, int size) throws IOException
         {
             this.size = size;
             this.name = type + " turned " + orientation + " at " + size;
-            this.roads = org.traincontrol.automationui.TilePorts.ports(type, orientation, 0);
+            this.roads = TilePorts.ports(type, orientation, 0);
             this.road = type == componentType.FEEDBACK_DOUBLE_CURVE
-                ? org.traincontrol.automationui.TilePorts.contactRoad(type, orientation) : roads.get(0);
-            this.badge = new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+                ? TilePorts.contactRoad(type, orientation) : roads.get(0);
+            this.badge = station(road.getA(), road.getB());
             this.curved = type != componentType.FEEDBACK;
-            this.art = org.traincontrol.base.LayoutDiagramComponent.toBufferedImage(
-                new org.traincontrol.base.LayoutDiagramComponent(type, 2, 3, orientation, 0, 12, 11,
-                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2).getImage(size, true));
+            this.art = LayoutDiagramComponent.toBufferedImage(
+                new LayoutDiagramComponent(type, 2, 3, orientation, 0, 12, 11,
+                    Accessory.accessoryDecoderType.MM2).getImage(size, true));
         }
 
         /** Straight, curve and double curve, each turned every way, at 30 and 60 pixels. */
-        static List<StationSquare> every() throws java.io.IOException
+        static List<StationSquare> every() throws IOException
         {
             List<StationSquare> all = new ArrayList<>();
 
@@ -3840,13 +3532,13 @@ public class testAutonomyDiagramMonitor
          * The square as a view draws it: 0 with no arrows (the editor's Arrivals and None views), 1 every road's
          * arrows (Show All), 2 the track diagram's, which draws only what is restricted.
          */
-        java.awt.image.BufferedImage drawn(int view, List<TileAnnotation.Arrival> ways)
+        BufferedImage drawn(int view, List<TileAnnotation.Arrival> ways)
         {
             TileAnnotation annotation = new TileAnnotation(view == 0 ? null : marksOf(roads, view == 1
                 ? TileGraph.Direction.TOWARD_A : TileGraph.Direction.BOTH), -1, false, badge, false, curved, false, null,
                 view == 2, ways);
 
-            return onWhite(size, size, g ->
+            return Pixels.on(Color.WHITE, size, size, g ->
             {
                 g.drawImage(art, 0, 0, null);
                 annotation.paint(g, size, size);
@@ -3856,7 +3548,7 @@ public class testAutonomyDiagramMonitor
         /** The pixels these ways in visibly change, by more than a quarter in a color. */
         boolean[][] ink(int view, List<TileAnnotation.Arrival> ways)
         {
-            java.awt.image.BufferedImage with = drawn(view, ways), without = drawn(view, null);
+            BufferedImage with = drawn(view, ways), without = drawn(view, null);
             boolean[][] on = new boolean[size][size];
 
             for (int x = 0; x < size; x++)
@@ -3878,7 +3570,7 @@ public class testAutonomyDiagramMonitor
         /** The station's own mark: its blue pixels, drawn alone. */
         boolean[][] badgeInk()
         {
-            java.awt.image.BufferedImage drawn = onWhite(size, size, g -> new TileAnnotation(null, -1, false, badge,
+            BufferedImage drawn = Pixels.on(Color.WHITE, size, size, g -> new TileAnnotation(null, -1, false, badge,
                 false, curved, false, null, false, null).paint(g, size, size));
             boolean[][] on = new boolean[size][size];
 
@@ -3886,7 +3578,7 @@ public class testAutonomyDiagramMonitor
             {
                 for (int y = 0; y < size; y++)
                 {
-                    java.awt.Color c = new java.awt.Color(drawn.getRGB(x, y));
+                    Color c = new Color(drawn.getRGB(x, y));
 
                     on[x][y] = c.getBlue() > c.getRed() + 60;
                 }
