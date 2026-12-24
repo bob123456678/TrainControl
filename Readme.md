@@ -21,7 +21,7 @@ Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 
 * **Create routes** that set switches and signals, control locomotives, and can be triggered by a sensor.
 * **Keep your Central Station** as the track interface and MFX locomotive database. TrainControl is designed for layouts with many locomotives, where switching between them or triggering functions on the Central Station takes too many steps.
 
-**On this page:** [What you need](#requirements) · [Getting started](#download-and-run-traincontrol) · [Troubleshooting](#troubleshooting) · [Overview](#overview) · [Command line, API and building](#command-line-api-and-building) · [Changelog](#changelog)
+**On this page:** [What you need](#requirements) · [Getting started](#download-and-run-traincontrol) · [Overview](#overview) · [Command line, API and building](#command-line-api-and-building) · [Changelog](#changelog) · [Troubleshooting](#troubleshooting)
 
 <a id="requirements"></a>
 
@@ -91,6 +91,8 @@ Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *D
 
 **7. Map your other locomotives.** Click an empty key in the window and pick a locomotive for it.
 
+If something doesn't work, see [Troubleshooting](#troubleshooting).
+
 **What next?**
 
 * Open or draw your [track diagram](#track-diagrams).
@@ -98,42 +100,6 @@ Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *D
 * See [everything else](#overview) TrainControl can do.
 
 TrainControl uses your computer's language. You can [choose another one](#command-line) from the command line.
-
-## Troubleshooting
-
-**Double-clicking the file does nothing, or opens an archive program such as WinRAR or 7-Zip.**
-`.jar` files are not associated with Java. Run the Java installer again with `Associate .jar` selected, or right-click `TrainControl.jar`, choose `Open with`, and pick Java (it can be listed as `OpenJDK Platform binary`). You can also [start it from the command line](#command-line) on any system.
-
-**It says `TrainControl is already running`.**
-Close the other TrainControl window. If there is none, end the Java process or restart your computer.
-
-**It can't find the Central Station (`No response from ...`).**
-
-* Check the IP address, and that the Central Station has finished starting.
-* Make sure that both are on the same network. Guest Wi-Fi networks are usually isolated.
-* If it worked before, your router may have assigned a new address. Use `Auto-Detect` again, or enter the address when TrainControl asks or under `File` > `Change Central Station IP Address...`. To prevent this, reserve the address in your router or set a static one.
-* `Auto-Detect` does not find every Central Station. If it fails, enter the address yourself, as in step 3. If the Central Station shows none, look in your router's list of connected devices.
-
-**A warning says that no CAN messages have been detected.**
-TrainControl received nothing from the Central Station for 15 seconds. Broadcasting is probably off, or its `Destination Address` is wrong (step 4). If both are right, your firewall may be blocking the messages (see below). Restart TrainControl after any change.
-
-**TrainControl is blocked by the firewall.**
-In Windows, open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`. With other firewalls, allow Java or the [ports TrainControl uses](#java-and-python-api).
-
-**I see a small sample instead of my track diagram.**
-Your Central Station has no track diagram that TrainControl can read. This is normal with CS3 software older than 2.5.0. If you update the CS3 and make a Track Board on it, choose `Layouts` > `Switch to Central Station Layout`. Otherwise, [draw your layout in TrainControl](#track-diagrams).
-
-**Some of my locomotives are missing.**
-
-* At first, only one locomotive is mapped to a key. Map the others as in step 7.
-* If one is not in the list either, check that the Central Station has it. Then choose `Locomotives` > `Sync Database w/ Central Station`.
-* If two locomotives have the same name, TrainControl imports only one. Rename the other on the Central Station and sync again. The `Log` tab says which one was left out.
-* You can also add one yourself with `Locomotives` > `Add Locomotive...`.
-
-**Trains do not move in autonomy.**
-See [When trains will not move](Automation.md#when-trains-will-not-move) in the autonomy guide.
-
-Still stuck? Write to [traincontrol@adamoest.com](mailto:traincontrol@adamoest.com). Please attach the log (`File` > `Export Log...`).
 
 <a id="overview"></a>
 
@@ -401,3 +367,64 @@ Tab icons provided by Freepik.
 ## Changelog
 
 What changed in each version is on its own page: [Changelog](Changelog.md).
+
+## Troubleshooting
+
+### Starting TrainControl
+
+#### Double-clicking the file does nothing, or opens WinRAR or 7-Zip
+
+`.jar` files are not associated with Java. Any of these fixes it:
+
+* Run the Java installer again with `Associate .jar` selected.
+* Right-click `TrainControl.jar`, choose `Open with`, and pick Java. It can be listed as `OpenJDK Platform binary`.
+* [Start it from the command line](#command-line).
+
+#### `TrainControl is already running`
+
+Close the other TrainControl window. If there is none, end the Java process or restart your computer.
+
+### Connecting to the Central Station
+
+#### `No response from ...`, or `Auto-Detect` finds nothing
+
+* Check that the Central Station has finished starting.
+* Make sure that both are on the same network. Guest Wi-Fi networks are usually isolated.
+* Enter the address yourself, as in [step 3](#getting-started). If the Central Station shows none, look in your router's list of connected devices.
+* If it worked before, your router may have assigned a new address. Change it under `File` > `Change Central Station IP Address...`. To prevent this, reserve the address in your router or set a static one.
+
+#### A warning says that no CAN messages have been detected
+
+TrainControl received nothing from the Central Station for 15 seconds.
+
+* Check that broadcasting is on and that its `Destination Address` is right, as in [step 4](#getting-started).
+* Check that a firewall isn't blocking the messages (see below).
+* Restart TrainControl after any change.
+
+#### The firewall blocks TrainControl
+
+* **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`.
+* **Other firewalls:** allow Java, or the [ports TrainControl uses](#java-and-python-api).
+
+### Your data and trains
+
+#### A small sample opens instead of my track diagram
+
+Your Central Station has no track diagram that TrainControl can read. This is normal with CS3 software older than 2.5.0.
+
+* Update the CS3, make a Track Board on it, and choose `Layouts` > `Switch to Central Station Layout`.
+* Or [draw your layout in TrainControl](#track-diagrams).
+
+#### Some of my locomotives are missing
+
+* **Not on a key:** only one locomotive is mapped at first. Map the others as in [step 7](#getting-started).
+* **Not in the list:** check that the Central Station has it, then choose `Locomotives` > `Sync Database w/ Central Station`. You can also add it yourself with `Locomotives` > `Add Locomotive...`.
+* **Two with the same name:** TrainControl imports only one. Rename the other on the Central Station and sync again. The `Log` tab says which one was left out.
+
+#### Trains do not move in autonomy
+
+See [When trains will not move](Automation.md#when-trains-will-not-move) in the autonomy guide.
+
+### Still stuck?
+
+Write to [traincontrol@adamoest.com](mailto:traincontrol@adamoest.com), and attach the log (`File` > `Export Log...`).
