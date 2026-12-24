@@ -1,7 +1,10 @@
 package ui;
 
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.io.Closeable;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -23,6 +27,7 @@ import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
 import static org.testng.Assert.assertEquals;
@@ -50,13 +55,18 @@ import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.DiskState;
+import support.FaultWatch;
+import support.LayoutSandbox;
+import support.LogTap;
 import support.MainWindow;
+import support.NoExit;
 import support.Questions;
 import support.Reflect;
 import support.SavedData;
 import support.SettingsWindow;
 import support.StandingTrain;
 import support.StationRig;
+import support.TestStation;
 import support.Trees;
 
 /**
@@ -84,14 +94,14 @@ public class testRestoreFromBackup
     /** The question a backup asks when the layout is on the Central Station, as its first line says. */
     private static final String STATION_QUESTION = I18n.t("ui.askBackupIncludeCentralStationLayout").split("\n")[0];
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     private static SavedData found;
     private static Runnable putTheOpenedLayoutsBack;
 
     private MarklinControlStation model;
     private TrainControlUI ui;
-    private support.NoExit guard;
+    private NoExit guard;
 
     /** This claim's own folder, for the archives it makes up. */
     private File scratch;
@@ -106,7 +116,7 @@ public class testRestoreFromBackup
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
         if (System.getProperty(Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
         {
@@ -116,7 +126,7 @@ public class testRestoreFromBackup
 
         found = SavedData.take();
         putTheOpenedLayoutsBack = StationRig.layoutsOpenedNow();
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
     }
 
     @AfterClass(alwaysRun = true)
@@ -142,7 +152,7 @@ public class testRestoreFromBackup
 
         start();
 
-        guard = new support.NoExit();
+        guard = new NoExit();
         System.setSecurityManager(guard);
     }
 
@@ -174,7 +184,7 @@ public class testRestoreFromBackup
 
     private void start() throws Exception
     {
-        model = support.TestStation.simulatedWithWindow();
+        model = TestStation.simulatedWithWindow();
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
@@ -447,7 +457,7 @@ public class testRestoreFromBackup
     {
         File good = backUp();
         final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler listening = support.LogTap.everyMessageInto(logged);
+        Handler listening = LogTap.everyMessageInto(logged);
         Logger station = Logger.getLogger(MarklinControlStation.class.getName());
 
         station.addHandler(listening);
@@ -791,7 +801,7 @@ public class testRestoreFromBackup
      */
     private static String link(Path link, Path target) throws Exception
     {
-        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows"))
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows"))
         {
             try
             {
@@ -1240,8 +1250,8 @@ public class testRestoreFromBackup
 
     private static boolean aQuestionIsUp()
     {
-        return Components.onTheEventThread(() -> Arrays.stream(java.awt.Window.getWindows()).anyMatch(window ->
-            window instanceof javax.swing.JDialog && window.isShowing()
+        return Components.onTheEventThread(() -> Arrays.stream(Window.getWindows()).anyMatch(window ->
+            window instanceof JDialog && window.isShowing()
                 && Components.find(window, JOptionPane.class, null) != null));
     }
 
@@ -1255,7 +1265,7 @@ public class testRestoreFromBackup
         Components.settle();
 
         // `guard` refuses the exit by a throw on the event thread: this fixture's, so taken
-        if (closed) support.FaultWatch.takeExpected("no exit in a test");
+        if (closed) FaultWatch.takeExpected("no exit in a test");
 
         assertTrue(closed, "TrainControl did not close after the restore of " + archive.getName() + ".  Asked: " + said);
 
@@ -1413,7 +1423,7 @@ public class testRestoreFromBackup
     {
         File zip = new File(scratch, name);
 
-        try (ZipOutputStream out = new ZipOutputStream(new java.io.FileOutputStream(zip)))
+        try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip)))
         {
             for (Map.Entry<String, byte[]> entry : entries.entrySet())
             {

@@ -3,7 +3,6 @@ package core;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
@@ -155,7 +154,8 @@ public class testMockCentralStation
             {
                 MarklinLocomotive here = model.getLocByName(name);
 
-                if (here != null && here.getIntUID() == served.getIntUID() && !name.equals(served.getName())) model.deleteLoc(name);
+                if (here != null && here.getIntUID() == served.getIntUID()
+                    && !name.equals(served.getName())) model.deleteLoc(name);
             }
         }
 

@@ -1,5 +1,6 @@
 package ui;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,9 +32,11 @@ import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.DiskState;
+import support.LayoutSandbox;
 import support.MainWindow;
 import support.PageWindow;
 import support.StationRig;
+import support.TestStation;
 import support.Trees;
 
 /**
@@ -53,7 +56,7 @@ public class testRecentLayouts
     private static final String WONT_OPEN = I18n.t("layout.ui.errorInvalidPathOrCorruptData");
 
     private static Runnable putTheOpenedLayoutsBack;
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static File second;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
@@ -64,16 +67,16 @@ public class testRecentLayouts
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
         putTheOpenedLayoutsBack = StationRig.layoutsOpenedNow();
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
         second = copyOfTheTestLayout("tc-recent-layout");
         a = sandbox.getFolder().getAbsolutePath();
         b = second.getAbsolutePath();
 
-        model = support.TestStation.simulatedWithWindow();
+        model = TestStation.simulatedWithWindow();
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
@@ -409,7 +412,8 @@ public class testRecentLayouts
 
             // The run's reason replaces the tip that names the folder, so B is the one item listed.
             assertEquals(listed(item -> item.isEnabled() + " " + item.getToolTipText().replaceAll("<[^>]*>", " ")
-                .replaceAll("\\s+", " ").trim()), Collections.singletonList("false " + I18n.t("ui.main.errorNoEditsWhileRunning")),
+                .replaceAll("\\s+", " ").trim()),
+                Collections.singletonList("false " + I18n.t("ui.main.errorNoEditsWhileRunning")),
                 "a recent layout is not grayed with the run's reason while a route runs");
 
             JMenuItem folder = Components.onTheEventThread(() ->

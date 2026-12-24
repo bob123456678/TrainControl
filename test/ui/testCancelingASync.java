@@ -1,14 +1,20 @@
 package ui;
 
+import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.FutureTask;
@@ -18,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
@@ -26,15 +33,18 @@ import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
+import javax.swing.text.JTextComponent;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.Display;
@@ -43,6 +53,7 @@ import support.MainWindow;
 import support.NoExit;
 import support.PageWindow;
 import support.Questions;
+import support.Scenario;
 import support.Settle;
 import support.StandInStation;
 import support.StationRig;
@@ -65,14 +76,14 @@ public class testCancelingASync
     private static final String FAILED = I18n.f("ui.syncFailedRetry", "\u0000").split("\u0000")[0];
 
     /** A local layout folder of four pages, read from a copy. */
-    private static final File SWITCH_FROM = support.Scenario.folderFor("cs3-main-layout");
+    private static final File SWITCH_FROM = Scenario.folderFor("cs3-main-layout");
 
     @BeforeClass
     public static void needsADisplay()
     {
         Display.needed("the busy window and the main window need a display");
 
-        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
     }
 
     /**
@@ -370,7 +381,7 @@ public class testCancelingASync
         whileStartingUp(ui ->
         {
             NoExit noExit = new NoExit();
-            File data = new File(System.getProperty(org.traincontrol.util.Util.DATA_DIR_PROPERTY));
+            File data = new File(System.getProperty(Util.DATA_DIR_PROPERTY));
             String before = files(data);
             List<Throwable> thrown = new ArrayList<>();
 
@@ -454,7 +465,7 @@ public class testCancelingASync
     /** Every file under `root` with its size and time, one per line. */
     private static String files(File root) throws Exception
     {
-        try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(root.toPath()))
+        try (Stream<Path> all = Files.walk(root.toPath()))
         {
             return all.filter(Files::isRegularFile).sorted().map(p -> p + " " + p.toFile().length() + ' '
                 + p.toFile().lastModified() + '\n').collect(Collectors.joining());
@@ -575,7 +586,7 @@ public class testCancelingASync
         return Components.onTheEventThread(() ->
         {
             Object shown = MainWindow.<JComboBox<?>>part(ui, "LayoutList").getSelectedItem();
-            java.util.Set<Object> own = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            Set<Object> own = Collections.newSetFromMap(new IdentityHashMap<>());
 
             own.addAll(rig.model.getLayout(String.valueOf(shown)).getAll());
 
@@ -857,8 +868,8 @@ public class testCancelingASync
             final String before = everythingOf(rig, ui), setup = ui.getActiveDiagramConfiguration();
             final List<String> pages = rig.model.getLayoutList();
 
-            java.nio.file.Path index = java.nio.file.Paths.get(Preference.LAYOUT_FOLDER.text(), "config", "gleisbild.cs2");
-            java.nio.file.Path away = index.resolveSibling("away");
+            Path index = Paths.get(Preference.LAYOUT_FOLDER.text(), "config", "gleisbild.cs2");
+            Path away = index.resolveSibling("away");
 
             Files.move(index, away);
             rig.station.dropping = "/";
@@ -951,7 +962,7 @@ public class testCancelingASync
     private static void onARailwayWithTrains(StationRig.OnTheWindow claim) throws Exception
     {
         StationRig built = new StationRig(Files.createTempDirectory("tc-failed-switch").toFile(), cs3(), true, true,
-            support.Scenario.folderFor("live-snapshot"));
+            Scenario.folderFor("live-snapshot"));
 
         // The start-up says which of the setup's trains the database lacks
         try (Answering startUp = Answering.start(message -> Answering.pressAt(0)))
@@ -991,7 +1002,7 @@ public class testCancelingASync
     }
 
     /** This work started on a thread of its own. */
-    private static <T> FutureTask<T> started(java.util.concurrent.Callable<T> work)
+    private static <T> FutureTask<T> started(Callable<T> work)
     {
         FutureTask<T> task = new FutureTask<>(work);
 
@@ -1242,8 +1253,8 @@ public class testCancelingASync
             Object message = Components.find(popup, JOptionPane.class, null).getMessage();
 
             // A message of components says what its texts say
-            out.add(!(message instanceof java.awt.Component) ? String.valueOf(message) : Components.all(popup,
-                javax.swing.text.JTextComponent.class,
+            out.add(!(message instanceof Component) ? String.valueOf(message) : Components.all(popup,
+                JTextComponent.class,
                     null).stream().map(t -> t.getText()).collect(Collectors.joining("\n")));
         }
 

@@ -4,16 +4,21 @@ import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.prefs.Preferences;
+import javax.swing.JComboBox;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import static org.testng.Assert.assertNotNull;
@@ -206,7 +211,7 @@ public final class StationRig implements AutoCloseable
     {
         this.model.debug(true);
 
-        ((java.util.concurrent.atomic.AtomicInteger) Reflect.get(MarklinControlStation.class, this.model,
+        ((AtomicInteger) Reflect.get(MarklinControlStation.class, this.model,
             "failFirstSyncsLeft")).set(1);
     }
 
@@ -231,7 +236,7 @@ public final class StationRig implements AutoCloseable
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.JComboBox<?> box = MainWindow.part(ui, "LayoutList");
+            JComboBox<?> box = MainWindow.part(ui, "LayoutList");
             List<String> pages = new ArrayList<>();
 
             for (int i = 0; i < box.getItemCount(); i++) pages.add(String.valueOf(box.getItemAt(i)));
@@ -303,7 +308,7 @@ public final class StationRig implements AutoCloseable
     /** What the opened layouts' preferences are now; run, it puts them back so, unset ones too. */
     public static Runnable layoutsOpenedNow()
     {
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final Preferences prefs = TrainControlUI.getPrefs();
         final String recent = prefs.get(Preference.RECENT_LAYOUTS.key, null);
         final String lastLocal = prefs.get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
 
@@ -324,7 +329,7 @@ public final class StationRig implements AutoCloseable
     public static final String[] INDEXES_WITH_NO_PAGE = {"", "not a page index\r\nat all\r\n"};
 
     /** A new folder whose `config/gleisbild.cs2` holds `index` and nothing else. */
-    public static File folderWithTheIndex(String index) throws java.io.IOException
+    public static File folderWithTheIndex(String index) throws IOException
     {
         File folder = Files.createTempDirectory("tc-index-no-page").toFile();
         File config = new File(folder, "config");
@@ -449,8 +454,8 @@ public final class StationRig implements AutoCloseable
     {
         this.model.downloadLayout(to);
         String[] names = new File(to, "config").list();
-        java.util.Arrays.sort(names);
-        return java.util.Arrays.toString(names);
+        Arrays.sort(names);
+        return Arrays.toString(names);
     }
 
     /** What the model logged since the rig opened or the last call, less the lines that vary between runs. */

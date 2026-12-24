@@ -4,17 +4,23 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import java.awt.AWTEvent;
+import java.awt.Component;
+import java.awt.Frame;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeListener;
+import java.io.File;
+import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Scanner;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,11 +32,13 @@ import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.Startup;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -41,7 +49,9 @@ import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.Display;
+import support.LayoutSandbox;
 import support.MainWindow;
+import support.NoExit;
 import support.Reflect;
 import support.SourceOf;
 import support.StandInStation;
@@ -63,9 +73,9 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
     private final Preferences prefs = TrainControlUI.getPrefs();
     private String storedAddress;
-    private support.NoExit noExit;
+    private NoExit noExit;
     private Watcher watcher;
-    private support.LayoutSandbox sandbox;
+    private LayoutSandbox sandbox;
 
     @BeforeMethod
     public void setUp() throws Exception
@@ -73,12 +83,12 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         Display.needed("start-up's questions are dialogs");
 
         // Start-up is refused before any layout is read, but if it ever got that far it must not reach the operator's
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
         storedAddress = prefs.get(Preference.CENTRAL_STATION_IP.key, null);
         prefs.remove(Preference.CENTRAL_STATION_IP.key);
 
-        noExit = new support.NoExit();
+        noExit = new NoExit();
         System.setSecurityManager(noExit);
 
         watcher = new Watcher();
@@ -239,7 +249,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             shown.countDown();
         }))
         {
-            Object found = new org.traincontrol.gui.Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"),
+            Object found = new Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"),
                 scan, new AtomicBoolean());
 
             assertEquals(found, "found", "the busy sign was not on screen while the scan ran");
@@ -414,13 +424,13 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             }
 
             @Override
-            public void checkPermission(java.security.Permission permission)
+            public void checkPermission(Permission permission)
             {
                 if ("setWindowAlwaysOnTop".equals(permission.getName())) throw new SecurityException("not on top");
             }
 
             @Override
-            public void checkPermission(java.security.Permission permission, Object context)
+            public void checkPermission(Permission permission, Object context)
             {
             }
         });
@@ -440,7 +450,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             // The box that was built but never shown
             Components.run(() ->
             {
-                for (java.awt.Window w : java.awt.Window.getWindows())
+                for (Window w : Window.getWindows())
                 {
                     if (!w.isShowing() && Components.inside(w, JOptionPane.class) != null) w.dispose();
                 }
@@ -511,8 +521,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * next check: an address nobody answers, its "no response" box, the question (the same address typed again), the
      * box again, then Cancel.  Meanwhile the question hangs off no hidden window, and the box after it off the window.
      *
-     * MUTATION: in `MarklinControlStation.init`, drop `screen.connectingFailed(showing, true)` before the address question, and the
-     * question is asked over "Connecting...".
+     * MUTATION: in `MarklinControlStation.init`, drop `screen.connectingFailed(showing, true)` before the address
+     * question, and the question is asked over "Connecting...".
      */
     @Test(timeOut = 90000)
     public void testTheNoticeIsOffWhileTheAddressIsAskedAgain() throws Exception
@@ -552,7 +562,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     /** The main window on screen, or null. */
     private static TrainControlUI mainWindowShowing()
     {
-        return Components.onTheEventThread(() -> (TrainControlUI) Arrays.stream(java.awt.Frame.getFrames())
+        return Components.onTheEventThread(() -> (TrainControlUI) Arrays.stream(Frame.getFrames())
             .filter(f -> f instanceof TrainControlUI && f.isShowing()).findAny().orElse(null));
     }
 
@@ -567,7 +577,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     {
         Components.run(() ->
         {
-            for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
+            for (Window w : Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
         });
     }
 
@@ -580,15 +590,15 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 60000)
     public void testAHeadlessStartUpThrowsHeadlessException() throws Exception
     {
-        String jvm = new java.io.File(System.getProperty("java.home") + "/bin",
-            java.io.File.separatorChar == '\\' ? "java.exe" : "java").getPath();
+        String jvm = new File(System.getProperty("java.home") + "/bin",
+            File.separatorChar == '\\' ? "java.exe" : "java").getPath();
 
         Process headless = new ProcessBuilder(jvm, "-Djava.awt.headless=true", "-cp",
             System.getProperty("java.class.path"), Headless.class.getName()).redirectErrorStream(true).start();
 
         headless.getOutputStream().close();
 
-        String said = new java.util.Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+        String said = new Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
 
         assertTrue(said.contains("tell: java.awt.HeadlessException"), "tellAtStartUp headless: " + said);
         assertTrue(said.contains("init: java.awt.HeadlessException"), "init with a window, headless: " + said);
@@ -711,7 +721,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         if (button != null && cancel)
         {
-            javax.swing.Timer press = new javax.swing.Timer(1000, e ->
+            Timer press = new Timer(1000, e ->
             {
                 if (!sign.isShowing()) return;
 
@@ -820,7 +830,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         {
             if (SwingUtilities.isEventDispatchThread() || !(event instanceof HierarchyEvent)) return;
 
-            java.awt.Component c = ((HierarchyEvent) event).getComponent();
+            Component c = ((HierarchyEvent) event).getComponent();
 
             Object pane = c instanceof JOptionPane ? c : SwingUtilities.getAncestorOfClass(JOptionPane.class, c);
 

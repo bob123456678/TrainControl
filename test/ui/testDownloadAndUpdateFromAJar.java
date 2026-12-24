@@ -1,8 +1,10 @@
 package ui;
 
+import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -49,10 +51,14 @@ import support.Answering;
 import support.Components;
 import support.DiskState;
 import support.EditorWindow;
+import support.LayoutSandbox;
 import support.MainWindow;
 import support.Menus;
+import support.NoExit;
+import support.SavedData;
 import support.StandInStation;
 import support.StandingTrain;
+import support.TestStation;
 import support.Trees;
 
 /**
@@ -83,9 +89,9 @@ public class testDownloadAndUpdateFromAJar
     private static final String REFUSED_WHILE_RUNNING = I18n.t("ui.update.refusedWhileRunning");
 
     /** The update rewrites the run's saved data, which the next classes in the lane read. */
-    private static final support.SavedData FOUND = support.SavedData.take();
+    private static final SavedData FOUND = SavedData.take();
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AbstractButton item;
@@ -110,7 +116,7 @@ public class testDownloadAndUpdateFromAJar
     private byte[] runningBytes;
 
     private Set<String> archivesBefore;
-    private support.NoExit guard;
+    private NoExit guard;
 
     /** The train a claim's stopped run left standing, and where, as `StandingTrain.leaveATrainWhereARunWould` answers. */
     private String train;
@@ -122,7 +128,7 @@ public class testDownloadAndUpdateFromAJar
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
         // The update's backup goes into the data folder; only the runners give a test run one of its own
         if (System.getProperty(Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
@@ -131,7 +137,7 @@ public class testDownloadAndUpdateFromAJar
                 + " (one.sh and battery.sh give it one)");
         }
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
         server = new StandInStation((path, n) -> served);
 
         // No check against the internet: off before the window is built, in this run's preferences, and put back
@@ -143,7 +149,7 @@ public class testDownloadAndUpdateFromAJar
         sizeWas = UpdateFlow.LATEST_DOWNLOAD_SIZE;
         digestWas = UpdateFlow.LATEST_DOWNLOAD_DIGEST;
 
-        model = support.TestStation.simulatedWithWindow();
+        model = TestStation.simulatedWithWindow();
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
@@ -208,7 +214,7 @@ public class testDownloadAndUpdateFromAJar
         assertTrue(isItself(), "precondition: Download Update is not itself: \"" + item.getText() + "\"");
 
         SelfUpdate.runningJarForTests(running);
-        guard = new support.NoExit(true);
+        guard = new NoExit(true);
         System.setSecurityManager(guard);
     }
 
@@ -875,7 +881,7 @@ public class testDownloadAndUpdateFromAJar
 
             return bytes.toByteArray();
         }
-        catch (java.io.IOException e)
+        catch (IOException e)
         {
             throw new IllegalStateException(e);
         }

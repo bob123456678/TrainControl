@@ -4,14 +4,25 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import static org.testng.Assert.assertTrue;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
@@ -36,7 +47,7 @@ public final class StandInStation implements AutoCloseable
 
     private final Map<String, AtomicInteger> requests = new ConcurrentHashMap<>();
 
-    private final java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    private final List<String> log = Collections.synchronizedList(new ArrayList<>());
 
     /** A path whose answers promise their whole length and stop part way, at a new length each time, as a dropped line. */
     public volatile String cutOff;
@@ -44,7 +55,7 @@ public final class StandInStation implements AutoCloseable
     /** A path whose answer sends its headers and half its body, then waits for `held` to open (FR-265). */
     public volatile String heldAfterHeaders;
 
-    public volatile java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(0);
+    public volatile CountDownLatch held = new CountDownLatch(0);
 
     /** The start of the paths the connection is dropped on with no answer, as a station gone; null for none. */
     public volatile String dropping;
@@ -54,8 +65,8 @@ public final class StandInStation implements AutoCloseable
 
     // The start of the paths `hold` holds, or null; the latches open once one is asked for, and at `release`
     private volatile String holding;
-    private volatile java.util.concurrent.CountDownLatch heldAsked = new java.util.concurrent.CountDownLatch(1);
-    private volatile java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(0);
+    private volatile CountDownLatch heldAsked = new CountDownLatch(1);
+    private volatile CountDownLatch released = new CountDownLatch(0);
 
     public StandInStation(BiFunction<String, Integer, byte[]> answer) throws IOException
     {
@@ -82,7 +93,7 @@ public final class StandInStation implements AutoCloseable
                 {
                     out.write(body, 0, body.length / 2);
                     out.flush();
-                    this.held.await(60, java.util.concurrent.TimeUnit.SECONDS);
+                    this.held.await(60, TimeUnit.SECONDS);
                     out.write(body, body.length / 2, body.length - body.length / 2);
                 }
                 catch (InterruptedException e)
@@ -133,15 +144,15 @@ public final class StandInStation implements AutoCloseable
     /** From now, a request for a path starting with this waits for its answer until {@link #release}, a minute at most. */
     public void hold(String path)
     {
-        this.heldAsked = new java.util.concurrent.CountDownLatch(1);
-        this.released = new java.util.concurrent.CountDownLatch(1);
+        this.heldAsked = new CountDownLatch(1);
+        this.released = new CountDownLatch(1);
         this.holding = path;
     }
 
     /** Waits until a held path is asked for, a minute at most; whether it was. */
     public boolean awaitHeld() throws InterruptedException
     {
-        return this.heldAsked.await(60, java.util.concurrent.TimeUnit.SECONDS);
+        return this.heldAsked.await(60, TimeUnit.SECONDS);
     }
 
     /** The held requests are answered, and every one after. */
@@ -153,7 +164,7 @@ public final class StandInStation implements AutoCloseable
 
     private void waitIfHeld(String path)
     {
-        final java.util.concurrent.CountDownLatch until = this.released;
+        final CountDownLatch until = this.released;
 
         if (this.holding == null || !path.startsWith(this.holding)) return;
 
@@ -161,7 +172,7 @@ public final class StandInStation implements AutoCloseable
 
         try
         {
-            until.await(60, java.util.concurrent.TimeUnit.SECONDS);
+            until.await(60, TimeUnit.SECONDS);
         }
         catch (InterruptedException e)
         {
@@ -179,20 +190,20 @@ public final class StandInStation implements AutoCloseable
     /** Every path asked for, with its count, in path order. */
     public String asked()
     {
-        return new java.util.TreeMap<>(this.requests).toString();
+        return new TreeMap<>(this.requests).toString();
     }
 
     /** Every request since the last forget, in the order it came: the path, and the query string when it has one. */
-    public java.util.List<String> log()
+    public List<String> log()
     {
         synchronized (this.log)
         {
-            return new java.util.ArrayList<>(this.log);
+            return new ArrayList<>(this.log);
         }
     }
 
     /** Forgets, runs the action, and lists what it returned and the requests it made, in order, one to a line. */
-    public String recorded(String title, java.util.concurrent.Callable<Object> action) throws Exception
+    public String recorded(String title, Callable<Object> action) throws Exception
     {
         forget();
 
@@ -330,11 +341,12 @@ public final class StandInStation implements AutoCloseable
      */
     private static byte[] withLocomotiveRoutes(boolean is260)
     {
-        String text = new String(file(is260 ? "test/CS3_automatics_v260.json" : "test/CS3_automatics.json"), StandardCharsets.UTF_8);
-        org.json.JSONArray more = new org.json.JSONArray(new String(file("test/CS3_automatics_lok.json"), StandardCharsets.UTF_8));
-        Object parsed = new org.json.JSONTokener(text).nextValue();
-        org.json.JSONArray list = parsed instanceof org.json.JSONArray ? (org.json.JSONArray) parsed
-            : ((org.json.JSONObject) parsed).getJSONArray("automatics");
+        String text = new String(file(is260 ? "test/CS3_automatics_v260.json" : "test/CS3_automatics.json"),
+            StandardCharsets.UTF_8);
+        JSONArray more = new JSONArray(new String(file("test/CS3_automatics_lok.json"), StandardCharsets.UTF_8));
+        Object parsed = new JSONTokener(text).nextValue();
+        JSONArray list = parsed instanceof JSONArray ? (JSONArray) parsed
+            : ((JSONObject) parsed).getJSONArray("automatics");
 
         for (int i = 0; i < more.length(); i++) list.put(more.get(i));
 
@@ -357,12 +369,12 @@ public final class StandInStation implements AutoCloseable
     /** Whether the model takes its station for a CS3, set as a sync's detection sets it. */
     public static void setCS3(MarklinControlStation model, boolean cs3) throws ReflectiveOperationException
     {
-        java.lang.reflect.Field f = MarklinControlStation.class.getDeclaredField("isCS3");
+        Field f = MarklinControlStation.class.getDeclaredField("isCS3");
         f.setAccessible(true);
         f.set(model, cs3);
 
         // As a fresh start has it: the type is a guess until a sync reads it
-        java.lang.reflect.Field learned = MarklinControlStation.class.getDeclaredField("typeLearned");
+        Field learned = MarklinControlStation.class.getDeclaredField("typeLearned");
         learned.setAccessible(true);
         learned.set(model, false);
     }

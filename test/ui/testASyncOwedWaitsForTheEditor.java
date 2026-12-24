@@ -19,6 +19,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -39,10 +40,15 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.EditorWindow;
+import support.FrozenEditor;
+import support.LayoutSandbox;
 import support.MainWindow;
+import support.Mouse;
+import support.Packets;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
+import support.RouteListDoors;
 import support.StandInStation;
 import support.StationRig;
 import support.TestStationAddress;
@@ -56,11 +62,11 @@ import support.TestStationAddress;
  */
 public class testASyncOwedWaitsForTheEditor
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
-    private static org.json.JSONObject asOpened;
+    private static JSONObject asOpened;
     private static StandInStation station;
     private static String addressWas;
 
@@ -124,7 +130,7 @@ public class testASyncOwedWaitsForTheEditor
     @BeforeMethod
     public void putTheSetupBack() throws Exception
     {
-        support.FrozenEditor.putBack(ui, session, asOpened);
+        FrozenEditor.putBack(ui, session, asOpened);
 
         station.forget();
     }
@@ -132,7 +138,7 @@ public class testASyncOwedWaitsForTheEditor
     @AfterMethod(alwaysRun = true)
     public void closeWhatIsLeft() throws Exception
     {
-        support.FrozenEditor.dispose(editor);
+        FrozenEditor.dispose(editor);
 
         editor = null;
 
@@ -153,7 +159,7 @@ public class testASyncOwedWaitsForTheEditor
     {
         final String name = PREFIX + suffix;
 
-        model.receiveMessage(support.Packets.s88(sensor, false));
+        model.receiveMessage(Packets.s88(sensor, false));
 
         assertTrue(Components.waitFor(() -> model.isFeedbackSet(Integer.toString(sensor)), 5000),
             "precondition: sensor " + sensor + " is not known");
@@ -181,7 +187,7 @@ public class testASyncOwedWaitsForTheEditor
     /** Disable Automatic Firing from the route's right-click menu, waited out until the route is disarmed. */
     private void disarm(String route) throws Exception
     {
-        AbstractButton disable = Components.withText(support.RouteListDoors.rightClick(ui, route),
+        AbstractButton disable = Components.withText(RouteListDoors.rightClick(ui, route),
             I18n.t("route.ui.menuDisableAutoExecution"));
 
         assertNotNull(disable, "precondition: the armed route's menu has no Disable Automatic Firing");
@@ -191,12 +197,12 @@ public class testASyncOwedWaitsForTheEditor
         assertTrue(Components.waitFor(() -> model.getRoute(route) != null && !model.getRoute(route).isEnabled(), 10000),
             "Disable Automatic Firing with the editor open did not disarm " + route);
 
-        support.Mouse.closeMenus();
+        Mouse.closeMenus();
     }
 
     private void openTheEditor()
     {
-        editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
+        editor = FrozenEditor.editorOn(model, ui, session, PAGE);
     }
 
     /** How the editor is closed. */

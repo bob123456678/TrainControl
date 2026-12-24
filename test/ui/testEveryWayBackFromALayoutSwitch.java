@@ -25,6 +25,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.Display;
 import support.EditorWindow;
 import support.MainWindow;
 import support.Mouse;
@@ -50,7 +51,7 @@ public class testEveryWayBackFromALayoutSwitch
     @BeforeMethod
     public void openOnTheStation() throws Exception
     {
-        support.Display.needed("the doors are menu items of the main window");
+        Display.needed("the doors are menu items of the main window");
 
         root = Files.createTempDirectory("tc-way-back").toFile();
         a = new File(root, "A");
@@ -150,8 +151,8 @@ public class testEveryWayBackFromALayoutSwitch
      *
      * MUTATION: leave out the `refuseWhileASyncRuns()` of `TrainControlUI.openLayoutFolder`, and Recent Layouts says
      * nothing and records B as the layout open over A's pages; leave it out of `createAndApplyEmptyLayout`, and Create
-     * New Layout does the same; leave out the log line of `LayoutMenus.openRecentLayout`, and the log does not name B; leave it out
-     * of `switchCSLayoutMenuItemActionPerformed`, and Switch to Central Station Layout clears the pages and says nothing.
+     * New Layout does the same; leave out the log line of `LayoutMenus.openRecentLayout`, and the log does not name B; leave it
+     * out of `switchCSLayoutMenuItemActionPerformed`, and Switch to Central Station Layout clears the pages and says nothing.
      */
     @Test(timeOut = 120000)
     public void testOpeningALayoutWhileASyncRunsSaysSoAndChangesNothing() throws Exception

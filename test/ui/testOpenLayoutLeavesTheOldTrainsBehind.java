@@ -1,5 +1,6 @@
 package ui;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -20,11 +21,12 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.marklin.MarklinLocomotive;
 import support.Answering;
 import support.Components;
 import support.MainWindow;
 import support.Restart;
+import support.Scenario;
 import support.StationRig;
 import support.Trees;
 
@@ -58,9 +60,9 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        restart = Restart.open(support.Scenario.folderFor("live-snapshot"));
+        restart = Restart.open(Scenario.folderFor("live-snapshot"));
 
         model = restart.getModel();
 
@@ -96,7 +98,7 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
         // The other railway, a copy of its own, so the window writes nothing checked in
         final File other = Files.createTempDirectory("tc-other-railway").toFile();
 
-        Trees.copyForTheRun(support.Scenario.folderFor("single-switch"), other);
+        Trees.copyForTheRun(Scenario.folderFor("single-switch"), other);
 
         // The window's page list too, which is where the window takes the switch in
         final List<String> junction = Collections.singletonList("1 - Junction");
@@ -191,7 +193,7 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     /** A locomotive's database record, as "address/length/icon", or null where the database has no such name. */
     private static String record(String name)
     {
-        org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName(name);
+        MarklinLocomotive loc = model.getLocByName(name);
 
         return loc == null ? null : loc.getAddress() + "/" + loc.getTrainLength() + "/" + loc.getImageURL();
     }

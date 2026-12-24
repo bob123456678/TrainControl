@@ -24,6 +24,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
@@ -37,6 +38,7 @@ import support.Settle;
 import support.StandInStation;
 import support.StationRig;
 import support.SyncTable;
+import support.Trees;
 
 /**
  * The sync says in plain words when part of what the Central Station sent could not be read and was left as it was
@@ -149,7 +151,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 }
 
                 // The next start, the folder back
-                support.Trees.copyForTheRun(new File("test/test_layout"), new File(folder));
+                Trees.copyForTheRun(new File("test/test_layout"), new File(folder));
                 rig.model.clearLayouts();
                 assertTrue(rig.model.syncWithCS2() >= 0, "the next start's sync failed");
                 assertTrue(rig.model.getLayoutList().contains("1 - Main") && !ui.isRemoteLayout(), "the folder back,"
@@ -397,7 +399,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
             MarklinLocomotive loc = rig.model.newDCCLocomotive("PS train", 1931);
 
-            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             JFrame window = new JFrame();
 
@@ -456,7 +458,10 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
         });
     }
 
-    /** The start-up's own sync, made by the application's init against a station whose routes cannot be read, raises the notice. */
+    /**
+     * The start-up's own sync, made by the application's init against a station whose routes cannot be read, raises the
+     * notice.
+     */
     @Test
     public void testTheStartUpSaysSoToo() throws Exception
     {

@@ -17,10 +17,13 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import support.Components;
 import support.Display;
+import support.LayoutSandbox;
 import support.MainWindow;
 import support.ProgramConstants;
+import support.SandboxedWindow;
 import support.StandInStation;
 import support.StationRig;
+import support.TestStation;
 import support.TestStationAddress;
 
 /**
@@ -38,7 +41,7 @@ public class testBusyDialogInteraction
     /** One model for the class: stop() gives the Central Station's UDP port back too late for a second. */
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static String addressWas;
 
     /** The window of a claim that needs one. */
@@ -49,9 +52,9 @@ public class testBusyDialogInteraction
     {
         Display.needed("BusyDialog is a window - this needs a display");
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
         addressWas = TestStationAddress.get();
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
     }
 
@@ -309,7 +312,7 @@ public class testBusyDialogInteraction
     private void openAWindow() throws Exception
     {
         ui = Components.onTheEventThread(TrainControlUI::new);
-        support.SandboxedWindow.wire(ui, model);
+        SandboxedWindow.wire(ui, model);
     }
 
     private int syncThroughTheWindow()
