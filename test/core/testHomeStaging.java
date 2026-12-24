@@ -647,8 +647,7 @@ public class testHomeStaging
      * Deleting a locomotive releases its claim, so the station can be claimed again.
      *
      * Without this the station stays spoken for by something that no longer exists, and nothing placed
-     * there afterwards could ever have a home - the same leak that outlived deleted locomotives in the
-     * exclusion sets until it was found.
+     * there afterwards could ever have a home.
      */
     @Test
     public void testDeletingALocomotiveReleasesItsHome() throws Exception
@@ -682,8 +681,7 @@ public class testHomeStaging
      *
      * The reachability check asks whether each locomotive can get from where it is to its home.  Asked
      * of a locomotive already at home that is a route from a point to itself, which exists only if the
-     * track loops - so on a line the check called a perfectly ordered layout impossible.  Everything
-     * already being home is now settled before reachability is considered at all.
+     * track loops, so everything already being home is settled before reachability is considered.
      */
     @Test
     public void testAlreadyHomeIsReportedOnALayoutWithNoWayBack()
@@ -831,11 +829,8 @@ public class testHomeStaging
      * With capture on, a staging run records nothing.
      *
      * Capture appends every path a locomotive starts to the timetable - and a staging run IS the
-     * timetable, walked by a loop that re-reads its own size.  So capture turned the run into a
-     * quine: each move appended a copy of itself, the loop walked into the copies, each copy failed
-     * validation because the locomotive now stood at its path's end, and a run whose trains had all
-     * arrived ended in an emergency stop and a failure dialog.  Excluding the append for the duration
-     * is the fix; excluding it only around the load - which is what shipped first - was not.
+     * timetable, walked by a loop that re-reads its own size: each move would append a copy of itself,
+     * and the loop would walk into the copies and end in an emergency stop.
      */
     @Test
     public void testAStagingRunIsNotCapturedIntoItsOwnTimetable() throws Exception
@@ -852,14 +847,9 @@ public class testHomeStaging
         assertTrue(staged > 0, "precondition: the plan must have put something in the timetable");
         assertTrue(layout.isTimetableSequential(), "precondition: a staged plan runs sequentially");
 
-        // What executePath does for each move it starts.  Reached by reflection rather than through a
-        // hook added to production code: the guard under test lives in addTimetableEntry, and a method
-        // that exists only so a test can reach it is the kind of thing this review round removed.
-        //
-        // The flag is set the same way, because the guard is on the RUN and not on staging: a normal
-        // timetable run with capture on appended itself too, and its retries never give up, so it
-        // never finished at all.  Excluding only staging fixed one of two identical entrances.
-        Reflect.set(Layout.class, layout, "timetableExecuting", true);
+        // What executePath does for each move it starts.  The flag is the RUN's and not staging's: a normal
+        // timetable run with capture on would append itself too.
+        running(layout, false, true);
 
         for (HomeStaging.Move move : layout.planReturnToHome().getMoves())
         {
@@ -867,7 +857,7 @@ public class testHomeStaging
                 move.getLocomotive(), move.getPath(), 0L);
         }
 
-        Reflect.set(Layout.class, layout, "timetableExecuting", false);
+        running(layout, false, false);
 
         assertEquals(layout.getTimetable().size(), staged,
             "a timetable run appended itself to the list it was executing - the dispatch loop would "
@@ -1003,10 +993,8 @@ public class testHomeStaging
 
         assertTrue(plan.isPossible(), "outcome was " + plan.getOutcome());
         // Exactly three, not merely at least three.  A swap cannot be done in two, and A* with an
-        // admissible heuristic returns the shortest plan - so this is also the regression test for the
-        // priority queue: it was ordered on a score map the relaxation rewrote, which changed an
-        // enqueued entry's priority in place and let polls return states that were not the cheapest.
-        // A search that explores out of order can still reach the goal, but by a longer route.
+        // admissible heuristic returns the shortest plan: a search that explores out of order can still
+        // reach the goal, but by a longer route.
         assertEquals(plan.getMoves().size(), 3,
             "a swap needs one locomotive moved out of the way and back, and no more: " + plan.getMoves());
 
@@ -1029,11 +1017,8 @@ public class testHomeStaging
      * belongs.  Nothing is wrong with the arrangement except that it is in the way, so the plan has to
      * park that locomotive on the siding, let the other through, and put it back.
      *
-     * This is the shape a real layout produced: a locomotive could not reach its home because a
-     * correctly-placed train stood on the only corridor to it.  The planner reported that as
-     * impossible, because it asked whether any of a handful of routes computed WITHOUT regard to
-     * occupancy happened to be clear, rather than whether a clear route existed.  On a layout with
-     * loops those routes share the busy stretch, so they were all blocked at once.
+     * The planner has to ask whether a clear route EXISTS, not whether one of a handful computed without
+     * regard to occupancy happens to be clear: on a layout with loops those share the busy stretch.
      */
     @Test
     public void testALocomotiveAtHomeStepsAsideAndReturns()
@@ -1063,12 +1048,8 @@ public class testHomeStaging
     /**
      * Deleting a station releases the home claim on it.
      *
-     * The claim map is keyed by locomotive and valued by point, and releasing was wired only into the
-     * key side: deleting a locomotive frees its claim, deleting its home did not.  A claim that
-     * outlives its station is worse than a leak - the locomotive still counts as misplaced, so Return
-     * Home stays lit, and pressing it reports that the locomotive cannot reach a station that is no
-     * longer on the graph.  Stable, unactionable, and only escapable by re-creating the station or
-     * reloading the file.
+     * A claim that outlives its station leaves the locomotive counted as misplaced: Return Home stays lit,
+     * and pressing it reports that the locomotive cannot reach a station no longer on the graph.
      */
     @Test
     public void testDeletingAStationReleasesTheHomeClaimOnIt() throws Exception
@@ -1092,7 +1073,6 @@ public class testHomeStaging
             "the claim outlived the station it was held against");
 
         // LOC_B is still homed and still at home, so the only homed locomotive is where it belongs.
-        // Before the fix this said IMPOSSIBLE, naming a station that is no longer on the graph.
         assertEquals(layout.triageReturnToHome(), HomeStaging.Outcome.ALREADY_HOME,
             "a locomotive whose home was deleted is homeless, not permanently unable to reach home");
     }
@@ -1150,21 +1130,14 @@ public class testHomeStaging
                 "no artificial delay: the retry loop holds moves back when the path is busy");
         }
 
-        // Nothing is asserted about capture here any more.  Loading used to switch it off, and this
-        // line pinned that - but it only ever passed because the default is off, so it would have gone
-        // on passing had the behavior broken.  Capture is now left exactly as the operator set it, and
-        // the guarantee that a run does not record itself lives where it is actually enforced:
-        // testAStagingRunIsNotCapturedIntoItsOwnTimetable.
     }
 
     /**
      * A staging plan must be flagged to run one train at a time, and any other timetable must not be.
      *
-     * This is the fix for a real failure: executeTimetable normally dispatches an entry as soon as the
-     * one before it has STARTED, and executePath locks a whole path up front.  Two staging moves
-     * overlapping therefore contended for an edge the planner - which models nothing as moving - never
-     * considered, and the second retried forever on a fixed path it could not abandon, while a free
-     * alternative existed that only live path selection would have found.
+     * executeTimetable normally dispatches an entry as soon as the one before it has STARTED, and
+     * executePath locks a whole path up front.  Two staging moves overlapping would contend for an edge the
+     * planner - which models nothing as moving - never considered, and the second would retry forever.
      */
     @Test
     public void testStagingPlansAreFlaggedSequentialAndOtherTimetablesAreNot()
@@ -1772,10 +1745,8 @@ public class testHomeStaging
      * A retired Layout refuses a path outright rather than part-running it.
      *
      * Reloading the autonomy file builds a new Layout, and the version counter is static, so the old
-     * one is retired while whatever holds it carries on.  Every speed write was already fenced, so no
-     * train moved - but the path was locked and every switch and signal on it commanded first, and the
-     * fence-abort then returned before the completion block that removes the locomotive from
-     * activeLocomotives.  That strand is what left isRunning() true for the rest of the session.
+     * one is retired while whatever holds it carries on.  Part-running would lock the path, command its
+     * switches, and strand the locomotive in activeLocomotives, leaving isRunning() true for the session.
      */
     @Test
     public void testARetiredLayoutRefusesToRunAPath() throws Exception
@@ -1805,11 +1776,9 @@ public class testHomeStaging
     /**
      * A retired Layout stops executing its timetable instead of waiting for a train that will never run.
      *
-     * The dispatch loop waits for the entry ahead to leave activeLocomotives before starting the next
-     * one.  On a retired Layout that entry is the strand above, nothing reachable from the UI can call
-     * stopLocomotives() on a graph getAutoLayout() no longer resolves to, and the executor never
-     * returned - so the staging worker holding it never reached its finally, and every surface asking
-     * isAutonomyBusy answered "trains are moving" until TrainControl was restarted.
+     * The dispatch loop waits for the entry ahead to leave activeLocomotives before starting the next one.
+     * On a retired Layout nothing reachable from the UI can stop it, so every surface asking isAutonomyBusy
+     * would answer "trains are moving" until TrainControl was restarted.
      *
      * The timeout is the assertion: without the fence this call does not come back.
      */
@@ -1912,13 +1881,13 @@ public class testHomeStaging
         String to = victim.getEnd().getName();
         String point = layout.getPoints().iterator().next().getName();
 
-        Reflect.set(Layout.class, layout, "running", true);
+        running(layout, true, false);
 
         assertTrue(layout.isRunning() && !layout.isStagingInProgress(), "precondition: the run is not seen");
 
         assertNoEditGoesThrough(layout, victim, point, "while a run was going (OB-264)");
 
-        Reflect.set(Layout.class, layout, "running", false);
+        running(layout, false, false);
 
         assertNotNull(layout.getPoint(point), "the point was deleted after all");
 
@@ -1940,10 +1909,8 @@ public class testHomeStaging
      * The model can see a staging flow, not merely a dispatched run.
      *
      * Six guards ask the *model* whether autonomy is busy - locomotive delete, rename, address change,
-     * the rename-proposal pass, the diagram save, and the sync's address adoption - and the model
-     * answered on isRunning() alone.  Nothing is dispatched while a plan is being derived, so all six
-     * read the planning window as idle: a locomotive could be deleted out from under a plan about to
-     * drive it, or re-addressed so the plan's commands reach a decoder the train no longer answers.
+     * the rename-proposal pass, the diagram save, and the sync's address adoption.  Nothing is dispatched
+     * while a plan is being derived, so on isRunning() alone all six would read the planning window as idle.
      *
      * The flag has to live on the Layout rather than the UI, because the sync deferral is model-side
      * and no UI predicate can ever cover it.
@@ -2005,12 +1972,8 @@ public class testHomeStaging
      * getHomeStation answers with the positional fallback as well as the assignments, which is right
      * for the planner - Return Home moves a locomotive back to where it started whether or not anyone
      * said so.  It is wrong for the locomotive list, which paints "standing at home" teal: on a graph
-     * nobody has assigned anything on, every placed locomotive is standing on its derived home, so the
-     * whole list went teal while the graph - which reads the assignments - outlined nothing.
-     *
-     * Assigning one locomotive elsewhere then moves the count for locomotives nobody touched, because
-     * an assignment makes rebuildHomeStations refuse the fallback claims that collide with it.  That is
-     * the shape of the reported bug, and this pins the difference the two readings produce.
+     * nobody has assigned anything on, every placed locomotive is standing on its derived home, and the
+     * whole list would go teal while the graph - which reads the assignments - outlines nothing.
      */
     @Test
     public void testADerivedHomeIsNotAnAssignment() throws Exception
@@ -2514,6 +2477,13 @@ public class testHomeStaging
     private static void setReversible(boolean state, String... names)
     {
         for (String name : names) loc(name).setReversible(state);
+    }
+
+    /** Marks the railway as under way, or its timetable, as `executeTimetable` does: dispatching nothing. */
+    private static void running(Layout layout, boolean running, boolean timetable) throws Exception
+    {
+        Reflect.set(Layout.class, layout, "running", running);
+        Reflect.set(Layout.class, layout, "timetableExecuting", timetable);
     }
 
     /** Holds a station back while another point is occupied (FR-001). */
@@ -3382,11 +3352,8 @@ public class testHomeStaging
      * route is exactly where an operator writes "not this one, not here" without wanting to sever the
      * route.
      *
-     * Made to block passage as well, briefly, and reverted: on the author's own layout that removed 45%
-     * of the reachable station pairs for two locomotives, and Return Home then ran its search out
-     * instead of finding the plan that was there before.  A line graph is used here rather than the
-     * ring, so passing through HS B is the only way to reach HS C and the test cannot be satisfied by
-     * the long way round.
+     * A line graph is used here rather than the ring, so passing through HS B is the only way to reach
+     * HS C and the test cannot be satisfied by the long way round.
      */
     @Test
     public void testAStationExclusionStopsParkingNotPassing() throws Exception
@@ -3443,10 +3410,8 @@ public class testHomeStaging
     /**
      * A train parked on a deactivated point still holds its detection section.
      *
-     * A section is electrical: taking a siding out of service does not lift the train standing on it
-     * off the rails.  The mutual-exclusion rule skipped inactive siblings, so the planner would route
-     * a second train into the active twin of that section - and the runtime, reading the real sensor,
-     * refuses it partway through the run.
+     * A section is electrical: taking a siding out of service does not lift the train standing on it off the
+     * rails, and the runtime, reading the real sensor, refuses a second train into the active twin.
      */
     @Test
     public void testATrainOnAnInactivePointStillClosesItsSection() throws Exception
@@ -3489,10 +3454,8 @@ public class testHomeStaging
         assertFalse(plan.isPossible(),
             "the runtime would refuse this at the first edge, so it must not be planned: " + plan);
 
-        // IMPOSSIBLE, not NO_PLAN_FOUND.  !isPossible() alone was true before the pre-check learned
-        // this rule as well - the search simply found nothing - so it pinned the refusal without
-        // pinning the upgrade.  A locomotive that cannot leave where it stands is provably stuck, and
-        // saying so costs one flag test instead of the whole budget.
+        // IMPOSSIBLE, not NO_PLAN_FOUND: a locomotive that cannot leave where it stands is provably stuck,
+        // and saying so costs one flag test instead of the whole search budget.
         assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
             "a locomotive that cannot depart is proved stuck, not searched for: " + plan);
 
@@ -3555,9 +3518,7 @@ public class testHomeStaging
      * The audit exists to catch the planner drifting from the rules it re-implements, which only works
      * if a clean layout is silent.  Its runtime oracle is getPossiblePaths, which filters destinations
      * on occupancy and station-ness but not on exclusion - pickPath does that separately - so a free
-     * station that excludes the locomotive was reported as a disagreement on every run.  That is two
-     * runtime methods disagreeing with each other, not a planner defect, and on a layout carrying
-     * station exclusions it made the instrument cry wolf exactly where it is meant to be believed.
+     * station that excludes the locomotive must not be reported as a disagreement.
      */
     @Test
     public void testTheParityAuditIsSilentWhenTheTwoAgree() throws Exception
@@ -3579,9 +3540,7 @@ public class testHomeStaging
      *
      * The companion to the exclusion case: the audit's oracle is asked at rest, where the runtime does
      * not apply its inactive-point rule, so it offers departures from a deactivated point that the
-     * planner refuses because staging executes with autonomy running.  That is the third deliberate
-     * divergence, and reporting it would make the instrument cry wolf in the configuration the rule
-     * was just added for.
+     * planner refuses because staging executes with autonomy running: a deliberate divergence.
      */
     @Test
     public void testTheParityAuditIsSilentAboutALocomotiveThatCannotDepart() throws Exception
@@ -3605,10 +3564,7 @@ public class testHomeStaging
      * of them is describing something the layout cannot do - and the runtime would refuse the second
      * arrival, stranding the run halfway through.
      *
-     * The rule used to be expressed by blocking the sensor address, and only for a sensor that was
-     * READING occupied when the snapshot was taken - so on a layout whose feedback was quiet it did
-     * not apply at all, and the planner would put both trains on one section for the runtime to
-     * discover halfway through the run.  It is now structural, in canEnter.
+     * The rule is structural, in canEnter: it applies on a layout whose feedback is quiet too.
      */
     @Test
     public void testTwoActivePointsSharingASensorAreNeverBothOccupied() throws Exception
@@ -3760,12 +3716,10 @@ public class testHomeStaging
     /**
      * A positional home on an exit-only station is a launch pad, and does not block the fleet.
      *
-     * Some layouts stage trains on one-way tracks - departure edges only, re-staged by hand; the
-     * author's graph carries nineteen.  A locomotive loaded there acquires it as its positional
-     * home, autonomy is free to dispatch it, and it can then never return - which, because a plan is
-     * all-or-nothing, made Return Home answer IMPOSSIBLE for the whole fleet for the rest of the
-     * session (found in the wild: MV 1134 on St99).  The graph states the intent topologically, so
-     * the planner now treats such a locomotive as homeless.
+     * Some layouts stage trains on one-way tracks - departure edges only, re-staged by hand.  A
+     * locomotive loaded there acquires it as its positional home, autonomy is free to dispatch it, and it
+     * can then never return - which, because a plan is all-or-nothing, would make Return Home answer
+     * IMPOSSIBLE for the whole fleet.  The planner treats such a locomotive as homeless.
      *
      * An ASSIGNED home on the same station keeps the strict contract - the operator chose it, so it
      * still answers IMPOSSIBLE with the locomotive named.
@@ -3774,10 +3728,8 @@ public class testHomeStaging
     public void testALaunchPadPositionalHomeDoesNotBlockTheFleet() throws Exception
     {
         // Two stations, a siding, and a launch pad whose only edge points INTO the layout.  The
-        // siding matters: the dispatched pad locomotive is parked on the homed one's station, so
-        // the plan exists only if the free agent has somewhere legitimate to step aside to - the
-        // first version of this fixture had no siding, and its READY expectation was impossible
-        // for any planner (the launch pad itself can never be re-entered).
+        // siding matters: the dispatched pad locomotive is parked on the homed one's station, so the plan
+        // exists only if the free agent has somewhere legitimate to step aside to.
         Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
                 station("HS C", 5, null), station("Launch", 4, LOC_B)),
             twoWay("HS A", "HS B", "HS B", "HS C"), edge("Launch", "HS A"));
@@ -3785,7 +3737,7 @@ public class testHomeStaging
         assertTrue(layout.getIncomingEdges(layout.getPoint("Launch")).isEmpty(),
             "precondition: nothing can reach the launch pad");
 
-        // LOC_B was loaded on the pad (positional home Launch), then ran - the wild scenario
+        // LOC_B was loaded on the pad (positional home Launch), then ran
         assertTrue(layout.moveLocomotive(LOC_B, "HS B", false),
             "precondition: the dispatch itself must succeed");
 
@@ -3830,7 +3782,7 @@ public class testHomeStaging
     {
         // X must travel HS A -> HS D -> HS B; the pad shares HS D's sensor, so the locomotive
         // parked on the pad closes HS D (two active points on one section are mutually exclusive).
-        // Pre-fix, the search unwedges itself by shunting the pad locomotive to HS E.
+        // The search could unwedge itself only by shunting the pad locomotive to HS E.
         Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
                 station("HS D", 2, null), station("HS E", 3, null), station("Pad", 2, LOC_B)),
             edge("HS A", "HS D"), edge("HS D", "HS B"), edge("Pad", "HS E"));
@@ -4630,8 +4582,7 @@ public class testHomeStaging
             + " 2026-09-10 there is no fence on this rule at all");
 
         // RUNNING UNDER A TIMETABLE, which is what a Return Home staging run looks like.
-        Reflect.set(Layout.class, layout, "running", true);
-        Reflect.set(Layout.class, layout, "timetableExecuting", true);
+        running(layout, true, true);
 
         assertFalse(layout.isPathClear(path, loc(LOC_A), false),
             "a staging run was allowed into a station held back by an occupied square, so the"
@@ -4639,13 +4590,12 @@ public class testHomeStaging
             + " arrival, would be the stricter half");
 
         // AND FULL AUTONOMY, which is the tier that always refused it.
-        Reflect.set(Layout.class, layout, "timetableExecuting", false);
+        running(layout, true, false);
 
         assertFalse(layout.isPathClear(path, loc(LOC_A), false),
             "full autonomy allowed it, which no version of this rule has ever done");
 
-        Reflect.set(Layout.class, layout, "running", false);
-        Reflect.set(Layout.class, layout, "timetableExecuting", false);
+        running(layout, false, false);
 
         // AND THE CONTROL: with the watched block empty every tier allows it, so the three refusals
         // above are the restriction rather than a path that does not exist.
