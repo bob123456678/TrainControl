@@ -3195,6 +3195,54 @@ public class testTheTrackEditorByHand
             .doClick();
     }
 
+    /**
+     * A key pressed twice before its question is up asks once: Control+T, Control+A, and Escape with an unsaved edit
+     * (OB-652).
+     *
+     * MUTATION: have `aQuestionIsUp` answer false, and this fails.
+     */
+    @Test
+    public void testAKeyPressedTwiceAsksOnce() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        key(editor, KeyEvent.VK_R, true);
+        Components.settle();
+
+        assertTrue(editor.canUndo(), "precondition: nothing is unsaved");
+
+        for (int code : new int[] {KeyEvent.VK_T, KeyEvent.VK_A, KeyEvent.VK_ESCAPE})
+        {
+            Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+
+            // Both in one event, so the second is waiting when the question opens; asked twice, two are up at once
+            SwingUtilities.invokeLater(() ->
+            {
+                for (int press = 0; press < 2; press++)
+                {
+                    editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                        code == KeyEvent.VK_ESCAPE ? 0 : KeyEvent.CTRL_DOWN_MASK, code, KeyEvent.CHAR_UNDEFINED));
+                }
+            });
+
+            assertTrue(Components.waitFor(() -> questionsUp() > 0, 10000), "precondition: key " + code + " asked nothing");
+            Components.settle();
+
+            assertEquals(questionsUp(), 1, "key " + code);
+
+            AskingWindows.closeEveryDialog();
+        }
+
+        discard(editor);
+    }
+
+    private static int questionsUp()
+    {
+        return Components.onTheEventThread(() -> (int) java.util.Arrays.stream(java.awt.Window.getWindows())
+            .filter(window -> window instanceof JDialog && window.isShowing() && ((JDialog) window).isModal()).count());
+    }
+
     /** The refusal on screen, once it shows, as "title|message type|message", answered with its OK. */
     private static String refusalAnswered()
     {
