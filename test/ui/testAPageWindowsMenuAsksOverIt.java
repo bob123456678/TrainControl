@@ -470,8 +470,8 @@ public class testAPageWindowsMenuAsksOverIt
      * Graceful Stop while Return to Home works out its plan is taken, and the plan then runs nothing (OB-565).  The test
      * holds the railway's monitor, which the plan needs, so the stop lands in the planning.
      *
-     * MUTATION: drop the `if (gracefulStopRequested)` check from the gate in `requestReturnToHome`, and his train goes
-     * home.
+     * MUTATION: in `requestReturnToHome`, drop the `if (gracefulStopRequested)` check from the gate and hand the claim and
+     * `executeTimetable` the stops counted then, not at the press, and his train goes home (the check alone stays green).
      */
     @Test
     public void testAStopWhileReturnHomePlansRunsNothing() throws Exception
