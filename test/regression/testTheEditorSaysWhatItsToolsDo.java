@@ -1,28 +1,74 @@
 package regression;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dialog;
+import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+import java.util.TreeSet;
+import javax.swing.AbstractButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JList;
+import javax.swing.JMenu;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.text.Document;
+import javax.swing.UIManager;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
-import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeMethod;
-import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.AutonomyBanner;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.Tool;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
 import support.Diagrams;
+import support.LanguageFit;
+import support.LayoutSandbox;
+import support.Questions;
 import support.Reflect;
+import support.Scenario;
+import support.StationDoors;
+import support.Teardown;
+import support.TestStation;
 import support.Trees;
 
 /**
@@ -62,8 +108,10 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     @AfterMethod(alwaysRun = true)
-    public void tearDown()
+    public void tearDown() throws Exception
     {
+        Questions.closeAll();
+
         Trees.delete(folder);
     }
 
@@ -80,9 +128,9 @@ public class testTheEditorSaysWhatItsToolsDo
             && !I18n.t("autosetup.ui.flyExitNoneChange").contains("taken"), "the exit guard's flyover does not say"
             + " \"occupied\" (MT-569): " + I18n.t("autosetup.ui.flyExitNoneChange"));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
+        final AutonomyEditorPanel panel = StationDoors.inAWindow(session, "main");
 
-        final org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, EMPTY);
+        final StationSettingsWindow window = StationDoors.open(panel, EMPTY);
 
         String[][] items = {{"exitGuard", "autosetup.ui.flyExitNoneChange"}, {"entryGuard", "autosetup.ui.flyEntryNoneChange"}};
 
@@ -114,22 +162,20 @@ public class testTheEditorSaysWhatItsToolsDo
     {
         final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
-        assertNull(markOf(panel, WITH_A_TRAIN), "precondition: the train's square is marked before"
+        assertNull(AutonomyPanel.toolMark(panel, WITH_A_TRAIN), "precondition: the train's square is marked before"
             + " the tool is armed");
 
-        java.lang.reflect.Field field = Reflect.field(AutonomyEditorPanel.class, "whyButton");
+        final AbstractButton why = AutonomyPanel.toolButton(panel, Tool.WHY);
 
-        final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field.get(panel);
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> why.doClick());
+        Components.run(why::doClick);
 
         assertTrue(why.isSelected(), "precondition: Why Not Moving did not arm");
 
-        assertEquals(markOf(panel, WITH_A_TRAIN), ToolMark.CLICKABLE,
+        assertEquals(AutonomyPanel.toolMark(panel, WITH_A_TRAIN), ToolMark.CLICKABLE,
             "Why Not Moving is waiting for a click and the square with a train on it is not marked in blue - Adam,"
             + " FR-102: \"highlight stations w/ trains on the editor diagram so it's clear what the user can click on\"");
 
-        assertNull(markOf(panel, EMPTY), "a station with no train on it is marked, and there is"
+        assertNull(AutonomyPanel.toolMark(panel, EMPTY), "a station with no train on it is marked, and there is"
             + " nothing there to ask about");
     }
 
@@ -143,33 +189,31 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testWhyNotMovingFollowsTheRunningRailway() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
+        // A SANDBOX FIRST, so the model does not load the machine's own railway (OB-111).
+        LayoutSandbox sandbox = LayoutSandbox.open();
 
-        org.traincontrol.marklin.MarklinControlStation model = null;
+        MarklinControlStation model = null;
 
         try
         {
-            // A SANDBOX FIRST, so the model does not load the machine's own railway (OB-111).
-            sandbox = support.LayoutSandbox.open();
+            model = TestStation.simulated();
 
-            model = support.TestStation.simulated();
-
-            org.traincontrol.base.Locomotive moved = model.newMM2Locomotive("FR-102 moved", 2301);
+            Locomotive moved = model.newMM2Locomotive("FR-102 moved", 2301);
 
             assertNotNull(moved, "could not create this test's train");
 
             model.parseAuto(session.buildConfiguration());
 
-            final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+            final Layout railway = model.getAutoLayout();
 
             assertNotNull(railway, "precondition: the fixture built no railway");
 
             // ON THE RAILWAY THE TRAIN STANDS AT 1,1, where the setup has none; the setup's train at 3,1 is not there.
-            for (org.traincontrol.automation.Point point : railway.getPoints()) point.setLocomotive(null);
+            for (Point point : railway.getPoints()) point.setLocomotive(null);
 
-            org.traincontrol.automation.Point atEmpty = null;
+            Point atEmpty = null;
 
-            for (org.traincontrol.automation.Point point : railway.getPoints())
+            for (Point point : railway.getPoints())
             {
                 if (EMPTY.equals(session.getStationIndex().squareOf(point))) atEmpty = point;
             }
@@ -183,37 +227,31 @@ public class testTheEditorSaysWhatItsToolsDo
             panel.setRunningLayoutSource(() -> railway);
             panel.setLayoutSource(() -> railway);
 
-            java.lang.reflect.Field field = Reflect.field(AutonomyEditorPanel.class, "whyButton");
+            Components.run(AutonomyPanel.toolButton(panel, Tool.WHY)::doClick);
 
-            final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field.get(panel);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> why.doClick());
-
-            assertEquals(markOf(panel, EMPTY), ToolMark.CLICKABLE, "a railway is running"
+            assertEquals(AutonomyPanel.toolMark(panel, EMPTY), ToolMark.CLICKABLE, "a railway is running"
                 + " with a train at 1,1 and Why Not Moving does not mark it - it read the setup, which has none there");
 
-            assertNull(markOf(panel, WITH_A_TRAIN), "a railway is running with no train at 3,1 and"
+            assertNull(AutonomyPanel.toolMark(panel, WITH_A_TRAIN), "a railway is running with no train at 3,1 and"
                 + " Why Not Moving marks it - it read the setup's placement, not the railway");
 
             // AND ONCE A SQUARE IS CLICKED, THE OUTLINES GO: a second train on the railway at 3,1 is outlined while the
             // tool waits, and not once 1,1 has been asked about.
-            org.traincontrol.base.Locomotive second = model.newMM2Locomotive("FR-102 second", 2302);
+            Locomotive second = model.newMM2Locomotive("FR-102 second", 2302);
 
-            for (org.traincontrol.automation.Point point : railway.getPoints())
+            for (Point point : railway.getPoints())
             {
                 if (WITH_A_TRAIN.equals(session.getStationIndex().squareOf(point))) point.setLocomotive(second);
             }
 
             // Asked of the waiting outline itself: once a square is asked about, the answer draws outlines of its own.
-            java.lang.reflect.Method waitsOn = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"), "whyWaitsOn", TileKey.class);
-
-            assertTrue((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
+            assertTrue(askTheMarks(panel, "whyWaitsOn", WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
                 + " outlined as somewhere to click while Why Not Moving waits");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
                 panel.tileClicked(EMPTY, session.getGraph().getTiles().get(EMPTY), false));
 
-            assertFalse((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
+            assertFalse(askTheMarks(panel, "whyWaitsOn", WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
                 + " outlines the train at 3,1 as somewhere to click");
         }
         finally
@@ -228,41 +266,9 @@ public class testTheEditorSaysWhatItsToolsDo
             }
             finally
             {
-                if (sandbox != null) sandbox.close();
+                sandbox.close();
             }
         }
-    }
-
-    /** How the editor marks a square for its tools, asked on the event thread. */
-    private static ToolMark markOf(final AutonomyEditorPanel panel, final TileKey tile) throws Exception
-    {
-        final ToolMark[] out = new ToolMark[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> out[0] = panel.annotationFor(tile).getToolMark());
-
-        return out[0];
-    }
-
-    /** The menu item with this text, anywhere in the menu. */
-    private static javax.swing.JMenuItem find(java.awt.Container container, String text)
-    {
-        for (java.awt.Component c : container instanceof javax.swing.JMenu
-            ? ((javax.swing.JMenu) container).getMenuComponents() : container.getComponents())
-        {
-            if (c instanceof javax.swing.JMenuItem && text.equals(((javax.swing.JMenuItem) c).getText()))
-            {
-                return (javax.swing.JMenuItem) c;
-            }
-
-            if (c instanceof java.awt.Container)
-            {
-                javax.swing.JMenuItem inner = find((java.awt.Container) c, text);
-
-                if (inner != null) return inner;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -276,73 +282,49 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testHisExitGuardIsRefusedAsTheEntryGuard() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-
-        try
+        onTheFrozenRailway((his, pages) ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            // STEP 1'S STATION: one with an exit guard, or given one through Exit Guard Signal..., as a person
+            // does.
+            TileKey[] pair = aStationWithAnExitGuard(his);
 
-            org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulated();
+            final boolean hisOwn = pair != null;
 
-            try
-            {
-                AutonomySession his = new AutonomySession(sandbox.getFolder());
+            if (pair == null) pair = aStationAndASignalBesideIt(his);
 
-                his.open(support.LayoutSandbox.wiredPages(model));
+            assertNotNull(pair, "precondition: no page of the frozen railway has both a station and a signal");
 
-                // STEP 1'S STATION: one with an exit guard, or given one through Exit Guard Signal..., as a person
-                // does.
-                TileKey[] pair = aStationWithAnExitGuard(his);
+            final TileKey station = pair[0];
+            final TileKey signal = pair[1];
 
-                final boolean hisOwn = pair != null;
+            final AutonomyEditorPanel panel = StationDoors.inAWindow(his, station.getPage());
 
-                if (pair == null) pair = aStationAndASignalBesideIt(his);
+            if (!hisOwn) pickTheGuard(panel, his, station, signal, false, new ArrayList<>());
 
-                assertNotNull(pair, "precondition: no page of the frozen railway has both a station and a signal");
+            final List<TileKey> exitGuards = new ArrayList<>(his.guards().getProtectingSignals(station));
 
-                final TileKey station = pair[0];
-                final TileKey signal = pair[1];
+            final List<TileKey> entryGuards = new ArrayList<>(his.guards().getEntrySignals(station));
 
-                final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, station.getPage());
+            assertTrue(exitGuards.contains(signal) && !entryGuards.contains(signal), "precondition: " + signal + " is"
+                + " not the exit guard of " + station + " alone: exit " + exitGuards + ", entry " + entryGuards);
 
-                if (!hisOwn) pickTheGuard(panel, his, station, signal, false, new java.util.ArrayList<>());
+            // STEP 2: Entry Guard Signal..., and the same signal.
+            final List<String> popups = new ArrayList<>();
 
-                final java.util.List<TileKey> exitGuards = new java.util.ArrayList<>(his.guards().getProtectingSignals(station));
+            String said = pickTheGuard(panel, his, station, signal, true, popups);
 
-                final java.util.List<TileKey> entryGuards = new java.util.ArrayList<>(his.guards().getEntrySignals(station));
+            assertEquals(said, I18n.f("autosetup.ui.signalIsTheExitGuard", numberOf(panel, signal),
+                nameOf(panel, station)), "choosing the exit guard as the entry guard is not refused"
+                + " with the sentence saying it is already the exit guard (MT-504)");
 
-                assertTrue(exitGuards.contains(signal) && !entryGuards.contains(signal), "precondition: " + signal + " is"
-                    + " not the exit guard of " + station + " alone: exit " + exitGuards + ", entry " + entryGuards);
+            // AND IN A POPUP, in front of the guard window that comes back (MT-505)
+            assertEquals(popups, Arrays.asList(plain(said)), "the refusal is not said in a popup (MT-505)");
 
-                // STEP 2: Entry Guard Signal..., and the same signal.
-                final java.util.List<String> popups = new java.util.ArrayList<>();
+            assertEquals(his.guards().getEntrySignals(station), entryGuards, "the exit guard was made the entry guard as well"
+                + " (MT-504)");
 
-                String said = pickTheGuard(panel, his, station, signal, true, popups);
-
-                assertEquals(said, I18n.f("autosetup.ui.signalIsTheExitGuard", privately(panel, "addressOf", signal),
-                    privately(panel, "describeTile", station)), "choosing the exit guard as the entry guard is not refused"
-                    + " with the sentence saying it is already the exit guard (MT-504)");
-
-                // AND IN A POPUP, in front of the guard window that comes back (MT-505)
-                assertEquals(popups, Arrays.asList(plain(said)), "the refusal is not said in a popup (MT-505)");
-
-                assertEquals(his.guards().getEntrySignals(station), entryGuards, "the exit guard was made the entry guard as well"
-                    + " (MT-504)");
-
-                assertEquals(his.guards().getProtectingSignals(station), exitGuards, "the refusal changed the exit guards");
-            }
-            finally
-            {
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+            assertEquals(his.guards().getProtectingSignals(station), exitGuards, "the refusal changed the exit guards");
+        });
     }
 
     /**
@@ -355,45 +337,36 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testARefusedGuardClickIsAPopup() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
-        {
-            java.util.List<String> popups = new java.util.ArrayList<>();
+        List<String> popups = new ArrayList<>();
 
-            pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
+        pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
 
-            assertTrue(popups.isEmpty(), "precondition: pairing a signal nothing refuses raised a popup: " + popups);
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "precondition: the exit guard was"
-                + " not paired");
+        assertTrue(popups.isEmpty(), "precondition: pairing a signal nothing refuses raised a popup: " + popups);
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "precondition: the exit guard was"
+            + " not paired");
 
-            // ALREADY ON THE LIST
-            pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
+        // ALREADY ON THE LIST
+        pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
 
-            assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalAlreadyPaired",
-                privately(panel, "addressOf", SIGNAL_86)))), "a signal already on the exit guard list is not refused in a"
-                + " popup (MT-505)");
+        assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalAlreadyPaired",
+            numberOf(panel, SIGNAL_86)))), "a signal already on the exit guard list is not refused in a"
+            + " popup (MT-505)");
 
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusal changed the list");
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusal changed the list");
 
-            // THE STATION'S OTHER GUARD
-            popups.clear();
+        // THE STATION'S OTHER GUARD
+        popups.clear();
 
-            pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups);
+        pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups);
 
-            assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalIsTheExitGuard",
-                privately(panel, "addressOf", SIGNAL_86), privately(panel, "describeTile", SIGNALLED)))), "the station's"
-                + " exit guard, clicked as its entry guard, is not refused in a popup (MT-505)");
+        assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalIsTheExitGuard",
+            numberOf(panel, SIGNAL_86), nameOf(panel, SIGNALLED)))), "the station's"
+            + " exit guard, clicked as its entry guard, is not refused in a popup (MT-505)");
 
-            assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the exit guard was made the entry guard as well");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the exit guard was made the entry guard as well");
     }
 
     /**
@@ -405,39 +378,30 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testANonSignalClickedAsAGuardKeepsThePickOn() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
-        {
-            final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
+        final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
 
-            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
+        clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-            // THE STATION ITSELF, which is no signal
-            clickTheSquare(panel, his, SIGNALLED);
+        // THE STATION ITSELF, which is no signal
+        clickTheSquare(panel, his, SIGNALLED);
 
-            assertNull(awaitAPopup(null, 1500), "a square that is not a signal is refused in a popup");
-            assertEquals(plain(support.Components.onTheEventThread(() -> hintOf(panel))), plain(I18n.t("autosetup.ui.errorNotASignal")),
-                "the hint line does not say why the square is no signal");
-            assertTrue(support.Components.onTheEventThread(panel::isFocusedOnSignals), "the pick ended at a non-signal click");
-            assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
+        assertNull(Questions.awaitPane(null, 1500), "a square that is not a signal is refused in a popup");
+        assertEquals(plain(AutonomyPanel.hint(panel)), plain(I18n.t("autosetup.ui.errorNotASignal")),
+            "the hint line does not say why the square is no signal");
+        assertTrue(Components.onTheEventThread(panel::isFocusedOnSignals), "the pick ended at a non-signal click");
+        assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
 
-            // THE NEXT CLICK, on a signal, pairs it and brings the window back
-            clickTheSquare(panel, his, SIGNAL_87);
+        // THE NEXT CLICK, on a signal, pairs it and brings the window back
+        clickTheSquare(panel, his, SIGNAL_87);
 
-            javax.swing.JDialog back = awaitWindowTitled(title, null);
+        JDialog back = awaitTheWindow(title);
 
-            assertEquals(his.guards().getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
+        assertEquals(his.guards().getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
 
-            javax.swing.SwingUtilities.invokeAndWait(buttonIn(back, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        Components.run(Components.withText(back, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
     }
 
     /**
@@ -449,25 +413,16 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testTheGuardPickPromptComesBackAfterTheNoticeFades() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+        final AutonomyEditorPanel panel = guardPanel(his);
+        aBannerOn(panel);
 
-        try
-        {
-            final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
-            final String prompt = plain(I18n.t("autosetup.ui.promptClickEntrySignal").split("\\{0\\}")[0]);
+        final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
+        final String prompt = plain(I18n.t("autosetup.ui.promptClickEntrySignal").split("\\{0\\}")[0]);
 
-            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
+        clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-            promptComesBackWhilePicking(his, panel, banner, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        promptComesBackWhilePicking(his, panel, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
     }
 
     /**
@@ -479,27 +434,18 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testTheBlockerPickPromptComesBackAfterTheNoticeFades() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the editor needs a display");
-
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+        final AutonomyEditorPanel panel = guardPanel(his);
+        aBannerOn(panel);
 
-        try
-        {
-            final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", privately(panel, "describeTile", SIGNALLED)));
-            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+        final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", nameOf(panel, SIGNALLED)));
+        Components.run(() -> AutonomyPanel.call(panel, "armBlockerPick", SIGNALLED));
 
-            assertTrue(bannerSays(banner).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(banner));
+        assertTrue(bannerSays(panel).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(panel));
 
-            // THE STATION ITSELF, which cannot hold itself back
-            promptComesBackWhilePicking(his, panel, banner, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
-                privately(panel, "describeTile", SIGNALLED))), prompt, "blockingFor");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        // THE STATION ITSELF, which cannot hold itself back
+        promptComesBackWhilePicking(his, panel, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
+            nameOf(panel, SIGNALLED))), prompt, "blockingFor");
     }
 
     /**
@@ -511,28 +457,26 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testThePicksPromptsSayWhatToClickAndHowToStop() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
-        final java.util.Locale was = I18n.getLocale();
-        I18n.setLocale(java.util.Locale.ENGLISH);
+        final Locale was = I18n.getLocale();
+        I18n.setLocale(Locale.ENGLISH);
 
         try
         {
             final AutonomySession his = withTwoSignals();
-            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-            final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
-            final String station = privately(panel, "describeTile", SIGNALLED);
+            final AutonomyEditorPanel panel = guardPanel(his);
+            aBannerOn(panel);
+            final String station = nameOf(panel, SIGNALLED);
             final String title = I18n.t("autosetup.ui.menuPairSignal");
 
             clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-            assertEquals(bannerSays(banner), "Click the signal that protects " + station + ". Right-click anywhere to stop.",
+            assertEquals(bannerSays(panel), "Click the signal that protects " + station + ". Right-click anywhere to stop.",
                 "the guard pick's prompt");
 
-            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
-            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+            AutonomyPanel.set(panel, "signalFor", null);
+            Components.run(() -> AutonomyPanel.call(panel, "armBlockerPick", SIGNALLED));
 
-            String blockers = bannerSays(banner);
+            String blockers = bannerSays(panel);
 
             assertTrue(blockers.contains("must be free before a train is sent to " + station + ".")
                 && blockers.endsWith("Right-click anywhere to stop."), "the Closed while occupied pick's prompt: " + blockers);
@@ -540,7 +484,6 @@ public class testTheEditorSaysWhatItsToolsDo
         finally
         {
             I18n.setLocale(was);
-            closeEveryDialog();
         }
     }
 
@@ -555,85 +498,72 @@ public class testTheEditorSaysWhatItsToolsDo
     public void testAPickRefusalFadesSoonerThanANotice() throws Exception
     {
         final String refusal = I18n.t("autosetup.ui.errorNotASignal");
-        final org.traincontrol.gui.autonomy.AutonomyBanner banner = support.Components.onTheEventThread(
-            org.traincontrol.gui.autonomy.AutonomyBanner::new);
+        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyBanner banner = aBannerOn(panel);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> banner.showThen(refusal, () -> null));
-        final int refused = lingerOf(banner);
+        Components.run(() -> banner.showThen(refusal, () -> null));
+        final int refused = AutonomyPanel.stripClock(panel).getInitialDelay();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
-        final int plain = lingerOf(banner);
+        Components.run(() -> banner.show(refusal));
+        final int plain = AutonomyPanel.stripClock(panel).getInitialDelay();
 
         assertTrue(refused == plain / 2 && refused >= 3000, "the refusal \"" + refusal + "\" stays " + refused
             + " ms, not half of the same words as a notice (" + plain + " ms) and at least 3 s");
-    }
-
-    /** How long the banner leaves what it says now before it fades. */
-    private static int lingerOf(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
-    {
-        return support.Components.onTheEventThread(() ->
-            ((javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear")).getInitialDelay());
     }
 
     /**
      * A click on the station refused with `refusal` on the banner, then `prompt` once the notice fades; a second refusal
      * after the pick has ended (its field `pick` cleared) fades to no prompt.
      */
-    private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel,
-        org.traincontrol.gui.autonomy.AutonomyBanner banner, String refusal, String prompt, String pick) throws Exception
+    private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel, String refusal,
+        String prompt, String pick) throws Exception
     {
-        final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
+        final LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+        Components.run(() -> panel.tileClicked(SIGNALLED, station, false));
 
-        assertTrue(bannerSays(banner).contains(refusal), "the refusal is not on the banner: " + bannerSays(banner));
+        assertTrue(bannerSays(panel).contains(refusal), "the refusal is not on the banner: " + bannerSays(panel));
 
         // THE NOTICE FADES: its timer fires
-        fadeTheNotice(banner);
+        fadeTheNotice(panel);
 
-        assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
+        assertTrue(bannerSays(panel).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(panel));
 
         // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-        Reflect.set(AutonomyEditorPanel.class, panel, pick, null);
+        Components.run(() -> panel.tileClicked(SIGNALLED, station, false));
+        AutonomyPanel.set(panel, pick, null);
 
-        fadeTheNotice(banner);
+        fadeTheNotice(panel);
 
-        assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+        assertFalse(bannerSays(panel).contains(prompt), "the prompt came back after the pick ended");
     }
 
     /** A banner for the editor, as its window gives it one. */
-    private static org.traincontrol.gui.autonomy.AutonomyBanner aBannerOn(AutonomyEditorPanel panel) throws Exception
+    private static AutonomyBanner aBannerOn(AutonomyEditorPanel panel) throws Exception
     {
-        return support.Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            org.traincontrol.gui.autonomy.AutonomyBanner strip = new org.traincontrol.gui.autonomy.AutonomyBanner();
+            AutonomyBanner strip = new AutonomyBanner();
             panel.setBanner(strip);
             return strip;
         });
     }
 
     /** What the banner says, from its document: getText() would write an apostrophe as an entity. */
-    private static String bannerSays(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    private static String bannerSays(AutonomyEditorPanel panel)
     {
-        return support.Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            javax.swing.text.Document said = ((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner,
-                "message")).getDocument();
+            Document said = AutonomyPanel.stripText(panel).getDocument();
 
             return plain(said.getText(0, said.getLength()));
         });
     }
 
     /** Fires the banner's fade timer as its linger would. */
-    private static void fadeTheNotice(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    private static void fadeTheNotice(AutonomyEditorPanel panel)
     {
-        support.Components.run(() ->
-        {
-            javax.swing.Timer clear = (javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear");
-
-            clear.getActionListeners()[0].actionPerformed(null);
-        });
+        Components.run(() -> AutonomyPanel.stripClock(panel).getActionListeners()[0].actionPerformed(null));
     }
 
     /**
@@ -645,39 +575,29 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testARefusedGuardAddressIsAPopup() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
         final AutonomySession his = withTwoSignals();
 
         his.guards().setProtectingSignals(SIGNALLED, Arrays.asList(SIGNAL_86));
         his.guards().setEntrySignals(SIGNALLED, Arrays.asList(SIGNAL_87));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
-        {
-            final String title = I18n.t("autosetup.ui.menuPairSignal");
+        final String title = I18n.t("autosetup.ui.menuPairSignal");
 
-            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+        JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
 
-            // THE QUESTION: both addresses, one already on the list and one the station's entry guard
-            final String typed = privately(panel, "addressOf", SIGNAL_86) + ", " + privately(panel, "addressOf", SIGNAL_87);
-            javax.swing.JOptionPane popup = typeTheAddress(askTheAddress(window), typed, 5000);
-            String said = popup == null ? null : dismiss(popup);
+        // THE QUESTION: both addresses, one already on the list and one the station's entry guard
+        final String typed = numberOf(panel, SIGNAL_86) + ", " + numberOf(panel, SIGNAL_87);
+        JOptionPane popup = typeTheAddress(askTheAddress(window), typed, 5000);
+        String said = popup == null ? null : dismiss(popup);
 
-            assertNotNull(said, "two signals refused by address raised no popup (MT-505)");
+        assertNotNull(said, "two signals refused by address raised no popup (MT-505)");
 
-            assertTrue(said.contains(plain(I18n.f("autosetup.ui.signalAlreadyPaired", privately(panel, "addressOf",
-                SIGNAL_86)))) && said.contains(plain(I18n.f("autosetup.ui.signalIsTheEntryGuard", privately(panel,
-                "addressOf", SIGNAL_87), privately(panel, "describeTile", SIGNALLED)))), "the popup does not say why each"
-                + " signal was refused (MT-505): " + said);
+        assertTrue(said.contains(plain(I18n.f("autosetup.ui.signalAlreadyPaired", numberOf(panel, SIGNAL_86))))
+            && said.contains(plain(I18n.f("autosetup.ui.signalIsTheEntryGuard", numberOf(panel, SIGNAL_87),
+                nameOf(panel, SIGNALLED)))), "the popup does not say why each signal was refused (MT-505): " + said);
 
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusals changed the list");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusals changed the list");
     }
 
     /**
@@ -689,8 +609,6 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testAGuardOfAnotherStationIsSaidToBeShared() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
         final AutonomySession his = withTwoSignals();
         final TileKey other = new TileKey("main", 3, 1);
 
@@ -699,36 +617,29 @@ public class testTheEditorSaysWhatItsToolsDo
         his.guards().setProtectingSignals(other, Arrays.asList(SIGNAL_86));
         his.guards().setEntrySignals(other, Arrays.asList(SIGNAL_87));
 
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
-        {
-            final String name = privately(panel, "describeTile", other);
-            java.util.List<String> popups = new java.util.ArrayList<>();
+        final String name = nameOf(panel, other);
+        List<String> popups = new ArrayList<>();
 
-            // PICKED: the other station's exit guard, as this one's exit guard
-            String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
+        // PICKED: the other station's exit guard, as this one's exit guard
+        String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
 
-            assertTrue(said.contains(name), "the notice does not say the picked guard also guards " + name + ": " + said);
-            assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_86),
-                name))), "the notice does not end saying the guard also guards " + name + ": " + said);
-            assertTrue(popups.isEmpty(), "a shared guard was refused: " + popups);
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
+        assertTrue(said.contains(name), "the notice does not say the picked guard also guards " + name + ": " + said);
+        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", numberOf(panel, SIGNAL_86),
+            name))), "the notice does not end saying the guard also guards " + name + ": " + said);
+        assertTrue(popups.isEmpty(), "a shared guard was refused: " + popups);
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
 
-            // TYPED: the other station's entry guard, by its address
-            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
-            javax.swing.JOptionPane popup = typeTheAddress(askTheAddress(window), privately(panel, "addressOf", SIGNAL_87), 2000);
+        // TYPED: the other station's entry guard, by its address
+        JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
+        JOptionPane popup = typeTheAddress(askTheAddress(window), numberOf(panel, SIGNAL_87), 2000);
 
-            assertNull(popup, "a typed guard nothing refuses raised a popup");
-            said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
-            assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_87),
-                name))), "the notice does not end saying the typed guard also guards " + name + ", and only it: " + said);
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertNull(popup, "a typed guard nothing refuses raised a popup");
+        said = plain(AutonomyPanel.hint(panel));
+        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", numberOf(panel, SIGNAL_87),
+            name))), "the notice does not end saying the typed guard also guards " + name + ", and only it: " + said);
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
     }
 
     /**
@@ -743,53 +654,46 @@ public class testTheEditorSaysWhatItsToolsDo
         final AutonomySession his = withTwoSignals();
         final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
+        List<String> popups = new ArrayList<>();
+        final String station = nameOf(panel, SIGNALLED);
+        final String n86 = numberOf(panel, SIGNAL_86);
+        final String n87 = numberOf(panel, SIGNAL_87);
+
+        // SET, then ADDED: exit guards
+        String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
+
+        assertTrue(said.contains(n86), "the notice of a guard set does not name signal " + n86 + ": " + said);
+        assertEquals(said, plain(I18n.f("autosetup.ui.setSignal", station, I18n.f("autosetup.ui.signalNamed", n86,
+            nameOf(panel, SIGNAL_86)))), "the notice of a guard set does not name it as its row does");
+
+        said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_87, false, popups));
+
+        assertTrue(said.contains(n87), "the notice of a guard added does not name signal " + n87 + ": " + said);
+
+        // REMOVED: the first row's X, from the keyboard
+        final String title = I18n.t("autosetup.ui.menuPairSignal");
+        final JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+        final JList<?> list = Components.inside(window, JList.class);
+
+        Components.run(() ->
         {
-            java.util.List<String> popups = new java.util.ArrayList<>();
-            final String station = privately(panel, "describeTile", SIGNALLED);
-            final String n86 = privately(panel, "addressOf", SIGNAL_86);
-            final String n87 = privately(panel, "addressOf", SIGNAL_87);
+            list.setSelectedIndex(0);
+            list.getActionMap().get("removeChosen").actionPerformed(null);
+        });
 
-            // SET, then ADDED: exit guards
-            String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
+        said = plain(AutonomyPanel.hint(panel));
 
-            assertTrue(said.contains(n86), "the notice of a guard set does not name signal " + n86 + ": " + said);
-            assertEquals(said, plain(I18n.f("autosetup.ui.setSignal", station, I18n.f("autosetup.ui.signalNamed", n86,
-                privately(panel, "describeTile", SIGNAL_86)))), "the notice of a guard set does not name it as its row does");
+        assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_87), "precondition: the first row was not removed");
+        assertTrue(said.contains(n86), "the notice of a guard removed does not name signal " + n86 + ": " + said);
 
-            said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_87, false, popups));
+        done(window, title);
 
-            assertTrue(said.contains(n87), "the notice of a guard added does not name signal " + n87 + ": " + said);
+        // OPENING WITH THE SIGNAL: an entry guard set
+        said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups));
 
-            // REMOVED: the first row's X, from the keyboard
-            final String title = I18n.t("autosetup.ui.menuPairSignal");
-            final javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
-            final javax.swing.JList<?> list = support.Components.inside(window, javax.swing.JList.class);
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                list.setSelectedIndex(0);
-                list.getActionMap().get("removeChosen").actionPerformed(null);
-            });
-
-            said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
-
-            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_87), "precondition: the first row was not removed");
-            assertTrue(said.contains(n86), "the notice of a guard removed does not name signal " + n86 + ": " + said);
-
-            done(window, title);
-
-            // OPENING WITH THE SIGNAL: an entry guard set
-            said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups));
-
-            assertTrue(said.contains(n86) && Character.isUpperCase(said.charAt(0)), "the notice of an entry guard set does not"
-                + " name signal " + n86 + " with a capital to open the sentence: " + said);
-            assertTrue(popups.isEmpty(), "a guard was refused: " + popups);
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertTrue(said.contains(n86) && Character.isUpperCase(said.charAt(0)), "the notice of an entry guard set does not"
+            + " name signal " + n86 + " with a capital to open the sentence: " + said);
+        assertTrue(popups.isEmpty(), "a guard was refused: " + popups);
     }
 
     /**
@@ -804,71 +708,62 @@ public class testTheEditorSaysWhatItsToolsDo
         final AutonomySession his = withTwoSignals();
         final AutonomyEditorPanel panel = guardPanel(his);
 
-        try
-        {
-            final String title = I18n.t("autosetup.ui.menuPairSignal");
-            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+        final String title = I18n.t("autosetup.ui.menuPairSignal");
+        JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
 
-            // THE QUESTION, and its answer to text that is no address
-            final javax.swing.JOptionPane asked = askTheAddress(window);
+        // THE QUESTION, and its answer to text that is no address
+        final JOptionPane asked = askTheAddress(window);
 
-            assertHangsOff(asked, window, title, "the address question");
+        assertHangsOff(asked, window, title, "the address question");
 
-            javax.swing.JOptionPane answer = typeTheAddress(asked, "abc", 5000);
+        JOptionPane answer = typeTheAddress(asked, "abc", 5000);
 
-            assertNotNull(answer, "text that is no address raised no popup");
-            assertHangsOff(answer, window, title, "the answer to a typed address");
-            dismiss(answer);
-            done(window, title);
+        assertNotNull(answer, "text that is no address raised no popup");
+        assertHangsOff(answer, window, title, "the answer to a typed address");
+        dismiss(answer);
+        done(window, title);
 
-            // A REFUSED CLICK: a signal already on the list
-            pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, new java.util.ArrayList<>());
-            window = openTheGuardWindow(panel, SIGNALLED, title);
-            clickOnTheDiagram(window, title);
-            clickTheSquare(panel, his, SIGNAL_86);
+        // A REFUSED CLICK: a signal already on the list
+        pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, new ArrayList<>());
+        window = openTheGuardWindow(panel, SIGNALLED, title);
+        clickOnTheDiagram(window, title);
+        clickTheSquare(panel, his, SIGNAL_86);
 
-            javax.swing.JOptionPane refused = awaitAnOptionPane(null, 10000);
+        JOptionPane refused = Questions.awaitPane(null, 10000);
 
-            assertNotNull(refused, "a signal already on the list was not refused in a popup");
-            assertHangsOff(refused, null, title, "the refusal of a signal already on the list");
-            dismiss(refused);
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertNotNull(refused, "a signal already on the list was not refused in a popup");
+        assertHangsOff(refused, null, title, "the refusal of a signal already on the list");
+        dismiss(refused);
     }
 
     /** A popup titled as the guard window and owned by it, that window or any guard window showing when null. */
-    private static void assertHangsOff(javax.swing.JOptionPane pane, javax.swing.JDialog window, String title, String what)
+    private static void assertHangsOff(JOptionPane pane, JDialog window, String title, String what)
         throws Exception
     {
-        java.awt.Window shown = support.Components.onTheEventThread(() -> javax.swing.SwingUtilities.getWindowAncestor(pane));
-        java.awt.Window owner = shown.getOwner();
+        Window shown = Components.onTheEventThread(() -> SwingUtilities.getWindowAncestor(pane));
+        Window owner = shown.getOwner();
 
-        assertTrue(owner instanceof javax.swing.JDialog && (window == null || owner == window) && owner.isShowing()
-            && title.equals(((javax.swing.JDialog) owner).getTitle()), what + " does not hang off the guard window: " + owner);
-        assertEquals(((java.awt.Dialog) shown).getTitle(), title.replaceFirst("\\.\\.\\.$", ""), what
+        assertTrue(owner instanceof JDialog && (window == null || owner == window) && owner.isShowing()
+            && title.equals(((JDialog) owner).getTitle()), what + " does not hang off the guard window: " + owner);
+        assertEquals(((Dialog) shown).getTitle(), title.replaceFirst("\\.\\.\\.$", ""), what
             + " is not titled as the guard window, without its \"...\"");
     }
 
     /** The editor on `withTwoSignals` in a window, for a claim the guard window takes part in; skipped with no display. */
     private static AutonomyEditorPanel guardPanel(AutonomySession his) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
-
-        return support.StationDoors.inAWindow(his, "main");
+        return StationDoors.inAWindow(his, "main");
     }
 
     /** Enter Its Address... pressed in the guard window: the question it asks. */
-    private static javax.swing.JOptionPane askTheAddress(javax.swing.JDialog window) throws Exception
+    private static JOptionPane askTheAddress(JDialog window) throws Exception
     {
-        final javax.swing.AbstractButton byAddress = buttonIn(window, I18n.t("autosetup.ui.optionSignalAddress"));
+        final AbstractButton byAddress = Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress"));
 
         assertNotNull(byAddress, "the guard window has no Enter Its Address... button");
-        javax.swing.SwingUtilities.invokeLater(byAddress::doClick);
+        SwingUtilities.invokeLater(byAddress::doClick);
 
-        final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
+        final JOptionPane asked = Questions.awaitPane(null, 10000);
 
         assertNotNull(asked, "Enter Its Address... asked for no address");
 
@@ -876,31 +771,31 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /** The address question answered with `typed` and OK: the popup that follows within the time, or null. */
-    private static javax.swing.JOptionPane typeTheAddress(final javax.swing.JOptionPane asked, final String typed, long millis)
+    private static JOptionPane typeTheAddress(final JOptionPane asked, final String typed, long millis)
         throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            textFieldIn(asked).setText(typed);
-            buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
+            Components.inside(asked, JTextField.class).setText(typed);
+            Components.withText(asked, UIManager.getString("OptionPane.okButtonText")).doClick();
         });
 
-        return awaitAnOptionPane(asked, millis);
+        return Questions.awaitPane(asked, millis);
     }
 
     /** A square clicked on the diagram, as the editor's grid hands a click on; answered on the event thread later. */
     private static void clickTheSquare(final AutonomyEditorPanel panel, AutonomySession his, final TileKey square)
     {
-        final org.traincontrol.base.LayoutDiagramComponent component = his.getGraph().getTiles().get(square);
+        final LayoutDiagramComponent component = his.getGraph().getTiles().get(square);
 
-        javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(square, component, false));
+        SwingUtilities.invokeLater(() -> panel.tileClicked(square, component, false));
     }
 
     /** The guard window's Done, and the window gone. */
-    private static void done(javax.swing.JDialog window, String title) throws Exception
+    private static void done(JDialog window, String title) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(buttonIn(window, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
-        awaitNoWindowTitled(title);
+        Components.run(Components.withText(window, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
+        awaitItGone(title);
     }
 
     private static final TileKey SIGNALLED = new TileKey("main", 1, 1);
@@ -929,8 +824,8 @@ public class testTheEditorSaysWhatItsToolsDo
         {
             int address = page.getComponent(x, 0).getAddress();
 
-            page.getComponent(x, 0).setAccessory(new org.traincontrol.marklin.MarklinAccessory(null, address,
-                org.traincontrol.base.Accessory.accessoryType.SIGNAL, accessoryDecoderType.MM2, "Signal " + address, false,
+            page.getComponent(x, 0).setAccessory(new MarklinAccessory(null, address,
+                Accessory.accessoryType.SIGNAL, accessoryDecoderType.MM2, "Signal " + address, false,
                 0));
         }
 
@@ -945,121 +840,66 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /** The station's window, its guard row's pencil pressed, and the guard window titled so that it opens. */
-    private static javax.swing.JDialog openTheGuardWindow(final AutonomyEditorPanel panel, final TileKey station,
+    private static JDialog openTheGuardWindow(final AutonomyEditorPanel panel, final TileKey station,
         String title) throws Exception
     {
-        final org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, station);
+        final StationSettingsWindow settings = StationDoors.open(panel, station);
 
         boolean entry = title.equals(I18n.t("autosetup.ui.menuPairEntrySignal"));
 
-        support.Components.press(support.StationDoors.part(settings, entry ? "station.entryGuardChange"
-            : "station.exitGuardChange", javax.swing.AbstractButton.class));
+        Components.press(StationDoors.part(settings, entry ? "station.entryGuardChange"
+            : "station.exitGuardChange", AbstractButton.class));
 
-        return awaitWindowTitled(title, null);
+        return awaitTheWindow(title);
     }
 
     /** Click It on the Diagram, and the window gone to let the click through. */
-    private static void clickOnTheDiagram(javax.swing.JDialog window, String title) throws Exception
+    private static void clickOnTheDiagram(JDialog window, String title) throws Exception
     {
-        final javax.swing.AbstractButton byClick = buttonIn(window, I18n.t("autosetup.ui.optionClickSignal"));
+        final AbstractButton byClick = Components.withText(window, I18n.t("autosetup.ui.optionClickSignal"));
 
         assertNotNull(byClick, "the " + title + " window has no Click It on the Diagram button");
 
-        javax.swing.SwingUtilities.invokeAndWait(byClick::doClick);
+        Components.run(byClick::doClick);
 
-        awaitNoWindowTitled(title);
+        awaitItGone(title);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.run(() -> { });
     }
 
     /** The guard window titled so, back again, with every popup raised on the way read and dismissed into `popups`. */
-    private static javax.swing.JDialog awaitWindowTitledDismissing(String title, javax.swing.JDialog notThisOne,
-        java.util.List<String> popups) throws Exception
+    private static JDialog awaitWindowTitledDismissing(String title, List<String> popups)
     {
-        long giveUp = System.currentTimeMillis() + 10000;
+        final JDialog[] back = new JDialog[1];
 
-        while (System.currentTimeMillis() < giveUp)
+        assertTrue(Components.waitFor(() ->
         {
-            javax.swing.JOptionPane popup = awaitAnOptionPane(null, 0);
+            JOptionPane popup = Questions.awaitPane(null, 0);
 
             if (popup != null)
             {
                 popups.add(dismiss(popup));
 
-                continue;
+                return false;
             }
 
-            javax.swing.JDialog found = null;
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())
-                    && optionPaneIn((javax.swing.JDialog) window) == null) found = (javax.swing.JDialog) window;
-            }
+            back[0] = Questions.titled(title);
 
             // A refusal is said over the window once it is back, posted as it opens: in after one pass of the queue
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            Components.settle();
 
-            if (found != null && awaitAnOptionPane(null, 0) == null) return found;
+            return back[0] != null && Questions.awaitPane(null, 0) == null;
+        }, 10000), "no window titled \"" + title + "\" appeared");
 
-            Thread.sleep(50);
-        }
-
-        fail("no window titled \"" + title + "\" appeared");
-
-        return null;
-    }
-
-    /** What the next popup says, once dismissed - or null if none shows within the time. */
-    private static String awaitAPopup(javax.swing.JOptionPane notThisOne, long millis) throws Exception
-    {
-        javax.swing.JOptionPane popup = awaitAnOptionPane(notThisOne, millis);
-
-        return popup == null ? null : dismiss(popup);
-    }
-
-    /** A showing window's option pane - a message or a question - other than the one given, within the time, or null. */
-    private static javax.swing.JOptionPane awaitAnOptionPane(javax.swing.JOptionPane notThisOne, long millis)
-        throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + millis;
-
-        do
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
-
-                javax.swing.JOptionPane pane = optionPaneIn((javax.swing.JDialog) window);
-
-                if (pane != null && pane != notThisOne) return pane;
-            }
-
-            if (millis > 0) Thread.sleep(50);
-        }
-        while (System.currentTimeMillis() < giveUp);
-
-        return null;
-    }
-
-    private static javax.swing.JOptionPane optionPaneIn(java.awt.Container container)
-    {
-        return support.Components.inside(container instanceof javax.swing.JDialog
-            ? ((javax.swing.JDialog) container).getContentPane() : container, javax.swing.JOptionPane.class);
-    }
-
-    private static javax.swing.JTextField textFieldIn(java.awt.Container container)
-    {
-        return support.Components.inside(container, javax.swing.JTextField.class);
+        return back[0];
     }
 
     /** A popup's words, as read - and the popup answered, as OK answers it. */
-    private static String dismiss(final javax.swing.JOptionPane popup) throws Exception
+    private static String dismiss(final JOptionPane popup)
     {
         String said = plain(String.valueOf(popup.getMessage()));
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> popup.setValue(javax.swing.JOptionPane.OK_OPTION));
+        Components.run(() -> popup.setValue(JOptionPane.OK_OPTION));
 
         return said;
     }
@@ -1071,40 +911,47 @@ public class testTheEditorSaysWhatItsToolsDo
             .replaceAll("\\s+", " ").trim();
     }
 
-    /** Every window a claim left open, closed - so that a red claim leaves nothing modal in front of the next. */
-    private static void closeEveryDialog() throws Exception
+    /** What a claim asks of the frozen railway's setup and its pages. */
+    private interface OnTheFrozenRailway
     {
-        for (int round = 0; round < 5; round++)
+        void ask(AutonomySession railway, List<LayoutDiagram> pages) throws Exception;
+    }
+
+    /** A claim on the setup of the frozen copy, not of the railway he is operating (OB-111). */
+    private static void onTheFrozenRailway(OnTheFrozenRailway claim) throws Exception
+    {
+        LayoutSandbox sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        MarklinControlStation model = null;
+
+        try
         {
-            boolean any = false;
+            model = TestStation.simulated();
 
-            for (final java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing())
-                {
-                    any = true;
+            List<LayoutDiagram> pages = LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
-                    javax.swing.SwingUtilities.invokeLater(window::dispose);
-                }
-            }
+            AutonomySession railway = new AutonomySession(sandbox.getFolder());
 
-            if (!any) return;
+            railway.open(pages);
 
-            Thread.sleep(200);
+            claim.ask(railway, pages);
+        }
+        finally
+        {
+            Teardown.close(sandbox, model);
         }
     }
 
     /** The first station, by name, with an exit guard, and that guard. */
     private static TileKey[] aStationWithAnExitGuard(AutonomySession his)
     {
-        java.util.List<TileKey> stations = new java.util.ArrayList<>();
+        List<TileKey> stations = new ArrayList<>();
 
         for (TileKey key : his.getStore().getNamedTiles())
         {
             if (his.getStore().isStation(key) && !his.guards().getProtectingSignals(key).isEmpty()) stations.add(key);
         }
 
-        stations.sort(java.util.Comparator.comparing(TileKey::toString));
+        stations.sort(Comparator.comparing(TileKey::toString));
 
         for (TileKey station : stations)
         {
@@ -1120,23 +967,23 @@ public class testTheEditorSaysWhatItsToolsDo
     /** The first station, by name, on a page that has a pairable signal - and the first such signal on that page. */
     private static TileKey[] aStationAndASignalBesideIt(AutonomySession his)
     {
-        java.util.List<TileKey> stations = new java.util.ArrayList<>();
+        List<TileKey> stations = new ArrayList<>();
 
         for (TileKey key : his.getStore().getNamedTiles())
         {
             if (his.getStore().isStation(key)) stations.add(key);
         }
 
-        stations.sort(java.util.Comparator.comparing(TileKey::toString));
+        stations.sort(Comparator.comparing(TileKey::toString));
 
         for (TileKey station : stations)
         {
             TileKey found = null;
 
-            for (java.util.Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> entry
+            for (Map.Entry<TileKey, LayoutDiagramComponent> entry
                 : his.getGraph().getTiles().entrySet())
             {
-                org.traincontrol.base.LayoutDiagramComponent component = entry.getValue();
+                LayoutDiagramComponent component = entry.getValue();
 
                 if (!station.getPage().equals(entry.getKey().getPage()) || component == null
                     || component.getType() != componentType.SIGNAL || component.getAccessory() == null) continue;
@@ -1155,153 +1002,64 @@ public class testTheEditorSaysWhatItsToolsDo
      * hint line after the click; popups raised on the way go into `popups` (MT-505).
      */
     private static String pickTheGuard(final AutonomyEditorPanel panel, AutonomySession his, final TileKey station,
-        final TileKey signal, boolean entry, java.util.List<String> popups) throws Exception
+        final TileKey signal, boolean entry, List<String> popups) throws Exception
     {
         // THE WINDOW'S TITLE is the item's name with nothing paired, whatever the item's label now says.
         final String title = I18n.t(entry ? "autosetup.ui.menuPairEntrySignal" : "autosetup.ui.menuPairSignal");
 
-        javax.swing.JDialog window = openTheGuardWindow(panel, station, title);
+        JDialog window = openTheGuardWindow(panel, station, title);
 
         clickOnTheDiagram(window, title);
 
         clickTheSquare(panel, his, signal);
 
         // THE WINDOW COMES BACK once the click is answered; the hint line says what the click did.
-        javax.swing.JDialog back = awaitWindowTitledDismissing(title, window, popups);
+        JDialog back = awaitWindowTitledDismissing(title, popups);
 
-        final String[] said = new String[1];
+        final String said = AutonomyPanel.hint(panel).trim();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> said[0] = hintOf(panel));
-
-        final javax.swing.AbstractButton done = buttonIn(back, I18n.t("autosetup.ui.optionSignalsDone"));
+        final AbstractButton done = Components.withText(back, I18n.t("autosetup.ui.optionSignalsDone"));
 
         assertNotNull(done, "the " + title + " window has no Done button");
 
-        javax.swing.SwingUtilities.invokeAndWait(done::doClick);
+        Components.run(done::doClick);
 
-        awaitNoWindowTitled(title);
+        awaitItGone(title);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.run(() -> { });
 
-        return said[0];
+        return said;
     }
 
-    private static javax.swing.JMenuItem itemNamed(java.awt.Container menu, String text)
+    /** The guard window titled so, once it shows. */
+    private static JDialog awaitTheWindow(String title)
     {
-        java.awt.Component[] children = menu instanceof javax.swing.JMenu
-            ? ((javax.swing.JMenu) menu).getMenuComponents() : menu.getComponents();
-
-        for (java.awt.Component child : children)
-        {
-            if (child instanceof javax.swing.JMenu)
-            {
-                javax.swing.JMenuItem found = itemNamed((javax.swing.JMenu) child, text);
-
-                if (found != null) return found;
-            }
-            else if (child instanceof javax.swing.JMenuItem && text.equals(((javax.swing.JMenuItem) child).getText()))
-            {
-                return (javax.swing.JMenuItem) child;
-            }
-        }
-
-        return null;
+        return Questions.awaitTitled(title, null, "no window titled \"" + title + "\" appeared");
     }
 
-    private static javax.swing.AbstractButton buttonIn(java.awt.Container container, String text)
+    private static void awaitItGone(String title)
     {
-        return support.Components.inside(container, javax.swing.AbstractButton.class,
-            button -> text.equals(button.getText()));
+        Questions.awaitGone(title, "the window titled \"" + title + "\" did not close");
     }
 
-    private static javax.swing.JDialog awaitWindowTitled(String title, javax.swing.JDialog notThisOne) throws Exception
+    /** A signal's address, as the panel's sentences give it. */
+    private static String numberOf(AutonomyEditorPanel panel, TileKey signal)
     {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) return (javax.swing.JDialog) window;
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail("no window titled \"" + title + "\" appeared");
-
-        return null;
+        return AutonomyPanel.call(panel, "addressOf", signal);
     }
 
-    private static void awaitNoWindowTitled(String title) throws Exception
+    /** A square as the panel's sentences name it. */
+    private static String nameOf(AutonomyEditorPanel panel, TileKey square)
     {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            boolean showing = false;
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) showing = true;
-            }
-
-            if (!showing) return;
-
-            Thread.sleep(50);
-        }
-
-        fail("the window titled \"" + title + "\" did not close");
+        return AutonomyPanel.call(panel, "describeTile", square);
     }
 
-    private static String hintOf(AutonomyEditorPanel panel)
+    /** One of the questions about a square that the panel's marks are drawn from. */
+    private static <T> T askTheMarks(AutonomyEditorPanel panel, String question, TileKey square)
     {
-        try
-        {
-            String text = ((javax.swing.JLabel) Reflect.get(AutonomyEditorPanel.class, panel, "hint")).getText();
+        Object marks = AutonomyPanel.part(panel, "annotations");
 
-            return text == null ? null : text.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&amp;", "&").trim();
-        }
-        catch (ReflectiveOperationException cannot)
-        {
-            throw new IllegalStateException(cannot);
-        }
-    }
-
-    /** One of the panel's private one-square describers, as its sentences use them. */
-    private static String privately(AutonomyEditorPanel panel, String method, TileKey tile) throws Exception
-    {
-        return (String) asked(panel, method, tile);
-    }
-
-    private static Object asked(AutonomyEditorPanel panel, String method, TileKey tile)
-    {
-        try
-        {
-            return Reflect.method(AutonomyEditorPanel.class, method, TileKey.class).invoke(panel, tile);
-        }
-        catch (ReflectiveOperationException cannot)
-        {
-            throw new IllegalStateException(cannot);
-        }
-    }
-
-    /** The same, of the panel's helper held in `helper` (`annotations`, `clicks`). */
-    private static Object asked(AutonomyEditorPanel panel, String helper, String method, TileKey tile)
-    {
-        try
-        {
-            Object held = Reflect.get(AutonomyEditorPanel.class, panel, helper);
-
-            return Reflect.method(held.getClass(), method, TileKey.class).invoke(held, tile);
-        }
-        catch (ReflectiveOperationException cannot)
-        {
-            throw new IllegalStateException(cannot);
-        }
+        return Reflect.call(marks.getClass(), marks, question, square);
     }
 
     /**
@@ -1311,8 +1069,7 @@ public class testTheEditorSaysWhatItsToolsDo
      */
     private static String kindOf(AutonomyEditorPanel panel, AutonomySession railway, TileKey tile)
     {
-        org.traincontrol.base.LayoutDiagramComponent c =
-            (org.traincontrol.base.LayoutDiagramComponent) asked(panel, "componentAt", tile);
+        LayoutDiagramComponent c = AutonomyPanel.call(panel, "componentAt", tile);
         boolean live = !railway.ignores(tile) && c != null && !c.isText();
         boolean point = railway.getReducer() != null && railway.getReducer().getPoints().containsKey(tile);
         boolean standing = panel.locomotiveAt(tile) != null;
@@ -1338,130 +1095,112 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testEveryTileMenuTooltipIsShort() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        java.util.Locale was = I18n.getLocale();
+        final Locale was = I18n.getLocale();
 
-        try
+        onTheFrozenRailway((railway, pages) ->
         {
-            // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111)
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            model = support.TestStation.simulated();
-
-            String path = "file:///" + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-            org.traincontrol.marklin.file.CS2File parser = new org.traincontrol.marklin.file.CS2File(path, model);
-            parser.setLayoutDataLoc(path);
-
-            final java.util.List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-            final AutonomySession railway = new AutonomySession(sandbox.getFolder());
-            railway.open(pages);
-
-            final java.util.List<String> tooLong = new java.util.ArrayList<>();
-            final int[] seen = {0};
-            final java.util.List<TileKey> kinds = new java.util.ArrayList<>();
-            // ONE SQUARE PER KIND (FR-209): a menu's tooltips are read off the facts `kindOf` lists and the page's counts, never
-            // off where the square is, so a square whose kind and page are seen is not built again.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            try
             {
-                AutonomyEditorPanel own = new AutonomyEditorPanel(railway, null, () -> { });
-                java.util.Set<String> met = new java.util.HashSet<>();
-
-                for (LayoutDiagram page : pages)
+                final List<String> tooLong = new ArrayList<>();
+                final int[] seen = {0};
+                final List<TileKey> kinds = new ArrayList<>();
+                // ONE SQUARE PER KIND (FR-209): a menu's tooltips are read off the facts `kindOf` lists and the page's counts, never
+                // off where the square is, so a square whose kind and page are seen is not built again.
+                Components.run(() ->
                 {
-                    for (int x = 0; x < page.getSx(); x++)
+                    AutonomyEditorPanel own = new AutonomyEditorPanel(railway, null, () -> { });
+                    Set<String> met = new HashSet<>();
+
+                    for (LayoutDiagram page : pages)
                     {
-                        for (int y = 0; y < page.getSy(); y++)
+                        for (int x = 0; x < page.getSx(); x++)
                         {
-                            TileKey tile = new TileKey(page.getName(), x, y);
+                            for (int y = 0; y < page.getSy(); y++)
+                            {
+                                TileKey tile = new TileKey(page.getName(), x, y);
 
-                            if (met.add(page.getName() + "|" + kindOf(own, railway, tile) + "/"
-                                + kindOf(own, railway, (TileKey) asked(own, "annotations", "leaderOf", tile)))) kinds.add(tile);
+                                if (met.add(page.getName() + "|" + kindOf(own, railway, tile) + "/"
+                                    + kindOf(own, railway, askTheMarks(own, "leaderOf", tile)))) kinds.add(tile);
+                            }
                         }
-                    }
-                }
-            });
-
-            assertTrue(kinds.size() > 100, "precondition: the frozen railway has only " + kinds.size() + " kinds of square");
-
-            for (String language : support.LanguageFit.BUNDLED)
-            {
-                I18n.setLocale(new java.util.Locale(language));
-
-                final int limit = "en".equals(language) ? 100 : 130;
-                final String lang = language;
-
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    AutonomyEditorPanel diagrams = new AutonomyEditorPanel(railway, null, () -> { });
-                    diagrams.setMenuOnly(true);
-
-                    java.util.Set<String> tips = new java.util.LinkedHashSet<>();
-
-                    for (TileKey tile : kinds)
-                    {
-                        AutonomyEditorPanel own = new AutonomyEditorPanel(railway, tile.getPage(), () -> { });
-
-                        for (AutonomyEditorPanel panel : new AutonomyEditorPanel[] {own, diagrams})
-                        {
-                            tipsIn(panel.buildTileMenu(tile, null), tips);
-                            javax.swing.JPopupMenu facing = new javax.swing.JPopupMenu();
-
-                            panel.addFacingItems(facing, tile);
-
-                            tipsIn(facing, tips);
-                            tipsIn(panel.buildArrivedFromMenu(tile), tips);
-                        }
-                    }
-
-                    seen[0] += tips.size();
-                    for (String tip : tips)
-                    {
-                        String said = plain(tip);
-
-                        if (said.length() > limit) tooLong.add(language + " (" + said.length() + "): " + said);
-                        else if (!tip.contains("width") && !fitsOnALine(said)) tooLong.add(language + " (unwrapped): " + said);
                     }
                 });
+
+                assertTrue(kinds.size() > 100, "precondition: the frozen railway has only " + kinds.size() + " kinds of square");
+
+                for (String language : LanguageFit.BUNDLED)
+                {
+                    I18n.setLocale(new Locale(language));
+
+                    final int limit = "en".equals(language) ? 100 : 130;
+                    final String lang = language;
+
+                    Components.run(() ->
+                    {
+                        AutonomyEditorPanel diagrams = new AutonomyEditorPanel(railway, null, () -> { });
+                        diagrams.setMenuOnly(true);
+
+                        Set<String> tips = new LinkedHashSet<>();
+
+                        for (TileKey tile : kinds)
+                        {
+                            AutonomyEditorPanel own = new AutonomyEditorPanel(railway, tile.getPage(), () -> { });
+
+                            for (AutonomyEditorPanel panel : new AutonomyEditorPanel[] {own, diagrams})
+                            {
+                                tipsIn(panel.buildTileMenu(tile, null), tips);
+                                JPopupMenu facing = new JPopupMenu();
+
+                                panel.addFacingItems(facing, tile);
+
+                                tipsIn(facing, tips);
+                                tipsIn(panel.buildArrivedFromMenu(tile), tips);
+                            }
+                        }
+
+                        seen[0] += tips.size();
+                        for (String tip : tips)
+                        {
+                            String said = plain(tip);
+
+                            if (said.length() > limit) tooLong.add(language + " (" + said.length() + "): " + said);
+                            else if (!tip.contains("width") && !fitsOnALine(said)) tooLong.add(language + " (unwrapped): " + said);
+                        }
+                    });
+                }
+                assertTrue(seen[0] > LanguageFit.BUNDLED.length * 20, "precondition: the menus over the frozen"
+                    + " railway carried only " + seen[0] + " tooltips in " + LanguageFit.BUNDLED.length
+                    + " languages, so the walk did not reach them");
+
+                assertTrue(tooLong.isEmpty(), tooLong.size() + " tooltips on the autonomy right-click menus are too long or too"
+                    + " wide (FR-112): " + tooLong);
             }
-            assertTrue(seen[0] > support.LanguageFit.BUNDLED.length * 20, "precondition: the menus over the frozen"
-                + " railway carried only " + seen[0] + " tooltips in " + support.LanguageFit.BUNDLED.length
-                + " languages, so the walk did not reach them");
-
-            assertTrue(tooLong.isEmpty(), tooLong.size() + " tooltips on the autonomy right-click menus are too long or too"
-                + " wide (FR-112): " + tooLong);
-        }
-        finally
-        {
-            I18n.setLocale(was);
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+            finally
+            {
+                I18n.setLocale(was);
+            }
+        });
     }
 
     /** Every tooltip on a menu, its items and its submenus. */
-    private static void tipsIn(java.awt.Container menu, java.util.Set<String> into)
+    private static void tipsIn(Container menu, Set<String> into)
     {
         if (menu == null) return;
 
-        if (menu instanceof javax.swing.JComponent && ((javax.swing.JComponent) menu).getToolTipText() != null)
+        if (menu instanceof JComponent && ((JComponent) menu).getToolTipText() != null)
         {
-            into.add(((javax.swing.JComponent) menu).getToolTipText());
+            into.add(((JComponent) menu).getToolTipText());
         }
 
-        java.awt.Component[] items = menu instanceof javax.swing.JMenu
-            ? ((javax.swing.JMenu) menu).getMenuComponents() : menu.getComponents();
+        Component[] items = menu instanceof JMenu
+            ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
 
-        for (java.awt.Component item : items)
+        for (Component item : items)
         {
-            if (item instanceof javax.swing.JMenu) tipsIn((javax.swing.JMenu) item, into);
-            else if (item instanceof javax.swing.JComponent && ((javax.swing.JComponent) item).getToolTipText() != null)
+            if (item instanceof JMenu) tipsIn((JMenu) item, into);
+            else if (item instanceof JComponent && ((JComponent) item).getToolTipText() != null)
             {
-                into.add(((javax.swing.JComponent) item).getToolTipText());
+                into.add(((JComponent) item).getToolTipText());
             }
         }
     }
@@ -1472,17 +1211,7 @@ public class testTheEditorSaysWhatItsToolsDo
      */
     private static boolean fitsOnALine(String text)
     {
-        try
-        {
-            java.lang.reflect.Method rule =
-                Reflect.method(org.traincontrol.gui.util.TooltipText.class, "fitsOnOneLine", String.class);
-
-            return (Boolean) rule.invoke(null, text);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the editor's one-line rule is not where this claim looks for it", e);
-        }
+        return Reflect.<Boolean>call(TooltipText.class, null, "fitsOnOneLine", text);
     }
 
     /**
@@ -1495,7 +1224,7 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testTheClickAndItsPointerAgree() throws Exception
     {
-        java.util.List<String> disagreed = new java.util.ArrayList<>();
+        List<String> disagreed = new ArrayList<>();
         int turns = 0;
         int leaves = 0;
 
@@ -1513,32 +1242,32 @@ public class testTheEditorSaysWhatItsToolsDo
                     {
                         final AutonomySession setup = everyKindOfSquare(doors);
                         final TileKey tile = new TileKey(page, x, y);
-                        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(setup, page);
+                        final AutonomyEditorPanel panel = StationDoors.inAWindow(setup, page);
 
                         String before = saved(setup, doors);
 
                         assertEquals(saved(setup, doors), before, "precondition: the setup saves differently twice"
                             + " running, so a change could not be told from no change");
 
-                        final boolean[] rule = new boolean[1];
-
-                        javax.swing.SwingUtilities.invokeAndWait(() ->
+                        final boolean rule = Components.onTheEventThread(() ->
                         {
-                            rule[0] = panel.clickChangesDirections(tile);
+                            boolean says = panel.clickChangesDirections(tile);
 
                             panel.tileClicked(tile, squareOf(setup, tile), false);
+
+                            return says;
                         });
 
                         boolean changed = !before.equals(saved(setup, doors));
 
-                        if (rule[0] != changed)
+                        if (rule != changed)
                         {
                             disagreed.add(tile + " (" + squareOf(setup, tile) + "): the pointer says a click "
-                                + (rule[0] ? "turns it" : "leaves it alone") + ", and the click "
+                                + (rule ? "turns it" : "leaves it alone") + ", and the click "
                                 + (changed ? "changed the setup" : "changed nothing"));
                         }
 
-                        if (rule[0]) turns++;
+                        if (rule) turns++;
                         else leaves++;
                     }
                     finally
@@ -1561,16 +1290,13 @@ public class testTheEditorSaysWhatItsToolsDo
         try
         {
             final AutonomySession setup = everyKindOfSquare(armed);
-            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(setup, "kinds");
+            final AutonomyEditorPanel panel = StationDoors.inAWindow(setup, "kinds");
 
-            java.lang.reflect.Field button = Reflect.field(AutonomyEditorPanel.class, "testButton");
-            final javax.swing.JToggleButton test = (javax.swing.JToggleButton) button.get(panel);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> test.doClick());
+            Components.run(AutonomyPanel.toolButton(panel, Tool.TEST)::doClick);
 
             assertEquals(panel.getTool(), AutonomyEditorPanel.Tool.TEST, "precondition: pressing Test did not arm it");
 
-            java.util.List<TileKey> offered = new java.util.ArrayList<>();
+            List<TileKey> offered = new ArrayList<>();
 
             for (int x = 0; x < componentType.values().length + 1; x++)
             {
@@ -1593,9 +1319,9 @@ public class testTheEditorSaysWhatItsToolsDo
 
         StringBuilder text = new StringBuilder();
 
-        try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(folder.toPath()))
+        try (Stream<Path> files = Files.walk(folder.toPath()))
         {
-            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files.filter(Files::isRegularFile).sorted()::iterator)
+            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile).sorted()::iterator)
             {
                 text.append(file.getFileName()).append(" = ").append(new String(Files.readAllBytes(file), "UTF-8"));
             }
@@ -1605,7 +1331,7 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /** What the setup's graph has on a square, or null - a page left out has none. */
-    private static org.traincontrol.base.LayoutDiagramComponent squareOf(AutonomySession setup, TileKey tile)
+    private static LayoutDiagramComponent squareOf(AutonomySession setup, TileKey tile)
     {
         return setup.getGraph() == null ? null : setup.getGraph().getTiles().get(tile);
     }
@@ -1661,26 +1387,10 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testTheGuardNoticesFollowTheBuiltRailway() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-
-        try
+        onTheFrozenRailway((railway, pages) ->
         {
-            // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111)
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            model = support.TestStation.simulated();
-
-            String path = "file:///" + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-            org.traincontrol.marklin.file.CS2File parser = new org.traincontrol.marklin.file.CS2File(path, model);
-            parser.setLayoutDataLoc(path);
-
-            AutonomySession railway = new AutonomySession(sandbox.getFolder());
-            railway.open(support.LayoutSandbox.wired(model, parser));
-
             // HIS OWN PAIRINGS, as they are
-            assertEquals(exitGuardNotices(railway), new java.util.TreeSet<>(Arrays.asList(
+            assertEquals(exitGuardNotices(railway), new TreeSet<>(Arrays.asList(
                 "autosetup.ui.checkExitGuardCrossed BottomMainA Signal 87",
                 "autosetup.ui.checkExitGuardCrossed BottomMainB Signal 86")), "the exit guard notices on Adam's own pairings"
                 + " are not the two his railway's routes give - 86 and 87, crossed by routes elsewhere");
@@ -1702,22 +1412,15 @@ public class testTheEditorSaysWhatItsToolsDo
             assertTrue(exitGuardNotices(railway).contains("autosetup.ui.checkExitGuardOffTheWay BottomMainA Signal 85"),
                 "Signal 85, which no route sets, is not told it only shows whether the station is occupied: "
                 + exitGuardNotices(railway));
-
-        }
-        finally
-        {
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /** The exit guard notices, as "key station signal". */
-    private static java.util.Set<String> exitGuardNotices(AutonomySession railway)
+    private static Set<String> exitGuardNotices(AutonomySession railway)
     {
-        java.util.Set<String> out = new java.util.TreeSet<>();
+        Set<String> out = new TreeSet<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : railway.checks().check())
+        for (AutonomyChecks.Finding finding : railway.checks().check())
         {
             if (finding.getMessageKey().startsWith("autosetup.ui.checkExitGuard"))
             {
@@ -1743,7 +1446,7 @@ public class testTheEditorSaysWhatItsToolsDo
     /** The square of the signal with this accessory name. */
     private static TileKey signalNamed(AutonomySession railway, String name)
     {
-        for (java.util.Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> tile
+        for (Map.Entry<TileKey, LayoutDiagramComponent> tile
             : railway.getGraph().getTiles().entrySet())
         {
             if (tile.getValue().getAccessory() != null && name.equals(tile.getValue().getAccessory().getName()))
