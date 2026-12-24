@@ -1363,10 +1363,19 @@ public final class Journeys
             // One step: no dispatch or deletion comes between (OB-666).
             synchronized (owner)
             {
+                final boolean stoodThere = loc.equals(arrived.getCurrentLocomotive());
+                final String side = arrived.getArrivedFrom();
                 owner.unlockPath(path, loc, mine);
 
                 // A train a program deleted on the way is not this trip's to move (OB-633).
                 final boolean wasIts = this.endTrip(loc, mine);
+
+                // A route a program sends through its own destination clears it on the way; the train stands there still.
+                if (wasIts && stoodThere && arrived.getCurrentLocomotive() == null)
+                {
+                    arrived.reserve(loc).setArrivedFrom(side);
+                    arrived.setArrivedAlong(path);
+                }
 
                 // It may now be moved onto the copy it faces.
                 if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);

@@ -1486,6 +1486,27 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A train whose route passes its destination, an ordinary station, on the way stands there at its end with the road it
+     * came by, and is on no other point (OB-651).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, leave out the reservation after the unlock.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testARouteThroughAnOrdinaryDestinationLeavesItsTrainThere(boolean atomic, int sensor) throws Exception
+    {
+        Two two = new Two("LO", 1960 + sensor);
+        List<Edge> way = two.way(1963 + sensor, 1);
+
+        two.layout.setAtomicRoutes(atomic);
+        way.add(two.layout.createEdge("LO_TO_ON", "LO_TO"));
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+        assertEquals(two.on(two.train), Collections.singletonList("LO_TO"), "atomic " + atomic + ": where the train is");
+        assertEquals(two.layout.getPoint("LO_TO").getArrivedAlong(), way, "atomic " + atomic + ": the road it came by");
+        for (Edge e : way) assertFalse(e.isLockHeld(null), "atomic " + atomic + ": still held: " + e.getName());
+    }
+
+    /**
      * A train a program deletes on its way, puts on its destination and sends on from there keeps its new trip's points
      * when the first trip arrives, turned there or not (OB-633).
      *
