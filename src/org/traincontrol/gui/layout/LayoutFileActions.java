@@ -215,13 +215,7 @@ public final class LayoutFileActions
     /** Unzips an empty layout to the folder, unless it already holds a layout, and returns the path. */
     public String initializeEmptyLayout(String folderName)
     {
-        // The sample's index alone is no layout: an older version stopped while unpacking, and only the rest is added
-        if (CS2File.holdsALayout(new File(folderName)) && (new File(folderName, "config/autonomy").exists()
-            || new File(folderName, "config/gleisbilder/Page 1.cs2").exists()
-            || !LayoutDiagram.readLayoutIndexIds(folderName).keySet().equals(Collections.singleton("Page 1"))))
-        {
-            return new File(folderName).getAbsolutePath();
-        }
+        if (CS2File.holdsALayout(new File(folderName))) return new File(folderName).getAbsolutePath();
 
         try
         {
