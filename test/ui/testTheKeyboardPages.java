@@ -492,6 +492,43 @@ public class testTheKeyboardPages
         }
     }
 
+    /**
+     * A key's menu left open closes when a shortcut acts, so its Paste or Swap cannot empty the key of what is no longer
+     * copied, nor paste on the page turned to (OB-706).
+     *
+     * MUTATION: in `KeyShortcuts.Row.run`, leave out `clearSelectedPath()`, and W's locomotive leaves the keyboard.
+     */
+    @Test
+    public void testAKeysMenuClosesWhenAShortcutActs() throws Exception
+    {
+        int[][] shortcuts = {{KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK}, {KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK},
+            {KeyEvent.VK_PERIOD, 0}};
+        StringBuilder lost = new StringBuilder();
+
+        for (int[] shortcut : shortcuts)
+        {
+            put(1, KeyEvent.VK_D, one);
+            put(1, KeyEvent.VK_W, more);
+            put(2, KeyEvent.VK_W, more);
+            copyTheKey(1, KeyEvent.VK_D);
+
+            Components.select(key(KeyEvent.VK_W));
+            JPopupMenu menu = Mouse.rightClick(key(KeyEvent.VK_W), 3000);
+            assertNotNull(menu, "the right-click opened no menu");
+            AbstractButton item = Components.withText(menu, I18n.f(shortcut[0] == KeyEvent.VK_X
+                ? "loc.ui.menuSwapLocomotive" : "loc.ui.menuPasteLocomotiveNamed", ONE));
+            assertNotNull(item, "precondition: the menu does not offer the copied locomotive");
+
+            Keys.press(keyboard(), shortcut[0], shortcut[1]);
+            if (Components.onTheEventThread(menu::isShowing)) Mouse.choose((JMenuItem) item);
+            Components.settle();
+            if (onKey(1, KeyEvent.VK_W) != more || onKey(2, KeyEvent.VK_W) != more)
+                lost.append(' ').append(KeyEvent.getKeyText(shortcut[0]));
+        }
+
+        assertEquals(lost.toString(), "", "W lost its locomotive to the menu left open after these");
+    }
+
     /** Opens the locomotive list with Control+A and clicks a locomotive in it, for the chosen key. */
     private static void assignFromTheList(String name) throws Exception
     {

@@ -108,6 +108,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
+import javax.swing.MenuSelectionManager;
 import javax.swing.ListModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -13110,6 +13111,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             private void run(TrainControlUI ui, KeyEvent evt)
             {
+                // A menu left open would go on offering what the key has just changed (OB-706)
+                MenuSelectionManager.defaultManager().clearSelectedPath();
                 action.accept(new Press(ui, evt));
             }
 
