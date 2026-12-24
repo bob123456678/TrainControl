@@ -358,6 +358,8 @@ public interface ViewListener
         logf(key, args);
     }
     public Feedback newFeedback(int id, CANMessage message);
+    /** Has every accessory, sensor and route redraw its squares and drop those of closed windows. */
+    public void updateDiagramTiles();
 
     /**
      * Whether autonomy, a timetable, a Return Home run or its planning, or a route is running (FR-129): the one

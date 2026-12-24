@@ -4555,6 +4555,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         if (!layout.getActivateRouteIDs().contains((Integer) id)) layout.getActivateRouteIDs().add(id);
     }
 
+    @Override
+    public void updateDiagramTiles()
+    {
+        this.accDB.getItems().forEach(each -> each.updateTiles(false));
+        this.feedbackDB.getItems().forEach(MarklinFeedback::updateTiles);
+        this.routeDB.getItems().forEach(MarklinRoute::updateTiles);
+    }
+
     /**
      * Gets all existing routes
      */

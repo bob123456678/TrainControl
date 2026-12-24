@@ -32,6 +32,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.AskingWindows;
@@ -312,6 +314,88 @@ public class testAClosedWindowAndItsStationLetGo
         {
             close(second);
         }
+    }
+
+    /**
+     * A closed editor goes, the track diagram's, one that changed page and the autonomy editor alike, while the main
+     * window and a page window on the same page still follow a sensor (OB-683).  The main window keeps the last one.
+     *
+     * MUTATION: in `LayoutEditor.dispose`, drop `updateDiagramTiles` or `forgetClosedWindows`; or have
+     * `MarklinFeedback.updateTiles` drop every square.
+     */
+    @Test(timeOut = 200000)
+    public void testAClosedEditorIsLetGo() throws Exception
+    {
+        final AskingWindows.Railway railway = AskingWindows.openRailway("live-snapshot", null);
+        final String page = "1 - Main";
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, railway.ui, "showLayoutPopup", page, 30));
+            Components.settle();
+
+            final java.util.Map<String, WeakReference<LayoutEditor>> closed = new java.util.LinkedHashMap<>();
+
+            closed.put("track", openAndCloseAnEditor(railway.ui, page, false, null));
+            closed.put("track, page changed", openAndCloseAnEditor(railway.ui, page, false, "2 - Bottom"));
+            closed.put("autonomy", openAndCloseAnEditor(railway.ui, page, true, null));
+            openAndCloseAnEditor(railway.ui, page, false, null);
+
+            Components.waitFor(() ->
+            {
+                System.gc();
+                closed.values().removeIf(each -> each.get() == null);
+
+                return closed.isEmpty();
+            }, PATIENCE_MS);
+
+            assertTrue(closed.isEmpty(), "closed editors still reachable after a garbage collection: " + closed.keySet());
+
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each == railway.ui || each instanceof LayoutPopupWindow && each.isShowing()) followsASensor(each);
+            }
+        }
+        finally
+        {
+            close(railway);
+        }
+    }
+
+    private static WeakReference<LayoutEditor> openAndCloseAnEditor(TrainControlUI ui, String page, boolean autonomy,
+        String then) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
+        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null, PATIENCE_MS), "no editor opened");
+        Components.settle();
+
+        final LayoutEditor editor = support.EditorsOpen.editorOn(page);
+
+        if (then != null)
+        {
+            SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor, "leaveFor", then, false));
+            assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(then) == editor, PATIENCE_MS), "no page change");
+            Components.settle();
+        }
+
+        support.WindowRailway.closeEditor(ui, editor);
+        Components.settle();
+
+        return new WeakReference<>(editor);
+    }
+
+    private static void followsASensor(java.awt.Window window) throws Exception
+    {
+        final LayoutLabel square = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
+            each -> each.getComponent() != null && each.getComponent().getFeedback() != null));
+        final org.traincontrol.base.Feedback sensor = square.getComponent().getFeedback();
+        final int[] before = Components.onTheEventThread(() -> support.Pixels.asPainted(square));
+
+        sensor.setState(!sensor.isSet());
+
+        assertTrue(Components.waitFor(() -> !Arrays.equals(before,
+            Components.onTheEventThread(() -> support.Pixels.asPainted(square))), PATIENCE_MS), "a sensor square of "
+            + window.getClass().getSimpleName() + " no longer follows its sensor after an editor closed");
     }
 
     /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */
