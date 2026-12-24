@@ -293,8 +293,8 @@ public class testMaxActiveTrains
     private static Layout twoSeparateRoutes() throws Exception
     {
         // The four sensors clear first: the tests share them, and a train an earlier test sent clears its arrival's
-        // sensor from its own thread a moment after that test has ended.
-        long until = System.currentTimeMillis() + 5000;
+        // sensor from its own thread up to 5 seconds after it arrived.
+        long until = System.currentTimeMillis() + 15000;
 
         for (int sensor = 190; sensor <= 193; sensor++)
         {
