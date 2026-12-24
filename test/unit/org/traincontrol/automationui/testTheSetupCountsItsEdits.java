@@ -97,6 +97,28 @@ public class testTheSetupCountsItsEdits
     }
 
     /**
+     * A setting written beside unsaved work leaves the setup marked unsaved only while an editor's edit is open, whose
+     * Cancel can still undo it (OB-656); with none open the write saved it all.
+     *
+     * MUTATION: in `AutonomySession.saveWithoutReconciling`, `dirty = unsaved`.
+     */
+    @Test
+    public void testAWriteBesideUnsavedWorkStaysUnsavedOnlyInAnEdit() throws Exception
+    {
+        for (boolean editing : new boolean[] {false, true})
+        {
+            if (editing) session.edits().beginEditSession();
+
+            session.stations().setPointNumber(WEST, "priority", editing ? 4 : 3, 0);
+            assertTrue(session.isDirty(), "precondition: an edit is unsaved");
+
+            session.fold().setGlobal("timetable", new org.json.JSONArray());
+
+            assertEquals(session.isDirty(), editing, "marked unsaved, editing " + editing);
+        }
+    }
+
+    /**
      * Every method the editor writes a station with moves the count, those returning a refusal included.
      *
      * MUTATION: in `AutonomySession.writePointProperty`, drop `changes.incrementAndGet()`, and this fails.

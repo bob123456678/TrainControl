@@ -1165,6 +1165,37 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertEquals(sent.size(), 2, "the commands the end of the trip sent: " + sent);
     }
 
+    /**
+     * The exit guard of the station a trip left, shared with a platform where another train stands, is red over that train
+     * at the trip's end, though a program took the train off its start while its route held the guard green (OB-340).
+     *
+     * MUTATION: in `Journeys.endTrip`, take out `refreshProtectingSignal(on.getStart(), true)`.
+     */
+    @Test
+    public void testTheStartsSharedGuardIsRedAgainAtTheEnd() throws Exception
+    {
+        Two two = new Two("SG", 1910);
+        Accessory guard = model.newSwitch(200, Accessory.accessoryDecoderType.MM2, false);
+        Boolean[] green = {null};
+
+        for (Edge out : new Edge[] {two.edge, two.otherEdge})
+        {
+            out.getStart().setProtectingSignals(Collections.singletonList(guard.getName()));
+        }
+
+        two.hook((said, on) ->
+        {
+            if (!said.equals("autolayout.infoPreArrivalSpeedForLocomotive") || green[0] != null) return;
+
+            two.edge.getStart().setLocomotive(null);
+            green[0] = guard.isGreen();
+        });
+
+        assertTrue(two.layout.executePath(two.way(1913, 1), two.train, 40, null), "the train did not go " + tail());
+        assertEquals(green[0], Boolean.TRUE, "precondition: whether the route held the guard green");
+        assertTrue(guard.isRed(), "a train stands at a platform whose signal was left green");
+    }
+
     /** Each end of a trip, and its first sensor. */
     @DataProvider
     public static Object[][] howATripEnds()
