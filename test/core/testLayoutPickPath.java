@@ -1,20 +1,22 @@
 package core;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.TestStation;
+import support.TrackPlan;
 import static org.testng.Assert.*;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
 
 /**
  * Tests for Layout.pickPath - the layer above bfs that decides WHERE a locomotive goes.
@@ -38,22 +40,19 @@ import org.testng.annotations.Test;
 public class testLayoutPickPath
 {
     private static MarklinControlStation model;
-    private static String destinationS88;
-
     private static int locCounter = 0;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
+    }
 
-        // Destination points require an s88; pickPath never reads it, so one shared feedback will do.
-        // Kept clear so nothing reads as occupied.
-        MarklinFeedback feedback = model.newFeedback(47200, null);
-        model.setFeedbackState(feedback.getName(), false);
-
-        destinationS88 = feedback.getName();
+    /** A railway of its own, its sensors clear. */
+    private static TrackPlan plan()
+    {
+        return TrackPlan.on(model, 47200);
     }
 
     /**
@@ -72,15 +71,8 @@ public class testLayoutPickPath
      */
     private Layout twoDestinations(Locomotive loc, int lowPriority, int highPriority) throws Exception
     {
-        Layout layout = new Layout(model);
-
         // The start must itself be a destination - pickPath only looks for the locomotive on one
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("LOW", true, destinationS88);
-        layout.createPoint("HIGH", true, destinationS88);
-
-        layout.createEdge("START", "LOW");
-        layout.createEdge("START", "HIGH");
+        Layout layout = plan().stations("START", "LOW", "HIGH").rail("START", "LOW").rail("START", "HIGH").layout();
 
         layout.getPoint("LOW").setPriority(lowPriority);
         layout.getPoint("HIGH").setPriority(highPriority);
@@ -98,6 +90,41 @@ public class testLayoutPickPath
         return path == null ? null : path.get(path.size() - 1).getEnd().getName();
     }
 
+    /** Asks for a route this many times over, as the candidates are shuffled: every one has to end at the station. */
+    private static void assertAlwaysSentTo(Layout layout, Locomotive loc, String station, int times, String why)
+    {
+        for (int attempt = 0; attempt < times; attempt++)
+        {
+            assertEquals(destinationOf(layout.pickPath(loc)), station, "attempt " + attempt + ": " + why);
+        }
+    }
+
+    /** Where the right-click menu offers to send the train. */
+    private static Set<String> offeredByHand(Layout layout, Locomotive loc)
+    {
+        Set<String> offered = new TreeSet<>();
+
+        for (List<Edge> path : layout.getPossiblePaths(loc, true)) offered.add(destinationOf(path));
+
+        return offered;
+    }
+
+    /** Makes a claim while full autonomy runs with no train of its own, and stops it. */
+    private static void whileAutonomyRuns(Layout layout, Runnable claim) throws Exception
+    {
+        layout.setLocomotivesToRun(new LinkedList<>());
+        layout.runLocomotives();
+
+        try
+        {
+            claim.run();
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
     /**
      * A strictly higher priority wins every time, however the candidates were shuffled beforehand.
      */
@@ -107,11 +134,7 @@ public class testLayoutPickPath
         Locomotive loc = dummyLoc();
         Layout layout = twoDestinations(loc, 1, 5);
 
-        for (int attempt = 0; attempt < 30; attempt++)
-        {
-            assertEquals(destinationOf(layout.pickPath(loc)), "HIGH",
-                "attempt " + attempt + ": HIGH outranks LOW and is just as reachable");
-        }
+        assertAlwaysSentTo(layout, loc, "HIGH", 30, "HIGH outranks LOW and is just as reachable");
     }
 
     /**
@@ -124,16 +147,8 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("NEAR", true, destinationS88);
-        layout.createPoint("MID", false, null);
-        layout.createPoint("FAR", true, destinationS88);
-
-        layout.createEdge("START", "NEAR");
-        layout.createEdge("START", "MID");
-        layout.createEdge("MID", "FAR");
+        Layout layout = plan().stations("START", "NEAR", "FAR").unsensed("MID")
+            .rail("START", "NEAR").line("START", "MID", "FAR").layout();
 
         layout.getPoint("NEAR").setPriority(1);
         layout.getPoint("FAR").setPriority(9);
@@ -184,11 +199,7 @@ public class testLayoutPickPath
 
         layout.getPoint("HIGH").setLocomotive(dummyLoc());
 
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            assertEquals(destinationOf(layout.pickPath(loc)), "LOW",
-                "attempt " + attempt + ": HIGH is occupied, so the lower ranked LOW must be used");
-        }
+        assertAlwaysSentTo(layout, loc, "LOW", 20, "HIGH is occupied, so the lower ranked LOW must be used");
     }
 
     /**
@@ -203,13 +214,6 @@ public class testLayoutPickPath
         Locomotive loc = dummyLoc();
         Layout layout = twoDestinations(loc, 1, 5);
 
-        // HIGH on a sensor of its own, so lighting it lights nothing else
-        MarklinFeedback sensor = model.newFeedback(47210, null);
-
-        model.setFeedbackState(sensor.getName(), false);
-
-        layout.getPoint("HIGH").setS88(47210);
-
         String highSensor = layout.getPoint("HIGH").getS88();
 
         assertEquals(destinationOf(layout.pickPath(loc)), "HIGH", "control: HIGH is chosen while its sensor is "
@@ -219,11 +223,7 @@ public class testLayoutPickPath
 
         try
         {
-            for (int attempt = 0; attempt < 20; attempt++)
-            {
-                assertEquals(destinationOf(layout.pickPath(loc)), "LOW",
-                    "attempt " + attempt + ": HIGH's sensor is lit, so autonomy must send the train to LOW");
-            }
+            assertAlwaysSentTo(layout, loc, "LOW", 20, "HIGH's sensor is lit, so autonomy must send the train to LOW");
         }
         finally
         {
@@ -242,11 +242,7 @@ public class testLayoutPickPath
 
         layout.getPoint("HIGH").setActive(false);
 
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            assertEquals(destinationOf(layout.pickPath(loc)), "LOW",
-                "attempt " + attempt + ": HIGH is inactive, so the lower ranked LOW must be used");
-        }
+        assertAlwaysSentTo(layout, loc, "LOW", 20, "HIGH is inactive, so the lower ranked LOW must be used");
     }
 
     /**
@@ -261,11 +257,7 @@ public class testLayoutPickPath
 
         layout.getPoint("HIGH").getExcludedLocs().add(excluded);
 
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            assertEquals(destinationOf(layout.pickPath(excluded)), "LOW",
-                "attempt " + attempt + ": HIGH excludes this locomotive");
-        }
+        assertAlwaysSentTo(layout, excluded, "LOW", 20, "HIGH excludes this locomotive");
 
         // The exclusion is per locomotive, so a different one may still be sent there
         layout.getPoint("START").setLocomotive(null);
@@ -286,11 +278,7 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("SIDING", false, null);
-        layout.createPoint("HIGH", true, destinationS88);
-        layout.createEdge("SIDING", "HIGH");
+        Layout layout = plan().unsensed("SIDING").stations("HIGH").rail("SIDING", "HIGH").layout();
 
         layout.getPoint("SIDING").setLocomotive(loc);
 
@@ -329,14 +317,7 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("LOOP", false, null);
-
-        layout.createEdge("START", "LOOP");
-        layout.createEdge("LOOP", "START");
-
+        Layout layout = plan().stations("START").unsensed("LOOP").line("START", "LOOP", "START").layout();
         layout.getPoint("START").setLocomotive(loc);
 
         assertNull(layout.pickPath(loc),
@@ -351,11 +332,7 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("ISLAND", true, destinationS88);
-
+        Layout layout = plan().stations("START", "ISLAND").layout();
         layout.getPoint("ISLAND").setPriority(9);
         layout.getPoint("START").setLocomotive(loc);
 
@@ -383,12 +360,8 @@ public class testLayoutPickPath
 
         layout.getPoint("HIGH").setReversing(true);
 
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            assertEquals(destinationOf(layout.pickPath(loc)), "LOW",
-                "attempt " + attempt + ": HIGH reverses, so autonomy must not park a train there "
-                    + "even though it outranks LOW");
-        }
+        assertAlwaysSentTo(layout, loc, "LOW", 20,
+            "HIGH reverses, so autonomy must not park a train there even though it outranks LOW");
 
         // With both reversing there is nowhere left to go, and saying so is the right answer - falling
         // back to one of them would defeat the rule exactly when it matters most.
@@ -396,6 +369,26 @@ public class testLayoutPickPath
 
         assertNull(layout.pickPath(loc),
             "every destination reverses, so full autonomy has nowhere to send this locomotive");
+    }
+
+    /**
+     * `running` at START with a way to MAIN, and `parked` at the first of these stations with a way through the rest;
+     * `parked` has been idle the longer, or it would not be the one a finishing train is asked to yield to.
+     */
+    private static Layout oneRunningOneParked(Locomotive running, Locomotive parked, String... parkedLine)
+        throws Exception
+    {
+        Layout layout = plan().stations("START", "MAIN").rail("START", "MAIN")
+            .stations(parkedLine).line(parkedLine).layout();
+
+        layout.getPoint("START").setLocomotive(running);
+        layout.getPoint(parkedLine[0]).setLocomotive(parked);
+        layout.setLocomotivesToRun(Arrays.asList(running, parked));
+
+        Thread.sleep(30);
+        running.incrementNumPaths();
+
+        return layout;
     }
 
     /**
@@ -413,25 +406,7 @@ public class testLayoutPickPath
         Locomotive running = dummyLoc();
         Locomotive parked = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("MAIN", true, destinationS88);
-        layout.createEdge("START", "MAIN");
-
-        layout.createPoint("SIDING", true, destinationS88);
-        layout.createPoint("BERTH", true, destinationS88);
-        layout.createPoint("BEYOND", true, destinationS88);
-        layout.createEdge("SIDING", "BERTH");
-        layout.createEdge("BERTH", "BEYOND");
-
-        layout.getPoint("START").setLocomotive(running);
-        layout.getPoint("SIDING").setLocomotive(parked);
-
-        layout.setLocomotivesToRun(Arrays.asList(running, parked));
-
-        Thread.sleep(30);
-        running.incrementNumPaths();
+        Layout layout = oneRunningOneParked(running, parked, "SIDING", "BERTH", "BEYOND");
 
         assertEquals(layout.checkForSlowerLoc(0, running), parked,
             "control: while BERTH is an ordinary station, BEYOND is genuinely reachable and the "
@@ -462,15 +437,8 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
         // The only way to FAR runs through BERTH.  FAR outranks BERTH so the walk tries it first.
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("BERTH", true, destinationS88);
-        layout.createPoint("FAR", true, destinationS88);
-
-        layout.createEdge("START", "BERTH");
-        layout.createEdge("BERTH", "FAR");
+        Layout layout = plan().stations("START", "BERTH", "FAR").line("START", "BERTH", "FAR").layout();
 
         layout.getPoint("BERTH").setPriority(1);
         layout.getPoint("FAR").setPriority(5);
@@ -485,6 +453,12 @@ public class testLayoutPickPath
         assertNull(layout.pickPath(loc),
             "a parking berth is not through-traffic: autonomy must not route a train across one, "
                 + "which would stop and reverse it inside the parking area en route somewhere else");
+    }
+
+    /** START to FAR, and LOOP, a passing point, is the only way. */
+    private static Layout pastALoop() throws Exception
+    {
+        return plan().stations("START", "FAR").unsensed("LOOP").line("START", "LOOP", "FAR").layout();
     }
 
     /**
@@ -502,15 +476,7 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("LOOP", false, null);
-        layout.createPoint("FAR", true, destinationS88);
-
-        layout.createEdge("START", "LOOP");
-        layout.createEdge("LOOP", "FAR");
-
+        Layout layout = pastALoop();
         layout.getPoint("START").setLocomotive(loc);
 
         // THE CONTROL RUNS FIRST: with the middle point an ordinary passing point, FAR has to be reachable through it,
@@ -551,25 +517,7 @@ public class testLayoutPickPath
         Locomotive running = dummyLoc();
         Locomotive parked = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("MAIN", true, destinationS88);
-        layout.createEdge("START", "MAIN");
-
-        layout.createPoint("SIDING", true, destinationS88);
-        layout.createPoint("PARK", true, destinationS88);
-        layout.createEdge("SIDING", "PARK");
-
-        layout.getPoint("START").setLocomotive(running);
-        layout.getPoint("SIDING").setLocomotive(parked);
-
-        layout.setLocomotivesToRun(Arrays.asList(running, parked));
-
-        // The parked one has to be the longest idle, or it is not the locomotive under consideration
-        // at all and every assertion below would pass without testing anything.
-        Thread.sleep(30);
-        running.incrementNumPaths();
+        Layout layout = oneRunningOneParked(running, parked, "SIDING", "PARK");
 
         assertEquals(layout.checkForSlowerLoc(0, running), parked,
             "control: an idle locomotive with a real destination is still worth yielding to");
@@ -616,24 +564,11 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("START", true, destinationS88);
-        layout.createPoint("LOOP", false, null);
-        layout.createPoint("FAR", true, destinationS88);
-
-        layout.createEdge("START", "LOOP");
-        layout.createEdge("LOOP", "FAR");
-
+        Layout layout = pastALoop();
         layout.getPoint("LOOP").setReversing(true);
         layout.getPoint("START").setLocomotive(loc);
 
-        Set<String> offered = new TreeSet<>();
-
-        for (List<Edge> path : layout.getPossiblePaths(loc, true))
-        {
-            offered.add(destinationOf(path));
-        }
+        Set<String> offered = offeredByHand(layout, loc);
 
         assertTrue(offered.contains("FAR"),
             "the only way to FAR is through the headshunt, and by hand that is allowed - offered: "
@@ -656,12 +591,7 @@ public class testLayoutPickPath
 
         layout.getPoint("HIGH").setReversing(true);
 
-        Set<String> offered = new TreeSet<>();
-
-        for (List<Edge> path : layout.getPossiblePaths(loc, true))
-        {
-            offered.add(destinationOf(path));
-        }
+        Set<String> offered = offeredByHand(layout, loc);
 
         assertTrue(offered.contains("HIGH"),
             "a reversing station must stay reachable by hand - offered: " + offered);
@@ -674,14 +604,7 @@ public class testLayoutPickPath
      */
     private Layout threeInARow(Locomotive loc) throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("PC_A", true, destinationS88);
-        layout.createPoint("PC_B", true, destinationS88);
-        layout.createPoint("PC_C", true, destinationS88);
-
-        layout.createEdge("PC_A", "PC_B");
-        layout.createEdge("PC_B", "PC_C");
+        Layout layout = plan().stations("PC_A", "PC_B", "PC_C").line("PC_A", "PC_B", "PC_C").layout();
 
         layout.getPoint("PC_A").setLocomotive(loc);
 
@@ -690,7 +613,7 @@ public class testLayoutPickPath
 
     private static List<Edge> wholeRun(Layout layout)
     {
-        return Arrays.asList(layout.getEdge("PC_A -> PC_B"), layout.getEdge("PC_B -> PC_C"));
+        return TrackPlan.path(layout, "PC_A", "PC_B", "PC_C");
     }
 
     /**
@@ -723,18 +646,8 @@ public class testLayoutPickPath
             "a switched-off point may not be driven through even by a route the user picks - passage "
                 + "is the one part of the inactive rule that is not fenced behind autonomy");
 
-        layout.setLocomotivesToRun(new LinkedList<>());
-        layout.runLocomotives();
-
-        try
-        {
-            assertFalse(layout.isPathClear(wholeRun(layout), loc),
-                "and it is refused under autonomy too, where the fenced rule catches it as well");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
+        whileAutonomyRuns(layout, () -> assertFalse(layout.isPathClear(wholeRun(layout), loc),
+            "and it is refused under autonomy too, where the fenced rule catches it as well"));
     }
 
     /**
@@ -762,18 +675,8 @@ public class testLayoutPickPath
             + " be fenced behind isAutoRunning, and removing that fence is what made the cross on a"
             + " square mean one thing rather than two");
 
-        layout.setLocomotivesToRun(new LinkedList<>());
-        layout.runLocomotives();
-
-        try
-        {
-            assertFalse(layout.isPathClear(wholeRun(layout), loc),
-                "autonomy may not send a train to an inactive station either");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
+        whileAutonomyRuns(layout, () -> assertFalse(layout.isPathClear(wholeRun(layout), loc),
+            "autonomy may not send a train to an inactive station either"));
 
         // AND THE START IS EXEMPT, which is the half that makes the rule usable: a train shut in by a
         // square being switched off has to be able to drive out.
@@ -796,32 +699,15 @@ public class testLayoutPickPath
     {
         Locomotive loc = dummyLoc();
 
-        Layout layout = new Layout(model);
-
-        layout.createPoint("PC_A", false, null);
-        layout.createPoint("PC_B", true, destinationS88);
-        layout.createPoint("PC_C", true, destinationS88);
-
-        layout.createEdge("PC_A", "PC_B");
-        layout.createEdge("PC_B", "PC_C");
+        Layout layout = plan().unsensed("PC_A").stations("PC_B", "PC_C").line("PC_A", "PC_B", "PC_C").layout();
 
         layout.getPoint("PC_A").setLocomotive(loc);
 
         assertTrue(layout.isPathClear(wholeRun(layout), loc),
             "control: with autonomy stopped, a route may be picked by hand from a non-station");
 
-        layout.setLocomotivesToRun(new LinkedList<>());
-        layout.runLocomotives();
-
-        try
-        {
-            assertFalse(layout.isPathClear(wholeRun(layout), loc),
-                "autonomy must not set off from a point that is not a station");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
+        whileAutonomyRuns(layout, () -> assertFalse(layout.isPathClear(wholeRun(layout), loc),
+            "autonomy must not set off from a point that is not a station"));
     }
 
     /**
@@ -847,7 +733,7 @@ public class testLayoutPickPath
         assertFalse(layout.isPathClear(wholeRun(layout), loc),
             "a terminus in the middle of a path is a dead end, not a through point");
 
-        assertTrue(layout.isPathClear(Arrays.asList(layout.getEdge("PC_A -> PC_B")), loc),
+        assertTrue(layout.isPathClear(TrackPlan.path(layout, "PC_A", "PC_B"), loc),
             "control: the same terminus is a perfectly good place to finish");
     }
 
@@ -883,7 +769,7 @@ public class testLayoutPickPath
         // Passing, not standing: a station square that excludes a train still lets it through.
         layout = threeInARow(loc);
         layout.getPoint("PC_B").setDestination(false);
-        layout.getPoint("PC_B").setExcludedLocs(new java.util.HashSet<>(Arrays.asList(loc)));
+        layout.getPoint("PC_B").setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
         assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediatePointExcluded", "PC_B"));
 
         layout = threeInARow(loc);
@@ -897,30 +783,24 @@ public class testLayoutPickPath
         assertRefusedFor(layout, loc, I18n.f("autolayout.errorLockEdgeOccupied", "PC_C -> PC_A"));
 
         layout = threeInARow(loc);
-        model.setFeedbackState(destinationS88, true);
+        String sensor = layout.getPoint("PC_B").getS88();
+        model.setFeedbackState(sensor, true);
 
         try
         {
-            assertRefusedFor(layout, loc, I18n.f("autolayout.errorFeedbackNotClear", destinationS88));
+            assertRefusedFor(layout, loc, I18n.f("autolayout.errorFeedbackNotClear", sensor));
         }
         finally
         {
-            model.setFeedbackState(destinationS88, false);
+            model.setFeedbackState(sensor, false);
         }
 
         layout = threeInARow(loc);
         layout.getPoint("PC_B").setActive(false);
-        layout.setLocomotivesToRun(new LinkedList<>());
-        layout.runLocomotives();
 
-        try
-        {
-            assertRefusedFor(layout, loc, I18n.f("autolayout.errorInactivePointInAutoRun"));
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
+        Layout running = layout;
+        whileAutonomyRuns(running, () -> assertRefusedFor(running, loc,
+            I18n.f("autolayout.errorInactivePointInAutoRun")));
     }
 
     /** The whole run refused, with exactly this reason left as the last error. */
@@ -943,18 +823,8 @@ public class testLayoutPickPath
             {Layout.PathPreference.RANDOM, Layout.PathPreference.FEWEST_STATIONS})
         {
             Locomotive loc = dummyLoc();
-            Layout layout = new Layout(model);
-
-            layout.createPoint("RG_START", true, destinationS88);
-            layout.createPoint("RG_END", true, destinationS88);
-            layout.createPoint("RG_SHORT", false, null);
-            layout.createPoint("RG_L1", false, null);
-            layout.createPoint("RG_L2", false, null);
-            layout.createEdge("RG_START", "RG_SHORT");
-            layout.createEdge("RG_SHORT", "RG_END");
-            layout.createEdge("RG_START", "RG_L1");
-            layout.createEdge("RG_L1", "RG_L2");
-            layout.createEdge("RG_L2", "RG_END");
+            Layout layout = plan().stations("RG_START", "RG_END").unsensed("RG_SHORT", "RG_L1", "RG_L2")
+                .line("RG_START", "RG_SHORT", "RG_END").line("RG_START", "RG_L1", "RG_L2", "RG_END").layout();
             layout.getPoint("RG_START").setLocomotive(loc);
             layout.setPathPreference(rule);
 

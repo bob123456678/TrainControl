@@ -1,18 +1,27 @@
 package core;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import static org.testng.Assert.*;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
 import support.Reflect;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * Every rule for choosing between routes, measured against a railway where they disagree: a mirror rule (the same
@@ -33,15 +42,18 @@ public class testRoutePicking
 {
     private static MarklinControlStation model;
 
+    /** The train's own preferred speed: it comes from the real database. */
+    private int speedWas;
+
     /**
      * Every rule this class chooses a winner for, and WHICH method does it, checked by reflection: a bare set would
      * go on reporting a rule as covered after its test was deleted.
      */
-    private static final java.util.Map<Layout.PathPreference, String> COVERED_HERE_BY;
+    private static final Map<Layout.PathPreference, String> COVERED_HERE_BY;
 
     static
     {
-        java.util.Map<Layout.PathPreference, String> here = new java.util.LinkedHashMap<>();
+        Map<Layout.PathPreference, String> here = new LinkedHashMap<>();
 
         here.put(Layout.PathPreference.FEWEST_POINTS, "testTheSensorRulesAreMirrors");
         here.put(Layout.PathPreference.MOST_POINTS, "testTheSensorRulesAreMirrors");
@@ -53,7 +65,7 @@ public class testRoutePicking
         here.put(Layout.PathPreference.BALANCED_PRIORITY,
             "testStationPriorityIsWeighedAgainstDistance");
 
-        COVERED_HERE_BY = java.util.Collections.unmodifiableMap(here);
+        COVERED_HERE_BY = Collections.unmodifiableMap(here);
     }
 
     private static final Set<Layout.PathPreference> COVERED_HERE =
@@ -71,8 +83,8 @@ public class testRoutePicking
      * Where each COVERED_ELSEWHERE rule is actually tested: fully-qualified class name and method name, checked by
      * reflection in testEveryRuleIsCoveredSomewhere, so the covering method has to still exist and still be a @Test.
      */
-    private static final java.util.Map<Layout.PathPreference, String[]> COVERED_ELSEWHERE_LOCATION =
-        new java.util.EnumMap<>(Layout.PathPreference.class);
+    private static final Map<Layout.PathPreference, String[]> COVERED_ELSEWHERE_LOCATION =
+        new EnumMap<>(Layout.PathPreference.class);
 
     static
     {
@@ -87,10 +99,21 @@ public class testRoutePicking
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
     }
 
-    // NO TEARDOWN: the rule belongs to the Layout that was asked, so each test builds its own and nothing escapes it.
+    @BeforeMethod
+    public void rememberTheTrainsSpeed()
+    {
+        speedWas = train().getPreferredSpeed();
+    }
+
+    // Only the train's: a rule belongs to the Layout that was asked, so each test builds its own and nothing escapes it.
+    @AfterMethod(alwaysRun = true)
+    public void putTheTrainsSpeedBack()
+    {
+        train().setPreferredSpeed(speedWas);
+    }
 
     /** Fewest sensors takes the two-sensor way; most sensors takes the three-sensor way. */
     @Test
@@ -171,36 +194,18 @@ public class testRoutePicking
      */
     private static Layout twoWaysAcrossWithAnsweredHops(boolean answered) throws Exception
     {
-        Layout layout = new Layout(model);
-
-        int base = answered ? 221 : 231;
-
-        String[] names = {"RP_Start", "RZ_Via", "RZ_Plain1", "RZ_Plain2", "RZ_Plain3", "RZ_End"};
-
-        for (int i = 0; i < names.length; i++)
-        {
-            MarklinFeedback fb = model.newFeedback(base + i, null);
-
-            model.setFeedbackState(fb.getName(), false);
-
-            boolean station = names[i].equals("RP_Start") || names[i].equals("RZ_Via") || names[i].equals("RZ_End");
-
-            layout.createPoint(names[i], station, fb.getName());
-        }
-
-        layout.createEdge("RP_Start", "RZ_Via").setLength(5);
-        layout.createEdge("RZ_Via", "RZ_End").setLength(4);
-
-        layout.createEdge("RP_Start", "RZ_Plain1").setLength(4);
-        layout.createEdge("RZ_Plain3", "RZ_End").setLength(4);
+        Layout layout = TrackPlan.on(model, 201).stations("RP_Start", "RZ_Via", "RZ_End")
+            .plain("RZ_Plain1", "RZ_Plain2", "RZ_Plain3")
+            .rail("RP_Start", "RZ_Via", 5).rail("RZ_Via", "RZ_End", 4)
+            .rail("RP_Start", "RZ_Plain1", 4).rail("RZ_Plain3", "RZ_End", 4).layout();
 
         for (String[] hop : new String[][] {{"RZ_Plain1", "RZ_Plain2"}, {"RZ_Plain2", "RZ_Plain3"}})
         {
             Edge edge = layout.createEdge(hop[0], hop[1]);
 
-            java.util.List<String> ids = java.util.Arrays.asList("RZ:" + hop[0], "RZ:" + hop[1]);
+            List<String> ids = Arrays.asList("RZ:" + hop[0], "RZ:" + hop[1]);
 
-            edge.setPlaces(ids, java.util.Arrays.asList(0, 0));
+            edge.setPlaces(ids, Arrays.asList(0, 0));
 
             if (answered) edge.setAnsweredPlaces(ids);
         }
@@ -252,7 +257,7 @@ public class testRoutePicking
 
                 try
                 {
-                    java.lang.reflect.Method mine =
+                    Method mine =
                         testRoutePicking.class.getDeclaredMethod(covering);
 
                     assertNotNull(mine.getAnnotation(Test.class),
@@ -278,7 +283,7 @@ public class testRoutePicking
                 try
                 {
                     Class<?> coveringClass = Class.forName(location[0]);
-                    java.lang.reflect.Method coveringMethod =
+                    Method coveringMethod =
                         coveringClass.getDeclaredMethod(location[1]);
 
                     assertNotNull(coveringMethod.getAnnotation(Test.class),
@@ -326,34 +331,12 @@ public class testRoutePicking
     /** One junction with two ways across it, built fresh so no test can disturb another. */
     private static Layout twoWaysAcross() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback start = model.newFeedback(201, null);
-        MarklinFeedback viaStation = model.newFeedback(202, null);
-        MarklinFeedback plainOne = model.newFeedback(203, null);
-        MarklinFeedback plainTwo = model.newFeedback(204, null);
-        MarklinFeedback end = model.newFeedback(205, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, viaStation, plainOne, plainTwo, end})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("RP_Start", true, start.getName());
-        layout.createPoint("RP_ViaStation", true, viaStation.getName());
-        layout.createPoint("RP_End", true, end.getName());
-
-        layout.createPoint("RP_Plain1", false, plainOne.getName());
-        layout.createPoint("RP_Plain2", false, plainTwo.getName());
-
-        // The short way: two sensors, one station passed, 100 long
-        layout.createEdge("RP_Start", "RP_ViaStation").setLength(50);
-        layout.createEdge("RP_ViaStation", "RP_End").setLength(50);
-
-        // The long way: three sensors, no stations passed, 12 long
-        layout.createEdge("RP_Start", "RP_Plain1").setLength(4);
-        layout.createEdge("RP_Plain1", "RP_Plain2").setLength(4);
-        layout.createEdge("RP_Plain2", "RP_End").setLength(4);
+        Layout layout = TrackPlan.on(model, 201).stations("RP_Start", "RP_ViaStation", "RP_End")
+            .plain("RP_Plain1", "RP_Plain2")
+            // The short way: two sensors, one station passed, 100 long
+            .rail("RP_Start", "RP_ViaStation", 50).rail("RP_ViaStation", "RP_End", 50)
+            // The long way: three sensors, no stations passed, 12 long
+            .rail("RP_Start", "RP_Plain1", 4).rail("RP_Plain1", "RP_Plain2", 4).rail("RP_Plain2", "RP_End", 4).layout();
 
         // A station, but not one autonomy may send a train TO: otherwise "go to RP_ViaStation" is itself a route past
         // no stations, and fewest-stations could pick a nearer destination rather than measure the route.
@@ -362,41 +345,12 @@ public class testRoutePicking
         return layout;
     }
 
-    /**
-     * The same two ways across, with no lengths set on anything.  Sensor addresses of its own, because these fixtures
-     * share a MarklinControlStation and a reused address would hand back the other fixture's feedback; the POINT names
-     * are the same because they live on the Layout.
-     */
+    /** The same two ways across, with no lengths set on anything: two s88 to cross one way, three the other. */
     private static Layout twoWaysAcrossUnmeasured() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback start = model.newFeedback(211, null);
-        MarklinFeedback viaStation = model.newFeedback(212, null);
-        MarklinFeedback plainOne = model.newFeedback(213, null);
-        MarklinFeedback plainTwo = model.newFeedback(214, null);
-        MarklinFeedback end = model.newFeedback(215, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, viaStation, plainOne, plainTwo, end})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("RP_Start", true, start.getName());
-        layout.createPoint("RP_ViaStation", true, viaStation.getName());
-        layout.createPoint("RP_End", true, end.getName());
-
-        layout.createPoint("RP_Plain1", false, plainOne.getName());
-        layout.createPoint("RP_Plain2", false, plainTwo.getName());
-
-        // Two edges, no lengths.  Two s88 to cross, so two.
-        layout.createEdge("RP_Start", "RP_ViaStation");
-        layout.createEdge("RP_ViaStation", "RP_End");
-
-        // Three edges, no lengths.  Three.
-        layout.createEdge("RP_Start", "RP_Plain1");
-        layout.createEdge("RP_Plain1", "RP_Plain2");
-        layout.createEdge("RP_Plain2", "RP_End");
+        Layout layout = TrackPlan.on(model, 201).stations("RP_Start", "RP_ViaStation", "RP_End")
+            .plain("RP_Plain1", "RP_Plain2").line("RP_Start", "RP_ViaStation", "RP_End")
+            .line("RP_Start", "RP_Plain1", "RP_Plain2", "RP_End").layout();
 
         layout.getPoint("RP_ViaStation").setAutoDestination(false);
 
@@ -411,20 +365,11 @@ public class testRoutePicking
     @Test
     public void testStartWithNothingStartableDoesNotLeaveTheLayoutRunning() throws Exception
     {
-        Layout layout = importantButFarAway();
-        Locomotive loc = placedLocomotive(layout);
-
-        int was = loc.getPreferredSpeed();
+        // The one thing runLocomotives will skip it for.
+        Layout layout = startedAtSpeed(0);
 
         try
         {
-            // The one thing runLocomotives will skip it for.
-            loc.setPreferredSpeed(0);
-
-            layout.setLocomotivesToRun(java.util.Arrays.asList(loc));
-
-            layout.runLocomotives();
-
             // isAutoRunning(), not isRunning(): the latter also answers about threads, which are set from the started
             // thread and race in the control below.  The flag is set and cleared on this thread.
             assertFalse(layout.isAutoRunning(),
@@ -435,8 +380,6 @@ public class testRoutePicking
         }
         finally
         {
-            loc.setPreferredSpeed(was);
-
             layout.stopLocomotives();
         }
     }
@@ -447,29 +390,31 @@ public class testRoutePicking
     @Test
     public void testStartWithSomethingStartableDoesRun() throws Exception
     {
-        Layout layout = importantButFarAway();
-        Locomotive loc = placedLocomotive(layout);
-
-        int was = loc.getPreferredSpeed();
+        Layout layout = startedAtSpeed(40);
 
         try
         {
-            loc.setPreferredSpeed(40);
-
-            layout.setLocomotivesToRun(java.util.Arrays.asList(loc));
-
-            layout.runLocomotives();
-
             assertTrue(layout.isAutoRunning(),
                 "a locomotive that can be started did not leave the layout running, so Start has "
                 + "become a no-op - which is the wrong way to satisfy RC-B5");
         }
         finally
         {
-            loc.setPreferredSpeed(was);
-
             layout.stopLocomotives();
         }
+    }
+
+    /** A railway started with one train on it, which prefers this speed. */
+    private static Layout startedAtSpeed(int preferred) throws Exception
+    {
+        Layout layout = importantButFarAway();
+        Locomotive loc = placedLocomotive(layout);
+
+        loc.setPreferredSpeed(preferred);
+        layout.setLocomotivesToRun(Arrays.asList(loc));
+        layout.runLocomotives();
+
+        return layout;
     }
 
     /**
@@ -480,57 +425,37 @@ public class testRoutePicking
     @Test
     public void testAPlacedLocomotiveIsGivenTheDefaultSpeed() throws Exception
     {
-        Layout layout = importantButFarAway();
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        int was = loc.getPreferredSpeed();
-
-        try
-        {
-            layout.setDefaultLocSpeed(35);
-
-            // What a locomotive that has never had its speed dialog opened looks like.
-            loc.setPreferredSpeed(0);
-
-            assertTrue(layout.moveLocomotive(loc.getName(), "RP_Start", false),
-                "precondition: the locomotive could not be placed at all");
-
-            assertEquals(loc.getPreferredSpeed(), 35,
-                "a locomotive placed on the graph still has no speed, so Start answers \"Invalid speed "
-                + "specified\" instead of running it at the default - which is what the load path has "
-                + "always done for a locomotive read from a file (MT-233)");
-        }
-        finally
-        {
-            loc.setPreferredSpeed(was);
-        }
+        // What a locomotive that has never had its speed dialog opened looks like.
+        assertEquals(speedOncePlaced(0), 35,
+            "a locomotive placed on the graph still has no speed, so Start answers \"Invalid speed "
+            + "specified\" instead of running it at the default - which is what the load path has "
+            + "always done for a locomotive read from a file (MT-233)");
     }
 
     /** And a speed already chosen is not overwritten by the default (MT-233): the control for the test above. */
     @Test
     public void testPlacingDoesNotOverwriteASpeedAlreadyChosen() throws Exception
     {
+        assertEquals(speedOncePlaced(72), 72,
+            "placing the locomotive replaced the speed its owner had chosen with the default");
+    }
+
+    /** The speed a locomotive that preferred `before` prefers once placed on a railway whose default speed is 35. */
+    private static int speedOncePlaced(int before) throws Exception
+    {
         Layout layout = importantButFarAway();
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        layout.setDefaultLocSpeed(35);
+        train().setPreferredSpeed(before);
 
-        int was = loc.getPreferredSpeed();
+        assertTrue(layout.moveLocomotive(train().getName(), "RP_Start", false),
+            "precondition: the locomotive could not be placed at all");
 
-        try
-        {
-            layout.setDefaultLocSpeed(35);
+        return train().getPreferredSpeed();
+    }
 
-            loc.setPreferredSpeed(72);
-
-            assertTrue(layout.moveLocomotive(loc.getName(), "RP_Start", false),
-                "precondition: the locomotive could not be placed at all");
-
-            assertEquals(loc.getPreferredSpeed(), 72,
-                "placing the locomotive replaced the speed its owner had chosen with the default");
-        }
-        finally
-        {
-            loc.setPreferredSpeed(was);
-        }
+    private static Locomotive train()
+    {
+        return model.getLocByName(model.getLocList().get(0));
     }
 
     /**
@@ -540,15 +465,11 @@ public class testRoutePicking
      */
     private static Locomotive placedLocomotive(Layout layout) throws Exception
     {
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        train().setTrainLength(0);
+        layout.moveLocomotive(train().getName(), "RP_Start", false);
 
-        loc.setTrainLength(0);
-
-        layout.moveLocomotive(loc.getName(), "RP_Start", false);
-
-        return loc;
+        return train();
     }
-
 
     /** Where a chosen route ENDS, as against wayTaken, which names where it goes first. */
     private static String destinationTaken(Layout layout, Locomotive loc)
@@ -678,9 +599,7 @@ public class testRoutePicking
      */
     private static int ratioFor(Layout layout, int length, int priority) throws Exception
     {
-        java.lang.reflect.Method ratioOf = Reflect.method(RouteSearch.class, "ratioOf", java.util.List.class);
-
-        org.traincontrol.automation.Edge edge = layout.getEdge("RP_Start", "RP_ViaStation");
+        Edge edge = layout.getEdge("RP_Start", "RP_ViaStation");
 
         int was = edge.getLength();
         int wasPriority = layout.getPoint("RP_ViaStation").getPriority();
@@ -690,7 +609,7 @@ public class testRoutePicking
             edge.setLength(length);
             layout.getPoint("RP_ViaStation").setPriority(priority);
 
-            return (int) ratioOf.invoke(layout.routes(), java.util.Arrays.asList(edge));
+            return Reflect.call(RouteSearch.class, layout.routes(), "ratioOf", Arrays.asList(edge));
         }
         finally
         {
@@ -706,33 +625,12 @@ public class testRoutePicking
      */
     private static Layout importantButFarAway() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback start = model.newFeedback(221, null);
-        MarklinFeedback nearer = model.newFeedback(222, null);
-        MarklinFeedback hopOne = model.newFeedback(223, null);
-        MarklinFeedback hopTwo = model.newFeedback(224, null);
-        MarklinFeedback far = model.newFeedback(225, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, nearer, hopOne, hopTwo, far})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("RP_Start", true, start.getName());
-
-        // the near, ordinary one - reached in one short edge
-        layout.createPoint("RP_ViaStation", true, nearer.getName());
-        layout.createEdge("RP_Start", "RP_ViaStation").setLength(2);
-
-        // and the important one, four times the track away
-        layout.createPoint("RP_Plain2", false, hopOne.getName());
-        layout.createPoint("RP_End", false, hopTwo.getName());
-        layout.createPoint("RP_Plain1", true, far.getName());
-
-        layout.createEdge("RP_Start", "RP_Plain2").setLength(6);
-        layout.createEdge("RP_Plain2", "RP_End").setLength(6);
-        layout.createEdge("RP_End", "RP_Plain1").setLength(6);
+        Layout layout = TrackPlan.on(model, 201).stations("RP_Start", "RP_ViaStation", "RP_Plain1")
+            .plain("RP_Plain2", "RP_End")
+            // the near, ordinary one - reached in one short edge
+            .rail("RP_Start", "RP_ViaStation", 2)
+            // and the important one, nine times the track away
+            .rail("RP_Start", "RP_Plain2", 6).rail("RP_Plain2", "RP_End", 6).rail("RP_End", "RP_Plain1", 6).layout();
 
         layout.getPoint("RP_Plain1").setPriority(5);
 

@@ -1,20 +1,35 @@
 package core;
 
+import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.RouteSearch;
+import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import static org.testng.Assert.*;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
+import support.Diagrams;
+import support.LayoutSandbox;
 import support.Reflect;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * A locomotive excluded from a point is not sent through it, or to it.
@@ -36,17 +51,17 @@ public class testLocomotiveExclusions
      * preferences point at, which on Adam's machine is his real railway, and a sandbox opened after the model protects
      * nothing.
      */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
     }
 
-    @org.testng.annotations.AfterClass
+    @AfterClass
     public static void tearDownClass()
     {
         if (sandbox != null) sandbox.close();
@@ -65,7 +80,7 @@ public class testLocomotiveExclusions
         assertTrue(usesPoint(layout.getPossiblePaths(loc, false), "EX_Middle"),
             "the fixture does not route through EX_Middle at all, so excluding it would prove nothing");
 
-        layout.getPoint("EX_Middle").setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
+        list(layout, "EX_Middle", loc);
 
         assertFalse(usesPoint(layout.getPossiblePaths(loc, false), "EX_Middle"),
             "a locomotive excluded from an intermediate point was still routed through it - the "
@@ -87,7 +102,7 @@ public class testLocomotiveExclusions
         assertNotNull(layout.pickPath(loc),
             "the fixture offers autonomy nothing at all, so excluding a station would prove nothing");
 
-        layout.getPoint("EX_Far").setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
+        list(layout, "EX_Far", loc);
 
         assertNull(layout.pickPath(loc),
             "a locomotive excluded from the only station it could be sent to was still sent there");
@@ -109,7 +124,7 @@ public class testLocomotiveExclusions
         assertNotNull(layout.pickPath(loc),
             "the fixture cannot reach EX_Far past EX_Through, so this proves nothing");
 
-        layout.getPoint("EX_Through").setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
+        list(layout, "EX_Through", loc);
 
         assertNotNull(layout.pickPath(loc),
             "excluding a STATION stopped the locomotive driving through it to somewhere else. That is "
@@ -134,7 +149,7 @@ public class testLocomotiveExclusions
         Locomotive second = other(first);
 
         // passage
-        layout.getPoint("EX_Middle").setExcludedLocs(new HashSet<>(Arrays.asList(first)));
+        list(layout, "EX_Middle", first);
 
         assertFalse(usesPoint(layout.getPossiblePaths(first, false), "EX_Middle"),
             "precondition: the exclusion has to bite the locomotive it names, or the assertion "
@@ -152,7 +167,7 @@ public class testLocomotiveExclusions
         Locomotive firstAgain = placed(station);
         Locomotive secondAgain = other(firstAgain);
 
-        station.getPoint("EX_Far").setExcludedLocs(new HashSet<>(Arrays.asList(firstAgain)));
+        list(station, "EX_Far", firstAgain);
 
         assertNull(station.pickPath(firstAgain),
             "precondition: EX_Far is the only place autonomy may choose, so the named locomotive "
@@ -180,17 +195,12 @@ public class testLocomotiveExclusions
         Locomotive first = placed(layout);
         Locomotive second = other(first);
 
-        Point far = layout.getPoint("EX_Far");
-
-        far.setExcludedLocs(new HashSet<>(Arrays.asList(first)));
+        Point far = list(layout, "EX_Far", first);
         far.setAllowOnlyListed(true);
-
-        // and the yield probe agrees with pickPath - the other trains wait for a train autonomy will send somewhere
-        java.lang.reflect.Method probe = Reflect.method(RouteSearch.class, "hasAutonomousDestination", Locomotive.class);
 
         assertNotNull(layout.pickPath(first), "the one locomotive an allow-only station names was not sent to it");
 
-        assertTrue((Boolean) probe.invoke(layout.routes(), first), "the yield probe says autonomy has nowhere to send the one"
+        assertTrue(theYieldProbeSends(layout, first), "the yield probe says autonomy has nowhere to send the one"
             + " locomotive an allow-only station names");
 
         layout.moveLocomotive(second.getName(), "EX_Start", false);
@@ -198,7 +208,7 @@ public class testLocomotiveExclusions
         assertNull(layout.pickPath(second), "a locomotive an allow-only station does not name was sent to it - Adam:"
             + " \"just flip it to anything other than what is selected by the user\"");
 
-        assertFalse((Boolean) probe.invoke(layout.routes(), second), "the yield probe says autonomy has somewhere to send a"
+        assertFalse(theYieldProbeSends(layout, second), "the yield probe says autonomy has somewhere to send a"
             + " locomotive an allow-only station does not name - the other trains would wait for a train never sent");
     }
 
@@ -216,9 +226,7 @@ public class testLocomotiveExclusions
 
         Locomotive first = placed(layout);
 
-        Point far = layout.getPoint("EX_Far");
-
-        far.setExcludedLocs(new HashSet<>(Arrays.asList(first)));
+        Point far = list(layout, "EX_Far", first);
         far.setAllowOnlyListed(true);
 
         String name = "FR-121 added later";
@@ -258,10 +266,7 @@ public class testLocomotiveExclusions
         Locomotive first = placed(layout);
         Locomotive second = other(first);
 
-        Point middle = layout.getPoint("EX_Middle");
-
-        middle.setExcludedLocs(new HashSet<>(Arrays.asList(second)));
-        middle.setAllowOnlyListed(true);
+        list(layout, "EX_Middle", second).setAllowOnlyListed(true);
 
         assertFalse(usesPoint(layout.getPossiblePaths(first, false), "EX_Middle"),
             "a locomotive an allow-only point does not name was routed through it");
@@ -286,12 +291,10 @@ public class testLocomotiveExclusions
         Locomotive first = placed(layout);
         Locomotive second = other(first);
 
-        Point far = layout.getPoint("EX_Far");
-
-        far.setExcludedLocs(new HashSet<>(Arrays.asList(first)));
+        Point far = list(layout, "EX_Far", first);
         far.setAllowOnlyListed(true);
 
-        layout.getPoint("EX_Middle").setExcludedLocs(new HashSet<>(Arrays.asList(second)));
+        list(layout, "EX_Middle", second);
 
         assertEquals(far.toJSON().optString(Point.EXCLUDED_LOCS_MODE, null), Point.ALLOW_ONLY_LISTED,
             "an allow-only list was saved without its mode, so it comes back as a list of exclusions");
@@ -317,7 +320,19 @@ public class testLocomotiveExclusions
         assertFalse(back.getPoint("EX_Middle").isAllowOnlyListed(), "a list of exclusions came back as an allow-only list");
     }
 
-    // helpers
+    /** Whether the yield probe says autonomy has somewhere to send the train; it has to agree with pickPath. */
+    private static boolean theYieldProbeSends(Layout layout, Locomotive loc)
+    {
+        return Reflect.call(RouteSearch.class, layout.routes(), "hasAutonomousDestination", loc);
+    }
+
+    /** Puts the locomotive on the point's list, which keeps out who is on it unless the point is set to allow only them. */
+    private static Point list(Layout layout, String point, Locomotive loc)
+    {
+        layout.getPoint(point).setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
+
+        return layout.getPoint(point);
+    }
 
     /**
      * Start, a plain intermediate point, a station in the middle, and a station beyond it, plus a second way round that
@@ -325,37 +340,12 @@ public class testLocomotiveExclusions
      */
     private static Layout twoWaysRound() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback start = model.newFeedback(301, null);
-        MarklinFeedback middle = model.newFeedback(302, null);
-        MarklinFeedback through = model.newFeedback(303, null);
-        MarklinFeedback far = model.newFeedback(304, null);
-        MarklinFeedback around = model.newFeedback(305, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, middle, through, far, around})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("EX_Start", true, start.getName());
-        layout.createPoint("EX_Middle", false, middle.getName());
-        layout.createPoint("EX_Through", true, through.getName());
+        Layout layout = TrackPlan.on(model, 301).stations("EX_Start", "EX_Through", "EX_Far").plain("EX_Middle", "EX_Around")
+            .line("EX_Start", "EX_Middle", "EX_Through", "EX_Far").line("EX_Start", "EX_Around", "EX_Through").layout();
 
         // A station, but not one autonomy may send a train TO; otherwise "was it refused" becomes "which of two came
         // up".
         layout.getPoint("EX_Through").setAutoDestination(false);
-        layout.createPoint("EX_Far", true, far.getName());
-        layout.createPoint("EX_Around", false, around.getName());
-
-        layout.createEdge("EX_Start", "EX_Middle");
-        layout.createEdge("EX_Middle", "EX_Through");
-
-        // and the way round it, so excluding EX_Middle removes a route without stranding the train
-        layout.createEdge("EX_Start", "EX_Around");
-        layout.createEdge("EX_Around", "EX_Through");
-
-        layout.createEdge("EX_Through", "EX_Far");
 
         return layout;
     }
@@ -363,9 +353,6 @@ public class testLocomotiveExclusions
     private static Locomotive placed(Layout layout) throws Exception
     {
         Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        for (Point point : layout.getPoints()) point.setLocomotive(null);
-
         layout.moveLocomotive(loc.getName(), "EX_Start", false);
 
         return loc;
@@ -402,6 +389,18 @@ public class testLocomotiveExclusions
             "the locomotive database holds only one locomotive, so there is no second one to ask about");
     }
 
+    /** Beta's tag, whether it is a station, whether barred from the west, its list and mode, and whether Y may pass. */
+    @DataProvider(name = "betasThatListTrains")
+    public static Object[][] betasThatListTrains()
+    {
+        return new Object[][]
+        {
+            {"RQ1", true, true, "RSA65 Y", null, true},
+            {"RQ2", true, true, "RSA65 X", Point.ALLOW_ONLY_LISTED, true},
+            {"RQ3", false, false, "RSA65 X", Point.ALLOW_ONLY_LISTED, false},
+        };
+    }
+
     /**
      * A station whose arrival from one side is barred still lets the trains its list keeps out drive through it that
      * way: a station's list says who may not STOP there, so it is asked of the square, not of the barred side's copy
@@ -410,67 +409,39 @@ public class testLocomotiveExclusions
      * MUTATION: ask the copy's own destination flag again, in `Layout.isPathClear` or in Return Home's
      * `HomeStaging.canEnter`, and this fails.
      */
-    @Test
-    public void testABarredSideDoesNotTurnAStationsListIntoAWall() throws Exception
+    @Test(dataProvider = "betasThatListTrains")
+    public void testABarredSideDoesNotTurnAStationsListIntoAWall(String tag, boolean station, boolean barred, String listed,
+        String mode, boolean passes) throws Exception
     {
-        rsa65Train("RSA65 X", 2901);
+        aTrain("RSA65 X", 2901);
+        Locomotive y = aTrain("RSA65 Y", 2902);
 
-        Locomotive y = rsa65Train("RSA65 Y", 2902);
+        lineAcrossBeta(tag, station, barred, mode, listed);
 
-        java.lang.reflect.Method canEnter = Reflect.method(org.traincontrol.automation.HomeStaging.class,
-            "canEnter", Point.class, Locomotive.class, java.util.Set.class, java.util.Map.class);
+        Layout rail = model.getAutoLayout();
+        List<Edge> path = eastThroughBeta(rail, tag);
+        assertNotNull(path, tag + ": precondition: no path east through Beta");
 
-        // tag, Beta a station, barred from the west, the mode, the list, whether Y may drive east through Beta
-        Object[][] cases = {
-            {"RQ1", true, true, null, new String[] {"RSA65 Y"}, true},
-            {"RQ2", true, true, Point.ALLOW_ONLY_LISTED, new String[] {"RSA65 X"}, true},
-            {"RQ3", false, false, Point.ALLOW_ONLY_LISTED, new String[] {"RSA65 X"}, false},
-        };
+        Point beta = path.get(0).getEnd();
 
-        for (Object[] c : cases)
+        if (barred)
         {
-            String tag = (String) c[0];
-
-            boolean station = (Boolean) c[1], barred = (Boolean) c[2], passes = (Boolean) c[5];
-
-            rsa65Line(tag, station, barred, (String) c[3], (String[]) c[4]);
-
-            Layout rail = model.getAutoLayout();
-
-            List<Edge> path = rsa65EastThroughBeta(rail, tag);
-
-            assertNotNull(path, tag + ": precondition: no path east through Beta");
-
-            Point beta = path.get(0).getEnd();
-
-            if (barred)
-            {
-                assertFalse(beta.isDestination(), tag + ": precondition: the copy for the barred side is a destination,"
-                    + " so this case tests nothing");
-            }
-
-            Point start = path.get(0).getStart();
-
-            start.setLocomotive(y);
-
-            try
-            {
-                assertEquals(rail.isPathClear(path, y, false), passes, tag + ": a train the list keeps out "
-                    + (passes ? "could not drive through the station" : "drove through the plain sensor") + " - "
-                    + Layout.getLastError());
-
-                Object staging = org.traincontrol.automation.HomeStaging.snapshot(rail);
-
-                assertEquals(canEnter.invoke(staging, beta, y, new java.util.HashSet<String>(),
-                    new java.util.HashMap<Point, Locomotive>()), passes, tag + ": Return Home's planner "
-                    + (passes ? "would not drive a train the list keeps out through the station"
-                        : "drove a train through the plain sensor its list walls off"));
-            }
-            finally
-            {
-                start.setLocomotive(null);
-            }
+            assertFalse(beta.isDestination(), tag + ": precondition: the copy for the barred side is a destination,"
+                + " so this case tests nothing");
         }
+
+        path.get(0).getStart().setLocomotive(y);
+
+        assertEquals(rail.isPathClear(path, y, false), passes, tag + ": a train the list keeps out "
+            + (passes ? "could not drive through the station" : "drove through the plain sensor") + " - "
+            + Layout.getLastError());
+
+        Object planned = Reflect.call(HomeStaging.class, HomeStaging.snapshot(rail), "canEnter", beta, y,
+            new HashSet<String>(), new HashMap<Point, Locomotive>());
+
+        assertEquals(planned, passes, tag + ": Return Home's planner "
+            + (passes ? "would not drive a train the list keeps out through the station"
+                : "drove a train through the plain sensor its list walls off"));
     }
 
     /**
@@ -482,24 +453,22 @@ public class testLocomotiveExclusions
     @Test
     public void testAnOldFileDoesNotFillAnAllowOnlySquaresList() throws Exception
     {
-        Locomotive x = rsa65Train("RSA65 X", 2901), y = rsa65Train("RSA65 Y", 2902);
+        Locomotive x = aTrain("RSA65 X", 2901), y = aTrain("RSA65 Y", 2902);
 
         for (boolean allowOnly : new boolean[] {true, false})
         {
             String tag = allowOnly ? "RQ4" : "RQ5";
 
             // Beta's sensor is the line's second
-            int betaSensor = rsa65Sensors + 1;
+            int betaSensor = nextSensor + 1;
+            AutonomySession s = lineAcrossBeta(tag, true, false, allowOnly ? Point.ALLOW_ONLY_LISTED : null);
 
-            org.traincontrol.automationui.AutonomySession s =
-                rsa65Line(tag, true, false, allowOnly ? Point.ALLOW_ONLY_LISTED : null);
+            JSONObject legacy = new JSONObject();
 
-            org.json.JSONObject legacy = new org.json.JSONObject();
+            legacy.put("points", new JSONArray().put(new JSONObject().put("name", tag + "Old")
+                .put("s88", betaSensor).put("station", true).put("excludedLocs", new JSONArray().put("RSA65 Y"))));
 
-            legacy.put("points", new org.json.JSONArray().put(new org.json.JSONObject().put("name", tag + "Old")
-                .put("s88", betaSensor).put("station", true).put("excludedLocs", new org.json.JSONArray().put("RSA65 Y"))));
-
-            legacy.put("edges", new org.json.JSONArray());
+            legacy.put("edges", new JSONArray());
 
             s.imports().importLegacy(legacy);
 
@@ -507,9 +476,8 @@ public class testLocomotiveExclusions
 
             model.parseAuto(s.buildConfiguration());
 
-            Point beta = null;
-
-            for (Point point : model.getAutoLayout().getPoints()) if (point.getName().startsWith(tag + "Beta")) beta = point;
+            Point beta = model.getAutoLayout().getPoints().stream()
+                .filter(point -> point.getName().startsWith(tag + "Beta")).findFirst().orElse(null);
 
             assertNotNull(beta, tag + ": precondition: Beta was not built");
 
@@ -528,10 +496,10 @@ public class testLocomotiveExclusions
     }
 
     /** Where the next line's sensors start, so no two lines share one. */
-    private static int rsa65Sensors = 2950;
+    private static int nextSensor = 2950;
 
     /** A locomotive by name, made if the database has none: reversible, one unit long, with a speed. */
-    private static Locomotive rsa65Train(String name, int address)
+    private static Locomotive aTrain(String name, int address)
     {
         Locomotive l = model.getLocByName(name);
 
@@ -549,47 +517,28 @@ public class testLocomotiveExclusions
      * `betaStation`: Beta is a station; `barredFromWest`: arriving at Beta from the west may not stop; `mode` and
      * `list` are Beta's list's mode (or null) and names.
      */
-    private static org.traincontrol.automationui.AutonomySession rsa65Line(String tag, boolean betaStation,
-        boolean barredFromWest, String mode, String... list) throws Exception
+    private static AutonomySession lineAcrossBeta(String tag, boolean betaStation, boolean barredFromWest, String mode,
+        String... list) throws Exception
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory("rsa65-" + tag).toFile();
+        int first = nextSensor;
+        nextSensor += 10;
+        for (int i = 0; i < 4; i++) model.newFeedback(first + i, null);
 
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("main", 9, 3, null, null);
-
-        org.traincontrol.base.Accessory.accessoryDecoderType mm2 = org.traincontrol.base.Accessory.accessoryDecoderType.MM2;
-
-        int a = rsa65Sensors;
-
-        rsa65Sensors += 10;
-
-        for (int i = 0; i < 4; i++) model.newFeedback(a + i, null);
-
-        org.traincontrol.base.LayoutDiagramComponent.componentType sensor =
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK;
-
-        org.traincontrol.base.LayoutDiagramComponent.componentType straight =
-            org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT;
-
-        page.addComponent(sensor, 1, 1, 0, 0, a, a, mm2, null);
-        page.addComponent(straight, 2, 1, 0, 0, 0, 0, mm2, null);
-        page.addComponent(sensor, 3, 1, 0, 0, a + 1, a + 1, mm2, null);
-        page.addComponent(straight, 4, 1, 0, 0, 0, 0, mm2, null);
-        page.addComponent(sensor, 5, 1, 0, 0, a + 2, a + 2, mm2, null);
-        page.addComponent(straight, 6, 1, 0, 0, 0, 0, mm2, null);
-        page.addComponent(sensor, 7, 1, 0, 0, a + 3, a + 3, mm2, null);
+        LayoutDiagram page = new LayoutDiagram("main", 9, 3, null, null);
+        Diagrams.row(page, 1, 1, "FSFSFSF", first, first + 1, first + 2, first + 3);
         page.setPageId("1");
 
-        org.traincontrol.automationui.AutonomySession s = new org.traincontrol.automationui.AutonomySession(folder);
+        AutonomySession s = new AutonomySession(Files.createTempDirectory("rsa65-" + tag).toFile());
 
         s.open(Arrays.asList(page));
         s.initialize(tag);
 
-        org.traincontrol.automationui.TileGraph.TileKey alpha = new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1),
-            beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1),
-            gamma = new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1),
-            delta = new org.traincontrol.automationui.TileGraph.TileKey("main", 7, 1);
+        TileGraph.TileKey alpha = new TileGraph.TileKey("main", 1, 1),
+            beta = new TileGraph.TileKey("main", 3, 1),
+            gamma = new TileGraph.TileKey("main", 5, 1),
+            delta = new TileGraph.TileKey("main", 7, 1);
 
-        for (org.traincontrol.automationui.TileGraph.TileKey t : Arrays.asList(alpha, gamma, delta)) s.stations().setStation(t, true);
+        for (TileGraph.TileKey t : Arrays.asList(alpha, gamma, delta)) s.stations().setStation(t, true);
 
         if (betaStation) s.stations().setStation(beta, true);
 
@@ -598,16 +547,15 @@ public class testLocomotiveExclusions
         s.stations().setPointName(gamma, tag + "Gamma");
         s.stations().setPointName(delta, tag + "Delta");
 
-        s.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        s.stations().setPointProperty(delta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(alpha, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(delta, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         if (barredFromWest)
         {
-            s.stations().setBarredArrivals(beta, new java.util.LinkedHashSet<>(java.util.Collections.singletonList(
-                org.traincontrol.automationui.TilePorts.Side.W)));
+            s.stations().setBarredArrivals(beta, new LinkedHashSet<>(Arrays.asList(TilePorts.Side.W)));
         }
 
-        if (list.length > 0) s.stations().setPointProperty(beta, "excludedLocs", new org.json.JSONArray(Arrays.asList(list)));
+        if (list.length > 0) s.stations().setPointProperty(beta, "excludedLocs", new JSONArray(Arrays.asList(list)));
 
         if (mode != null) s.stations().setPointProperty(beta, Point.EXCLUDED_LOCS_MODE, mode);
 
@@ -619,7 +567,7 @@ public class testLocomotiveExclusions
     }
 
     /** Alpha to Gamma eastbound through a copy of Beta, from the built railway's own edges; null if there is none. */
-    private static List<Edge> rsa65EastThroughBeta(Layout rail, String tag)
+    private static List<Edge> eastThroughBeta(Layout rail, String tag)
     {
         for (Edge in : rail.getEdges())
         {
