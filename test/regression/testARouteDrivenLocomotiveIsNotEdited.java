@@ -1,20 +1,35 @@
 package regression;
 
+import java.awt.Component;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import javax.swing.JDialog;
-import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
+import javax.swing.JCheckBox;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import support.Reflect;
+import support.Answering;
+import support.Components;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Mouse;
+import support.Questions;
+import support.RouteMonitor;
+import support.SettingsFixture;
+import support.SettingsWindow;
 import support.SourceOf;
+import support.TestStation;
 
 /**
  * A locomotive a running route drives is neither deleted nor renamed, and the refusal names the route (OB-287; Adam:
@@ -48,246 +63,179 @@ public class testARouteDrivenLocomotiveIsNotEdited
     @Test
     public void testBothDoorsRefuseWhileTheRouteRuns() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
-        MarklinControlStation model = null;
-        TrainControlUI ui = null;
+        final String refusal = I18n.f("loc.ui.errorLocomotiveDrivenByARunningRoute", LOC, ROUTE);
+        SettingsFixture fixture = null;
 
         try
         {
-            // OPENED INSIDE THE TRY (OB-111): a throw between the open and the close would leave the layout preference
-            // pointing at a folder under %TEMP%.
-            sandbox = support.LayoutSandbox.open();
+            fixture = SettingsFixture.open();
 
-            model = support.TestStation.simulated();
+            final MarklinControlStation model = fixture.model;
+            final TrainControlUI ui = fixture.ui;
+            final Locomotive loc = model.newMM2Locomotive(LOC, 63);
 
-            final TrainControlUI[] made = new TrainControlUI[1];
-
-            SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-            support.SandboxedWindow.wire(made[0], model);
-
-            ui = made[0];
-
-            model.newMM2Locomotive(LOC, 63);
-
-            // A ROUTE THAT DRIVES IT, and stays running long enough to ask both doors: one function command, with a
-            // pause after it.
-            List<RouteCommand> commands = new ArrayList<>();
-
-            RouteCommand fires = RouteCommand.RouteCommandFunction(LOC, 1, true);
-
-            fires.setDelay(20000);
-
-            commands.add(fires);
-
-            model.newRoute(ROUTE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
-
-            final MarklinControlStation running = model;
-
-            new Thread(() -> running.execRoute(ROUTE)).start();
-
-            long armed = System.currentTimeMillis() + 5000;
-
-            while (!model.getRoute(ROUTE).isExecuting() && System.currentTimeMillis() < armed) Thread.sleep(20);
-
-            assertTrue(model.getRoute(ROUTE).isExecuting(), "precondition: the route never started");
+            aRouteRunsDriving(model, ROUTE, LOC, 20000);
 
             assertNotNull(model.runningRouteDriving(LOC), "precondition: the model does not say the running route drives"
                 + " the locomotive, so no door has anything to ask");
 
-            String refusal = I18n.f("loc.ui.errorLocomotiveDrivenByARunningRoute", LOC, ROUTE);
-
-            final TrainControlUI window = ui;
-
             // THE DELETE DOOR.
-            String said = askAndClose(() -> window.locomotiveActions().deleteLoc(LOC, (java.awt.event.MouseEvent) null));
-
-            assertEquals(said, refusal, "the delete door did not refuse a locomotive a running route drives, naming the"
-                + " route (OB-287, CS3-B1)");
+            assertEquals(SettingsWindow.asked(() -> Components.run(() -> ui.locomotiveActions().deleteLoc(LOC, null))).get(0),
+                refusal, "the delete door did not refuse a locomotive a running route drives, naming the route (OB-287, CS3-B1)");
 
             assertNotNull(model.getLocByName(LOC), "the delete door deleted a locomotive a running route drives");
 
             // THE EDIT DOOR, the Locomotive Settings window's Save, which renames and re-addresses.
-            final org.traincontrol.base.Locomotive loc = model.getLocByName(LOC);
-
-            assertTrue(support.SettingsWindow.open(window, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+            assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
                 "precondition: the window did not open on a locomotive a running route drives");
 
-            support.SettingsWindow.type("settings.name", LOC + " renamed");
+            SettingsWindow.type("settings.name", LOC + " renamed");
 
-            said = pressSave();
-
-            assertEquals(said, refusal, "Save did not refuse a rename of a locomotive a running route drives, naming the"
-                + " route (OB-287, CS3-B1)");
+            assertEquals(SettingsWindow.askedAtSave().get(0), refusal, "Save did not refuse a rename of a locomotive a"
+                + " running route drives, naming the route (OB-287, CS3-B1)");
 
             assertNotNull(model.getLocByName(LOC), "Save renamed a locomotive a running route drives");
 
-            support.SettingsWindow.closeIfOpen();
+            SettingsWindow.closeIfOpen();
 
-            // THE MULTI-UNIT DOORS now open the Locomotive Settings window on its Multi-Unit tab, and the refusal is asked
-            // once, at Save (FR-048): from the locomotive database's menu ...
-            model.newMM2Locomotive(UNIT, 64);
-
-            final javax.swing.JPopupMenu[] database = new javax.swing.JPopupMenu[1];
-
-            SwingUtilities.invokeAndWait(() -> database[0] = new org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu(window, null, loc));
-
-            assertNull(multiUnitItemIn(database[0]), "the locomotive database's menu still offers a multi-unit item of its own");
-
-            final javax.swing.JMenuItem settings = (javax.swing.JMenuItem) support.Components.withText(database[0],
-                I18n.t("loc.ui.menuLocomotiveSettings"));
-
-            assertNotNull(settings, "the locomotive database's menu offers no Locomotive Settings...");
-
-            SwingUtilities.invokeAndWait(() -> window.openLocomotiveSettings(loc, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null));
-
-            said = savingAMemberAsksOnce(UNIT);
-
-            assertEquals(said, refusal, "Save, from the locomotive database's window, did not refuse a locomotive a running"
-                + " route drives, naming the route (OB-287)");
-
-            // ... and from the keyboard's menu, whose item opens the same window on the same tab
-            final java.lang.reflect.Field current = Reflect.field(TrainControlUI.class, "currentButton");
-
-            final javax.swing.JButton button = (javax.swing.JButton) current.get(window);
-
-            assertNotNull(button, "precondition: no key is the current one");
-
-            SwingUtilities.invokeAndWait(() -> window.mapLocToCurrentButton(LOC));
-
-            final Class<?> listenerClass = Class.forName("org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu");
-
-            final Class<?> main = Class.forName("org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu$Main");
-
-            final Object listener = listenerClass.getConstructor(main, javax.swing.JButton.class).newInstance(window, button);
-
-            final java.lang.reflect.Constructor<?> make = Class.forName(
-                "org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu$RightClickMenu").getDeclaredConstructor(listenerClass,
-                main);
-
-            make.setAccessible(true);
-
-            final javax.swing.JPopupMenu[] keyboard = new javax.swing.JPopupMenu[1];
-
-            support.Components.run(() -> keyboard[0] = (javax.swing.JPopupMenu) make.newInstance(listener, window));
-
-            final javax.swing.JMenuItem fromTheKeyboard = multiUnitItemIn(keyboard[0]);
-
-            assertNotNull(fromTheKeyboard, "the keyboard's menu offers no multi-unit item");
-
-            support.SettingsWindow.closeIfOpen();
-
-            SwingUtilities.invokeAndWait(fromTheKeyboard::doClick);
-
-            assertNotNull(support.SettingsWindow.awaited(), "the keyboard's multi-unit item opened no window");
-            assertEquals(support.SettingsWindow.tabShowing(), 3, "the keyboard's multi-unit item did not open the Multi-Unit tab");
-
-            said = savingAMemberAsksOnce(UNIT);
-
-            assertEquals(said, refusal, "Save, from the keyboard's window, did not refuse a locomotive a running route"
-                + " drives, naming the route (OB-287)");
-
-            support.SettingsWindow.closeIfOpen();
-
-            // AND ASKED AGAIN AT OK: another locomotive's multi-unit, with the driven one ticked into it
-            final org.traincontrol.base.Locomotive unit = model.getLocByName(UNIT);
-
-            assertTrue(support.SettingsWindow.open(window, unit, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
-                "precondition: the window did not open on the multi-unit's own tab");
-
-            said = savingAMemberAsksOnce(LOC);
-
-            support.SettingsWindow.closeIfOpen();
-
-            assertEquals(said, refusal, "Save took in a locomotive a running route drives (OB-287)");
-
-            assertFalse(unit.getLinkedLocomotiveNames().containsKey(LOC), "a locomotive a running route drives was made a"
-                + " member of a multi-unit");
-
-            // BUT A CENTRAL STATION MULTI-UNIT'S LIST, which changes nothing, is shown while the route drives a member:
-            // only the window's Save asks
-            model.newMM2Locomotive(CS_UNIT, 65);
-
-            model.changeLocAddress(CS_UNIT, 65, org.traincontrol.marklin.MarklinLocomotive.decoderType.MULTI_UNIT);
-
-            final org.traincontrol.base.Locomotive centralStations = model.getLocByName(CS_UNIT);
-
-            java.util.Map<String, Double> members = new java.util.HashMap<>();
-
-            members.put(LOC, 1.0);
-
-            centralStations.setModelMultiUnitLocomotives(members);
-
-            said = openingSaysNothing(window, centralStations);
-
-            assertNull(said, "a Central Station multi-unit's list, which changes nothing, was refused while a route drives"
-                + " a member (RSA30-C8): " + said);
-
-            // AND WHILE AUTONOMY IS BUSY, when the window opens locked: the list is still shown, ticked and gray, with
-            // the strip saying why.  Staging stands in for a run here, as the model counts it among them.
-            model.getAutoLayout().setStagingInProgress(true);
-
-            try
-            {
-                assertTrue(model.isAutonomyRunning(), "precondition: the model does not read autonomy as busy");
-
-                assertTrue(support.SettingsWindow.open(window, centralStations, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
-                    "the window did not open on a Central Station multi-unit while autonomy was busy");
-
-                support.Components.settle();
-
-                javax.swing.JLabel strip = support.SettingsWindow.part("settings.strip", javax.swing.JLabel.class);
-
-                assertTrue(support.Components.onTheEventThread(strip::isVisible), "no strip while autonomy was busy");
-
-                java.util.List<javax.swing.JCheckBox> listed = support.Components.all(
-                    support.SettingsWindow.showing().getContentPane(), javax.swing.JCheckBox.class,
-                    b -> LOC.equals(b.getToolTipText()));
-
-                assertEquals(listed.size(), 1, "a Central Station multi-unit's list was not shown while autonomy was busy");
-                assertTrue(support.Components.onTheEventThread(listed.get(0)::isSelected), "the member is not ticked");
-                assertFalse(support.Components.onTheEventThread(support.SettingsWindow.save()::isEnabled),
-                    "Save is lit on a Central Station multi-unit's read-only list");
-
-                support.SettingsWindow.closeIfOpen();
-            }
-            finally
-            {
-                model.getAutoLayout().setStagingInProgress(false);
-            }
+            theMultiUnitDoorsRefuse(fixture, loc, refusal);
+            aStationMultiUnitIsStillShown(fixture);
         }
         finally
         {
-            closeEveryDialog();
-
-            if (model != null)
+            if (fixture != null)
             {
-                support.RouteMonitor.endTheRunningPauses();
-
-                long giveUp = System.currentTimeMillis() + 30000;
-
-                while (model.getRoute(ROUTE) != null && model.getRoute(ROUTE).isExecuting()
-                    && System.currentTimeMillis() < giveUp)
-                {
-                    Thread.sleep(100);
-                }
-
-                try { model.deleteRoute(ROUTE); } catch (Exception ignored) { }
-                try { model.deleteLoc(UNIT); } catch (Exception ignored) { }
-                try { model.deleteLoc(CS_UNIT); } catch (Exception ignored) { }
-                try { model.deleteLoc(LOC); } catch (Exception ignored) { }
+                SettingsWindow.closeIfOpen();
+                Questions.closeAll();
+                endTheRoute(fixture.model, ROUTE);
             }
 
-            if (ui != null)
-            {
-                final TrainControlUI window = ui;
-
-                SwingUtilities.invokeAndWait(() -> window.dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
+            SettingsFixture.tearDown(fixture, UNIT, CS_UNIT, LOC);
         }
+    }
+
+    /**
+     * The multi-unit doors open the Locomotive Settings window on its Multi-Unit tab, and the refusal is asked once, at
+     * Save (FR-048): of the driven locomotive, and of another whose multi-unit the driven one is ticked into.
+     */
+    private static void theMultiUnitDoorsRefuse(SettingsFixture fixture, Locomotive loc, String refusal) throws Exception
+    {
+        final TrainControlUI ui = fixture.ui;
+        final Locomotive unit = fixture.model.newMM2Locomotive(UNIT, 64);
+
+        // From the locomotive database's menu ...
+        final JPopupMenu database = SettingsWindow.tileMenu(ui, loc);
+
+        assertNull(multiUnitItemIn(database), "the locomotive database's menu still offers a multi-unit item of its own");
+        assertNotNull(Components.withText(database, I18n.t("loc.ui.menuLocomotiveSettings")),
+            "the locomotive database's menu offers no Locomotive Settings...");
+
+        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null);
+
+        assertEquals(askedAtSaveWith(UNIT), refusal, "Save, from the locomotive database's window, did not refuse a"
+            + " locomotive a running route drives, naming the route (OB-287)");
+
+        SettingsWindow.closeIfOpen();
+
+        // ... and from the keyboard's menu, whose item opens the same window on the same tab
+        final JMenuItem fromTheKeyboard = multiUnitItemIn(SettingsWindow.rightClickKey(MainWindow.showOnKeyA(ui, loc)));
+
+        assertNotNull(fromTheKeyboard, "the keyboard's menu offers no multi-unit item");
+
+        Mouse.choose(fromTheKeyboard);
+
+        assertNotNull(SettingsWindow.awaited(), "the keyboard's multi-unit item opened no window");
+        assertEquals(SettingsWindow.tabShowing(), 3, "the keyboard's multi-unit item did not open the Multi-Unit tab");
+
+        assertEquals(askedAtSaveWith(UNIT), refusal, "Save, from the keyboard's window, did not refuse a locomotive a"
+            + " running route drives, naming the route (OB-287)");
+
+        SettingsWindow.closeIfOpen();
+
+        // AND ASKED AGAIN AT OK: another locomotive's multi-unit, with the driven one ticked into it
+        assertTrue(SettingsWindow.open(ui, unit, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
+            "precondition: the window did not open on the multi-unit's own tab");
+
+        assertEquals(askedAtSaveWith(LOC), refusal, "Save took in a locomotive a running route drives (OB-287)");
+
+        SettingsWindow.closeIfOpen();
+
+        assertFalse(unit.getLinkedLocomotiveNames().containsKey(LOC), "a locomotive a running route drives was made a"
+            + " member of a multi-unit");
+    }
+
+    /**
+     * A Central Station multi-unit's list, which changes nothing, is shown while the route drives a member: only the
+     * window's Save asks.
+     */
+    private static void aStationMultiUnitIsStillShown(SettingsFixture fixture) throws Exception
+    {
+        final MarklinControlStation model = fixture.model;
+
+        model.newMM2Locomotive(CS_UNIT, 65);
+        model.changeLocAddress(CS_UNIT, 65, MarklinLocomotive.decoderType.MULTI_UNIT);
+
+        final Locomotive centralStations = model.getLocByName(CS_UNIT);
+
+        centralStations.setModelMultiUnitLocomotives(Collections.singletonMap(LOC, 1.0));
+
+        final String said = openingSaysNothing(fixture.ui, centralStations);
+
+        assertNull(said, "a Central Station multi-unit's list, which changes nothing, was refused while a route drives"
+            + " a member (RSA30-C8): " + said);
+
+        // AND WHILE AUTONOMY IS BUSY, when the window opens locked: the list is still shown, ticked and gray, with
+        // the strip saying why.  Staging stands in for a run here, as the model counts it among them.
+        model.getAutoLayout().setStagingInProgress(true);
+
+        try
+        {
+            assertTrue(model.isAutonomyRunning(), "precondition: the model does not read autonomy as busy");
+
+            assertTrue(SettingsWindow.open(fixture.ui, centralStations, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
+                "the window did not open on a Central Station multi-unit while autonomy was busy");
+
+            assertTrue(SettingsWindow.stripShows(), "no strip while autonomy was busy");
+
+            List<JCheckBox> listed = Components.all(SettingsWindow.showing().getContentPane(), JCheckBox.class,
+                b -> LOC.equals(b.getToolTipText()));
+
+            assertEquals(listed.size(), 1, "a Central Station multi-unit's list was not shown while autonomy was busy");
+            assertTrue(Components.onTheEventThread(listed.get(0)::isSelected), "the member is not ticked");
+            assertFalse(SettingsWindow.saveIsLit(), "Save is lit on a Central Station multi-unit's read-only list");
+
+            SettingsWindow.closeIfOpen();
+        }
+        finally
+        {
+            model.getAutoLayout().setStagingInProgress(false);
+        }
+    }
+
+    /** Starts a route that drives this locomotive, one function command with a pause after it, and sees it run. */
+    private static void aRouteRunsDriving(MarklinControlStation model, String route, String loc, int pause)
+    {
+        RouteCommand fires = RouteCommand.RouteCommandFunction(loc, 1, true);
+
+        fires.setDelay(pause);
+
+        model.newRoute(route, new ArrayList<>(Arrays.asList(fires)), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null);
+
+        new Thread(() -> model.execRoute(route)).start();
+
+        assertTrue(Components.waitFor(() -> model.getRoute(route).isExecuting(), 5000), "precondition: the route never started");
+    }
+
+    /** Cuts the route's pause short, sees it end, and deletes it. */
+    private static void endTheRoute(MarklinControlStation model, String route)
+    {
+        if (model.getRoute(route) == null) return;
+
+        RouteMonitor.endTheRunningPauses();
+        Components.waitFor(() -> !model.getRoute(route).isExecuting(), 30000);
+
+        model.deleteRoute(route);
     }
 
     /**
@@ -335,36 +283,19 @@ public class testARouteDrivenLocomotiveIsNotEdited
     @Test
     public void testASyncDoesNotReAddressALocomotiveARouteDrives() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
+        LayoutSandbox sandbox = null;
         MarklinControlStation model = null;
 
         try
         {
             // OPENED INSIDE THE TRY (OB-111).
-            sandbox = support.LayoutSandbox.open();
+            sandbox = LayoutSandbox.open();
 
-            model = support.TestStation.simulated();
+            model = TestStation.simulated();
 
             model.newMM2Locomotive(SYNCED, 66);
 
-            // A ROUTE THAT DRIVES IT, running long enough to ask: one function command, with a pause after it.
-            List<RouteCommand> commands = new ArrayList<>();
-
-            RouteCommand fires = RouteCommand.RouteCommandFunction(SYNCED, 1, true);
-
-            fires.setDelay(10000);
-
-            commands.add(fires);
-
-            model.newRoute(SYNCED_ROUTE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
-
-            final MarklinControlStation running = model;
-
-            new Thread(() -> running.execRoute(SYNCED_ROUTE)).start();
-
-            long armed = System.currentTimeMillis() + 5000;
-
-            while (!model.getRoute(SYNCED_ROUTE).isExecuting() && System.currentTimeMillis() < armed) Thread.sleep(20);
+            aRouteRunsDriving(model, SYNCED_ROUTE, SYNCED, 10000);
 
             assertNotNull(model.runningRouteDriving(SYNCED), "precondition: the model does not say the running route"
                 + " drives the locomotive, so there is nothing for the sync to wait for");
@@ -373,14 +304,12 @@ public class testARouteDrivenLocomotiveIsNotEdited
                 + " this would say nothing about the route");
 
             // THE CENTRAL STATION'S DESCRIPTION: the same locomotive and decoder, at another address
-            org.traincontrol.marklin.MarklinLocomotive fromTheStation = new org.traincontrol.marklin.MarklinLocomotive(
-                model, 67, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, SYNCED);
+            MarklinLocomotive fromTheStation = new MarklinLocomotive(model, 67, MarklinLocomotive.decoderType.MM2, SYNCED);
 
             // As a pressed Sync told to use the station's address marks it (FR-246)
             model.getLocByName(SYNCED).setTakenStationAddress(67);
 
-            model.adoptCentralStationAddress(fromTheStation,
-                new ArrayList<org.traincontrol.marklin.MarklinLocomotive>());
+            model.adoptCentralStationAddress(fromTheStation, new ArrayList<>());
 
             assertEquals(model.getLocByName(SYNCED).getAddress(), 66, "a Central Station sync moved a locomotive a"
                 + " running route drives to another address - the route's remaining commands go to whatever decoder"
@@ -390,19 +319,8 @@ public class testARouteDrivenLocomotiveIsNotEdited
         {
             if (model != null)
             {
-                support.RouteMonitor.endTheRunningPauses();
-
-                long giveUp = System.currentTimeMillis() + 30000;
-
-                while (model.getRoute(SYNCED_ROUTE) != null && model.getRoute(SYNCED_ROUTE).isExecuting()
-                    && System.currentTimeMillis() < giveUp)
-                {
-                    Thread.sleep(100);
-                }
-
-                try { model.deleteRoute(SYNCED_ROUTE); } catch (Exception ignored) { }
-                try { model.deleteLoc(SYNCED); } catch (Exception ignored) { }
-
+                endTheRoute(model, SYNCED_ROUTE);
+                model.deleteLoc(SYNCED);
                 model.stop();
             }
 
@@ -410,183 +328,51 @@ public class testARouteDrivenLocomotiveIsNotEdited
         }
     }
 
-    /**
-     * Runs a door on the event thread, and closes the first message it shows without answering yes; null when none was
-     * shown.
-     */
-    private static String askAndClose(Runnable door) throws Exception
+    /** The open window's Multi-Unit tab: ticks a member and presses Save; the first thing said. */
+    private static String askedAtSaveWith(String member) throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean returned = new java.util.concurrent.atomic.AtomicBoolean(false);
+        SettingsWindow.tickMember(member);
 
-        SwingUtilities.invokeLater(() ->
-        {
-            try
-            {
-                door.run();
-            }
-            finally
-            {
-                returned.set(true);
-            }
-        });
-
-        return closeUntilTheDoorReturns(returned, "the door");
-    }
-
-    /**
-     * The Multi-Unit tab of the open window: ticks a member and presses Save; the first thing said, answered with its
-     * first button.
-     */
-    private static String savingAMemberAsksOnce(String member) throws Exception
-    {
-        support.SettingsWindow.tickMember(member);
-
-        return pressSave();
+        return SettingsWindow.askedAtSave().get(0);
     }
 
     /**
      * Opens the window on a multi-unit's own tab and gives the first thing said, or null when nothing was.  The window
      * is closed again.
      */
-    private static String openingSaysNothing(TrainControlUI window, final org.traincontrol.base.Locomotive unit) throws Exception
+    private static String openingSaysNothing(TrainControlUI ui, Locomotive unit) throws Exception
     {
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            assertTrue(support.SettingsWindow.open(window, unit, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
+            assertTrue(SettingsWindow.open(ui, unit, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
                 "precondition: the window did not open on a Central Station multi-unit");
 
-            support.Components.settle();
+            assertEquals(SettingsWindow.tabShowing(), 3, "the window did not show the Multi-Unit tab");
 
-            assertEquals(support.SettingsWindow.tabShowing(), 3, "the window did not show the Multi-Unit tab");
-
-            assertFalse(support.Components.onTheEventThread(support.SettingsWindow.save()::isEnabled),
-                "Save is lit on a Central Station multi-unit's read-only list");
+            assertFalse(SettingsWindow.saveIsLit(), "Save is lit on a Central Station multi-unit's read-only list");
 
             String said = answering.asked().isEmpty() ? null : answering.asked().get(0);
 
-            support.SettingsWindow.closeIfOpen();
+            SettingsWindow.closeIfOpen();
 
             return said;
         }
     }
 
-    /** Presses the open window's Save; the first thing said, answered with its first button. */
-    private static String pressSave() throws Exception
-    {
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
-        {
-            support.Components.press(support.SettingsWindow.save());
-
-            assertTrue(answering.awaitAsked(1, 8000), "Save said nothing");
-
-            support.Components.settle();
-
-            return answering.asked().get(0);
-        }
-    }
-
     /** The multi-unit item at a menu's own level (set, edit or view), or null. */
-    private static javax.swing.JMenuItem multiUnitItemIn(javax.swing.JPopupMenu menu)
+    private static JMenuItem multiUnitItemIn(JPopupMenu menu)
     {
-        java.util.Set<String> texts = new java.util.HashSet<>(java.util.Arrays.asList(I18n.t("loc.ui.menuSetAsMultiUnit"),
-            I18n.t("loc.ui.menuEditMultiUnitLocomotives"), I18n.t("loc.ui.menuViewMultiUnitLocomotives")));
+        List<String> texts = Arrays.asList(I18n.t("loc.ui.menuSetAsMultiUnit"),
+            I18n.t("loc.ui.menuEditMultiUnitLocomotives"), I18n.t("loc.ui.menuViewMultiUnitLocomotives"));
 
-        for (java.awt.Component part : menu.getComponents())
+        for (Component part : menu.getComponents())
         {
-            if (part instanceof javax.swing.JMenuItem && !(part instanceof javax.swing.JMenu)
-                && texts.contains(((javax.swing.JMenuItem) part).getText()))
+            if (part instanceof JMenuItem && !(part instanceof JMenu) && texts.contains(((JMenuItem) part).getText()))
             {
-                return (javax.swing.JMenuItem) part;
+                return (JMenuItem) part;
             }
         }
 
         return null;
-    }
-
-    /** Closes each message a running door shows, never answering yes; the first one's text, or null if none showed. */
-    private static String closeUntilTheDoorReturns(java.util.concurrent.atomic.AtomicBoolean returned, String door)
-        throws Exception
-    {
-        String said = null;
-
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (said == null && !returned.get() && System.currentTimeMillis() < giveUp)
-        {
-            Thread.sleep(100);
-
-            final String[] found = new String[1];
-
-            SwingUtilities.invokeAndWait(() -> found[0] = closeTheFirstQuestion());
-
-            said = found[0];
-        }
-
-        giveUp = System.currentTimeMillis() + 10000;
-
-        // AND ANY QUESTION A DOOR THAT WENT ON WOULD ASK NEXT - closed, never answered yes.
-        while (!returned.get() && System.currentTimeMillis() < giveUp)
-        {
-            Thread.sleep(100);
-
-            SwingUtilities.invokeAndWait(() -> closeTheFirstQuestion());
-        }
-
-        assertTrue(returned.get(), "precondition: " + door + " never returned");
-
-        return said;
-    }
-
-    /** Closes the first showing option pane, as its X does, and says what it said; null when none is showing. */
-    private static String closeTheFirstQuestion()
-    {
-        for (java.awt.Window window : java.awt.Window.getWindows())
-        {
-            if (!(window instanceof JDialog) || !window.isShowing()) continue;
-
-            JOptionPane pane = paneIn((java.awt.Container) window);
-
-            if (pane == null) continue;
-
-            String message = String.valueOf(pane.getMessage());
-
-            pane.setValue(JOptionPane.CLOSED_OPTION);
-
-            window.dispose();
-
-            return message;
-        }
-
-        return null;
-    }
-
-    private static JOptionPane paneIn(java.awt.Container container)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof JOptionPane) return (JOptionPane) child;
-
-            if (child instanceof java.awt.Container)
-            {
-                JOptionPane found = paneIn((java.awt.Container) child);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static void closeEveryDialog() throws Exception
-    {
-        support.SettingsWindow.closeIfOpen();
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof JDialog && window.isShowing()) window.dispose();
-            }
-        });
     }
 }

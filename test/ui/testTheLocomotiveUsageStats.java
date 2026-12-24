@@ -1,9 +1,9 @@
 package ui;
 
+import java.awt.Font;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -17,23 +17,21 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.locomotive.LocomotiveStats;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
@@ -41,7 +39,11 @@ import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.LanguageFit;
+import support.MainWindow;
 import support.Reflect;
+import support.SettingsFixture;
 
 /**
  * The locomotive statistics tab as the operator uses it: the table and its totals, the filter, Refresh, the usage
@@ -70,10 +72,10 @@ public class testTheLocomotiveUsageStats
     private static final long HOUR = 3600000L;
     private static final long MINUTE = 60000L;
 
-    private static support.LayoutSandbox sandbox;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static JPanel stats;
+    private static LocomotiveStats stats;
     private static String folderWas;
     private static Set<Window> windowsAtStart;
 
@@ -88,28 +90,16 @@ public class testTheLocomotiveUsageStats
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the statistics are on a window");
+        fixture = SettingsFixture.open();
 
-        sandbox = support.LayoutSandbox.open();
+        model = fixture.model;
+        ui = fixture.ui;
+        stats = MainWindow.part(ui, "stats");
 
         folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "the model has no window");
-
-        stats = (JPanel) field(ui, "stats");
-
         windowsAtStart = showingWindows();
 
-        Components.settle();
-
-        for (String name : NAMES)
-        {
-            if (model.getLocByName(name) != null) model.deleteLoc(name);
-        }
+        fixture.forget(NAMES);
 
         for (Locomotive other : model.getLocomotives())
         {
@@ -137,36 +127,15 @@ public class testTheLocomotiveUsageStats
             if (folderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
             else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folderWas);
 
-            if (model != null)
+            for (Map.Entry<Locomotive, Map<String, Long>> back : setAside.entrySet())
             {
-                for (String name : NAMES)
-                {
-                    if (model.getLocByName(name) != null) model.deleteLoc(name);
-                }
-
-                for (Map.Entry<Locomotive, Map<String, Long>> back : setAside.entrySet())
-                {
-                    back.getKey().getHistoricalOperatingTime().clear();
-                    back.getKey().getHistoricalOperatingTime().putAll(back.getValue());
-                }
+                back.getKey().getHistoricalOperatingTime().clear();
+                back.getKey().getHistoricalOperatingTime().putAll(back.getValue());
             }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null) model.stop();
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            SettingsFixture.tearDown(fixture, NAMES);
         }
     }
 
@@ -184,17 +153,17 @@ public class testTheLocomotiveUsageStats
             loc.getHistoricalOperatingTime().clear();
         }
 
-        alpha.getHistoricalOperatingTime().put(day(0), HOUR);
-        alpha.getHistoricalOperatingTime().put(day(1), 30 * MINUTE);
-        alpha.getHistoricalOperatingTime().put(day(3), 10 * MINUTE);
+        ran(alpha, 0, HOUR);
+        ran(alpha, 1, 30 * MINUTE);
+        ran(alpha, 3, 10 * MINUTE);
 
-        bravo.getHistoricalOperatingTime().put(day(0), 2 * MINUTE);
-        bravo.getHistoricalOperatingTime().put(day(40), 90 * MINUTE);
+        ran(bravo, 0, 2 * MINUTE);
+        ran(bravo, 40, 90 * MINUTE);
 
-        delta.getHistoricalOperatingTime().put(day(0), 0L);
+        ran(delta, 0, 0L);
 
         // The panel's own refresh, so the Refresh button's claim is the only one that needs the button
-        ((LocomotiveStats) stats).refresh();
+        stats.refresh();
 
         Components.settle();
     }
@@ -245,7 +214,7 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testTheTotalsLeaveOutMultiUnits() throws Exception
     {
-        unit.getHistoricalOperatingTime().put(day(0), 5 * HOUR);
+        ran(unit, 0, 5 * HOUR);
 
         pressRefresh();
 
@@ -297,7 +266,7 @@ public class testTheLocomotiveUsageStats
     {
         JTable table = table();
 
-        charlie.getHistoricalOperatingTime().put(day(0), 25 * MINUTE);
+        ran(charlie, 0, 25 * MINUTE);
 
         Components.settle();
 
@@ -320,11 +289,11 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testTheStatsTabIsCurrentWhenItOpens() throws Exception
     {
-        JTabbedPane tabs = (JTabbedPane) field(ui, "KeyboardTab");
+        JTabbedPane tabs = MainWindow.part(ui, "KeyboardTab");
 
         Components.run(() -> tabs.setSelectedIndex(0));
 
-        charlie.getHistoricalOperatingTime().put(day(0), 25 * MINUTE);
+        ran(charlie, 0, 25 * MINUTE);
 
         Components.select(stats);
 
@@ -344,29 +313,29 @@ public class testTheLocomotiveUsageStats
     {
         JTable table = table();
 
-        int all = Components.onTheEventThread(table::getRowCount);
+        int all = rowsShown(table);
 
         assertTrue(all >= NAMES.length, "precondition: the table is missing locomotives");
 
-        JTextField filter = (JTextField) field(stats, "filterField");
+        JTextField filter = part("filterField");
 
         type(filter, "STATS AL");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), 1, "\"STATS AL\" did not narrow to alpha");
+        assertEquals(rowsShown(table), 1, "\"STATS AL\" did not narrow to alpha");
         assertEquals(String.valueOf(Components.onTheEventThread(() -> table.getValueAt(0, 0))), ALPHA,
             "the one row left is not alpha");
 
         type(filter, "stats b");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), 1, "\"stats b\" did not narrow to bravo");
+        assertEquals(rowsShown(table), 1, "\"stats b\" did not narrow to bravo");
 
         pressRefresh();
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), 1, "Refresh showed the rows the filter hides");
+        assertEquals(rowsShown(table), 1, "Refresh showed the rows the filter hides");
 
         type(filter, "  ");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), all, "clearing the filter did not show every row");
+        assertEquals(rowsShown(table), all, "clearing the filter did not show every row");
     }
 
     /**
@@ -381,20 +350,20 @@ public class testTheLocomotiveUsageStats
     {
         JTable table = table();
 
-        JTextField filter = (JTextField) field(stats, "filterField");
+        JTextField filter = part("filterField");
 
         type(filter, "stats");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), NAMES.length, "precondition: \"stats\" does"
+        assertEquals(rowsShown(table), NAMES.length, "precondition: \"stats\" does"
             + " not show the test's locomotives");
 
         type(filter, "stats (");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), 0, "\"stats (\" did not narrow to nothing");
+        assertEquals(rowsShown(table), 0, "\"stats (\" did not narrow to nothing");
 
         type(filter, "stats.alpha");
 
-        assertEquals((int) Components.onTheEventThread(table::getRowCount), 0, "\"stats.alpha\" matched a name with a"
+        assertEquals(rowsShown(table), 0, "\"stats.alpha\" matched a name with a"
             + " space where the dot is");
 
         type(filter, "  ");
@@ -408,8 +377,8 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testTheLogSearchHasTheFiltersFontAndHeight() throws Exception
     {
-        JTextField filter = (JTextField) field(stats, "filterField");
-        JTextField search = (JTextField) field(field(ui, "logView"), "search");
+        JTextField filter = part("filterField");
+        JTextField search = (JTextField) Reflect.get(LogPanel.class, MainWindow.part(ui, "logView"), "search");
 
         Object[] measured = Components.onTheEventThread(() -> new Object[] {search.getFont(), filter.getFont(),
             search.getPreferredSize().height, filter.getPreferredSize().height});
@@ -434,7 +403,7 @@ public class testTheLocomotiveUsageStats
 
         assertNotNull(open, "the Stats tab has no 30-day usage graph button");
 
-        Components.run(() -> open.doClick());
+        Components.run(open::doClick);
 
         assertTrue(Components.waitFor(() -> !newWindows(before).isEmpty(), WAIT), "the button opened no window");
 
@@ -455,13 +424,13 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testExportWritesTheRowsTheWindowShows() throws Exception
     {
-        File out = new File(sandbox.getFolder(), "stats-export.csv");
+        File out = new File(fixture.sandbox.getFolder(), "stats-export.csv");
 
         export(out);
 
         assertTrue(out.isFile(), "Export Raw Data wrote no file where the chooser said");
 
-        Set<String> lines = new HashSet<>(Arrays.asList(read(out).split("\n")));
+        Set<String> lines = new HashSet<>(Arrays.asList(DiskState.text(out).split("\n")));
 
         Set<String> expected = new HashSet<>();
 
@@ -505,9 +474,9 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testExportRemembersTheFolder() throws Exception
     {
-        File folder = Files.createTempDirectory(sandbox.getFolder().toPath(), "export-folder").toFile();
+        File folder = Files.createTempDirectory(fixture.sandbox.getFolder().toPath(), "export-folder").toFile();
 
-        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, sandbox.getFolder().getParent());
+        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, fixture.sandbox.getFolder().getParent());
 
         export(new File(folder, "remembered.csv"));
 
@@ -527,11 +496,11 @@ public class testTheLocomotiveUsageStats
     {
         JButton button = exportButton();
 
-        File folder = Files.createTempDirectory(sandbox.getFolder().toPath(), "canceled").toFile();
+        File folder = Files.createTempDirectory(fixture.sandbox.getFolder().toPath(), "canceled").toFile();
 
         TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folder.getPath());
 
-        Components.run(() -> button.doClick());
+        Components.run(button::doClick);
 
         assertFalse(Components.onTheEventThread(button::isEnabled), "the button stays live while its chooser is open");
 
@@ -544,7 +513,7 @@ public class testTheLocomotiveUsageStats
         assertTrue(Pattern.matches("TC_locstats_\\d{8}_\\d{6}\\.csv", proposed),
             "the chooser's proposed name is not a dated TC_locstats file: " + proposed);
 
-        Components.run(() -> chooser.cancelSelection());
+        Components.run(chooser::cancelSelection);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(button::isEnabled), WAIT),
             "canceling the chooser did not give the button back");
@@ -565,8 +534,8 @@ public class testTheLocomotiveUsageStats
     @Test
     public void testAFailedWriteAsksForAnotherPlace() throws Exception
     {
-        File nowhere = new File(sandbox.getFolder(), "no-such-folder/stats.csv");
-        File good = new File(sandbox.getFolder(), "second-try.csv");
+        File nowhere = new File(fixture.sandbox.getFolder(), "no-such-folder/stats.csv");
+        File good = new File(fixture.sandbox.getFolder(), "second-try.csv");
 
         Answering[] holder = new Answering[1];
 
@@ -579,7 +548,7 @@ public class testTheLocomotiveUsageStats
         {
             holder[0] = answering;
 
-            Components.run(() -> exportButton().doClick());
+            Components.run(exportButton()::doClick);
 
             assertTrue(Components.waitFor(good::isFile, WAIT), "the second place was never written");
             assertTrue(answering.awaitAsked(1, WAIT), "nothing said the first place could not be written");
@@ -589,8 +558,8 @@ public class testTheLocomotiveUsageStats
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(exportButton()::isEnabled), WAIT),
             "the button did not come back after the second place was written");
         assertFalse(nowhere.exists(), "the first place was written");
-        assertTrue(read(good).contains("\"" + ALPHA + "\"," + day(0) + "," + HOUR), "the second file lacks alpha's hour");
-        assertEquals(TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, ""), sandbox.getFolder().getPath(),
+        assertTrue(DiskState.text(good).contains("\"" + ALPHA + "\"," + day(0) + "," + HOUR), "the second file lacks alpha's hour");
+        assertEquals(TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, ""), fixture.sandbox.getFolder().getPath(),
             "the folder remembered is not the one that was written");
     }
 
@@ -605,17 +574,17 @@ public class testTheLocomotiveUsageStats
     {
         JTable table = table();
         JTabbedPane sidebar = (JTabbedPane) stats.getParent();
-        java.awt.Font was = Components.onTheEventThread(() -> table.getTableHeader().getFont());
-        int tabWas = Components.onTheEventThread(() -> sidebar.getSelectedIndex());
+        Font was = Components.onTheEventThread(() -> table.getTableHeader().getFont());
+        int tabWas = Components.onTheEventThread(sidebar::getSelectedIndex);
 
         try
         {
             Components.run(() ->
             {
-                table.getTableHeader().setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(),
+                table.getTableHeader().setFont(new Font(Font.DIALOG, was.getStyle(),
                     Math.round(was.getSize() * 1.25f)));
                 sidebar.setSelectedComponent(stats);
-                ((LocomotiveStats) stats).refresh();
+                stats.refresh();
             });
 
             Components.settle();
@@ -629,16 +598,16 @@ public class testTheLocomotiveUsageStats
                 for (int column = 0; column < table.getColumnCount(); column++)
                 {
                     String heading = String.valueOf(table.getColumnModel().getColumn(column).getHeaderValue());
-                    int wants = support.LanguageFit.headingWidth(table, column, heading);
+                    int wants = LanguageFit.headingWidth(table, column, heading);
                     int has = table.getColumnModel().getColumn(column).getWidth();
 
-                    if (wants > has + support.LanguageFit.SLACK)
+                    if (wants > has + LanguageFit.SLACK)
                     {
                         found.append(" \"").append(heading).append("\" needs ").append(wants).append(" px, has ").append(has);
                     }
                 }
 
-                if (table.getWidth() > table.getParent().getWidth() + support.LanguageFit.SLACK)
+                if (table.getWidth() > table.getParent().getWidth() + LanguageFit.SLACK)
                 {
                     found.append(" the columns are wider than the table's view");
                 }
@@ -655,7 +624,7 @@ public class testTheLocomotiveUsageStats
             {
                 table.getTableHeader().setFont(was);
                 sidebar.setSelectedIndex(tabWas);
-                ((LocomotiveStats) stats).refresh();
+                stats.refresh();
             });
 
             Components.settle();
@@ -666,14 +635,12 @@ public class testTheLocomotiveUsageStats
 
     private static JTable table()
     {
-        try
-        {
-            return (JTable) field(stats, "statsTable");
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return part("statsTable");
+    }
+
+    private static int rowsShown(JTable table)
+    {
+        return Components.onTheEventThread(table::getRowCount);
     }
 
     /** The row, as the table shows it, of the locomotive with this name; -1 when it has none. */
@@ -700,9 +667,23 @@ public class testTheLocomotiveUsageStats
         });
     }
 
-    private static String text(String label) throws Exception
+    private static String text(String label)
     {
-        return Components.onTheEventThread(() -> ((JLabel) field(stats, label)).getText());
+        return Components.onTheEventThread(testTheLocomotiveUsageStats.<JLabel>part(label)::getText);
+    }
+
+    /** A private part of the statistics panel, which no driver has: only this class looks inside it. */
+    @SuppressWarnings("unchecked")
+    private static <T> T part(String name)
+    {
+        try
+        {
+            return (T) Reflect.get(LocomotiveStats.class, stats, name);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(name + " is not on the statistics panel: " + missing, missing);
+        }
     }
 
     /** Types into the filter: the text, then the key's release that follows each letter, to the field's own listeners. */
@@ -723,7 +704,7 @@ public class testTheLocomotiveUsageStats
     {
         JButton refresh = (JButton) Components.withText(stats, I18n.t("ui.refresh"));
 
-        Components.run(() -> refresh.doClick());
+        Components.run(refresh::doClick);
 
         Components.settle();
     }
@@ -740,16 +721,11 @@ public class testTheLocomotiveUsageStats
     {
         try (Answering answering = Answering.start(message -> null).choosing(to))
         {
-            Components.run(() -> exportButton().doClick());
+            Components.run(exportButton()::doClick);
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(exportButton()::isEnabled), WAIT),
                 "the export did not finish");
         }
-    }
-
-    private static String read(File file) throws Exception
-    {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private static JFileChooser awaitAChooser()
@@ -809,28 +785,15 @@ public class testTheLocomotiveUsageStats
         });
     }
 
+    /** Says the locomotive ran for `millis` on the day this many days ago. */
+    private static void ran(Locomotive loc, int daysAgo, long millis)
+    {
+        loc.getHistoricalOperatingTime().put(day(daysAgo), millis);
+    }
+
     /** The date this many days ago, as the locomotive keeps it. */
     private static String day(int ago)
     {
         return LocalDate.now().minusDays(ago).format(DateTimeFormatter.ISO_LOCAL_DATE);
-    }
-
-    private static Object field(Object owner, String name) throws Exception
-    {
-        Class<?> type = owner.getClass();
-
-        while (type != null)
-        {
-            try
-            {
-                return Reflect.get(type, owner, name);
-            }
-            catch (NoSuchFieldException next)
-            {
-                type = type.getSuperclass();
-            }
-        }
-
-        throw new NoSuchFieldException(name);
     }
 }

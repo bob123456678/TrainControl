@@ -2,12 +2,17 @@ package support;
 
 import java.awt.Component;
 import java.awt.Window;
+import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
+import javax.swing.Timer;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.util.I18n;
 
@@ -66,6 +71,80 @@ public final class SettingsWindow
     public static JButton cancel()
     {
         return part("settings.cancel", JButton.class);
+    }
+
+    /** Whether the window's Save can be pressed. */
+    public static boolean saveIsLit()
+    {
+        return Components.onTheEventThread(save()::isEnabled);
+    }
+
+    /** Whether the strip that says why the window is locked is up. */
+    public static boolean stripShows()
+    {
+        return Components.onTheEventThread(part("settings.strip", JLabel.class)::isVisible);
+    }
+
+    /** What that strip says. */
+    public static String stripSays()
+    {
+        return Components.onTheEventThread(part("settings.strip", JLabel.class)::getText);
+    }
+
+    /** Whether the window has closed within `millis`. */
+    public static boolean closes(long millis)
+    {
+        return Components.waitFor(() -> showing() == null, millis);
+    }
+
+    /** Has the window look at its locomotive and the railway now, as its once-a-second watch does. */
+    public static void lookNow()
+    {
+        LocomotiveSettingsWindow window = showing();
+
+        Components.run(window::refresh);
+    }
+
+    /** Stops that watch, so the window changes only as a claim has it told. */
+    public static void stopTheWatch()
+    {
+        Timer watch = watch();
+
+        Components.run(watch::stop);
+    }
+
+    /** One tick of that watch, stopped or not. */
+    public static void tick()
+    {
+        Timer watch = watch();
+
+        Components.run(() -> watch.getActionListeners()[0].actionPerformed(null));
+    }
+
+    private static Timer watch()
+    {
+        try
+        {
+            return (Timer) Reflect.get(LocomotiveSettingsWindow.class, showing(), "watch");
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("the window's watch is not there: " + missing, missing);
+        }
+    }
+
+    /** Presses Save; what it asked, each question answered with its first button. */
+    public static List<String> askedAtSave()
+    {
+        return asked(() -> Components.press(save()));
+    }
+
+    /** Calls what the window's Save does, whatever its gray; what was said, answered with its first button. */
+    public static List<String> saveThoughGray()
+    {
+        LocomotiveSettingsWindow window = showing();
+
+        return asked(() -> Components.run(() -> Reflect.call(LocomotiveSettingsWindow.class, window, "save")));
     }
 
     /** The tab on show, by its place in the order Locomotive, Functions, Notes, Multi-Unit. */
@@ -329,15 +408,16 @@ public final class SettingsWindow
         closeIfOpen();
     }
 
+    /** The locomotive database's right-click menu for this locomotive's tile. */
+    public static JPopupMenu tileMenu(TrainControlUI ui, Locomotive loc)
+    {
+        return Components.onTheEventThread(() -> new LocomotiveSelectorContextMenu(ui, null, loc));
+    }
+
     /** Chooses Locomotive Settings in the locomotive database's menu for this locomotive, and lets it finish. */
     public static void openFromTheTile(TrainControlUI ui, Locomotive loc) throws Exception
     {
-        final javax.swing.JPopupMenu[] tile = new javax.swing.JPopupMenu[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(
-            () -> tile[0] = new org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu(ui, null, loc));
-
-        AbstractButton settings = Components.withText(tile[0], I18n.t("loc.ui.menuLocomotiveSettings"));
+        AbstractButton settings = Components.withText(tileMenu(ui, loc), I18n.t("loc.ui.menuLocomotiveSettings"));
 
         Components.run(() -> settings.doClick(0));
 
@@ -360,6 +440,13 @@ public final class SettingsWindow
         return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(hint.getParent(),
             hint.getBounds(), pane).x + hint.getWidth() - javax.swing.SwingUtilities.convertRectangle(decoder.getParent(),
             decoder.getBounds(), pane).x - decoder.getWidth());
+    }
+
+    /** Where a part of the window is, in the window's own coordinates. */
+    public static java.awt.Rectangle boundsOf(Component part)
+    {
+        return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(part.getParent(),
+            part.getBounds(), showing().getContentPane()));
     }
 
     /** Renames a locomotive as the Locomotive Settings window's Save does, answering nothing it asks. */

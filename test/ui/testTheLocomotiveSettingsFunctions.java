@@ -2,29 +2,47 @@ package ui;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.logging.Logger;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import javax.swing.plaf.basic.BasicComboPopup;
+import javax.swing.table.JTableHeader;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
@@ -42,9 +60,12 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Contrast;
+import support.LogTap;
 import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.SettingsFixture;
 import support.SettingsWindow;
 
 /**
@@ -62,7 +83,7 @@ public class testTheLocomotiveSettingsFunctions
     private static final int F = 3;
     private static final long WAIT = 8000;
 
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static MarklinLocomotive loc;
@@ -73,7 +94,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         OwnClipboard.take();
 
-        fixture = support.SettingsFixture.open();
+        fixture = SettingsFixture.open();
 
         model = fixture.model;
         ui = fixture.ui;
@@ -89,12 +110,10 @@ public class testTheLocomotiveSettingsFunctions
     {
         try
         {
-            if (fixture != null) fixture.finish(NAME, FROM);
+            SettingsFixture.tearDown(fixture, NAME, FROM);
         }
         finally
         {
-            if (fixture != null) fixture.closeSandbox();
-
             OwnClipboard.giveBack();
         }
     }
@@ -143,8 +162,8 @@ public class testTheLocomotiveSettingsFunctions
 
         int columns = Components.onTheEventThread(() ->
         {
-            javax.swing.JList<?> list = Components.find(((javax.swing.plaf.basic.BasicComboPopup)
-                combo.getAccessibleContext().getAccessibleChild(0)), javax.swing.JList.class, null);
+            JList<?> list = Components.find(((BasicComboPopup)
+                combo.getAccessibleContext().getAccessibleChild(0)), JList.class, null);
 
             int across = 0;
 
@@ -159,7 +178,6 @@ public class testTheLocomotiveSettingsFunctions
         assertEquals(columns, 6, "the icon dropdown does not show six columns of icons");
     }
 
-
     /**
      * Every opening of the icon dropdown, on the first row, a middle one and the last, in a window moved to the
      * screen's right edge and again to its bottom, shows six columns wholly on the screen (OB-446).
@@ -170,11 +188,11 @@ public class testTheLocomotiveSettingsFunctions
     @Test
     public void testTheIconDropdownIsSixColumnsAndOnScreenEverywhere() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
 
-        java.awt.Window window = SettingsWindow.showing();
+        Window window = SettingsWindow.showing();
 
-        java.awt.Rectangle screen = window.getGraphicsConfiguration().getBounds();
+        Rectangle screen = window.getGraphicsConfiguration().getBounds();
 
         int last = loc.getNumF() - 1;
 
@@ -186,7 +204,7 @@ public class testTheLocomotiveSettingsFunctions
 
                 Components.run(() ->
                 {
-                    java.awt.Point at = combo.getLocationOnScreen();
+                    Point at = combo.getLocationOnScreen();
 
                     window.setLocation(bottom ? window.getX() : window.getX() + screen.x + screen.width - 120 - at.x,
                         bottom ? window.getY() + screen.y + screen.height - 60 - at.y : window.getY());
@@ -203,7 +221,7 @@ public class testTheLocomotiveSettingsFunctions
                     int[] result = columnsAcross(combo);
 
                     String where = "row " + row + (bottom ? " at the bottom" : " at the right") + ", opening " + opening
-                        + ": " + java.util.Arrays.toString(result) + " on " + screen;
+                        + ": " + Arrays.toString(result) + " on " + screen;
 
                     assertEquals(result[0], 6, "the icon dropdown does not show six columns, " + where);
                     assertEquals(result[3], 1, "the icon dropdown runs past the screen, " + where);
@@ -222,9 +240,9 @@ public class testTheLocomotiveSettingsFunctions
     @Test
     public void testTheIconCellClickedOnEveryRowOpensSixColumns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
 
-        java.awt.Window window = SettingsWindow.showing();
+        Window window = SettingsWindow.showing();
 
         Components.run(() ->
         {
@@ -255,18 +273,18 @@ public class testTheLocomotiveSettingsFunctions
 
         Components.run(() ->
         {
-            java.awt.Rectangle cell = table.getCellRect(row, 1, false);
-            java.awt.Point at = new java.awt.Point(cell.x + 20, cell.y + cell.height / 2);
-            java.awt.Point onScreen = new java.awt.Point(at);
+            Rectangle cell = table.getCellRect(row, 1, false);
+            Point at = new Point(cell.x + 20, cell.y + cell.height / 2);
+            Point onScreen = new Point(at);
 
             SwingUtilities.convertPointToScreen(onScreen, table);
 
-            for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                java.awt.event.MouseEvent.MOUSE_CLICKED})
+            for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED,
+                MouseEvent.MOUSE_CLICKED})
             {
-                table.dispatchEvent(new java.awt.event.MouseEvent(table, id, System.currentTimeMillis(),
-                    id == java.awt.event.MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
-                    at.x, at.y, onScreen.x, onScreen.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
+                    id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON1_DOWN_MASK : 0,
+                    at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
             }
         });
 
@@ -339,7 +357,7 @@ public class testTheLocomotiveSettingsFunctions
         File blue = SettingsWindow.picture(folder, "a-blue.png", Color.BLUE);
         File broken = new File(folder, "c-broken.png");
 
-        java.nio.file.Files.write(broken.toPath(), new byte[]{1, 2, 3, 4});
+        Files.write(broken.toPath(), new byte[]{1, 2, 3, 4});
 
         String missing = new File(folder, "d-missing.png").toPath().toUri().toString();
         String redAgain = folder.toPath().toUri().toString() + "sub/../b-red.png";
@@ -376,7 +394,7 @@ public class testTheLocomotiveSettingsFunctions
 
         SettingsWindow.cancelDiscarding();
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT));
+        assertTrue(SettingsWindow.closes(WAIT));
         assertNull(loc.getLocalFunctionImageURL(F), "Cancel wrote the image");
 
         open();
@@ -423,21 +441,21 @@ public class testTheLocomotiveSettingsFunctions
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.plaf.basic.BasicComboPopup popup = (javax.swing.plaf.basic.BasicComboPopup)
+            BasicComboPopup popup = (BasicComboPopup)
                 combo.getAccessibleContext().getAccessibleChild(0);
 
-            javax.swing.JList<?> list = Components.find(popup, javax.swing.JList.class, null);
+            JList<?> list = Components.find(popup, JList.class, null);
 
             int across = 0;
 
             while (across < list.getModel().getSize()
                 && list.getCellBounds(across, across).y == list.getCellBounds(0, 0).y) across++;
 
-            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) javax.swing.SwingUtilities.getAncestorOfClass(
-                javax.swing.JScrollPane.class, list);
+            JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(
+                JScrollPane.class, list);
 
-            java.awt.Rectangle on = new java.awt.Rectangle(popup.getLocationOnScreen(), popup.getSize());
-            java.awt.Rectangle screen = combo.getGraphicsConfiguration().getBounds();
+            Rectangle on = new Rectangle(popup.getLocationOnScreen(), popup.getSize());
+            Rectangle screen = combo.getGraphicsConfiguration().getBounds();
 
             combo.hidePopup();
 
@@ -467,7 +485,7 @@ public class testTheLocomotiveSettingsFunctions
             SettingsWindow.picture(folder, String.format("p%03d.png", i), new Color(i * 4, 0, 0));
         }
 
-        java.util.List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
 
         try
         {
@@ -509,9 +527,9 @@ public class testTheLocomotiveSettingsFunctions
 
                 int[] shape = columnsAcross(combo);
 
-                java.nio.file.Files.write(new File(System.getenv("TC_SCRATCH"), "opening-time.txt").toPath(),
+                Files.write(new File(System.getenv("TC_SCRATCH"), "opening-time.txt").toPath(),
                     ("opening " + opening + ": " + took[0] + " ms, " + shape[1] + " entries\n").getBytes(),
-                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 
                 assertEquals(shape[1], standard + pictures, "opening " + opening + " does not list the " + pictures
                     + " images once each");
@@ -580,7 +598,7 @@ public class testTheLocomotiveSettingsFunctions
 
         SettingsWindow.cancelDiscarding();
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT));
+        assertTrue(SettingsWindow.closes(WAIT));
         assertEquals(loc.getFunctionType(F), was, "Cancel wrote the icon");
         assertFalse(loc.isFunctionPulse(F), "Cancel wrote the behavior");
 
@@ -610,27 +628,27 @@ public class testTheLocomotiveSettingsFunctions
         int was = loc.getFunctionType(F);
         int icon = (was + 7) % 100 + 1;
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+        assertFalse(SettingsWindow.saveIsLit(),
             "Save is lit on a function shown exactly as the locomotive holds it");
 
         SettingsWindow.pickIcon(F, icon);
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+        assertTrue(SettingsWindow.saveIsLit(),
             "Save is gray with another icon chosen: closing would drop a change the operator cannot save");
 
         SettingsWindow.pickIcon(F, was);
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+        assertFalse(SettingsWindow.saveIsLit(),
             "Save stays lit with the icon put back as it was");
 
         SettingsWindow.pickBehavior(F, 1);
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+        assertTrue(SettingsWindow.saveIsLit(),
             "Save is gray with another behavior chosen");
 
         SettingsWindow.pickBehavior(F, 0);
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+        assertFalse(SettingsWindow.saveIsLit(),
             "Save stays lit with the behavior put back as it was");
     }
 
@@ -743,7 +761,7 @@ public class testTheLocomotiveSettingsFunctions
     private static String weakRollover(String how, double plain, Color selection)
     {
         Color[] look = rollover(2);
-        double contrast = support.Contrast.between(look[0], look[1]);
+        double contrast = Contrast.between(look[0], look[1]);
         boolean darker = Color.RGBtoHSB(look[0].getRed(), look[0].getGreen(), look[0].getBlue(), null)[2]
             < Color.RGBtoHSB(selection.getRed(), selection.getGreen(), selection.getBlue(), null)[2];
 
@@ -865,7 +883,7 @@ public class testTheLocomotiveSettingsFunctions
         tick(2);
 
         press("functions.clearPreset");
-        refreshed();
+        SettingsWindow.lookNow();
 
         assertEquals(Components.onTheEventThread(() -> table().getValueAt(5, 3)), Boolean.FALSE,
             "the column took back the key menu's tick after Clear Preset");
@@ -955,7 +973,7 @@ public class testTheLocomotiveSettingsFunctions
         assertEquals(seen[0][3], before, "the tick changed at the press");
         assertEquals(seen[1][3], !before, "the click did not change the tick once");
 
-        refreshed();
+        SettingsWindow.lookNow();
 
         assertEquals((boolean) Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3)), !before,
             "the window's re-read undid the clicked tick");
@@ -979,7 +997,7 @@ public class testTheLocomotiveSettingsFunctions
 
             SwingUtilities.convertPointToScreen(onScreen, table);
             table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
-                id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
+                id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON1_DOWN_MASK : 0,
                 at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
 
             return presetBoxLooks(table);
@@ -991,7 +1009,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         Point at = presetBoxPoint(table);
         BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
-        java.awt.Graphics2D g = shot.createGraphics();
+        Graphics2D g = shot.createGraphics();
 
         table.paint(g);
         g.dispose();
@@ -1017,7 +1035,7 @@ public class testTheLocomotiveSettingsFunctions
         JTable table = table();
 
         // With the watch stopped, the column can only follow an outside save by being told of it
-        ((javax.swing.Timer) support.Reflect.get(LocomotiveSettingsWindow.class, SettingsWindow.showing(), "watch")).stop();
+        SettingsWindow.stopTheWatch();
         loc.setF(1, true);
         loc.setF(2, true);
         assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2), WAIT), "precondition: F1 and F2 are not on");
@@ -1028,7 +1046,7 @@ public class testTheLocomotiveSettingsFunctions
             && Boolean.TRUE.equals(table.getValueAt(2, 3))), WAIT), "the Preset column did not take F1 and F2 saved elsewhere");
 
         tick(5);
-        refreshed();
+        SettingsWindow.lookNow();
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(5, 3)), Boolean.TRUE,
             "the column dropped the operator's F5 tick");
@@ -1039,9 +1057,9 @@ public class testTheLocomotiveSettingsFunctions
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(3, 3))),
             WAIT), "the Preset column did not take F3 saved elsewhere");
 
-        java.util.List<Integer> shown = Components.onTheEventThread(() ->
+        List<Integer> shown = Components.onTheEventThread(() ->
         {
-            java.util.List<Integer> out = new java.util.ArrayList<>();
+            List<Integer> out = new ArrayList<>();
 
             for (int r = 0; r < table.getRowCount(); r++) if (Boolean.TRUE.equals(table.getValueAt(r, 3))) out.add(r);
 
@@ -1051,7 +1069,7 @@ public class testTheLocomotiveSettingsFunctions
         SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(Components.waitFor(() -> saved(5), WAIT), "Save did not write the F5 tick");
-        java.util.List<Integer> stored = new java.util.ArrayList<>();
+        List<Integer> stored = new ArrayList<>();
         for (int f = 0; f < loc.getNumF(); f++) if (saved(f)) stored.add(f);
         assertEquals(shown, Arrays.asList(1, 2, 3, 5), "the column did not show F1, F2, F3 and F5");
         assertEquals(stored, shown, "Save stored another preset than the column showed");
@@ -1076,18 +1094,18 @@ public class testTheLocomotiveSettingsFunctions
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.TRUE,
             "precondition: the stored preset is not shown");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "the window opened dirty on a stored preset");
+        assertFalse(SettingsWindow.saveIsLit(), "the window opened dirty on a stored preset");
 
         savedElsewhere(true);
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(2, 3))),
             WAIT), "the Preset column did not take F2 saved elsewhere");
         savedElsewhere(false);
-        refreshed();
+        SettingsWindow.lookNow();
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(2, 3)), Boolean.FALSE,
             "F2 did not follow the second preset saved elsewhere");
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.TRUE, "F1 did not follow either");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "presets saved elsewhere dirtied the window");
+        assertFalse(SettingsWindow.saveIsLit(), "presets saved elsewhere dirtied the window");
     }
 
     /**
@@ -1103,9 +1121,9 @@ public class testTheLocomotiveSettingsFunctions
 
         tick(2);
         savedElsewhere(true);
-        refreshed();
+        SettingsWindow.lookNow();
         savedElsewhere(false);
-        refreshed();
+        SettingsWindow.lookNow();
 
         assertEquals(Components.onTheEventThread(() -> table().getValueAt(2, 3)), Boolean.TRUE,
             "a preset saved elsewhere took back the operator's F2 tick once another had agreed with it");
@@ -1147,7 +1165,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         JTable table = table();
         JButton clear = SettingsWindow.part("functions.clearPreset", JButton.class);
-        javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
+        JTableHeader header = Components.onTheEventThread(table::getTableHeader);
 
         assertTrue(Components.onTheEventThread(() -> clear.getParent() == header), "Clear Preset is not in the table's heading");
 
@@ -1164,7 +1182,7 @@ public class testTheLocomotiveSettingsFunctions
 
         int plain = Components.onTheEventThread(() ->
         {
-            javax.swing.table.JTableHeader bare = new JTable(new Object[0][1], new Object[] { "Preset" }).getTableHeader();
+            JTableHeader bare = new JTable(new Object[0][1], new Object[] { "Preset" }).getTableHeader();
 
             bare.setFont(header.getFont());
 
@@ -1187,7 +1205,7 @@ public class testTheLocomotiveSettingsFunctions
             (int) arrow.getCenterX(), (int) arrow.getCenterY()) == clear), "something covers Clear Preset");
         assertEquals(Components.onTheEventThread(clear::getToolTipText), I18n.t("loc.ui.settingsClearPreset"));
 
-        java.util.List<JLabel> marks = Components.onTheEventThread(() -> Components.all(table.getParent().getParent().getParent(),
+        List<JLabel> marks = Components.onTheEventThread(() -> Components.all(table.getParent().getParent().getParent(),
             JLabel.class, l -> l.getIcon() == InfoMark.icon()));
 
         assertEquals(marks.size(), 1, "the Functions tab has " + marks.size() + " (i) marks");
@@ -1207,7 +1225,7 @@ public class testTheLocomotiveSettingsFunctions
 
         Mouse.click(mark);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Arrays.stream(java.awt.Window.getWindows())
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Arrays.stream(Window.getWindows())
             .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JToolTip.class,
                 tip -> tip.isShowing() && tip.getComponent() == mark) != null)), 1000), "a click on the (i) showed no tooltip");
         Mouse.exit(mark);
@@ -1241,7 +1259,7 @@ public class testTheLocomotiveSettingsFunctions
 
         SettingsWindow.closeIfOpen();
 
-        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.key(ui, KeyEvent.VK_A);
 
         // The copy target is the key's locomotive: make it the source
         MainWindow.showOnKeyA(ui, source);
@@ -1325,7 +1343,7 @@ public class testTheLocomotiveSettingsFunctions
 
         assertNotNull(menu, "a right click on a row opened no menu");
 
-        List<String> texts = new java.util.ArrayList<>();
+        List<String> texts = new ArrayList<>();
 
         for (Component c : menu.getComponents())
         {
@@ -1371,7 +1389,7 @@ public class testTheLocomotiveSettingsFunctions
 
         JMenu submenu = (JMenu) Components.withText(rightClickRow(F), I18n.t("loc.ui.settingsMenuIcon"));
 
-        javax.swing.JList<?> grid = Components.find(submenu.getPopupMenu(), javax.swing.JList.class,
+        JList<?> grid = Components.find(submenu.getPopupMenu(), JList.class,
             l -> "functions.menuIconGrid".equals(l.getName()));
 
         assertNotNull(grid, "the Icon submenu holds no grid of icons");
@@ -1380,10 +1398,10 @@ public class testTheLocomotiveSettingsFunctions
         {
             grid.setSize(520, 3000);
 
-            java.awt.Rectangle cell = grid.getCellBounds(icon, icon);
+            Rectangle cell = grid.getCellBounds(icon, icon);
 
-            grid.dispatchEvent(new java.awt.event.MouseEvent(grid, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                System.currentTimeMillis(), 0, cell.x + 2, cell.y + 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            grid.dispatchEvent(new MouseEvent(grid, MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), 0, cell.x + 2, cell.y + 2, 1, false, MouseEvent.BUTTON1));
         });
 
         Components.settle();
@@ -1438,7 +1456,7 @@ public class testTheLocomotiveSettingsFunctions
 
         assertFalse(Components.onTheEventThread(copy::isEnabled), "Copy Icons is lit with nothing copied");
 
-        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.key(ui, KeyEvent.VK_A);
 
         MainWindow.showOnKeyA(ui, source);
 
@@ -1466,9 +1484,9 @@ public class testTheLocomotiveSettingsFunctions
 
         loc.setLocalFunctionImageURL(F, missing);
 
-        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        final java.util.logging.Handler tap = LogTap.messagesInto(logged);
+        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
 
         log.addHandler(tap);
 
@@ -1533,7 +1551,7 @@ public class testTheLocomotiveSettingsFunctions
 
         boolean active = model.isCS3() || !model.getNetworkCommState();
 
-        List<String> icons = new java.util.ArrayList<>();
+        List<String> icons = new ArrayList<>();
 
         for (int i = 0; i <= loc.getNumFnIcons(); i++) icons.add(loc.getFunctionIconUrl(i, active, true) + LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
@@ -1563,11 +1581,11 @@ public class testTheLocomotiveSettingsFunctions
      * Notes, for each image `ImageIO` reads while it is open, whether the read is on the event thread: it is asked first
      * whether it can decode every image, and answers no.
      */
-    private static final class ReadWatch extends javax.imageio.spi.ImageReaderSpi implements AutoCloseable
+    private static final class ReadWatch extends ImageReaderSpi implements AutoCloseable
     {
-        final List<Boolean> reads = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final List<Boolean> reads = Collections.synchronizedList(new ArrayList<>());
 
-        private final javax.imageio.spi.IIORegistry registry = javax.imageio.spi.IIORegistry.getDefaultInstance();
+        private final IIORegistry registry = IIORegistry.getDefaultInstance();
 
         ReadWatch()
         {
@@ -1576,16 +1594,16 @@ public class testTheLocomotiveSettingsFunctions
             names = new String[] {"read watch"};
             inputTypes = STANDARD_INPUT_TYPE;
 
-            registry.registerServiceProvider(this, javax.imageio.spi.ImageReaderSpi.class);
+            registry.registerServiceProvider(this, ImageReaderSpi.class);
 
-            java.util.Iterator<javax.imageio.spi.ImageReaderSpi> others =
-                registry.getServiceProviders(javax.imageio.spi.ImageReaderSpi.class, false);
+            java.util.Iterator<ImageReaderSpi> others =
+                registry.getServiceProviders(ImageReaderSpi.class, false);
 
             while (others.hasNext())
             {
-                javax.imageio.spi.ImageReaderSpi other = others.next();
+                ImageReaderSpi other = others.next();
 
-                if (other != this) registry.setOrdering(javax.imageio.spi.ImageReaderSpi.class, this, other);
+                if (other != this) registry.setOrdering(ImageReaderSpi.class, this, other);
             }
         }
 
@@ -1612,7 +1630,7 @@ public class testTheLocomotiveSettingsFunctions
         @Override
         public void close()
         {
-            registry.deregisterServiceProvider(this, javax.imageio.spi.ImageReaderSpi.class);
+            registry.deregisterServiceProvider(this, ImageReaderSpi.class);
         }
     }
 
@@ -1679,7 +1697,7 @@ public class testTheLocomotiveSettingsFunctions
 
         return Components.onTheEventThread(() ->
         {
-            javax.swing.RepaintManager repaints = javax.swing.RepaintManager.currentManager(table);
+            RepaintManager repaints = RepaintManager.currentManager(table);
 
             repaints.markCompletelyClean(table);
             table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(), 0, p.x, p.y, 0, false));
@@ -1698,7 +1716,7 @@ public class testTheLocomotiveSettingsFunctions
     {
         Color[] look = rollover(row);
 
-        return support.Contrast.between(look[0], look[1]);
+        return Contrast.between(look[0], look[1]);
     }
 
     /** A row's wrench as the table paints it now: its commonest color and the row's background. */
@@ -1710,19 +1728,19 @@ public class testTheLocomotiveSettingsFunctions
         return Components.onTheEventThread(() ->
         {
             BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
-            java.awt.Graphics2D g = shot.createGraphics();
+            Graphics2D g = shot.createGraphics();
 
             table.paint(g);
             g.dispose();
 
-            java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+            Map<Integer, Integer> counts = new java.util.HashMap<>();
 
             for (int x = box.x + 4; x < box.x + box.width - 4; x++)
             {
                 for (int y = box.y + 4; y < box.y + box.height - 4; y++) counts.merge(shot.getRGB(x, y), 1, Integer::sum);
             }
 
-            int commonest = java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+            int commonest = Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
             Rectangle cell = table.getCellRect(row, 1, false);
 
             // The cell's left edge, left of the dropdown, is the row's own background
@@ -1739,13 +1757,10 @@ public class testTheLocomotiveSettingsFunctions
     {
         JTable table = table();
 
-        java.awt.Rectangle cell = Components.onTheEventThread(() -> table.getCellRect(row, 1, true));
+        Rectangle cell = Components.onTheEventThread(() -> table.getCellRect(row, 1, true));
 
-        return Mouse.rightClickAt(table, new java.awt.Point(cell.x + cell.width / 2, cell.y + cell.height / 2), WAIT);
+        return Mouse.rightClickAt(table, new Point(cell.x + cell.width / 2, cell.y + cell.height / 2), WAIT);
     }
-
-
-
 
     private static void tick(int row)
     {
@@ -1755,7 +1770,6 @@ public class testTheLocomotiveSettingsFunctions
 
         Components.settle();
     }
-
 
     private static void press(String name)
     {
@@ -1790,19 +1804,10 @@ public class testTheLocomotiveSettingsFunctions
         assertTrue(Components.waitFor(() -> saved(1) && saved(2) == f2, WAIT), "precondition: the preset was not saved");
     }
 
-    /** Has the window re-read the locomotive now, as its once-a-second watch does. */
-    private static void refreshed() throws Exception
-    {
-        java.lang.reflect.Method refresh = support.Reflect.method(LocomotiveSettingsWindow.class, "refresh");
-
-        Components.onTheEventThread(() -> refresh.invoke(SettingsWindow.showing()));
-    }
-
     private static boolean saved(int function)
     {
         boolean[] preset = loc.getPreferredFunctions();
 
         return preset != null && preset.length > function && preset[function];
     }
-
 }
