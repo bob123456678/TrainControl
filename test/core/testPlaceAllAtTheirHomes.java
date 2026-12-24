@@ -2,14 +2,13 @@ package core;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -17,8 +16,14 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.StandingTrain;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertTrue;
 
 /**
  * Place All at Their Homes (FR-115; Adam: "Place all at their homes.  Teleports locomotives to their home stations,
@@ -36,6 +41,32 @@ public class testPlaceAllAtTheirHomes
     private static final String HOMELESS = "FR-115 no home";
     private static final String TWICE = "FR-115 homed twice";
 
+    private Scenario railway;
+
+    private AutonomySession session;
+
+    /** Each claim on a copy of its own, as the setup is what it writes. */
+    @BeforeMethod
+    public void openHisRailway() throws Exception
+    {
+        File frozen = new File("test/operator_layout");
+
+        if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
+
+        railway = Scenario.openSimulated(frozen);
+        session = railway.getSession();
+
+        railway.getModel().stop();
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void closeIt()
+    {
+        if (railway != null) railway.close();
+
+        railway = null;
+    }
+
     /**
      * Every train with a home is put on it, facing the way it was homed, and every other train is taken off - in the
      * setup, and so in the layout built from it.
@@ -46,104 +77,78 @@ public class testPlaceAllAtTheirHomes
     @Test
     public void testEveryTrainIsPutOnItsHomeFacingAsHomedAndTheRestTakenOff() throws Exception
     {
-        File frozen = new File("test/operator_layout");
+        MarklinControlStation model = railway.getModel();
 
-        if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
+        railway.newTrain(HOMED, 2401);
+        railway.newTrain(HOMED_TOO, 2402);
+        railway.newTrain(HOMELESS, 2403);
 
-        support.LayoutSandbox sandbox = null;
-        MarklinControlStation model = null;
+        TileKey mainA = StandingTrain.squareNamed(session, "BottomMainA");
+        TileKey mainC = StandingTrain.squareNamed(session, "BottomMainC");
+        TileKey ramp = StandingTrain.squareNamed(session, "RampDown");
+        TileKey secondary = StandingTrain.squareNamed(session, "BottomSecondary");
 
-        try
-        {
-            sandbox = support.LayoutSandbox.open(frozen);
+        // Both plain copies of BottomMainA placeable, as testATrainComesHomeFacingTheWayItWasHomed has it
+        session.stations().setBarredArrivals(mainA, Collections.<Side>emptySet());
 
-            model = support.TestStation.simulatedInDebug();
-            model.stop();
+        // NOTHING OF HIS STANDING OR HOMED, so the answer is about these three alone
+        session.trains().clearEveryPlacement();
+        session.trains().clearEveryHome();
 
-            model.newMM2Locomotive(HOMED, 2401);
-            model.newMM2Locomotive(HOMED_TOO, 2402);
-            model.newMM2Locomotive(HOMELESS, 2403);
+        session.trains().setHome(mainA, HOMED, Side.W);
+        session.trains().setHome(mainC, HOMED_TOO, null);
 
-            AutonomySession session = anOpenSession(sandbox, model);
+        session.trains().placeLocomotive(ramp, HOMED);
+        session.trains().placeLocomotive(secondary, HOMELESS);
 
-            TileKey mainA = square(session, "BottomMainA");
-            TileKey mainC = square(session, "BottomMainC");
-            TileKey ramp = square(session, "RampDown");
-            TileKey secondary = square(session, "BottomSecondary");
+        // The way a train on BottomMainC faces, from its own copies - what the running layout's home copy would give
+        Map<String, Side> facingsAtC = session.getStationIndex().facingsAt(mainC);
 
-            // Both plain copies of BottomMainA placeable, as testATrainComesHomeFacingTheWayItWasHomed has it
-            session.stations().setBarredArrivals(mainA, Collections.<Side>emptySet());
+        assertTrue(facingsAtC != null && !facingsAtC.isEmpty(), "precondition: BottomMainC has no copy to face");
 
-            // NOTHING OF HIS STANDING OR HOMED, so the answer is about these three alone
-            session.trains().clearEveryPlacement();
-            session.trains().clearEveryHome();
+        Side fallback = facingsAtC.values().iterator().next();
 
-            session.trains().setHome(mainA, HOMED, Side.W);
-            session.trains().setHome(mainC, HOMED_TOO, null);
+        Set<String> touched = session.trains().placeEveryTrainAtHome(Collections.singletonMap(mainC, fallback));
 
-            session.trains().placeLocomotive(ramp, HOMED);
-            session.trains().placeLocomotive(secondary, HOMELESS);
+        // THE SETUP
+        Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
-            // The way a train on BottomMainC faces, from its own copies - what the running layout's home copy would give
-            Map<String, Side> facingsAtC = session.getStationIndex().facingsAt(mainC);
+        assertEquals(placed.size(), 2, "after Place All at Their Homes the setup places " + placed + ", where it should"
+            + " place the two trains with a home and nothing else");
 
-            assertTrue(facingsAtC != null && !facingsAtC.isEmpty(), "precondition: BottomMainC has no copy to face");
+        assertEquals(placed.get(mainA), HOMED, "the train homed on BottomMainA is not placed there: " + placed);
+        assertEquals(placed.get(mainC), HOMED_TOO, "the train homed on BottomMainC is not placed there: " + placed);
 
-            Side fallback = facingsAtC.values().iterator().next();
+        assertEquals(String.valueOf(session.stations().getPointProperty(mainA, AutonomyBuilder.FACING)), "W", "the train homed"
+            + " on BottomMainA facing west is placed facing " + session.stations().getPointProperty(mainA, AutonomyBuilder.FACING));
 
-            Set<String> touched = session.trains().placeEveryTrainAtHome(Collections.singletonMap(mainC, fallback));
+        assertEquals(String.valueOf(session.stations().getPointProperty(mainC, AutonomyBuilder.FACING)), fallback.name(), "a home"
+            + " recorded with no facing did not take the facing it was given (" + fallback + ")");
 
-            // THE SETUP
-            Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
+        assertTrue(touched.containsAll(Arrays.asList(HOMED, HOMED_TOO, HOMELESS)), "the names the rebuild"
+            + " is told about leave one out, and it would put that train back where it stood: " + touched);
 
-            assertEquals(placed.size(), 2, "after Place All at Their Homes the setup places " + placed + ", where it should"
-                + " place the two trains with a home and nothing else");
+        // AND THE LAYOUT BUILT FROM IT
+        model.parseAuto(session.buildConfiguration());
 
-            assertEquals(placed.get(mainA), HOMED, "the train homed on BottomMainA is not placed there: " + placed);
-            assertEquals(placed.get(mainC), HOMED_TOO, "the train homed on BottomMainC is not placed there: " + placed);
+        Layout layout = model.getAutoLayout();
 
-            assertEquals(String.valueOf(session.stations().getPointProperty(mainA, AutonomyBuilder.FACING)), "W", "the train homed"
-                + " on BottomMainA facing west is placed facing " + session.stations().getPointProperty(mainA, AutonomyBuilder.FACING));
+        assertNotNull(layout, "the setup did not build: " + Layout.getLastError());
 
-            assertEquals(String.valueOf(session.stations().getPointProperty(mainC, AutonomyBuilder.FACING)), fallback.name(), "a home"
-                + " recorded with no facing did not take the facing it was given (" + fallback + ")");
+        Point a = layout.getLocomotiveLocation(model.getLocByName(HOMED));
 
-            assertTrue(touched.containsAll(java.util.Arrays.asList(HOMED, HOMED_TOO, HOMELESS)), "the names the rebuild"
-                + " is told about leave one out, and it would put that train back where it stood: " + touched);
+        assertNotNull(a, "the train homed on BottomMainA is nowhere on the layout built from the setup");
 
-            // AND THE LAYOUT BUILT FROM IT
-            model.parseAuto(session.buildConfiguration());
+        assertEquals(a.getName(), "BottomMainA (westbound)", "the train homed on BottomMainA facing west stands on "
+            + a.getName());
 
-            Layout layout = model.getAutoLayout();
+        Point c = layout.getLocomotiveLocation(model.getLocByName(HOMED_TOO));
 
-            assertNotNull(layout, "the setup did not build: " + Layout.getLastError());
+        assertTrue(c != null && c.getName().startsWith("BottomMainC"), "the train homed on BottomMainC stands on "
+            + (c == null ? "nothing" : c.getName()));
 
-            Point a = layout.getLocomotiveLocation(model.getLocByName(HOMED));
-
-            assertNotNull(a, "the train homed on BottomMainA is nowhere on the layout built from the setup");
-
-            assertEquals(a.getName(), "BottomMainA (westbound)", "the train homed on BottomMainA facing west stands on "
-                + a.getName());
-
-            Point c = layout.getLocomotiveLocation(model.getLocByName(HOMED_TOO));
-
-            assertTrue(c != null && c.getName().startsWith("BottomMainC"), "the train homed on BottomMainC stands on "
-                + (c == null ? "nothing" : c.getName()));
-
-            assertNull(layout.getLocomotiveLocation(model.getLocByName(HOMELESS)), "the train with no home is still on the"
-                + " layout, where every train without one should have been taken off");
-        }
-        finally
-        {
-            if (model != null)
-            {
-                deleteTheTrains(model, HOMED, HOMED_TOO, HOMELESS);
-
-                model.stop();
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+        assertNull(layout.getLocomotiveLocation(model.getLocByName(HOMELESS)), "the train with no home is still on the"
+            + " layout, where every train without one should have been taken off");
     }
 
     /**
@@ -156,142 +161,75 @@ public class testPlaceAllAtTheirHomes
     @Test
     public void testALocomotiveHomedTwiceIsPlacedOnceWhereTheLoaderKeepsItsHome() throws Exception
     {
-        File frozen = new File("test/operator_layout");
+        MarklinControlStation model = railway.getModel();
 
-        if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
+        Locomotive twice = railway.newTrain(TWICE, 2404);
 
-        support.LayoutSandbox sandbox = null;
-        MarklinControlStation model = null;
+        String[] names = {"BottomMainA", "BottomMainB", "BottomMainC", "BottomInner"};
 
-        try
+        List<TileKey> squares = new ArrayList<>();
+
+        for (String name : names) squares.add(StandingTrain.squareNamed(session, name));
+
+        int pairs = 0;
+
+        for (int first = 0; first < squares.size(); first++)
         {
-            sandbox = support.LayoutSandbox.open(frozen);
-
-            model = support.TestStation.simulatedInDebug();
-            model.stop();
-
-            model.newMM2Locomotive(TWICE, 2404);
-
-            AutonomySession session = anOpenSession(sandbox, model);
-
-            String[] names = {"BottomMainA", "BottomMainB", "BottomMainC", "BottomInner"};
-
-            List<TileKey> squares = new ArrayList<>();
-
-            for (String name : names) squares.add(square(session, name));
-
-            int pairs = 0;
-
-            for (int first = 0; first < squares.size(); first++)
+            for (int second = first + 1; second < squares.size(); second++)
             {
-                for (int second = first + 1; second < squares.size(); second++)
-                {
-                    TileKey one = squares.get(first);
-                    TileKey other = squares.get(second);
+                TileKey one = squares.get(first);
+                TileKey other = squares.get(second);
 
-                    session.trains().clearEveryPlacement();
-                    session.trains().clearEveryHome();
+                session.trains().clearEveryPlacement();
+                session.trains().clearEveryHome();
 
-                    // Written straight to the setup, as an older build left it: the editor's door would sweep the first
-                    session.stations().setPointProperty(one, "home", TWICE);
-                    session.stations().setPointProperty(other, "home", TWICE);
+                // Written straight to the setup, as an older build left it: the editor's door would sweep the first
+                session.stations().setPointProperty(one, "home", TWICE);
+                session.stations().setPointProperty(other, "home", TWICE);
 
-                    String where = names[first] + " and " + names[second];
+                String where = names[first] + " and " + names[second];
 
-                    assertEquals(session.trains().homesToPlace().size(), 1, "a locomotive homed on " + where + " is offered "
-                        + session.trains().homesToPlace() + ", where Place All should count it once");
+                assertEquals(session.trains().homesToPlace().size(), 1, "a locomotive homed on " + where + " is offered "
+                    + session.trains().homesToPlace() + ", where Place All should count it once");
 
-                    // WHICH ONE THE LOADER KEEPS, by loading the setup with both homes still on it
-                    model.parseAuto(session.buildConfiguration());
+                // WHICH ONE THE LOADER KEEPS, by loading the setup with both homes still on it
+                model.parseAuto(session.buildConfiguration());
 
-                    Layout loaded = model.getAutoLayout();
+                Layout loaded = model.getAutoLayout();
 
-                    assertNotNull(loaded, "the setup homing a locomotive on " + where + " did not build: "
-                        + Layout.getLastError());
+                assertNotNull(loaded, "the setup homing a locomotive on " + where + " did not build: "
+                    + Layout.getLastError());
 
-                    Point kept = loaded.getHomeStation(model.getLocByName(TWICE));
+                Point kept = loaded.getHomeStation(twice);
 
-                    assertNotNull(kept, "the loader kept no home for a locomotive homed on " + where);
+                assertNotNull(kept, "the loader kept no home for a locomotive homed on " + where);
 
-                    TileKey keptSquare = session.getStationIndex().squareOf(kept);
+                TileKey keptSquare = session.getStationIndex().squareOf(kept);
 
-                    assertEquals(session.trains().homesToPlace().keySet().iterator().next(), keptSquare, "Place All would home a"
-                        + " locomotive homed on " + where + " on a different square than the loader keeps (" + kept.getName()
-                        + ")");
+                assertEquals(session.trains().homesToPlace().keySet().iterator().next(), keptSquare, "Place All would home a"
+                    + " locomotive homed on " + where + " on a different square than the loader keeps (" + kept.getName()
+                    + ")");
 
-                    session.trains().placeEveryTrainAtHome(Collections.<TileKey, Side>emptyMap());
+                session.trains().placeEveryTrainAtHome(Collections.<TileKey, Side>emptyMap());
 
-                    Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
+                Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
-                    assertEquals(placed.size(), 1, "after Place All the setup places " + placed + " for a locomotive homed on "
-                        + where + ", where it should be on one square");
+                assertEquals(placed.size(), 1, "after Place All the setup places " + placed + " for a locomotive homed on "
+                    + where + ", where it should be on one square");
 
-                    assertEquals(placed.keySet().iterator().next(), keptSquare, "Place All stood the locomotive on a square"
-                        + " other than the one the loader keeps its home on");
+                assertEquals(placed.keySet().iterator().next(), keptSquare, "Place All stood the locomotive on a square"
+                    + " other than the one the loader keeps its home on");
 
-                    // AND THE CONFIGURATION STILL LOADS VALID
-                    model.parseAuto(session.buildConfiguration());
+                // AND THE CONFIGURATION STILL LOADS VALID
+                model.parseAuto(session.buildConfiguration());
 
-                    assertNotNull(model.getAutoLayout(), "after Place All the setup with a locomotive homed on " + where
-                        + " no longer loads: " + Layout.getLastError());
+                assertNotNull(model.getAutoLayout(), "after Place All the setup with a locomotive homed on " + where
+                    + " no longer loads: " + Layout.getLastError());
 
-                    pairs++;
-                }
-            }
-
-            assertEquals(pairs, 6);
-        }
-        finally
-        {
-            if (model != null)
-            {
-                deleteTheTrains(model, TWICE);
-
-                model.stop();
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
-    }
-
-    /** A session on the sandbox's folder with every page of the station open. */
-    private static AutonomySession anOpenSession(support.LayoutSandbox sandbox, MarklinControlStation model)
-        throws Exception
-    {
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
-
-        return session;
-    }
-
-    /** The locomotives taken out of the database again, those already gone left alone. */
-    private static void deleteTheTrains(MarklinControlStation model, String... names)
-    {
-        for (String name : names)
-        {
-            try
-            {
-                model.deleteLoc(name);
-            }
-            catch (Exception alreadyGone)
-            {
+                pairs++;
             }
         }
-    }
 
-    /** The square a station of this name is on. */
-    private static TileKey square(AutonomySession session, String name)
-    {
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            if (name.equals(session.getStore().getPointName(key))) return key;
-        }
-
-        throw new AssertionError("his railway has no " + name);
+        assertEquals(pairs, 6);
     }
 }
