@@ -24,8 +24,10 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
@@ -293,6 +295,54 @@ public class testANewLayoutNeverReplacesOne
             + "zuletztBenutzt\r\n .name=" + page + "\r\nseite\r\n .name=" + page + "\r\n").getBytes(StandardCharsets.UTF_8));
 
         return PageWindowTest.fingerprint(folder);
+    }
+
+    /** Names of a folder or page that a URL would read as something else, and plain ones. */
+    @DataProvider
+    public Object[][] namesAURLReadsOtherwise()
+    {
+        return new Object[][] {{"50% a"}, {"a #1"}, {"a%20b"}, {"a+b [1] {0} ^&"}, {"\u00dcber \u0141\u00f3d\u017a"}};
+    }
+
+    /**
+     * Whatever its folder and its pages are called, a layout is created, opened again by Open Layout with every page
+     * read, and saved in the files it was read from; a route's new ID reaches the page's file too.
+     *
+     * MUTATION: in `MarklinControlStation.syncLayoutsFromConfiguredSource`, `CS2File.opensAsALayout` or
+     * `CS2File.getLayoutURL`, put the name into the URL as it is.
+     */
+    @Test(timeOut = 120000, dataProvider = "namesAURLReadsOtherwise")
+    public void testAnyFolderAndPageNameWorks(String name) throws Exception
+    {
+        File folder = new File(root, "named/" + name);
+
+        assertEquals(attended(() -> press(CREATE, folder, 1)).size(), 1, "Create New Layout in " + name);
+        isOpen(folder, SAMPLE_PAGES);
+
+        SwingUtilities.invokeAndWait(() -> ui.openLayoutFolder(sandbox.getFolder()));
+        Components.settle();
+
+        File page = new File(folder, "config/gleisbilder/Page 1.cs2"), second = new File(folder, "config/gleisbilder/" + name + ".cs2");
+        Files.copy(page.toPath(), second.toPath());
+        Files.write(new File(folder, "config/gleisbild.cs2").toPath(), ("seite\r\n .id=1\r\n .name=" + name + "\r\n")
+            .getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+
+        assertEquals(attended(() -> press(OPEN, folder, 0)), new ArrayList<String>(), "Open Layout of " + name);
+        isOpen(folder, Arrays.asList("Page 1", name));
+        assertEquals(((CS2File) Reflect.get(MarklinControlStation.class, model, "fileParser")).localLayoutFolder(), folder.getPath(),
+             "the folder its pages are read from");
+
+        for (File file : new File[] {page, second})
+        {
+            LayoutDiagram diagram = model.getLayout(file.getName().replace(".cs2", ""));
+            assertTrue(!diagram.isUnreadable(), file + " was not read");
+            assertEquals(Reflect.method(MarklinControlStation.class, "pathOf", String.class).invoke(null, diagram.getUrl()),
+                file.getPath(), "the page's file, as a route's new ID that could not be written names it");
+
+            Files.write(file.toPath(), new byte[0]);
+            diagram.saveChanges(null, false);
+            assertTrue(file.length() > 100, file + " was not saved");
+        }
     }
 
     /**
