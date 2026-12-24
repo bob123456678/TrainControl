@@ -405,8 +405,10 @@ public final class PathLocks
 
     /**
      * Waits up to PATH_VALIDATION_MS * (accessories on the path + 1) for every accessory to reach its CS-confirmed
-     * state; while the station still answers it waits on, up to PATH_VALIDATION_BUSY_MAX (a CS3 switches one at a time,
-     * OB-425).  A Stop, power change or replaced connection ends the wait.  Call WITHOUT holding the Layout monitor.
+     * state, with no earlier command to it left unanswered (OB-679); while the station still answers it waits on, up to
+     * PATH_VALIDATION_BUSY_MAX (a CS3 switches one at a time, OB-425).  Unanswered commands do not hold the path once
+     * the station falls quiet: their echoes are lost.  A Stop, power change or replaced connection ends the wait.  Call
+     * WITHOUT holding the Layout monitor.
      *
      * @param stops `stopsOrdered()` as read before the path was configured
      * @param power the power epoch as read then
@@ -438,14 +440,21 @@ public final class PathLocks
         // Woken by every CS echo, and every STOP_CHECK_MS so a Stop, power change or replaced connection ends it.
         long start = System.currentTimeMillis();
         long deadline = start + Layout.PATH_VALIDATION_MS + Layout.PATH_VALIDATION_MS * accessories.size();
+        long cap = start + (long) Layout.PATH_VALIDATION_MS * Layout.PATH_VALIDATION_BUSY_MAX;
+        int fewest = unanswered(accessories);
+        boolean quiet = false;
+
         synchronized (Accessory.actuationConfirmedMonitor)
         {
-            while (!allConfirmed(accessories, desired))
+            while (!allConfirmed(accessories, desired) || unanswered(accessories) > 0)
             {
                 long remaining = deadline - System.currentTimeMillis();
 
-                if (remaining <= 0 || owner.stopsOrdered.get() != stops || owner.control.getPowerEpoch() != power
-                    || owner.control.getReplacementEpoch() != replacements) break;
+                if (owner.stopsOrdered.get() != stops || owner.control.getPowerEpoch() != power
+                    || owner.control.getReplacementEpoch() != replacements) return false;
+
+                quiet = remaining <= 0 && deadline < cap;
+                if (remaining <= 0) break;
 
                 long echoesBefore = Accessory.echoes;
 
@@ -458,23 +467,32 @@ public final class PathLocks
                     // Interrupted: ask rather than assume everything actuated (OB-080); the interrupt is preserved.
                     Thread.currentThread().interrupt();
 
-                    return allConfirmed(accessories, desired);
+                    return allConfirmed(accessories, desired) && unanswered(accessories) == 0;
                 }
 
                 // The station answered, so it is still working: two more periods; one of ours answering wrong does not
-                // count.
+                // count, unless it was an earlier command's turn.
                 Accessory echoed = Accessory.lastEchoed;
                 int ours = accessories.indexOf(echoed);
+                int left = unanswered(accessories);
 
-                if (Accessory.echoes != echoesBefore && (ours < 0 || echoed.isConfirmedAt(desired.get(ours))))
+                if (Accessory.echoes != echoesBefore && (ours < 0 || left < fewest || echoed.isConfirmedAt(desired.get(ours))))
                 {
-                    deadline = Math.max(deadline, Math.min(start + (long) Layout.PATH_VALIDATION_MS * Layout.PATH_VALIDATION_BUSY_MAX,
-                        System.currentTimeMillis() + 2L * Layout.PATH_VALIDATION_MS));
+                    deadline = Math.max(deadline, Math.min(cap, System.currentTimeMillis() + 2L * Layout.PATH_VALIDATION_MS));
                 }
+                fewest = Math.min(fewest, left);
             }
         }
 
-        return allConfirmed(accessories, desired);
+        if (quiet && allConfirmed(accessories, desired)) accessories.forEach(Accessory::forgetUnanswered);
+
+        return allConfirmed(accessories, desired) && unanswered(accessories) == 0;
+    }
+
+    /** The accessories' commanded changes of position the station has not answered, together. */
+    private static int unanswered(List<Accessory> accessories)
+    {
+        return accessories.stream().mapToInt(Accessory::getUnanswered).sum();
     }
 
     /**
@@ -515,7 +533,7 @@ public final class PathLocks
                     boolean d = Accessory.isThrow(state);
 
                     // An accessory missing from the database is named too.
-                    if (acc == null || !acc.isConfirmedAt(d))
+                    if (acc == null || !acc.isConfirmedAt(d) || acc.getUnanswered() > 0)
                     {
                         misconfigured.add(name + " (" + state.toString().toLowerCase() + ")");
                     }

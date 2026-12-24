@@ -185,6 +185,11 @@ public class MarklinAccessory extends Accessory
                 this.lastEchoAt = System.nanoTime();
                 this.actuationConfirmed = true;
 
+                // Answers the oldest change commanded if it shows that one's position: `commanded` when the count is odd
+                int left = this.unanswered.get();
+                boolean oldest = left % 2 != 0 ? this.commanded : !this.commanded;
+                if (left > 0 && this.switched == oldest) this.unanswered.compareAndSet(left, left - 1);
+
                 // Wakes path validation; its own monitor, so Locomotive.accessoryMonitor's waiters are undisturbed.
                 synchronized (Accessory.actuationConfirmedMonitor)
                 {
@@ -221,6 +226,16 @@ public class MarklinAccessory extends Accessory
 
         // A forgotten accessory counts only echoes after this command, which this monitor orders (OB-567)
         if (this.confirmAfterNextCommand) this.confirmAfterNextCommand = this.actuationConfirmed = false;
+
+        // Before it goes out, as its echo may come at once
+        if (this.getUnanswered() == 0) this.unanswered.set(0);
+        if (this.unanswered.get() > 0 ? state != this.commanded : !this.isConfirmedAt(state))
+        {
+            if (this.unanswered.get() == 0) this.unansweredSince = System.nanoTime();
+            this.unanswered.incrementAndGet();
+        }
+        this.commanded = state;
+
         this.network.exec(CS2Message.forUid(CS2Message.CMD_ACC_SWITCH, UID, this.switched ? 0 : 1, 1)); // position, then 1 for power on
                 
         return this;

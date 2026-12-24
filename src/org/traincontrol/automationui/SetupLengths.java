@@ -398,7 +398,7 @@ public final class SetupLengths
         return !(value instanceof Number) || ((Number) value).intValue() <= 0;
     }
 
-    /** Every leg once, in the direction whose key sorts first, so the answer does not depend on edge order. */
+    /** Every leg once, whatever the edge order: those on one page first, then by page id, which a rename keeps (OB-684). */
     private List<List<TileKey>> legsOnce()
     {
         TreeMap<String, List<TileKey>> byRun = new TreeMap<>();
@@ -413,13 +413,13 @@ public final class SetupLengths
 
             line.add(edge.getEnd());
 
-            String key = sortedNames(line);
+            String key = legKey(line);
 
-            String direction = String.valueOf(edge.getStart()) + " > " + edge.getEnd();
+            String direction = byPageId(edge.getStart()) + " > " + byPageId(edge.getEnd());
 
             List<TileKey> known = byRun.get(key);
 
-            if (known == null || direction.compareTo(String.valueOf(known.get(0)) + " > " + known.get(known.size() - 1)) < 0)
+            if (known == null || direction.compareTo(byPageId(known.get(0)) + " > " + byPageId(known.get(known.size() - 1))) < 0)
             {
                 byRun.put(key, line);
             }
@@ -542,13 +542,23 @@ public final class SetupLengths
         return Integer.compare(x.getX(), y.getX());
     }
 
-    private static String sortedNames(Collection<TileKey> tiles)
+    private String legKey(Collection<TileKey> tiles)
     {
         TreeSet<String> names = new TreeSet<>();
+        Set<String> pages = new HashSet<>();
 
-        for (TileKey tile : tiles) names.add(String.valueOf(tile));
+        for (TileKey tile : tiles)
+        {
+            names.add(byPageId(tile));
+            pages.add(tile.getPage());
+        }
 
-        return names.toString();
+        return pages.size() + names.toString();
+    }
+
+    private String byPageId(TileKey tile)
+    {
+        return owner.store.pageNameToId.getOrDefault(tile.getPage(), tile.getPage()) + ":" + tile.getX() + "," + tile.getY();
     }
 
     /** Whether a piece still needs asking: nothing measured, not answered 0 (OB-274); a new square reopens it. */

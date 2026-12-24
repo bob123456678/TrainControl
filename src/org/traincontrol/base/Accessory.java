@@ -42,6 +42,15 @@ abstract public class Accessory
     // A path gave up on this accessory: no echo before its next command confirms it (OB-567)
     protected volatile boolean confirmAfterNextCommand;
 
+    // The changes of position commanded and not yet echoed, ending at `commanded`; a repeat adds none, as an echo names
+    // only a position (OB-679)
+    protected final AtomicInteger unanswered = new AtomicInteger();
+    protected boolean commanded;
+    protected volatile long unansweredSince; // when the count last left 0: a lost echo keeps it above 0
+
+    // Twice a path's longest wait: an echo this late is lost
+    private static final long UNANSWERED_LIMIT_NS = 60L * 1000000000L;
+
     // Notified whenever a CS echo advances stateAtLastActuation (see MarklinAccessory.parseMessage), so
     // autonomy path validation can wait for confirmed actuations.  Deliberately separate from Locomotive's
     // accessoryMonitor, which also fires on optimistic setSwitched() changes and drives unrelated waits.
@@ -206,10 +215,8 @@ abstract public class Accessory
 
     /**
      * Whether the network has confirmed (echoed) this accessory at the given state.  setSwitched() sets {@code
-     * switched} optimistically, but {@code stateAtLastActuation} advances only when the CS echoes an actuation, so this
-     * reflects the last CS-confirmed position.  An echo must have been seen at all: otherwise an accessory whose
-     * ASSUMED startup state matches the command would pass unconfirmed.  Safe to require, because setSwitched() always
-     * transmits, so an echo is always expected.
+     * switched} optimistically; this reflects the last position the CS echoed.  An echo must have been seen at all:
+     * otherwise an accessory whose ASSUMED startup state matches the command would pass unconfirmed.
      *
      * @param desired the commanded switched state
      * @return true if the CS has echoed this accessory and its last confirmed actuation matches {@code desired}
@@ -224,6 +231,18 @@ abstract public class Accessory
     {
         this.confirmAfterNextCommand = true;
         this.actuationConfirmed = false;
+    }
+
+    /** How many commanded changes of position the station may still have to carry out (OB-679). */
+    public int getUnanswered()
+    {
+        return System.nanoTime() - this.unansweredSince < UNANSWERED_LIMIT_NS ? this.unanswered.get() : 0;
+    }
+
+    /** For a path the station fell quiet on: the echoes still missing are lost. */
+    public void forgetUnanswered()
+    {
+        this.unanswered.set(0);
     }
 
     /**

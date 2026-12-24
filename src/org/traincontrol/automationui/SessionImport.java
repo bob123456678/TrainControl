@@ -211,7 +211,6 @@ public final class SessionImport
 
             // Only a route the store holds no direction for is a gap.
             if (owner.store.getTileDirection(tile, id) != null) continue;
-
             if (each.getValue() == owner.graph.getDirection(tile, id)) continue;
 
             if (tuned)
@@ -268,7 +267,6 @@ public final class SessionImport
         for (TileKey end : ends)
         {
             if (end == null) return null;
-
             if (end.equals(tile)) continue;
 
             Side side = null;
@@ -276,7 +274,6 @@ public final class SessionImport
             for (Map.Entry<Side, Set<TileKey>> by : nextBy.entrySet())
             {
                 if (!by.getValue().contains(end)) continue;
-
                 if (side != null) return null;
 
                 side = by.getKey();
@@ -675,7 +672,6 @@ public final class SessionImport
                 // edge it cannot resolve, so a nearly empty one would arrive and be written back over these globals for
                 // good.
                 if ("timetable".equals(key)) continue;
-
                 if (settings.has(key)) continue;
 
                 Object value = legacy.get(key);
@@ -722,7 +718,6 @@ public final class SessionImport
     public static ImportFormat detectImportFormat(JSONObject file)
     {
         if (file == null) return ImportFormat.UNKNOWN;
-
         if (file.optJSONObject(AutonomyCompanionStore.EXPORT_CONFIGURATION) != null) return ImportFormat.BUNDLE;
 
         // A list of Points, which is the old graph and nothing else
@@ -1016,7 +1011,6 @@ public final class SessionImport
     public static String configurationToLoadAfterImport(String running, String imported)
     {
         if (running != null && !running.trim().isEmpty()) return running;
-
         if (imported == null || imported.trim().isEmpty()) return null;
 
         return imported.trim();

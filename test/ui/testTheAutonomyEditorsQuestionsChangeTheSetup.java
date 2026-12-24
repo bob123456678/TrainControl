@@ -932,6 +932,215 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         }
     }
 
+    // ---------------------------------------------------------------- what the strip and the questions say (OB-652)
+
+    /**
+     * Show a Station Name Here takes a station with no name of its own, which the list gives by its square.
+     *
+     * MUTATION: look the choice up among the names given only, and this fails.
+     */
+    @Test
+    public void testAStationWithNoNameIsShownOnTheSquareAsked() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6), square = new TileKey(PAGE, 9, 0);
+
+        Components.onTheEventThread(() -> { session.stations().setPointName(station, ""); return null; });
+
+        String listed = session.stations().pointNameForTile(station);
+
+        chooseInTheList(tileItem(square, I18n.t("autosetup.ui.menuShowStationHere")), listed);
+
+        assertEquals(session.captions().getCaptionTarget(square), station, listed + " was chosen, and the square shows another");
+        assertTrue(strip().startsWith(I18n.f("autosetup.ui.setStationLabel", session.stations().describeTile(station))), strip());
+    }
+
+    /**
+     * Segment Length on a square apart from the ones picked sets that square alone; on a picked one, all of them.
+     *
+     * MUTATION: have `pickedWith` answer the selection whatever the square, and this fails.
+     */
+    @Test
+    public void testSegmentLengthIsForTheSquareAskedAbout() throws Exception
+    {
+        TileKey one = new TileKey(PAGE, 5, 2), two = new TileKey(PAGE, 6, 2), other = new TileKey(PAGE, 8, 6);
+        int was = session.getStore().getTileLength(one);
+
+        for (TileKey asked : new TileKey[] {other, one})
+        {
+            Components.onTheEventThread(() ->
+            {
+                panel().tileClicked(one, null, true);
+                panel().tileClicked(two, null, true);
+                return null;
+            });
+
+            pressAndAnswer(tileItem(asked, I18n.t("autosetup.ui.menuSetLength")), message -> Answering.type("77"));
+
+            assertEquals(session.getStore().getTileLength(other), 77, "asked on " + asked);
+            assertEquals(session.getStore().getTileLength(one), asked.equals(one) ? 77 : was, "asked on " + asked);
+        }
+
+        assertEquals(session.getStore().getTileLength(two), 77, "a picked square was left out");
+    }
+
+    /**
+     * Pair with a Link on a link that had a partner names the one now left alone.
+     *
+     * MUTATION: leave the old partner unsaid, and this fails.
+     */
+    @Test
+    public void testPairingALinkSaysWhichOneIsLeftAlone() throws Exception
+    {
+        TileKey link = new TileKey(PAGE, 0, 0), taken = new TileKey(PAGE, 15, 5);
+        TileKey left = session.getStore().getPortalPartner(taken);
+
+        assertNotNull(left, "precondition: " + taken + " has no partner");
+
+        chooseInTheList(tileItem(link, I18n.t("autosetup.ui.menuPairLink")),
+            I18n.f("autosetup.ui.labelUnnamedLink", taken.toString()));
+
+        assertEquals(session.getStore().getPortalPartner(link), taken, "precondition: the links were not paired");
+        assertEquals(strip(), I18n.f("autosetup.ui.warnLinkNeverPaired", left.toString()));
+    }
+
+    /**
+     * On a page left out of autonomy the keys that answer say that is why, not that the square cannot be routed or is no
+     * sensor.  Unticking the box takes that off the strip, and Control+O on an empty square then says its own sentence.
+     *
+     * MUTATION: answer `whyIgnored` with the square's own reason, leave Control+O its sentence or give it `whyIgnored`
+     * everywhere, or say nothing at the untick, and this fails.
+     */
+    @Test
+    public void testTheKeysSayThePageIsLeftOut() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6);
+
+        Components.onTheEventThread(() -> { session.setPageExcluded(PAGE, true); panel().refresh(); return null; });
+
+        for (int key : new int[] {java.awt.event.KeyEvent.VK_E, java.awt.event.KeyEvent.VK_N,
+            java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_H, java.awt.event.KeyEvent.VK_O})
+        {
+            Components.onTheEventThread(() -> { panel().putToolsDown(); banner("show", "-"); return null; });
+
+            assertEquals(keyOver(station, key, InputEvent.CTRL_DOWN_MASK), new ArrayList<String>());
+            assertEquals(strip(), I18n.t("autosetup.ui.infoPageIgnored"), "Control+" + (char) key);
+        }
+
+        Components.press(Components.withText(editor, I18n.t("autosetup.ui.btnExcludeThisPage")));
+        Components.settle();
+
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"), "after the untick");
+
+        Components.onTheEventThread(() -> panel().openStationSettings(new TileKey(PAGE, 0, 9)));
+
+        assertEquals(strip(), I18n.t("autosetup.ui.infoNoStationSettings"));
+    }
+
+    /**
+     * Exclude Page puts Mass Edit down, prompt included, and grays it.
+     *
+     * MUTATION: put down One-Way Run only, or leave Mass Edit enabled, and this fails.
+     */
+    @Test
+    public void testExcludePagePutsMassEditDown() throws Exception
+    {
+        AbstractButton pick = support.StationDoors.part(editor, "autonomy.pickStations", AbstractButton.class);
+
+        Components.press(pick);
+        Components.settle();
+
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.STATIONS, "precondition: Mass Edit is not armed");
+
+        pressAndAnswer(Components.withText(editor, I18n.t("autosetup.ui.btnExcludeThisPage")), message -> yes());
+
+        assertTrue(session.getStore().getExcludedPages().contains(PAGE), "precondition: the page was not excluded");
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.NONE, "Mass Edit is still armed");
+        assertFalse(pick.isSelected() || pick.isEnabled(), "the Mass Edit button is still offered");
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
+    }
+
+    /**
+     * One-Way Run to a square no track leads to says so without asking which way, and waits for another pair.
+     *
+     * MUTATION: look for the track once the question is answered, and this fails.
+     */
+    @Test
+    public void testOneWayRunWithNoTrackBetweenAsksNothing() throws Exception
+    {
+        Components.press((AbstractButton) support.Reflect.get(AutonomyEditorPanel.class, panel(), "oneWayButton"));
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(2)))
+        {
+            SwingUtilities.invokeLater(() -> panel().tileClicked(new TileKey(PAGE, 3, 1), null, false));
+            SwingUtilities.invokeLater(() -> panel().tileClicked(new TileKey(PAGE, 5, 0), null, false));
+            Components.settle();
+
+            assertEquals(answering.asked(), new ArrayList<String>());
+        }
+
+        assertEquals(strip(), I18n.t("autosetup.ui.oneWayNoPath"));
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.ONE_WAY, "One-Way Run was put down");
+    }
+
+    /**
+     * An Unavailable while pick that finds its square takes the refusal before it off the strip, which goes back to what
+     * a click does with Mass Edit on.
+     *
+     * MUTATION: say nothing once the pick is answered, or what a click does with no tool, and this fails.
+     */
+    @Test
+    public void testAPickAnsweredTakesTheRefusalBeforeItOffTheStrip() throws Exception
+    {
+        TileKey station = new TileKey(PAGE, 8, 6), noStation = new TileKey(PAGE, 5, 9), other = new TileKey(PAGE, 9, 6);
+
+        Components.press(support.StationDoors.part(editor, "autonomy.pickStations", AbstractButton.class));
+        invoke("armBlockerPick", station);
+        Components.onTheEventThread(() -> { panel().tileClicked(noStation, null, false); return null; });
+
+        assertEquals(strip(), I18n.f("autosetup.ui.errorBlockerNotAStation", session.stations().describeTile(noStation)));
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(() -> panel().tileClicked(other, null, false));
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: the list did not come back");
+            Components.settle();
+        }
+
+        assertTrue(session.getStore().getBlockingPoints(station).contains(other), "precondition: the pick was not taken");
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.STATIONS, "precondition: Mass Edit is not on");
+        assertEquals(strip(), I18n.t("autosetup.ui.promptPickStations"));
+    }
+
+    /** Presses an item whose question holds a list, picks this in it, and OK. */
+    private static void chooseInTheList(AbstractButton item, String text)
+    {
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+            Components.find(dialog, javax.swing.JComboBox.class, null).setSelectedItem(text)))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
+            Components.settle();
+        }
+    }
+
+    /** What the strip says. */
+    private String strip()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel(), "messageBanner");
+
+            return String.valueOf(support.Reflect.get(banner.getClass(), banner, "saying"));
+        });
+    }
+
+    private void banner(String method, String text) throws Exception
+    {
+        Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel(), "messageBanner");
+
+        support.Reflect.call(banner.getClass(), banner, method, text);
+    }
+
     // ---------------------------------------------------------------- the station's protecting signals
 
     /**

@@ -21,6 +21,7 @@ public class testSetupRepairs
     private static JSONObject naming(String loc, int... routes)
     {
         JSONObject point = new JSONObject().put("loc", new JSONObject().put("name", loc)).put("home", loc)
+            .put("facing", "E").put("arrivedFrom", "N").put("arrivedAlong", new JSONObject()).put("homeFacing", "W")
             .put("excludedLocs", new JSONArray().put(loc).put("Other"));
         JSONObject globals = new JSONObject().put("timetable", new JSONArray().put(new JSONObject().put("loc", loc)))
             .put(Layout.PAUSED_LOCOMOTIVES, new JSONArray().put(loc)).put("activateRouteIDs", new JSONArray(routes));
@@ -47,6 +48,7 @@ public class testSetupRepairs
             JSONObject point = c.getJSONObject("points").getJSONObject("1:1,1");
             assertEquals(point.getJSONObject("loc").getString("name"), "New");
             assertEquals(point.getString("home"), "New");
+            assertEquals(point.getString("facing") + point.getString("arrivedFrom") + point.getString("homeFacing"), "ENW");
             assertEquals(point.getJSONArray("excludedLocs").toList(), Arrays.asList("New", "Other"));
             assertEquals(c.getJSONObject("globals").getJSONArray("timetable").getJSONObject(0).getString("loc"), "New");
             assertEquals(c.getJSONObject("globals").getJSONArray(Layout.PAUSED_LOCOMOTIVES).toList(),
@@ -57,7 +59,8 @@ public class testSetupRepairs
 
         JSONObject c = store.configurations.get("Spare");
         JSONObject point = c.getJSONObject("points").getJSONObject("1:1,1");
-        assertFalse(point.has("loc") || point.has("home"), point.toString());
+        // With where it faced and came from (OB-682): the square's lists alone are left
+        assertEquals(point.keySet(), Collections.singleton("excludedLocs"));
         assertEquals(point.getJSONArray("excludedLocs").toList(), Collections.singletonList("Other"));
         assertEquals(c.getJSONObject("globals").getJSONArray("timetable").length(), 0);
         assertFalse(c.getJSONObject("globals").has(Layout.PAUSED_LOCOMOTIVES));
