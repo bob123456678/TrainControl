@@ -207,7 +207,9 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
                 + answering.asked());
         }
 
-        assertTrue(Settle.gracefully(railway, Settle.PATIENCE_MS), "the run home did not come to rest");
+        // Return Home looks who is home after the run: a train moved before that is reported as not home (OB-743)
+        assertTrue(Settle.gracefully(railway, Settle.PATIENCE_MS)
+            && Settle.until(() -> !railway.isStagingInProgress(), Settle.PATIENCE_MS), "the run home did not come to rest");
 
         return way;
     }
