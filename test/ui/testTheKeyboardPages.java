@@ -326,9 +326,11 @@ public class testTheKeyboardPages
     }
 
     /**
-     * Control+X again on the key it emptied, as a held key repeats it, keeps the locomotive cut for Control+V (OB-639).
+     * Control+X again on the key it emptied, as a held key repeats it, keeps the locomotive cut for Control+V (OB-639);
+     * so do Control+C and Delete on an empty key (OB-702).
      *
-     * MUTATION: in `TrainControlUI`'s key row "cut the button", take out the `buttonHasLocomotive` question.
+     * MUTATION: in `TrainControlUI`'s key row "cut the button", "copy the button" or "clear the button", take out the
+     * `buttonHasLocomotive` question.
      */
     @Test
     public void testARepeatedCutKeepsTheLocomotiveCut() throws Exception
@@ -337,18 +339,24 @@ public class testTheKeyboardPages
         turnTo(2);
         choose(KeyEvent.VK_D);
 
-        for (int press = 1; press <= 2; press++)
+        int[][] onTheEmptyKey = {{KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK}, {KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK},
+            {KeyEvent.VK_DELETE, 0}};
+        StringBuilder lost = new StringBuilder();
+
+        for (int[] again : onTheEmptyKey)
         {
+            put(2, KeyEvent.VK_D, one);
             Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
             Components.settle();
+            assertNull(onKey(2, KeyEvent.VK_D), "precondition: Control+X left the locomotive on its key");
+
+            Keys.press(keyboard(), again[0], again[1]);
+            Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+            Components.settle();
+            if (onKey(2, KeyEvent.VK_D) != one) lost.append(' ').append(KeyEvent.getKeyText(again[0]));
         }
 
-        assertNull(onKey(2, KeyEvent.VK_D), "precondition: Control+X left the locomotive on its key");
-
-        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
-
-        assertSame(onKey(2, KeyEvent.VK_D), one, "Control+V did not put the cut locomotive back");
+        assertEquals(lost.toString(), "", "the cut locomotive did not come back after these on the empty key");
     }
 
     /**
