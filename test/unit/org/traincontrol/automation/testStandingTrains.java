@@ -232,6 +232,37 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:3,5, 1:4,5]", "P is closed to a train from E by one that turned there and left");
     }
 
+    /**
+     * Behind its first rail a train put down by hand lies on the one piece of track there is, whatever leads off ahead of it
+     * and from however many copies of the place before; where the track itself parts it stops there (OB-738).
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` stop where any neighbor has not been walked, or in waysInto count a piece of
+     * track once for each copy or keep the last copy's, and this fails.
+     */
+    @Test
+    public void testTheOnePieceOfTrackBehindIsFollowed() throws Exception
+    {
+        Layout railway = points("Z", "A (eastbound)", "A (westbound, reverse)", "X", "D", "U", "B");
+        for (String copy : new String[] {"A (eastbound)", "A (westbound, reverse)"}) railway.getPoint(copy).setBlock("1:0,0");
+        railway.getPoint("A (westbound, reverse)").setReversing(true);
+
+        testLaterSensors.rail(railway, "Z", "A (eastbound)", "za 1:0,0", 1, 1);
+        testLaterSensors.rail(railway, "A (eastbound)", "X", "ax X", 1, 1);
+        testLaterSensors.rail(railway, "X", "D", "xd D", 1, 1).setEntrySide("W");
+
+        railway.getPoint("D").reserve(trainOf(6)).setArrivedFrom("W");
+        assertEquals(covered(railway), "[1:0,0, D, X, ax, xd, za]", "one road to where it was put down");
+
+        testLaterSensors.rail(railway, "X", "U", "xu U", 1, 1);
+        assertEquals(covered(railway), "[1:0,0, D, X, ax, xd, za]", "a rail leads off ahead of X, and the train is not on it");
+
+        testLaterSensors.rail(railway, "A (westbound, reverse)", "X", "ax X", 1, 1);
+        assertEquals(covered(railway), "[1:0,0, D, X, ax, xd, za]", "trains may turn at A, from which there is still one rail");
+
+        testLaterSensors.rail(railway, "B", "X", "bx X", 1, 1);
+        assertEquals(covered(railway), "[D, X, xd]", "two rails come in, and it may lie on either");
+    }
+
     /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */
     private static List<Edge> rails(Layout railway, String at, Locomotive train, String side, Edge along)
     {

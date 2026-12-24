@@ -17,7 +17,9 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   rail whichever way traffic runs.
 - **It stops at a fork.** *"If entering a switch from the fork direction where it splits, just end
   locking at the switch and call it a day."* One way back means the tail certainly lies there; several means the graph
-  cannot say which.
+  cannot say which. Behind the first rail the ways back are the pieces of track that come in opposite the rail it went on
+  by (OB-738): a rail that leads off ahead is none, and one rail from two copies of a place is one.
+  `org.traincontrol.automation.testStandingTrains.testTheOnePieceOfTrackBehindIsFollowed`.
   - **Unless the train was driven there** (MT-333/MT-335; Adam: *"Follow its last route"*). A train that arrived by a
     run remembers the route (`Point.arrivedAlong`), and past a junction the walk takes the road that route came in on.
     `core.testATailFollowsTheRouteItCameIn`, with a placed train with no road as its control.

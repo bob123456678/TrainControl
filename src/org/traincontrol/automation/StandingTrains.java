@@ -11,6 +11,7 @@ import org.traincontrol.base.Locomotive;
 import java.util.HashMap;
 import java.util.Map.Entry;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import java.util.LinkedList;
@@ -381,10 +382,10 @@ public final class StandingTrains
                 if (neighbours.size() != 1)
                 {
                     // Whichever way it came, it lies on the squares every way in shares (OB-715), or on the one way there is,
-                    // from a place it has been on: a train almost as long as its loop (OB-716)
-                    List<Edge> ways = last == null ? new ArrayList<>() : waysInto(here, last);
+                    // whatever leads off ahead (OB-738), or from a place it has been on: almost as long as its loop (OB-716)
+                    List<Edge> ways = last == null || last.getStart() != here ? new ArrayList<>() : waysInto(here, last);
 
-                    if (!neighbours.isEmpty() || ways.size() != 1)
+                    if (ways.size() != 1)
                     {
                         claimUpToWhereTheRailsPart(ways, loc, places, spent, remaining, reach);
                         break;
@@ -536,12 +537,19 @@ public final class StandingTrains
         return rails;
     }
 
-    /** The rails by which a train may have come to this point that went on by this one. */
+    /** The rails by which a train may have come to this point that went on by this one: one for each piece of track,
+     * from a plain copy where there is one (OB-738). */
     private List<Edge> waysInto(Point here, Edge wentOn)
     {
-        List<Edge> ways = new ArrayList<>(owner.getIncomingEdges(here));
-        ways.removeIf(way -> !goesOn(way, here, wentOn, here));
-        return ways;
+        Map<Object, Edge> ways = new LinkedHashMap<>();
+
+        for (Edge way : owner.getIncomingEdges(here))
+        {
+            if (goesOn(way, here, wentOn, here)) ways.merge(way.getPlaceIds().isEmpty() ? placeKey(way.getStart())
+                : way.getPlaceIds(), way, (a, b) -> isPlainCopy(a.getStart()) ? a : b);
+        }
+
+        return new ArrayList<>(ways.values());
     }
 
     /** The tail a train would leave standing at the end of this road, its side the road's last rail (OB-228). */
