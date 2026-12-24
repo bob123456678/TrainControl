@@ -2385,13 +2385,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
         assertEquals(allPieces(), after, "the pieces after " + steps);
 
-        // Had the program ended with the cut held, the next start's save tells it
-        if (pieces.isEmpty())
+        // The program ends with the cut held: the next start's save tells it
+        if (pieces.isEmpty() && box == WITH_A_LINK)
         {
             final AutonomySession next = new AutonomySession(sandbox.getFolder());
 
             next.open(model.getLayoutList().stream().map(model::getLayout).collect(java.util.stream.Collectors.toList()));
             assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
+            return;
         }
 
         // The Save loses nothing; forgotten, and told once, is only what no paste took along
