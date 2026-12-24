@@ -264,6 +264,38 @@ public class testANewLayoutNeverReplacesOne
     }
 
     /**
+     * A first launch completes a folder with nothing but the sample's page index, left by an older version that stopped
+     * while unpacking, and keeps that index; an index of the user's own gets no file.
+     *
+     * MUTATION: in `LayoutFileActions.initializeEmptyLayout`, ask `holdsALayout` alone, or leave out the page's name.
+     */
+    @Test(timeOut = 120000)
+    public void testAFirstLaunchCompletesASampleThatWasNotUnpackedWhole() throws Exception
+    {
+        File unfinished = new File(root, "unfinished"), own = new File(root, "own index");
+        onlyAnIndex(unfinished, "Page 1");
+        Map<String, String> owns = onlyAnIndex(own, "Main");
+
+        assertEquals(attended(() -> firstLaunchIn(unfinished)), new ArrayList<String>(), "the sample was not completed");
+        isOpen(unfinished, SAMPLE_PAGES);
+        assertTrue(new String(Files.readAllBytes(new File(unfinished, "config/gleisbild.cs2").toPath()), StandardCharsets.UTF_8)
+            .contains(".major=7"), "the sample's index replaced the one there");
+
+        assertEquals(attended(() -> during(null, 1, () -> ui.createAndApplyEmptyLayout(own.getPath(), false))),
+            Collections.singletonList(I18n.t("layout.ui.errorInitializeDemoLayout")), "over an index of the user's own");
+        assertEquals(PageWindowTest.fingerprint(own), owns, "a file was added beside an index of the user's own");
+    }
+
+    private static Map<String, String> onlyAnIndex(File folder, String page) throws Exception
+    {
+        assertTrue(new File(folder, "config").mkdirs());
+        Files.write(new File(folder, "config/gleisbild.cs2").toPath(), ("[gleisbild]\r\nVersion\r\n .major=7\r\ngroesse\r\n"
+            + "zuletztBenutzt\r\n .name=" + page + "\r\nseite\r\n .name=" + page + "\r\n").getBytes(StandardCharsets.UTF_8));
+
+        return PageWindowTest.fingerprint(folder);
+    }
+
+    /**
      * A later start with no layout folder set and nobody to ask takes the first launch's answer: the layout found is
      * opened, not refused.
      *
