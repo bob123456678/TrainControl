@@ -27,17 +27,18 @@ Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 
 
 ## What you need
 
-* **Java 8 or newer.** Java 21 is recommended, and also looks sharp on displays scaled above 100%. If you don't have it, install the [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), which is free.
+* **Java 8 or newer**, from any vendor. Java 21 is recommended, and also looks sharp on displays scaled above 100%.
 * **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
 **Compatibility**
 
-| Central Station | What works |
+| Controller | What works |
 | --- | --- |
 | Central Station 2 | Everything |
 | Central Station 3 or 3 Plus, software 2.5.0 or newer | Everything. Track diagrams are imported from the Track Boards |
 | Central Station 3 with older software | Everything except importing track diagrams. You can [draw them in TrainControl](#track-diagrams) instead |
+| Mobile Station 2 | Not supported. Control is theoretically possible with custom CAN hardware and code modifications |
 
 Locomotives can be MM2, MFX or DCC, and switches and signals MM2 or DCC. Full automation also needs [S88 sensors and digital switches](#full-autonomy).
 
@@ -45,18 +46,23 @@ Locomotives can be MM2, MFX or DCC, and switches and signals MM2 or DCC. Full au
 
 ## Getting started
 
-**1. Find the Central Station's IP address.**
+**1. Install Java**, if you don't have it yet. We suggest the free [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Keep the installer's default options, so that `.jar` files open with Java.
 
-* **Central Station 3:** tap the `System` icon at the upper left, then `IP`.
-* **Central Station 2:** open the `Setup` tab at the upper right, then its `IP` tab.
+**2. Download [the latest `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest)** and put it in a folder of its own, such as `Documents\TrainControl`. TrainControl saves its data next to it.
 
-If the fields are empty, look it up in your router's list of connected devices, or use `Auto-Detect` in step 5.
+**3. Start TrainControl and connect.** Make sure the track is clear, because TrainControl turns the track power on when it starts. (You can turn this off later under `Preferences` > `Startup`.) Then run `TrainControl.jar`. If Windows Firewall asks, allow Java on private networks.
 
-**2. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
+When asked for the Central Station's IP address, press `Auto-Detect`. It finds the Central Station if your computer is on the same network. Once connected, the address is shown at the lower right of the main window. Write it down for the next step. If a warning says that no CAN messages have been detected, step 4 takes care of it.
 
-* **Central Station 3:** on the same `IP` page, scroll down to `Settings CAN` and choose `broadcast`.
-* **Central Station 2:** open the `CAN` tab next to `IP` and make the same settings.
-* Set the `Destination Address` to your network's broadcast address. This is usually the Central Station's IP address with 255 as the last number, such as `192.168.1.255`.
+You can also enter the address yourself. A Central Station 3 shows it under `System` > `IP`, and a Central Station 2 under `Setup` > `IP`.
+
+**4. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
+
+* **Central Station 3:** tap the `System` icon at the upper left, then `IP`. Scroll down to `Settings CAN` and choose `broadcast`.
+* **Central Station 2:** open the `Setup` tab at the upper right, then its `CAN` tab, and choose the same setting.
+* **On both:** set the `Destination Address` to your network's broadcast address. This is usually the Central Station's IP address with 255 as the last number, such as `192.168.1.255`.
+
+Then restart TrainControl.
 
 <details>
 <summary>Screenshots (Central Station 3)</summary>
@@ -79,17 +85,11 @@ Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *D
 
 </details>
 
-**3. Install Java**, if you don't have it yet. Get the [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21) for your system and keep the installer's default options, so that `.jar` files open with Java.
+**5. Check your data.** TrainControl imports your locomotives, which can take a moment, and maps the first one to **Q**. Your track diagram is on the second tab at the left. If the Central Station has none that TrainControl can read, a small editable sample opens instead.
 
-**4. Download [the latest `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest)** and put it in a folder of its own, such as `Documents\TrainControl`. TrainControl saves its data next to it.
+**6. Drive.** Press **Q**, then use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power.
 
-**5. Run `TrainControl.jar`** and enter the Central Station's IP address when asked, or press `Auto-Detect`. If Windows Firewall asks, allow Java on private networks. TrainControl turns the track power on when it starts, so make sure the track is clear. (You can turn this off later under `Preferences` > `Startup`.)
-
-**6. Check your data.** TrainControl imports your locomotives, which can take a moment, and maps the first one to **Q**. Your track diagram is on the second tab at the left. If the Central Station has none that TrainControl can read, a small editable sample opens instead.
-
-**7. Drive.** Press **Q**, then use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power.
-
-**8. Map your other locomotives.** Click an empty key in the window and choose a locomotive from the list.
+**7. Map your other locomotives.** Click an empty key in the window and choose a locomotive from the list.
 
 **What next?**
 
@@ -111,11 +111,11 @@ Close the other TrainControl window. If there is none, end the Java process or r
 
 * Check the IP address, and that the Central Station has finished starting.
 * Make sure that both are on the same network. Guest Wi-Fi networks are usually isolated.
-* If it worked before, your router may have assigned a new address. Look it up as in step 1, and enter it when TrainControl asks or under `File` > `Change Central Station IP Address...`. To prevent this, reserve the address in your router or set a static one.
-* `Auto-Detect` does not find every Central Station. If it fails, enter the address yourself.
+* If it worked before, your router may have assigned a new address. Use `Auto-Detect` again, or enter the address when TrainControl asks or under `File` > `Change Central Station IP Address...`. To prevent this, reserve the address in your router or set a static one.
+* `Auto-Detect` does not find every Central Station. If it fails, enter the address yourself, as in step 3. If the Central Station shows none, look in your router's list of connected devices.
 
 **A warning says that no CAN messages have been detected.**
-TrainControl received nothing from the Central Station for 15 seconds. Broadcasting is probably off, or its `Destination Address` is wrong (step 2). If both are right, your firewall may be blocking the messages (see below). Restart TrainControl after any change.
+TrainControl received nothing from the Central Station for 15 seconds. Broadcasting is probably off, or its `Destination Address` is wrong (step 4). If both are right, your firewall may be blocking the messages (see below). Restart TrainControl after any change.
 
 **TrainControl is blocked by the firewall.**
 In Windows, open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`. With other firewalls, allow Java or the [ports TrainControl uses](#java-and-python-api).
@@ -125,7 +125,7 @@ Your Central Station has no track diagram that TrainControl can read. This is no
 
 **Some of my locomotives are missing.**
 
-* At first, only one locomotive is mapped to a key. Map the others as in step 8.
+* At first, only one locomotive is mapped to a key. Map the others as in step 7.
 * If one is not in the list either, check that the Central Station has it. Then choose `Locomotives` > `Sync Database w/ Central Station`.
 * If two locomotives have the same name, TrainControl imports only one. Rename the other on the Central Station and sync again. The `Log` tab says which one was left out.
 * You can also add one yourself with `Locomotives` > `Add Locomotive...`.
