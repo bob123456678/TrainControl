@@ -919,7 +919,7 @@ public class testDrivingFromTheKeyboard
     }
 
     /** Has the window's model throw at each method the test says yes to. */
-    private static void failing(java.util.function.Predicate<String> fails)
+    private static void failing(java.util.function.Predicate<String> fails) throws Exception
     {
         final Object real = field0("model");
 
