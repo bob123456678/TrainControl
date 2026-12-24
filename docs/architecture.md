@@ -233,4 +233,4 @@ rebuild and saving.
 - `test/README.md`: which test folder a test goes in, and the bookkeeping.
 - `docs/reviews/README.md`: how a review round runs; `docs/manual-tests/README.md`: manual tests.
 - `docs/RELEASE.md`: cutting a release.
-- `AutomationAPI.md`, `Automation.md` and `Readme.md`: for users and API programmers.
+- `Readme.md`, `Changelog.md`, `Automation.md`, `docs/keyboard.md` and `AutomationAPI.md`: for users and API programmers.

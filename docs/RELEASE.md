@@ -1,14 +1,15 @@
 # Releasing TrainControl
 
 Development happens on `dev`.  `master` is the release: `dev`'s tree less the development records (everything under
-`docs/` except `docs/tools`, the four test classes that check those records, and the note beside the guide's
-pictures).  `docs/tools/release-tree.sh` computes that tree, so a release never has a merge to resolve.
+`docs/` except `docs/tools` and the Readme's `docs/keyboard.md`, the four test classes that check those records, and
+the note beside the guide's pictures).  `docs/tools/release-tree.sh` computes that tree, so a release never has a merge
+to resolve.
 
 ## Before
 
 1. The validator rounds have converged (up to three), each fix round checked first by one reader per fix, and Adam has
    ruled on what is left open.
-2. On `dev`: `IS_PRE_RELEASE = false` in `MarklinControlStation`, and the changelog heading dated, as
+2. On `dev`: `IS_PRE_RELEASE = false` in `MarklinControlStation`, and the heading in `Changelog.md` dated, as
    `* v3.0.1 [MM/DD/YYYY]`.  `core.testTheBuildSaysWhatItIs` and `regression.testTheKeyMapReachesTheWholeWindow`
    branch on the flag; run them.
 3. Push `dev`.
@@ -48,5 +49,5 @@ pictures).  `docs/tools/release-tree.sh` computes that tree, so a release never 
 
 ## After
 
-12. On `dev`: the next version in `RAW_VERSION`, `IS_PRE_RELEASE = true`, and a `* vX.Y.Z` heading above the release
-    just made, undated, or marked `[beta]` once its changelog is ready for testers.
+12. On `dev`: the next version in `RAW_VERSION`, `IS_PRE_RELEASE = true`, and a `* vX.Y.Z` heading in `Changelog.md`
+    above the release just made, undated, or marked `[beta]` once its changelog is ready for testers.
