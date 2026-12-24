@@ -398,11 +398,7 @@ public final class SetupLengths
         return !(value instanceof Number) || ((Number) value).intValue() <= 0;
     }
 
-    /**
-     * Every leg once, in the direction whose key sorts first, so the answer does not depend on edge order: those on one
-     * page before those crossing pages, as the first to reach a square keeps it, then by page id, which a rename keeps
-     * (OB-684).
-     */
+    /** Every leg once, whatever the edge order: those on one page first, then by page id, which a rename keeps (OB-684). */
     private List<List<TileKey>> legsOnce()
     {
         TreeMap<String, List<TileKey>> byRun = new TreeMap<>();
