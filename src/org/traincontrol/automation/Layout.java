@@ -1760,6 +1760,9 @@ public class Layout
 
         List<Edge> output = new LinkedList<>();
 
+        // Never given back, though the route also passes it on the way: the train ends there (OB-651)
+        final Point endsAt = path.isEmpty() ? null : path.get(path.size() - 1).getEnd();
+
         for (int i = 0; i < path.size(); i++)
         {
             Edge e = path.get(i);
@@ -1778,7 +1781,7 @@ public class Layout
                     e.getStart().setLocomotive(null);
                 }
 
-                if (i < path.size() - 1)
+                if (e.getEnd() != endsAt)
                 {
                     e.getEnd().setLocomotive(null);
                 }
@@ -1827,12 +1830,13 @@ public class Layout
                     }
                 }
                 
-                if ((i == 0 || i != path.size() - 1) && loc.equals(e.getStart().getCurrentLocomotive()))
+                if ((i == 0 || i != path.size() - 1) && e.getStart() != endsAt
+                    && loc.equals(e.getStart().getCurrentLocomotive()))
                 {
                     e.getStart().setLocomotive(null);
                 }
 
-                if (i < path.size() - 1 && loc.equals(e.getEnd().getCurrentLocomotive()))
+                if (e.getEnd() != endsAt && loc.equals(e.getEnd().getCurrentLocomotive()))
                 {
                     e.getEnd().setLocomotive(null);
                 }

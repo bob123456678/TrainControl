@@ -734,8 +734,10 @@ public final class Journeys
 
                             owner.unlockPath(path, loc, mine);
 
-                            // Recorded where it last reached, not at the destination its path reserved (OB-493).
-                            if (reached != null && reached.getCurrentLocomotive() == null)
+                            // Recorded where it last reached, not at the destination its path reserved (OB-493); or there,
+                            // if it failed as it passed it on the way (OB-651).
+                            if (reached != null && (reached.getCurrentLocomotive() == null
+                                || loc.equals(reached.getCurrentLocomotive()) && reached.getArrivedAlong() == null))
                             {
                                 reached.setLocomotive(loc).setArrivedAlong(tail.getValue());
                                 reached.setArrivedFrom(tail.getKey());
@@ -1156,14 +1158,15 @@ public final class Journeys
                             {
                                 // Everything this edge took, lock edges included (OB-164), since setUnoccupied
                                 // releases each lock edge once and unlockPath must not do it again.
-                                path.get(waiting[0]).setUnoccupied();
-                                // Not once its train is deleted: the point may be another's (OB-633)
-                                if (owner.trips.get(loc) == mine) path.get(waiting[0]).getStart().setLocomotive(null);
+                                Edge givenBack = path.get(waiting[0]);
+                                givenBack.setUnoccupied();
+                                // Not once its train is deleted: the point may be another's (OB-633).  Nor a point the
+                                // route comes back to: it goes once the train is past it for the last time (OB-651).
+                                if (owner.trips.get(loc) == mine && path.subList(waiting[0], path.size()).stream()
+                                    .noneMatch(e -> e.getEnd() == givenBack.getStart())) givenBack.getStart().setLocomotive(null);
                                 // the far end is not cleared: that unlocks the next edge early
 
                                 // What this run no longer holds, for unlockPath.
-                                Edge givenBack = path.get(waiting[0]);
-
                                 mine.releasedEarly.add(givenBack);
                             }
 
@@ -1363,19 +1366,10 @@ public final class Journeys
             // One step: no dispatch or deletion comes between (OB-666).
             synchronized (owner)
             {
-                final boolean stoodThere = loc.equals(arrived.getCurrentLocomotive());
-                final String side = arrived.getArrivedFrom();
                 owner.unlockPath(path, loc, mine);
 
                 // A train a program deleted on the way is not this trip's to move (OB-633).
                 final boolean wasIts = this.endTrip(loc, mine);
-
-                // A route a program sends through its own destination clears it on the way; the train stands there still.
-                if (wasIts && stoodThere && arrived.getCurrentLocomotive() == null)
-                {
-                    arrived.reserve(loc).setArrivedFrom(side);
-                    arrived.setArrivedAlong(path);
-                }
 
                 // It may now be moved onto the copy it faces.
                 if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
