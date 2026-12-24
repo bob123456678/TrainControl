@@ -2285,9 +2285,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
     }
 
-    /** The squares cut below, with BottomInner and its train and a paired link, and the pages of the steps. */
-    private static final int CUT_X = 11, CUT_Y = 5, CUT_WIDE = 5, CUT_HIGH = 5;
+    /** The squares cut below: with BottomInner, its train and one of two links, without which no railway is built; or not. */
+    private static final int[] WITH_A_LINK = {11, 5, 5, 5}, STILL_LOADS = {12, 8, 5, 4};
 
+    private int cutX, cutY, cutWide, cutHigh;
+
+    /** The pages of the steps. */
     private static final Map<String, String> PAGES = new LinkedHashMap<>();
 
     static
@@ -2301,19 +2304,30 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * Track cut on one page and pasted on another brings all its settings, as on one page: names, stations, lengths,
      * directions, labels, closed sides, links, trains, homes and what other squares say of it, and on a page left out of
      * autonomy (C) too.  The setup is compared whole, with the squares cut written where they were pasted; until then they
-     * are kept at the squares emptied, and only then does the setup's save forget them.  One Undo and one Redo take both pages' settings; Cancel and Discard put them back,
-     * and what was cut on a page saved is then still held.  A copy, and a second paste, bring none (FR-352).
+     * are kept at the squares emptied whoever saves, and once the cut is let go of a save tells what it forgets, once.
+     * One Undo and one Redo take both pages' settings; Cancel and Discard put them back, and what was cut on a page saved
+     * is then still held.  A copy, and a second paste, bring none (FR-352).
      *
-     * Each row: what is done; where the settings are after it (page and place, or home); where the pieces are.  go and
-     * throw show another page by Save and by Discard, setup its setup by Save; paste 0 is over a station.
+     * Each row: the squares cut, and whether autonomy is unloaded; what is done; where the settings are after it (page and
+     * place, or home); where the pieces are.  go and throw show another page by Save and by Discard, setup its setup by
+     * Save, add a new page; paste 0 is over a station on B, and in place on A.
      *
      * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, skip squares of another page (the rows that paste a cut on B or
      * C); in `LayoutEditorUndo.restoreSetup`, leave out the other pages (those that undo); in `LayoutEditor.leaveFor`, leave
-     * out `markPagesStale` (the cut undone and redone first), or `holdAsBeforeTheEdits` (throw C).
+     * out `holdAsBeforeTheEdits` (throw C); in `AutonomySession.squaresThere`, leave out the cut's (the rows that load); in
+     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place).
      */
     @Test(dataProvider = "acrossPages", timeOut = 200000)
-    public void testACutPastedOnAnotherPageBringsItsSettings(String steps, String settings, String pieces) throws Exception
+    public void testACutPastedOnAnotherPageBringsItsSettings(String cut, String steps, String settings, String pieces) throws Exception
     {
+        final int[] box = cut.startsWith("loads") ? STILL_LOADS : WITH_A_LINK;
+
+        cutX = box[0];
+        cutY = box[1];
+        cutWide = box[2];
+        cutHigh = box[3];
+        if (cut.endsWith("unloaded")) Components.onTheEventThread(() -> { ui.autonomyLifecycle().unloadAutonomy(); return null; });
+
         final Map<String, int[]> places = new LinkedHashMap<>();
 
         // Room for the cut, twice, right of all track
@@ -2330,7 +2344,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         });
         // LowerFrontPre lies in it
         places.put("B0", new int[] {7, 10});
-        places.put("home", new int[] {CUT_X, CUT_Y});
+        places.put("A0", new int[] {cutX, cutY});
+        places.put("home", places.get("A0"));
 
         // The first visit edits nothing: the setup is then as any visit leaves it
         support.WindowRailway.closeEditor(ui, editPage(MAIN, false).window);
@@ -2370,11 +2385,30 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
         assertEquals(allPieces(), after, "the pieces after " + steps);
 
-        // What the setup's save forgets is only what no paste took along
-        if (editor.window.isDisplayable()) saveAndClose(editor);
-        Components.settle();
-        assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().save()
-            .getDroppedTileProperties().contains(MAIN + ":13,9")), Boolean.valueOf(pieces.isEmpty()), "forgotten after " + steps);
+        // Had the program ended with the cut held, the next start's save tells it
+        if (pieces.isEmpty())
+        {
+            final AutonomySession next = new AutonomySession(sandbox.getFolder());
+
+            next.open(model.getLayoutList().stream().map(model::getLayout).collect(java.util.stream.Collectors.toList()));
+            assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
+        }
+
+        // The Save loses nothing; forgotten, and told once, is only what no paste took along
+        final Map<String, String> landed = valuesOf(theSetup());
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            if (editor.window.isDisplayable()) saveAndClose(editor);
+            Components.settle();
+
+            final List<String> told = answering.asked();
+
+            told.add(Components.onTheEventThread(() -> ui.getAutonomySession().save().getDroppedTileProperties().toString()));
+            told.removeIf(each -> !each.contains(MAIN + ":13,9"));
+            assertEquals(told.size(), pieces.isEmpty() ? 1 : 0, "told after " + steps + ": " + told);
+            if (!pieces.isEmpty()) assertEquals(String.join("\n", whatChanged(landed, valuesOf(theSetup()))), "", "saved after " + steps);
+        }
     }
 
     @DataProvider(name = "acrossPages")
@@ -2382,28 +2416,37 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         return java.util.Arrays.stream(new String[]
         {
-            "cut, go B: home: ",
-            "cut, go B, paste 1: B1: B1",
-            "cut, go B, paste 1, undo: home: ",
-            "cut, go B, paste 1, undo, redo: B1: B1",
-            "cut, undo, redo, go B, paste 1: B1: B1",
-            "cut, setup B, go B, paste 1: B1: B1",
-            "cut, go B, turn, paste 1, turn, undo, undo, undo: home: ",
-            "cut, go B, paste 1, paste 2: B1: B1 B2",
-            "cut, go B, paste 1, undo, paste 2: B2: B2",
-            "cut, go B, paste 0: B0: B0",
-            "cut, go B, paste 0, undo: home: ",
-            "cut, go B, paste 1, cancel: home: ",
-            "cut, go B, paste 1, go C, go B: B1: B1",
-            "cut, go B, paste 1, throw C: home: ",
-            "cut, go B, paste 1, throw C, paste 1: C1: C1",
-            "cut, go B, go C, paste 1: C1: C1",
-            "cut, go C, paste 1, go A: C1: C1",
-            "cut, go B, go A, paste 1: A1: A1",
-            "cut, go B, paste 1, undo, go A, paste 1: A1: A1",
-            "cut, go B, paste 1, go A, paste 1: B1: B1 A1",
-            "cut, throw B, paste 1: home: home B1",
-            "copy, go B, paste 1: home: home B1",
+            "link: cut, go B: home: ",
+            "loads: cut, go B: home: ",
+            "link: cut, go B, paste 1: B1: B1",
+            "loads: cut, go B, paste 1: B1: B1",
+            "loads, unloaded: cut, go B, paste 1: B1: B1",
+            "loads: cut, go B, paste 1, undo: home: ",
+            "link: cut, go B, paste 1, undo, redo: B1: B1",
+            "link: cut, undo, redo, go B, paste 1: B1: B1",
+            "loads: cut, setup A, go B, paste 1: B1: B1",
+            "loads, unloaded: cut, setup A, go B, paste 1: B1: B1",
+            "link: cut, setup B, go B, paste 1: B1: B1",
+            "loads: cut, add, go B, paste 1: B1: B1",
+            "loads: cut, go B, move 1, move -1, paste 1: B1: B1",
+            "link: cut, go B, turn, paste 1, turn, undo, undo, undo: home: ",
+            "loads: cut, go B, paste 1, paste 2: B1: B1 B2",
+            "link: cut, go B, paste 1, undo, paste 2: B2: B2",
+            "link: cut, go B, paste 0: B0: B0",
+            "link: cut, go B, paste 0, undo: home: ",
+            "link: cut, go B, paste 1, cancel: home: ",
+            "loads: cut, go B, paste 1, go C, go B: B1: B1",
+            "loads: cut, go B, paste 1, throw C: home: ",
+            "link: cut, go B, paste 1, throw C, paste 1: C1: C1",
+            "loads: cut, go B, go C, paste 1: C1: C1",
+            "loads: cut, go C, paste 1, go A: C1: C1",
+            "loads: cut, go B, go A, paste 0: home: home",
+            "loads, unloaded: cut, go B, go A, paste 0: home: home",
+            "link: cut, go B, go A, paste 1: A1: A1",
+            "loads: cut, go B, paste 1, undo, go A, paste 1: A1: A1",
+            "loads: cut, go B, paste 1, go A, paste 1: B1: B1 A1",
+            "link: cut, throw B, paste 1: home: home B1",
+            "loads: copy, go B, paste 1: home: home B1",
         }).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
@@ -2426,6 +2469,23 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
             Components.settle();
         }
+        else if (words[0].equals("add") || words[0].equals("move"))
+        {
+            final List<String> were = model.getLayoutList();
+
+            try (Answering answering = Answering.start(message -> message.equals(I18n.t(
+                "layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (words[0].equals("add")) ui.addBlankPageFromTheEditor(window);
+                    else ui.movePage(Integer.parseInt(words[1]), window);
+                });
+                assertTrue(Components.waitFor(() -> !model.getLayoutList().equals(were) && editor.page() != null
+                    && (words[0].equals("move") || !were.contains(editor.page())), 15000), step + ": " + answering.asked());
+            }
+            Components.settle();
+        }
         else if (words[0].equals("cancel")) throwAwayBy("Cancel", editor);
         else Components.onTheEventThread(() ->
         {
@@ -2438,7 +2498,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             else if (words[0].equals("paste")) assertTrue(window.pasteSelection(at[0], at[1]), "nothing pasted");
             else
             {
-                window.getSelection().addRectangle(CUT_X, CUT_Y, CUT_X + CUT_WIDE - 1, CUT_Y + CUT_HIGH - 1);
+                window.getSelection().addRectangle(cutX, cutY, cutX + cutWide - 1, cutY + cutHigh - 1);
                 assertTrue(words[0].equals("cut") ? window.cutSelection() : window.copySelection());
             }
             return null;
@@ -2455,6 +2515,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Map<String, String> values = new java.util.TreeMap<>();
 
         valuesOf("setup", new org.json.JSONObject(json), values);
+        // The page a step adds
+        values.remove("setup/shared/pages/6");
         // A list of squares or trains is in no order
         values.replaceAll((at, value) -> !value.startsWith("[\"") ? value
             : new java.util.TreeSet<>(new org.json.JSONArray(value).toList().stream().map(String::valueOf)
@@ -2464,7 +2526,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** The setup with the squares of the cut, and the names made from them, written where they were pasted. */
-    private static String setupMovedTo(String setup, String settings, Map<String, int[]> places)
+    private String setupMovedTo(String setup, String settings, Map<String, int[]> places)
     {
         if (settings.equals("home")) return setup;
 
@@ -2476,10 +2538,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         while (squares.find())
         {
-            final int x = Integer.parseInt(squares.group(3)) - CUT_X, y = Integer.parseInt(squares.group(4)) - CUT_Y;
+            final int x = Integer.parseInt(squares.group(3)) - cutX, y = Integer.parseInt(squares.group(4)) - cutY;
             final int[] to = places.get(settings);
 
-            squares.appendReplacement(out, x < 0 || y < 0 || x >= CUT_WIDE || y >= CUT_HIGH ? squares.group()
+            squares.appendReplacement(out, x < 0 || y < 0 || x >= cutWide || y >= cutHigh ? squares.group()
                 : (squares.group(1).equals("5") ? number : page) + squares.group(2) + (to[0] + x) + "," + (to[1] + y));
         }
 
@@ -2507,27 +2569,29 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** Whether a piece lies in the cut, as it lies at `to` on this page. */
-    private static boolean inTheCut(String piece, String page, int[] to)
+    private boolean inTheCut(String piece, String page, int[] to)
     {
         final String[] at = piece.split("[|,]");
         final int x = Integer.parseInt(at[1]) - to[0], y = Integer.parseInt(at[2]) - to[1];
 
-        return at[0].equals(page) && x >= 0 && y >= 0 && x < CUT_WIDE && y < CUT_HIGH;
+        return at[0].equals(page) && x >= 0 && y >= 0 && x < cutWide && y < cutHigh;
     }
 
-    private static String moved(String piece, String page, int[] to)
+    private String moved(String piece, String page, int[] to)
     {
         final String[] at = piece.split("[|,]");
 
-        return page + "|" + (Integer.parseInt(at[1]) - CUT_X + to[0]) + "," + (Integer.parseInt(at[2]) - CUT_Y + to[1]) + "|" + at[3];
+        return page + "|" + (Integer.parseInt(at[1]) - cutX + to[0]) + "," + (Integer.parseInt(at[2]) - cutY + to[1]) + "|" + at[3];
     }
 
     /**
      * A station turned with its train on it, saved, faces the train and closes the side the turned track says, on the
-     * railway and with nothing in the log; turned back and saved, everything is as it was (OB-689).
+     * railway and with nothing in the log; turned back and saved, everything is as it was.  A train turned on the throttle
+     * half way round stays turned, in both, through an undo, a redo and the way back (OB-689).
      *
      * MUTATION: in `AutonomySession.turnTiles`, tell the setup nothing, and the train keeps the side the square no longer
-     * has; leave out `turnTheRailway`, or the turns in `SessionEdits.putBack`, and railway and setup disagree.
+     * has; leave out `turnTheRailway`, or the turns in `SessionEdits.putBack`, and railway and setup disagree; in
+     * `SetupStations.facingsFor`, answer the index's always, and the train turned half way round is not.
      */
     @Test(timeOut = 200000)
     public void testAStationTurnedWithItsTrainAndBackIsAsItWas() throws Exception
@@ -2569,6 +2633,22 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             else if (before == null) before = everything();
             else assertEquals(String.join("\n", whatChanged(before, everything())), "", "turned and back");
         }
+
+        final Watched editor = editPage(station.getPage(), false);
+        final Runnable turn = () -> editor.window.rotate(labelAt(editor.window, station.getX(), station.getY()));
+        final Object facing = atStation(station, "facing");
+        String now = null;
+
+        SwingUtilities.invokeAndWait(turn);
+        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        for (Runnable step : new Runnable[] {editor.window::undo, editor.window::redo, turn, turn, turn})
+        {
+            now = theTrainAsRailwayAndSetupHaveIt(station);
+            SwingUtilities.invokeAndWait(step);
+        }
+        assertNotEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "precondition: the last turn did nothing");
+        assertNotEquals(atStation(station, "facing"), facing, "the throttle's turn is lost");
+        saveAndClose(editor);
     }
 
     /** The facing of the train here and the side it came in by, once the railway and the setup agree. */

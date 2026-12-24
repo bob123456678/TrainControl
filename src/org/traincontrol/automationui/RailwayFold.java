@@ -237,9 +237,7 @@ public final class RailwayFold
 
         // Only a square whose TILE is gone loses its entry; a disconnected station keeps its placement for when the
         // track is joined again, and the check reports it.
-        Set<String> stillThere = new LinkedHashSet<>();
-
-        for (TileKey tile : owner.graph.getTiles().keySet()) stillThere.add(tile.toString());
+        Set<TileKey> stillThere = owner.squaresThere();
 
         // Squares on pages out of autonomy are not judged: excluding a page must be reversible.
         Set<String> pagesInPlay = new LinkedHashSet<>();
@@ -256,11 +254,9 @@ public final class RailwayFold
 
         for (String id : existing.keySet())
         {
-            if (stillThere.contains(id)) continue;
-
             TileKey tile = AutonomyCompanionStore.parseTileKey(id);
 
-            if (tile == null || !pagesInPlay.contains(tile.getPage())) continue;
+            if (tile == null || stillThere.contains(tile) || !pagesInPlay.contains(tile.getPage())) continue;
 
             gone.add(id);
         }

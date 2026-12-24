@@ -2444,6 +2444,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return this.selectionOps.copySelection();
     }
 
+    /** The squares of a cut held and not yet pasted (`LayoutEditorSelection.emptyCutOrigins`). */
+    public java.util.Set<TileGraph.TileKey> squaresCut()
+    {
+        return this.selectionOps.emptyCutOrigins();
+    }
+
     /**
      * Whether a group copy is waiting to be pasted.
      */
@@ -3979,10 +3985,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // The names, trains and homes of a cut group built over are free to give away in the setup, and a
         // page action may rename or delete the page they are kept for (OB-665)
         if ((autonomy || pageAction != null) && this.groupClipboard != null) this.groupClipboard.waiting = null;
-
-        // No fold as the setup is read again: it would drop what a cut's empty squares keep for a paste (FR-352)
-        if (this.groupClipboard != null && this.groupClipboard.cut && parent.getAutonomySession() != null)
-            parent.getAutonomySession().markPagesStale();
 
         changingPage = true;
 

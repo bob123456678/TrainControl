@@ -1333,17 +1333,6 @@ public class AutonomySession
      */
     public AutonomyCompanionStore.Reconciliation save() throws IOException
     {
-        // Every tile of every page, excluded ones too: excluding must be reversible.
-        Set<TileKey> existing = new LinkedHashSet<>();
-
-        for (LayoutDiagram page : pages)
-        {
-            for (LayoutDiagramComponent component : page.getAll())
-            {
-                if (component != null) existing.add(new TileKey(page.getName(), component.getX(), component.getY()));
-            }
-        }
-
         // Not while the numbering is suspect or a known page is missing (OB-068): its every entry would read as deleted
         // and be pruned.  Saving still happens; only the deleting waits.
         Set<String> loadedNames = new LinkedHashSet<>();
@@ -1364,7 +1353,7 @@ public class AutonomySession
 
         AutonomyCompanionStore.Reconciliation report = incomplete
             ? AutonomyCompanionStore.Reconciliation.declined(absent)
-            : store.reconcile(existing);
+            : store.reconcile(squaresThere());
 
         final int before = changes.get();
         if (!incomplete) migration().forgetArrivalsThatNoLongerExist();
@@ -1394,6 +1383,36 @@ public class AutonomySession
 
         dirty = unsaved && edits().isUnderWay();
     }
+    /**
+     * The squares of a cut the track editor holds and has not pasted: they count as there until the paste, or until the
+     * cut is let go of (FR-352).
+     */
+    private Supplier<Set<TileKey>> squaresCut = Collections::emptySet;
+
+    public void setSquaresCutSource(Supplier<Set<TileKey>> source)
+    {
+        this.squaresCut = source;
+    }
+
+    /**
+     * The squares whose settings stay, asked by the save and by the fold: every tile of every page, excluded ones too, as
+     * excluding must be reversible, and those of a cut on its way.
+     */
+    Set<TileKey> squaresThere()
+    {
+        Set<TileKey> there = new LinkedHashSet<>(squaresCut.get());
+
+        for (LayoutDiagram page : pages)
+        {
+            for (LayoutDiagramComponent component : page.getAll())
+            {
+                if (component != null) there.add(new TileKey(page.getName(), component.getX(), component.getY()));
+            }
+        }
+
+        return there;
+    }
+
     /**
      * How to look a train's length up (FR-046): a function, as the length lives on the Locomotive.  Null until
      * installed, and the checks using it are silent meanwhile.
