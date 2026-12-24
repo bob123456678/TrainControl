@@ -629,10 +629,12 @@ public final class RouteListPanel
 
                 if (input != null)
                 {
-                    int newId = Math.abs(Integer.parseInt(input));
+                    int newId = Integer.parseInt(input);
 
                     if (newId != currentRoute.getId())
                     {
+                        if (newId < 1) throw new NumberFormatException();
+
                         LayoutDiagram before = this.ui.shownDiagram();
 
                         if (!this.ui.getModel().changeRouteId(routeName, newId))

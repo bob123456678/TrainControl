@@ -1331,11 +1331,11 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Change Route ID, answered with text that is no number, says the id must be a positive integer and leaves the
-     * route its own id.
+     * Change Route ID, answered with text that is no number, 0 or a negative number (OB-653), says the id must be a
+     * positive integer and leaves the route its own id.
      *
      * MUTATION: in `RouteListPanel.changeRouteId`, `route.ui.errorIdMustBePositiveInteger` to
-     * `route.ui.errorDuplicateRouteId`.
+     * `route.ui.errorDuplicateRouteId`, or take out the check for a number under 1.
      */
     @Test
     public void testChangeRouteIdToTextSaysItMustBeANumberAndKeepsTheId() throws Exception
@@ -1344,16 +1344,21 @@ public class testTheRouteListShowsWhatRuns
 
         final int was = model.getRouteId(route);
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.type("abc")))
+        for (String typed : new String[] {"abc", "0", "-94713"})
         {
-            SwingUtilities.invokeLater(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.type(typed)))
+            {
+                SwingUtilities.invokeLater(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
 
-            assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to text did not say so: " + answering.asked());
+                assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to " + typed + " did not say so: "
+                    + answering.asked());
 
-            assertEquals(answering.asked().get(1), org.traincontrol.util.I18n.t("route.ui.errorIdMustBePositiveInteger"));
+                assertEquals(answering.asked().get(1),
+                    org.traincontrol.util.I18n.t("route.ui.errorIdMustBePositiveInteger"));
+            }
+
+            assertEquals(model.getRouteId(route), was, "the route lost its id to " + typed);
         }
-
-        assertEquals(model.getRouteId(route), was, "the route lost its id to a non-numeric answer");
     }
 
     /**
