@@ -10,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.beans.PropertyChangeListener;
 import javax.swing.Action;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
@@ -31,6 +32,11 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
     /** The bar at the tab edge where the page will go, on the window's drag layer. */
     private final JPanel mark = new JPanel();
     private final Timer scroller = new Timer(SCROLL_DELAY, e -> scroll());
+    /** Puts the tab down when the window is no longer the active one, as the release may go to the one that is. */
+    private final PropertyChangeListener away = e ->
+    {
+        if (e.getNewValue() == null) end();
+    };
 
     /** Where a tab was pressed, null when no press may become a drag. */
     private Point pressedAt;
@@ -76,6 +82,7 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
             JRootPane root = SwingUtilities.getRootPane(tabs);
             if (root != null) root.getLayeredPane().add(mark, JLayeredPane.DRAG_LAYER);
             KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this);
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("activeWindow", away);
             scroller.start();
         }
 
@@ -159,6 +166,7 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
         pointer = null;
         scroller.stop();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(this);
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().removePropertyChangeListener("activeWindow", away);
         tabs.setCursor(null);
 
         Container layer = mark.getParent();

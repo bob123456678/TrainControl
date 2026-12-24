@@ -15,6 +15,7 @@ import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JMenuItem;
@@ -313,6 +314,47 @@ public class testMovingTheKeyboardPages
         assertTrue(Components.waitFor(() -> !wire.systemCommandsSince(0, CS2Message.CMD_SYSSUB_STOP).isEmpty(), WAIT),
             "Escape did not turn the power off");
         wire.close();
+    }
+
+    /**
+     * A window that opens during a drag, whose release then goes elsewhere, puts the tab down: no bar stays, and a release
+     * over the tabs later moves nothing.
+     *
+     * MUTATION: in `KeyboardPageDrag.mouseDragged`, leave out the line on `away`, and the bar stays.
+     */
+    @Test
+    public void testAWindowOpeningPutsTheTabDown() throws Exception
+    {
+        assertTrue(Components.waitFor(ui::isActive, WAIT), "precondition: the window is not the active one");
+        List<String> were = titles();
+        press(over(3, 0.5));
+        drag(over(5, 0.8));
+        assertEquals(marks().size(), 1, "precondition: no bar shows the drag");
+
+        JDialog message = Components.onTheEventThread(() -> new JDialog(ui));
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                message.setSize(200, 100);
+                message.setVisible(true);
+                return null;
+            });
+            assertTrue(Components.waitFor(() -> !ui.isActive(), WAIT), "precondition: the new window is not the active one");
+            Components.settle();
+            assertEquals(marks().size(), 0, "the bar is still there");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                message.dispose();
+                return null;
+            });
+        }
+
+        release(over(5, 0.8));
+        assertEquals(titles(), were, "the page moved");
     }
 
     /**
