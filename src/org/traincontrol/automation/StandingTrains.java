@@ -169,7 +169,7 @@ public final class StandingTrains
                     // reserved Point carries.
                     anchor = head;
 
-                    Map.Entry<String, List<Edge>> tail = tailOfTheRun(running, head);
+                    Map.Entry<String, List<Edge>> tail = tailOfTheRun(running, head, owner.getReachedMilestones(loc));
 
                     side = tail.getKey();
                     road = tail.getValue();
@@ -186,9 +186,9 @@ public final class StandingTrains
      * The side a running train came in by at its head and the road it drove there: from the leg it drove to get there,
      * else what the head records (MT-438).  Also what a journey that fails part way leaves the train with (OB-493).
      */
-    Map.Entry<String, List<Edge>> tailOfTheRun(List<Edge> running, Point head)
+    Map.Entry<String, List<Edge>> tailOfTheRun(List<Edge> running, Point head, List<Point> milestones)
     {
-        List<Edge> driven = whatItHasDriven(running, head);
+        List<Edge> driven = whatItHasDriven(running, head, milestones);
 
         if (driven.isEmpty())
         {
@@ -211,49 +211,16 @@ public final class StandingTrains
     }
 
     /**
-     * The part of a path a train has already driven, ending at the head (MT-438); empty where the head is the start of
-     * the path.  By PLACE, not object: a run may report a milestone on a different copy of a square than the path
-     * names.
+     * The part of a path a train has driven, to its last visit of the head: a trip has one milestone for each edge's end,
+     * after the start's (OB-651).  Empty where nothing is driven yet, or the milestones are another path's.
      */
-    private List<Edge> whatItHasDriven(List<Edge> path, Point head)
+    private List<Edge> whatItHasDriven(List<Edge> path, Point head, List<Point> milestones)
     {
-        List<Edge> driven = new ArrayList<>();
+        int driven = milestones == null ? 0 : milestones.lastIndexOf(head);
 
-        if (head == null) return driven;
+        if (driven < 1 || driven > path.size() || path.get(driven - 1).getEnd() != head) return new ArrayList<>();
 
-        // THE HEAD IS THE START OF THE PATH, so nothing is driven yet - BY IDENTITY ONLY: by place, a first leg that
-        // REVERSES IN PLACE ends at another copy of the start square and HAS been driven.
-        if (path.get(0) != null && path.get(0).getStart() == head) return driven;
-
-        for (Edge leg : path)
-        {
-            if (leg.getStart() == null || leg.getEnd() == null) break;
-
-            driven.add(leg);
-
-            // IDENTITY FIRST, PLACE SECOND: `isSamePlaceAs` matches every copy, so a path passing a square twice would
-            // be truncated at the earlier copy.  The place test stays as fallback, since a milestone can be reported on
-            // a different copy.
-            if (leg.getEnd() == head) return driven;
-        }
-
-        // NO COPY OF IT MATCHED BY IDENTITY, so ask by place - the later match, as `cameFromAlong` does.
-        List<Edge> byPlace = new ArrayList<>();
-
-        for (int at = 0; at < path.size(); at++)
-        {
-            Edge leg = path.get(at);
-
-            if (leg.getStart() == null || leg.getEnd() == null) break;
-
-            if (leg.getEnd().isSamePlaceAs(head)) byPlace = new ArrayList<>(path.subList(0, at + 1));
-        }
-
-        if (!byPlace.isEmpty()) return byPlace;
-
-        // The head is not on the path (a milestone from an earlier run, or a replaced path): nothing can be said about
-        // its way, so the caller keeps what the Point itself records.
-        return new ArrayList<>();
+        return new ArrayList<>(path.subList(0, driven));
     }
 
     /**

@@ -730,7 +730,7 @@ public final class Journeys
                                 : owner.standingTrains().lastMilestone(loc);
                             // The side and road the running walk claims track by, read before the unlock clears the start.
                             Map.Entry<String, List<Edge>> tail = reached == null ? null
-                                : owner.standingTrains().tailOfTheRun(path, reached);
+                                : owner.standingTrains().tailOfTheRun(path, reached, mine.milestones);
 
                             owner.unlockPath(path, loc, mine);
 

@@ -1,8 +1,8 @@
 package org.traincontrol.automation;
 
+import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** A train's trip, claim to end; others read it unlocked. */
 final class Trip
@@ -18,11 +18,11 @@ final class Trip
     // Where it stands, locked but not under way (OB-631)
     Point unrunAt;
 
-    // Its tail passed
-    final Set<Edge> cleared = ConcurrentHashMap.newKeySet();
+    // Its tail passed, by pass (OB-651)
+    final List<Edge> cleared = new CopyOnWriteArrayList<>();
 
     // Given back
-    final Set<Edge> releasedEarly = ConcurrentHashMap.newKeySet();
+    final List<Edge> releasedEarly = new CopyOnWriteArrayList<>();
 
     // For a failure (OB-493)
     Point turnedAt;
@@ -31,5 +31,11 @@ final class Trip
     {
         this.path = path;
         this.reversals = reversals;
+    }
+
+    /** Whether `passes` has every pass of it. */
+    boolean isDoneWith(Edge e, List<Edge> passes)
+    {
+        return passes.contains(e) && Collections.frequency(passes, e) >= Collections.frequency(path, e);
     }
 }

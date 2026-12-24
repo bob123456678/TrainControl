@@ -44,10 +44,12 @@ public class testStandingRoads
     }
 
     @SuppressWarnings("unchecked")
-    private static List<Edge> driven(List<Edge> path, Point head) throws Exception
+    private static List<Edge> driven(List<Edge> path, Point head, Point... milestones) throws Exception
     {
-        return (List<Edge>) call(new StandingTrains(null), StandingTrains.class, "whatItHasDriven",
-            new Class<?>[] {List.class, Point.class}, path, head);
+        Class<?>[] types = {List.class, Point.class, List.class};
+
+        return (List<Edge>) call(new StandingTrains(null), StandingTrains.class, "whatItHasDriven", types, path, head,
+            Arrays.asList(milestones));
     }
 
     private static String sideLeftBy(String square, String... places) throws Exception
@@ -103,33 +105,30 @@ public class testStandingRoads
     }
 
     /**
-     * What a running train has driven ends at the LATER copy of the square it reports, by place, when no copy of it is
-     * the very Point reported, and is nothing where the square is not on the path or the head is the path's start.
+     * What a running train has driven ends at the visit it is on of the point it is at, though the path passes that point
+     * before or after, or sets off from it (OB-651), and is nothing at the start or where the milestones are another
+     * path's.
      *
-     * MUTATION: in `whatItHasDriven`, keep the FIRST place match (add `&& byPlace.isEmpty()`) and the earlier pass of a
-     * square drops the rest of what was driven.
+     * MUTATION: in `StandingTrains.whatItHasDriven`, take `indexOf` for `lastIndexOf`, and the way since the first visit
+     * is dropped; or drop the test of `getEnd() != head`, and another path's milestones name a road.
      */
     @Test
     public void testWhatATrainHasDrivenEndsWhereItIs() throws Exception
     {
-        Point a = at("A", null);
-        Point b = at("B", "shared");
-        Point b2 = at("B2", "shared");
-        Point b3 = at("B3", "shared");
-        Point c = at("C", null);
-        Edge first = edge(a, b);
-        Edge second = edge(b, c);
-        Edge third = edge(c, b2);
-        List<Edge> path = Arrays.asList(first, second, third);
+        Point a = at("A", null), b = at("B", null), c = at("C", null);
+        Point[] milestones = {a, b, c, b, a, c};
+        List<Edge> path = new ArrayList<>();
 
-        assertEquals(driven(path, b3), path, "a copy not on the path: the later pass of its square");
-        assertEquals(driven(path, b2), path, "the very Point is found by identity");
-        assertEquals(driven(path, b), Arrays.asList(first), "the earlier copy stops at the earlier leg");
-        assertTrue(driven(path, at("Z", null)).isEmpty(), "a square off the path is nothing driven");
-        assertTrue(driven(path, a).isEmpty(), "the start of the path is nothing driven");
-        assertTrue(driven(path, null).isEmpty(), "no head, nothing driven");
-        assertEquals(driven(Arrays.asList(first, edge(b, null), third), b3), Arrays.asList(first),
-            "the walk stops at an edge with no end");
+        for (int i = 1; i < milestones.length; i++) path.add(edge(milestones[i - 1], milestones[i]));
+
+        for (int driven = 0; driven <= path.size(); driven++)
+        {
+            assertEquals(driven(path, milestones[driven], Arrays.copyOf(milestones, driven + 1)), path.subList(0, driven),
+                "edges driven: " + driven);
+        }
+
+        assertTrue(driven(path, c, a, c).isEmpty(), "the milestones of another path are nothing driven");
+        assertTrue(driven(path, a, c, b, c, b, c, b, a).isEmpty(), "nor are more of them than the path has edges");
     }
 
     /**
