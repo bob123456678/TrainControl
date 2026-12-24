@@ -167,12 +167,12 @@ public final class SetupTrains
 
         if (standing != null && standing != copy && standing.isSamePlaceAs(copy))
         {
-            Side will = owner.getStationIndex().facingsAt(square).get(standing.getName());
+            Side will = owner.stations().facingsFor(square).get(standing.getName());
 
             if (will != null) return will;
         }
 
-        return owner.getStationIndex().facingsAt(square).get(copy.getName());
+        return owner.stations().facingsFor(square).get(copy.getName());
     }
 
     /**

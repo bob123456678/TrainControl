@@ -97,7 +97,7 @@ public final class SessionEdits
     }
 
     /** How far each Point of the railway was turned with its square, in quarters clockwise. */
-    private final Map<Point, Integer> turned = new IdentityHashMap<>();
+    private final Map<Point, Integer> turned = Collections.synchronizedMap(new IdentityHashMap<>());
 
     /** Turns the railway's copies of squares turned in the setup, and the way their trains came in. */
     void turnTheRailway(Map<TileKey, Integer> turns)
@@ -110,6 +110,23 @@ public final class SessionEdits
             Integer by = point.getSquare() == null ? null : turns.get(AutonomyCompanionStore.parseTileKey(point.getSquare()));
             if (by != null) turn(point, by);
         }
+    }
+
+    /** The railway's copies of a square whose piece lies turned, with their facings now; none for any other square. */
+    Map<String, Side> copiesTurned(TileKey square)
+    {
+        Map<String, Side> copies = new LinkedHashMap<>();
+
+        synchronized (turned)
+        {
+            turned.forEach((copy, by) ->
+            {
+                if (by % 4 != 0 && copy.getCopyFacing() != null && String.valueOf(square).equals(copy.getSquare()))
+                    copies.put(copy.getName(), sideNamed(copy.getCopyFacing()));
+            });
+        }
+
+        return copies;
     }
 
     private void turn(Point point, int by)

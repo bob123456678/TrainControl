@@ -93,11 +93,13 @@ public final class SetupStations
 
     /**
      * Every copy of a station and which way a train on it would face, in build order; the first copy may be one that
-     * cannot leave.  Empty with no setup or when not a Point.
+     * cannot leave.  Empty with no setup or when not a Point.  While its piece lies turned, the railway's own, which
+     * turned along: the build has fewer or none, as the piece may meet no track (OB-689).
      */
     public Map<String, Side> facingsFor(TileKey tile)
     {
-        return owner.getStationIndex().facingsAt(tile);
+        Map<String, Side> turned = owner.edits().copiesTurned(tile);
+        return turned.isEmpty() ? owner.getStationIndex().facingsAt(tile) : turned;
     }
 
     /**
