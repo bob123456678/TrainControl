@@ -2196,7 +2196,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void forgetClosedWindows()
     {
-        this.popups.removeIf(LayoutPopupWindow::isClosed);
+        this.popups.removeIf(popup -> !popup.isDisplayable());
         this.model.updateDiagramTiles();
         this.diagramTileRegistry.forgetClosedWindows();
     }

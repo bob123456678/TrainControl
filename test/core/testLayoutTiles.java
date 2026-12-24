@@ -131,12 +131,10 @@ public class testLayoutTiles
         });
 
         final JPanel visibleParent = new JPanel();
-        final org.traincontrol.gui.widgets.PositionAwareJFrame closedParent =
-            new org.traincontrol.gui.widgets.PositionAwareJFrame();
-        closedParent.dispose();
+        final javax.swing.JFrame closedParent = new javax.swing.JFrame();
 
         assertTrue(visibleParent.isVisible(), "filler tiles must never be pruned");
-        assertTrue(closedParent.isClosed(), "churn tiles must be pruned by updateTiles");
+        assertFalse(closedParent.isDisplayable(), "churn tiles must be pruned by updateTiles");
 
         // A null component keeps LayoutLabel cheap - updateImage() is a no-op for it, which isolates
         // the test to the collection access itself.

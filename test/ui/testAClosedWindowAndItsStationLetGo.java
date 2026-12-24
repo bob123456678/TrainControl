@@ -428,7 +428,7 @@ public class testAClosedWindowAndItsStationLetGo
      * its autonomy pictures published before it is sized or shown, and the second failing: once the first shows, its
      * squares still follow each of them (OB-690).
      *
-     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()` or `parent.isDisplayable()`, and none follows.
+     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()`, and none follows.
      */
     @Test(timeOut = 200000)
     public void testAPageWindowFollowsWhatChangedWhileItOpened() throws Exception

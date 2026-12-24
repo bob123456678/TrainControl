@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics;
 import java.awt.Image;
+import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -29,7 +30,6 @@ import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
-import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 
@@ -587,12 +587,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         this.setImage(false);
     }
     
-    /** False once its window is closed, or with none (an export): what holds it then drops it (OB-690). */
+    /**
+     * False once its window is closed, or with none (an export): what holds it then drops it.  Not asked by visibility:
+     * a window is displayable from its constructor's `pack` until it is disposed, shown yet or not (OB-690).
+     */
     @Override
     public boolean isParentVisible()
     {
-        return this.parent != null
-            && !(this.parent instanceof PositionAwareJFrame && ((PositionAwareJFrame) this.parent).isClosed());
+        return this.parent != null && (!(this.parent instanceof Window) || this.parent.isDisplayable());
     }
 
     /**

@@ -2,6 +2,7 @@ package org.traincontrol.gui.layout;
 
 import java.util.Arrays;
 import java.util.Collections;
+import javax.swing.JFrame;
 import javax.swing.JPanel;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -9,7 +10,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import static support.Components.onTheEventThread;
 
 /**
@@ -86,8 +86,8 @@ public class testDiagramTileRegistry
      * A label of a window built but not shown yet takes the picture and the mark published meanwhile and stays
      * registered; closing the window lets it go (OB-690).
      *
-     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()` or `parent.isDisplayable()`, and the label is
-     * gone before its window shows; drop the `isClosed` test, and it outlives the window.
+     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()`, and the label is gone before its window
+     * shows; ask only for a parent, and it outlives the window.
      */
     @Test
     public void testALabelOfAWindowNotShownYetStaysUntilItCloses()
@@ -95,8 +95,10 @@ public class testDiagramTileRegistry
         Object[] seen = onTheEventThread(() ->
         {
             DiagramTileRegistry registry = new DiagramTileRegistry();
-            PositionAwareJFrame window = new PositionAwareJFrame();
+            JFrame window = new JFrame();
             LayoutLabel label = new LayoutLabel(null, window, 30, null, false);
+
+            window.pack();
 
             registry.register(SQUARE, label);
             registry.publish(Collections.singletonMap(SQUARE, PATH));
