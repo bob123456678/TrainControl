@@ -15,6 +15,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import org.traincontrol.base.Accessory;
@@ -78,6 +79,68 @@ public final class RouteEditing
     public static JTable conditionTable(RouteEditorWindow frame)
     {
         return table(frame, "ConditionTable");
+    }
+
+    /** What a claim does with the route editor it opened. */
+    public interface OnTheEditor
+    {
+        void run(RouteEditorWindow frame) throws Exception;
+    }
+
+    /** Builds a route editor on the event thread, runs the claim on it, and disposes it whatever the claim does. */
+    public static void with(java.util.concurrent.Callable<RouteEditorWindow> built, OnTheEditor claim) throws Exception
+    {
+        final RouteEditorWindow frame = Components.onTheEventThread(built);
+
+        try
+        {
+            claim.run(frame);
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            Components.run(frame::dispose);
+        }
+    }
+
+    /** Shows an editor built by {@link #with}, at the size its parts ask for. */
+    public static void show(final RouteEditorWindow frame)
+    {
+        Components.run(() ->
+        {
+            frame.pack();
+            frame.setVisible(true);
+        });
+    }
+
+    /** Hands the editor these lines one after the other, as Capture does. */
+    public static void append(final RouteEditorWindow frame, final String... lines)
+    {
+        Components.run(() ->
+        {
+            for (String line : lines) frame.appendCommand(line);
+        });
+    }
+
+    /** The same, each command as the line it is stored as. */
+    public static void append(RouteEditorWindow frame, RouteCommand... commands)
+    {
+        append(frame, java.util.Arrays.stream(commands).map(c -> c.toLine(null).trim()).toArray(String[]::new));
+    }
+
+    /** Clicks a mark of a command row, one of `RouteEditorWindow`'s: Move Up, Move Down, copy, delete. */
+    public static void clickMark(final RouteEditorWindow frame, final int row, final String mark)
+    {
+        Components.run(() -> frame.clickCommandMarkForTest(row, mark));
+    }
+
+    /** Adds a command row through the window's own method, past a button that is hidden or grayed. */
+    public static void addACommandUnasked(final RouteEditorWindow frame) throws Exception
+    {
+        final java.lang.reflect.Method addTo = Reflect.method(RouteEditorWindow.class, "addTo", JTable.class);
+
+        Components.run(() -> addTo.invoke(frame, commandTable(frame)));
     }
 
     /** A private method of a route editor table that takes one int, called as the table calls it. */
@@ -459,6 +522,45 @@ public final class RouteEditing
         });
     }
 
+    /** The fields of the window's top line: the route's name, its sensor, its trigger, and Fire Automatically. */
+    public static JTextField nameField(RouteEditorWindow frame)
+    {
+        return beside(frame, "route.ui.frameName", JTextField.class);
+    }
+
+    public static JTextField sensorField(RouteEditorWindow frame)
+    {
+        return beside(frame, "route.ui.frameS88", JTextField.class);
+    }
+
+    public static JComboBox<?> triggerBox(RouteEditorWindow frame)
+    {
+        return beside(frame, "route.ui.frameTrigger", JComboBox.class);
+    }
+
+    public static AbstractButton automaticBox(RouteEditorWindow frame)
+    {
+        return Components.withText(frame, I18n.t("route.ui.frameEnabled"));
+    }
+
+    /** The delay the editor shows for a command that asks for this one. */
+    public static int delayShownFor(int asked)
+    {
+        return Reflect.<Integer>call(RouteEditorWindow.class, null, "delayTheRailwayWillUse", asked);
+    }
+
+    /** The delay a command has once `text` is typed into its delay cell, which held `before`. */
+    public static int delayTyped(String text, int before)
+    {
+        return Reflect.<Integer>call(RouteEditorWindow.class, null, "delayOf", text, before);
+    }
+
+    /** The name of the route the editor was opened on; empty for a new one. */
+    public static String openedOn(RouteEditorWindow frame) throws ReflectiveOperationException
+    {
+        return (String) Reflect.get(RouteEditorWindow.class, frame, "originalName");
+    }
+
     /** The condition line of this kind at this address. */
     public static int conditionLine(JTable conditions, org.traincontrol.base.CommandRow.Kind kind, int address)
     {
@@ -561,9 +663,15 @@ public final class RouteEditing
     /** A route's commands, each as its stored line: "12,1 | 13,0 | 31,0,300 | Route Yard lights". */
     public static String commandsOf(Route route)
     {
+        return commandsOf(route.getRoute());
+    }
+
+    /** The same for a list of commands, such as what an open editor would save. */
+    public static String commandsOf(List<RouteCommand> commands)
+    {
         StringBuilder out = new StringBuilder();
 
-        for (RouteCommand command : route.getRoute())
+        for (RouteCommand command : commands)
         {
             out.append(out.length() == 0 ? "" : " | ").append(command.toLine(null).trim());
         }

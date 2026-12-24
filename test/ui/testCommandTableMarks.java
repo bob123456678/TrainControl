@@ -1,17 +1,21 @@
 package ui;
 
+import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
+import support.Components;
 import support.Display;
+import support.RouteEditing;
 
 /**
  * The marks at the end of a command row, and Move Up and Move Down (FR-162), do exactly what they say (MT-029).  The
- * marks are values the table PAINTS rather than buttons in a cell, so this drives the same private methods a click
- * calls, which keeps it from becoming a second implementation of move and delete.
+ * marks are values the table PAINTS rather than buttons in a cell, so a click on one is `RouteEditing.clickMark`, which
+ * calls what the click calls.
  *
  * @author Adam
  */
@@ -23,21 +27,12 @@ public class testCommandTableMarks
     @Test
     public void testEachMarkActsOnExactlyOneRow() throws Exception
     {
-        needsADisplay();
+        Display.needed("the route editor is a window");
 
-        final RouteEditorWindow frame = open();
-
-        try
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
             // Three rows, each identifiable by its accessory address
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                for (int address : new int[] {11, 12, 13})
-                {
-                    frame.appendCommand(RouteCommand.RouteCommandAccessory(address,
-                        Accessory.accessoryDecoderType.MM2, true).toLine(null).trim());
-                }
-            });
+            RouteEditing.append(frame, turned(11), turned(12), turned(13));
 
             assertEquals(frame.commandRowCountForTest(), 3, "the three rows were not added");
 
@@ -49,7 +44,7 @@ public class testCommandTableMarks
                 + "which one moved");
 
             // the moves
-            act(frame, 0, RouteEditorWindow.markMoveDown());
+            RouteEditing.clickMark(frame, 0, RouteEditorWindow.markMoveDown());
 
             assertEquals(frame.commandRowCountForTest(), 3, "moving a row changed how many there are");
 
@@ -57,14 +52,14 @@ public class testCommandTableMarks
             assertEquals(target(frame, 1), first, "the moved row is not where it was moved to");
             assertEquals(target(frame, 2), third, "a row nobody touched moved");
 
-            act(frame, 1, RouteEditorWindow.markMoveUp());
+            RouteEditing.clickMark(frame, 1, RouteEditorWindow.markMoveUp());
 
             assertEquals(target(frame, 0), first, "moving it back up did not restore the order - the "
                 + "arrows must leave a row where they put it, not spring back");
             assertEquals(target(frame, 1), second);
 
             // duplicate
-            act(frame, 0, RouteEditorWindow.markCopy());
+            RouteEditing.clickMark(frame, 0, RouteEditorWindow.markCopy());
 
             assertEquals(frame.commandRowCountForTest(), 4,
                 "duplicate made " + (frame.commandRowCountForTest() - 3) + " copies rather than one. "
@@ -76,7 +71,7 @@ public class testCommandTableMarks
                 + "the reason to copy a row is that the next command is nearly the same one");
 
             // delete
-            act(frame, 1, RouteEditorWindow.markDelete());
+            RouteEditing.clickMark(frame, 1, RouteEditorWindow.markDelete());
 
             assertEquals(frame.commandRowCountForTest(), 3,
                 "delete removed " + (4 - frame.commandRowCountForTest()) + " rows rather than one");
@@ -84,25 +79,7 @@ public class testCommandTableMarks
             assertEquals(target(frame, 0), first, "delete took the wrong row");
             assertEquals(target(frame, 1), second, "delete took the wrong row");
             assertEquals(target(frame, 2), third, "delete took the wrong row");
-        }
-        finally
-        {
-            close(frame);
-        }
-    }
-
-    private String target(RouteEditorWindow frame, int row)
-    {
-        org.traincontrol.base.CommandRow r = frame.commandRowForTest(row);
-
-        assertNotNull(r, "row " + row + " holds nothing");
-
-        return r.getTarget();
-    }
-
-    private void act(final RouteEditorWindow frame, final int row, final String mark) throws Exception
-    {
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame.clickCommandMarkForTest(row, mark));
+        });
     }
 
     /**
@@ -115,11 +92,9 @@ public class testCommandTableMarks
     @Test
     public void testAnEmergencyStopStandsAlone() throws Exception
     {
-        needsADisplay();
+        Display.needed("the route editor is a window");
 
-        final RouteEditorWindow frame = open();
-
-        try
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
             final String alone = I18n.f("route.ui.frameStopStandsAlone", I18n.t("route.kind.STOP"),
                 I18n.t("route.kind.ROUTE"));
@@ -128,52 +103,37 @@ public class testCommandTableMarks
             assertTrue(alone.contains(I18n.t("route.kind.STOP")) && alone.contains(I18n.t("route.kind.ROUTE")),
                 "the editor's refusal does not name its rows as the editor labels them: " + alone);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                frame.appendCommand(RouteCommand.RouteCommandStop().toLine(null).trim()));
+            RouteEditing.append(frame, RouteCommand.RouteCommandStop());
 
             assertEquals(frame.commandRowCountForTest(), 1, "precondition: the stop was not added");
 
-            final java.util.List<java.util.List<String>> problems = new java.util.ArrayList<>();
+            assertFalse(Components.onTheEventThread(frame::problemsForTest).contains(alone),
+                "CONTROL: an emergency stop on its own is refused");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> problems.add(frame.problemsForTest()));
+            RouteEditing.append(frame, turned(11));
 
-            assertFalse(problems.get(0).contains(alone), "CONTROL: an emergency stop on its own is refused");
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                frame.appendCommand(RouteCommand.RouteCommandAccessory(11, Accessory.accessoryDecoderType.MM2, true)
-                    .toLine(null).trim());
-
-                problems.add(frame.problemsForTest());
-            });
+            List<String> problems = Components.onTheEventThread(frame::problemsForTest);
 
             assertEquals(frame.commandRowCountForTest(), 2, "precondition: the switch was not added");
 
-            assertTrue(problems.get(1).contains(alone), "the editor would save an emergency stop among other commands: "
-                + problems.get(1));
-        }
-        finally
-        {
-            close(frame);
-        }
+            assertTrue(problems.contains(alone), "the editor would save an emergency stop among other commands: "
+                + problems);
+        });
     }
 
-    private static RouteEditorWindow open() throws Exception
+    /** The command that turns the MM2 accessory at this address. */
+    private static RouteCommand turned(int address)
     {
-        final RouteEditorWindow[] frame = new RouteEditorWindow[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0] = new RouteEditorWindow(null, null));
-
-        return frame[0];
+        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 
-    private static void close(final RouteEditorWindow frame) throws Exception
+    /** What a command row names. */
+    private static String target(RouteEditorWindow frame, int row)
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame.dispose());
-    }
+        CommandRow held = frame.commandRowForTest(row);
 
-    private static void needsADisplay()
-    {
-        Display.needed("the route editor is a window");
+        assertNotNull(held, "row " + row + " holds nothing");
+
+        return held.getTarget();
     }
 }

@@ -1,16 +1,25 @@
 package ui;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import static org.testng.Assert.*;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.marklin.MarklinRoute;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.RouteEditing;
+import support.TestStation;
 
 /**
  * Capturing a route by working the railway, which is the route editor's most useful trick: the user ticks a box, throws
@@ -21,30 +30,25 @@ import support.Display;
  */
 public class testRouteCapture
 {
-    // High addresses, the convention testAccessory follows.
-    //
-    // This claimed 71, 72 and 73 against a control station initialized from the operator's REAL
-    // accessory database - three addresses a layout is quite likely to be using.  Creating an
-    // accessory at an address that already has one is not a test failure, it is a test quietly
-    // altering somebody's railway.
+    /** Its accessories sit at high addresses, which no layout is likely to use. */
     private static MarklinControlStation model;
 
     /**
      * THE OPERATOR'S RAILWAY IS NOT THIS TEST'S TO OPEN (OB-111): init() loads the layout preference, which on his
      * machine is his live layout.
      */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
     }
 
-    @org.testng.annotations.AfterClass
+    @AfterClass
     public static void putTheLayoutPreferenceBack()
     {
         if (sandbox != null) sandbox.close();
@@ -112,28 +116,20 @@ public class testRouteCapture
     @Test
     public void testTheNewEditorAppendsACapturedCommand() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
         MarklinAccessory signal = model.newSignal(293, Accessory.accessoryDecoderType.MM2, false);
 
         signal.setSwitched(true);
 
-        final String captured = signal.toAccessorySettingString();
-
-        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
-            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
+            RouteEditing.append(frame, signal.toAccessorySettingString());
 
-            frame[0].appendCommand(captured);
+            assertEquals(frame.commandCount(), 1,
+                "a captured command did not reach the command list, so the box would tick and nothing "
+                + "would happen");
         });
-
-        assertEquals(frame[0].commandCount(), 1,
-            "a captured command did not reach the command list, so the box would tick and nothing "
-            + "would happen");
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
     }
 
     /**
@@ -145,17 +141,13 @@ public class testRouteCapture
     @Test
     public void testACapturedThrowKeepsEveryReversal() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
         // Each captured line settles the captured rows before it; the last is a throw
-        final org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
-            "locdir,BR 86,forward", "locdir,BR 86,reverse", "locdir,BR 86,reverse,5000",
-            switchLine(1, true).toLine(null));
-
-        assertEquals(savedAs(frame), "locdir,BR 86,forward | locdir,BR 86,reverse | locdir,BR 86,reverse,5000 | 1,1",
+        assertEquals(savedAfterCapturing(Collections.emptyList(), "locdir,BR 86,forward", "locdir,BR 86,reverse",
+            "locdir,BR 86,reverse,5000", switchLine(1, true).toLine(null)),
+            "locdir,BR 86,forward | locdir,BR 86,reverse | locdir,BR 86,reverse,5000 | 1,1",
             "a captured throw merged the reversals, or let one replace the direction before it");
-
-        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
     }
 
     /**
@@ -168,7 +160,7 @@ public class testRouteCapture
     @Test
     public void testACaptureLeavesHandMadeStepsAroundAReversal() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
         assertHandStepsSurviveACapture(RouteCommand.locomotiveReverse("BR 86"));
     }
@@ -181,23 +173,19 @@ public class testRouteCapture
     @Test
     public void testACaptureLeavesHandMadeStepsAroundADirection() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
         assertHandStepsSurviveACapture(RouteCommand.RouteCommandLocomotiveDirection("BR 86",
-            org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD));
+            Locomotive.locDirection.DIR_BACKWARD));
     }
 
     /** Speed 40, `middle`, speed 30 as a saved route, then one captured throw: all four rows, in that order. */
     private static void assertHandStepsSurviveACapture(RouteCommand middle) throws Exception
     {
-        org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(
-            RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 40), middle,
-            RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 30)), switchLine(1, true).toLine(null));
-
-        assertEquals(savedAs(frame), "locspeed,BR 86,40 | " + middle.toLine(null).trim() + " | locspeed,BR 86,30 | 1,1",
+        assertEquals(savedAfterCapturing(Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 40), middle,
+            RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 30)), switchLine(1, true).toLine(null)),
+            "locspeed,BR 86,40 | " + middle.toLine(null).trim() + " | locspeed,BR 86,30 | 1,1",
             "a captured throw merged or dropped the user's own locomotive steps");
-
-        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
     }
 
     /**
@@ -209,16 +197,12 @@ public class testRouteCapture
     @Test
     public void testACaptureCollapsesItsOwnThrowsOnly() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
-        org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(switchLine(7, false),
-            RouteCommand.RouteCommandRoute("Yard")), switchLine(7, true).toLine(null), switchLine(7, false).toLine(null),
-            switchLine(7, true).toLine(null));
-
-        assertEquals(savedAs(frame), "7,0 | Route Yard | 7,1",
+        assertEquals(savedAfterCapturing(Arrays.asList(switchLine(7, false), RouteCommand.RouteCommandRoute("Yard")),
+            switchLine(7, true).toLine(null), switchLine(7, false).toLine(null), switchLine(7, true).toLine(null)),
+            "7,0 | Route Yard | 7,1",
             "three throws of one switch did not settle to one row, or took the user's own rows with them");
-
-        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
     }
 
     private static RouteCommand switchLine(int address, boolean turn)
@@ -226,104 +210,77 @@ public class testRouteCapture
         return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, turn);
     }
 
-    /** A route editor opened on these saved commands, with these lines then captured into it, on the event thread. */
-    private static org.traincontrol.gui.route.RouteEditorWindow handMadeThenCaptured(List<RouteCommand> saved,
-        String... captured) throws Exception
+    /** What Save would write, the editor opened on these saved commands and these lines then captured into it. */
+    private static String savedAfterCapturing(List<RouteCommand> saved, String... captured) throws Exception
     {
-        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
+        final String[] lines = new String[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        RouteEditing.with(() -> new RouteEditorWindow(null, "Hand",
+            new MarklinRoute(model, "Hand", 47529, saved, 0, null, false, null)), frame ->
         {
-            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, "Hand",
-                new org.traincontrol.marklin.MarklinRoute(model, "Hand", 47529, saved, 0, null, false, null));
+            RouteEditing.append(frame, captured);
 
-            for (String line : captured) frame[0].appendCommand(line);
+            lines[0] = RouteEditing.commandsOf(frame.commandsAsSaved());
         });
 
-        return frame[0];
+        return lines[0];
     }
 
-    /** What Save would write, one line a command, joined by " | ". */
-    private static String savedAs(org.traincontrol.gui.route.RouteEditorWindow frame)
+    private static void needsADisplay()
     {
-        StringBuilder lines = new StringBuilder();
-
-        for (RouteCommand command : frame.commandsAsSaved())
-        {
-            lines.append(lines.length() == 0 ? "" : " | ").append(command.toLine(null).trim());
-        }
-
-        return lines.toString();
+        Display.needed("the route editor is a window - this needs a display");
     }
 
     /**
      * A command the editor has no controls for keeps its PLACE when the rows around it are edited.
      *
-     * The order is the route.  A sub-route call sitting between two turnouts has to still sit between
-     * them after the user deletes one of the other rows - and it did not: kept commands were held in a
-     * map keyed by the position they had when the route was loaded, while the editable rows moved
-     * around underneath them.  Deleting the first row put the sub-route call on the wrong side of the
-     * second, silently, having never shown it in the table at all.
+     * The order is the route: a sub-route call between two turnouts still sits between them after the row above it is
+     * deleted.
      */
     @Test
     public void testAKeptCommandStaysWhereItWasWhenARowIsDeleted() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
-        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
-            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
-
             // An editable command, one the editor has no controls for, then another editable one
-            frame[0].appendCommand(RouteCommand.RouteCommandAccessory(
-                1, Accessory.accessoryDecoderType.MM2, true).toLine(null));
+            RouteEditing.append(frame, switchLine(1, true), RouteCommand.RouteCommandRoute("Yard"), switchLine(5, true));
 
-            frame[0].appendCommand(RouteCommand.RouteCommandRoute("Yard").toLine(null));
+            assertEquals(frame.commandCount(), 3,
+                "a command with no controls must still occupy a row - hiding it is what let it drift");
 
-            frame[0].appendCommand(RouteCommand.RouteCommandAccessory(
-                5, Accessory.accessoryDecoderType.MM2, true).toLine(null));
+            assertTrue(frame.commandsAsSaved().get(1).isRoute(),
+                "the kept command should sit between the two turnouts, where it was put");
+
+            Components.run(() -> frame.removeCommandAt(0));
+
+            List<RouteCommand> after = frame.commandsAsSaved();
+
+            assertEquals(after.size(), 2);
+
+            assertTrue(after.get(0).isRoute(),
+                "deleting the row ABOVE a kept command moved that command below the row beneath it - the "
+                + "sub-route now runs after the turnout instead of before it, and nothing on screen said "
+                + "so");
+
+            assertEquals(after.get(1).getAddress(), 5);
         });
-
-        assertEquals(frame[0].commandCount(), 3,
-            "a command with no controls must still occupy a row - hiding it is what let it drift");
-
-        List<RouteCommand> before = frame[0].commandsAsSaved();
-
-        assertTrue(before.get(1).isRoute(),
-            "the kept command should sit between the two turnouts, where it was put");
-
-        // Delete the FIRST row, which is the ordinary edit that used to move the kept command
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].removeCommandAt(0));
-
-        List<RouteCommand> after = frame[0].commandsAsSaved();
-
-        assertEquals(after.size(), 2);
-
-        assertTrue(after.get(0).isRoute(),
-            "deleting the row ABOVE a kept command moved that command below the row beneath it - the "
-            + "sub-route now runs after the turnout instead of before it, and nothing on screen said "
-            + "so");
-
-        assertEquals(after.get(1).getAddress(), 5);
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
     }
 
     /** A line that means nothing is ignored rather than ending the capture. */
     @Test
     public void testRubbishDoesNotBreakACapture() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
-        final org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
-            "this is not a command", null, "");
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
+        {
+            RouteEditing.append(frame, "this is not a command", null, "");
 
-        assertEquals(frame.commandCount(), 0,
-            "rubbish was captured as a command");
-
-        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+            assertEquals(frame.commandCount(), 0,
+                "rubbish was captured as a command");
+        });
     }
 
     /**
@@ -336,7 +293,7 @@ public class testRouteCapture
     @Test
     public void testCaptureCanBePointedAtTheConditions() throws Exception
     {
-        Display.needed("the route editor is a window - this needs a display");
+        needsADisplay();
 
         MarklinAccessory turnout = model.newSwitch(294, Accessory.accessoryDecoderType.MM2, false);
 
@@ -344,34 +301,25 @@ public class testRouteCapture
 
         final String captured = turnout.toAccessorySettingString();
 
-        final org.traincontrol.gui.route.RouteEditorWindow[] frame =
-            new org.traincontrol.gui.route.RouteEditorWindow[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
-            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
+            Components.run(() -> frame.setCapturingIntoConditions(true));
 
-            frame[0].setCapturingIntoConditions(true);
-            frame[0].appendCommand(captured);
-            frame[0].appendCommand(captured);
+            RouteEditing.append(frame, captured, captured);
+
+            assertEquals(frame.conditionCount(), 2,
+                "a capture pointed at the conditions did not reach them");
+
+            assertEquals(frame.commandCount(), 0,
+                "it went into the commands as well, so the destination is not being honoured");
+
+            // And back the other way, so the control is a control rather than a one-way switch
+            Components.run(() -> frame.setCapturingIntoConditions(false));
+
+            RouteEditing.append(frame, captured);
+
+            assertEquals(frame.commandCount(), 1, "pointing it back at the commands had no effect");
+            assertEquals(frame.conditionCount(), 2, "and it must not have added another condition");
         });
-
-        assertEquals(frame[0].conditionCount(), 2,
-            "a capture pointed at the conditions did not reach them");
-
-        assertEquals(frame[0].commandCount(), 0,
-            "it went into the commands as well, so the destination is not being honoured");
-
-        // And back the other way, so the control is a control rather than a one-way switch
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            frame[0].setCapturingIntoConditions(false);
-            frame[0].appendCommand(captured);
-        });
-
-        assertEquals(frame[0].commandCount(), 1, "pointing it back at the commands had no effect");
-        assertEquals(frame[0].conditionCount(), 2, "and it must not have added another condition");
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
     }
 }
