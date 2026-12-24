@@ -156,10 +156,10 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 
                 if (ui.getSwapTarget() != null
                     && ui.getButtonLocomotive(source) != null
-                    && !ui.getButtonLocomotive(source).getName().equals(ui.getCopyTarget().getName()))
+                    && !ui.getButtonLocomotive(source).getName().equals(ui.getSwapTarget().getName()))
                 {
                     menuItem = new JMenuItem(
-                        I18n.f("loc.ui.menuSwapLocomotive", ui.getCopyTarget().getName())
+                        I18n.f("loc.ui.menuSwapLocomotive", ui.getSwapTarget().getName())
                     );
                     menuItem.addActionListener(event -> ui.doPaste(source, true, false));
                     keyed(menuItem, "swap with the button");

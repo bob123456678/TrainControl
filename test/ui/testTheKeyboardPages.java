@@ -48,6 +48,8 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSelector;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -427,6 +429,72 @@ public class testTheKeyboardPages
             more.setImageURL(null);
             picture.delete();
         }
+    }
+
+    /**
+     * With another locomotive put on the copied one's key since, Move leaves it there, and Swap exchanges it, the one the
+     * menu names, so neither leaves the keyboard (OB-697).
+     *
+     * MUTATION: in `TrainControlUI.doPaste`, `copyTargetPage > 0` for the test on the swap target, and Move empties D;
+     * leave out `copyTarget = getSwapTarget()`, and Swap loses D's; in the key's menu, name `getCopyTarget()` on Swap.
+     */
+    @Test
+    public void testALocomotivePutOnTheCopiedOnesKeyStaysOnTheKeyboard() throws Exception
+    {
+        MarklinLocomotive third = model.newMFXLocomotive(GHOST, 3413);
+        try
+        {
+            put(1, KeyEvent.VK_D, one);
+            copyTheKey(1, KeyEvent.VK_D);
+            assignFromTheList(MORE);
+            assertSame(onKey(1, KeyEvent.VK_D), more, "precondition: the list put nothing on D");
+            assertTrue(ui.hasCopyTarget(), "precondition: nothing is copied any more");
+
+            choose(KeyEvent.VK_W);
+            Keys.press(keyboard(), KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK);
+            Components.settle();
+            assertSame(onKey(1, KeyEvent.VK_W), one, "Move did not put the copied locomotive on W");
+            assertSame(onKey(1, KeyEvent.VK_D), more, "Move took D's locomotive off its key");
+
+            copyTheKey(1, KeyEvent.VK_W);
+            assignFromTheList(GHOST);
+            choose(KeyEvent.VK_D);
+            Components.select(key(KeyEvent.VK_D));
+            JPopupMenu menu = Mouse.rightClick(key(KeyEvent.VK_D), 3000);
+            assertNotNull(menu, "the right-click opened no menu");
+            assertNotNull(Components.withText(menu, I18n.f("loc.ui.menuSwapLocomotive", GHOST)),
+                "the menu does not name the locomotive Swap brings");
+            Mouse.closeMenus();
+
+            Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
+            Components.settle();
+            assertSame(onKey(1, KeyEvent.VK_D), third, "Swap did not bring what is on W now");
+            assertSame(onKey(1, KeyEvent.VK_W), more, "Swap did not put D's locomotive on W");
+        }
+        finally
+        {
+            model.deleteLoc(GHOST);
+        }
+    }
+
+    /** Opens the locomotive list with Control+A and clicks a locomotive in it, for the chosen key. */
+    private static void assignFromTheList(String name) throws Exception
+    {
+        LocomotiveSelector list = ui.getLocSelector();
+        list.refreshLocSelectorList();
+        Components.settle();
+        Keys.press(keyboard(), KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK);
+        assertTrue(Components.waitFor(list::isShowing, WAIT), "Control+A opened no list");
+        Components.settle();
+
+        Mouse.click(Components.inside(list, LocomotiveSelectorItem.class, each -> name.equals(each.getText())));
+        Components.settle();
+        Components.onTheEventThread(() ->
+        {
+            list.setVisible(false);
+            return null;
+        });
+        Components.settle();
     }
 
     /** The page in the row over the locomotive's name. */

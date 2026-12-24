@@ -5830,6 +5830,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // Move the current locomotive to the source of the copy
             if (swap && this.copyTargetPage > 0)
             {
+                // What is on the source now, copied or put there since (OB-697)
+                copyTarget = getSwapTarget();
                 this.locMapping.get(this.copyTargetPage - 1).put(copyTargetButton, this.currentLocMapping().get(b));
 
                 // If we are swapping to the same button that is currently active, activate the paste target so that everything gets repainted correctly
@@ -5838,8 +5840,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     displayCurrentButtonLoc(b);
                 }
             }
-            // Clear the source of the copy
-            else if (move && this.copyTargetPage > 0)
+            // Clear the source of the copy, unless another locomotive was put there since
+            else if (move && this.copyTargetPage > 0 && getSwapTarget() == copyTarget)
             {
                 this.locMapping.get(this.copyTargetPage - 1).put(copyTargetButton, null);
                 
