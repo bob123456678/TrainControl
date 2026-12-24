@@ -1,39 +1,69 @@
 package regression;
 
-import support.ProgramConstants;
-import org.traincontrol.util.Preference;
 import java.awt.Component;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.Window;
 import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
 import java.util.prefs.Preferences;
+import javax.swing.AbstractButton;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultButtonModel;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.AboutPanel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Menus;
+import support.ProgramConstants;
 import support.Questions;
 import support.Reflect;
 import support.SandboxedWindow;
+import support.Scenario;
+import support.SettingsWindow;
 
 /**
  * The main window's menu bar as the owner's answers to the menu review arrange it (
@@ -46,22 +76,25 @@ public class testTheMenuBarIsWired
 {
     private static final long PATIENCE_MS = 20000;
 
-    private static support.SandboxedWindow sandboxed;
+    /** What a grayed item reads as, after its text. */
+    private static final String GRAY = " [gray]";
+
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static TrainControlUI ui;
     private static String recentWas;
 
     /** Each Preferences row's setting as it was before the class stored a value away from its default. */
-    private static final java.util.Map<String, String> settingsWere = new java.util.LinkedHashMap<>();
+    private static final Map<String, String> settingsWere = new LinkedHashMap<>();
 
     @BeforeClass(timeOut = 180000)
     public static void setUpClass() throws Exception
     {
         Display.needed("the menu bar is part of the window, and the window needs a display");
 
-        recentWas = prefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
+        recentWas = prefs().get(Preference.RECENT_LAYOUTS.key, null);
 
         // No other layout recorded: an earlier class in the run may have recorded one, which would be listed.
-        prefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, "");
+        prefs().put(Preference.RECENT_LAYOUTS.key, "");
 
         // Every Preferences row stored away from its default before the window reads it, so an item that shows its
         // default whatever is stored fails: a checkbox the opposite of its default, a radio group its last row's value.
@@ -75,28 +108,26 @@ public class testTheMenuBarIsWired
             else prefs().putInt(preference, (Integer) row[2]);
         }
 
-        sandboxed = new support.SandboxedWindow();
+        WINDOW.hold(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
 
-        sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-        ui = sandboxed.hold(SandboxedWindow.openSettled());
+        ui = WINDOW.hold(SandboxedWindow.openSettled());
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        Reflect.set(TrainControlUI.class, null, "browserForTests", null);
-        Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
+        MainWindow.openPagesWith(null);
+        MainWindow.findRelease(null);
 
         try
         {
             Questions.closeAll();
 
-            if (sandboxed != null) sandboxed.close();
+            WINDOW.close();
         }
         finally
         {
-            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
+            putBack(Preference.RECENT_LAYOUTS.key, recentWas);
 
             settingsWere.forEach(testTheMenuBarIsWired::putBack);
         }
@@ -111,8 +142,6 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testEachMenuReadsAsTheAnswersArrangeIt() throws Exception
     {
-        String gray = " [gray]";
-
         // Sync joins the function read in Locomotives; Check for Renamed Locomotives is gone, as Sync asks (FR-220)
         assertEquals(read(menu("ui.main.toolbar.file")), keys("ui.main.toolbar.changeIP",
             "---", "ui.main.toolbar.backupData", "ui.main.toolbar.restoreData", "---", "ui.main.toolbar.exportLog", "---",
@@ -127,15 +156,15 @@ public class testTheMenuBarIsWired
         List<String> layouts = keys("ui.main.toolbar.openLayout", "ui.main.toolbar.recentLayouts", "ui.main.toolbar.managePages",
             "ui.main.toolbar.createLayout", "---");
 
-        layouts.add(0, I18n.f("ui.main.toolbar.headingInUse", I18n.t("ui.main.toolbar.headingLocalLayout")) + gray);
+        layouts.add(0, I18n.f("ui.main.toolbar.headingInUse", I18n.t("ui.main.toolbar.headingLocalLayout")) + GRAY);
         layouts.set(2, layouts.get(2) + " >");
-        layouts.add(I18n.t("ui.main.toolbar.headingCentralStationLayout") + gray);
+        layouts.add(I18n.t("ui.main.toolbar.headingCentralStationLayout") + GRAY);
 
         // Never connected in a test, so the three Central Station items are grayed.
         for (String key : new String[] {"ui.main.toolbar.switchToCSLayout", "ui.main.toolbar.downloadCSLayout",
             "ui.main.toolbar.openCS3WebApp"})
         {
-            layouts.add(I18n.t(key) + gray);
+            layouts.add(I18n.t(key) + GRAY);
         }
 
         layouts.addAll(keys("---", "layout.ui.menuExportActiveDiagram"));
@@ -143,7 +172,7 @@ public class testTheMenuBarIsWired
         assertEquals(read(menu("ui.main.toolbar.layouts")), layouts, "Layouts");
 
         assertEquals(read(submenu(menu("ui.main.toolbar.layouts"), "ui.main.toolbar.recentLayouts")),
-            Arrays.asList(I18n.t("ui.main.toolbar.noOtherLayouts") + gray, "---",
+            Arrays.asList(I18n.t("ui.main.toolbar.noOtherLayouts") + GRAY, "---",
                 I18n.t("ui.main.toolbar.showCurrentLayoutFolder")), "Layouts > Recent Layouts, with no other layout");
 
         JMenu preferences = menu("ui.main.toolbar.preferences");
@@ -163,7 +192,7 @@ public class testTheMenuBarIsWired
             "ui.main.toolbar.activeLocInPopupTitles", "ui.main.toolbar.showPagesAsTabs", "ui.main.toolbar.showPageNumbers",
             "---", "ui.main.toolbar.qwertyKeyboard", "ui.main.toolbar.qwertzKeyboard", "ui.main.toolbar.azertyKeyboard");
 
-        control.add(6, I18n.t("ui.main.toolbar.headingKeyboardLayout") + gray);
+        control.add(6, I18n.t("ui.main.toolbar.headingKeyboardLayout") + GRAY);
 
         assertEquals(read(submenu(preferences, "ui.main.toolbar.locControl")), control, "Preferences > Locomotive Control");
 
@@ -179,7 +208,7 @@ public class testTheMenuBarIsWired
         List<String> startup = keys("ui.main.toolbar.powerOn", "ui.main.toolbar.powerOff", "ui.main.toolbar.doNothing",
             "---", "ui.main.toolbar.loadAutonomy", "---", "ui.main.toolbar.checkForUpdates");
 
-        startup.add(0, I18n.t("ui.main.toolbar.headingTrackPowerAtStartup") + gray);
+        startup.add(0, I18n.t("ui.main.toolbar.headingTrackPowerAtStartup") + GRAY);
 
         assertEquals(read(submenu(preferences, "ui.main.toolbar.startup")), startup, "Preferences > Startup");
 
@@ -202,7 +231,7 @@ public class testTheMenuBarIsWired
 
         assertNotNull(found, "no item " + Arrays.toString(path));
 
-        assertSame(found, Reflect.get(TrainControlUI.class, ui, field), String.join(" > ", path) + " is not the item "
+        assertSame(found, MainWindow.part(ui, field), String.join(" > ", path) + " is not the item "
             + field + " was, so it does not reach that item's handler");
     }
 
@@ -244,16 +273,14 @@ public class testTheMenuBarIsWired
 
         // What the window's key handling asks of its menu bar for a key no component took (Swing's KeyboardManager);
         // asked directly, as a test window may not be the one on screen.
-        java.lang.reflect.Method bindings = JMenuBar.class.getDeclaredMethod("processKeyBinding",
-            javax.swing.KeyStroke.class, KeyEvent.class, int.class, boolean.class);
-
-        bindings.setAccessible(true);
+        Method bindings = Reflect.method(JMenuBar.class, "processKeyBinding", KeyStroke.class, KeyEvent.class, int.class,
+            boolean.class);
 
         for (String[] row : rows)
         {
             JMenuItem item = itemAt(new String[] {"ui.main.toolbar.locomotives", row[0]});
 
-            javax.swing.KeyStroke keys = TrainControlUI.KeyShortcuts.named(row[1]).stroke();
+            KeyStroke keys = TrainControlUI.KeyShortcuts.named(row[1]).stroke();
 
             assertEquals(item.getAccelerator(), keys, row[0] + " does not show the table's keys for \"" + row[1] + "\"");
 
@@ -304,7 +331,7 @@ public class testTheMenuBarIsWired
 
             final String[] shown = new String[1];
 
-            List<String> asked = choose(item, message ->
+            List<Answering.Question> asked = Menus.choose(item, message ->
             {
                 if (!message.equals(I18n.t("ui.main.promptCentralStationAddress") + "\n"
                     + I18n.t("ui.hintCentralStationIp"))) return null;
@@ -318,9 +345,9 @@ public class testTheMenuBarIsWired
 
             assertEquals(prefs().get(Preference.CENTRAL_STATION_IP.key, null), "192.168.1.60", "OK did not store the address");
 
-            assertEquals(asked.get(1), I18n.t("ui.main.infoAddressFromNextStart"), "OK did not say when it applies");
+            assertEquals(asked.get(1).message, I18n.t("ui.main.infoAddressFromNextStart"), "OK did not say when it applies");
 
-            choose(item, message -> Answering.pressAt(1), 1);
+            Menus.choose(item, message -> Answering.pressAt(1), 1);
 
             assertEquals(prefs().get(Preference.CENTRAL_STATION_IP.key, null), "192.168.1.60", "Cancel changed the address");
         }
@@ -339,10 +366,6 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testWhatARunRefusesIsGrayedWithItsReason() throws Exception
     {
-        org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-        assertNotNull(railway, "precondition: no autonomy setup to run");
-
         String[][] items = {{"ui.main.toolbar.locomotives", "ui.main.toolbar.syncDBWithCS"},
             {"ui.main.toolbar.locomotives", "ui.main.toolbar.addLoc"},
             {"ui.main.toolbar.locomotives", "ui.main.toolbar.importFromCSV"},
@@ -352,12 +375,8 @@ public class testTheMenuBarIsWired
 
         String restoreTip = itemAt(restore).getToolTipText();
 
-        try
+        duringARun(() ->
         {
-            railway.setStagingInProgress(true);
-
-            assertTrue(ui.getModel().isAutonomyRunning(), "precondition: the run is not seen");
-
             for (String[] each : items)
             {
                 JMenuItem item = itemAt(each);
@@ -374,11 +393,7 @@ public class testTheMenuBarIsWired
 
             assertEquals(plain(item.getToolTipText()), plain(I18n.t("ui.main.errorNoEditsWhileRunning")),
                 "Restore from Backup... does not say the refusal's reason");
-        }
-        finally
-        {
-            railway.setStagingInProgress(false);
-        }
+        });
 
         for (String[] each : items) assertTrue(itemAt(each).isEnabled(), each[1] + " stays grayed after the run");
 
@@ -399,35 +414,25 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testAnItemFreedDuringARunIsLitAfterIt() throws Exception
     {
-        org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-        assertNotNull(railway, "precondition: no autonomy setup to run");
-
-        java.lang.reflect.Method working = TrainControlUI.class.getDeclaredMethod("setLocomotiveWorkInFlight",
-            boolean.class);
-
-        working.setAccessible(true);
-
         String[] sync = {"ui.main.toolbar.locomotives", "ui.main.toolbar.syncDBWithCS"};
 
         try
         {
-            railway.setStagingInProgress(true);
+            duringARun(() ->
+            {
+                // A sync under way as the run's first opening of the menu sees it, ending before the run does
+                locomotiveWork(true);
 
-            // A sync under way as the run's first opening of the menu sees it, ending before the run does
-            Components.onTheEventThread(() -> working.invoke(ui, true));
+                assertFalse(itemAt(sync).isEnabled(), "precondition: Sync Database is live during a sync and a run");
 
-            assertFalse(itemAt(sync).isEnabled(), "precondition: Sync Database is live during a sync and a run");
+                locomotiveWork(false);
 
-            Components.onTheEventThread(() -> working.invoke(ui, false));
-
-            assertFalse(itemAt(sync).isEnabled(), "Sync Database is live while a run would refuse it");
+                assertFalse(itemAt(sync).isEnabled(), "Sync Database is live while a run would refuse it");
+            });
         }
         finally
         {
-            railway.setStagingInProgress(false);
-
-            Components.onTheEventThread(() -> working.invoke(ui, false));
+            locomotiveWork(false);
         }
 
         assertTrue(itemAt(sync).isEnabled(), "Sync Database stays gray after the run, kept from the sync it outlived");
@@ -448,66 +453,59 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testControlDWaitsForARunAsItsItemDoes() throws Exception
     {
-        org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-        assertNotNull(railway, "precondition: no autonomy setup to run");
-
         // The row the window's key handler picks for Control+D, run as it runs it; a dispatched key reaches the handler
         // only through the focus owner, which a test window may not have.
-        @SuppressWarnings("unchecked")
-        java.util.Map<Integer, ?> letters = (java.util.Map<Integer, ?>) Reflect.get(TrainControlUI.class, ui,
-            "buttonMapping");
-
         final TrainControlUI.KeyShortcuts.Row row = TrainControlUI.KeyShortcuts.choose(KeyEvent.VK_D,
-            java.awt.event.InputEvent.CTRL_DOWN_MASK, letters);
+            InputEvent.CTRL_DOWN_MASK, MainWindow.<Map<Integer, ?>>part(ui, "buttonMapping"));
 
         assertEquals(row.name(), "add a locomotive", "precondition: Control+D is another shortcut");
 
-        final java.lang.reflect.Method run = TrainControlUI.KeyShortcuts.Row.class.getDeclaredMethod("run",
-            TrainControlUI.class, KeyEvent.class);
-
-        run.setAccessible(true);
-
         final KeyEvent press = new KeyEvent(ui.getRootPane(), KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
-            java.awt.event.InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_D, KeyEvent.CHAR_UNDEFINED);
+            InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_D, KeyEvent.CHAR_UNDEFINED);
 
-        try (Answering answering = Answering.start(message -> null))
+        duringARun(() ->
+        {
+            try (Answering answering = Answering.start(message -> null))
+            {
+                SwingUtilities.invokeLater(() -> Reflect.call(TrainControlUI.KeyShortcuts.Row.class, row, "run", ui, press));
+
+                assertTrue(answering.awaitAsked(1, 5000), "Control+D said nothing while a run would refuse it");
+
+                assertEquals(answering.asked().get(0), I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning"),
+                    "Control+D did not say the refusal's sentence");
+
+                Components.settle();
+
+                assertNull(SettingsWindow.showing(), "Control+D opened Add Locomotive while a run would refuse it");
+            }
+        });
+    }
+
+    /** Runs `claim` while Return Home stages a train, a run to every door that asks. */
+    private static void duringARun(Components.Action claim) throws Exception
+    {
+        final Layout railway = ui.getModel().getAutoLayout();
+
+        assertNotNull(railway, "precondition: no autonomy setup to run");
+
+        try
         {
             railway.setStagingInProgress(true);
 
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    run.invoke(row, ui, press);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            assertTrue(ui.getModel().isAutonomyRunning(), "precondition: the run is not seen");
 
-            assertTrue(answering.awaitAsked(1, 5000), "Control+D said nothing while a run would refuse it");
-
-            assertEquals(answering.asked().get(0), I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning"),
-                "Control+D did not say the refusal's sentence");
-
-            Components.settle();
-
-            assertFalse(Components.onTheEventThread(() ->
-            {
-                for (java.awt.Window each : java.awt.Window.getWindows())
-                {
-                    if (each instanceof org.traincontrol.gui.locomotive.LocomotiveSettingsWindow && each.isShowing()) return true;
-                }
-
-                return false;
-            }), "Control+D opened Add Locomotive while a run would refuse it");
+            claim.run();
         }
         finally
         {
             railway.setStagingInProgress(false);
         }
+    }
+
+    /** Says that a sync or a functions command works on the locomotives, or that it is over. */
+    private static void locomotiveWork(boolean underWay)
+    {
+        Components.run(() -> MainWindow.call(ui, "setLocomotiveWorkInFlight", underWay));
     }
 
     /**
@@ -520,13 +518,11 @@ public class testTheMenuBarIsWired
     @Test
     public void testTheDownloadReasonIsOneLine() throws Exception
     {
-        java.awt.Font font = javax.swing.UIManager.getFont("ToolTip.font");
+        Font font = UIManager.getFont("ToolTip.font");
 
-        int width = (Integer) Reflect.field(org.traincontrol.gui.util.TooltipText.class,
-            "TOOLTIP_WIDTH").get(null);
+        int width = ProgramConstants.integer(TooltipText.class, "TOOLTIP_WIDTH");
 
-        java.awt.Graphics2D scratch =
-            new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB).createGraphics();
+        Graphics2D scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
 
         List<String> tooWide = new ArrayList<>();
 
@@ -592,13 +588,11 @@ public class testTheMenuBarIsWired
 
             List<String> read = read(menu("ui.main.toolbar.layouts"));
 
-            String gray = " [gray]";
-
             assertTrue(read.contains(I18n.f("ui.main.toolbar.headingInUse",
-                I18n.t("ui.main.toolbar.headingCentralStationLayout")) + gray), "the Central Station heading is not"
+                I18n.t("ui.main.toolbar.headingCentralStationLayout")) + GRAY), "the Central Station heading is not"
                 + " marked in use: " + read);
 
-            assertTrue(read.contains(I18n.t("ui.main.toolbar.headingLocalLayout") + gray), "the local heading is"
+            assertTrue(read.contains(I18n.t("ui.main.toolbar.headingLocalLayout") + GRAY), "the local heading is"
                 + " still marked: " + read);
 
             assertTip(layouts, "ui.main.toolbar.switchToCSLayout", "ui.main.toolbar.tooltip.alreadyInUse");
@@ -639,9 +633,9 @@ public class testTheMenuBarIsWired
 
         try
         {
-            if (item instanceof javax.swing.JRadioButtonMenuItem)
+            if (item instanceof JRadioButtonMenuItem)
             {
-                JMenuItem chosen = selectedIn((javax.swing.JRadioButtonMenuItem) item);
+                JMenuItem chosen = selectedIn((JRadioButtonMenuItem) item);
 
                 // Shows what is stored: the radio of the stored value is the chosen one.
                 assertEquals(item.isSelected(), prefs().getInt(preference, 0) == (Integer) onValue, name
@@ -687,10 +681,10 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 60000)
     public void testTheHintsAndMenuBarSwitchesShowAndHideThem() throws Exception
     {
-        final javax.swing.AbstractButton hints = (javax.swing.AbstractButton) Reflect.get(TrainControlUI.class, ui, "showKeyboardHintsMenuItem");
-        final javax.swing.AbstractButton bar = (javax.swing.AbstractButton) Reflect.get(TrainControlUI.class, ui, "toggleMenuBar");
-        final Component keys = (Component) Reflect.get(TrainControlUI.class, ui, "PrimaryControls");
-        final Component menus = (Component) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
+        final AbstractButton hints = MainWindow.part(ui, "showKeyboardHintsMenuItem");
+        final AbstractButton bar = MainWindow.part(ui, "toggleMenuBar");
+        final Component keys = MainWindow.part(ui, "PrimaryControls");
+        final Component menus = ui.getJMenuBar();
 
         String hintsWere = prefs().get(Preference.KEYBOARD_HINTS.key, null);
         String barWas = prefs().get(Preference.MENU_BAR.key, null);
@@ -724,7 +718,7 @@ public class testTheMenuBarIsWired
     }
 
     /** Ticks or unticks a checkbox as a click does, whatever it showed before. */
-    private static void tick(final javax.swing.AbstractButton item, final boolean on) throws Exception
+    private static void tick(final AbstractButton item, final boolean on)
     {
         Components.run(() ->
         {
@@ -829,7 +823,7 @@ public class testTheMenuBarIsWired
     {
         final List<String> opened = Collections.synchronizedList(new ArrayList<>());
 
-        Reflect.set(TrainControlUI.class, null, "browserForTests", (java.util.function.Consumer<String>) opened::add);
+        MainWindow.openPagesWith(opened::add);
 
         try
         {
@@ -839,12 +833,12 @@ public class testTheMenuBarIsWired
                 itemAt(new String[] {"ui.main.toolbar.help", "ui.menu.autonomyGuide"}).doClick(0);
             });
 
-            assertEquals(opened, Arrays.asList(AboutPanel.USER_GUIDE_URL, ((String) ProgramConstants.get(TrainControlUI.class, "README_URL"))),
+            assertEquals(opened, Arrays.asList(AboutPanel.USER_GUIDE_URL, ProgramConstants.get(TrainControlUI.class, "README_URL")),
                 "the guides open the wrong pages");
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "browserForTests", null);
+            MainWindow.openPagesWith(null);
         }
     }
 
@@ -857,39 +851,35 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testCheckForUpdatesNowSaysWhatItFound() throws Exception
     {
-        JMenuItem download = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "downloadUpdateMenuItem");
-        JMenuItem releases = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "viewReleasesMenuItem");
-        JMenu help = (JMenu) Reflect.get(TrainControlUI.class, ui, "helpMenu");
+        JMenuItem download = MainWindow.part(ui, "downloadUpdateMenuItem");
+        JMenuItem releases = MainWindow.part(ui, "viewReleasesMenuItem");
+        JMenu help = MainWindow.menu(ui, "ui.main.toolbar.help");
 
         String releasesWas = releases.getText();
         String helpWas = help.getText();
-        String urlWas = ((String) ProgramConstants.get(TrainControlUI.class, "UPDATE_URL"));
+        String urlWas = MainWindow.part(null, "UPDATE_URL");
 
         JMenuItem item = itemAt(new String[] {"ui.main.toolbar.help", "ui.main.checkForUpdatesNow"});
 
         try
         {
-            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> release("TrainControl v99.0.0"));
+            MainWindow.findRelease(() -> release("TrainControl v99.0.0"));
 
-            List<String> asked = choose(item, message -> null, 1);
-
-            assertEquals(asked.get(0), I18n.f("ui.main.infoUpdateFound", "99.0.0", I18n.t("ui.main.downloadUpdate"),
-                I18n.t("ui.main.toolbar.help")), "a newer release is not said");
+            assertEquals(Menus.choose(item, message -> null, 1).get(0).message, I18n.f("ui.main.infoUpdateFound", "99.0.0",
+                I18n.t("ui.main.downloadUpdate"), I18n.t("ui.main.toolbar.help")), "a newer release is not said");
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(download::isVisible), PATIENCE_MS),
                 "Download Update is not shown for a newer release");
 
-            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> release("TrainControl v" + MarklinControlStation.RAW_VERSION));
+            MainWindow.findRelease(() -> release("TrainControl v" + MarklinControlStation.RAW_VERSION));
 
-            asked = choose(item, message -> null, 1);
-
-            assertEquals(asked.get(0), I18n.f("ui.main.infoUpToDate", MarklinControlStation.RAW_VERSION),
-                "the release in use is not called up to date");
+            assertEquals(Menus.choose(item, message -> null, 1).get(0).message, I18n.f("ui.main.infoUpToDate",
+                MarklinControlStation.RAW_VERSION), "the release in use is not called up to date");
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
-            Reflect.set(TrainControlUI.class, null, "UPDATE_URL", urlWas);
+            MainWindow.findRelease(null);
+            MainWindow.set(null, "UPDATE_URL", urlWas);
 
             Components.run(() ->
             {
@@ -910,14 +900,8 @@ public class testTheMenuBarIsWired
     {
         JMenuItem item = itemAt(new String[] {"ui.main.toolbar.help", "ui.main.aboutReadme"});
 
-        try (Answering answering = Answering.start(message -> null))
-        {
-            Components.press(item);
-
-            assertTrue(answering.awaitAsked(1, PATIENCE_MS), "About TrainControl showed nothing");
-
-            assertEquals(answering.questions().get(0).title, I18n.t("ui.about"), "About TrainControl showed another box");
-        }
+        assertEquals(Menus.choose(item, message -> null, 1).get(0).title, I18n.t("ui.about"),
+            "About TrainControl showed another box");
     }
 
     /**
@@ -935,7 +919,7 @@ public class testTheMenuBarIsWired
 
         assertEquals(all.getText(), I18n.t("ui.main.allLayoutsButton"));
 
-        JButton large = (JButton) Reflect.get(TrainControlUI.class, ui, "layoutNewWindow");
+        JButton large = MainWindow.part(ui, "layoutNewWindow");
 
         assertSame(all.getParent(), large.getParent(), "All is not beside L");
 
@@ -952,7 +936,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            for (LayoutPopupWindow each : popups()) SwingUtilities.invokeAndWait(each::dispose);
+            closePopups();
         }
     }
 
@@ -966,24 +950,24 @@ public class testTheMenuBarIsWired
     public void testTheSizeButtonsOpenTheirSizeInAnotherLanguage() throws Exception
     {
         List<Integer> opened = new ArrayList<>();
-        java.util.Locale was = I18n.getLocale();
+        Locale was = I18n.getLocale();
 
         try
         {
-            I18n.setLocale(java.util.Locale.GERMAN);
+            I18n.setLocale(Locale.GERMAN);
 
             for (String name : new String[] {"smallButton", "mediumButton", "layoutNewWindow"})
             {
                 List<LayoutPopupWindow> before = popups();
-                JButton button = (JButton) Reflect.get(TrainControlUI.class, ui, name);
+                JButton button = MainWindow.part(ui, name);
 
                 try
                 {
-                    SwingUtilities.invokeAndWait(button::doClick);
+                    Components.run(button::doClick);
                 }
-                catch (java.lang.reflect.InvocationTargetException failed)
+                catch (RuntimeException failed)
                 {
-                    fail(name + " threw in German: " + failed.getCause());
+                    fail(name + " threw in German: " + failed);
                 }
 
                 assertTrue(Components.waitFor(() -> popups().size() > before.size(), PATIENCE_MS),
@@ -1001,7 +985,7 @@ public class testTheMenuBarIsWired
         {
             I18n.setLocale(was);
 
-            for (LayoutPopupWindow each : popups()) SwingUtilities.invokeAndWait(each::dispose);
+            closePopups();
         }
     }
 
@@ -1029,7 +1013,7 @@ public class testTheMenuBarIsWired
 
                     all.setText(word);
 
-                    java.awt.Insets edge = all.getInsets();
+                    Insets edge = all.getInsets();
                     int own = all.getFontMetrics(all.getFont()).stringWidth(word) + edge.left + edge.right;
 
                     if (all.getPreferredSize().width != own)
@@ -1057,11 +1041,11 @@ public class testTheMenuBarIsWired
         .map(each -> "en".equals(each) ? "" : "_" + each).toArray(String[]::new);
 
     /** A key's value in one language's bundle, read from the source. */
-    private static String valueIn(String language, String key) throws java.io.IOException
+    private static String valueIn(String language, String key) throws IOException
     {
-        java.util.Properties bundle = new java.util.Properties();
+        Properties bundle = new Properties();
 
-        try (java.io.InputStream in = new java.io.FileInputStream(
+        try (InputStream in = new FileInputStream(
             "src/org/traincontrol/resources/messages" + language + ".properties"))
         {
             bundle.load(in);
@@ -1076,7 +1060,7 @@ public class testTheMenuBarIsWired
         {
             List<LayoutPopupWindow> found = new ArrayList<>();
 
-            for (java.awt.Window each : java.awt.Window.getWindows())
+            for (Window each : Window.getWindows())
             {
                 if (each instanceof LayoutPopupWindow && each.isShowing()) found.add((LayoutPopupWindow) each);
             }
@@ -1085,28 +1069,17 @@ public class testTheMenuBarIsWired
         });
     }
 
-    private static org.json.JSONObject release(String name)
+    private static void closePopups()
     {
-        return new org.json.JSONObject().put("name", name).put("html_url", "https://example.invalid/releases")
-            .put("assets", new org.json.JSONArray().put(new org.json.JSONObject()
-                .put("browser_download_url", "https://example.invalid/TrainControl.jar").put("size", 1)));
+        Components.run(() -> popups().forEach(Window::dispose));
     }
 
-    /** Clicks the item, answering by the rule, until this many questions were asked; their messages. */
-    private static List<String> choose(JMenuItem item, java.util.function.Function<String, Answering.Answer> rule,
-        int questions)
+    /** What the program's page of releases answers for this release. */
+    private static JSONObject release(String name)
     {
-        try (Answering answering = Answering.start(rule))
-        {
-            Components.press(item);
-
-            assertTrue(answering.awaitAsked(questions, PATIENCE_MS), "\"" + item.getText() + "\" asked "
-                + answering.asked());
-
-            Components.settle();
-
-            return answering.asked();
-        }
+        return new JSONObject().put("name", name).put("html_url", "https://example.invalid/releases")
+            .put("assets", new JSONArray().put(new JSONObject()
+                .put("browser_download_url", "https://example.invalid/TrainControl.jar").put("size", 1)));
     }
 
     private static void assertTip(JMenu menu, String itemKey, String whyKey)
@@ -1126,51 +1099,25 @@ public class testTheMenuBarIsWired
         return String.valueOf(tip).replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
     }
 
-    private static JMenuItem selectedIn(javax.swing.JRadioButtonMenuItem radio)
+    /** The item chosen in the group of this one, or null. */
+    private static JMenuItem selectedIn(JRadioButtonMenuItem radio)
     {
-        javax.swing.ButtonModel model = radio.getModel();
-
-        javax.swing.ButtonGroup group = model instanceof javax.swing.DefaultButtonModel
-            ? ((javax.swing.DefaultButtonModel) model).getGroup() : null;
+        ButtonGroup group = ((DefaultButtonModel) radio.getModel()).getGroup();
 
         if (group == null) return null;
 
-        for (java.util.Enumeration<javax.swing.AbstractButton> each = group.getElements(); each.hasMoreElements(); )
+        for (AbstractButton button : Collections.list(group.getElements()))
         {
-            javax.swing.AbstractButton button = each.nextElement();
-
             if (button.isSelected()) return (JMenuItem) button;
         }
 
         return null;
     }
 
-    /** A menu bar menu by its key, opened as a click opens it, so its listeners bring it up to date. */
+    /** A menu of the menu bar by its key, opened, so it is up to date. */
     private static JMenu menu(String key)
     {
-        JMenu found = Components.onTheEventThread(() ->
-        {
-            JMenuBar bar = ui.getJMenuBar();
-
-            for (int i = 0; i < bar.getMenuCount(); i++)
-            {
-                JMenu each = bar.getMenu(i);
-
-                if (each != null && each.getText().replace("*", "").equals(I18n.t(key)))
-                {
-                    each.setSelected(true);
-                    each.setSelected(false);
-
-                    return each;
-                }
-            }
-
-            return null;
-        });
-
-        assertNotNull(found, "the menu bar has no " + key);
-
-        return found;
+        return MainWindow.openMenu(ui, key);
     }
 
     private static JMenu submenu(JMenu menu, String key)
@@ -1200,6 +1147,7 @@ public class testTheMenuBarIsWired
         return at;
     }
 
+    /** The item of the menu itself that shows and says this, or null. */
     private static JMenuItem child(JMenu menu, String text)
     {
         for (Component each : menu.getMenuComponents())
@@ -1224,7 +1172,7 @@ public class testTheMenuBarIsWired
             {
                 if (!each.isVisible()) continue;
 
-                if (each instanceof javax.swing.JSeparator)
+                if (each instanceof JSeparator)
                 {
                     shown.add("---");
 
@@ -1233,7 +1181,7 @@ public class testTheMenuBarIsWired
 
                 JMenuItem item = (JMenuItem) each;
 
-                shown.add(item.getText() + (item instanceof JMenu ? " >" : "") + (item.isEnabled() ? "" : " [gray]"));
+                shown.add(item.getText() + (item instanceof JMenu ? " >" : "") + (item.isEnabled() ? "" : GRAY));
             }
 
             return shown;

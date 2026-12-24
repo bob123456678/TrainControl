@@ -1,10 +1,15 @@
 package support;
 
+import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -13,24 +18,36 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JRadioButton;
+import javax.swing.JSlider;
+import javax.swing.JTabbedPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
-import javax.swing.event.MenuListener;
+import org.json.JSONObject;
 import org.testng.Assert;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.accessory.AccessoryKeyboard;
+import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layout.DiagramMonitorDriver;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.locomotive.CurrentKeyRow;
+import org.traincontrol.gui.locomotive.LocomotiveButtonSlot;
+import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 
 /**
@@ -301,6 +318,16 @@ public final class MainWindow
         return found;
     }
 
+    /** The same menu, opened ({@link Menus#open}), so it reads as the operator sees it now. */
+    public static JMenu openMenu(TrainControlUI ui, String key)
+    {
+        final JMenu menu = menu(ui, key);
+
+        Menus.open(menu);
+
+        return menu;
+    }
+
     /** An item of that menu, its submenus searched too, by its bundle key; fails when the menu has none. */
     public static JMenuItem menuItem(TrainControlUI ui, String menuKey, String itemKey)
     {
@@ -317,13 +344,45 @@ public final class MainWindow
             : part(ui, "autonomyTopMenu"));
     }
 
+    /**
+     * The list of the Manage button of the panel behind the Autonomy menu, as a press opens it: the panel is built, as
+     * the home of the menu's actions, but not shown, so the button cannot be pressed on the screen.
+     */
+    public static JPopupMenu manageList(TrainControlUI ui)
+    {
+        Assert.assertNotNull(Components.withText(ui.getAutonomyViewerPanel(), I18n.t("autosetup.ui.btnManage")),
+            "precondition: the Autonomy tab has no Manage button");
+
+        return Components.onTheEventThread(() -> Reflect.call(AutonomyConfigurationsPanel.class, ui.getAutonomyViewerPanel(),
+            "manageMenu"));
+    }
+
+    /**
+     * Puts the form's empty placeholder back where the Autonomy menu was built, as a window that started on a layout
+     * without autonomy has it.  On the event thread.
+     */
+    public static void takeTheAutonomyMenuOut(TrainControlUI ui)
+    {
+        final JMenu built = part(ui, "autonomyMenu");
+
+        if (built == null) return;
+
+        final JMenuBar bar = ui.getJMenuBar();
+        final int at = bar.getComponentIndex(built);
+
+        bar.remove(built);
+        bar.add(MainWindow.<JMenu>part(ui, "autonomyTopMenu"), at);
+
+        set(ui, "autonomyMenu", null);
+    }
+
     /** The Autonomy menu's items as it opens: each one's text, " (gray)" when grayed, and ": " and its tooltip. */
     public static List<String> autonomyBody(TrainControlUI ui) throws Exception
     {
         JMenu menu = autonomySlot(ui);
         return Components.onTheEventThread(() ->
         {
-            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+            Menus.open(menu);
             List<String> body = new ArrayList<>();
             for (int i = 0; i < menu.getItemCount(); i++)
             {
@@ -341,8 +400,192 @@ public final class MainWindow
         return call(ui, "isShowingSomethingRuns");
     }
 
+    /** What the window's code calls one of its parts: the field holding it, or null. */
+    public static String nameOf(TrainControlUI ui, Component part)
+    {
+        for (Field each : TrainControlUI.class.getDeclaredFields())
+        {
+            if (each.getType().isInstance(part) && part(ui, each.getName()) == part) return each.getName();
+        }
+
+        return null;
+    }
+
+    /** The keyboard, whose key map a key pressed on it reaches. */
+    public static JTabbedPane keyboard(TrainControlUI ui)
+    {
+        return part(ui, "KeyboardTab");
+    }
+
+    /** The key chosen last, whose locomotive is the one driven; null before the first. */
+    public static JButton chosenKey(TrainControlUI ui)
+    {
+        return part(ui, "currentButton");
+    }
+
+    /** A letter of the keyboard whose key is not this one (null: any), so pressing it can be seen to choose another. */
+    public static int aLetterNotOn(TrainControlUI ui, JButton taken)
+    {
+        for (int letter = KeyEvent.VK_A; letter <= KeyEvent.VK_Z; letter++)
+        {
+            JButton button = key(ui, letter);
+
+            if (button != null && button != taken) return letter;
+        }
+
+        throw new AssertionError("precondition: no letter of the keyboard has a key other than the chosen one");
+    }
+
+    /** What each key holds, one map for each page of the keyboard; a page not shown yet holds none. */
+    public static List<Map<JButton, Locomotive>> keyPages(TrainControlUI ui)
+    {
+        return part(ui, "locMapping");
+    }
+
+    /** The tabs of the keyboard's pages, page 1's at 0. */
+    public static JTabbedPane pageTabs(TrainControlUI ui)
+    {
+        return part(ui, "locKeyTabs");
+    }
+
+    /** The label naming the page showing, where the pages have no tabs. */
+    public static Component pageLabel(TrainControlUI ui)
+    {
+        return part(ui, "LocMappingNumberLabel");
+    }
+
+    /** The button that turns to the next page of the keyboard, or to the one before. */
+    public static JButton pageButton(TrainControlUI ui, boolean next)
+    {
+        return part(ui, next ? "NextLocMapping" : "PrevLocMapping");
+    }
+
+    /** The page the chosen key was chosen on, which need not be the one showing. */
+    public static int chosenKeyPage(TrainControlUI ui)
+    {
+        return part(ui, "currentButtonlocMappingNumber");
+    }
+
+    /** The row over the locomotive's name, which says its page and key. */
+    public static CurrentKeyRow keyRow(TrainControlUI ui)
+    {
+        return part(ui, "currentKeyRow");
+    }
+
+    /** Every page of the keyboard empty and without a name, and nothing searched for yet. */
+    public static void emptyTheKeyboard(TrainControlUI ui)
+    {
+        Components.run(() ->
+        {
+            for (Map<JButton, Locomotive> page : keyPages(ui)) page.clear();
+
+            MainWindow.<Map<Integer, String>>part(ui, "pageNames").clear();
+            retitleThePages(ui);
+
+            set(ui, "lastSearch", "");
+            MainWindow.<Set<LocomotiveButtonSlot>>part(ui, "lastResults").clear();
+        });
+    }
+
+    /** Names a page of the keyboard, as Rename Page does with its answer. */
+    public static void nameThePage(TrainControlUI ui, int page, String name)
+    {
+        Components.run(() ->
+        {
+            MainWindow.<Map<Integer, String>>part(ui, "pageNames").put(page, name);
+            retitleThePages(ui);
+        });
+    }
+
+    private static void retitleThePages(TrainControlUI ui)
+    {
+        Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(), "retitlePages");
+    }
+
+    /** The keys Quick Find walks for a name, in its order. */
+    public static Set<LocomotiveButtonSlot> keysFoundFor(TrainControlUI ui, String name)
+    {
+        return call(ui, "getAllLocButtonMappingsMap", name);
+    }
+
+    /** Has the window count this many keyboard pages, with none built and nothing stored. */
+    public static void setPageCount(TrainControlUI ui, int pages)
+    {
+        Components.run(() -> set(ui, "numLocMappings", pages));
+    }
+
+    /** Puts a locomotive on the throttle, whatever key is chosen. */
+    public static void setActiveLocomotive(TrainControlUI ui, Locomotive loc)
+    {
+        Components.run(() -> set(ui, "activeLoc", loc));
+    }
+
+    /** Raises the window over other programs, as its start does: on top at once, and given its own setting back soon after. */
+    public static void comeToTheForeground(TrainControlUI ui)
+    {
+        arrival(ui, "comeToTheForeground");
+    }
+
+    /** Asks for the keyboard, as the window does when it becomes the active one. */
+    public static void focusTheKeyboard(TrainControlUI ui)
+    {
+        arrival(ui, "focusTheKeyboard");
+    }
+
+    /** Grays the menu bar while the window connects, or gives each menu it grayed back. */
+    public static void grayTheMenus(TrainControlUI ui, boolean gray)
+    {
+        arrival(ui, gray ? "greyTheMenus" : "ungreyTheMenus");
+    }
+
+    /** A step of the window's `ConnectingNotice`, which keeps the menus, the raise and the keyboard of its arrival. */
+    private static void arrival(TrainControlUI ui, String step)
+    {
+        final Object notice = part(ui, "connectingNotice");
+
+        Components.run(() -> Reflect.call(notice.getClass(), notice, step));
+    }
+
+    /** The Log tab's panel. */
+    public static LogPanel log(TrainControlUI ui)
+    {
+        return part(ui, "logView");
+    }
+
+    /** What the Log tab shows, once everything logged so far has reached it. */
+    public static String logText(TrainControlUI ui)
+    {
+        Components.onTheEventThread(() -> null);
+
+        return Components.onTheEventThread(log(ui)::text);
+    }
+
+    /** Hands every web page the window opens to `browser`, no page opening on the desktop; null for the desktop's own again. */
+    public static void openPagesWith(Consumer<String> browser)
+    {
+        set(null, "browserForTests", browser);
+    }
+
+    /** Has a check for updates find this release, asking nothing of the network; null to ask it again. */
+    public static void findRelease(Callable<JSONObject> release)
+    {
+        set(null, "releaseInfoForTests", release);
+    }
+
+    /** The tooltip of Help > Download Update, with a jar to replace or without. */
+    public static String updateItemTooltip(boolean aJar)
+    {
+        return call(null, "updateItemTooltip", aJar);
+    }
+
+    /** Why an update may not start now, or null: something runs on this railway, or Return Home works out its plan. */
+    public static String whyAnUpdateMustWait(ViewListener railway, boolean returnHomePlans)
+    {
+        return call(null, "whyAnUpdateMustWait", railway, returnHomePlans);
+    }
+
     /** The button of a letter key on the keyboard page. */
-    public static JButton key(TrainControlUI ui, int keyCode) throws Exception
+    public static JButton key(TrainControlUI ui, int keyCode)
     {
         return MainWindow.<Map<Integer, JButton>>part(ui, "buttonMapping").get(keyCode);
     }
@@ -370,6 +613,34 @@ public final class MainWindow
         Components.settle();
 
         return button;
+    }
+
+    /** The slider under a letter's key. */
+    public static JSlider sliderOf(TrainControlUI ui, int keyCode)
+    {
+        return MainWindow.<Map<JButton, JSlider>>part(ui, "sliderMapping").get(key(ui, keyCode));
+    }
+
+    /** The accessory keyboard's keys and range tabs. */
+    public static AccessoryKeyboard accessoryKeys(TrainControlUI ui)
+    {
+        return part(ui, "keyboardKeys");
+    }
+
+    /** Clicks DCC or MM2 under the accessory keyboard. */
+    public static void chooseAccessoryProtocol(TrainControlUI ui, boolean dcc)
+    {
+        Components.press(MainWindow.<JRadioButton>part(ui, dcc ? "DCC" : "MM2"));
+        Components.settle();
+    }
+
+    /** The accessory keyboard's protocol, as its radio buttons show it. */
+    public static accessoryDecoderType accessoryProtocol(TrainControlUI ui)
+    {
+        JRadioButton dcc = part(ui, "DCC");
+        JRadioButton mm2 = part(ui, "MM2");
+
+        return Accessory.stringToAccessoryDecoderType(dcc.isSelected() ? dcc.getText() : mm2.getText());
     }
 
     /** The function button F-number of the locomotive panel. */

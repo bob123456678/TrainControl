@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Function;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.event.MenuListener;
 import org.testng.Assert;
 
 /** Menu items, found through submenus by what they say. */
@@ -14,6 +15,15 @@ public final class Menus
 {
     private Menus()
     {
+    }
+
+    /** Has a menu of the menu bar fill itself and gray what it must, as opening it does; nothing shows on the screen. */
+    public static void open(JMenu menu)
+    {
+        Components.run(() ->
+        {
+            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+        });
     }
 
     /**
