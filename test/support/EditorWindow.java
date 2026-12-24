@@ -1,4 +1,5 @@
 package support;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -40,7 +41,6 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import support.Components;
 
 /**
  * The track diagram editor's windows: found, pointed at and closed, and the only class that names an editor's private

@@ -1,4 +1,5 @@
 package ui;
+
 import java.awt.event.WindowEvent;
 import java.awt.Window;
 import java.util.ArrayList;
