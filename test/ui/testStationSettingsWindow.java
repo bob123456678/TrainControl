@@ -9113,7 +9113,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         StationSettingsWindow window = atTheDefaults(square);
         String side = Components.onTheEventThread(() -> session.stations().arrivalSides(square).get(0).name());
         String train = model.getLocList().get(0);
-                String before = trainsOf(square);
+        String before = trainsOf(square);
         String unticked = setup();
 
         StationDoors.undoPoint(editor);
