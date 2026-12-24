@@ -130,11 +130,20 @@ public final class StandingTrains
     {
         Trip trip = owner.trips.get(loc);
         List<Edge> driven = whatItHasDriven(owner.explanations().pathHeldBy(loc, trip), at, owner.getReachedMilestones(loc));
+        List<Edge> before = trip == null ? null : trip.roadBefore;
+
+        // Its start, given back since, records nothing
+        if (driven.isEmpty() && before != null && at == trip.path.get(0).getStart() && !loc.equals(at.getCurrentLocomotive()))
+        {
+            driven = before;
+            before = null;
+        }
 
         if (driven.isEmpty()) return new AbstractMap.SimpleImmutableEntry<>(at.getArrivedFrom(), at.getArrivedAlong());
 
-        return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), at),
-            roadBehind(trip == null ? null : trip.roadBefore, driven));
+        Edge last = driven.get(driven.size() - 1);
+
+        return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(last, last.getEnd()), roadBehind(before, driven));
     }
 
     /**
