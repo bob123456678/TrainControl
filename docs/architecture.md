@@ -69,7 +69,7 @@ Each line: the package, its `.java` files and lines, what lives there, and its b
 - `examples` (3 files, 518 lines): API samples that `core.testTheApiExamplesRun` runs.  `ProgrammaticControlExample`
   291, `FullAutonomyExample` 114, `FeedbackEvents` 113.
 
-`resources` holds the message bundles (`messages*.properties`, nine languages) and `gui.resources` the pictures;
+`resources` holds the message bundles (`messages*.properties`, ten languages) and `gui.resources` the pictures;
 neither holds Java.
 
 ### Layer 2 to 4: the shared UI
@@ -154,7 +154,7 @@ Only what the code or its comments say.
 |---|---|---|
 | A message dialog | `gui.util.Dialogs`, called from the feature | `regression.testEveryDialogHasARealParent`, the feature's own test |
 | A menu item | the feature's menu class (`gui.autonomy.AutonomyMenu`, `gui.layout.LayoutMenus`, `gui.locomotive.LocomotiveMenuItems`); the menu bar itself is in the `.form` | `regression.testTheMenuBarIsWired`, `regression.testTheAutonomyAndRoutesMenusKeepTheirWiring` |
-| A bundle text in nine languages | `src/org/traincontrol/resources/messages*.properties` through `docs/tools/bundles.py` | `core.testMessageBundles`, `regression.testEveryMessageKeyIsAskedFor`, `core.testMessagesStayShort` |
+| A bundle text in ten languages | `src/org/traincontrol/resources/messages*.properties` through `docs/tools/bundles.py` | `core.testMessageBundles`, `regression.testEveryMessageKeyIsAskedFor`, `core.testMessagesStayShort` |
 | A diagram arrow or badge | `automationui.TileAnnotation`, drawn by `gui.layout.LayoutLabel` | `core.testTheArrowsTellTheWholeStory`, `ui.testDiagramLooksRight` |
 | Station Settings | `gui.autonomyeditor.StationSettingsWindow`, `StationSettingsForm` | `ui.testStationSettingsWindow` (by methods, never whole), unit `testStationSettingsForm` |
 | The autonomy editor | `gui.autonomyeditor.AutonomyEditorPanel`, `EditorAutonomyMode`, `EditorTileMenus` | `ui.testTheAutonomyEditorWearsTheStandard`, `ui.testTheAutonomyEditorsBulkDoors`, unit `testEditorClicks` |

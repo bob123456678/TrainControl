@@ -1169,6 +1169,7 @@ public class testMessageBundles
         Map<String, String[]> nouns = new HashMap<>();
 
         nouns.put("messages.properties", new String[] {"locomotives", "pieces"});
+        nouns.put("messages_cs.properties", new String[] {"lokomotiv", "\u00fasek"});
         nouns.put("messages_da.properties", new String[] {"lokomotiver", "spor"});
         nouns.put("messages_de.properties", new String[] {"Lokomotiven", "Gleisabschnitte"});
         nouns.put("messages_es.properties", new String[] {"locomotoras", "tramos"});

@@ -39,7 +39,8 @@ public final class I18n
     /**
      * Which form of a counted noun the messages on show take for a number: "One", "Few", or "" for the plural - appended
      * to a key, as `countWarnings` has `countWarningsOne` and `countWarningsFew` beside it.  French takes the
-     * singular for 0 as well; Polish a form of its own for 2 to 4, not 12 to 14; the rest the singular for 1 only.
+     * singular for 0 as well; Polish a form of its own for 2 to 4 and 22 to 24, not 12 to 14; Czech for 2 to 4 only;
+     * the rest the singular for 1 only.
      *
      * @param n the number counted
      * @return the key's ending
@@ -49,6 +50,7 @@ public final class I18n
         String language = bundle.getLocale().getLanguage();
 
         if ("fr".equals(language)) return n == 0 || n == 1 ? "One" : "";
+        if ("cs".equals(language)) return n == 1 ? "One" : n >= 2 && n <= 4 ? "Few" : "";
 
         if ("pl".equals(language))
         {

@@ -1101,6 +1101,7 @@ def set_scale(factor):
 # Cancel, which follow the same locale.
 LANGUAGES = [
     ("en", "US", "English"),
+    ("cs", "CZ", "Čeština"),
     ("da", "DK", "Dansk"),
     ("de", "DE", "Deutsch"),
     ("es", "ES", "Español"),

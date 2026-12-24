@@ -439,6 +439,23 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
     }
 
     /**
+     * Czech names sort among their plain letters: \u010c with C, \u0158 with R, \u0160 with S, \u017d with Z, and \u016e and \u00da as U.
+     *
+     * MUTATION: compare without `Normalizer` in `Util.plain`, and \u010c\u00e1slav goes after Zl\u00edn.
+     */
+    @Test
+    public void testCzechNamesSortAmongTheirPlainLetters()
+    {
+        List<String> names = Arrays.asList("Zl\u00edn", "\u017d\u010f\u00e1r", "\u00davaly", "\u0158\u00ed\u010dany", "\u010c\u00e1slav", "Cheb",
+            "\u00dast\u00ed", "\u0160umperk", "D\u011b\u010d\u00edn", "Sokolov");
+
+        names.sort(org.traincontrol.util.Util::byLetters);
+
+        assertEquals(names, Arrays.asList("\u010c\u00e1slav", "Cheb", "D\u011b\u010d\u00edn", "\u0158\u00ed\u010dany", "Sokolov", "\u0160umperk",
+            "\u00dast\u00ed", "\u00davaly", "\u017d\u010f\u00e1r", "Zl\u00edn"));
+    }
+
+    /**
      * On a Central Station layout (not the user's own folder) the arrows are refused as the other page edits are, and
      * nothing is written.
      *
