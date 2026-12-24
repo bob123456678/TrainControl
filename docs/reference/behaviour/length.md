@@ -196,7 +196,8 @@ items are about the whole setup. `ui.testBulkToolsHoldsTheWholeLayoutTools.testA
 
 **Segment Length speaks for the whole run.** A run of plain track has one square that speaks for it: the dialog opens
 on what the RUN measures and writes the typed total to the run, leaving the squares that follow the leader at nothing.
-A shift-click selection is squares rather than runs, and gives each selected square the number typed.
+A shift-click selection is squares rather than runs, and gives each selected square the number typed; asked on a
+square that is neither selected nor on a selected square's run, the number is that square's alone.
 
 The editor notice about turn-round squares with no length is a different question, said unprompted and so asking less
 (MT-305).

@@ -3708,18 +3708,15 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     private static final int MAX_LENGTH_DIGITS = 3;
 
     /**
-     * Asks for a length and writes it to the selection, or the square's leader (FR-066); others use `promptLengthFor`.
+     * Asks for a length and writes it to the squares picked with it, or its leader (FR-066); others use `promptLengthFor`.
      */
     void applyLength(TileKey tile)
     {
-        Set<TileKey> targets = selection.isEmpty()
-            ? new LinkedHashSet<>(Arrays.asList(tile)) : new LinkedHashSet<>(selection);
+        Set<TileKey> targets = pickedWith(tile);
 
-        // Read from a square that will change, which with a selection need not be the clicked one.
-        TileKey sample = targets.iterator().next();
-
-        // Digits only (OB-043).
-        final JTextField field = digitsOnly(segmentLengthPrefill(sample, selection.isEmpty()));
+        // Digits only (OB-043).  Read from a square that will change, which with a selection need not be the clicked one.
+        final JTextField field = digitsOnly(segmentLengthPrefill(targets.isEmpty() ? tile : targets.iterator().next(),
+            targets.isEmpty()));
 
         // Selected, so it can be typed over (OB-176), once the dialog is showing.
         field.addAncestorListener(new javax.swing.event.AncestorListener()
@@ -3766,6 +3763,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         applyLengthAnswer(tile, entered.isEmpty() ? null : Integer.valueOf(entered));
     }
 
+    /** The picked squares, where this one or its run is among them (OB-652); none where it stands apart from them. */
+    private Set<TileKey> pickedWith(TileKey tile)
+    {
+        return Collections.disjoint(selection, annotations.runTilesOf(tile)) ? Collections.<TileKey>emptySet()
+            : new LinkedHashSet<>(selection);
+    }
+
     /**
      * What Segment Length's box opens holding.
      * @param sample the square read: the one clicked, or the first of a selection
@@ -3789,12 +3793,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     public void applyLengthAnswer(TileKey tile, Integer length)
     {
-        Set<TileKey> targets = selection.isEmpty()
-            ? new LinkedHashSet<>(Arrays.asList(tile)) : new LinkedHashSet<>(selection);
+        Set<TileKey> targets = pickedWith(tile);
 
         if (length != null && length == 0)
         {
-            session.lengths().answerTileLengthsZero(selection.isEmpty() ? annotations.runTilesOf(tile) : targets);
+            session.lengths().answerTileLengthsZero(targets.isEmpty() ? annotations.runTilesOf(tile) : targets);
 
             selection.clear();
 
@@ -3805,7 +3808,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         int typed = length == null ? 0 : length;
 
-        if (selection.isEmpty())
+        if (targets.isEmpty())
         {
             // One square speaks for the run, which measures what was typed; this announces itself.
             annotations.setRunLength(tile, typed);

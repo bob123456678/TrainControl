@@ -960,6 +960,35 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertTrue(strip().startsWith(I18n.f("autosetup.ui.setStationLabel", session.stations().describeTile(station))), strip());
     }
 
+    /**
+     * Segment Length on a square apart from the ones picked sets that square alone; on a picked one, all of them.
+     *
+     * MUTATION: have `pickedWith` answer the selection whatever the square, and this fails.
+     */
+    @Test
+    public void testSegmentLengthIsForTheSquareAskedAbout() throws Exception
+    {
+        TileKey one = new TileKey(PAGE, 5, 2), two = new TileKey(PAGE, 6, 2), other = new TileKey(PAGE, 8, 6);
+        int was = session.getStore().getTileLength(one);
+
+        for (TileKey asked : new TileKey[] {other, one})
+        {
+            Components.onTheEventThread(() ->
+            {
+                panel().tileClicked(one, null, true);
+                panel().tileClicked(two, null, true);
+                return null;
+            });
+
+            pressAndAnswer(tileItem(asked, I18n.t("autosetup.ui.menuSetLength")), message -> Answering.type("77"));
+
+            assertEquals(session.getStore().getTileLength(other), 77, "asked on " + asked);
+            assertEquals(session.getStore().getTileLength(one), asked.equals(one) ? 77 : was, "asked on " + asked);
+        }
+
+        assertEquals(session.getStore().getTileLength(two), 77, "a picked square was left out");
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
