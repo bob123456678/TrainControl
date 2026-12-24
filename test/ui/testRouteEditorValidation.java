@@ -4312,11 +4312,12 @@ public class testRouteEditorValidation
     {
         needsADisplay();
 
-        final LayoutSandbox sandbox = LayoutSandbox.open();
+        LayoutSandbox sandbox = null;
         MarklinControlStation model = null;
 
         try
         {
+            sandbox = LayoutSandbox.open();
             model = TestStation.simulatedWithWindowInDebug();
             model.setNetworkCommState(false);
 
