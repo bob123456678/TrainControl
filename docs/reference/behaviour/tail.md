@@ -93,7 +93,12 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   ordinary block and the body lies over it. `core.testATailFollowsTheRouteItCameIn.testAMidRunMilestoneIsNotAnAllowance`.
 - **The first hop takes the copy of the rail the train ARRIVED along.** A rail is two edges, one per direction, and an
   edge's places are the path plus the square it arrives at, so only the arriving copy carries the train's own square.
-  Where there is none (a square a train has been turned on) the other is used.
+  Where there is none (a turned train with no road) the other is used.
+- **A turn moves the train to another copy of its square, and its cars stay where they are** (OB-711): the walk starts at
+  the copy its road ends at, whichever copy it stands on, so a train turned on the throttle, with Change Direction or on
+  the Train tab covers what it covered before. With no road it starts at its own copy, or, where no rail there lies on the
+  recorded side, at the copy whose rails arrive by it. A turned train also keeps the square its walk ends at.
+  `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`.
 - **With no road to follow, a fork right behind the platform stops the tail at the switch** (MT-477; Adam: *"stop
   at the switch"*): where the rails arriving by the recorded side part before the train's length is spent (at
   BottomSecondary, switch 51) and the train was placed with no answer, the squares they share are claimed up to and

@@ -6,10 +6,13 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
@@ -25,7 +28,8 @@ import support.Reflect;
  * A train turned where it stands is not sent out into another train's tail (OB-285): its tail is on the side it will
  * now leave by, so `Layout.isPathClear` must not stop at the moving train's own tail before asking about the others'.
  * Return Home's planner mirrors the same exit on purpose (never refuse a move the railway would make), so the two
- * change together and both are claimed here.
+ * change together and both are claimed here.  And its own tail stays where its cars are, whichever copy it stands on
+ * (OB-711).
  *
  * MUTATION: stop at the moving train's own tail again, in either, and the matching claim fails.
  *
@@ -181,6 +185,84 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
         }
 
         return false;
+    }
+
+    /** {square, the side its cars run back by, whether it drove there}: each has a curve or a switch on that side. */
+    @DataProvider
+    public Object[][] besideACurve()
+    {
+        return new Object[][] {{"Tunnel", "N", true}, {"Tunnel", "N", false}, {"BottomInner", "S", true},
+            {"BottomInner", "S", false}, {"TopMainR2Inter", "N", true}, {"TopMainR1Inter", "N", true}};
+    }
+
+    /**
+     * Turned where it stands, on the throttle or with Change Direction and the Train tab, a train covers the track it
+     * covered before, saved and loaded too, and no other train is let onto it (OB-711).
+     *
+     * MUTATION: in `StandingTrains.copyItCameInto` return `standing`, and every case fails.
+     */
+    @Test(dataProvider = "besideACurve")
+    public void testATurnedTrainCoversTheTrackItCoveredBefore(String square, String side, boolean drove) throws Exception
+    {
+        TileKey at = named(square);
+        Edge in = null;
+
+        for (Edge rail : layout.getEdges())
+        {
+            Point end = rail.getEnd();
+
+            if (at.equals(session.getStationIndex().squareOf(end)) && side.equals(rail.getEntrySide())
+                && !end.isTerminus() && !rail.getStart().isTerminus()
+                && (in == null || rail.getName().compareTo(in.getName()) < 0)) in = rail;
+        }
+
+        assertNotNull(in, "precondition: no rail comes into " + square + " by " + side);
+
+        session.setRunningLayoutSource(() -> layout);
+
+        try
+        {
+            turned.setTrainLength(7);
+            parked.setTrainLength(1);
+
+            in.getEnd().setLocomotive(turned);
+            in.getEnd().setArrivedFrom(side);
+            if (drove) in.getEnd().setArrivedAlong(Arrays.asList(in));
+
+            Set<String> before = support.LayoutSandbox.claimedBy(layout, turned);
+
+            assertTrue(before.size() > 1, "precondition: the train covers nothing behind " + square);
+
+            for (boolean onTheThrottle : new boolean[] {true, false})
+            {
+                if (onTheThrottle) session.trains().flipFacing(turned.getName(), layout);
+                else session.setFacingAndMove(at, session.trains().theOtherFacing(at, session.trains().facingOnTheRailway(at, layout)));
+
+                Point on = layout.getLocomotiveLocation(turned);
+
+                assertNotSame(on, in.getEnd(), "precondition: the train was not turned");
+                assertStillCovered(before, layout, square + ", turned to stand on " + on);
+                assertStillCovered(before, Layout.fromJSON(layout.toJSON(), model), square + ", saved and loaded");
+                assertFalse(layout.isPathClear(Arrays.asList(in), parked, false), "another train was let onto " + in
+                    + ", under the cars of the train turned at " + square);
+
+                session.trains().flipFacing(turned.getName(), layout);
+            }
+        }
+        finally
+        {
+            session.setRunningLayoutSource(null);
+            layout.moveLocomotive(null, layout.getLocomotiveLocation(turned).getName(), true);
+        }
+    }
+
+    /** Fails naming the squares the train covered before and does not on this railway. */
+    private static void assertStillCovered(Set<String> before, Layout railway, String where)
+    {
+        Set<String> gone = new TreeSet<>(before);
+        gone.removeAll(support.LayoutSandbox.claimedBy(railway, turned));
+
+        assertTrue(gone.isEmpty(), where + ": its cars lie where they did, and the railway holds nothing at " + gone);
     }
 
     /** The railway refuses the turned train's way out while the parked train's tail lies across it. */
