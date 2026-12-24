@@ -315,11 +315,20 @@ public final class ReturnHomeController extends SettledQuestion
         askForReturnHomeTriage(layout);
     }
 
-    /** What is wrong with a railway its loader refused, each reason without its own "Auto layout error: " (OB-680). */
+    /**
+     * What is wrong with a railway its loader refused, each reason without its own "Auto layout error: " (OB-680).  The
+     * first three, one that quotes long data without its middle: the log has them all, and a message must fit the screen.
+     */
     public static String whyTheRailwayIsInvalid(Layout railway)
     {
-        return I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
-            railway.getInvalidReason().replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
+        String[] reasons = railway.getInvalidReason().replace(I18n.f("autolayout.errorGenericWithMessage", ""), "").split("\n");
+        String said = java.util.Arrays.stream(reasons).limit(3)
+            .map(reason -> reason.replaceAll("^(.{150}).{10,}(.{150})$", "$1 ... $2"))
+            .collect(Collectors.joining("\n"));
+
+        if (reasons.length > 3) said += "\n" + I18n.f("autolayout.ui.moreErrorsInTheLog", reasons.length - 3);
+
+        return I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", said);
     }
 
     /** Puts one worker on "is there anything to send home" unless one is on it, coalesced (`CoalescedWorker`). */
@@ -566,8 +575,9 @@ public final class ReturnHomeController extends SettledQuestion
     private void tip(String why)
     {
         this.reason = why;
-        this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null ? why
-            : I18n.t("ui.main.tooltip.returnHome")));
+        // HTML breaks no line inside a word, so data quoted without a space gets places to break, which show nothing
+        this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null
+            ? why.replaceAll("\\S{40}(?=\\S)", "$0\u200B") : I18n.t("ui.main.tooltip.returnHome")));
     }
 
     /**

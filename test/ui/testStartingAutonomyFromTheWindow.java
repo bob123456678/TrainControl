@@ -279,6 +279,48 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * A setup with many errors, each quoting long data without a space, gives a message of a readable size: three
+     * reasons, each with its start and its end, and how many more the log has.
+     *
+     * MUTATION: in `ReturnHomeController.whyTheRailwayIsInvalid`, join every reason, or leave a long one whole; or
+     * leave out the places to break in its `tip`.
+     */
+    @Test
+    public void testManyErrorsAreAMessageThatFitsTheScreen() throws Exception
+    {
+        String data = String.join("", java.util.Collections.nCopies(400, "{\"a\":1},"));
+
+        for (int i = 1; i <= 50; i++) model.getAutoLayout().invalidate("Point " + i + " " + data + " wrong " + i);
+
+        java.awt.Dimension[] size = new java.awt.Dimension[1];
+        List<String> asked;
+
+        try (Answering answering = Answering.start(message -> null).looking(dialog -> size[0] = dialog.getSize()))
+        {
+            Components.press(start());
+            assertTrue(answering.awaitAsked(1, 30000), "Start said nothing");
+            Components.settle();
+            asked = answering.asked();
+        }
+
+        int tooltip = Components.onTheEventThread(() ->
+        {
+            Reflect.method(home().getClass(), "refreshReturnHomeButton").invoke(home());
+            javax.swing.JToolTip tip = ((JButton) field("returnHomeButton")).createToolTip();
+            tip.setTipText(((JButton) field("returnHomeButton")).getToolTipText());
+            return tip.getPreferredSize().width;
+        });
+
+        System.out.println("The message for 50 errors: " + size[0] + ", Return Home's tooltip " + tooltip + " wide");
+        assertTrue(tooltip <= 700, "Return Home's tooltip is " + tooltip + " pixels wide");
+        assertTrue(size[0].width <= 700 && size[0].height <= 600, "the message is " + size[0]);
+        for (int i = 1; i <= 3; i++) assertTrue(asked.get(0).contains("Point " + i + " {") && asked.get(0).contains(" wrong " + i),
+            "reason " + i + " is not told apart: " + asked);
+        assertTrue(!asked.get(0).contains("Point 4 ") && asked.get(0).endsWith(I18n.f("autolayout.ui.moreErrorsInTheLog", 47)),
+            "the rest is not counted: " + asked);
+    }
+
+    /**
      * Start, then Graceful Stop: every train finishes its journey and the railway comes to rest with no track held, and
      * Start is offered again.  The press is recorded on the run's state, which Return Home's worker reads.
      *
