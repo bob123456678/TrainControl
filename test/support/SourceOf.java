@@ -2,16 +2,21 @@ package support;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 /**
  * The program's source, as text, for the tests that read it - found by what a declaration says, never by which file
@@ -34,7 +39,8 @@ import java.util.regex.Pattern;
  */
 public final class SourceOf
 {
-    private static final File SRC = new File("src");
+    /** Where the program finds its message bundles. */
+    private static final String BUNDLES = "/org/traincontrol/resources/";
 
     /** Each `.java` file under `src/`, by its path from the project root with `/` separators, in path order. */
     private static Map<String, String> files;
@@ -60,6 +66,18 @@ public final class SourceOf
         Found found = find(signature);
 
         return found.text.substring(found.at, endOf(found.code, found.at));
+    }
+
+    /** {@link #declaration} with its comments blanked: what it does, never what is said about it. */
+    public static String codeOf(String signature)
+    {
+        return withoutComments(declaration(signature));
+    }
+
+    /** The same for a member of the class this other signature declares, where more than one class has such a member. */
+    public static String codeOf(String type, String signature)
+    {
+        return withoutComments(declarationIn(declaration(type), signature));
     }
 
     /**
@@ -159,6 +177,91 @@ public final class SourceOf
         return String.join("\n", under);
     }
 
+    /**
+     * The text of each file under a folder whose name ends in one of these, by its path from the project root with `/`,
+     * in path order.  Finding none fails, so a scan never passes over nothing.
+     */
+    public static Map<String, String> textsUnder(String folder, String... endings)
+    {
+        if (!new File(folder).isDirectory())
+        {
+            throw new AssertionError("cannot find " + new File(folder).getAbsolutePath() + " - a claim that reads the"
+                + " source runs from the project root");
+        }
+
+        Map<String, String> texts = new TreeMap<>();
+
+        try
+        {
+            for (File file : filesUnder(folder, ""))
+            {
+                if (Arrays.stream(endings).noneMatch(file.getName()::endsWith)) continue;
+
+                texts.put(file.getPath().replace(File.separatorChar, '/'), DiskState.text(file).replace("\r\n", "\n"));
+            }
+        }
+        catch (IOException e)
+        {
+            throw new AssertionError("cannot read what is under " + folder, e);
+        }
+
+        if (texts.isEmpty())
+        {
+            throw new AssertionError("no file under " + folder + " ends in one of " + Arrays.toString(endings)
+                + ", so the claim that reads them would pass over nothing");
+        }
+
+        return texts;
+    }
+
+    /** A file's own name, from its path here. */
+    public static String nameOf(String path)
+    {
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /** Every message bundle on the class path, found rather than listed, so a new language is checked at once. */
+    public static List<File> bundles() throws Exception
+    {
+        java.net.URL folder = SourceOf.class.getResource(BUNDLES);
+
+        assertNotNull(folder, BUNDLES + " is not on the test classpath");
+        assertEquals(folder.getProtocol(), "file", "expected " + BUNDLES + " to resolve to a directory");
+
+        File[] found = new File(folder.toURI()).listFiles(
+            (in, name) -> name.startsWith("messages") && name.endsWith(".properties"));
+
+        assertNotNull(found, BUNDLES + " is not a readable directory");
+        assertTrue(found.length >= 2, "expected the English bundle and at least one translation, found "
+            + Arrays.toString(found));
+
+        return Arrays.asList(found);
+    }
+
+    /** A bundle's messages, read as ISO-8859-1, which is how Java 8 reads them for the program. */
+    public static Properties messagesOf(File bundle) throws IOException
+    {
+        Properties messages = new Properties();
+
+        try (java.io.InputStream in = Files.newInputStream(bundle.toPath()))
+        {
+            messages.load(in);
+        }
+
+        return messages;
+    }
+
+    /** The English messages. */
+    public static Properties english() throws Exception
+    {
+        for (File bundle : bundles())
+        {
+            if (bundle.getName().equals("messages.properties")) return messagesOf(bundle);
+        }
+
+        throw new AssertionError("no messages.properties among the bundles");
+    }
+
     /** How many times this text is in the program's code (comments blanked), counted without overlaps. */
     public static int occurrences(String text)
     {
@@ -211,6 +314,73 @@ public final class SourceOf
         }
 
         return new String(out);
+    }
+
+    /**
+     * Where the bracket opened at `open`, one of `(`, `{` and `[`, closes, brackets inside literals not counted; -1 when
+     * it does not.
+     */
+    public static int closing(String code, int open)
+    {
+        char opened = code.charAt(open);
+        char closes = opened == '(' ? ')' : opened == '{' ? '}' : ']';
+
+        return firstAtDepthZero(code, open, opened, closes, closes);
+    }
+
+    /**
+     * The class member a position in the source is inside: members are declared at exactly four spaces of indent, so
+     * the nearest such line above a call is its member; anonymous classes and lambdas are stepped over.  A call in a
+     * field initializer is attributed to the member above it: wrong, and harmless, since a message quotes the line.
+     */
+    public static String memberAround(String code, int at)
+    {
+        int from = code.lastIndexOf('\n', at) + 1;
+
+        while (true)
+        {
+            int to = code.indexOf('\n', from);
+
+            String named = declaredName(code.substring(from, to < 0 ? code.length() : to));
+
+            if (named != null) return named;
+            if (from == 0) return "?";
+
+            from = code.lastIndexOf('\n', from - 2) + 1;
+        }
+    }
+
+    /** The name a class-member declaration declares, or null where this line is not one. */
+    public static String declaredName(String line)
+    {
+        if (line.length() < 6) return null;
+
+        if (!line.startsWith("    ") || " }{@".indexOf(line.charAt(4)) >= 0) return null;
+
+        int open = line.indexOf('(');
+
+        if (open < 0) return null;
+
+        String head = line.substring(0, open);
+
+        // A field whose value is built by a call is not a member declaration for this purpose.
+        if (head.indexOf('=') >= 0) return null;
+
+        Matcher last = Pattern.compile("(\\w+)\\s*$").matcher(head);
+
+        // Nor a control word, none of which can begin a member at class indent
+        return last.find() && !CONTROL_WORDS.contains(last.group(1)) ? last.group(1) : null;
+    }
+
+    private static final List<String> CONTROL_WORDS = Arrays.asList("if", "for", "while", "switch", "catch", "return",
+        "new", "synchronized", "else", "do");
+
+    /** The line a position is on, for a message somebody can act on. */
+    public static String lineAround(String code, int at)
+    {
+        int to = code.indexOf('\n', at);
+
+        return code.substring(code.lastIndexOf('\n', at) + 1, to < 0 ? code.length() : to).trim();
     }
 
     /**
@@ -462,48 +632,7 @@ public final class SourceOf
 
     private static synchronized Map<String, String> files()
     {
-        if (files != null) return files;
-
-        if (!SRC.isDirectory())
-        {
-            throw new AssertionError("cannot find " + SRC.getAbsolutePath() + " - a claim that reads the source runs"
-                + " from the project root");
-        }
-
-        List<File> found = new ArrayList<>();
-
-        collect(SRC, found);
-
-        Map<String, String> read = new LinkedHashMap<>();
-
-        List<String> paths = new ArrayList<>();
-
-        Map<String, File> byPath = new LinkedHashMap<>();
-
-        for (File each : found)
-        {
-            String path = "src/" + SRC.toURI().relativize(each.toURI()).getPath();
-
-            paths.add(path);
-            byPath.put(path, each);
-        }
-
-        Collections.sort(paths);
-
-        for (String path : paths)
-        {
-            try
-            {
-                read.put(path, new String(Files.readAllBytes(byPath.get(path).toPath()), StandardCharsets.UTF_8)
-                    .replace("\r\n", "\n"));
-            }
-            catch (IOException e)
-            {
-                throw new AssertionError("cannot read " + path, e);
-            }
-        }
-
-        files = Collections.unmodifiableMap(read);
+        if (files == null) files = Collections.unmodifiableMap(textsUnder("src", ".java"));
 
         return files;
     }
@@ -523,19 +652,6 @@ public final class SourceOf
         code = Collections.unmodifiableMap(stripped);
 
         return code;
-    }
-
-    private static void collect(File folder, List<File> into)
-    {
-        File[] children = folder.listFiles();
-
-        if (children == null) return;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) collect(child, into);
-            else if (child.getName().endsWith(".java")) into.add(child);
-        }
     }
 
     /** Every file under a folder whose name ends so, in path order. */

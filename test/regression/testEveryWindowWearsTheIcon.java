@@ -1,15 +1,14 @@
 package regression;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.SourceOf;
 
 /**
  * OB-124: every window in the application wears the TrainControl icon.  A window added next month is required to ask,
@@ -54,28 +53,28 @@ public class testEveryWindowWearsTheIcon
 
     /** MUTATION: taking the call out of any one window fails this and names the file. */
     @Test
-    public void testEveryWindowAsksForTheIcon() throws Exception
+    public void testEveryWindowAsksForTheIcon()
     {
         List<String> naked = new ArrayList<>();
 
         int windows = 0;
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+            String body = source.getValue();
 
             if (!isAWindow(body)) continue;
 
             windows++;
 
-            if (excused(source.getName())) continue;
+            if (excused(SourceOf.nameOf(source.getKey()))) continue;
 
             // The FORM's own code counts as covered: the initComponents block of a GUI-builder window is GENERATED and
             // regenerated whenever the form is opened in the designer, so editing it to call the helper would be put
             // back.
             if (generatedCode(body).contains("setIconImage")) continue;
 
-            if (!withoutGeneratedCode(body).contains("applyWindowIcon")) naked.add(source.getName());
+            if (!withoutGeneratedCode(body).contains("applyWindowIcon")) naked.add(source.getKey());
         }
 
         // A scan run from the wrong directory, or against a `WINDOWS` list nothing matches, finds zero windows and
@@ -99,15 +98,15 @@ public class testEveryWindowWearsTheIcon
      * MUTATION: spelling the resource out again in any window fails this.
      */
     @Test
-    public void testTheIconIsLoadedInOnePlaceOnly() throws Exception
+    public void testTheIconIsLoadedInOnePlaceOnly()
     {
         List<String> spelling = new ArrayList<>();
 
         int namesIt = 0;
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+            String body = source.getValue();
 
             // Hand-written code only: a designer window carries the icon as a form property, and the block that sets it
             // is regenerated from the .form.
@@ -120,7 +119,7 @@ public class testEveryWindowWearsTheIcon
             // The one place that is allowed to name it is the helper's own file.
             if (written.contains("public static void applyWindowIcon(")) continue;
 
-            spelling.add(source.getName());
+            spelling.add(source.getKey());
         }
 
         // A positive control: the resource name has to turn up SOMEWHERE (the helper's own file, at least), or a scan
@@ -143,21 +142,21 @@ public class testEveryWindowWearsTheIcon
      * MUTATION: `LayoutEditor.class.getResource("resources/locicon.png")` in LayoutEditor's generated setIconImage line fails this.
      */
     @Test
-    public void testEveryIconAFormSetsIsFound() throws Exception
+    public void testEveryIconAFormSetsIsFound()
     {
         Pattern asked = Pattern.compile("setIconImage\\([^;]*?(\\w+)\\.class\\.getResource\\(\"([^\"]+)\"\\)");
         int icons = 0;
         List<String> missing = new ArrayList<>();
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+            String body = source.getValue();
 
             for (Matcher set = asked.matcher(generatedCode(body)); set.find(); icons++)
             {
                 Class<?> owner = classNamed(set.group(1), body);
 
-                if (owner == null || owner.getResource(set.group(2)) == null) missing.add(source.getName());
+                if (owner == null || owner.getResource(set.group(2)) == null) missing.add(source.getKey());
             }
         }
 
@@ -191,16 +190,15 @@ public class testEveryWindowWearsTheIcon
      * MUTATION: adding a `new JDialog(...)` with no icon call after it fails this.
      */
     @Test
-    public void testEveryInlineDialogAsksForItself() throws Exception
+    public void testEveryInlineDialogAsksForItself()
     {
         List<String> naked = new ArrayList<>();
 
         int sites = 0;
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = withoutGeneratedCode(
-                new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8));
+            String body = withoutGeneratedCode(source.getValue());
 
             for (String made : new String[] {"new JDialog(", "new javax.swing.JDialog("})
             {
@@ -211,7 +209,7 @@ public class testEveryWindowWearsTheIcon
                     // Within reach of the construction, which is where a window is dressed.
                     String after = body.substring(at, Math.min(body.length(), at + REACH));
 
-                    if (!after.contains("applyWindowIcon")) naked.add(source.getName());
+                    if (!after.contains("applyWindowIcon")) naked.add(source.getKey());
                 }
             }
         }
@@ -235,21 +233,20 @@ public class testEveryWindowWearsTheIcon
      * MUTATION: setting `Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)` back in `AutonomyLocomotiveStatus` fails this.
      */
     @Test
-    public void testEveryHandPointerIsTheApplications() throws Exception
+    public void testEveryHandPointerIsTheApplications()
     {
         List<String> own = new ArrayList<>();
         boolean sawTheHand = false;
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            if (source.getName().equals("HandPointer.java"))
+            if (source.getKey().endsWith("/HandPointer.java"))
             {
                 sawTheHand = true;
                 continue;
             }
-            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
 
-            if (withoutGeneratedCode(body).contains("HAND_CURSOR")) own.add(source.getName());
+            if (withoutGeneratedCode(source.getValue()).contains("HAND_CURSOR")) own.add(source.getKey());
         }
         assertTrue(sawTheHand, "HandPointer.java was not found under src/: this ran from the wrong directory");
         assertTrue(own.isEmpty(), "these files set Java's own hand pointer, which is jagged on Java 8, instead of "
@@ -263,16 +260,16 @@ public class testEveryWindowWearsTheIcon
      * MUTATION: take `linkLabel.setCursor(HandPointer.cursor())` out of `AboutPanel`'s constructor, and this fails naming it.
      */
     @Test
-    public void testEveryHandTheFormSetsIsReplaced() throws Exception
+    public void testEveryHandTheFormSetsIsReplaced()
     {
         Pattern formsHand = Pattern.compile(NOT_A_NAME + "((?:\\w+\\.)?)"
             + Pattern.quote("setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR))"));
         List<String> left = new ArrayList<>();
         int hands = 0;
 
-        for (File source : javaUnder(new File("src")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+            String body = source.getValue();
             Matcher set = formsHand.matcher(generatedCode(body));
 
             while (set.find())
@@ -282,7 +279,7 @@ public class testEveryWindowWearsTheIcon
 
                 if (!Pattern.compile(NOT_A_NAME + Pattern.quote(ours)).matcher(withoutGeneratedCode(body)).find())
                 {
-                    left.add(source.getName() + " needs " + ours);
+                    left.add(source.getKey() + " needs " + ours);
                 }
             }
         }
@@ -363,22 +360,5 @@ public class testEveryWindowWearsTheIcon
         }
 
         return false;
-    }
-
-    private List<File> javaUnder(File dir) throws Exception
-    {
-        List<File> found = new ArrayList<>();
-
-        File[] children = dir.listFiles();
-
-        if (children == null) return found;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) found.addAll(javaUnder(child));
-            else if (child.getName().endsWith(".java")) found.add(child);
-        }
-
-        return found;
     }
 }

@@ -1,15 +1,33 @@
 package regression;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JSeparator;
+import javax.swing.border.Border;
+import javax.swing.border.LineBorder;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.RowIcons;
+import support.Pixels;
 import support.Reflect;
 import support.SourceOf;
 
@@ -95,11 +113,11 @@ public class testEditorSurfaceRules
             {"    List<String> problemsWith(CommandRow row)", "the route editor"},
         };
 
-        final java.util.List<String> silent = new java.util.ArrayList<>();
+        final List<String> silent = new ArrayList<>();
 
         for (String[] door : doors)
         {
-            if (!codeOf(door[0]).contains("isNameUsable(")) silent.add(door[1] + " (" + door[0] + ")");
+            if (!SourceOf.codeOf(door[0]).contains("isNameUsable(")) silent.add(door[1] + " (" + door[0] + ")");
         }
 
         assertTrue(silent.isEmpty(),
@@ -130,11 +148,11 @@ public class testEditorSurfaceRules
 
         // The redraw lives in radio(), the helper every one of these answers is built with.  `placementChanged(null)`,
         // not `placementChanged()`: the bare name would be satisfied by the declaration itself, which is not a call.
-        boolean redrawn = codeOf("    javax.swing.JMenuItem radio(").contains("placementChanged(null)");
+        boolean redrawn = SourceOf.codeOf("    javax.swing.JMenuItem radio(").contains("placementChanged(null)");
 
         // The TOGGLE helper as well: toggle() carries four setup writes reachable from the track diagram's menu, one
         // of which decides how a square SPLITS.  Its whole declaration, not a window of lines.
-        assertTrue(codeOf("    javax.swing.JCheckBoxMenuItem toggle(String text, String tooltipKey")
+        assertTrue(SourceOf.codeOf("    javax.swing.JCheckBoxMenuItem toggle(String text, String tooltipKey")
                 .contains("placementChanged(null)"),
             "the menu's toggle helper writes the setup and only refreshes. Four settings go "
             + "through it, and one of them changes how a square splits - so the running layout "
@@ -185,7 +203,7 @@ public class testEditorSurfaceRules
 
         for (String writer : facingWriters)
         {
-            int here = count(FACING_WRITE, codeOf(writer));
+            int here = count(FACING_WRITE, SourceOf.codeOf(writer));
 
             named += here;
 
@@ -275,17 +293,7 @@ public class testEditorSurfaceRules
 
             int open = block < 0 ? -1 : source.indexOf('{', block);
 
-            int reached = open;
-
-            for (int depth = 0; open >= 0 && reached < at; reached++)
-            {
-                char c = source.charAt(reached);
-
-                if (c == '{') depth++;
-                else if (c == '}' && --depth == 0) break;
-            }
-
-            assertTrue(block >= 0 && open >= 0 && reached == at,
+            assertTrue(open >= 0 && open < at && SourceOf.closing(source, open) > at,
                 "the signal focus is turned off somewhere other than the finally block. The window has four "
                 + "ways out and only the finally sees all of them; anywhere else leaves the editor grey and "
                 + "arrowless with nothing on screen saying why");
@@ -302,8 +310,8 @@ public class testEditorSurfaceRules
     public void testTheDeclutterIsOneDecision() throws Exception
     {
         // The method that makes the three decisions; `focused` is its local.
-        String decisions = SourceOf.withoutComments(
-            memberOf("final class EditorAnnotations", "public TileAnnotation annotationFor(TileKey tile)"));
+        String decisions = SourceOf.codeOf("final class EditorAnnotations",
+            "public TileAnnotation annotationFor(TileKey tile)");
 
         int uses = 0;
 
@@ -341,26 +349,26 @@ public class testEditorSurfaceRules
     {
         // The grid state is passed, never left to the machine (OB-091): the two-argument form asks the live
         // `showGrid()` preference.  Both states are checked.
-        javax.swing.border.Border editing =
+        Border editing =
             LayoutGrid.restingBorder(false, false, true);
 
-        javax.swing.border.Border autonomy =
+        Border autonomy =
             LayoutGrid.restingBorder(false, true, true);
 
-        javax.swing.border.Border palette =
+        Border palette =
             LayoutGrid.restingBorder(true, true, true);
 
         assertNull(LayoutGrid.restingBorder(false, false, false),
             "with the grid off the layout editor must rest in no border at all (MT-127)");
 
-        assertTrue(editing instanceof javax.swing.border.LineBorder,
+        assertTrue(editing instanceof LineBorder,
             "the layout editor lost its grid - OB-028 asks for the borders to RETURN in the editor");
 
         // Not assertNull: MT-127 is a rule about ROOM, and asserting null pinned an implementation that made the grid
         // toggle undeliverable here (OB-056).  With the grid ON both editors reserve the same room, so no tile is
         // truncated by a line drawn over art sized without it.
-        assertEquals(autonomy.getBorderInsets(new javax.swing.JLabel()).left,
-            editing.getBorderInsets(new javax.swing.JLabel()).left,
+        assertEquals(autonomy.getBorderInsets(new JLabel()).left,
+            editing.getBorderInsets(new JLabel()).left,
             "the two editors reserve different room for the same grid, so a tile is a pixel narrower "
             + "in one of them (OB-091)");
 
@@ -368,7 +376,7 @@ public class testEditorSurfaceRules
             "with the grid off the autonomy editor must rest in no border either - that is MT-127, "
             + "and it is about this state rather than the one above");
 
-        assertTrue(palette instanceof javax.swing.border.LineBorder,
+        assertTrue(palette instanceof LineBorder,
             "the palette needs its borders in both modes - those tiles are a menu of things to place, "
             + "and the border is what separates one from the next");
     }
@@ -382,7 +390,7 @@ public class testEditorSurfaceRules
     public void testTheViewerIsNotToldItIsAnEditor() throws Exception
     {
         // Every line of the program's code: a grid's code moved to another file is still read.
-        List<String> bare = new java.util.ArrayList<>();
+        List<String> bare = new ArrayList<>();
 
         for (String line : SourceOf.allCode().split("\n"))
         {
@@ -396,7 +404,7 @@ public class testEditorSurfaceRules
             bare.add(trimmed);
         }
 
-        assertEquals(bare, new java.util.ArrayList<String>(),
+        assertEquals(bare, new ArrayList<String>(),
             "a grid asks layout.getEdit() directly. That flag says an editor is OPEN, not that this "
             + "grid is in one, and the difference is everything the viewer looked like while the "
             + "autonomy editor was up. Use the inEditor answer computed once at the top");
@@ -467,42 +475,19 @@ public class testEditorSurfaceRules
     }
 
     /** Which files under src/ write through a given call, by simple name, sorted; comments are stripped. */
-    private List<String> filesWriting(String call) throws Exception
+    private static List<String> filesWriting(String call)
     {
-        File src = new File("src");
+        Set<String> found = new TreeSet<>();
 
-        assertTrue(src.isDirectory(), "cannot find " + src.getAbsolutePath()
-            + " - a test that reads the source cannot pass by not finding it");
-
-        java.util.Set<String> found = new java.util.TreeSet<>();
-
-        for (File file : javaFilesUnder(src))
+        for (Map.Entry<String, String> file : SourceOf.code().entrySet())
         {
-            String body = SourceOf.withoutComments(
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
-
             // The declaration is not a write.
-            body = body.replace("public void setFacing(", "");
+            String body = file.getValue().replace("public void setFacing(", "");
 
-            if (body.contains(call)) found.add(file.getName());
+            if (body.contains(call)) found.add(SourceOf.nameOf(file.getKey()));
         }
 
         return new ArrayList<>(found);
-    }
-
-    /**
-     * The code of one declaration, comments blanked, from whichever file under src/ holds it; `signature` names it
-     * once.
-     */
-    private static String codeOf(String signature)
-    {
-        return SourceOf.withoutComments(SourceOf.declaration(signature));
-    }
-
-    /** A member of one class, comments included, for a signature more than one class declares. */
-    private static String memberOf(String type, String signature)
-    {
-        return SourceOf.declarationIn(SourceOf.declaration(type), signature);
     }
 
     /** How many times a text is in the program's code outside the given declarations. */
@@ -510,20 +495,20 @@ public class testEditorSurfaceRules
     {
         int inside = 0;
 
-        for (String signature : allowed) inside += count(codeOf(signature), needle);
+        for (String signature : allowed) inside += count(SourceOf.codeOf(signature), needle);
 
         return SourceOf.occurrences(needle) - inside;
     }
 
     /** A write of a locomotive's facing through the setup, by whatever the door calls its handle on the session. */
-    private static final java.util.regex.Pattern FACING_WRITE =
-        java.util.regex.Pattern.compile("(?i:session)(?:\\(\\))?(?:\\.trains\\(\\))?\\.setFacing");
+    private static final Pattern FACING_WRITE =
+        Pattern.compile("(?i:session)(?:\\(\\))?(?:\\.trains\\(\\))?\\.setFacing");
 
-    private static int count(java.util.regex.Pattern pattern, String text)
+    private static int count(Pattern pattern, String text)
     {
         int found = 0;
 
-        for (java.util.regex.Matcher m = pattern.matcher(text); m.find(); ) found++;
+        for (Matcher m = pattern.matcher(text); m.find(); ) found++;
 
         return found;
     }
@@ -547,7 +532,7 @@ public class testEditorSurfaceRules
     @Test
     public void testEveryDoorThatRunsARouteAsksIfItIsAlreadyRunning() throws Exception
     {
-        String funnel = codeOf("    public void executeRoute(String route)");
+        String funnel = SourceOf.codeOf("    public void executeRoute(String route)");
 
         assertTrue(funnel.contains("routesExecuting.contains(route)"),
             "executeRoute does not ask whether the route is already running, and it is the method "
@@ -560,7 +545,7 @@ public class testEditorSurfaceRules
 
         // AND THE DOOR DOES NOT ASK IT AGAIN.  Counting every mention would be wrong: the cell painter and the hover
         // read the same set to decide what to DRAW, the affordance rather than the guard.
-        String door = codeOf("    public void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
+        String door = SourceOf.codeOf("    public void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
 
         // NOT VACUOUS WHEN THE HANDLER MOVES: this is a NetBeans `//GEN-FIRST` method that gets regenerated, and an
         // empty string contains nothing; `SourceOf.declaration` fails loudly wherever the handler has gone.
@@ -572,7 +557,7 @@ public class testEditorSurfaceRules
 
         // AND THE WINDOW'S OWN HANDLER: the one-line GEN handler in TrainControlUI hands the click to the route list;
         // it must not take the question back, or the door asks for itself while the panel's copy stays clean.
-        String handler = codeOf("private void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
+        String handler = SourceOf.codeOf("private void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
 
         assertFalse(handler.contains("routesExecuting") || handler.contains("isRouteExecuting("),
             "the window's own route-row click handler asks whether the route is already running instead of handing the "
@@ -591,10 +576,10 @@ public class testEditorSurfaceRules
     public void testSwitchingAnAccessoryByHandAsksAboutProtectingSignals() throws Exception
     {
         // The tile's constructor, which wires its click, and the helper the click asks
-        String label = codeOf("public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, "
+        String label = SourceOf.codeOf("public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, "
             + "DiagramHost tcUI, boolean edit,");
 
-        String helper = codeOf(
+        String helper = SourceOf.codeOf(
             "private static boolean aboutToClearProtection(DiagramHost tcUI, Accessory accessory)");
 
         // BOTH LIMBS, and the aspect: grepping the whole file for the method name would pass with either call deleted,
@@ -617,7 +602,7 @@ public class testEditorSurfaceRules
             + "are back to different definitions of one question.  Body: " + helper);
 
         // THE BODY, not the file: read whole, this passes on the method name appearing in a comment of `MarklinRoute`.
-        String held = codeOf("private String[] heldReason(RouteCommand rc)");
+        String held = SourceOf.codeOf("private String[] heldReason(RouteCommand rc)");
 
         assertTrue(held.contains("protectsAnOccupiedSquare"),
             "the route no longer asks the shared rule, so the two doors are working from different "
@@ -632,7 +617,7 @@ public class testEditorSurfaceRules
 
         // AND THE ASPECT IS PART OF THE RULE, not of one caller, so the keyboard can ask it without copying it:
         // dropping the direction would let every door warn about a click that sets a signal to danger.
-        String rule = codeOf("public boolean clearsProtection(Accessory accessory, boolean commandingGreen)");
+        String rule = SourceOf.codeOf("public boolean clearsProtection(Accessory accessory, boolean commandingGreen)");
 
         assertTrue(rule.contains("commandingGreen") && rule.contains("protectsAnOccupiedSquare"),
             "the shared rule no longer asks both halves - which way the accessory is being commanded, "
@@ -640,7 +625,7 @@ public class testEditorSurfaceRules
 
         // AND THE THIRD DOOR: the switch keyboard has to ask the same questions, and is the door most likely to be
         // forgotten, having never had a guard.
-        String keyboard = codeOf(
+        String keyboard = SourceOf.codeOf(
             "private boolean keyboardAutonomyAllows(int address, boolean red)");
 
         assertTrue(keyboard.contains("clearsProtection") && keyboard.contains("getActiveAccs"),
@@ -650,7 +635,7 @@ public class testEditorSurfaceRules
         // AND THE POWER QUESTION (MT-261 ruling 4).  Adam: "yes, route through the same guards."  A command sent with
         // the power off does nothing, and the keyboard must not send it into the dark leaving the button looking as
         // though it worked.
-        String asks = codeOf(
+        String asks = SourceOf.codeOf(
             "private KeyboardSwitch keyboardSwitchAllowed(int address, boolean red)");
 
         assertTrue(asks.contains("getPowerState") && asks.contains("confirmAccessorySwitchPowerOff"),
@@ -675,7 +660,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheGridTakesUpTheSameRoomOnAsOff()
     {
-        javax.swing.JLabel square = new javax.swing.JLabel();
+        JLabel square = new JLabel();
 
         assertNotNull(LayoutGrid.restingBorder(false, false, true),
             "the grid is not drawn at all with the toggle on");
@@ -708,22 +693,16 @@ public class testEditorSurfaceRules
     @Test
     public void testHoveringDoesNotResizeASquare() throws Exception
     {
-        javax.swing.JLabel square = new javax.swing.JLabel();
-
-        // The outline highlightLabel puts on a DIAGRAM square while the grid is off, reached by reflection as the
-        // private half of a rule whose public half is restingBorder.
-        java.lang.reflect.Method overlay =
-            Reflect.method(LayoutEditor.class, "overlayLine", java.awt.Color.class, int.class);
+        JLabel square = new JLabel();
 
         // The color a hovered square really wears, asked of the editor: handing the outline a color of this test's own
         // would prove only that the outline paints what it is given.
-        java.lang.reflect.Field hoveredColour = Reflect.field(LayoutEditor.class, "COMPONENT_BORDER_HOVERED_COLOR");
+        Color wornWhenHovered = (Color) Reflect.get(LayoutEditor.class, null, "COMPONENT_BORDER_HOVERED_COLOR");
+        Color wornAtRest = (Color) Reflect.get(LayoutGrid.class, null, "COMPONENT_BORDER_DEFAULT_COLOR");
 
-        java.awt.Color wornWhenHovered = (java.awt.Color) hoveredColour.get(null);
-
-        java.lang.reflect.Field restingColour = Reflect.field(LayoutGrid.class, "COMPONENT_BORDER_DEFAULT_COLOR");
-
-        java.awt.Color wornAtRest = (java.awt.Color) restingColour.get(null);
+        // The outline highlightLabel puts on a DIAGRAM square while the grid is off: the private half of a rule whose
+        // public half is restingBorder.
+        Border hover = Reflect.call(LayoutEditor.class, null, "overlayLine", wornWhenHovered, 1);
 
         // SEEN: opaque, and not the color of the grid line a square rests in with the grid on
         assertEquals(wornWhenHovered.getAlpha(), 255,
@@ -732,10 +711,7 @@ public class testEditorSurfaceRules
         assertNotEquals(wornWhenHovered, wornAtRest,
             "a hovered square wears the colour of the grid line it rests in, so the hover cannot be seen");
 
-        javax.swing.border.Border hover =
-            (javax.swing.border.Border) overlay.invoke(null, wornWhenHovered, 1);
-
-        java.awt.Insets hovered = hover.getBorderInsets(square);
+        Insets hovered = hover.getBorderInsets(square);
 
         assertEquals(hovered.left, 0,
             "hovering a square reserves space while the grid is off, so it grows by a pixel and the "
@@ -748,14 +724,7 @@ public class testEditorSurfaceRules
 
         // And it still draws something - a border that reserves nothing AND paints nothing would pass
         // the assertions above while making the hover invisible.
-        java.awt.image.BufferedImage picture =
-            new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = picture.createGraphics();
-
-        hover.paintBorder(square, g, 0, 0, 20, 20);
-
-        g.dispose();
+        BufferedImage picture = Pixels.on(null, 20, 20, g -> hover.paintBorder(square, g, 0, 0, 20, 20));
 
         assertEquals(picture.getRGB(0, 0), wornWhenHovered.getRGB(),
             "the hover outline reserves no space and draws nothing either, so hovering a square with "
@@ -825,13 +794,7 @@ public class testEditorSurfaceRules
         // Each named variant is asked for in the form its own VALUE requires (MT-162): the test reads the bundle rather
         // than assuming both keys carry a {0}.  A value with a placeholder must be formatted; one without must NOT be,
         // since I18n.f with an argument nothing consumes thinks it says something it does not.
-        java.util.Properties bundle = new java.util.Properties();
-
-        try (java.io.InputStream in = new java.io.FileInputStream(
-            "src/org/traincontrol/resources/messages.properties"))
-        {
-            bundle.load(in);
-        }
+        Properties bundle = SourceOf.english();
 
         for (String key : new String[] {"menuShowStationHereNamed", "menuClearStationHereNamed"})
         {
@@ -876,14 +839,14 @@ public class testEditorSurfaceRules
     public void testTheFullEditorShortcutAsksTheEditorsOwnRefusals() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: it is the one answer to 'would the editor open'.
-        String predicate = SourceOf.withoutComments(memberOf("public final class EditorWindows",
-            "    public String whyAutonomyEditorCannotOpen()"));
+        String predicate = SourceOf.codeOf("public final class EditorWindows",
+            "    public String whyAutonomyEditorCannotOpen()");
 
         // The five-argument form, which the others hand on to.  Not found, SourceOf fails rather than this test reading
         // nothing.
-        String opener = codeOf(OPEN_LAYOUT_EDITOR);
+        String opener = SourceOf.codeOf(OPEN_LAYOUT_EDITOR);
 
-        java.util.List<String> refusals = new java.util.ArrayList<>();
+        List<String> refusals = new ArrayList<>();
 
         // A refusal is said as its own sentence, or where a run holds the setup through the edit refusal, whose key the
         // predicate must answer with
@@ -923,7 +886,7 @@ public class testEditorSurfaceRules
                 + "live item - which is the state FR-026 asked for the item NOT to be in");
         }
 
-        String setup = codeOf("private JMenuItem openFullEditorItem()");
+        String setup = SourceOf.codeOf("private JMenuItem openFullEditorItem()");
 
         assertTrue(setup.contains("whyAutonomyEditorCannotOpen()"),
             "the setup menu no longer asks the window whether the editor would open, so whatever "
@@ -979,8 +942,8 @@ public class testEditorSurfaceRules
         // AND THE WASH IS THE PAINTED ONE, DRAWN UNDER THE LINE.  It is FENCED on the window's answer rather than on
         // anything the tile works out, and IN `paintComponent` (MT-278): a fade applies to the icon AS IT IS PAINTED,
         // which only the painting method can do; a fill drawn afterwards cannot.
-        String painting = SourceOf.withoutComments(memberOf("public final class LayoutLabel extends JLabel",
-            "protected void paintComponent(java.awt.Graphics g)"));
+        String painting = SourceOf.codeOf("public final class LayoutLabel extends JLabel",
+            "protected void paintComponent(java.awt.Graphics g)");
 
         assertTrue(painting.contains("tcUI.isTrackBlocked(square)"),
             "the refusal mark is drawn without asking whether the square is blocked, so it either"
@@ -1014,7 +977,8 @@ public class testEditorSurfaceRules
             + " (Adam: \"only the track diagram viewer\")");
 
         // AND WHAT IS DRAWN IS WHAT IS REFUSED.
-        assertTrue(codeOf("boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand").contains("for (Edge sharing : e.getLockEdges())"),
+        assertTrue(SourceOf.codeOf("boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand")
+                .contains("for (Edge sharing : e.getLockEdges())"),
             "a path over track that SHARES metal with a covered edge is still allowed. Coverage is"
             + " recorded per edge and drawn per square, and at a switch those differ - so the picture"
             + " protected more than the railway did, and a train could run onto a shaded switch");
@@ -1075,13 +1039,13 @@ public class testEditorSurfaceRules
     @Test
     public void testTheFacingMenuHoldsBothEndsOfTheTrain() throws Exception
     {
-        String facing = codeOf("    boolean addFacingItems(javax.swing.JPopupMenu menu, final TileKey target)");
+        String facing = SourceOf.codeOf("    boolean addFacingItems(javax.swing.JPopupMenu menu, final TileKey target)");
 
         assertTrue(facing.contains("changeArrivedFromItem(target)") && facing.contains("tailCrossedMenu(target"),
             "the facing items do not carry the arrival side or the tail, so the track diagram viewer - which asks"
             + " for these and no other - still cannot set them (Adam, 2026-09-07)");
 
-        assertTrue(codeOf("    private static String changeArrivedFromLabel(String recorded)")
+        assertTrue(SourceOf.codeOf("    private static String changeArrivedFromLabel(String recorded)")
                 .contains("autosetup.ui.menuChangeArrivedFrom"),
             "the arrival side's item does not say it is about the arrival side. Two sets of compass points"
             + " one after another read as eight ways of saying one thing, and they are opposite ends of the train");
@@ -1111,7 +1075,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheHomePickerOffersBothTrains() throws Exception
     {
-        String picker = codeOf("    private String pickHome()");
+        String picker = SourceOf.codeOf("    private String pickHome()");
 
         assertTrue(picker.contains("btnUseParkedLocomotive"),
             "the picker offers no way to choose the train parked at the station, which is the button"
@@ -1151,10 +1115,12 @@ public class testEditorSurfaceRules
         // Gone, `SourceOf.declaration` fails: label and menu would each be working it out again.
         SourceOf.declaration("public Side facingOnTheRailway(TileKey square,");
 
-        String panel = codeOf("    FacingFacts facingFacts(final TileKey target)") + codeOf("    void chooseFacing(final TileKey target,");
+        String panel = SourceOf.codeOf("    FacingFacts facingFacts(final TileKey target)")
+            + SourceOf.codeOf("    void chooseFacing(final TileKey target,");
 
-        assertTrue(codeOf("    boolean addFacingItems(javax.swing.JPopupMenu menu, final TileKey target)").contains("facingFacts(target)")
-            && SourceOf.withoutComments(SourceOf.declaration("final class TrainTab extends StationWindowBase.RoomyPanel"))
+        assertTrue(SourceOf.codeOf("    boolean addFacingItems(javax.swing.JPopupMenu menu, final TileKey target)")
+                .contains("facingFacts(target)")
+            && SourceOf.codeOf("final class TrainTab extends StationWindowBase.RoomyPanel")
                 .contains("facingFacts(window.tile)"), "the facing menu or the train window works out the facing itself again");
 
         assertTrue(panel.contains("session.trains().facingOnTheRailway(target, showing)"),
@@ -1181,7 +1147,7 @@ public class testEditorSurfaceRules
     @Test
     public void testARebuildLeavesTheTrainsWhereTheyAre() throws Exception
     {
-        String rebuild = codeOf("    public void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,"
+        String rebuild = SourceOf.codeOf("    public void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,"
             + "\n        Set<String> placementsJustEdited, Map<String, String[]> standingBefore)");
 
         int read = rebuild.indexOf("whereTheTrainsAre()");
@@ -1199,8 +1165,8 @@ public class testEditorSurfaceRules
             + " records what it just overwrote or is overwritten by it");
 
         // AND THE THIRD SAVE MOMENT: exit, editor open and editor close all call captureRunningLayout.
-        String closed = SourceOf.withoutComments(memberOf("public final class EditorWindows",
-            "    public void autonomyEditorClosed()"));
+        String closed = SourceOf.codeOf("public final class EditorWindows",
+            "    public void autonomyEditorClosed()");
 
         assertTrue(closed.contains("captureRunningLayout()"),
             "closing the editor no longer writes the setup file, so where the trains are is lost until"
@@ -1221,7 +1187,7 @@ public class testEditorSurfaceRules
     public void testAnArrowChangeDoesNotRebuildTheDiagram() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: the light redraw door has gone (OB-185).
-        String light = codeOf("    void annotationsChanged()");
+        String light = SourceOf.codeOf("    void annotationsChanged()");
 
         assertTrue(light.contains("onAnnotationsChanged.run()"),
             "the light door does not refresh the annotations, so moving an arrow draws nothing");
@@ -1246,7 +1212,7 @@ public class testEditorSurfaceRules
     @Test
     public void testAHoverAsksTheGridSettingOncePerPass() throws Exception
     {
-        String pass = SourceOf.plain(codeOf("    void clearBordersFromChildren(JPanel panel)"));
+        String pass = SourceOf.plain(SourceOf.codeOf("    void clearBordersFromChildren(JPanel panel)"));
 
         int loop = pass.indexOf("for (Component component : panel.getComponents())");
 
@@ -1269,7 +1235,7 @@ public class testEditorSurfaceRules
     @Test
     public void testARedrawAsksTheGridSettingOnce() throws Exception
     {
-        String grid = codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
+        String grid = SourceOf.codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
             + "boolean popup, DiagramHost ui)");
 
         // ONCE A BUILD, before the squares are made (the ruler's `coordinatesVisible` asks it too, once, for itself)
@@ -1295,7 +1261,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheMarksAskTheArrowsOptionOncePerPass() throws Exception
     {
-        String pass = codeOf("public void showStaticAutonomyLayer(boolean show)");
+        String pass = SourceOf.codeOf("public void showStaticAutonomyLayer(boolean show)");
 
         int loop = pass.indexOf("session.directions().staticAnnotations(marked, ");
 
@@ -1315,14 +1281,14 @@ public class testEditorSurfaceRules
             + " are asked for without the options, so they are read again for each square");
 
         // The session's pass is SetupDirections' (FR-343), read whole
-        String all = SourceOf.withoutComments(memberOf("public final class SetupDirections",
-            "public Map<TileKey, TileAnnotation> staticAnnotations("));
+        String all = SourceOf.codeOf("public final class SetupDirections",
+            "public Map<TileKey, TileAnnotation> staticAnnotations(");
 
         assertFalse(all.contains("diagramShowsRestrictionArrows()") || all.contains("diagramShowsAllowedDirections()")
             || all.contains("staticAnnotationFor(tile)"), "the session's pass asks an option for itself though it was"
             + " handed both");
 
-        String square = codeOf("public TileAnnotation staticAnnotationFor(TileKey tile, boolean arrows)");
+        String square = SourceOf.codeOf("public TileAnnotation staticAnnotationFor(TileKey tile, boolean arrows)");
 
         assertFalse(square.contains("diagramShowsRestrictionArrows()"), "a square's annotation asks the arrows option for"
             + " itself though it was handed it");
@@ -1343,10 +1309,10 @@ public class testEditorSurfaceRules
 
         // An assignment through another object (`owner.graph = `, `session.dirty |= `), not `==`; `this.` is a class
         // writing its own field.
-        java.util.regex.Pattern held = java.util.regex.Pattern.compile("(?<!this)\\.\\s*(reducer|graph|store)\\s*[-+*/|&^]?=(?!=)");
-        java.util.regex.Pattern flag = java.util.regex.Pattern.compile("(?<!this)\\.\\s*dirty\\s*[-+*/|&^]?=(?!=)");
+        Pattern held = Pattern.compile("(?<!this)\\.\\s*(reducer|graph|store)\\s*[-+*/|&^]?=(?!=)");
+        Pattern flag = Pattern.compile("(?<!this)\\.\\s*dirty\\s*[-+*/|&^]?=(?!=)");
 
-        java.util.regex.Matcher each = held.matcher(code);
+        Matcher each = held.matcher(code);
 
         boolean found = each.find();
 
@@ -1354,7 +1320,7 @@ public class testEditorSurfaceRules
             + " object, near: " + (found ? code.substring(Math.max(0, each.start() - 60), each.end() + 30).replace('\n', ' ') : ""));
 
         int writes = count(flag, code);
-        int ours = count(flag, codeOf("final class SessionImport"));
+        int ours = count(flag, SourceOf.codeOf("final class SessionImport"));
 
         assertTrue(ours > 0, "the import no longer sets the session's dirty flag, so this checked nothing");
 
@@ -1396,7 +1362,7 @@ public class testEditorSurfaceRules
             + " named, and Adam asked for that default by name");
 
         // THE TWO INTERNAL FLAGS ARE EXCLUSIVE BY CONSTRUCTION.  Gone, `SourceOf.declaration` fails.
-        String applier = codeOf("private void applyCaptionMode()");
+        String applier = SourceOf.codeOf("private void applyCaptionMode()");
 
         assertTrue(applier.contains("showParkedTrains.setSelected(mode == CAPTIONS_PARKED)")
             && applier.contains("showHomeLocomotives.setSelected(mode == CAPTIONS_HOMES)"),
@@ -1409,14 +1375,14 @@ public class testEditorSurfaceRules
             "the caption choice drives the diagram's text switch again. The Text Labels box under Show Trains"
             + " is the text's own setting (FR-133) and the dropdown only decides the captions");
 
-        String textApplier = codeOf("private void applyTextLabels()");
+        String textApplier = SourceOf.codeOf("private void applyTextLabels()");
 
         assertTrue(textApplier.contains("turnTextLabelsOff()") && textApplier.contains("turnTextLabelsOn()"),
             "the Text Labels box does not drive the diagram's text switch both ways");
 
         // AND AT OPEN AS WELL: the box is remembered between opens and the text switch is not, so skipping it at open
         // restored an unticked box over text still drawn.
-        assertTrue(codeOf("public void applyRememberedCaptionMode()").contains("applyTextLabels()"),
+        assertTrue(SourceOf.codeOf("public void applyRememberedCaptionMode()").contains("applyTextLabels()"),
             "the remembered Text Labels box is not applied to the diagram when the window opens, so it comes"
             + " back as a box saying one thing over a diagram drawing the other (RGD-C3)");
 
@@ -1436,7 +1402,8 @@ public class testEditorSurfaceRules
             + " choice replaces, and two mechanisms for it is worse than the one it had");
 
         // WHERE IT SITS: right above Track Directions, in the window that mounts it.
-        String editor = codeOf("public void setAutonomyMode(org.traincontrol.automationui.AutonomySession session)");
+        String editor = SourceOf.codeOf(
+            "public void setAutonomyMode(org.traincontrol.automationui.AutonomySession session)");
 
         int captionsAt = editor.indexOf("visibility.add(captionChoice)");
         int directionsAt = editor.indexOf("visibility.add(directionsLabel)");
@@ -1459,11 +1426,11 @@ public class testEditorSurfaceRules
     @Test
     public void testTheTailCanBeSetAndNotUnset() throws Exception
     {
-        String door = codeOf("    void setArrivedFrom(TileKey target, String side)");
+        String door = SourceOf.codeOf("    void setArrivedFrom(TileKey target, String side)");
 
-        String window = SourceOf.withoutComments(SourceOf.declaration("final class TrainTab extends StationWindowBase.RoomyPanel"));
+        String window = SourceOf.codeOf("final class TrainTab extends StationWindowBase.RoomyPanel");
 
-        String facts = codeOf("    ArrivedFacts arrivedFacts(final TileKey target)");
+        String facts = SourceOf.codeOf("    ArrivedFacts arrivedFacts(final TileKey target)");
 
         assertTrue(door.contains("session.setArrivedFrom(target, side)"),
             "the door no longer sets the arrival side at all, so the absence checked below is the"
@@ -1508,7 +1475,7 @@ public class testEditorSurfaceRules
     @Test
     public void testOneReaderOfAPlacement() throws Exception
     {
-        String namer = codeOf("static String nameOfPlacedLocomotive(Object placement)");
+        String namer = SourceOf.codeOf("static String nameOfPlacedLocomotive(Object placement)");
 
         assertFalse(namer.contains("if (!(placement instanceof org.json.JSONObject)) return null"),
             "the occupant guard answers null for a placement stored as a bare string, so a train"
@@ -1520,7 +1487,7 @@ public class testEditorSurfaceRules
             + " getLocomotiveNameAt was written to handle, so the two readers of one shape disagree"
             + " again (RGD-C5)");
 
-        String byTile = codeOf("public String getLocomotiveNameAt(TileKey tile)");
+        String byTile = SourceOf.codeOf("public String getLocomotiveNameAt(TileKey tile)");
 
         assertTrue(byTile.contains("nameOfPlacedLocomotive(owner.stations().getPointProperty(tile, \"loc\"))"),
             "the by-square reader has its own copy of the shape knowledge again. There were three"
@@ -1537,7 +1504,7 @@ public class testEditorSurfaceRules
     public void testTheSystemClipboardHasOneDoor()
     {
         assertEquals(SourceOf.occurrences("getSystemClipboard()"), 1, "a new door to the system clipboard");
-        assertTrue(codeOf("public final class SystemClipboard").contains("getSystemClipboard()"),
+        assertTrue(SourceOf.codeOf("public final class SystemClipboard").contains("getSystemClipboard()"),
             "the one door to the system clipboard is no longer gui.util.SystemClipboard");
     }
 
@@ -1554,7 +1521,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheDragPutsTheNameOnTheClipboardSafely() throws Exception
     {
-        assertTrue(codeOf("public void setCopyTarget(JButton button, boolean cut)")
+        assertTrue(SourceOf.codeOf("public void setCopyTarget(JButton button, boolean cut)")
             .contains("SystemClipboard.copyToClipboard(copyTarget.getName())"),
             "starting a drag no longer puts the locomotive name on the system clipboard. That is"
             + " deliberate - Adam, 2026-09-07: \"c26 is deliberate, that is the dragging"
@@ -1562,7 +1529,7 @@ public class testEditorSurfaceRules
             + " not a tidy-up");
 
         // THE CATCH IS AFTER THE WRITE, and names what it tolerates: any unrelated try earlier would satisfy "a try".
-        String door = codeOf("public static RuntimeException copyToClipboard(String text)");
+        String door = SourceOf.codeOf("public static RuntimeException copyToClipboard(String text)");
         int wrote = door.indexOf("setContents(");
         int caught = door.indexOf("catch (IllegalStateException", wrote);
 
@@ -1581,7 +1548,7 @@ public class testEditorSurfaceRules
     @Test
     public void testAFailedSyncGivesTheMenusBack() throws Exception
     {
-        String sync = codeOf("public void doSync(Component c)");
+        String sync = SourceOf.codeOf("public void doSync(Component c)");
 
         int call = sync.indexOf("pressedSync(c, answered)");
         int back = sync.indexOf("setLocomotiveWorkInFlight(false)");
@@ -1625,7 +1592,7 @@ public class testEditorSurfaceRules
 
         // The keyboard key paint is the one place the window reads an accessory to draw it: through the lookup
         // that creates nothing, and never the one that registers a switch on a miss.
-        String paint = codeOf("private void paintKey(int key, int address)");
+        String paint = SourceOf.codeOf("private void paintKey(int key, int address)");
 
         assertTrue(paint.contains("model.getAccessoryByAddressIfPresent("),
             "the key paint no longer reads accessory state through the non-creating lookup, so the check above"
@@ -1635,7 +1602,7 @@ public class testEditorSurfaceRules
             "drawing a key calls a lookup that REGISTERS a switch when the address is unknown, so the keyboard"
             + " paints would create phantom accessories (C13)");
 
-        assertFalse(codeOf("public static boolean evaluate(RouteCommand rc, ViewListener control)")
+        assertFalse(SourceOf.codeOf("public static boolean evaluate(RouteCommand rc, ViewListener control)")
                 .contains("getAccessoryState("),
             "evaluating a route condition registers the accessory it asks about. Conditions are"
             + " evaluated on a timer while a route waits, so one condition on a mistyped address makes"
@@ -1653,7 +1620,8 @@ public class testEditorSurfaceRules
     public void testADismissedArrivalQuestionPlacesNothing() throws Exception
     {
         // Renamed, `SourceOf.declaration` fails: point it at whatever handles a paste onto the diagram
-        String drop = codeOf("boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)");
+        String drop = SourceOf.codeOf(
+            "boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)");
 
         int asked = drop.indexOf("ArrivalSidePrompt.forPlacement(");
         int moved = drop.indexOf("moveLocomotive(placing.getName()");
@@ -1686,7 +1654,7 @@ public class testEditorSurfaceRules
             + " about (IND9-B5)");
 
         // AND THE OLD SITE IS GONE: two doors asking the same question is how the facing menu drifted (OB-039).
-        assertFalse(codeOf("private void rememberPlacement(").contains("forPlacement("),
+        assertFalse(SourceOf.codeOf("private void rememberPlacement(").contains("forPlacement("),
             "rememberPlacement asks the arrival-side question again. It runs after the move, so that"
             + " copy is the one a dismissal cannot undo - which is the whole defect, kept");
     }
@@ -1701,7 +1669,7 @@ public class testEditorSurfaceRules
     public void testBothAutonomyMenusNameTheSquareTheSameWay() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: every heading and caption item in the editor is named by it
-        String describe = codeOf("    String describeTile(TileKey tile)");
+        String describe = SourceOf.codeOf("    String describeTile(TileKey tile)");
 
         assertTrue(describe.contains("session.stations().describeTile(tile)"),
             "AutonomyEditorPanel names squares itself again instead of asking the session. The "
@@ -1712,12 +1680,13 @@ public class testEditorSurfaceRules
             "the sensor-address fallback is written out in the panel as well as in the session, so "
             + "there are two copies of the rule again and only one of them will get the next fix");
 
-        assertTrue(codeOf("public String heading(TileGraph.TileKey tile)").contains("autonomyTileMenus.menuHeading(tile)")
-            && codeOf("private void headline()").contains("ui.squareHeading(subject)"),
+        assertTrue(SourceOf.codeOf("public String heading(TileGraph.TileKey tile)")
+                .contains("autonomyTileMenus.menuHeading(tile)")
+            && SourceOf.codeOf("private void headline()").contains("ui.squareHeading(subject)"),
             "the diagram\u2019s menu names the clicked square some other way, so the heading OB-112 "
             + "asked for can disagree with the one in the editor");
 
-        String show = codeOf("static void showFor(");
+        String show = SourceOf.codeOf("static void showFor(");
 
         int counted = show.indexOf("getComponentCount()");
         int headed = show.indexOf("headline()");
@@ -1772,7 +1741,8 @@ public class testEditorSurfaceRules
     public void testTheS88DoorIsNeverAskedAnything() throws Exception
     {
         // The route's run, wherever it is (FR-136); renamed, `SourceOf.declaration` fails
-        String route = codeOf("private void execRoute(boolean auto, int recursionLimit, boolean overrideConflicts)");
+        String route = SourceOf.codeOf(
+            "private void execRoute(boolean auto, int recursionLimit, boolean overrideConflicts)");
 
         int asks = route.indexOf("confirmRouteConflictMidway(");
 
@@ -1801,7 +1771,7 @@ public class testEditorSurfaceRules
             + "was harmless while auto meant only \"do not pop the emergency-stop notice\"; it stopped "
             + "being harmless when auto came to mean \"a person is standing here to be asked\"");
 
-        assertTrue(codeOf("public final synchronized boolean executeAutoRoute()").contains("this.execRoute(true)"),
+        assertTrue(SourceOf.codeOf("public final synchronized boolean executeAutoRoute()").contains("this.execRoute(true)"),
             "the s88 trigger door no longer calls execRoute(true), so whatever it is now, it is not "
             + "the door the rule above is about");
     }
@@ -1844,7 +1814,7 @@ public class testEditorSurfaceRules
     /** Builds a menu of the given shape, tidies it, and reads the shape back: `I` item, `-` divider, `H` heading. */
     private String shapeAfterTidy(String shape)
     {
-        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        JPopupMenu menu = new JPopupMenu();
 
         for (char part : shape.toCharArray())
         {
@@ -1854,7 +1824,7 @@ public class testEditorSurfaceRules
                 continue;
             }
 
-            javax.swing.JMenuItem item = new javax.swing.JMenuItem(String.valueOf(part));
+            JMenuItem item = new JMenuItem(String.valueOf(part));
 
             item.setEnabled(part != 'H');
 
@@ -1865,9 +1835,9 @@ public class testEditorSurfaceRules
 
         StringBuilder out = new StringBuilder();
 
-        for (java.awt.Component one : menu.getComponents())
+        for (Component one : menu.getComponents())
         {
-            out.append(one instanceof javax.swing.JSeparator ? '-' : one.isEnabled() ? 'I' : 'H');
+            out.append(one instanceof JSeparator ? '-' : one.isEnabled() ? 'I' : 'H');
         }
 
         return out.toString();
@@ -1884,14 +1854,14 @@ public class testEditorSurfaceRules
     public void testLeavingCompletesBothHalvesOfADiscard() throws Exception
     {
         // The track diagram editor's, since the route editor has one by the same name
-        String asks = SourceOf.withoutComments(memberOf("public class LayoutEditor extends PositionAwareJFrame",
-            "public boolean maySettleBeforeExit()"));
+        String asks = SourceOf.codeOf("public class LayoutEditor extends PositionAwareJFrame",
+            "public boolean maySettleBeforeExit()");
 
         assertTrue(asks.contains("settleUnsavedWork()"),
             "the exit path stopped asking about unsaved work at all, which is worse than what this "
             + "test was written for");
 
-        String completes = codeOf("public void completeExitDiscard()");
+        String completes = SourceOf.codeOf("public void completeExitDiscard()");
 
         assertTrue(completes.contains("undoAutonomyEdits()"),
             "the exit path settles the diagram and not the setup it shares with it. Answer Discard "
@@ -1913,10 +1883,10 @@ public class testEditorSurfaceRules
         // AFTER everything that can refuse the exit: the trains dialog may still say no, and the application would
         // carry on running with the undo already spent.  `WindowClosed` ends in System.exit, so the ORDER is asked of
         // it.
-        String exit = codeOf("private void WindowClosed(")
+        String exit = SourceOf.codeOf("private void WindowClosed(")
             .replace("everyOpenWindowMaySettle()", "maySettleBeforeExit()");
 
-        String asksBoth = codeOf("    public boolean everyOpenWindowMaySettle()");
+        String asksBoth = SourceOf.codeOf("    public boolean everyOpenWindowMaySettle()");
 
         // BOTH WINDOWS, NAMED: the route editor's call alone satisfied "contains maySettleBeforeExit" (OB-070).
         assertTrue(asksBoth.contains("openEditor") && asksBoth.contains("maySettleBeforeExit()"),
@@ -1970,7 +1940,7 @@ public class testEditorSurfaceRules
     @Test
     public void testEscapePutsTheAutonomyToolsDown() throws Exception
     {
-        String down = codeOf("public boolean putToolsDown()");
+        String down = SourceOf.codeOf("public boolean putToolsDown()");
 
         assertTrue(down.contains("setSelected(false)"),
             "the tool buttons are left looking pressed after Escape. The panel then thinks no tool is "
@@ -1989,11 +1959,11 @@ public class testEditorSurfaceRules
             + "without it one press would do both");
 
         // ONE DEFINITION OF ARMED, asked by both the methods that let go; written out twice they come apart.
-        assertTrue(codeOf("    void cancelPendingGesture()").contains(
+        assertTrue(SourceOf.codeOf("    void cancelPendingGesture()").contains(
             "anythingIsArmed()"),
             "cancelPendingGesture has its own copy of what 'armed' means again");
 
-        String armed = codeOf("    boolean anythingIsArmed()");
+        String armed = SourceOf.codeOf("    boolean anythingIsArmed()");
 
         for (String held : new String[] { "tool != Tool.NONE", "testFrom", "oneWayFrom",
             "pendingPortal", "signalFor", "blockingFor" })
@@ -2014,7 +1984,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheGridAsksTheCaptionRulesItsQuestions() throws Exception
     {
-        String grid = SourceOf.withoutComments(SourceOf.declaration("public class LayoutGrid\n"));
+        String grid = SourceOf.codeOf("public class LayoutGrid\n");
 
         assertTrue(grid.contains("StationCaption.captionOffset("),
             "nothing asks captionOffset where a caption goes, so the rule is computed by something "
@@ -2065,13 +2035,7 @@ public class testEditorSurfaceRules
             + "depending on how tall its text actually is");
 
         // onPill and not readableOn, at BOTH places that color a caption.
-        int asks = 0;
-
-        for (int at = grid.indexOf("StationCaption.onPill("); at >= 0;
-            at = grid.indexOf("StationCaption.onPill(", at + 1))
-        {
-            asks++;
-        }
+        int asks = count(grid, "StationCaption.onPill(");
 
         assertEquals(asks, 2,
             "the grid colours captions through onPill at " + asks + " places, and there are two: the "
@@ -2095,11 +2059,11 @@ public class testEditorSurfaceRules
     @Test
     public void testExcludingALocomotiveStillWarnsAboutItsHome() throws Exception
     {
-        assertTrue(SourceOf.withoutComments(memberOf("final class EditorPrompts", "    boolean promptTrainList("))
+        assertTrue(SourceOf.codeOf("final class EditorPrompts", "    boolean promptTrainList(")
             .contains("homeMayBeBroken("), "the train list no longer asks whether the list breaks a home, so "
             + "excluding a locomotive from the station it is homed to happens silently");
 
-        String prompt = SourceOf.withoutComments(memberOf("final class EditorPrompts", "    boolean homeMayBeBroken("));
+        String prompt = SourceOf.codeOf("final class EditorPrompts", "    boolean homeMayBeBroken(");
 
         assertTrue(prompt.contains("homeBrokenBy("), "the train list's question no longer asks homeBrokenBy");
 
@@ -2108,7 +2072,7 @@ public class testEditorSurfaceRules
             + "as not asking");
 
         // And the other side of the same pair, which is where the rule is shared from.
-        String home = codeOf("    private void fillHome()");
+        String home = SourceOf.codeOf("    private void fillHome()");
 
         assertTrue(home.contains("homeChoices("),
             "the home prompt builds its list some other way than homeChoices, so the two sides of "
@@ -2164,8 +2128,7 @@ public class testEditorSurfaceRules
     public void testARightClickOnANameReachesItsSquare() throws Exception
     {
         // Without a click handler, `SourceOf.declarationIn` fails
-        String body = SourceOf.withoutComments(SourceOf.declarationIn(
-            SourceOf.declaration("private static void dragCaption("), "public void mouseClicked(MouseEvent e)"));
+        String body = SourceOf.codeOf("private static void dragCaption(", "public void mouseClicked(MouseEvent e)");
 
         assertTrue(body.contains("editor.receiveClickEvent("),
             "a right-click on a station label is swallowed by the label, so the autonomy menu does "
@@ -2194,10 +2157,10 @@ public class testEditorSurfaceRules
     @Test
     public void testTheAutonomyEditorNamesTheSquareUnderThePointer() throws Exception
     {
-        String hover = codeOf("public void receiveMoveEvent(");
+        String hover = SourceOf.codeOf("public void receiveMoveEvent(");
 
         // Through what the square says, which since FR-112 is the name and the click's line together
-        String says = SourceOf.withoutComments(memberOf("final class EditorAutonomyMode", "void showWhatAClickDoes("));
+        String says = SourceOf.codeOf("final class EditorAutonomyMode", "void showWhatAClickDoes(");
 
         assertTrue(hover.contains("showWhatAClickDoes(label)") && says.contains("stationNameOn(label)")
             && says.contains("setToolTipText("),
@@ -2205,15 +2168,15 @@ public class testEditorSurfaceRules
             + "label on the diagram is anonymous in the one window whose job is arranging stations");
 
         // With the square it asks of the editor, which leaves the palette out
-        String lookup = codeOf("private String stationNameOn(") + SourceOf.withoutComments(
-            memberOf("public class LayoutEditor extends PositionAwareJFrame", "public TileGraph.TileKey squareOf("));
+        String lookup = SourceOf.codeOf("private String stationNameOn(")
+            + SourceOf.codeOf("public class LayoutEditor extends PositionAwareJFrame", "public TileGraph.TileKey squareOf(");
 
         assertTrue(lookup.contains("autonomyStationNameAt("),
             "the name comes from somewhere other than the autonomy session - a caption drawn nearby "
             + "is a label somebody placed, and the squares this is for have none");
 
         // And the LABEL's tooltip, which is a different question with a different answer.
-        String grid = codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
+        String grid = SourceOf.codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
             + "boolean popup, DiagramHost ui)");
 
         // Scoped to the EDITOR's branch by position: the running diagram sets the same tooltip in its own branch.
@@ -2246,8 +2209,8 @@ public class testEditorSurfaceRules
     public void testThePageKeysUseTheSwitchThatAlreadyExists() throws Exception
     {
         // The editor's key handler, comments and all, since the guard is found by its own sentence
-        String editor = memberOf("public class LayoutEditor extends PositionAwareJFrame",
-            "private void formKeyPressed(java.awt.event.KeyEvent evt)");
+        String editor = SourceOf.declarationIn(SourceOf.declaration("public class LayoutEditor extends"
+            + " PositionAwareJFrame"), "private void formKeyPressed(java.awt.event.KeyEvent evt)");
 
         assertTrue(editor.contains("stepPage(1)") && editor.contains("stepPage(-1)"),
             "the page keys are gone, so + and - no longer move between pages");
@@ -2265,7 +2228,7 @@ public class testEditorSurfaceRules
             + "MT-109's keys were found doing nothing");
 
         // And the switch is the one that already exists, with its guards.
-        String step = codeOf("private void stepPage(int by)");
+        String step = SourceOf.codeOf("private void stepPage(int by)");
 
         assertTrue(step.contains("leaveFor("),
             "the page keys move between pages by some other means than leaveFor, so they skip the "
@@ -2279,7 +2242,7 @@ public class testEditorSurfaceRules
             + "and returns, so the page has not changed yet - and holding the key queues one full "
             + "teardown per auto-repeat, every one of them to the same destination");
 
-        String leave = codeOf("private void leaveFor(String page, boolean autonomy)");
+        String leave = SourceOf.codeOf("private void leaveFor(String page, boolean autonomy)");
 
         assertTrue(leave.contains("changingPage = true"),
             "nothing raises the latch when a switch is committed, so it can never be true and every "
@@ -2300,7 +2263,7 @@ public class testEditorSurfaceRules
             "the latch is raised before the user has been asked about unsaved work, so answering "
             + "\"stay here\" would leave the window refusing every further switch");
 
-        String arrive = codeOf("private void arriveAt(String page, boolean wanted)");
+        String arrive = SourceOf.codeOf("private void arriveAt(String page, boolean wanted)");
 
         assertTrue(arrive.contains("changingPage = false"),
             "nothing lowers the latch when the switch arrives, so the first page change would be the "
@@ -2316,9 +2279,9 @@ public class testEditorSurfaceRules
     @Test
     public void testTheWaysIntoTheEditorBringAnOpenOneForward() throws Exception
     {
-        String label = codeOf("public void openAutonomyEditorIfItCan()");
+        String label = SourceOf.codeOf("public void openAutonomyEditorIfItCan()");
 
-        String ui = codeOf("    public void refreshAutonomyPrompt()");
+        String ui = SourceOf.codeOf("    public void refreshAutonomyPrompt()");
 
         assertTrue(label.contains("openAutonomyEditor(null)"), "the label no longer opens the editor");
 
@@ -2384,12 +2347,12 @@ public class testEditorSurfaceRules
     @Test
     public void testWhetherAnEditorIsOpenIsAskedOfTheEditor() throws Exception
     {
-        String open = SourceOf.withoutComments(memberOf("final class EditorWindows", "public boolean isLayoutEditorOpen()"));
+        String open = SourceOf.codeOf("final class EditorWindows", "public boolean isLayoutEditorOpen()");
 
         // AND INTO anEditorWindow, which asks the editor windows
         if (open.contains("anEditorWindow()"))
         {
-            open = SourceOf.withoutComments(memberOf("final class EditorWindows", "LayoutEditor anEditorWindow()"));
+            open = SourceOf.codeOf("final class EditorWindows", "LayoutEditor anEditorWindow()");
         }
 
         assertTrue(open.contains("openEditor"),
@@ -2418,7 +2381,7 @@ public class testEditorSurfaceRules
             + "and the sites below are supposed to share it");
 
         // Every line that shows or hides one of the diagram's caption labels.
-        java.util.List<String> deciders = new java.util.ArrayList<>();
+        List<String> deciders = new ArrayList<>();
 
         for (String line : source.split("\n"))
         {
@@ -2472,7 +2435,7 @@ public class testEditorSurfaceRules
         }
 
         // And the blanket setter by name, because it is the one that got it wrong.
-        String body = codeOf("public void showStaticAutonomyLayer(boolean show)");
+        String body = SourceOf.codeOf("public void showStaticAutonomyLayer(boolean show)");
 
         assertTrue(body.contains("captionIsActive("),
             "showStaticAutonomyLayer no longer asks captionIsActive, so it is back to setting every "
@@ -2494,8 +2457,8 @@ public class testEditorSurfaceRules
     public void testTheBlockedPointsPickerCarriesAndNamesWhatIsStored() throws Exception
     {
         // The whole method, comments blanked so a rule is proved by the code and not the prose about it.
-        String body = SourceOf.plain(SourceOf.withoutComments(memberOf("final class EditorPrompts",
-            "    void promptBlockingPoints(")));
+        String body = SourceOf.plain(SourceOf.codeOf("final class EditorPrompts",
+            "    void promptBlockingPoints("));
 
         // What is stored is read before the offer is built, because it decides the offer.  The left term is proved
         // present first: indexOf answers -1 for an absent needle.
@@ -2555,9 +2518,9 @@ public class testEditorSurfaceRules
     @Test
     public void testEveryLatchRaiseHasAWayDown() throws Exception
     {
-        String leave = codeOf("private void leaveFor(String page, boolean autonomy)");
+        String leave = SourceOf.codeOf("private void leaveFor(String page, boolean autonomy)");
 
-        java.util.List<Integer> raises = new java.util.ArrayList<>();
+        List<Integer> raises = new ArrayList<>();
 
         for (int at = leave.indexOf("changingPage = true"); at >= 0;
             at = leave.indexOf("changingPage = true", at + 1))
@@ -2594,7 +2557,7 @@ public class testEditorSurfaceRules
         // The helper the track branch leans on really does make that promise: the worker posts the EDT half whatever
         // the refresh does, the EDT half runs the continuation from a finally (any earlier and the Edit Layout button
         // is re-enabled with the editor still open), and the helper covers a throw before there is a worker.
-        String helper = codeOf("public void layoutEditingCompleteThen(Runnable after)");
+        String helper = SourceOf.codeOf("public void layoutEditingCompleteThen(Runnable after)");
 
         assertTrue(helper.contains("catch") && helper.contains("once.run()"),
             "layoutEditingCompleteThen no longer runs its continuation when the refresh cannot even "
@@ -2602,14 +2565,14 @@ public class testEditorSurfaceRules
             + "delegates - and the check above accepts that branch on the strength of calling this "
             + "method.  Body: " + helper);
 
-        String async = codeOf("public void layoutEditingComplete(Runnable after)");
+        String async = SourceOf.codeOf("public void layoutEditingComplete(Runnable after)");
 
         assertTrue(async.contains("finally") && async.indexOf("finally") < async.indexOf("invokeLater"),
             "the refresh worker no longer posts its EDT half from a finally, so a layout that will "
             + "not parse leaves the editor's switch latch raised for the life of the window - which "
             + "is the fault this whole rule exists for.  Body: " + async);
 
-        String edt = codeOf("private void layoutRefreshComplete(Runnable after)");
+        String edt = SourceOf.codeOf("private void layoutRefreshComplete(Runnable after)");
 
         assertTrue(edt.contains("finally") && edt.contains("after.run()"),
             "layoutRefreshComplete no longer runs the continuation from a finally.  That is where the "
@@ -2632,7 +2595,7 @@ public class testEditorSurfaceRules
         for (String door : new String[] {
             "private void editLayoutButtonActionPerformed(java.awt.event.ActionEvent evt)", OPEN_LAYOUT_EDITOR })
         {
-            String body = codeOf(door);
+            String body = SourceOf.codeOf(door);
 
             assertTrue(body.contains("reasonLayoutIsNotEditable()"),
                 "a door that refuses because the Edit button is grey no longer asks which of the "
@@ -2645,8 +2608,8 @@ public class testEditorSurfaceRules
         }
 
         // THE EXPLANATION covers every branch of the RULE.
-        String rule = SourceOf.withoutComments(memberOf("final class EditorWindows", "boolean layoutCanBeEdited()"));
-        String why = codeOf("    public String whyLayoutCannotBeEdited()");
+        String rule = SourceOf.codeOf("final class EditorWindows", "boolean layoutCanBeEdited()");
+        String why = SourceOf.codeOf("    public String whyLayoutCannotBeEdited()");
 
         // THE FLAG, not an inference (Adam: "we just need a layout loaded flag in the TrainControlUI class,
         // rather than something that infers").
@@ -2672,12 +2635,10 @@ public class testEditorSurfaceRules
             + "other half of what makes the button grey");
 
         // And each answer is a key that exists.
-        String bundle = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
-            "src/org/traincontrol/resources/messages.properties")),
-            java.nio.charset.StandardCharsets.UTF_8);
+        Properties bundle = SourceOf.english();
 
-        java.util.regex.Matcher keys =
-            java.util.regex.Pattern.compile("\"([a-z]+\\.[a-zA-Z.]+)\"").matcher(why);
+        Matcher keys =
+            Pattern.compile("\"([a-z]+\\.[a-zA-Z.]+)\"").matcher(why);
 
         int found = 0;
 
@@ -2685,7 +2646,7 @@ public class testEditorSurfaceRules
         {
             found++;
 
-            assertTrue(bundle.contains("\n" + keys.group(1) + "="),
+            assertTrue(bundle.containsKey(keys.group(1)),
                 "whyLayoutCannotBeEdited answers with " + keys.group(1) + ", which is not a key in "
                 + "messages.properties - the dialog would show the key itself");
         }
@@ -2707,7 +2668,7 @@ public class testEditorSurfaceRules
     public void testTheLayoutMenuNamesItsGroups() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: nothing mounts the Layout menu headings any more
-        String mount = codeOf("void mountLayoutHeadings()");
+        String mount = SourceOf.codeOf("void mountLayoutHeadings()");
 
         assertTrue(mount.contains("headingLocalLayout") && mount.contains("headingCentralStationLayout"),
             "one of the two Layout menu headings is gone, so a menu whose halves do different things "
@@ -2720,21 +2681,21 @@ public class testEditorSurfaceRules
             + "next item added to this menu puts them in the wrong place");
 
         // THE TRAP.
-        String guard = codeOf("void guardLayoutMenu()");
+        String guard = SourceOf.codeOf("void guardLayoutMenu()");
 
         assertTrue(guard.contains("child == localHeading || child == centralStationHeading"),
             "the headings are no longer exempt from the enable/disable sweep, so they come back "
             + "ENABLED whenever no editor is open - a bold, live menu item that does nothing");
 
         // And a heading really is created disabled, or the exemption protects nothing.
-        String heading = codeOf("javax.swing.JMenuItem menuHeading(String text)");
+        String heading = SourceOf.codeOf("javax.swing.JMenuItem menuHeading(String text)");
 
         assertTrue(heading.contains("setEnabled(false)"),
             "a heading is no longer created disabled, so it is an ordinary menu item in bold that "
             + "does nothing when clicked");
 
         // The export is added at the foot, where mountLayoutHeadings gives it its own group.
-        String export = codeOf("void buildDiagramExportMenu()");
+        String export = SourceOf.codeOf("void buildDiagramExportMenu()");
 
         assertTrue(export.contains("controls.layoutMenu.add(active);"),
             "the picture export is no longer added at the foot of the menu, where it is put below the Central "
@@ -2749,7 +2710,7 @@ public class testEditorSurfaceRules
     public void testManageSitsUnderTheConfiguration() throws Exception
     {
         // The method that builds the autonomy menu, wherever it is (FR-136)
-        String menu = codeOf("private void buildItems()");
+        String menu = SourceOf.codeOf("private void buildItems()");
 
         int choose = menu.indexOf("add(choose);");
         // The one Manage list, filled by addManageItems and added as `manage`.
@@ -2777,7 +2738,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheExportSitsBelowTheStationSection() throws Exception
     {
-        String mount = codeOf("void mountLayoutHeadings()");
+        String mount = SourceOf.codeOf("void mountLayoutHeadings()");
 
         int heading = mount.indexOf("layoutMenu.add(centralStationHeading");
         int popOut = mount.indexOf("layoutMenu.remove(controls.popUpAllMenuItem)");
@@ -2795,7 +2756,7 @@ public class testEditorSurfaceRules
             + "the section it is supposed to sit below");
 
         // And the separators are tidied by walking, not by naming generated fields.
-        String tidy = codeOf("private void tidyLayoutMenuSeparators()");
+        String tidy = SourceOf.codeOf("private void tidyLayoutMenuSeparators()");
 
         assertFalse(tidy.contains("jSeparator"),
             "the separator tidy names a generated field. The NetBeans designer renumbers those "
@@ -2825,24 +2786,23 @@ public class testEditorSurfaceRules
         // ... })`.
         String[] memberStarts = { "    private ", "    public ", "    protected ", "    static " };
 
-        java.util.List<String> offenders = new java.util.ArrayList<>();
-        java.util.Set<String> filesWithDialogs = new java.util.TreeSet<>();
+        List<String> offenders = new ArrayList<>();
+        Set<String> filesWithDialogs = new TreeSet<>();
 
         int examined = 0;
 
-        for (java.io.File f : javaFilesUnder(new java.io.File("src")))
+        for (Map.Entry<String, String> f : SourceOf.code().entrySet())
         {
-            String path = f.getPath().replace('\\', '/');
+            if (f.getKey().contains("/examples/")) continue;
 
-            if (path.contains("/examples/")) continue;
+            String name = SourceOf.nameOf(f.getKey());
 
-            String code = SourceOf.withoutComments(new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8));
+            String code = f.getValue();
 
             // Where each package-private method begins: a line four spaces in, a type and a name, no modifier
-            java.util.List<Integer> bareStarts = new java.util.ArrayList<>();
+            List<Integer> bareStarts = new ArrayList<>();
 
-            java.util.regex.Matcher bare = java.util.regex.Pattern.compile(
+            Matcher bare = Pattern.compile(
                 "\n    (?!(?:private|public|protected|static|return|new|else|throw)\\b)[A-Za-z_][\\w.<>\\[\\], ?]*\\s+\\w+\\(")
                 .matcher(code);
 
@@ -2853,7 +2813,7 @@ public class testEditorSurfaceRules
                 for (int at = code.indexOf(needle); at >= 0; at = code.indexOf(needle, at + 1))
                 {
                     examined++;
-                    filesWithDialogs.add(f.getName());
+                    filesWithDialogs.add(name);
 
                     int from = -1;
 
@@ -2886,7 +2846,7 @@ public class testEditorSurfaceRules
                     String member = code.substring(from, code.indexOf('(', from));
                     member = member.substring(member.lastIndexOf(' ') + 1);
 
-                    offenders.add(f.getName() + "#" + member + " " + needle);
+                    offenders.add(name + "#" + member + " " + needle);
                 }
             }
         }
@@ -2907,32 +2867,6 @@ public class testEditorSurfaceRules
             + "Adam saw as the route table freezing and looking wrong (OB-137): " + offenders);
     }
 
-    /** Every .java file under a directory, recursively. */
-    private static java.util.List<java.io.File> javaFilesUnder(java.io.File dir)
-    {
-        java.util.List<java.io.File> found = new java.util.ArrayList<>();
-
-        java.io.File[] entries = dir.listFiles();
-
-        if (entries == null) return found;
-
-        java.util.Arrays.sort(entries);
-
-        for (java.io.File e : entries)
-        {
-            if (e.isDirectory())
-            {
-                found.addAll(javaFilesUnder(e));
-            }
-            else if (e.getName().endsWith(".java"))
-            {
-                found.add(e);
-            }
-        }
-
-        return found;
-    }
-
     /**
      * Every door that saves the setup reads whether the save worked.  `saveQuietly()` returns false rather than
      * throwing, so a caller that discards the answer turns a failed write into silence.  Read from source, since
@@ -2943,12 +2877,10 @@ public class testEditorSurfaceRules
     @Test
     public void testEverySaveOfTheSetupReadsWhetherItWorked() throws Exception
     {
-        java.util.List<String> silent = new java.util.ArrayList<>();
+        List<String> silent = new ArrayList<>();
 
         // EVERY FILE UNDER src/, not a list: a door in a file a list does not name would be outside the sweep.
-        java.util.List<java.io.File> sources = new java.util.ArrayList<>();
-
-        sources.addAll(javaFilesUnder(new java.io.File("src")));
+        Map<String, String> sources = SourceOf.code();
 
         assertTrue(sources.size() > 50,
             "only " + sources.size() + " source files were found, so this rule is scanning almost "
@@ -2957,20 +2889,20 @@ public class testEditorSurfaceRules
         // The answer has to go somewhere.  "A `!` anywhere in the statement" is satisfied by `if (this.model != null)
         // session.saveQuietly();` and "a `!` applying to the call" flags `saveQuietly() != true`, and an over-strict
         // guard is worse than none.  So a discarded call is `saveQuietly();` and nothing else.
-        java.util.regex.Pattern discarded =
-            java.util.regex.Pattern.compile("saveQuietly\\(\\)\\s*;");
+        Pattern discarded =
+            Pattern.compile("saveQuietly\\(\\)\\s*;");
 
-        for (java.io.File source : sources)
+        for (Map.Entry<String, String> source : sources.entrySet())
         {
-            String body = SourceOf.withoutComments(new String(
-                java.nio.file.Files.readAllBytes(source.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8));
+            String name = SourceOf.nameOf(source.getKey());
+
+            String body = source.getValue();
 
             // The declaration itself, and the session's own `return saveQuietly();`, which looks like a discarded call.
-            if (source.getName().equals("AutonomySession.java")) continue;
+            if (name.equals("AutonomySession.java")) continue;
 
             // And Cancel's, which hands the answer to its caller (`SessionEdits.restoreSetup`)
-            if (source.getName().equals("SessionEdits.java")) body = body.replace("return owner.saveQuietly();", "");
+            if (name.equals("SessionEdits.java")) body = body.replace("return owner.saveQuietly();", "");
 
             for (int at = body.indexOf("saveQuietly()"); at >= 0;
                 at = body.indexOf("saveQuietly()", at + 1))
@@ -2983,12 +2915,12 @@ public class testEditorSurfaceRules
 
                 if (discarded.matcher(around).find())
                 {
-                    silent.add(source.getName() + ": " + around.trim());
+                    silent.add(name + ": " + around.trim());
                 }
             }
         }
 
-        assertEquals(silent, new java.util.ArrayList<String>(),
+        assertEquals(silent, new ArrayList<String>(),
             "a door saves the autonomy setup and discards the answer.  saveQuietly returns false "
             + "instead of throwing, and disk is authoritative after the session rebuild - so a failed "
             + "write there is silent, and what comes back next load is the state the write was meant "
@@ -3019,7 +2951,7 @@ public class testEditorSurfaceRules
     public void testTheSendableDestinationRuleIsWrittenOnce() throws Exception
     {
         // Where the rule lives, and the places that legitimately name one clause for another purpose.
-        java.util.Map<String, String> excused = new java.util.LinkedHashMap<>();
+        Map<String, String> excused = new LinkedHashMap<>();
 
         excused.put("automation/Layout.java",
             "the rule itself");
@@ -3062,30 +2994,18 @@ public class testEditorSurfaceRules
             + " .testTheDashAgreesWithTheRule, which compares its answer with the rule's over every"
             + " case rather than asserting a mark (MON-B1)");
 
-        java.util.List<String> unexcused = new java.util.ArrayList<>();
+        List<String> unexcused = new ArrayList<>();
 
-        java.util.List<java.io.File> sources = javaFilesUnder(new java.io.File("src"));
+        Map<String, String> sources = SourceOf.code();
 
         assertTrue(sources.size() > 50, "only " + sources.size() + " sources were found, so this swept"
             + " almost nothing - the walk is broken rather than the program clean");
 
-        for (java.io.File file : sources)
+        for (Map.Entry<String, String> file : sources.entrySet())
         {
-            String body = SourceOf.withoutComments(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                StandardCharsets.UTF_8));
+            if (!file.getValue().contains("isAutoDestination()")) continue;
 
-            if (!body.contains("isAutoDestination()")) continue;
-
-            String where = file.getPath().replace(java.io.File.separatorChar, '/');
-
-            boolean known = false;
-
-            for (String excusedFile : excused.keySet())
-            {
-                if (where.endsWith(excusedFile)) known = true;
-            }
-
-            if (!known) unexcused.add(where);
+            if (excused.keySet().stream().noneMatch(file.getKey()::endsWith)) unexcused.add(file.getKey());
         }
 
         assertTrue(unexcused.isEmpty(),
@@ -3127,7 +3047,7 @@ public class testEditorSurfaceRules
             + " this greyout should appear at idle\"");
 
         // THE LENGTH DOOR ASKS FOR THE MARKS AGAIN.
-        String apply = codeOf("public void applyTrainLength(Locomotive l, int units)");
+        String apply = SourceOf.codeOf("public void applyTrainLength(Locomotive l, int units)");
 
         assertTrue(apply.contains("blockedTrackChanged()"),
             "setting a train's length no longer asks the diagram to work the marks out again.  How far"
@@ -3137,7 +3057,8 @@ public class testEditorSurfaceRules
             + " placement or train/track length is changed\"");
 
         // AND THE PLACEMENT DOORS, which reach the marks through updateVisiblePoints.
-        String gesture = codeOf("private boolean remembered(Point point, TileGraph.TileKey aimed, boolean byMenu)");
+        String gesture = SourceOf.codeOf(
+            "private boolean remembered(Point point, TileGraph.TileKey aimed, boolean byMenu)");
 
         assertTrue(gesture.contains("ui.updateVisiblePoints();"),
             "the diagram's Control+X / Control+V / Delete door no longer refreshes the marks, so a"
@@ -3152,7 +3073,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheDiagramMenuRefreshesBeforeItBinds() throws Exception
     {
-        String door = codeOf("public JPopupMenu tileMenu(TileGraph.TileKey tile)");
+        String door = SourceOf.codeOf("public JPopupMenu tileMenu(TileGraph.TileKey tile)");
 
         int refreshes = door.indexOf("autonomyTileMenus.annotations.refreshRunLeaders()");
         int builds = door.indexOf("autonomyTileMenus.buildTileMenu(");
@@ -3177,11 +3098,11 @@ public class testEditorSurfaceRules
     @Test
     public void testTheToolsCopyHoldsTheEditorsLock() throws Exception
     {
-        assertTrue(java.lang.reflect.Modifier.isSynchronized(LayoutEditor.class
+        assertTrue(Modifier.isSynchronized(LayoutEditor.class
             .getMethod("executeTool", org.traincontrol.gui.layout.LayoutLabel.class).getModifiers()),
             "executeTool no longer holds the editor's monitor around the copy");
 
-        assertTrue(codeOf("public void executeTool(LayoutLabel label)").contains("selectionOps.execCopy("),
+        assertTrue(SourceOf.codeOf("public void executeTool(LayoutLabel label)").contains("selectionOps.execCopy("),
             "executeTool no longer copies through the selection, so this reads the wrong door");
 
         assertEquals(SourceOf.occurrences("selectionOps.execCopy("), 1,
@@ -3198,7 +3119,7 @@ public class testEditorSurfaceRules
     public void testACutAsksForNoSetupItWillNotTell() throws Exception
     {
         // The method wherever it is; its body is LayoutEditorSelection's, the editor's form is a delegator.
-        String body = codeOf("    boolean deleteSelection(boolean tellAutonomy)");
+        String body = SourceOf.codeOf("    boolean deleteSelection(boolean tellAutonomy)");
 
         int ask = body.indexOf("getAutonomySession()");
 
@@ -3221,25 +3142,13 @@ public class testEditorSurfaceRules
     {
         final int size = 24;
 
-        final java.awt.Color ground = new java.awt.Color(38, 117, 191);
+        final Color ground = new Color(38, 117, 191);
 
-        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(size, size,
-            java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = picture.createGraphics();
-
-        g.setColor(ground);
-        g.fillRect(0, 0, size, size);
-
-        org.traincontrol.gui.widgets.RowIcons.copy(size, java.awt.Color.WHITE).paintIcon(null, g, 0, 0);
-
-        g.dispose();
+        BufferedImage picture = Pixels.on(ground, size, size,
+            g -> RowIcons.copy(size, Color.WHITE).paintIcon(null, g, 0, 0));
 
         // The front sheet as the mark measures it, asked of RowIcons so a copy of its proportions cannot go stale.
-        java.lang.reflect.Method sheet =
-            Reflect.method(org.traincontrol.gui.widgets.RowIcons.class, "frontSheet", int.class, int.class);
-
-        java.awt.Rectangle front = (java.awt.Rectangle) sheet.invoke(null, size, size);
+        Rectangle front = Reflect.call(RowIcons.class, null, "frontSheet", size, size);
 
         boolean inked = false;
 
@@ -3265,7 +3174,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheWhyWorkerReadsNoSetupCollection() throws Exception
     {
-        String worker = codeOf("    WhyAnswer composeWhy(");
+        String worker = SourceOf.codeOf("    WhyAnswer composeWhy(");
 
         for (String asked : new String[] {
             ".mandatoryTurnTiles(", ".mayTurnTiles(", ".barredArrivals(", ".shutTiles(", ".getReducer(" })
@@ -3289,21 +3198,23 @@ public class testEditorSurfaceRules
     {
         for (String declaration : new String[] { "private void driveLoc(" })
         {
-            String body = codeOf(declaration);
+            String body = SourceOf.codeOf(declaration);
 
             int started = body.indexOf("new Thread(");
 
             assertTrue(started >= 0, declaration + " no longer starts a thread, so this rule needs rewriting rather"
                 + " than passing: " + body);
 
-            String worker = parenthesised(body, started + "new Thread".length());
+            int thread = started + "new Thread".length();
+
+            String worker = body.substring(thread, SourceOf.closing(body, thread) + 1);
 
             // WHAT THE WORKER HANDS BACK belongs to the event thread, and may do both.
             for (int back = worker.indexOf("invokeLater("); back >= 0; back = worker.indexOf("invokeLater("))
             {
                 int open = back + "invokeLater".length();
 
-                worker = worker.substring(0, back) + worker.substring(open + parenthesised(worker, open).length());
+                worker = worker.substring(0, back) + worker.substring(SourceOf.closing(worker, open) + 1);
             }
 
             assertFalse(worker.contains("setSelected("), declaration + " sets the direction buttons from its worker"
@@ -3331,7 +3242,7 @@ public class testEditorSurfaceRules
         final int pin = 324;
         int old = 0;
 
-        for (java.util.Map.Entry<String, String> each : SourceOf.code().entrySet())
+        for (Map.Entry<String, String> each : SourceOf.code().entrySet())
         {
             if (each.getKey().endsWith("/gui/util/Dialogs.java")) continue;
 
@@ -3341,24 +3252,5 @@ public class testEditorSurfaceRules
 
         assertTrue(old <= pin, old + " calls of JOptionPane's show methods and new JOptionPane outside gui.util.Dialogs, over the pin"
             + " of " + pin + ": open a new dialog with Dialogs, which hangs it off the window the operator works in");
-    }
-
-    /**
-     * The text from an opening parenthesis to the one that closes it, both included, counted rather than
-     * pattern-matched.
-     */
-    private static String parenthesised(String code, int open)
-    {
-        int depth = 0;
-
-        for (int i = open; i < code.length(); i++)
-        {
-            char c = code.charAt(i);
-
-            if (c == '(') depth++;
-            else if (c == ')' && --depth == 0) return code.substring(open, i + 1);
-        }
-
-        return code.substring(open);
     }
 }
