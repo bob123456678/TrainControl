@@ -480,6 +480,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where clicks on sensors stopped working when you closed the question about where a train's tail is, or moved the train, on the track diagram.
             - Fixed a bug where your answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
             - Fixed a bug where a train you had cut was forgotten when you pressed Ctrl+X again, or Delete, over an empty station on the track diagram.
+            - Fixed a bug where a station's right-click menu stayed open, offering what no longer applied, when you pressed Ctrl+V, Ctrl+X or Delete over the station on the track diagram.
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
             - Fixed a bug where the wrong entry number was shown when you deleted an entry on the `Timetable` tab.
             - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
@@ -504,6 +505,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where an old message stayed on the screen when you chose a station for `Closed while occupied` in the autonomy editor.
             - Fixed a bug where `Mass Assign Lengths...` could ask about a different number of track pieces after you renamed a page in the autonomy editor.
             - Fixed a bug where `OK` could be pressed with no locomotive chosen, buttons were cut off or the chosen locomotive was out of sight in the locomotive lists of `Station Settings`.
+            - Fixed a bug where the only side trains can arrive from could not be opened again when it was closed in `Station Settings`.
             - Improved input validation on the guard signal windows in `Station Settings`.
             - Improved input validation on the names of autonomy configurations, and on `Change Delay` on the `Timetable` tab.
         - Automation API
@@ -535,6 +537,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where a locomotive you had cut was lost when you renamed or deleted another one, or changed its address.
             - Fixed a bug where a locomotive was taken off the locomotive keyboard when you moved or swapped a copied one whose key had been given to another, pressed Ctrl+S after cutting another one, or used a shortcut while a key's menu was open.
             - Fixed a bug where a key had no picture, or the picture of another locomotive, when you renamed or changed pages, swapped locomotives with similar names, or chose a picture while another was loading in the locomotive keyboard.
+            - Fixed a bug where a key kept a locomotive's old picture when you synced with the Central Station in the locomotive keyboard.
+            - Fixed a bug where two pages could show the same name when you gave one the name of another, such as Page 5, in the locomotive keyboard.
             - Fixed a bug where copied locomotives and mappings pointed at the wrong page when you deleted a page of the locomotive keyboard.
             - Fixed a bug where `Turn On All Lights` did nothing when a key was cleared in the locomotive keyboard.
             - Fixed a bug where a function button showed the last locomotive's icon when you changed locomotives in the main window.
@@ -560,6 +564,11 @@ Tab icons provided by Freepik.
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
+            - Fixed a bug where a station lost its name, settings and train when you cut it and pasted it on another page, or opened another page before pasting it back, in the track diagram editor.
+            - Fixed a bug where a cut station's name and settings were removed without a message when you built on its empty square in the track diagram editor.
+            - Fixed a bug where a station's closed sides, and the way its train faces, were wrong or lost when you rotated its track in the track diagram editor.
+            - Fixed a bug where the direction of a one-way or closed track spread to the track beside it when you rotated it in the track diagram editor.
+            - Fixed a bug where a train disappeared from its station when you rotated track and pressed `Undo` in the track diagram editor.
             - Fixed a bug where what you had cut or copied was forgotten when you pressed Control+X or Control+C over a blank square in the track diagram editor.
             - Fixed a bug where pieces or station labels were lost when you made a page smaller, or undid that, in the track diagram editor.
             - Fixed a bug where an edit, or a station's settings, could be lost without a question when you left the track diagram editor after more than 100 edits that you then undid.
