@@ -179,7 +179,6 @@ public final class StandingTrains
     {
         List<Edge> road = loc.equals(start.getCurrentLocomotive()) ? start.getArrivedAlong() : null;
         if (road == null || road.isEmpty() || start.getArrivedFrom() == null) return road;
-
         Edge last = road.get(road.size() - 1);
         return start.getArrivedFrom().equalsIgnoreCase(entrySideOf(last, last.getEnd())) ? road : null;
     }
@@ -372,7 +371,6 @@ public final class StandingTrains
                 // the squares every such rail shares are claimed, up to and including the switch.
                 // Every rail arriving by that side - gathered apart from the loop above, which stops at the first.
                 List<Edge> arrivingBySide = new ArrayList<>();
-
                 for (Edge candidate : back)
                 {
                     if (candidate.getEnd() != here || candidate.getStart() == null) continue;

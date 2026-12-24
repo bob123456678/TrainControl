@@ -88,7 +88,6 @@ public final class LayoutFile
             {
                 Entry<String, List<Edge>> tail = layout.standingTrains().tailAt(standing, p);
                 String road = StandingTrains.namesOfRoad(tail.getValue());
-
                 json.put("arrivedFrom", tail.getKey()).put("arrivedAlong", road == null ? null : new JSONArray(road));
             }
 
