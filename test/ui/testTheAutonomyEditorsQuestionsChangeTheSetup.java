@@ -989,6 +989,32 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(session.getStore().getTileLength(two), 77, "a picked square was left out");
     }
 
+    /**
+     * Pair with a Link on a link that had a partner names the one now left alone.
+     *
+     * MUTATION: leave the old partner unsaid, and this fails.
+     */
+    @Test
+    public void testPairingALinkSaysWhichOneIsLeftAlone() throws Exception
+    {
+        TileKey link = new TileKey(PAGE, 0, 0), taken = new TileKey(PAGE, 15, 5);
+        TileKey left = session.getStore().getPortalPartner(taken);
+
+        assertNotNull(left, "precondition: " + taken + " has no partner");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+            Components.find(dialog, javax.swing.JComboBox.class, null)
+                .setSelectedItem(I18n.f("autosetup.ui.labelUnnamedLink", taken.toString()))))
+        {
+            SwingUtilities.invokeLater(tileItem(link, I18n.t("autosetup.ui.menuPairLink"))::doClick);
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: it asked nothing");
+            Components.settle();
+        }
+
+        assertEquals(session.getStore().getPortalPartner(link), taken, "precondition: the links were not paired");
+        assertEquals(strip(), I18n.f("autosetup.ui.warnLinkNeverPaired", left.toString()));
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());

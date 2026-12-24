@@ -3511,7 +3511,21 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (at < 0) return;
 
-        session.pairPortals(tile, candidates.get(at));
+        TileKey partner = candidates.get(at);
+        StringBuilder alone = new StringBuilder();
+
+        // The links these two led to until now
+        for (TileKey left : Arrays.asList(session.getStore().getPortalPartner(tile), session.getStore().getPortalPartner(partner)))
+        {
+            if (left != null && !left.equals(tile) && !left.equals(partner))
+            {
+                alone.append(I18n.f("autosetup.ui.warnLinkNeverPaired", linkLabel(left))).append(" ");
+            }
+        }
+
+        session.pairPortals(tile, partner);
+
+        if (alone.length() > 0) say(hint, alone.toString().trim());
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
