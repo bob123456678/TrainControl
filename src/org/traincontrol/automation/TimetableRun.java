@@ -4,7 +4,6 @@ import org.traincontrol.base.Locomotive;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import org.traincontrol.util.I18n;
 
 /** The timetable's run: recording its entries and sending them, each train on its own thread. */
@@ -217,8 +216,6 @@ public final class TimetableRun
             owner.control.logf("autolayout.infoTimetableExecutionFinished");
         };
         TimetablePath previous = null;
-        // An entry whose train has no speed: it has not run, and the next one does not wait for it
-        final AtomicReference<TimetablePath> skipped = new AtomicReference<>();
 
         owner.control.logf(
             "autolayout.infoExecutionStartedFromIndex",
@@ -249,7 +246,7 @@ public final class TimetableRun
                         (ttp.getSecondsToNext() - (System.currentTimeMillis() - startTime)) / 1000
                     );
                 }
-                else if (previous != null && !previous.isExecuted() && skipped.get() != previous)
+                else if (previous != null && !previous.isExecuted())
                 {
                     owner.control.logf(
                         "autolayout.infoWaitingForPreviousRouteToStart"
@@ -325,7 +322,10 @@ public final class TimetableRun
                                     owner.control.logf("autolayout.errorFailedToRunLocomotive",
                                         ttp.getLoc().getName());
 
-                                    skipped.set(ttp);
+                                    // Stamped, or the next entry would wait forever on "the previous route has not
+                                    // started yet"; playing it all again, and naming the entry a run stops at, need
+                                    // it too.
+                                    ttp.setExecutionTime(System.currentTimeMillis());
 
                                     break;
                                 }
