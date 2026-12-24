@@ -58,6 +58,8 @@ import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import static support.AutonomyPanel.addressOf;
+import static support.AutonomyPanel.nameOf;
 import support.AutonomyPanel;
 import support.Components;
 import support.Diagrams;
@@ -245,13 +247,13 @@ public class testTheEditorSaysWhatItsToolsDo
             }
 
             // Asked of the waiting outline itself: once a square is asked about, the answer draws outlines of its own.
-            assertTrue(askTheMarks(panel, "whyWaitsOn", WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
+            assertTrue(AutonomyPanel.whyWaitsOn(panel, WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
                 + " outlined as somewhere to click while Why Not Moving waits");
 
             Components.run(() ->
                 panel.tileClicked(EMPTY, session.getGraph().getTiles().get(EMPTY), false));
 
-            assertFalse(askTheMarks(panel, "whyWaitsOn", WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
+            assertFalse(AutonomyPanel.whyWaitsOn(panel, WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
                 + " outlines the train at 3,1 as somewhere to click");
         }
         finally
@@ -313,7 +315,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             String said = pickTheGuard(panel, his, station, signal, true, popups);
 
-            assertEquals(said, I18n.f("autosetup.ui.signalIsTheExitGuard", numberOf(panel, signal),
+            assertEquals(said, I18n.f("autosetup.ui.signalIsTheExitGuard", addressOf(panel, signal),
                 nameOf(panel, station)), "choosing the exit guard as the entry guard is not refused"
                 + " with the sentence saying it is already the exit guard (MT-504)");
 
@@ -352,7 +354,7 @@ public class testTheEditorSaysWhatItsToolsDo
         pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
 
         assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalAlreadyPaired",
-            numberOf(panel, SIGNAL_86)))), "a signal already on the exit guard list is not refused in a"
+            addressOf(panel, SIGNAL_86)))), "a signal already on the exit guard list is not refused in a"
             + " popup (MT-505)");
 
         assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusal changed the list");
@@ -363,7 +365,7 @@ public class testTheEditorSaysWhatItsToolsDo
         pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups);
 
         assertEquals(popups, Arrays.asList(plain(I18n.f("autosetup.ui.signalIsTheExitGuard",
-            numberOf(panel, SIGNAL_86), nameOf(panel, SIGNALLED)))), "the station's"
+            addressOf(panel, SIGNAL_86), nameOf(panel, SIGNALLED)))), "the station's"
             + " exit guard, clicked as its entry guard, is not refused in a popup (MT-505)");
 
         assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the exit guard was made the entry guard as well");
@@ -422,7 +424,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
         clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-        promptComesBackWhilePicking(his, panel, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
+        promptComesBackWhilePicking(his, panel, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt);
     }
 
     /**
@@ -439,13 +441,13 @@ public class testTheEditorSaysWhatItsToolsDo
         aBannerOn(panel);
 
         final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", nameOf(panel, SIGNALLED)));
-        Components.run(() -> AutonomyPanel.call(panel, "armBlockerPick", SIGNALLED));
+        AutonomyPanel.pickABlockerFor(panel, SIGNALLED);
 
         assertTrue(bannerSays(panel).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(panel));
 
         // THE STATION ITSELF, which cannot hold itself back
         promptComesBackWhilePicking(his, panel, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
-            nameOf(panel, SIGNALLED))), prompt, "blockingFor");
+            nameOf(panel, SIGNALLED))), prompt);
     }
 
     /**
@@ -473,8 +475,8 @@ public class testTheEditorSaysWhatItsToolsDo
             assertEquals(bannerSays(panel), "Click the signal that protects " + station + ". Right-click anywhere to stop.",
                 "the guard pick's prompt");
 
-            AutonomyPanel.set(panel, "signalFor", null);
-            Components.run(() -> AutonomyPanel.call(panel, "armBlockerPick", SIGNALLED));
+            AutonomyPanel.endThePick(panel);
+            AutonomyPanel.pickABlockerFor(panel, SIGNALLED);
 
             String blockers = bannerSays(panel);
 
@@ -516,7 +518,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * after the pick has ended (its field `pick` cleared) fades to no prompt.
      */
     private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel, String refusal,
-        String prompt, String pick) throws Exception
+        String prompt) throws Exception
     {
         final LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
 
@@ -531,7 +533,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
         // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
         Components.run(() -> panel.tileClicked(SIGNALLED, station, false));
-        AutonomyPanel.set(panel, pick, null);
+        AutonomyPanel.endThePick(panel);
 
         fadeTheNotice(panel);
 
@@ -587,14 +589,14 @@ public class testTheEditorSaysWhatItsToolsDo
         JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
 
         // THE QUESTION: both addresses, one already on the list and one the station's entry guard
-        final String typed = numberOf(panel, SIGNAL_86) + ", " + numberOf(panel, SIGNAL_87);
+        final String typed = addressOf(panel, SIGNAL_86) + ", " + addressOf(panel, SIGNAL_87);
         JOptionPane popup = typeTheAddress(askTheAddress(window), typed, 5000);
         String said = popup == null ? null : dismiss(popup);
 
         assertNotNull(said, "two signals refused by address raised no popup (MT-505)");
 
-        assertTrue(said.contains(plain(I18n.f("autosetup.ui.signalAlreadyPaired", numberOf(panel, SIGNAL_86))))
-            && said.contains(plain(I18n.f("autosetup.ui.signalIsTheEntryGuard", numberOf(panel, SIGNAL_87),
+        assertTrue(said.contains(plain(I18n.f("autosetup.ui.signalAlreadyPaired", addressOf(panel, SIGNAL_86))))
+            && said.contains(plain(I18n.f("autosetup.ui.signalIsTheEntryGuard", addressOf(panel, SIGNAL_87),
                 nameOf(panel, SIGNALLED)))), "the popup does not say why each signal was refused (MT-505): " + said);
 
         assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusals changed the list");
@@ -626,18 +628,18 @@ public class testTheEditorSaysWhatItsToolsDo
         String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
 
         assertTrue(said.contains(name), "the notice does not say the picked guard also guards " + name + ": " + said);
-        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", numberOf(panel, SIGNAL_86),
+        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", addressOf(panel, SIGNAL_86),
             name))), "the notice does not end saying the guard also guards " + name + ": " + said);
         assertTrue(popups.isEmpty(), "a shared guard was refused: " + popups);
         assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
 
         // TYPED: the other station's entry guard, by its address
         JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
-        JOptionPane popup = typeTheAddress(askTheAddress(window), numberOf(panel, SIGNAL_87), 2000);
+        JOptionPane popup = typeTheAddress(askTheAddress(window), addressOf(panel, SIGNAL_87), 2000);
 
         assertNull(popup, "a typed guard nothing refuses raised a popup");
         said = plain(AutonomyPanel.hint(panel));
-        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", numberOf(panel, SIGNAL_87),
+        assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", addressOf(panel, SIGNAL_87),
             name))), "the notice does not end saying the typed guard also guards " + name + ", and only it: " + said);
         assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
     }
@@ -656,8 +658,8 @@ public class testTheEditorSaysWhatItsToolsDo
 
         List<String> popups = new ArrayList<>();
         final String station = nameOf(panel, SIGNALLED);
-        final String n86 = numberOf(panel, SIGNAL_86);
-        final String n87 = numberOf(panel, SIGNAL_87);
+        final String n86 = addressOf(panel, SIGNAL_86);
+        final String n87 = addressOf(panel, SIGNAL_87);
 
         // SET, then ADDED: exit guards
         String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
@@ -1043,26 +1045,6 @@ public class testTheEditorSaysWhatItsToolsDo
         Questions.awaitGone(title, "the window titled \"" + title + "\" did not close");
     }
 
-    /** A signal's address, as the panel's sentences give it. */
-    private static String numberOf(AutonomyEditorPanel panel, TileKey signal)
-    {
-        return AutonomyPanel.call(panel, "addressOf", signal);
-    }
-
-    /** A square as the panel's sentences name it. */
-    private static String nameOf(AutonomyEditorPanel panel, TileKey square)
-    {
-        return AutonomyPanel.call(panel, "describeTile", square);
-    }
-
-    /** One of the questions about a square that the panel's marks are drawn from. */
-    private static <T> T askTheMarks(AutonomyEditorPanel panel, String question, TileKey square)
-    {
-        Object marks = AutonomyPanel.part(panel, "annotations");
-
-        return Reflect.call(marks.getClass(), marks, question, square);
-    }
-
     /**
      * Everything the tile menus read off a square for a tooltip, and nothing of where it is (FR-209): what is drawn
      * there, whether autonomy ignores it, the point's station-ness and train, the roads and arms it has, its caption
@@ -1070,7 +1052,7 @@ public class testTheEditorSaysWhatItsToolsDo
      */
     private static String kindOf(AutonomyEditorPanel panel, AutonomySession railway, TileKey tile)
     {
-        LayoutDiagramComponent c = AutonomyPanel.call(panel, "componentAt", tile);
+        LayoutDiagramComponent c = AutonomyPanel.componentAt(panel, tile);
         boolean live = !railway.ignores(tile) && c != null && !c.isText();
         boolean point = railway.getReducer() != null && railway.getReducer().getPoints().containsKey(tile);
         boolean standing = panel.locomotiveAt(tile) != null;
@@ -1121,7 +1103,7 @@ public class testTheEditorSaysWhatItsToolsDo
                                 TileKey tile = new TileKey(page.getName(), x, y);
 
                                 if (met.add(page.getName() + "|" + kindOf(own, railway, tile) + "/"
-                                    + kindOf(own, railway, askTheMarks(own, "leaderOf", tile)))) kinds.add(tile);
+                                    + kindOf(own, railway, AutonomyPanel.leaderOf(own, tile)))) kinds.add(tile);
                             }
                         }
                     }

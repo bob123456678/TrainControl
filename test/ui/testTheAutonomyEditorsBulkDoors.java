@@ -75,7 +75,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             int count = shut.size();
 
-            Set<TileKey> selection = AutonomyPanel.part(panel(), "selection");
+            Set<TileKey> selection = AutonomyPanel.selection(panel());
 
             TileKey picked = shut.keySet().iterator().next();
 

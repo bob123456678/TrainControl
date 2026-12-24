@@ -2,25 +2,29 @@ package support;
 
 import java.awt.Window;
 import java.util.ArrayList;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.TrainControlUI;
+import support.Components;
 
 /** The autonomy editor's panel, in an editor or alone: opened, clicked and read, and the only class that names its private members. */
 public final class AutonomyPanel
@@ -53,8 +57,7 @@ public final class AutonomyPanel
         }
     }
 
-    /** Sets a private field of the panel, on this thread. */
-    public static void set(AutonomyEditorPanel panel, String name, Object value)
+    private static void set(AutonomyEditorPanel panel, String name, Object value)
     {
         try
         {
@@ -103,13 +106,41 @@ public final class AutonomyPanel
     {
         final Object answers = part(panel, "whyAnswers");
 
-        Components.run(() -> Reflect.call(answers.getClass(), answers, "applyTest", square, call(panel, "componentAt", square)));
+        Components.run(() -> Reflect.call(answers.getClass(), answers, "applyTest", square, componentAt(panel, square)));
     }
 
     /** Lets go of a tool or a half-made pick, as a right-click does before its menu opens. */
     public static void letGo(AutonomyEditorPanel panel)
     {
         Components.run(() -> call(panel, "cancelPendingGesture"));
+    }
+
+    /** Picks a station's guard signal, as "click it on the diagram" does; with null, picks none. */
+    public static void pickAGuardFor(AutonomyEditorPanel panel, TileKey station)
+    {
+        Components.run(() -> set(panel, "signalFor", station));
+    }
+
+    /** Picks the squares this station is closed for while a train stands there, as its pencil does. */
+    public static void pickABlockerFor(AutonomyEditorPanel panel, TileKey station)
+    {
+        Components.run(() -> call(panel, "armBlockerPick", station));
+    }
+
+    /** Picks where the tail of the train on this square lies. */
+    public static void pickATailFor(AutonomyEditorPanel panel, TileKey square)
+    {
+        Components.run(() -> set(panel, "tailFor", square));
+    }
+
+    /** Ends the pick of a guard or a blocker, and nothing else: no prompt or notice goes with it. */
+    public static void endThePick(AutonomyEditorPanel panel)
+    {
+        Components.run(() ->
+        {
+            set(panel, "signalFor", null);
+            set(panel, "blockingFor", null);
+        });
     }
 
     /** Whether Why Not Moving?'s worker finished its answer in this time; what it paints may still be queued. */
@@ -145,6 +176,55 @@ public final class AutonomyPanel
     public static TileAnnotation.ToolMark toolMark(AutonomyEditorPanel panel, TileKey square)
     {
         return Components.onTheEventThread(() -> panel.annotationFor(square).getToolMark());
+    }
+
+    /** Whether Why Not Moving? outlines this square as somewhere to click. */
+    public static boolean whyWaitsOn(AutonomyEditorPanel panel, TileKey square)
+    {
+        return askTheMarks(panel, "whyWaitsOn", square);
+    }
+
+    /** The square that stands for this one where one mark is drawn for several, or null. */
+    public static TileKey leaderOf(AutonomyEditorPanel panel, TileKey square)
+    {
+        return askTheMarks(panel, "leaderOf", square);
+    }
+
+    private static <T> T askTheMarks(AutonomyEditorPanel panel, String question, TileKey square)
+    {
+        final Object marks = part(panel, "annotations");
+
+        return Reflect.call(marks.getClass(), marks, question, square);
+    }
+
+    /** What is drawn on this square of the diagram, or null. */
+    public static LayoutDiagramComponent componentAt(AutonomyEditorPanel panel, TileKey square)
+    {
+        return call(panel, "componentAt", square);
+    }
+
+    /** A signal's address, as the panel's sentences give it. */
+    public static String addressOf(AutonomyEditorPanel panel, TileKey signal)
+    {
+        return call(panel, "addressOf", signal);
+    }
+
+    /** A square as the panel's sentences name it. */
+    public static String nameOf(AutonomyEditorPanel panel, TileKey square)
+    {
+        return call(panel, "describeTile", square);
+    }
+
+    /** The squares selected for the bulk tools: the panel's own set, for the event thread. */
+    public static Set<TileKey> selection(AutonomyEditorPanel panel)
+    {
+        return part(panel, "selection");
+    }
+
+    /** Says on the strip what a pick waits for. */
+    public static void waitFor(AutonomyEditorPanel panel, String text)
+    {
+        Components.run(() -> call(panel, "waitFor", text));
     }
 
     /** What the strip across the editor says, as it was given it, or null; it keeps that after it has gone. */
@@ -193,12 +273,31 @@ public final class AutonomyPanel
             .replace("&amp;", "&");
     }
 
+    /** Its list of notices. */
+    public static JList<String> findingsList(AutonomyEditorPanel panel)
+    {
+        return part(panel, "findings");
+    }
+
+    /** Sends the user to a square of another page, as a notice's click in the list does. */
+    public static void jumpToPage(AutonomyEditorPanel panel, TileKey square)
+    {
+        Components.run(() -> AutonomyPanel.<Consumer<TileKey>>part(panel, "onJumpToPage").accept(square));
+    }
+
+    /** Sends the user to a square of another page and outlines the ones it is about, as a notice of the setup does. */
+    public static void jumpToNotice(AutonomyEditorPanel panel, TileKey square, List<TileKey> related)
+    {
+        Components.run(() -> AutonomyPanel.<BiConsumer<TileKey, List<TileKey>>>part(panel, "onJumpToNotice")
+            .accept(square, related));
+    }
+
     /** The lines of its list of notices, top to bottom. */
     public static List<String> findings(AutonomyEditorPanel panel)
     {
         return Components.onTheEventThread(() ->
         {
-            JList<String> list = part(panel, "findings");
+            JList<String> list = findingsList(panel);
             List<String> out = new ArrayList<>();
 
             for (int i = 0; i < list.getModel().getSize(); i++) out.add(list.getModel().getElementAt(i));
@@ -229,7 +328,7 @@ public final class AutonomyPanel
 
         while (System.currentTimeMillis() < until)
         {
-            SwingUtilities.invokeAndWait(() -> { });
+            Components.run(() -> { });
 
             editor = MainWindow.openEditor(ui);
 
@@ -241,11 +340,11 @@ public final class AutonomyPanel
         assertTrue(editor != null && AutonomyEditorPanel.of(editor) != null, "precondition: the autonomy editor did not open");
 
         // The reveal and the outline are posted twice over behind the editor's own build.
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
+        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
 
         Thread.sleep(500);
 
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
+        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
 
         return AutonomyEditorPanel.of(editor);
     }
@@ -264,7 +363,7 @@ public final class AutonomyPanel
             ui.editorWindows().autonomyEditorClosed();
         });
 
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
+        for (int turn = 0; turn < 10; turn++) Components.run(() -> { });
 
         MainWindow.set(ui, "openEditor", null);
     }

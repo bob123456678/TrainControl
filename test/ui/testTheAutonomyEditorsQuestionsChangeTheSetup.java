@@ -582,7 +582,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup extends FrozenWindowT
         {
             // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims do
             if (pick.equals("guard")) armTheGuardPick(square);
-            else if (pick.equals("tail")) Components.run(() -> AutonomyPanel.set(panel(), "tailFor", square));
+            else if (pick.equals("tail")) AutonomyPanel.pickATailFor(panel(), square);
             else armTheClosedWhileOccupiedPick(square);
 
             assertTrue(Components.onTheEventThread(() -> panel().isAToolArmed()), "precondition: no " + pick + " pick");
@@ -1468,7 +1468,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup extends FrozenWindowT
     /** The pick of a square this station is closed for while a train stands there, as its pencil arms it. */
     private void armTheClosedWhileOccupiedPick(TileKey station)
     {
-        Components.run(() -> AutonomyPanel.call(panel(), "armBlockerPick", station));
+        AutonomyPanel.pickABlockerFor(panel(), station);
         Components.settle();
     }
 

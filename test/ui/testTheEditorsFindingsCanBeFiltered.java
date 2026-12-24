@@ -11,8 +11,6 @@ import java.io.RandomAccessFile;
 import java.nio.channels.FileLock;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -547,7 +545,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
     private static JList<?> list(LayoutEditor editor)
     {
-        return AutonomyPanel.part(AutonomyEditorPanel.of(editor), "findings");
+        return AutonomyPanel.findingsList(AutonomyEditorPanel.of(editor));
     }
 
     private static List<String> rows(LayoutEditor editor)
@@ -674,9 +672,8 @@ public class testTheEditorsFindingsCanBeFiltered
         {
             AutonomyEditorPanel panel = AutonomyEditorPanel.of(from);
 
-            if ("finding".equals(door)) AutonomyPanel.<Consumer<TileKey>>part(panel, "onJumpToPage").accept(tile);
-            else if ("notice".equals(door)) AutonomyPanel.<BiConsumer<TileKey, List<TileKey>>>part(panel, "onJumpToNotice")
-                .accept(tile, new ArrayList<TileKey>());
+            if ("finding".equals(door)) AutonomyPanel.jumpToPage(panel, tile);
+            else if ("notice".equals(door)) AutonomyPanel.jumpToNotice(panel, tile, new ArrayList<TileKey>());
             else from.jumpToSquare(tile);
         }, from);
 

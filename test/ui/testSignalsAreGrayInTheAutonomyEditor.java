@@ -135,8 +135,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 editor.validate();
             });
             picking(editor, station);
-            Components.run(() -> AutonomyPanel.call(AutonomyEditorPanel.of(editor), "waitFor",
-                I18n.f("autosetup.ui.promptClickSignal", station.toString())));
+            AutonomyPanel.waitFor(AutonomyEditorPanel.of(editor), I18n.f("autosetup.ui.promptClickSignal", station.toString()));
             Components.settle();
 
             int[] at = Components.onTheEventThread(() ->
@@ -676,7 +675,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     {
         Components.run(() ->
         {
-            AutonomyPanel.set(AutonomyEditorPanel.of(editor), "signalFor", station);
+            AutonomyPanel.pickAGuardFor(AutonomyEditorPanel.of(editor), station);
             AutonomyEditorPanel.of(editor).refresh();
         });
 
