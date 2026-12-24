@@ -459,6 +459,8 @@ Tab icons provided by Freepik.
             - A train placed on that other curve must be placed again before autonomy can start, and a timetable stops at an entry that ends there.  Other settings saved for that curve are removed the next time you save.
             - The arrows showing where trains may arrive are now all one size and clear of the rails and station names.  `Station Arrivals` in the autonomy editor shows them only where a way in is closed.
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
+        - Interface
+            - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
