@@ -1482,7 +1482,7 @@ public class testTheTrackEditorByHand
             java.util.Map<String, Object> end = pageAndSetup(editor);
             assertNotEquals(end, start, "precondition: nothing changed");
 
-            key(editor, KeyEvent.VK_ESCAPE, false);
+            play(editor, "escape");
             while (editor.canUndo()) play(editor, "undo");
             assertEquals(pageAndSetup(editor), start, "undone the first time");
 
@@ -1982,6 +1982,9 @@ public class testTheTrackEditorByHand
                     .indexOf(words[0]);
                 key(editor, new int[] {KeyEvent.VK_X, KeyEvent.VK_C, KeyEvent.VK_V, KeyEvent.VK_R, KeyEvent.VK_Z,
                     KeyEvent.VK_Y, KeyEvent.VK_DELETE, KeyEvent.VK_ESCAPE}[key], key < 6);
+
+                // With nothing held it asks to close the editor, and no key works under a question
+                if (words[0].equals("escape")) AskingWindows.closeEveryDialog();
             }
 
             Components.settle();
