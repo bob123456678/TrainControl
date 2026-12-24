@@ -469,6 +469,76 @@ public class testATailFollowsTheRouteItCameIn
             + " let onto it");
     }
 
+    /** {whether a second road joins behind the station, how the trip ends: at its end, or failing as it passes TP_B}. */
+    @DataProvider
+    public Object[][] putDown()
+    {
+        return new Object[][] {{false, true}, {false, false}, {true, true}};
+    }
+
+    /**
+     * A train put down by hand with its side and no road covers under way the track it covered where it stood (OB-715): the
+     * rail behind it past a fork ahead, and where two roads join behind it, the squares they share.
+     *
+     * MUTATION: in `StandingTrains.tailOfTheRun` leave `before` null, and the trip that failed fails here; in `walkOneTail`
+     * give `side` no value behind the first rail, and the two roads do.
+     */
+    @Test(dataProvider = "putDown")
+    public void testATrainPutDownKeepsTheTrackBehindItUnderWay(boolean fork, boolean arrives) throws Exception
+    {
+        layout = new Layout(model);
+        layout.setSimulate(false);
+        layout.setDefaultLocSpeed(30);
+
+        // C -> D -> B -> E, D -> U a fork ahead of D, C -> V over the switch behind it, and K -> D the second road
+        support.TrackPlan.on(layout, model, 2800).stations("TP_C", "TP_K", "TP_D", "TP_U", "TP_V").plain("TP_B")
+            .stations("TP_E").rail("TP_C", "TP_D", 3, "W").rail("TP_C", "TP_V", 3, "W").rail("TP_D", "TP_U", 1, "W")
+            .rail("TP_D", "TP_B", 1, "W").rail("TP_B", "TP_E", 5, "W");
+
+        if (fork) layout.createEdge("TP_K", "TP_D").setPlaces(Arrays.asList("k", "switch", "D"), Arrays.asList(1, 1, 1));
+        if (fork) layout.getEdge("TP_K", "TP_D").setLength(3);
+        if (fork) layout.getEdge("TP_K", "TP_D").setEntrySide("W");
+        layout.getEdge("TP_C", "TP_D").setPlaces(Arrays.asList("c", "switch", "D"), Arrays.asList(1, 1, 1));
+        layout.getEdge("TP_C", "TP_V").setPlaces(Arrays.asList("c", "switch", "V"), Arrays.asList(1, 1, 1));
+
+        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
+
+        Locomotive other = model.getLocByName(model.getLocList().get(1));
+        List<Edge> behind = Arrays.asList(layout.getEdge("TP_C", "TP_V"));
+
+        loc.setTrainLength(3);
+        layout.moveLocomotive(other.getName(), "TP_C", false);
+        layout.moveLocomotive(loc.getName(), "TP_D", false);
+        layout.getPoint("TP_D").setArrivedFrom("W");
+        assertFalse(layout.isPathClear(behind, other, false), "precondition: at TP_D the switch is under its cars");
+
+        boolean[] clear = {true, false};
+
+        try
+        {
+            drive(() ->
+            {
+                clear[0] = layout.isPathClear(behind, other, false);
+
+                loc.setTrainLength(1);
+                clear[1] = layout.isPathClear(behind, other, false);
+
+                loc.setTrainLength(3);
+                if (!arrives) throw new IllegalStateException("thrown by the progress callback");
+            }, "TP_D", "TP_B", "TP_E");
+        }
+        finally
+        {
+            loc.setCallback(Layout.CB_ROUTE_PROG, l -> { });
+        }
+
+        assertFalse(clear[0], "passing TP_B, one from TP_D and two from the switch, a train of 3 lies over it, and another train"
+            + " was let through");
+        assertTrue(clear[1], "control: a train of 1 passing TP_B has left the switch");
+        assertTrue(arrives || !layout.isPathClear(behind, other, false), "failed at TP_B it lies over the switch still, and"
+            + " another train was let through");
+    }
+
     /** Sends this test's train over these points, pressing each sensor till it is counted; `passing` runs at the first. */
     private static void drive(Runnable passing, String... names) throws Exception
     {

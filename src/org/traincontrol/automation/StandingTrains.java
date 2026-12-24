@@ -151,8 +151,18 @@ public final class StandingTrains
             return new AbstractMap.SimpleImmutableEntry<>(head.getArrivedFrom(), head.getArrivedAlong());
         }
 
+        Point start = running.get(0).getStart();
+        List<Edge> before = roadRecordedAt(start, loc);
+
+        // Put down with a side and no road: the rails it was sure to lie on there (OB-715)
+        if (before == null && loc.equals(start.getCurrentLocomotive()) && start.getArrivedFrom() != null
+            && loc.getTrainLength() != null)
+        {
+            before = walkTail(start, loc, start.getArrivedFrom(), null, new HashMap<>(), new HashMap<>(), null);
+        }
+
         return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), head),
-            roadBehind(roadRecordedAt(running.get(0).getStart(), loc), driven, loc));
+            roadBehind(before, driven, loc));
     }
 
     /** The road this train is recorded to have come to a point along, if it still stands there by that side, or null. */
@@ -227,13 +237,16 @@ public final class StandingTrains
      * One standing train's tail, its side and road handed in so the Return Home planner can ask about an imagined train.
      * A turn moves a train to another copy of its square and not its cars, so it is walked from the copy it came into,
      * and from its own, whose rail out names squares the rail in does not (OB-711).
+     *
+     * @return the rails it is sure to lie on, in the order a train drives them
      */
-    void walkTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+    List<Edge> walkTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         Point into = copyItCameInto(standing, arrivedFrom);
-        walkOneTail(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
+        List<Edge> rails = walkOneTail(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
         if (into != standing) walkOneTail(standing, loc, arrivedFrom, null, covered, places, reach);
+        return rails;
     }
 
     /** The copy of this square that rails reach by this side: itself where one does, or where none does. */
@@ -254,7 +267,7 @@ public final class StandingTrains
      * The walk from one copy of the square, also recording how far behind the head each claimed place begins (OB-294),
      * for whyItWouldMeetItsOwnTail.
      */
-    private void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+    private List<Edge> walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         int remaining = loc.getTrainLength();
@@ -272,6 +285,8 @@ public final class StandingTrains
         // The rails of its road not walked yet, and the one walked last
         int along = arrivedAlong == null ? 0 : arrivedAlong.size();
         Edge last = null;
+        LinkedList<Edge> rails = new LinkedList<>();
+        boolean sure = true;
 
         while (remaining > 0)
         {
@@ -296,9 +311,14 @@ public final class StandingTrains
             }
             else along = 0;
 
-            if (cameIn == null && here == standingHere && arrivedFrom != null)
+            // THE SIDE IT CAME IN BY, where it stands or, under way, where it set out from, which it holds still (OB-715)
+            String side = last == null ? arrivedFrom
+                : loc.equals(here.getCurrentLocomotive()) ? here.getArrivedFrom() : null;
+
+            if (cameIn == null && side != null)
             {
-                // THE SIDE IT CAME IN BY, for the first hop only; past that the deterministic rule below takes over.
+                if (last != null) here = copyItCameInto(here, side);
+
                 // The first rail arriving by that side, kept in case none comes from a plain copy (below).
                 Edge arriving = null;
 
@@ -314,7 +334,7 @@ public final class StandingTrains
                     String cameInBy = entrySideOf(candidate, here);
 
                     if (cameInBy == null
-                        || !arrivedFrom.equalsIgnoreCase(cameInBy))
+                        || !side.equalsIgnoreCase(cameInBy))
                     {
                         continue;
                     }
@@ -361,10 +381,14 @@ public final class StandingTrains
 
                     String cameInBy = entrySideOf(candidate, here);
 
-                    if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
+                    if (cameInBy != null && side.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                 }
 
                 if (claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, reach)) break;
+
+                // Not all measured: at rest the first is taken, which is a guess and stays there
+                for (Edge rail : arrivingBySide) sure &= rail.getStart().isSamePlaceAs(arrivingBySide.get(0).getStart());
+                if (!sure && last != null) break;
 
                 // Recorded, but naming a side no track leaves by (stale after an edit): guessing would block the wrong
                 // rail.
@@ -462,6 +486,8 @@ public final class StandingTrains
             // measured, at no length (`Edge.isMeasured`): claimed, free, and the walk goes on behind it (OB-278).
             if (segment.getLength() <= 0 && !segment.isMeasured()) break;
 
+            if (sure) rails.addFirst(segment);
+
             // BOTH DIRECTIONS OF THE SAME RAIL: the graph writes a rail as two `Edge` objects and `isPathClear` looks
             // the covered set up by Edge identity, so covering A -> B alone left B -> A clear (`behaviour/tail.md` 5c:
             // a tail fouls the rail whichever way traffic runs).  On a built graph the two directions usually run
@@ -533,6 +559,8 @@ public final class StandingTrains
             here = next;
             last = segment;
         }
+
+        return rails;
     }
 
     /** The tail a train would leave standing at the end of this road, its side the road's last rail (OB-228). */
