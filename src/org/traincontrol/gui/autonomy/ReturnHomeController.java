@@ -19,6 +19,7 @@ import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SettledQuestion;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.TurningArc;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -185,10 +186,11 @@ public final class ReturnHomeController extends SettledQuestion
 
                 if (!plan.isPossible())
                 {
-                    final String message = describeStagingPlan(plan);
+                    final List<String> whys = plan.getOutcome() == HomeStaging.Outcome.IMPOSSIBLE
+                        ? namesWithHomes(plan) : null;
 
-                    SwingUtilities.invokeLater(() ->
-                        JOptionPane.showMessageDialog(this.ui.stillShowing(asked), message));
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this.ui.stillShowing(asked),
+                        describeStagingPlan(plan, whys)));
 
                     return;
                 }
@@ -273,12 +275,11 @@ public final class ReturnHomeController extends SettledQuestion
         }).start();
     }
 
-    /**
-     * Why a return home is not on offer, for the popup with each name whole; NO_PLAN_FOUND claims no impossibility.
-     */
-    private String describeStagingPlan(HomeStaging.Plan plan)
+    /** Why no return home is on offer, each name whole, over any `whys` in a list; NO_PLAN_FOUND claims no impossibility. */
+    private Object describeStagingPlan(HomeStaging.Plan plan, List<String> whys)
     {
-        return describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
+        return whys != null ? DetailsArea.message(I18n.f("autolayout.ui.errorCannotReachHome", "").trim(), whys)
+            : describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
     }
 
     /**
@@ -622,7 +623,7 @@ public final class ReturnHomeController extends SettledQuestion
                     I18n.t("ui.main.gracefulStop"));
 
             case IMPOSSIBLE:
-                return I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(blocked, shown));
+                return I18n.f("autolayout.ui.errorCannotReachHome", namesOf(blocked, shown));
 
             // Its own sentence: a plan almost certainly exists but nobody can say where the train is
             case POSITION_AMBIGUOUS:
@@ -634,26 +635,30 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /**
-     * The blocked locomotives with the station each could not reach (OB-206), or the locomotive alone when no home is
-     * named.
+     * The blocked locomotives, a line for each reason, with the station each could not reach (OB-206), or the locomotive
+     * alone when no home is named.
      */
-    private String namesWithHomes(List<Locomotive> blocked, UnaryOperator<String> shown)
+    private List<String> namesWithHomes(HomeStaging.Plan plan)
     {
+        final UnaryOperator<String> shown = WrappingOptionPaneUI::unbroken;
+
         java.util.Map<Locomotive, Point> homes =
             this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
                 ? this.ui.getModel().getAutoLayout().getHomeStations() : null;
 
         List<String> named = new ArrayList<>();
 
-        for (Locomotive l : (blocked == null ? new ArrayList<Locomotive>() : blocked))
+        for (Locomotive l : plan.getBlocked())
         {
             Point home = homes == null ? null : homes.get(l);
 
-            named.add(home == null ? shown.apply(l.getName())
-                : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home))));
+            String name = home == null ? shown.apply(l.getName())
+                : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home)));
+
+            for (String why : plan.getReasons().get(l)) named.add(I18n.f("autolayout.infoReturnToHomeWhy", name, why).trim());
         }
 
-        return String.join(", ", named);
+        return named;
     }
 
     /** What to call a home station in a sentence: the base name, as the copy's name carries the arrival side. */

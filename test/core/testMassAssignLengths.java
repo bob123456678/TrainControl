@@ -1278,14 +1278,12 @@ public class testMassAssignLengths
     {
         final AutonomyEditorPanel onItsPage = support.StationDoors.inAWindow(session, page);
 
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             javax.swing.AbstractButton item = support.Components.withText(onItsPage.buildTileMenu(station, null),
                 org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
 
             if (item != null) item.doClick();
-
-            return null;
         });
 
         StationSettingsWindow window = support.StationDoors.showing(StationSettingsWindow.class);
@@ -1341,17 +1339,7 @@ public class testMassAssignLengths
 
         final Set<TileKey> out = new java.util.LinkedHashSet<>();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                out.addAll((Set<TileKey>) field.get(panel));
-            }
-            catch (IllegalAccessException cannot)
-            {
-                throw new IllegalStateException(cannot);
-            }
-        });
+        support.Components.run(() -> out.addAll((Set<TileKey>) field.get(panel)));
 
         return out;
     }

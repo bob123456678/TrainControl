@@ -50,7 +50,6 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;

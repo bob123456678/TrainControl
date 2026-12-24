@@ -27,7 +27,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -147,6 +146,70 @@ public class testTheTimetableAnswersItsMenu
     }
 
     /**
+     * Change Delay answered with no whole number of seconds, or more than it takes, says what it takes and changes
+     * nothing; spaces around a number do no harm (OB-651).
+     *
+     * MUTATION: in `TimetableTab.updateTimetableDelay`, leave out the check, or the `trim()` after it.
+     */
+    @Test
+    public void testChangeDelayRefusesWhatIsNoNumberOfSeconds() throws Exception
+    {
+        List<TimetablePath> entries = twoEntries(true);
+        final String prompt = I18n.t("timetable.ui.enterDelaySecondsBeforeRouteExecutes");
+
+        for (String typed : new String[] {"abc", "5.5", "", "-7", "99999999999999999"})
+        {
+            entries.get(1).setSecondsToNext(3000);
+
+            try (Answering answering = Answering.start(message -> prompt.equals(message) ? Answering.type(typed)
+                : Answering.pressAt(0)))
+            {
+                press(onRow(1), "timetable.ui.menuChangeDelay");
+
+                assertTrue(answering.awaitAsked(2, PATIENCE_MS), "\"" + typed + "\" was refused with no word");
+                assertEquals(answering.asked().get(1), I18n.f("timetable.ui.errorDelayOutOfRange", "999999"));
+                Components.settle();
+            }
+
+            assertEquals(entries.get(1).getSecondsToNext(), 3000, "\"" + typed + "\" changed the delay");
+        }
+
+        try (Answering answering = Answering.start(message -> Answering.type(" 5 ")))
+        {
+            press(onRow(1), "timetable.ui.menuChangeDelay");
+
+            assertTrue(Components.waitFor(() -> entries.get(1).getSecondsToNext() == 5000, PATIENCE_MS), "\" 5 \" was not"
+                + " taken: " + answering.asked());
+        }
+    }
+
+    /**
+     * An entry not yet run says so in the user's language (OB-651).
+     *
+     * MUTATION: in `TimetableTab.repaintTimetable`, write the words in the code.
+     */
+    @Test
+    public void testAnEntryNotYetRunSaysSoInTheUsersLanguage() throws Exception
+    {
+        twoEntries(true);
+
+        final java.util.Locale language = I18n.getLocale();
+
+        try
+        {
+            I18n.setLocale(java.util.Locale.GERMAN);
+            twoEntries(false);
+
+            assertTrue(Components.waitFor(() -> pendingOn(1).equals("Wartet auf Start +6s"), PATIENCE_MS), "in German the"
+                + " entry says " + pendingOn(1));
+        }
+        finally
+        {
+            I18n.setLocale(language);
+        }
+    }
+
+    /**
      * Delete Entry, answered Yes, takes that entry out of the timetable and off the tab, and leaves the other.
      *
      * MUTATION: in `TimetableTab.deleteTimetableEntry`, take out `layout.removeTimetableEntry(...)`.
@@ -162,7 +225,7 @@ public class testTheTimetableAnswersItsMenu
 
             assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Delete Entry asked nothing");
 
-            assertEquals(answering.asked().get(0), I18n.f("timetable.ui.confirmRemoveEntryContinue", 1, entries.get(1)),
+            assertEquals(answering.asked().get(0), I18n.f("timetable.ui.confirmRemoveEntryContinue", 2, entries.get(1)),
                 "Delete Entry did not name the entry it removes");
 
             assertTrue(Components.waitFor(() -> railway().getTimetable().size() == 1, PATIENCE_MS),
@@ -991,14 +1054,13 @@ public class testTheTimetableAnswersItsMenu
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (String handler : new String[] {"executeTimetableActionPerformed", second})
                 {
                     Reflect.method(TrainControlUI.class, handler, java.awt.event.ActionEvent.class).invoke(ui,
                         new Object[] {null});
                 }
-                return null;
             });
 
             meanwhile.accept(answering);
@@ -1151,11 +1213,7 @@ public class testTheTimetableAnswersItsMenu
     /** Loads a configuration as choosing it does, and waits until the window runs it. */
     private static void loaded(String name) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.getAutonomyViewerPanel().load(name, false);
-            return null;
-        });
+        Components.run(() -> ui.getAutonomyViewerPanel().load(name, false));
 
         assertTrue(Components.waitFor(() -> name.equals(ui.getActiveDiagramConfiguration()), PATIENCE_MS),
             "precondition: " + name + " did not load");

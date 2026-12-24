@@ -177,6 +177,20 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
   the carry remembers of each build moves with a move too, and a Cancel or an undo puts it back with every stored leg,
   so a timetable through stations moved stays on those stations. What the carry remembers is taken as the editor opens,
   so a Cancel after two stations' names were swapped puts every leg back on its station too.
+- A piece turned where it stands turns what is kept by side of its square, in every configuration and on the railway:
+  the sides closed to arrivals, the facing and the side come in by of the train there, and its home's facing. Four
+  turns, or a turn and an undo, are the way back; a straight's second turn is too (OB-689). While the piece lies
+  turned, a train's two ways are those of the railway's copies, which turned along. A closed side that meets no track
+  stays closed while the piece has it (OB-704). A one-way or closed road turned against other track gives that track no
+  direction until the pages are read again, at Save: then the run runs one way, as any other, and the log says so
+  (OB-721).
+- Track cut on one page and pasted on another brings its settings as on one page (FR-352). Until the paste they stay
+  with the squares emptied, which count as there for every save (`AutonomySession.squaresThere`), and the railway folds no
+  train meanwhile, as after a move; the editor holds the cut and is asked. Once it is pasted, let go of, or the editor
+  closes, the next save tells what no paste took; a station whose empty square is built on is told at once (OB-729). A
+  train whose direction changes meanwhile takes the other way of the piece held (OB-728). The paste's undo step holds the
+  setup of both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none, nor
+  does a cut whose page was renamed or deleted since.
 - Cancel also keeps what the railway changed alone while the editor was open (an Auto tab setting, a timetable entry, a
   card's pause), with the legs of a kept timetable carried to the names of the edit's last build (OB-343). That holds
   for a card's pause an editor gesture then overtook, and Cancel asks about the gesture even where it leaves the setup

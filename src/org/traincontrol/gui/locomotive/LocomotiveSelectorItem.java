@@ -8,6 +8,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -36,7 +37,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         this.loc = loc;
         this.selector = selector;
                 
-        this.LocLabel.setText(loc.getName());
+        UiStyle.plain(this.LocLabel).setText(loc.getName());
         this.AddrLabel.setText(loc.getDecoderTypeLabel() + " " + loc.getAddress());
         
         this.refreshToolTip();

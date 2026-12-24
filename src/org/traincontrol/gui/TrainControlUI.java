@@ -108,6 +108,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
+import javax.swing.MenuSelectionManager;
 import javax.swing.ListModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -469,6 +470,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private Locomotive copyTarget = null;
     private JButton copyTargetButton = null;
     private int copyTargetPage = 0;
+    // The locomotive each key was last drawn for, with its picture
+    private final Map<JButton, List<Object>> drawnOnKey = new HashMap<>();
     
     // Other UIs
     private LocomotiveSelector selector;
@@ -626,6 +629,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         ApplicationLook.applyWindowIcon(this);
         // A click on the name opens the chooser, with a locomotive or without (MT-1133).
         this.ActiveLocLabel.setCursor(HandPointer.cursor());
+        UiStyle.plain(this.ActiveLocLabel);
+        UiStyle.plain(this.LocMappingNumberLabel);
+        UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
         installCurrentKeyRow();
 
@@ -1055,28 +1061,37 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void removePage(int number)
     {
-        this.locMapping.remove(number - 1);
-
+        // To the end, and off it
+        int last = this.numLocMappings;
+        movePage(number, last);
+        this.locMapping.remove(last - 1);
         this.numLocMappings--;
-
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
 
-        if (this.copyTargetPage == number) this.copyTargetPage = 0;
-        else if (this.copyTargetPage > number) this.copyTargetPage--;
-
-        if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
-
-        // The keys Quick Find has shown
-        this.lastResults = this.lastResults.stream().filter(key -> key.getPage() != number)
-            .map(key -> key.getPage() < number ? key : new LocomotiveButtonSlot(key.getPage() - 1, key.getButton()))
-            .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (this.copyTargetPage == last) this.copyTargetPage = 0;
+        if (this.currentButtonlocMappingNumber == last) this.currentButtonlocMappingNumber = Math.min(number, last - 1);
+        this.lastResults.removeIf(key -> key.getPage() == last);
 
         // Once the page in its place is shown
-        SwingUtilities.invokeLater(() ->
-        {
-            redisplayCurrentKey();
-            repaintLoc();
-        });
+        SwingUtilities.invokeLater(this::redisplayCurrentKey);
+    }
+
+    /** Puts page `from` in place `to`; a copied locomotive, the chosen key and Quick Find's keys follow (FR-351). */
+    @Override
+    public void movePage(int from, int to)
+    {
+        this.locMapping.add(to - 1, this.locMapping.remove(from - 1));
+
+        this.copyTargetPage = LocomotiveKeyboardPages.numberAfter(this.copyTargetPage, from, to);
+        this.currentButtonlocMappingNumber =
+            LocomotiveKeyboardPages.numberAfter(this.currentButtonlocMappingNumber, from, to);
+        // The keys Quick Find has shown
+        this.lastResults = this.lastResults.stream().map(key -> new LocomotiveButtonSlot(
+            LocomotiveKeyboardPages.numberAfter(key.getPage(), from, to), key.getButton()))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        if (this.selector != null) this.selector.refreshToolTips();
+        SwingUtilities.invokeLater(this::repaintLoc);
     }
 
     /**
@@ -2016,6 +2031,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public boolean openEditorIsDisplayable()
     {
         return openEditor != null && openEditor.isDisplayable();
+    }
+
+    /** The squares of a cut the open editor holds and has not pasted, with their pieces (`AutonomySession.squaresCut`). */
+    public Map<TileGraph.TileKey, LayoutDiagramComponent> squaresCut()
+    {
+        return openEditorIsDisplayable() ? openEditor.squaresCut() : java.util.Collections.emptyMap();
     }
 
     /** The open editor's Cancel snapshot follows a locomotive's new name. */
@@ -3264,9 +3285,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (underWay.containsKey(loc) && underWay.get(loc) != point) continue;
 
-            standing.put(loc.getName(), new String[]{point.getName(), point.getArrivedFrom(),
-                StandingTrains.namesOfRoad(point.getArrivedAlong()), point.getSquare(),
-                point.getCopyFacing(), squaresOfRoad(point.getArrivedAlong())});
+            standing.put(loc.getName(), placeOf(layout, loc, point));
         }
 
         // Where a release cleared the point behind a train (atomic routes off): still there, unless another stands.
@@ -3288,11 +3307,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (anotherStands) continue;
 
-            standing.put(name, new String[]{kept.getValue().getName(), null, null, kept.getValue().getSquare(),
-                kept.getValue().getCopyFacing(), null});
+            standing.put(name, placeOf(layout, kept.getKey(), kept.getValue()));
         }
 
         return standing;
+    }
+
+    /** One train's entry in `whereTheTrainsAre`, with the side and road it has under way (OB-718). */
+    private static String[] placeOf(Layout layout, Locomotive loc, Point point)
+    {
+        Map.Entry<String, List<Edge>> tail = layout.standingTrains().tailAt(loc, point);
+
+        return new String[]{point.getName(), tail.getKey(), StandingTrains.namesOfRoad(tail.getValue()), point.getSquare(),
+            point.getCopyFacing(), squaresOfRoad(tail.getValue())};
     }
 
     /** Each Point on a road with its square and facing: a JSON object of Point name to [square, facing], or null. */
@@ -3455,6 +3482,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public DiagramTrainKeys diagramLocGestures()
     {
         return this.diagramLocGestures;
+    }
+
+    /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
+    @Override
+    public void closeOpenMenu()
+    {
+        MenuSelectionManager.defaultManager().clearSelectedPath();
     }
 
     /** The diagram square under the pointer, for the keys; page null when the pointer left the diagram. */
@@ -4340,6 +4374,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (l.equals(this.activeLoc)) this.activeLoc = null;
         // The paste would resolve a locomotive no longer in the database
         this.diagramLocGestures.forgetCut(l);
+        if (l == this.copyTarget) clearCopyTarget();
         // Every page, not only the one on screen: a key mapped on another page still drives real hardware
         for (HashMap<JButton, Locomotive> page : this.locMapping)
         {
@@ -5656,6 +5691,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         copyTargetPage = 0;
     }
     
+    /** Whether copy, cut or clear on the chosen key, an empty one, would lose a locomotive cut off its key (OB-702). */
+    private boolean wouldLoseTheCut()
+    {
+        return hasCopyTarget() && getSwapTarget() != copyTarget && !buttonHasLocomotive(this.currentButton);
+    }
+
     public boolean buttonHasLocomotive(JButton b)
     {
         return this.currentLocMapping().get(b) != null;
@@ -5823,6 +5864,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // Move the current locomotive to the source of the copy
             if (swap && this.copyTargetPage > 0)
             {
+                // What is on the source now, copied or put there since (OB-697)
+                copyTarget = getSwapTarget();
                 this.locMapping.get(this.copyTargetPage - 1).put(copyTargetButton, this.currentLocMapping().get(b));
 
                 // If we are swapping to the same button that is currently active, activate the paste target so that everything gets repainted correctly
@@ -5831,8 +5874,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     displayCurrentButtonLoc(b);
                 }
             }
-            // Clear the source of the copy
-            else if (move && this.copyTargetPage > 0)
+            // Clear the source of the copy, unless another locomotive was put there since
+            else if (move && this.copyTargetPage > 0 && getSwapTarget() == copyTarget)
             {
                 this.locMapping.get(this.copyTargetPage - 1).put(copyTargetButton, null);
                 
@@ -5950,7 +5993,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             name = name.substring(0, 9);
                         }
 
-                        if (!this.labelMapping.get(b).getText().equals(name) || updateIcon) 
+                        // The name shown is cut off, so two locomotives can share it (OB-707); a sync changes pictures (OB-724)
+                        List<Object> drawn = Arrays.asList(l, l.getImageURL());
+                        if (!drawn.equals(this.drawnOnKey.put(b, drawn)) || !this.labelMapping.get(b).getText().equals(name) || updateIcon)
                         {
                             showKeyName(b, name);
                             repaintIcon(b, l, this.locMappingNumber);
@@ -6214,7 +6259,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private void repaintIcon(JButton b, Locomotive l, Integer correspondingLocMappingNumber)
     {
+        // The button shows the page showing: for a key of another page there is nothing to draw (OB-696)
+        if (this.locMappingNumber != correspondingLocMappingNumber) return;
+
         noImageButton(b); // makes icons appear consistent on slow networks
+        final Object asked = new Object();
+        b.putClientProperty("pictureAsked", asked);
 
         if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;
 
@@ -6249,10 +6299,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             final ImageIcon shown = ic;
 
-            // On the event thread (OB-598), and only while the page and the button's locomotive are the same
+            // On the event thread (OB-598), and only while the button's locomotive is the same, on any page (OB-708),
+            // and no newer picture was asked for (OB-709)
             SwingUtilities.invokeLater(() ->
             {
-                if (this.locMappingNumber != correspondingLocMappingNumber || !l.equals(this.getButtonLocomotive(b))) return;
+                if (b.getClientProperty("pictureAsked") != asked || !l.equals(this.getButtonLocomotive(b))) return;
 
                 if (shown == null)
                 {
@@ -13088,6 +13139,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             private void run(TrainControlUI ui, KeyEvent evt)
             {
+                ui.closeOpenMenu();
                 action.accept(new Press(ui, evt));
             }
 
@@ -13127,8 +13179,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             row("save preferred functions", Held.ALT.on(KeyEvent.VK_S),
                 key -> key.ui.savePreferredFunctions(key.ui.activeLoc));
             row("save preferred speed", Held.ALT.on(KeyEvent.VK_U), key -> key.ui.savePreferredSpeed(key.ui.activeLoc));
-            row("copy the button", Held.CONTROL.on(KeyEvent.VK_C),
-                key -> key.ui.setCopyTarget(key.ui.currentButton, false));
+            // On an empty key copy, cut and clear let go of a copied locomotive, never of a cut one (OB-639, OB-702)
+            row("copy the button", Held.CONTROL.on(KeyEvent.VK_C), key ->
+            {
+                if (!key.ui.wouldLoseTheCut()) key.ui.setCopyTarget(key.ui.currentButton, false);
+            });
             row("choose a locomotive", Held.CONTROL.on(KeyEvent.VK_A),
                 key -> key.ui.selectLocomotiveActivated(key.ui.currentButton));
             row("find a locomotive", Held.CONTROL.on(KeyEvent.VK_F), key -> key.ui.locomotiveActions.quickLocSearch());
@@ -13169,15 +13224,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             });
             row("swap with the button", Held.CONTROL.on(KeyEvent.VK_S), key ->
             {
-                if (key.ui.hasCopyTarget())
-                {
-                    key.ui.doPaste(key.ui.currentButton, true, false);
-                }
+                // An empty key has nothing to give back, so there it moves; else as the menu's Swap (OB-698)
+                boolean swap = LocomotiveButtonContextMenu.canSwap(key.ui, key.ui.currentButton);
+                if (swap || key.ui.hasCopyTarget() && !key.ui.buttonHasLocomotive(key.ui.currentButton))
+                    key.ui.doPaste(key.ui.currentButton, swap, true);
             });
             row("cut the button", Held.CONTROL.on(KeyEvent.VK_X), key ->
             {
-                // An empty key, as when Control+X repeats, leaves the locomotive cut before (OB-639)
-                if (key.ui.buttonHasLocomotive(key.ui.currentButton)) key.ui.setCopyTarget(key.ui.currentButton, true);
+                if (!key.ui.wouldLoseTheCut()) key.ui.setCopyTarget(key.ui.currentButton, true);
             });
             // Autonomy's run doors (FR-200), Control alone: AltGr, which Windows reports as Control+Alt, types @ on Q.
             // What Start says in a message is said on screen, once per press; the rest only in the log.
@@ -13216,6 +13270,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             });
             row("clear the button", Held.NOT_CONTROL.on(KeyEvent.VK_DELETE), key ->
             {
+                if (key.ui.wouldLoseTheCut()) return;
                 // This is the same as clearing the button
                 key.ui.setCopyTarget(key.ui.currentButton, true);
                 key.ui.setCopyTarget(key.ui.currentButton, true);

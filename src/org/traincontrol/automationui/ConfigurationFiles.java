@@ -12,10 +12,14 @@ import org.traincontrol.util.I18n;
 import static org.traincontrol.automationui.AutonomyCompanionStore.ENTRIES_SET_ASIDE;
 import static org.traincontrol.automationui.AutonomyCompanionStore.ERROR_NAME_IN_USE;
 import static org.traincontrol.automationui.AutonomyCompanionStore.ERROR_NAME_SHARES_A_FILE;
+import static org.traincontrol.automationui.AutonomyCompanionStore.ERROR_NAME_TOO_LONG;
 
 /** The store's configurations and their files: creating, replacing, importing, renaming and deleting them. */
 public final class ConfigurationFiles
 {
+    /** The longest name a configuration may have: a file name holds 255 characters, with the store's own around it. */
+    private static final int MAX_NAME = 200;
+
     private final AutonomyCompanionStore owner;
 
     ConfigurationFiles(AutonomyCompanionStore owner)
@@ -23,7 +27,7 @@ public final class ConfigurationFiles
         this.owner = owner;
     }
 
-    /** The message for a refused configuration name (in use, or saved in another's file), else `otherwise`. */
+    /** The message for a refused configuration name (in use, saved in another's file, too long), else `otherwise`. */
     public static String nameRefused(Exception e, String name, String otherwise)
     {
         String typed = name == null ? "" : name.trim();
@@ -33,6 +37,8 @@ public final class ConfigurationFiles
             return I18n.f("autosetup.ui.errorNameSharesAFile", typed,
                 ((NameSharesAFile) e).getSharedWith());
         }
+
+        if (ERROR_NAME_TOO_LONG.equals(e.getMessage())) return I18n.f(ERROR_NAME_TOO_LONG, MAX_NAME);
 
         return ERROR_NAME_IN_USE.equals(e.getMessage())
             ? I18n.f("autosetup.ui.errorNameInUse", typed) : otherwise;
@@ -279,9 +285,11 @@ public final class ConfigurationFiles
         return null;
     }
 
-    /** Refuses a name saved in another configuration's file, naming it (`ERROR_NAME_IN_USE` would mislead). */
+    /** Refuses a name too long for a file, or saved in another configuration's, naming it (`ERROR_NAME_IN_USE` would mislead). */
     private void refuseASharedFile(String name, String except) throws IOException
     {
+        if (name.length() > MAX_NAME) throw new IOException(ERROR_NAME_TOO_LONG);
+
         String owner = fileNameTaken(name, except);
 
         if (owner != null) throw new NameSharesAFile(owner);

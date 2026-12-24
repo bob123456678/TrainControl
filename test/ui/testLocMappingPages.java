@@ -354,17 +354,10 @@ public class testLocMappingPages
         /** Names the page the window is on, on the event thread, as the rename does; empty for none. */
         void nameThePage(String name) throws Exception
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    if (name == null) names().remove(page);
-                    else names().put(page, name);
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
+                if (name == null) names().remove(page);
+                else names().put(page, name);
             });
         }
 
@@ -519,17 +512,7 @@ public class testLocMappingPages
             java.lang.reflect.Method rename = Reflect.method(org.traincontrol.gui.locomotive.LocomotiveKeyboardPages.class, "setPageName",
                 String.class);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    rename.invoke(ui.locMappingPages(), name);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            Components.run(() -> rename.invoke(ui.locMappingPages(), name));
 
             Components.waitForTheLocRender(ui);
         }
@@ -1360,17 +1343,7 @@ public class testLocMappingPages
 
             final java.lang.reflect.Method setter = set;
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    setter.invoke(row, content);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> setter.invoke(row, content));
 
             java.awt.Dimension box = slot.getSize();
 
@@ -2234,17 +2207,7 @@ public class testLocMappingPages
 
         final JPopupMenu[] menu = new JPopupMenu[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                menu[0] = (JPopupMenu) make.newInstance(outer, ui, event);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> menu[0] = (JPopupMenu) make.newInstance(outer, ui, event));
 
         JMenuItem found = null;
 

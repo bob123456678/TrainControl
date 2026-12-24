@@ -690,12 +690,12 @@ public final class TrainFit
 
         if (road != null && !road.isEmpty())
         {
-            owner.standingTrains().walkOneTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road,
+            owner.standingTrains().walkTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road,
                 new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
         }
         else
         {
-            owner.standingTrains().walkOneTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
+            owner.standingTrains().walkTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
                 new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
         }
 

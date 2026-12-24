@@ -23,6 +23,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -117,6 +118,29 @@ public class testStationSettingsForm
 
         boxes.sort(null);
         assertEquals(boxes, Arrays.asList("station.arrive.E", "station.arrive.W"), "the May arrive from boxes");
+    }
+
+    /**
+     * The only way in left, closed, can be opened again; open, its box is gray, as the last way in cannot be closed (OB-730).
+     *
+     * MUTATION: in `StationSettingsForm.fillArrivals`, ask for more than one way in of a closed side too, and this fails.
+     */
+    @Test
+    public void testTheOnlyWayInCanBeOpenedAgain() throws IOException
+    {
+        session.getPages().get(0).addComponent(null, 4, 1);
+        session.stations().setBarredArrivals(STATION, java.util.Collections.singleton(Side.W));
+        assertEquals(session.stations().arrivalSides(STATION), Arrays.asList(Side.W), "precondition: the ways in");
+
+        for (boolean closed : new boolean[] {true, false})
+        {
+            fill(false);
+            JCheckBox box = Components.all(window.arrivals, JCheckBox.class, null).get(0);
+            assertEquals(box.isSelected(), !closed, "ticked");
+            assertEquals(box.isEnabled(), closed, closed ? "the closed side cannot be opened" : "the last way in can be closed");
+            assertEquals(box.getToolTipText() == null, closed, "says it is the only way in");
+            session.stations().setArrivalAllowed(STATION, Side.W, true);
+        }
     }
 
     /**

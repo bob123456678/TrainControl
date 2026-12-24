@@ -26,7 +26,6 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.Menus;
@@ -120,9 +119,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         if (ui.getActiveLoc() == null || !name.equals(ui.getActiveLoc().getName())) ui.mapLocToCurrentButton(name);
 
-        for (long end = System.currentTimeMillis() + 10000; (ui.getActiveLoc() == null
-            || !name.equals(ui.getActiveLoc().getName())) && System.currentTimeMillis() < end; )
-                Components.drain(1);
+        Components.waitFor(() -> ui.getActiveLoc() != null && name.equals(ui.getActiveLoc().getName()), 10000);
 
         assertNotNull(ui.getActiveLoc(), "precondition: " + name + " could not be made the active locomotive");
 
@@ -295,6 +292,87 @@ public class testThePlaceDoorsKeepTheHeading
             + ", the selected locomotive, not the train cut");
         assertTrue(standsOn(mainA), "Control+V did not put the cut train back");
         assertEquals(facingShown(mainA), Side.W, "the cut train came back facing another way");
+    }
+
+    /**
+     * A locomotive named `<html>...` is shown by that name, not drawn as HTML: by the heading, its card, the diagram's
+     * caption, the timetable, the locomotive list and the menus (OB-651).
+     *
+     * MUTATION: leave out the property in `UiStyle.plain`, or in `StationCaption.setText`.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs() throws Exception
+    {
+        final String name = "<html>Big";
+
+        model.newMM2Locomotive(name, 65);
+
+        try
+        {
+            makeActive(name);
+            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                // Facing east, whose arrow comes after the name
+                for (Map.Entry<String, Side> copy : placeableCopiesOf(mainB).entrySet())
+                {
+                    if (copy.getValue() == Side.E) railway().moveLocomotive(name, copy.getKey(), false, true);
+                }
+
+                ui.updateVisiblePoints();
+                ui.repaintAutoLocList(false);
+                ui.getLocSelector().refreshLocSelectorList();
+            });
+
+            // The heading, the card, the caption and the list each have it, some a moment later
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> showing(name, javax.swing.JLabel.class))
+                .size() >= 4, 20000), "precondition: shown only by "
+                + showing(name, javax.swing.JLabel.class));
+
+            final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+            assertNotNull(menu, "precondition: no menu opened");
+
+            List<javax.swing.JComponent> all = new ArrayList<>(showing(name, javax.swing.JComponent.class));
+
+            all.addAll(Components.all(menu, javax.swing.JMenuItem.class, item -> item.getText().contains(name)));
+
+            assertTrue(all.stream().anyMatch(each -> each instanceof javax.swing.JMenuItem), "precondition: no item names it");
+
+            for (javax.swing.JComponent each : all)
+            {
+                assertNull(each.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML: " + each);
+            }
+
+            javax.swing.JTable timetable = (javax.swing.JTable) Reflect.get(TrainControlUI.class, ui, "timetable");
+            javax.swing.JLabel cell = (javax.swing.JLabel) timetable.getDefaultRenderer(Object.class)
+                .getTableCellRendererComponent(timetable, name, false, false, 0, 0);
+
+            assertNull(cell.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "the timetable draws HTML");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
+            makeActive(HIS_TRAIN);
+            model.deleteLoc(name);
+        }
+    }
+
+    /** The labels and buttons of every window whose text has this. */
+    private static <T extends javax.swing.JComponent> List<T> showing(String name, Class<T> type)
+    {
+        List<T> out = new ArrayList<>();
+
+        for (java.awt.Window window : java.awt.Window.getWindows())
+        {
+            out.addAll(Components.all(window, type, c -> (c instanceof javax.swing.JLabel
+                ? String.valueOf(((javax.swing.JLabel) c).getText()) : c instanceof javax.swing.AbstractButton
+                ? String.valueOf(((javax.swing.AbstractButton) c).getText()) : "").contains(name)));
+        }
+
+        return out;
     }
 
     /**
@@ -475,12 +553,11 @@ public class testThePlaceDoorsKeepTheHeading
         try
         {
             train.setTrainLength(5);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 session.trains().clearEveryPlacement();
                 session.stations().setBlockingPoints(tunnel, java.util.Collections.singletonList(mainB));
                 session.save();
-                return null;
             });
             nothingStanding();
             TailCrossedPrompt.answerForTests(null);
@@ -924,6 +1001,68 @@ public class testThePlaceDoorsKeepTheHeading
         {
             FacingPrompt.answerForTests(null);
             ArrivalSidePrompt.answerForTests(null);
+        }
+    }
+
+    /**
+     * A station's menu left open closes when Control+V, Control+X or Delete acts on the station under the pointer, so its
+     * Remove cannot take off a train it does not name; a key with nothing to do there leaves it open (OB-719).
+     *
+     * MUTATION: in `DiagramTrainKeys.remembered`, leave out `closeOpenMenu()`, and the menu stays open after all three.
+     */
+    @Test
+    public void testAStationsMenuClosesWhenAKeyActsOnItsTrain() throws Exception
+    {
+        final java.awt.Component keyboard = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
+        final String other = anotherTrain();
+        final StringBuilder open = new StringBuilder();
+
+        FacingPrompt.answerForTests(Side.W);
+        ArrivalSidePrompt.answerForTests("N");
+
+        try
+        {
+            for (int key : new int[] {KeyEvent.VK_V, KeyEvent.VK_X, KeyEvent.VK_DELETE})
+            {
+                final String there = key == KeyEvent.VK_V ? other : HIS_TRAIN;
+
+                standOn(mainB, Side.W);
+
+                if (key == KeyEvent.VK_V)
+                {
+                    gesture(mainB, KeyEvent.VK_X);
+                    SwingUtilities.invokeAndWait(() -> railway().moveLocomotive(other, "BottomMainB (eastbound)", false, true));
+                }
+
+                final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+                assertNotNull(Components.onTheEventThread(() -> itemNamed(menu, I18n.f("layout.ui.menuRemoveLocomotive", there))),
+                    "precondition: the menu does not offer to remove " + there);
+
+                support.Keys.press(keyboard, key, key == KeyEvent.VK_DELETE ? 0 : java.awt.event.InputEvent.CTRL_DOWN_MASK);
+                Components.drain(1);
+
+                assertEquals(standsOn(mainB), key == KeyEvent.VK_V, "precondition: the key did not act on the station");
+
+                if (menu.isShowing()) open.append(' ').append(KeyEvent.getKeyText(key));
+
+                support.Mouse.closeMenus();
+            }
+
+            assertEquals(open.toString(), "", "the station's menu still offers the train that stood there after these");
+
+            final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
+
+            support.Keys.press(keyboard, KeyEvent.VK_DELETE);
+
+            assertTrue(menu.isShowing(), "Delete on an empty station closed its menu");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+            FacingPrompt.answerForTests(null);
+            ArrivalSidePrompt.answerForTests(null);
+            nothingStanding();
         }
     }
 
@@ -1396,17 +1535,7 @@ public class testThePlaceDoorsKeepTheHeading
     {
         final java.lang.reflect.Method pages = Reflect.method(TrainControlUI.class, "layoutList");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ((javax.swing.JComboBox<?>) pages.invoke(ui)).setSelectedItem(square.getPage());
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
-        });
+        Components.run(() -> ((javax.swing.JComboBox<?>) pages.invoke(ui)).setSelectedItem(square.getPage()));
 
         final java.awt.Component[] label = new java.awt.Component[1];
 
@@ -1664,17 +1793,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         final String[] text = new String[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                text[0] = ((javax.swing.JLabel) field.get(panel)).getText();
-            }
-            catch (IllegalAccessException cannot)
-            {
-                throw new IllegalStateException(cannot);
-            }
-        });
+        Components.run(() -> text[0] = ((javax.swing.JLabel) field.get(panel)).getText());
 
         return text[0] == null ? null : text[0].replaceAll("<[^>]*>", " ").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&amp;", "&").replace("&quot;", "\"").replaceAll("\\s+", " ").trim();

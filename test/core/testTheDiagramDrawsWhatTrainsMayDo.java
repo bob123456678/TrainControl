@@ -213,6 +213,32 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     }
 
     /**
+     * A one-way road turned and then put into a run gives the run no direction until the pages are read again; then the run
+     * runs one way, and the log says it once (OB-721).
+     *
+     * MUTATION: in `AutonomySession.moveTiles`, leave `turned` alone, and the run is one way at once.
+     */
+    @Test
+    public void testATurnedRoadGivesItsRunNoDirectionUntilThePagesAreRead() throws Exception
+    {
+        final List<TileKey> run = aRunOfFourBetweenTwoStations("OB-721");
+        final RouteId road = new RouteId(0, 0);
+        final TileKey turned = onMain(3, 0), joins = onMain(3, 1);
+
+        session.getStore().setTileDirection(turned, road, Direction.TOWARD_A);
+        session.turnTiles(java.util.Collections.singletonMap(turned, 1));
+        session.moveTile(turned, joins);
+        for (TileKey square : run) assertEquals(session.getStore().getTileDirection(square, road),
+            square.equals(joins) ? Direction.TOWARD_A : null, "stored of " + square);
+
+        session.save();
+        session.open(session.getPages());
+        for (TileKey square : run) assertEquals(session.getStore().getTileDirection(square, road), Direction.TOWARD_A,
+            "stored of " + square + " once the pages are read");
+        assertEquals(session.migration().takeSquaresBroughtToTheirArrows().size(), 1, "said in the log");
+    }
+
+    /**
      * A click on a run whose track simply stops sets every square of it, the last one too, as a boundary (OB-361).
      *
      * MUTATION: leave the square beside the end of the track out again, and this fails.

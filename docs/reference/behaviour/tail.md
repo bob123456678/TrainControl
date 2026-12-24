@@ -21,10 +21,26 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   - **Unless the train was driven there** (MT-333/MT-335; Adam: *"Follow its last route"*). A train that arrived by a
     run remembers the route (`Point.arrivedAlong`), and past a junction the walk takes the road that route came in on.
     `core.testATailFollowsTheRouteItCameIn`, with a placed train with no road as its control.
+  - **The road is walked rail by rail, over the copies of each square the train drove** (OB-714): a station where trains may
+    turn has a copy no rail leads on from. Where the road ends or the train turned, the fork rule goes on.
+    `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackPastAStationWhereTrainsMayTurn`.
+  - **A train put down with its side and no road keeps under way what it covered at rest** (OB-715): the rails that walk was
+    sure of go in front of its road, never one picked at a fork; and at a fork past the first rail the squares every way in
+    shares are covered, the fork's own sensor among them, as right behind the platform (MT-477). `core.testATailFollowsTheRouteItCameIn.testATrainPutDownKeepsTheTrackBehindItUnderWay`.
+  - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
+    and, in front, the whole road it came to the start along, back to a turn, after which its cars lie ahead, or to a place
+    met twice, so it never grows past the railway. How far the cars reach is asked at each walk, so a length raised later
+    reaches further back along it (OB-717).
+    `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore`.
+  - **A train as long as its loop lies all round it** (OB-716): the last rail of its road goes back to the place its front
+    stands on, and is walked. `org.traincontrol.automation.testStandingTrains.testATrainAsLongAsItsLoopLiesAllRoundIt`.
+  - **A railway let go of with a train under way** (Load or Unload, once their Yes has stopped the trains) keeps the train at
+    the station it passed last, with the side and road it had there (OB-718).
+    `core.testATailFollowsTheRouteItCameIn.testATrainWrittenUnderWayKeepsItsTail`.
   - **The road is kept** (Adam: *"Then state will always be fully consistent."*): saved with the point (`arrivedAlong`,
     as start/end name pairs), read back on load, carried across every rebuild and captured into the setup with the
-    placement and the side. A road naming a rail the layout no longer has is dropped whole, and the fork rule applies
-    again. `core.testATailRouteIsKept`, `regression.testAPassingTrainMayStandAcrossThePoints`.
+    placement and the side. Of a road naming a rail the layout no longer has, the part driven after that rail is
+    kept (OB-717), and the fork rule applies where it begins. `core.testATailRouteIsKept`, `regression.testAPassingTrainMayStandAcrossThePoints`.
   - **A train placed by hand is asked** (Adam: *"pick from a list and select the farthest sensor
     the tail of the train recently crossed.  Also, ideally in the autonomy editor, it should allow the user to
     click to select as well."*). The whole train lies between the farthest sensor its tail has crossed and the square it
@@ -90,6 +106,10 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
 - **The first hop takes the copy of the rail the train ARRIVED along.** A rail is two edges, one per direction, and an
   edge's places are the path plus the square it arrives at, so only the arriving copy carries the train's own square.
   Where there is none (a square a train has been turned on) the other is used.
+- **A turn moves the train to another copy of its square, and its cars stay where they are** (OB-711): it is walked from
+  the copy whose rails arrive by the recorded side, so a train turned on the throttle, with Change Direction or on the
+  Train tab covers what it covered before, and from the copy it stands on too, whose rail out also names the square at its
+  far end. `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`.
 - **With no road to follow, a fork right behind the platform stops the tail at the switch** (MT-477; Adam: *"stop
   at the switch"*): where the rails arriving by the recorded side part before the train's length is spent (at
   BottomSecondary, switch 51) and the train was placed with no answer, the squares they share are claimed up to and

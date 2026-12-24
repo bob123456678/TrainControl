@@ -128,8 +128,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     }
 
     /**
-     * A station renamed carries the road a standing train came in on: the road is stored as Point names, and one naming
-     * a Point no longer built is dropped whole.
+     * A station renamed carries the road a standing train came in on: the road is stored as Point names, and is
+     * dropped back from one naming a Point no longer built.
      *
      * MUTATION: carry the timetable and not the roads, and this fails.
      */

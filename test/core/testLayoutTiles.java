@@ -624,25 +624,6 @@ public class testLayoutTiles
     }
 
     /**
-     * Waits for the label's icon to stop being the one it was, because the picture arrives on a worker.
-     *
-     * @param label the label
-     * @param previous what it was showing
-     * @return what it is showing now
-     */
-    private static Icon awaitIconChange(LayoutLabel label, Icon previous) throws Exception
-    {
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (label.getIcon() == previous && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
-
-        return label.getIcon();
-    }
-
-    /**
      * A signal tile with its picture loaded, on a label that is not an editor's: the highlight branch in `setImage`
      * needs `isSignal()` or `isSwitch()`, `edit == false` and an icon already set (loaded asynchronously).
      *

@@ -296,7 +296,7 @@ final class MultiUnitPanel extends JPanel
     {
         String name = loco.getName();
 
-        checkBox.setText(name.length() > MAX_MU_SELECTOR_LOC_NAME_LENGTH
+        UiStyle.plain(checkBox).setText(name.length() > MAX_MU_SELECTOR_LOC_NAME_LENGTH
             ? name.substring(0, MAX_MU_SELECTOR_LOC_NAME_LENGTH) + "..." : name);
         checkBox.setToolTipText(name);
     }

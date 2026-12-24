@@ -623,13 +623,13 @@ public class testAutonomyDiagramMonitor
 
         assertTrue(railway.releasedBehind(train).isEmpty(), "precondition: a train with no run has given something back");
 
-        java.util.Set<Edge> given = support.Trips.releasedEarly(railway, train);
+        List<Edge> given = support.Trips.releasedEarly(railway, train);
 
         given.add(behind);
 
         java.util.Set<Edge> asked = railway.releasedBehind(train);
 
-        assertEquals(asked, given, "the railway does not say what the run has given back behind the train (FR-106)");
+        assertEquals(asked, new java.util.HashSet<>(given), "the railway does not say what the run has given back behind the train (FR-106)");
 
         asked.clear();
 

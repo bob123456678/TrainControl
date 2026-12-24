@@ -188,12 +188,7 @@ public final class LanguageFit
     /** Disposes a window on the event thread, for {@link #measureBuilt}. */
     public static void dispose(RootPaneContainer window)
     {
-        Components.onTheEventThread(() ->
-        {
-            ((Window) window).dispose();
-
-            return null;
-        });
+        support.Components.run(() -> ((Window) window).dispose());
     }
 
     /**

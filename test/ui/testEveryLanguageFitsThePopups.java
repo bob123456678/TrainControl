@@ -175,7 +175,7 @@ public class testEveryLanguageFitsThePopups
     /**
      * A long message wraps at the cap, a long path included: several sentences and an 80-character path with no spaces
      * lay out no wider than the cap plus the pane's insets, keeping the message's own line break, while short text stays
-     * one line and HTML is shown as given (FR-254).
+     * one line (FR-254); HTML is `unit.testWrappingOptionPaneUI`'s.
      *
      * MUTATION: have `WrappingOptionPaneUI.addMessageComponents` pass the text on unwrapped, and the first assertion fails.
      */
@@ -184,9 +184,8 @@ public class testEveryLanguageFitsThePopups
     {
         String text = "Backup saved to the folder you chose, but some of the files could not be copied. Check that "
             + "nothing else has them open, and try again. The file that failed was " + PATH + "\nNothing else was changed.";
-        String html = "<html>" + text.replace("\n", " ") + "</html>";
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JOptionPane pane = new javax.swing.JOptionPane(text, javax.swing.JOptionPane.PLAIN_MESSAGE);
             java.awt.Insets insets = pane.getInsets();
@@ -212,10 +211,6 @@ public class testEveryLanguageFitsThePopups
 
             assertEquals(linesOf(new javax.swing.JOptionPane("Saved.")), Collections.singletonList("Saved."),
                 "a short message was not left on one line");
-            assertEquals(linesOf(new javax.swing.JOptionPane(html)), Collections.singletonList(html),
-                "an HTML message was not shown as given");
-
-            return null;
         });
     }
 
@@ -517,11 +512,7 @@ public class testEveryLanguageFitsThePopups
     /** Sets the setup built this run, null for none, as the check finds it. */
     private static void built(org.traincontrol.automationui.AutonomySession session)
     {
-        Components.onTheEventThread(() ->
-        {
-            Reflect.setRun(railway.ui, "autonomySession", session);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(railway.ui, "autonomySession", session));
     }
 
     /**
@@ -645,12 +636,11 @@ public class testEveryLanguageFitsThePopups
         boolean shown = Components.onTheEventThread(() -> railway.ui.isVisible());
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.ui.setMinimumSize(new java.awt.Dimension(300, 300));
                 railway.ui.setSize(width, was.height);
                 railway.ui.setVisible(true);
-                return null;
             });
             assertEquals((int) Components.onTheEventThread(() -> railway.ui.getWidth()), width,
                 "precondition: the main window did not take the width");
@@ -658,12 +648,11 @@ public class testEveryLanguageFitsThePopups
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.ui.setMinimumSize(least);
                 railway.ui.setBounds(was);
                 railway.ui.setVisible(shown);
-                return null;
             });
         }
     }

@@ -8,6 +8,7 @@ import javax.swing.table.DefaultTableModel;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -125,7 +126,8 @@ public final class TimetableTab
             {
                 Object[] data = {tableModel.getRowCount() + 1, path.getLoc().getName(),
                 timetableStop(path, true), timetableStop(path, false),
-                path.isExecuted() ? Conversion.convertSecondsToDatetime(path.getExecutionTime()) : "Pending Start +" + (path.getSecondsToNext() / 1000) + "s"};
+                path.isExecuted() ? Conversion.convertSecondsToDatetime(path.getExecutionTime())
+                    : I18n.f("timetable.ui.pendingStart", String.valueOf(path.getSecondsToNext() / 1000))};
 
                 tableModel.addRow(data);
             }
@@ -207,7 +209,7 @@ public final class TimetableTab
                     this.ui.frame(),
                     I18n.f(
                         "timetable.ui.confirmRemoveEntryContinue",
-                        index,
+                        index + 1,
                         shown
                     ),
                     I18n.t("timetable.ui.dialogConfirmDeletion"),
@@ -271,7 +273,15 @@ public final class TimetableTab
                     // long as the operator likes, and a run started meanwhile may be waiting on this entry's delay
                     if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
-                    ttp.setSecondsToNext(Long.parseLong(input) * 1000);
+                    if (!input.trim().matches("[0-9]{1,6}"))
+                    {
+                        Dialogs.option(null, this.ui.frame(), I18n.f("timetable.ui.errorDelayOutOfRange", "999999"),
+                            I18n.t("timetable.ui.menuChangeDelay"), JOptionPane.DEFAULT_OPTION,
+                            JOptionPane.INFORMATION_MESSAGE, null, null);
+                        return;
+                    }
+
+                    ttp.setSecondsToNext(Long.parseLong(input.trim()) * 1000);
                     this.repaintTimetable();
                 } 
             }

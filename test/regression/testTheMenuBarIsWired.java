@@ -266,7 +266,7 @@ public class testTheMenuBarIsWired
             // Taken off before the key, so the item's own handler is not run if the mutation clicks it.
             ActionListener[] own = item.getActionListeners();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (ActionListener each : own) item.removeActionListener(each);
 
@@ -279,8 +279,6 @@ public class testTheMenuBarIsWired
                 item.removeActionListener(counting);
 
                 for (ActionListener each : own) item.addActionListener(each);
-
-                return null;
             });
 
             assertEquals(clicked[0], 0, row[0] + " acted on " + keys + " itself: with the table, the key acts twice");
@@ -649,12 +647,12 @@ public class testTheMenuBarIsWired
                 assertEquals(item.isSelected(), prefs().getInt(preference, 0) == (Integer) onValue, name
                     + " does not show the stored choice");
 
-                Components.onTheEventThread(() -> { item.doClick(0); return null; });
+                Components.run(() -> item.doClick(0));
 
                 assertTrue(item.isSelected(), name + " is not chosen once clicked");
                 assertEquals(prefs().get(preference, null), String.valueOf(onValue), name + " stored the wrong choice");
 
-                if (chosen != null && chosen != item) Components.onTheEventThread(() -> { chosen.doClick(0); return null; });
+                if (chosen != null && chosen != item) Components.run(() -> chosen.doClick(0));
             }
             else
             {
@@ -664,11 +662,11 @@ public class testTheMenuBarIsWired
 
                 boolean was = item.isSelected();
 
-                Components.onTheEventThread(() -> { item.doClick(0); return null; });
+                Components.run(() -> item.doClick(0));
 
                 assertEquals(prefs().getBoolean(preference, !was), !was, name + " did not store its new tick");
 
-                Components.onTheEventThread(() -> { item.doClick(0); return null; });
+                Components.run(() -> item.doClick(0));
 
                 assertEquals(prefs().getBoolean(preference, was), was, name + " did not store its tick taken back");
             }
@@ -728,12 +726,10 @@ public class testTheMenuBarIsWired
     /** Ticks or unticks a checkbox as a click does, whatever it showed before. */
     private static void tick(final javax.swing.AbstractButton item, final boolean on) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             item.setSelected(!on);
             item.doClick(0);
-
-            return null;
         });
     }
 
@@ -837,12 +833,10 @@ public class testTheMenuBarIsWired
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 itemAt(new String[] {"ui.main.toolbar.help", "ui.main.userGuide"}).doClick(0);
                 itemAt(new String[] {"ui.main.toolbar.help", "ui.menu.autonomyGuide"}).doClick(0);
-
-                return null;
             });
 
             assertEquals(opened, Arrays.asList(AboutPanel.USER_GUIDE_URL, ((String) ProgramConstants.get(TrainControlUI.class, "README_URL"))),
@@ -897,13 +891,11 @@ public class testTheMenuBarIsWired
             Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
             Reflect.set(TrainControlUI.class, null, "UPDATE_URL", urlWas);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 download.setVisible(false);
                 releases.setText(releasesWas);
                 help.setText(helpWas);
-
-                return null;
             });
         }
     }

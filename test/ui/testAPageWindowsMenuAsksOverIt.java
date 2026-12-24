@@ -135,23 +135,19 @@ public class testAPageWindowsMenuAsksOverIt
 
         assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power did not come on");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Point point : railway().getPoints())
             {
                 if (point.getCurrentLocomotive() != null) railway().moveLocomotive(null, point.getName(), true);
             }
-
-            return null;
         });
 
         railway().setSimulate(true);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getActiveLoc() != train) ui.mapLocToCurrentButton(HIS_TRAIN);
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == train, PATIENCE_MS),
@@ -167,12 +163,7 @@ public class testAPageWindowsMenuAsksOverIt
         takenUp(false);
         stopAsked(false);
 
-        Components.onTheEventThread(() ->
-        {
-            button("startAutonomy").setEnabled(true);
-
-            return null;
-        });
+        Components.run(() -> button("startAutonomy").setEnabled(true));
 
         train.setTrainLength(0);
         train.setReversible(false);
@@ -245,12 +236,7 @@ public class testAPageWindowsMenuAsksOverIt
     {
         stands(mainB);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintAutoLocList(true);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintAutoLocList(true));
 
         assertTrue(Components.waitFor(() -> button("returnHomeButton").isEnabled(), PATIENCE_MS),
             "precondition: Return to Home is not on offer: " + button("returnHomeButton").getToolTipText());
@@ -325,6 +311,34 @@ public class testAPageWindowsMenuAsksOverIt
         return new Window[] {ui, page};
     }
 
+    /**
+     * A right-click on a page link opens the square's menu, as on every other square, and the window stays on its page
+     * (OB-651).
+     *
+     * MUTATION: in `LayoutLabel`, follow the link on a right-click too.
+     */
+    @Test
+    public void testARightClickOnAPageLinkOpensItsMenu() throws Exception
+    {
+        TileKey link = null;
+
+        for (org.traincontrol.base.LayoutDiagramComponent tile : model.getLayout(mainB.getPage()).getAll())
+        {
+            if (tile.isLink()) link = new TileKey(mainB.getPage(), tile.getX(), tile.getY());
+        }
+
+        assertNotNull(link, "precondition: " + mainB.getPage() + " has no page link");
+
+        for (Window window : bothWindows())
+        {
+            menuOn(window, link);
+            support.Mouse.closeMenus();
+            Components.settle();
+
+            assertNotNull(MainWindow.tileIn(ui, window, link), "the right-click changed the page");
+        }
+    }
+
     // ---------------------------------------------------------------- the run doors
 
     /**
@@ -342,21 +356,11 @@ public class testAPageWindowsMenuAsksOverIt
         {
             JMenuItem start = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
-            Components.onTheEventThread(() ->
-            {
-                button("startAutonomy").setEnabled(false);
-
-                return null;
-            });
+            Components.run(() -> button("startAutonomy").setEnabled(false));
 
             Questions.assertSaid(choose(start, message -> null, 1).get(0), window, Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
 
-            Components.onTheEventThread(() ->
-            {
-                button("startAutonomy").setEnabled(true);
-
-                return null;
-            });
+            Components.run(() -> button("startAutonomy").setEnabled(true));
         }
     }
 
@@ -372,12 +376,7 @@ public class testAPageWindowsMenuAsksOverIt
         takenUp(true);
         stopAsked(true);
 
-        Components.onTheEventThread(() ->
-        {
-            button("gracefulStop").setEnabled(false);
-
-            return null;
-        });
+        Components.run(() -> button("gracefulStop").setEnabled(false));
 
         for (Window window : bothWindows())
         {
@@ -415,12 +414,7 @@ public class testAPageWindowsMenuAsksOverIt
                     I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null, 1).get(0), window, none);
             }
 
-            Components.onTheEventThread(() ->
-            {
-                button("gracefulStop").setEnabled(true);
-
-                return null;
-            });
+            Components.run(() -> button("gracefulStop").setEnabled(true));
 
             assertNull(stopRefusal(), "precondition: Graceful Stop on offer did not take the stop");
             assertEquals(stopRefusal(), issued, "a stop is being carried out and a second press does not say so");
@@ -738,14 +732,12 @@ public class testAPageWindowsMenuAsksOverIt
 
             JMenuItem home = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (Point point : railway().getPoints())
                 {
                     if (point.getCurrentLocomotive() != null) railway().moveLocomotive(null, point.getName(), true);
                 }
-
-                return null;
             });
 
             Answering.Question question = choose(home, message -> null, 1).get(0);
@@ -771,9 +763,9 @@ public class testAPageWindowsMenuAsksOverIt
 
     /**
      * And refused for those trains standing off any station, each homed on a free station: the "name (Heimat home)"
-     * pairs, each name whole on a line.
+     * pairs, each name whole on a line, with the reason the log gives (OB-677).
      *
-     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`; and this fails.
+     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`, or the reason; and this fails.
      */
     @Test
     public void testReturnHomeKeepsEachNameWholeBesideItsHomeInGerman() throws Exception
@@ -790,14 +782,14 @@ public class testAPageWindowsMenuAsksOverIt
         final List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
         final java.lang.reflect.Method reserve = Reflect.method(Point.class, "reserve", Locomotive.class);
         final List<String> asked = new ArrayList<>();
-        String sentence = null;
+        String sentence = null, why = null;
 
         offerReturnHome();
         JMenuItem home = Menus.item(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 // Homed: each stands off every station's square, so it cannot set out, homed where no home is yet
                 List<Point> free = new ArrayList<>(), homes = new ArrayList<>();
@@ -818,14 +810,18 @@ public class testAPageWindowsMenuAsksOverIt
                     if (homed) railway().setHomeLocomotive(homes.get(i).getName(), names[i]);
                     else reserve.invoke(free.get(2 * i + 1), held);
                 }
-                return null;
             });
             I18n.setLocale(java.util.Locale.GERMAN);
             sentence = I18n.t(key);
+            why = I18n.t("autolayout.whyHomeStartNotAStation");
             try (Answering answering = Answering.start(m -> null).looking(dialog ->
             {
                 for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
                     l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+                for (javax.swing.JTextArea area : Components.all(dialog, javax.swing.JTextArea.class, a -> true))
+                {
+                    lines.addAll(rowsOf(area));
+                }
             }))
             {
                 Mouse.choose(home);
@@ -838,7 +834,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             I18n.setLocale(language);
             Components.waitFor(() -> !busy(), PATIENCE_MS);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 for (Point point : railway().getPoints())
                 {
@@ -854,15 +850,88 @@ public class testAPageWindowsMenuAsksOverIt
                     }
                 }
                 for (String name : names) model.deleteLoc(name);
-                return null;
             });
         }
 
         assertTrue(asked.size() == 1 && asked.get(0).startsWith(sentence.substring(0, sentence.indexOf("{0}"))),
             "precondition: not the German refusal " + key + ": " + asked);
+        // Each with the reason the log has (OB-677)
+        if (homed) assertEquals(asked.get(0).split(java.util.regex.Pattern.quote(why.substring(why.indexOf("{0}") + 3)), -1)
+            .length - 1, names.length, "the refusal does not say why for each train: " + asked.get(0));
         assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
         for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
             + " splits " + name + " across two lines: " + String.join(" | ", lines));
+    }
+
+    /** A text area's lines as it wraps them on screen, with plain spaces. */
+    private static List<String> rowsOf(javax.swing.JTextArea area)
+    {
+        java.util.Map<Integer, String> rows = new java.util.TreeMap<>();
+
+        try
+        {
+            for (int at = 0; at < area.getDocument().getLength(); at++)
+            {
+                rows.merge(area.modelToView(at).y, area.getText(at, 1).replace('\u00A0', ' '), String::concat);
+            }
+        }
+        catch (javax.swing.text.BadLocationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+
+        return new ArrayList<>(rows.values());
+    }
+
+    /**
+     * Refused for ten trains with no route home, in German, Return to Home's popup keeps its OK on a 1080 screen at 125%:
+     * the reasons scroll.
+     *
+     * MUTATION: in `ReturnHomeController.describeStagingPlan`, join `whys` into the sentence, and this fails.
+     */
+    @Test
+    public void testReturnHomesReasonsForTenTrainsFitTheScreenInGerman() throws Exception
+    {
+        final java.util.Locale language = I18n.getLocale();
+        final java.util.Map<Locomotive, List<String>> reasons = new java.util.LinkedHashMap<>();
+
+        I18n.setLocale(java.util.Locale.GERMAN);
+
+        try
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                reasons.put(new org.traincontrol.marklin.MarklinLocomotive(null, 3 + i, Locomotive.decoderType.DCC,
+                    "BR 103 137-" + i + " Rheingold (Heimat ParkingTrack" + i + ")"),
+                    java.util.Collections.singletonList(I18n.f("autolayout.whyHomeNoRoute", "BottomMain" + i, "ParkingTrack" + i)));
+            }
+
+            java.lang.reflect.Constructor<org.traincontrol.automation.HomeStaging.Plan> made =
+                org.traincontrol.automation.HomeStaging.Plan.class.getDeclaredConstructor(
+                    org.traincontrol.automation.HomeStaging.Outcome.class, List.class, List.class, java.util.Map.class);
+            made.setAccessible(true);
+            Object plan = made.newInstance(org.traincontrol.automation.HomeStaging.Outcome.IMPOSSIBLE, null,
+                new ArrayList<>(reasons.keySet()), reasons);
+            Object home = ui.returnHomeController();
+            List<?> whys = Reflect.call(home.getClass(), home, "namesWithHomes", plan);
+
+            assertEquals(whys.size(), 10, "precondition: not a reason for each train: " + whys);
+
+            double height = Components.onTheEventThread(() ->
+            {
+                JDialog dialog = new JOptionPane(Reflect.method(home.getClass(), "describeStagingPlan", plan.getClass(),
+                    List.class).invoke(home, plan, whys), JOptionPane.INFORMATION_MESSAGE).createDialog(ui, "x");
+                dialog.pack();
+                dialog.dispose();
+                return dialog.getHeight() / (double) com.formdev.flatlaf.util.UIScale.getUserScaleFactor();
+            });
+
+            assertTrue(height <= 1080 / 1.25, "the popup is " + height + " px tall at 100%, so at 125% it passes a 1080 screen");
+        }
+        finally
+        {
+            I18n.setLocale(language);
+        }
     }
 
     // ---------------------------------------------------------------- a hand send
@@ -1355,12 +1424,7 @@ public class testAPageWindowsMenuAsksOverIt
 
     private static void takeHimOff() throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            railway().moveLocomotive(null, railway().getLocomotiveLocation(train).getName(), true);
-
-            return null;
-        });
+        Components.run(() -> railway().moveLocomotive(null, railway().getLocomotiveLocation(train).getName(), true));
     }
 
     /**
@@ -1556,12 +1620,7 @@ public class testAPageWindowsMenuAsksOverIt
             takenUp(true);
             stopAsked(true);
 
-            Components.onTheEventThread(() ->
-            {
-                button("gracefulStop").setEnabled(false);
-
-                return null;
-            });
+            Components.run(() -> button("gracefulStop").setEnabled(false));
 
             try (Answering answering = Answering.start(message -> null))
             {

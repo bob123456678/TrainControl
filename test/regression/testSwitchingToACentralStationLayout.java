@@ -252,11 +252,6 @@ public class testSwitchingToACentralStationLayout
         "testWhyStuck.java",
     };
 
-    private static String stripComments(String source)
-    {
-        return source.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
-    }
-
     private static Object field(Object target, String name) throws Exception
     {
         return Reflect.get(target.getClass(), target, name);
@@ -311,17 +306,7 @@ public class testSwitchingToACentralStationLayout
 
                 final Object[] said = new Object[1];
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        said[0] = gate.invoke(ui, true);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                support.Components.run(() -> said[0] = gate.invoke(ui, true));
 
                 assertEquals(said[0], org.traincontrol.util.I18n.t("autosetup.ui.menuNoSetupPossible"), "Start pressed"
                     + " over a layout that lives on the Central Station is not refused with 'autonomy needs a layout on"

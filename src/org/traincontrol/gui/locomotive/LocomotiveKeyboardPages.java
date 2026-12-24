@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -20,6 +21,7 @@ import javax.swing.JPanel;
 import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
@@ -45,7 +47,7 @@ public final class LocomotiveKeyboardPages
     public static final Integer MAX_PAGE_NAME_LENGTH_TOP = 12;
 
     /** FlatLightLaf's accent blue, written down because the UIManager key has changed name between FlatLaf releases. */
-    private static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
+    static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
 
     private static final Font PAGE_BADGE_FONT =
         org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
@@ -81,6 +83,8 @@ public final class LocomotiveKeyboardPages
         void appendPage();
         /** Takes page `number` out and stores the new count. */
         void removePage(int number);
+        /** Puts page `from` in place `to`, by `numberAfter`. */
+        void movePage(int from, int to);
         /** Shows page `number`, its tab, label and arrows. */
         void switchLocMapping(int number);
         /** The keys of the keyboard, in the order they lie on it. */
@@ -153,6 +157,43 @@ public final class LocomotiveKeyboardPages
     {
         this.ui = ui;
         this.controls = controls;
+        KeyboardPageDrag.enable(this, controls.locKeyTabs);
+    }
+
+    /** The number of page `page` once page `from` is in place `to`: what everything kept by page number follows. */
+    public static int numberAfter(int page, int from, int to)
+    {
+        if (page == from) return to;
+        if (from < page && page <= to) return page - 1;
+        return to <= page && page < from ? page + 1 : page;
+    }
+
+    /** Whether page `from` may go to place `to`: another place there is. */
+    boolean canMovePage(int from, int to)
+    {
+        return from != to && Math.min(from, to) >= 1 && Math.max(from, to) <= ui.getNumLocMappings();
+    }
+
+    /** Moves page `from` to place `to` with its name (FR-351), or nothing; the page showing stays the page showing. */
+    void movePage(int from, int to)
+    {
+        if (!canMovePage(from, to)) return;
+
+        int showing = numberAfter(ui.getLocMappingNumber(), from, to);
+        renumber(from, to);
+        ui.movePage(from, to);
+        ui.switchLocMapping(showing);
+        retitlePages();
+    }
+
+    /** The names and the copied page follow; `pageNames`' negative keys stay. */
+    private void renumber(int from, int to)
+    {
+        Map<Integer, String> names = ui.pageNames(), were = new HashMap<>(names);
+        names.clear();
+        were.forEach((page, name) -> names.put(numberAfter(page, from, to), name));
+
+        if (pageCopied()) this.pageToCopy = numberAfter(this.pageToCopy, from, to);
     }
 
     /** Whether the page showing could be deleted: only an EMPTY one (later pages shift up), above the minimum. */
@@ -177,18 +218,14 @@ public final class LocomotiveKeyboardPages
         if (!ui.canAddLocMappingPage())
         {
             JOptionPane.showMessageDialog(over, I18n.f("page.ui.errorTooManyPages", MAX_LOC_MAPPINGS));
-
             return;
         }
 
         ui.appendPage();
-
         controls.locKeyTabs.add(getLocMappingPageTabTitle(ui.getNumLocMappings()), new JPanel());
-
         adjustTabbedPaneHeight(controls.locKeyTabs);
 
         ui.switchLocMapping(ui.getNumLocMappings());
-
         ui.repaintMappings();
     }
 
@@ -202,39 +239,21 @@ public final class LocomotiveKeyboardPages
             JOptionPane.showMessageDialog(over, count <= MIN_LOC_MAPPINGS
                 ? I18n.f("page.ui.errorNeedAtLeast", MIN_LOC_MAPPINGS)
                 : I18n.t("page.ui.errorPageNotEmpty"));
-
             return;
         }
 
+        // To the end, and off it; the copied page follows or is gone (OB-646)
         int going = ui.getLocMappingNumber();
-        Map<Integer, String> names = ui.pageNames();
-
-        for (int at = going; at < count; at++)
-        {
-            String next = names.get(at + 1);
-
-            if (next == null) names.remove(at);
-            else names.put(at, next);
-        }
-
-        names.remove(count);
-
+        renumber(going, count);
+        ui.pageNames().remove(count);
+        if (pageCopied() && this.pageToCopy == count) this.pageToCopy = null;
         ui.removePage(going);
 
-        // The copied page moves up too, or is gone (OB-646)
-        if (pageCopied() && this.pageToCopy >= going) this.pageToCopy = this.pageToCopy == going ? null : this.pageToCopy - 1;
-
         controls.locKeyTabs.remove(count - 1);
-
-        for (int at = 0; at < count - 1; at++)
-        {
-            controls.locKeyTabs.setTitleAt(at, getLocMappingPageTabTitle(at + 1));
-        }
-
+        retitlePages();
         adjustTabbedPaneHeight(controls.locKeyTabs);
 
         ui.switchLocMapping(Math.min(going, count - 1));
-
         ui.repaintMappings();
     }
 
@@ -277,7 +296,6 @@ public final class LocomotiveKeyboardPages
         ui.replacePage(ui.getLocMappingNumber(), this.pageToCopy);
         this.pageToCopy = null;
         ui.repaintMappings();
-
         ui.redisplayCurrentKey();
     }
 
@@ -294,11 +312,9 @@ public final class LocomotiveKeyboardPages
                 {
                     List<String> locs = ui.getModel().getLocList();
                     Collections.sort(locs);
-
                     for (String s : locs)
                     {
                         Locomotive l = ui.getModel().getLocByName(s);
-
                         // Is the locomotive mapped anywhere?
                         if (l != null && ui.getAllLocButtonMappings(l).isEmpty())
                         {
@@ -330,15 +346,12 @@ public final class LocomotiveKeyboardPages
         {
             ui.switchLocMapping(pageNumber);
             doClearCurrentPage();
-
             Iterator<Locomotive> iterator = locs.iterator();
 
             for (JButton key : ui.keyButtons())
             {
                 if (!iterator.hasNext()) break;
-
                 Locomotive l = iterator.next();
-
                 if (l != null && ui.currentLocMapping().get(key) == null) ui.currentLocMapping().put(key, l);
             }
 
@@ -347,12 +360,15 @@ public final class LocomotiveKeyboardPages
         });
     }
 
-    /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128); the name cut to MAX_PAGE_NAME_LENGTH_TAB. */
+    /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128), the name cut. */
     public String getLocMappingPageTabTitle(int tabNumber)
     {
-        return CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
+        String title = CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
             name -> name.length() > MAX_PAGE_NAME_LENGTH_TAB
                 ? name.substring(0, MAX_PAGE_NAME_LENGTH_TAB) : name);
+
+        // The only way for a tab to show a name such as `<html>Big` as it is (OB-651)
+        return BasicHTML.isHTMLString(title) ? "\u200E" + title : title;
     }
 
     /** Sets the name of the currently active mapping page. */
@@ -372,7 +388,6 @@ public final class LocomotiveKeyboardPages
         item.addActionListener(event ->
         {
             Preference.node().putBoolean(Preference.PAGE_NUMBERS.key, item.isSelected());
-
             // Tabs and label are worded only when a page is named or chosen; the name line's render sees the change.
             retitlePages();
             ui.repaintLoc(false, null);
@@ -388,7 +403,6 @@ public final class LocomotiveKeyboardPages
                 break;
             }
         }
-
         numbersItem = item;
         menu.insert(item, at);
         return item;
@@ -488,7 +502,7 @@ public final class LocomotiveKeyboardPages
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: a page's whole set of key mappings is destructive to lose to a stray Enter.
+                // Default to No: a stray Enter must not lose a page's mappings.
                 WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
             if (dialogResult == JOptionPane.YES_OPTION) doClearCurrentPage();
@@ -506,7 +520,6 @@ public final class LocomotiveKeyboardPages
         {
             page.put(key, null);
         }
-
         ui.repaintMappings();
         ui.repaintLoc(false, null);
     }
@@ -515,7 +528,6 @@ public final class LocomotiveKeyboardPages
     public static BufferedImage withPageBadge(BufferedImage icon, int page)
     {
         if (icon == null || page <= 1) return icon;
-
         String text = Integer.toString(page);
         BufferedImage out = new BufferedImage(icon.getWidth(), icon.getHeight(), BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = out.createGraphics();
@@ -535,7 +547,6 @@ public final class LocomotiveKeyboardPages
 
         int tall = 13;
         int wide = Math.max(tall, (int) Math.ceil(ink.getWidth()) + 7);
-
         // Clamped at zero: an icon narrower than its badge would start off the left edge.
         int x = Math.max(0, (TabIcons.TAB_ICON_CONTROL.getIconWidth() - wide) / 2);
         int y = Math.max(0, (TabIcons.TAB_ICON_CONTROL.getIconHeight() - tall) / 2);

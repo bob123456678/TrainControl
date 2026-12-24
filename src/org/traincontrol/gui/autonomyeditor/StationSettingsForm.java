@@ -979,11 +979,12 @@ final class StationSettingsForm
 
             allow.setSelected(!barred.contains(side));
 
-            // The last way in cannot be shut: unticking one at a time is the same as barring a single-sided station
-            allow.setEnabled(live && ways.size() > 1 && (barred.contains(side)
-                || session.checks().arrivalsCanBeClosed(window.tile, Collections.singleton(side))));
+            // The last way in cannot be shut: unticking one at a time is the same as barring a single-sided station.  A
+            // closed one can always be opened (OB-730)
+            allow.setEnabled(live && (barred.contains(side) || ways.size() > 1
+                && session.checks().arrivalsCanBeClosed(window.tile, Collections.singleton(side))));
 
-            allow.setToolTipText(ways.size() != 1 ? null : TooltipText.wrapped(I18n.f("autosetup.ui.hintOneWayIn", sideName)));
+            allow.setToolTipText(ways.size() != 1 || barred.contains(side) ? null : TooltipText.wrapped(I18n.f("autosetup.ui.hintOneWayIn", sideName)));
 
             if (same) continue;
 

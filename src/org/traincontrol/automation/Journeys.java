@@ -730,12 +730,14 @@ public final class Journeys
                                 : owner.standingTrains().lastMilestone(loc);
                             // The side and road the running walk claims track by, read before the unlock clears the start.
                             Map.Entry<String, List<Edge>> tail = reached == null ? null
-                                : owner.standingTrains().tailOfTheRun(path, reached);
+                                : owner.standingTrains().tailOfTheRun(path, reached, mine.milestones, loc);
 
                             owner.unlockPath(path, loc, mine);
 
-                            // Recorded where it last reached, not at the destination its path reserved (OB-493).
-                            if (reached != null && reached.getCurrentLocomotive() == null)
+                            // Recorded where it last reached, not at the destination its path reserved (OB-493); or there,
+                            // if it failed as it passed it on the way (OB-651).
+                            if (reached != null && (reached.getCurrentLocomotive() == null
+                                || loc.equals(reached.getCurrentLocomotive()) && reached.getArrivedAlong() == null))
                             {
                                 reached.setLocomotive(loc).setArrivedAlong(tail.getValue());
                                 reached.setArrivedFrom(tail.getKey());
@@ -1157,13 +1159,14 @@ public final class Journeys
                                 // Everything this edge took, lock edges included (OB-164), since setUnoccupied
                                 // releases each lock edge once and unlockPath must not do it again.
                                 path.get(waiting[0]).setUnoccupied();
-                                // Not once its train is deleted: the point may be another's (OB-633)
-                                if (owner.trips.get(loc) == mine) path.get(waiting[0]).getStart().setLocomotive(null);
+                                Edge givenBack = path.get(waiting[0]);
+                                // Not once its train is deleted: the point may be another's (OB-633).  Nor a point the
+                                // route comes back to: it goes once the train is past it for the last time (OB-651).
+                                if (owner.trips.get(loc) == mine && path.subList(waiting[0], path.size()).stream()
+                                    .noneMatch(e -> e.getEnd() == givenBack.getStart())) givenBack.getStart().setLocomotive(null);
                                 // the far end is not cleared: that unlocks the next edge early
 
                                 // What this run no longer holds, for unlockPath.
-                                Edge givenBack = path.get(waiting[0]);
-
                                 mine.releasedEarly.add(givenBack);
                             }
 
@@ -1307,7 +1310,7 @@ public final class Journeys
 
             // AND THE ROUTE ITSELF, so the tail can be followed past a junction (Adam, MT-335: "keep claiming along the road
             // it actually arrived on").
-            arrived.setArrivedAlong(path);
+            arrived.setArrivedAlong(owner.standingTrains().tailOfTheRun(path, arrived, mine.milestones, loc).getValue());
 
             // AND THE SQUARE IT LEFT NO LONGER HAS A TAIL ON IT, or the track behind an empty platform stays blocked.
             if (loc.equals(start.getCurrentLocomotive())) path.get(0).getStart().setArrivedFrom(null);

@@ -16,6 +16,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -439,8 +440,7 @@ public class testTheFunctionButtonsFollowTheConsist
     /**
      * A late picture that fails, for the locomotive a key had, leaves the picture of the one put on it since (OB-598).
      *
-     * MUTATION: drop `|| !l.equals(this.getButtonLocomotive(b))` in `repaintIcon`, or call `noImageButton` on a
-     * failure before that check: red.
+     * MUTATION: drop both tests of `repaintIcon`'s late half, or call `noImageButton` on a failure before them: red.
      */
     @Test
     public void testALateFailedPictureStaysOffTheKeysNextLocomotive() throws Exception
@@ -492,6 +492,87 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * The page turned while a key's picture loads: the same locomotive on that key of the second page still gets it
+     * (OB-708).
+     *
+     * MUTATION: in `repaintIcon`'s late half, ask for the same page number too: red.
+     */
+    @Test
+    public void testALatePictureReachesItsLocomotiveOnThePageTurnedTo() throws Exception
+    {
+        aLatePicture((slow, key) ->
+        {
+            Components.run(() -> ui.switchLocMapping(2));
+            Components.settle();
+            release.countDown();
+            settleTheKeys();
+
+            assertNotNull(key.getIcon(), "the key on the page turned to stays without the picture");
+        });
+    }
+
+    /**
+     * A local picture chosen while the Central Station's still loads stays when that one arrives (OB-709); redrawn as
+     * `LocomotiveIconActions.setLocIcon` ends.
+     *
+     * MUTATION: in `repaintIcon`'s late half, leave out the test on `pictureAsked`: red.
+     */
+    @Test
+    public void testALatePictureDoesNotReplaceTheOneChosenSince() throws Exception
+    {
+        aLatePicture((slow, key) ->
+        {
+            slow.setLocalImageURL(picture("chosen", 40, 30));
+            ui.repaintMappings(java.util.Collections.singletonList(slow), true);
+            assertTrue(Components.waitFor(() -> key.getIcon() != null, 10000), "precondition: the one chosen never showed");
+            javax.swing.Icon chosen = key.getIcon();
+
+            release.countDown();
+            settleTheKeys();
+
+            assertSame(key.getIcon(), chosen, "the late picture took the place of the one chosen since");
+        });
+    }
+
+    /** Runs `then` with a locomotive on the A key of pages 1 and 2, page 1 showing and its picture being waited for. */
+    private static void aLatePicture(LateClaim then) throws Exception
+    {
+        MarklinLocomotive slow = model.newMM2Locomotive("Slow key UI", 73);
+        JButton key = (JButton) Reflect.get(TrainControlUI.class, ui, "AButton");
+        Locomotive first = ui.locMapping(1).get(key), second = ui.locMapping(2).get(key);
+
+        asked = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+
+        try
+        {
+            slow.setImageURL(picture("slow", 40, 10));
+            Components.run(() ->
+            {
+                ui.locMapping(1).put(key, slow);
+                ui.locMapping(2).put(key, slow);
+                ui.switchLocMapping(1);
+            });
+            assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the key never asked for the picture");
+
+            then.run(slow, key);
+        }
+        finally
+        {
+            release.countDown();
+            ui.locMapping(1).put(key, first);
+            ui.locMapping(2).put(key, second);
+            Components.run(() -> ui.switchLocMapping(1));
+            model.deleteLoc("Slow key UI");
+        }
+    }
+
+    private interface LateClaim
+    {
+        void run(MarklinLocomotive slow, JButton key) throws Exception;
+    }
+
+    /**
      * A key's picture carries the key's own letter as its shadow after the keyboard layout changes.
      *
      * MUTATION: in `applyKeyboardType`, put the five `repaintIcon` calls back before the loop that sets the letters.
@@ -511,12 +592,7 @@ public class testTheFunctionButtonsFollowTheConsist
             // through its own five calls
             shadowed.setImageURL(picture("white", 66, 40));
             keys.put(key, shadowed);
-            Components.onTheEventThread(() ->
-            {
-                ui.repaintMappings();
-
-                return null;
-            });
+            Components.run(() -> ui.repaintMappings());
 
             java.util.Map<?, ?> labels = (java.util.Map<?, ?>) Reflect.get(TrainControlUI.class, ui, "labelMapping");
 
@@ -844,12 +920,7 @@ public class testTheFunctionButtonsFollowTheConsist
             Components.waitForTheLocRender(ui);
             shown.addPropertyChangeListener("icon", heard);
 
-            Components.onTheEventThread(() ->
-            {
-                ui.mapLocToCurrentButton(name);
-
-                return null;
-            });
+            Components.run(() -> ui.mapLocToCurrentButton(name));
 
             assertTrue(Components.waitFor(() -> !onTheEventThread.isEmpty(), 10000), "precondition: no picture reached " + field);
 
@@ -862,12 +933,7 @@ public class testTheFunctionButtonsFollowTheConsist
             shown.removePropertyChangeListener("icon", heard);
 
             // The key is given back: mapping the same locomotive again takes it off
-            Components.onTheEventThread(() ->
-            {
-                ui.mapLocToCurrentButton(name);
-
-                return null;
-            });
+            Components.run(() -> ui.mapLocToCurrentButton(name));
 
             model.deleteLoc(name);
         }
