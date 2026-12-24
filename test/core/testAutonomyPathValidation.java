@@ -72,6 +72,9 @@ public class testAutonomyPathValidation
         // A window, so the failure popup renders and the operator can see the error.
         model = TestStation.simulatedWithWindowInDebug();
 
+        // The window loads its own setup in a posted turn, which would retire the first claim's railway (OB-744)
+        Components.settle();
+
         // Not connected => exec() takes the simulated-echo branch; debug is on so that branch is active.
         model.setNetworkCommState(false);
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
@@ -404,7 +407,8 @@ public class testAutonomyPathValidation
      * A path that gave up behind a busy station (OB-425) leaves its switch command queued there, and the station still
      * carries it out later.  A path needing that switch the other way must not start on the switch's old echo, nor on
      * the late one, but only on the echo of its own command (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; path B starts at once.
+     * MUTATION: in `PathLocks`, drop `forgetConfirmations(path)` from `handleMisconfiguredPath` and the `unanswered` tests
+     * from `validatePathActuation`, together, as either holds path B back; path B starts at once.
      */
     @Test
     public void testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain() throws Exception
