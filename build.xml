@@ -250,7 +250,7 @@
         <test-one-class class="testAutonomyDiagramReducer"/>
         <test-one-class class="testAutonomyDiagramStore"/>
         <!-- testAutonomyDiagramSession, split by topic (FR-136 Phase 3); the fixtures they share are in
-             test/core/AutonomySessionFixture.java, which carries no test. -->
+             test/support/AutonomySessionFixture.java, which carries no test. -->
         <test-one-class class="testAStationsTimetableFollowsItThroughRenamesAndEdits"/>
         <test-one-class class="testASetupIsBuiltSavedAndReopenedWhole"/>
         <test-one-class class="testTheEditorWarnsOfARailwayThatCannotWork"/>
