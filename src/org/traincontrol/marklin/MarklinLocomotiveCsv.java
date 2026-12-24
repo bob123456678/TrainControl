@@ -810,10 +810,7 @@ public final class MarklinLocomotiveCsv
         bad.add(new String[] {header.get(column.get(key)).replace("\ufeff", "").trim(), field(record, column, key).trim()});
     }
 
-    /**
-     * The words a decoder cell may hold for a multi-unit: every one a version has written, and each language's now.  Then
-     * the patterns for a linked locomotive.
-     */
+    /** A decoder cell's words for a multi-unit, of every language and version, and the patterns for a linked locomotive. */
     private static final Set<String> MULTI_UNIT_LABELS = new HashSet<>(Arrays.asList("multi_unit", "multi unit", "multi-unit",
         "multitraktion", "mehrfachtraktion", "tracci\u00f3n m\u00faltiple", "unit\u00e9 multiple", "trazione multipla",
         "meervoudige tractie", "trakcja wielokrotna", "multipelkoppling"));
