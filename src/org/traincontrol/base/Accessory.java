@@ -42,6 +42,15 @@ abstract public class Accessory
     // A path gave up on this accessory: no echo before its next command confirms it (OB-567)
     protected volatile boolean confirmAfterNextCommand;
 
+    // The changes of position commanded that no echo has answered yet, alternating and ending at `commanded`.  A repeat
+    // adds none and a doubled echo answers none, as an echo names only a position (OB-679).  Written under this
+    protected final AtomicInteger unanswered = new AtomicInteger();
+    protected boolean commanded;
+    protected volatile long lastChangeCommandedAt;
+
+    // Twice a path's longest wait on a busy station: an echo this late is lost
+    private static final long UNANSWERED_LIMIT_NS = 60L * 1000000000L;
+
     // Notified whenever a CS echo advances stateAtLastActuation (see MarklinAccessory.parseMessage), so
     // autonomy path validation can wait for confirmed actuations.  Deliberately separate from Locomotive's
     // accessoryMonitor, which also fires on optimistic setSwitched() changes and drives unrelated waits.
@@ -224,6 +233,21 @@ abstract public class Accessory
     {
         this.confirmAfterNextCommand = true;
         this.actuationConfirmed = false;
+    }
+
+    /**
+     * How many commanded changes of position the station may still have to carry out: until 0, an echo may be an earlier
+     * command's (OB-679).
+     */
+    public int getUnanswered()
+    {
+        return System.nanoTime() - this.lastChangeCommandedAt < UNANSWERED_LIMIT_NS ? this.unanswered.get() : 0;
+    }
+
+    /** For a path that heard nothing more from the station: the echoes still missing are lost. */
+    public void forgetUnanswered()
+    {
+        this.unanswered.set(0);
     }
 
     /**

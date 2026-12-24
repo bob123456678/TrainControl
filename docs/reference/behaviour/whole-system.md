@@ -306,13 +306,23 @@ So every switch that journey commanded loses its confirmation: the next journey 
 only on an echo that arrives after that command and shows the position it asked for, and gives up as before if none
 comes in time. It does not wait for the echo of the given-up command. A journey given back before its train moved, by a
 Stop, a power change, a reconnect or the reload's Yes, forgets its switches the same way (D325), and a journey given up
-names only the switches it could not confirm. Known limit (D324 B): while the station is behind, two opposite give-ups on
-one switch, or one give-up plus any later command on that switch that no journey validates (a key, a route, a diagram
-click), let the late echo of a given-up command confirm the switch, so the next journey can start before the station
-carries out the later command that moves it. `core.testAutonomyPathValidation.testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain`,
+names only the switches it could not confirm. `core.testAutonomyPathValidation.testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain`,
 `testAPathThatGivesUpLeavesItsSwitchesUnconfirmed`, `testARetryDoesNotStartOnTheLateEchoesOfTheCommandsItGaveUpOn`,
 `testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho`, `testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed`,
 `testAFailedPathNamesOnlyItsUnconfirmedSwitches`.
+
+**A switch thrown just before a journey needs it is confirmed only once the station has carried out every throw**
+(OB-679). An echo names a position, not a command, and a CS3 sends some twice, so echoes are not counted: each switch
+keeps the changes of position TrainControl commanded, by a key, a route or a journey, and the station has not shown yet, and an
+echo ends the oldest of them only when it shows that one's position. A repeated command adds none, so a route whose
+switches already stand right waits for nothing more. An echo that is lost holds the journey until the station has been
+quiet for two periods, once; behind a station busy with other switches the journey is given up at the longest wait, and a
+change unanswered for 60 s no longer counts. Known limits, as before the rule: a throw from the
+station's own keyboard or another program is unknown until the station shows it, so a journey can start ahead of one still
+queued there; and an echo names no sender, so two or more such throws, there and back, queued ahead of TrainControl's own
+there and back, can pass for them. One alone cannot.
+`core.testAutonomyPathValidation.testASwitchJustThrownIsConfirmedOnlyByItsLastThrow`,
+`testALostEchoOfAThrowJustBeforeHoldsThePathOnlySoLong`.
 
 **A short circuit is the track power going off** (OB-426). The station's System Overload is taken as a Stop from the
 station: the power reads off, so the rule above holds every new journey, the log names the output that tripped, and a
