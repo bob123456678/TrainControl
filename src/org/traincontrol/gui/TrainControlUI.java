@@ -6221,6 +6221,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private void repaintIcon(JButton b, Locomotive l, Integer correspondingLocMappingNumber)
     {
+        // The button shows the page showing: for a key of another page there is nothing to draw (OB-696)
+        if (this.locMappingNumber != correspondingLocMappingNumber) return;
+
         noImageButton(b); // makes icons appear consistent on slow networks
 
         if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;

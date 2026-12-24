@@ -15,6 +15,8 @@ import java.awt.dnd.DropTargetDropEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -24,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -384,6 +387,46 @@ public class testTheKeyboardPages
         assertTrue(Components.waitFor(() -> pageOverTheName() == PAGES - 2 && ui.getActiveLoc() == more, WAIT), "with its"
             + " page deleted, the row over the name says page " + pageOverTheName() + " of " + ui.getNumLocMappings()
             + " and the locomotive driven is " + ui.getActiveLoc());
+    }
+
+    /**
+     * Renaming a page keeps the picture on its keys while the key chosen is the same letter of another page (OB-696).
+     *
+     * MUTATION: in `TrainControlUI.repaintIcon`, leave out the first line, and S loses its picture.
+     */
+    @Test
+    public void testRenamingAPageKeepsThePictureOnTheChosenLetter() throws Exception
+    {
+        File picture = File.createTempFile("tc-key", ".png");
+        try
+        {
+            ImageIO.write(new BufferedImage(120, 50, BufferedImage.TYPE_INT_ARGB), "png", picture);
+            more.setImageURL(picture.toURI().toString());
+            put(1, KeyEvent.VK_S, one);
+            put(2, KeyEvent.VK_S, more);
+
+            choose(KeyEvent.VK_S);
+            assertTrue(Components.waitFor(() -> ui.getActiveLoc() == one, WAIT), "precondition: S drives nothing");
+            turnTo(2);
+            assertTrue(Components.waitFor(() -> key(KeyEvent.VK_S).getIcon() != null, WAIT),
+                "precondition: S shows no picture");
+
+            try (Answering answering = Answering.start(message -> Answering.type("Shed")))
+            {
+                chooseMenu(I18n.f("page.ui.menuRenamePage", 2));
+                assertTrue(answering.awaitAsked(1, WAIT), "Rename Page asked nothing");
+            }
+            assertTrue(Components.waitFor(() -> "Shed".equals(titleOfPage(2)), WAIT), "precondition: not renamed");
+            Components.waitForTheLocRender(ui);
+            Components.settle();
+
+            assertNotNull(Components.onTheEventThread(key(KeyEvent.VK_S)::getIcon), "the rename took S's picture away");
+        }
+        finally
+        {
+            more.setImageURL(null);
+            picture.delete();
+        }
     }
 
     /** The page in the row over the locomotive's name. */
