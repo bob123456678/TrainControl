@@ -3,13 +3,17 @@ package regression;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -17,6 +21,14 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.Components;
+import support.LogTap;
+import support.Settle;
+import support.SourceOf;
+import support.TestStation;
+import support.TrackPlan;
+import support.TrackRun;
+import static org.testng.Assert.*;
 
 /**
  * A train that was sent somewhere and has not arrived says so.  A route waiting on its sensor does not (MT-037).
@@ -54,19 +66,25 @@ public class testStuckTrainAdvisory
     {
         // Simulate and debug, as Adam's procedure says; the application's simulation only stops it talking to a Central
         // Station.
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         model.stop();
 
         quotaWas = Locomotive.FEEDBACK_ADVISORY_MS;
 
-        Locomotive.FEEDBACK_ADVISORY_MS = QUOTA_MS;
-
         // Everything the model logs, captured where it goes: log(String) writes to this logger, and to the view when
         // there is one.
-        listener = support.LogTap.messagesInto(logged);
+        listener = LogTap.messagesInto(logged);
 
         Logger.getLogger(MarklinControlStation.class.getName()).addHandler(listener);
+    }
+
+    @BeforeMethod
+    public void theQuota()
+    {
+        Locomotive.FEEDBACK_ADVISORY_MS = QUOTA_MS;
+
+        logged.clear();
     }
 
     @AfterClass(alwaysRun = true)
@@ -87,9 +105,12 @@ public class testStuckTrainAdvisory
     @Test
     public void testATrainThatStopsBetweenSensorsIsNamed() throws Exception
     {
-        logged.clear();
 
-        Layout layout = threeStations("MT37");
+        // Three stations in a line, so a train sent from one end crosses two sensors to reach the other
+        Layout layout = TrackPlan.on(model, 71).stations("MT37_A", "MT37_B", "MT37_C").line("MT37_A", "MT37_B", "MT37_C")
+            .layout();
+
+        model.setFeedbackState(sensorOf(layout, "MT37_A"), true);
 
         // Autonomy simulation OFF: with it on, the sensors are triggered for us and no train is ever stuck.
         layout.setSimulate(false);
@@ -104,20 +125,17 @@ public class testStuckTrainAdvisory
 
         assertEquals(path.size(), 2, "the train must cross TWO sensors, or nothing waits for a second");
 
-        Thread dispatch = new Thread(() -> layout.executePath(path, loc, 30, null));
-
-        dispatch.setDaemon(true);
-        dispatch.start();
+        Thread dispatch = TrackRun.start(layout, path, loc, "a train that stops between sensors");
 
         // Under way FIRST: the dispatch checks the whole path is clear before it takes it, so a sensor made before that
         // refuses the path for being occupied.
-        assertTrue(startedMoving(loc), "the train never started: " + logged);
+        assertTrue(Settle.until(() -> loc.getSpeed() > 0, 3000), "the train never started: " + logged);
 
-        // The first sensor makes, by hand - the train has reached the middle station
-        occupy(layout, "MT37_B");
+        // The first sensor makes, by hand, as Adam tests this: clicking the s88 on the track diagram.  The train has
+        // reached the middle station, and the second sensor never makes: past the quota it is said.
+        model.setFeedbackState(sensorOf(layout, "MT37_B"), true);
 
-        // And the second never does: past the quota, plus enough for the dispatch loop to have settled.
-        Thread.sleep(QUOTA_MS * 4);
+        Settle.until(() -> find("has not reached") != null, QUOTA_MS * 4);
 
         String said = find("has not reached");
 
@@ -128,7 +146,7 @@ public class testStuckTrainAdvisory
             "the advisory does not name the train, so the operator does not know which one to go and "
             + "look at: " + said);
 
-        assertTrue(said.contains(waitingFor(layout, "MT37_C")),
+        assertTrue(said.contains(sensorOf(layout, "MT37_C")),
             "the advisory does not name the SENSOR it is waiting for, which is the other half of "
             + "where to look: " + said);
 
@@ -142,7 +160,6 @@ public class testStuckTrainAdvisory
     @Test
     public void testARouteWaitingOnItsSensorSaysNothing() throws Exception
     {
-        logged.clear();
 
         MarklinLocomotive dummy = new MarklinLocomotive(model, 1,
             MarklinLocomotive.decoderType.MM2, "Dummy Loc");
@@ -152,11 +169,7 @@ public class testStuckTrainAdvisory
         model.setFeedbackState(sensor.getName(), false);
 
         // The two-argument wait, which is the door everything except the dispatch loop comes in by
-        Thread watching = new Thread(() ->
-            dummy.waitForOccupiedFeedback(sensor.getName(), 0));
-
-        watching.setDaemon(true);
-        watching.start();
+        Thread watching = waiting(() -> dummy.waitForOccupiedFeedback(sensor.getName(), 0));
 
         Thread.sleep(QUOTA_MS * 4);
 
@@ -177,27 +190,15 @@ public class testStuckTrainAdvisory
         watching.interrupt();
     }
 
-    /** Three stations in a line, so a train sent from one end crosses two sensors to reach the other. */
-    private static Layout threeStations(String prefix) throws Exception
+    /** A wait on a sensor, on a thread of its own, as a dispatch and a route's monitor have one. */
+    private static Thread waiting(Runnable wait)
     {
-        Layout layout = new Layout(model);
+        Thread thread = new Thread(wait);
 
-        MarklinFeedback a = model.newFeedback(71, null);
-        MarklinFeedback b = model.newFeedback(72, null);
-        MarklinFeedback c = model.newFeedback(73, null);
+        thread.setDaemon(true);
+        thread.start();
 
-        model.setFeedbackState(a.getName(), true);
-        model.setFeedbackState(b.getName(), false);
-        model.setFeedbackState(c.getName(), false);
-
-        layout.createPoint(prefix + "_A", true, a.getName());
-        layout.createPoint(prefix + "_B", true, b.getName());
-        layout.createPoint(prefix + "_C", true, c.getName());
-
-        layout.createEdge(prefix + "_A", prefix + "_B");
-        layout.createEdge(prefix + "_B", prefix + "_C");
-
-        return layout;
+        return thread;
     }
 
     /**
@@ -222,11 +223,7 @@ public class testStuckTrainAdvisory
         long began = System.currentTimeMillis();
 
         // minDuration means the sensor must STAY made, so a blip sends it round again
-        Thread waiting = new Thread(() ->
-            watcher.waitForOccupiedFeedback(sensor.getName(), 500, quota));
-
-        waiting.setDaemon(true);
-        waiting.start();
+        Thread waiting = waiting(() -> watcher.waitForOccupiedFeedback(sensor.getName(), 500, quota));
 
         // Well before the quota: make it, and let go before the duration is up
         Thread.sleep(300);
@@ -269,18 +266,16 @@ public class testStuckTrainAdvisory
         String name = sensor.getName();
         model.setFeedbackState(name, false);
 
-        Thread waiting = new Thread(() -> watcher.waitForOccupiedFeedback(name, 300, 200));
-        waiting.setDaemon(true);
-        waiting.start();
+        Thread waiting = waiting(() -> watcher.waitForOccupiedFeedback(name, 300, 200));
 
-        assertTrue(support.Components.waitFor(() -> watcher.said.get() == 1, 5000), "precondition: never said");
+        assertTrue(Components.waitFor(() -> watcher.said.get() == 1, 5000), "precondition: never said");
         model.setFeedbackState(name, true);
-        assertTrue(support.Components.waitFor(() -> watcher.debounces.get() == 1, 5000),
+        assertTrue(Components.waitFor(() -> watcher.debounces.get() == 1, 5000),
             "precondition: the wait did not see the sensor made");
         model.setFeedbackState(name, false);
 
         // Waiting is the point: a restart that forgot the advisory says it again at once, being past the quota
-        support.Components.waitFor(() -> watcher.said.get() > 1, 1000);
+        Components.waitFor(() -> watcher.said.get() > 1, 1000);
         model.setFeedbackState(name, true);
         waiting.join(5000);
 
@@ -296,18 +291,6 @@ public class testStuckTrainAdvisory
         // Its own quota, short, so many multiples of it still make a fast test
         Locomotive.FEEDBACK_ADVISORY_MS = TRIGGER_QUOTA_MS;
 
-        try
-        {
-            waitOnTriggerSensors();
-        }
-        finally
-        {
-            Locomotive.FEEDBACK_ADVISORY_MS = QUOTA_MS;
-        }
-    }
-
-    private static void waitOnTriggerSensors() throws Exception
-    {
         final String[] sensors = new String[ROUTES];
         final Thread[] monitors = new Thread[ROUTES];
 
@@ -329,10 +312,7 @@ public class testStuckTrainAdvisory
             // "Dummy Loc": the advisory names whichever locomotive waits, and this door must name none.
             final Locomotive dummy = model.getLocByName(model.getLocList().get(0));
 
-            monitors[i] = new Thread(() -> dummy.waitForOccupiedFeedback(sensor, 0));
-
-            monitors[i].setDaemon(true);
-            monitors[i].start();
+            monitors[i] = waiting(() -> dummy.waitForOccupiedFeedback(sensor, 0));
         }
 
         // Long enough that an advisory quota would have come round several times over.
@@ -361,15 +341,9 @@ public class testStuckTrainAdvisory
             + "does not exist (MT-037):" + said);
 
         // Let them go, so nothing is left sitting on a sensor
-        for (int i = 0; i < ROUTES; i++)
-        {
-            model.setFeedbackState(sensors[i], true);
-        }
+        for (String sensor : sensors) model.setFeedbackState(sensor, true);
 
-        for (Thread monitor : monitors)
-        {
-            monitor.join(2000);
-        }
+        for (Thread monitor : monitors) monitor.join(2000);
     }
 
     /**
@@ -385,11 +359,9 @@ public class testStuckTrainAdvisory
         assertTrue(src.isDirectory(),
             "cannot find " + src.getAbsolutePath() + " - a test that reads the source cannot pass by not finding it. This returned quietly, so renaming or moving that file would have taken this rule with it and said nothing");
 
-        java.util.Set<String> callers = new java.util.TreeSet<>();
+        Set<String> callers = filesAskingForAnAdvisory();
 
-        walk(src, callers);
-
-        assertEquals(callers, new java.util.TreeSet<>(java.util.Arrays.asList("RunControl.java")),
+        assertEquals(callers, new TreeSet<>(Arrays.asList("RunControl.java")),
             "the advising waitForOccupiedFeedback - the one with a third argument - is called from "
             + callers + ". Only the dispatch loop in RunControl may ask for it, because that is the only "
             + "caller that knows a train was actually sent somewhere. Every other wait, route triggers "
@@ -401,43 +373,29 @@ public class testStuckTrainAdvisory
      * Which files call the advising wait; reads whole files, because both of Layout's calls put their arguments on the
      * following line.
      */
-    private void walk(File where, java.util.Set<String> into) throws Exception
+    private static Set<String> filesAskingForAnAdvisory() throws Exception
     {
-        File[] children = where.listFiles();
+        Set<String> into = new TreeSet<>();
 
-        if (children == null) return;
-
-        for (File child : children)
+        for (File file : SourceOf.filesUnder("src", ".java"))
         {
-            if (child.isDirectory())
-            {
-                walk(child, into);
-                continue;
-            }
-
-            if (!child.getName().endsWith(".java")) continue;
-
             // Locomotive declares both doors and delegates from one to the other, so its calls are the implementation.
-            if (child.getName().equals("Locomotive.java")) continue;
+            if (file.getName().equals("Locomotive.java")) continue;
 
-            String source = new String(Files.readAllBytes(child.toPath()), StandardCharsets.UTF_8);
+            String source = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
 
-            int at = source.indexOf("waitForOccupiedFeedback(");
-
-            while (at >= 0)
+            for (int at = source.indexOf("waitForOccupiedFeedback("); at >= 0;
+                at = source.indexOf("waitForOccupiedFeedback(", at + 1))
             {
-                if (arity(source, at + "waitForOccupiedFeedback(".length() - 1) >= 3)
-                {
-                    into.add(child.getName());
-                }
-
-                at = source.indexOf("waitForOccupiedFeedback(", at + 1);
+                if (arity(source, at + "waitForOccupiedFeedback(".length() - 1) >= 3) into.add(file.getName());
             }
         }
+
+        return into;
     }
 
     /** How many arguments the call whose opening bracket is at {@code open} was given. */
-    private int arity(String source, int open)
+    private static int arity(String source, int open)
     {
         int depth = 0;
         int commas = 0;
@@ -468,8 +426,8 @@ public class testStuckTrainAdvisory
 
         // When the advisory was said, how often, and how many debounces the wait began
         volatile long firedAt = -1;
-        final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.concurrent.atomic.AtomicInteger debounces = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger said = new AtomicInteger();
+        final AtomicInteger debounces = new AtomicInteger();
 
         Watcher(MarklinControlStation model)
         {
@@ -492,31 +450,8 @@ public class testStuckTrainAdvisory
         }
     }
 
-    /** Waits until the dispatch has actually set the train going, within a few seconds. */
-    private static boolean startedMoving(MarklinLocomotive loc) throws Exception
-    {
-        for (int waited = 0; waited < 60; waited++)
-        {
-            if (loc.getSpeed() > 0) return true;
-
-            Thread.sleep(50);
-        }
-
-        return false;
-    }
-
-    /** Makes a station's sensor by hand, as Adam tests this: clicking the s88 on the track diagram. */
-    private static void occupy(Layout layout, String point)
-    {
-        String sensor = layout.getPoint(point).getS88();
-
-        assertNotNull(sensor, "no sensor on " + point);
-
-        model.setFeedbackState(sensor, true);
-    }
-
     /** The sensor a station's Point is watching, as the advisory names it. */
-    private static String waitingFor(Layout layout, String point)
+    private static String sensorOf(Layout layout, String point)
     {
         return layout.getPoint(point).getS88();
     }
