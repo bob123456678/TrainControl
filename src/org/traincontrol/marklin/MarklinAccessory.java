@@ -231,7 +231,7 @@ public class MarklinAccessory extends Accessory
         if (this.getUnanswered() == 0) this.unanswered.set(0);
         if (this.unanswered.get() > 0 ? state != this.commanded : !this.isConfirmedAt(state))
         {
-            this.lastChangeCommandedAt = System.nanoTime();
+            if (this.unanswered.get() == 0) this.unansweredSince = System.nanoTime();
             this.unanswered.incrementAndGet();
         }
         this.commanded = state;

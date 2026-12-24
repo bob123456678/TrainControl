@@ -738,6 +738,7 @@ public class testAutonomyPathValidation
      * again; a station still busy at the longest wait refuses it, naming the switch, and a Stop gives it back (OB-679).
      * MUTATION: in `PathLocks.validatePathActuation`, `quiet = false`; the first path fails.  Or drop
      * `forgetUnanswered`; it fails too.  Or `quiet = remaining <= 0`; the busy station's path starts.
+     * And: in `MarklinAccessory.setSwitched`, set `unansweredSince` at every throw; the lost echo keeps counting.
      */
     @Test
     public void testALostEchoOfAThrowJustBeforeHoldsThePathOnlySoLong() throws Exception
@@ -750,11 +751,19 @@ public class testAutonomyPathValidation
 
         tp.acc1.setSwitched(false);
         assertEquals(tp.acc1.getUnanswered(), 1, "precondition: a throw the station has not answered");
-        support.Reflect.set(org.traincontrol.base.Accessory.class, tp.acc1, "lastChangeCommandedAt",
+        support.Reflect.set(org.traincontrol.base.Accessory.class, tp.acc1, "unansweredSince",
             System.nanoTime() - 61L * 1000000000L);
         assertEquals(tp.acc1.getUnanswered(), 0, "A throw unanswered for a minute must hold no path");
         tp.acc1.setSwitched(true);
         assertEquals(tp.acc1.getUnanswered(), 0, "The throw given up on must not count again with the next command");
+
+        // Behind a busy station, paths wanting the switch each way in turn: their throws must not renew the minute
+        tp.acc1.setSwitched(false);
+        support.Reflect.set(org.traincontrol.base.Accessory.class, tp.acc1, "unansweredSince",
+            System.nanoTime() - 59500L * 1000000L);
+        tp.acc1.setSwitched(true);
+        assertEquals(tp.acc1.getUnanswered(), 2, "precondition: a lost echo, then a throw the other way");
+        assertTrue(waitFor(() -> tp.acc1.getUnanswered() == 0, 1500), "A later throw kept a lost echo counting");
 
         TestPath busy = oneSwitchTurned(262, false);
         List<String> said = saidWhile(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,

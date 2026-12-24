@@ -46,7 +46,7 @@ abstract public class Accessory
     // only a position (OB-679)
     protected final AtomicInteger unanswered = new AtomicInteger();
     protected boolean commanded;
-    protected volatile long lastChangeCommandedAt;
+    protected volatile long unansweredSince; // when the count last left 0: a lost echo keeps it above 0
 
     // Twice a path's longest wait: an echo this late is lost
     private static final long UNANSWERED_LIMIT_NS = 60L * 1000000000L;
@@ -236,7 +236,7 @@ abstract public class Accessory
     /** How many commanded changes of position the station may still have to carry out (OB-679). */
     public int getUnanswered()
     {
-        return System.nanoTime() - this.lastChangeCommandedAt < UNANSWERED_LIMIT_NS ? this.unanswered.get() : 0;
+        return System.nanoTime() - this.unansweredSince < UNANSWERED_LIMIT_NS ? this.unanswered.get() : 0;
     }
 
     /** For a path the station fell quiet on: the echoes still missing are lost. */
