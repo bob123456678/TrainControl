@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -254,7 +255,7 @@ final class EditorTileMenus
                 {
                     final TilePorts.Side arm = arms.get(i);
 
-                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", AutonomyEditorPanel.compass(arm)),
+                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", TileGraph.compass(arm)),
                         "autosetup.ui.hintArms", (mask & (1 << i)) != 0,
                         on -> editor.clicks.setArm(target, arm, on)));
                 }
@@ -280,7 +281,7 @@ final class EditorTileMenus
                     // no font set: submenus inherit the look and feel's, as the editor's own do
                     JMenu branch = new JMenu(
                         I18n.f("autosetup.ui.menuBranch",
-                            AutonomyEditorPanel.compass(route.getA()), AutonomyEditorPanel.compass(route.getB())));
+                            TileGraph.compass(route.getA()), TileGraph.compass(route.getB())));
 
                     for (JMenuItem option : editor.annotations.directionItems(target, entry.getKey(), route))
                     {

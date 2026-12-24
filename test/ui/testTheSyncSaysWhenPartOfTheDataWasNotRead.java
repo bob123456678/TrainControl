@@ -178,8 +178,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      * MUTATION: in `TrainControlUI.repaintPathLabel`, keep the switch gray while the folder is held; or leave out the
      * `layoutFolderHeld = null` of `MarklinControlStation.syncLayoutsFromConfiguredSource`; or the held line of
      * `TrainControlUI.whyAutonomyIsUnavailable`; or the held test of `AutonomyMenu.buildItems` or of
-     * `TrainControlUI.whyAutonomyWillNotStart`; or key either on the station's layout alone; or give the held item a
-     * tooltip; each fails.
+     * `TrainControlUI.whyAutonomyWillNotStart`; or key either on the station's layout alone; or log
+     * another text where the folder is held; or give the held item a tooltip; each fails.
      */
     @Test(timeOut = 240000)
     public void testSwitchToTheStationsLayoutLetsAHeldFolderGo() throws Exception
@@ -202,6 +202,10 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             {
                 startUpSyncDone(ui);
                 assertEquals(rig.model.getLayoutFolderHeld(), folder, "precondition: the start held no folder");
+                String log = Components.onTheEventThread(() -> ((org.traincontrol.gui.app.LogPanel) Reflect.get(
+                    TrainControlUI.class, ui, "logView")).text());
+                assertTrue(log.contains(I18n.f("layout.ui.warnFolderUnreadAtStart", folder)),
+                    "the log does not say which folder was not read (OB-700): " + log);
                 String held = I18n.f("autosetup.ui.tooltipFolderHeld", folder);
                 assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
                     + " not be read: " + ui.whyAutonomyIsUnavailable());

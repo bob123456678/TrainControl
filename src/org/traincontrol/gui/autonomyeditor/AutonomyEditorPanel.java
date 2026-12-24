@@ -1648,16 +1648,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             ? Character.toUpperCase(word.charAt(0)) + word.substring(1) : word;
     }
 
-    /** Compass letters ("NW-SE", "N, W") as the bundle writes them; saved data and logs keep N, E, S, W. */
-    static String compass(Object letters)
-    {
-        String[] keys = {"autosetup.ui.compassN", "autosetup.ui.compassE", "autosetup.ui.compassS", "autosetup.ui.compassW"};
-        StringBuilder out = new StringBuilder();
-        for (char c : String.valueOf(letters).toCharArray())
-            out.append("NESW".indexOf(c) < 0 ? String.valueOf(c) : I18n.t(keys["NESW".indexOf(c)]));
-        return out.toString();
-    }
-
     /** For the generated code alone; the rest call TooltipText. */
     public static String wrapped(String text)
     {

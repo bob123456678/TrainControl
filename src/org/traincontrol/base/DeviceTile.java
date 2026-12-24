@@ -6,7 +6,7 @@ public interface DeviceTile
     /** Redraws from the device's state; any thread (the tile moves its Swing work to the event thread). */
     void updateImage(boolean highlight);
 
-    /** False: the device drops it on its next update. */
+    /** False once its window is closed: the device drops it on its next update. */
     boolean isParentVisible();
 
     /** Whether this tile, arriving, replaces `older` (same square and window, `older` no longer displayable). */

@@ -1109,13 +1109,13 @@ final class StationSettingsForm
             if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
             {
                 answers.add(Direction.TOWARD_A);
-                labels.add(I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getA())));
+                labels.add(I18n.f("autosetup.ui.menuRouteToward", TileGraph.compass(route.getA())));
             }
 
             if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
             {
                 answers.add(Direction.TOWARD_B);
-                labels.add(I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getB())));
+                labels.add(I18n.f("autosetup.ui.menuRouteToward", TileGraph.compass(route.getB())));
             }
 
             Direction current = TileGraph.inForce(session.directions().directionAsDrawn(window.tile, entry.getKey()), route);
