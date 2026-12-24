@@ -1,27 +1,38 @@
 package core;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import static org.traincontrol.base.Accessory.accessoryDecoderType.DCC;
 import static org.traincontrol.base.Accessory.accessoryDecoderType.MM2;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.RemoteDeviceCollection;
+import org.traincontrol.util.I18n;
+import support.DiskState;
 import support.Reflect;
+import support.TestStation;
 import support.Trees;
 
 /**
@@ -29,6 +40,9 @@ import support.Trees;
  */
 public class testParseCS2Layout
 {   
+    /** What a page file starts with. */
+    private static final String PAGE = "[gleisbildseite]\nversion\n .major=1\n";
+
     // Test files stored locally
     private final String cs2_layout = getClass().getResource("/layout").toURI().toString();
     private final String cs2_mags = getClass().getResource("/layout/config/magnetartikel.cs2").toURI().toString();
@@ -41,10 +55,13 @@ public class testParseCS2Layout
     public List<MarklinAccessory> manualAccs;
 
     public CS2File parser;
+
+    /** The folders the claims made. */
+    private final List<File> folders = new ArrayList<>();
             
     public testParseCS2Layout() throws Exception
     {
-        model = support.TestStation.simulated(); 
+        model = TestStation.simulated();
 
         parser = new CS2File(cs2_layout, model);
                  
@@ -63,6 +80,14 @@ public class testParseCS2Layout
         
         layouts_nomags = parser.parseLayout(new LinkedList<>());
     }
+
+    @AfterMethod(alwaysRun = true)
+    public void tearDown()
+    {
+        for (File folder : folders) Trees.delete(folder);
+
+        folders.clear();
+    }
     
     /**
      * A block name the station capitalized is still a block: `CS2File.parseFile` must match block names without regard
@@ -74,66 +99,49 @@ public class testParseCS2Layout
     @Test
     public void testACapitalisedBlockNameIsStillABlock() throws Exception
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-capital").toFile();
+        // SEITE, capitalized, which is what this test is about - and `Version` with its capital V,
+        // which is how the shipped export really spells it.
+        String index = "[gleisbild]\n"
+            + "Version\n .major=1\n"
+            + "Seite\n .id=7\n .name=Page One\n"
+            + "Seite\n .id=9\n .name=Page Two\n";
 
-        try
+        File folder = aLayoutWithTheIndex(index);
+
+        // THE INDEX READER, which is case-insensitive.
+        Map<String, Integer> ids = idsIn(folder);
+
+        assertEquals(ids.size(), 2,
+            "the index reader no longer finds a capitalised page block, so this test cannot tell "
+            + "the two readers apart: " + ids);
+
+        // AND THE PAGE PARSER, asked about the same bytes.
+        List<Map<String, String>> blocks =
+            CS2File.parseFile(new BufferedReader(new FileReader(indexOf(folder))));
+
+        int pages = 0;
+
+        for (Map<String, String> block : blocks)
         {
-            java.io.File config = new java.io.File(folder, "config");
-
-            assertTrue(config.mkdirs(), "precondition: the config folder has to be made");
-
-            // SEITE, capitalized, which is what this test is about - and `Version` with its capital V,
-            // which is how the shipped export really spells it.
-            String index = "[gleisbild]\n"
-                + "Version\n .major=1\n"
-                + "Seite\n .id=7\n .name=Page One\n"
-                + "Seite\n .id=9\n .name=Page Two\n";
-
-            java.nio.file.Files.write(new java.io.File(config, "gleisbild.cs2").toPath(),
-                index.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-            // THE INDEX READER, which is case-insensitive.
-            java.util.Map<String, Integer> ids =
-                org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath());
-
-            assertEquals(ids.size(), 2,
-                "the index reader no longer finds a capitalised page block, so this test cannot tell "
-                + "the two readers apart: " + ids);
-
-            // AND THE PAGE PARSER, asked about the same bytes.
-            java.util.List<java.util.Map<String, String>> blocks =
-                org.traincontrol.marklin.file.CS2File.parseFile(
-                    new java.io.BufferedReader(new java.io.FileReader(
-                        new java.io.File(config, "gleisbild.cs2"))));
-
-            int pages = 0;
-
-            for (java.util.Map<String, String> block : blocks)
-            {
-                if ("seite".equals(block.get("_type"))) pages++;
-            }
-
-            assertEquals(pages, ids.size(),
-                "the page parser found " + pages + " page blocks where the index reader found "
-                + ids.size() + ".  The station writes `Seite` with a capital S, and a parser that "
-                + "matches only lower case returns zero pages AND zero failures - so nothing throws, "
-                + "the revert-to-the-station guard stays silent, and the operator gets an empty "
-                + "diagram with no message and the layout override kept (T10-C6)");
-
-            // AND THE TYPE IS STORED LOWER-CASED, which is what lets twelve call sites go on asking
-            // `"seite".equals(...)` without knowing the station shouted.
-            for (java.util.Map<String, String> block : blocks)
-            {
-                String type = block.get("_type");
-
-                assertTrue(type == null || type.equals(type.toLowerCase()),
-                    "a block type reached a reader with its original capitals (" + type + "), so "
-                    + "every `\"seite\".equals(_type)` in the codebase answers false for it");
-            }
+            if ("seite".equals(block.get("_type"))) pages++;
         }
-        finally
+
+        assertEquals(pages, ids.size(),
+            "the page parser found " + pages + " page blocks where the index reader found "
+            + ids.size() + ".  The station writes `Seite` with a capital S, and a parser that "
+            + "matches only lower case returns zero pages AND zero failures - so nothing throws, "
+            + "the revert-to-the-station guard stays silent, and the operator gets an empty "
+            + "diagram with no message and the layout override kept (T10-C6)");
+
+        // AND THE TYPE IS STORED LOWER-CASED, which is what lets twelve call sites go on asking
+        // `"seite".equals(...)` without knowing the station shouted.
+        for (Map<String, String> block : blocks)
         {
-            Trees.delete(folder);
+            String type = block.get("_type");
+
+            assertTrue(type == null || type.equals(type.toLowerCase()),
+                "a block type reached a reader with its original capitals (" + type + "), so "
+                + "every `\"seite\".equals(_type)` in the codebase answers false for it");
         }
     }
 
@@ -147,96 +155,73 @@ public class testParseCS2Layout
     @Test
     public void testAPageEditKeepsWhatTheStationWroteInTheIndex() throws Exception
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-index").toFile();
-
-        try
-        {
-            java.io.File config = new java.io.File(folder, "config");
-
-            assertTrue(config.mkdirs(), "precondition: the config folder has to be made");
-
         // The shipped export's shape.  `.id=` does NOT start at 1, and the block names a page NOT in the list below, or
         // the buggy reader's position 0 would be overwritten by the real page and the assertion would prove nothing.
-            String original = "[gleisbild]\n"
-                // CAPITAL V, as the shipped `sample_layout/config/gleisbild.cs2` spells it.  Spelled the way the WRITER
-                // spells it, the block is matched, skipped and regenerated, so a case-sensitive match looks correct.
-                + "Version\n .major=1\n"
-                + "zuletztBenutzt\n .name=Retired Page\n"
-                + "groesse\n"
-                + "seite\n .id=7\n .name=Page One\n"
-                + "seite\n .id=9\n .name=Page Two\n";
+        String original = "[gleisbild]\n"
+            // CAPITAL V, as the shipped `sample_layout/config/gleisbild.cs2` spells it.  Spelled the way the WRITER
+            // spells it, the block is matched, skipped and regenerated, so a case-sensitive match looks correct.
+            + "Version\n .major=1\n"
+            + "zuletztBenutzt\n .name=Retired Page\n"
+            + "groesse\n"
+            + "seite\n .id=7\n .name=Page One\n"
+            + "seite\n .id=9\n .name=Page Two\n";
 
-            java.io.File index = new java.io.File(config, "gleisbild.cs2");
+        File folder = aLayoutWithTheIndex(original);
 
-            java.nio.file.Files.write(index.toPath(),
-                original.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // THE CONTROL, asked before anything is written: the ids are read as the file states
+        // them, and the station's block is not among the pages.
+        Map<String, Integer> read = idsIn(folder);
 
-            // THE CONTROL, asked before anything is written: the ids are read as the file states
-            // them, and the station's block is not among the pages.
-            java.util.Map<String, Integer> read =
-                org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath());
+        assertEquals(read.get("Page One"), Integer.valueOf(7),
+            "precondition: the first page's stated id must be read, or nothing below is about "
+            + "ids at all");
 
-            assertEquals(read.get("Page One"), Integer.valueOf(7),
-                "precondition: the first page's stated id must be read, or nothing below is about "
-                + "ids at all");
+        assertEquals(read.get("Page Two"), Integer.valueOf(9),
+            "precondition: the second page's stated id must be read too");
 
-            assertEquals(read.get("Page Two"), Integer.valueOf(9),
-                "precondition: the second page's stated id must be read too");
+        assertNull(read.get("Retired Page"),
+            "the last-used-page block carries a `.name=` of its own, and the reader called every "
+            + "`.name=` in the file a page - so the station's memory of a page that no longer "
+            + "exists entered the id map at position 0.  A real page later given that name then "
+            + "resolves to id 0, and every setting keyed by its id attaches to the wrong track "
+            + "(AC2-C1).  Map was: " + read);
 
-            assertNull(read.get("Retired Page"),
-                "the last-used-page block carries a `.name=` of its own, and the reader called every "
-                + "`.name=` in the file a page - so the station's memory of a page that no longer "
-                + "exists entered the id map at position 0.  A real page later given that name then "
-                + "resolves to id 0, and every setting keyed by its id attaches to the wrong track "
-                + "(AC2-C1).  Map was: " + read);
+        // A page edit: the same two pages, written back.
+        LayoutDiagram.writeLayoutIndex(folder.getAbsolutePath(),
+            Arrays.asList("Page One", "Page Two"));
 
-            // A page edit: the same two pages, written back.
-            org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder.getAbsolutePath(),
-                java.util.Arrays.asList("Page One", "Page Two"));
+        String after = DiskState.text(indexOf(folder));
 
-            String after = new String(java.nio.file.Files.readAllBytes(index.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(after.contains("zuletztBenutzt"),
+            "writing the index deleted the station's own block.  The page exporter keeps what it "
+            + "does not model and the index did not, so a layout downloaded from a Central "
+            + "Station comes back changed after the first rename (AC2-C1).  File was:\n" + after);
 
-            assertTrue(after.contains("zuletztBenutzt"),
-                "writing the index deleted the station's own block.  The page exporter keeps what it "
-                + "does not model and the index did not, so a layout downloaded from a Central "
-                + "Station comes back changed after the first rename (AC2-C1).  File was:\n" + after);
+        assertTrue(after.contains(".name=Retired Page"),
+            "the block survived but its contents did not: " + after);
 
-            assertTrue(after.contains(".name=Retired Page"),
-                "the block survived but its contents did not: " + after);
+        // AND EXACTLY ONCE, which is the failure the other direction: a block both carried over
+        // and regenerated leaves the file with two of it.
+        assertEquals(timesIn(after, "zuletztBenutzt"), 1,
+            "the block appears more than once - carried over AND regenerated:\n" + after);
 
-            // AND EXACTLY ONCE, which is the failure the other direction: a block both carried over
-            // and regenerated leaves the file with two of it.
-            assertEquals(after.split("zuletztBenutzt", -1).length - 1, 1,
-                "the block appears more than once - carried over AND regenerated:\n" + after);
+        // AND THE MODELED HEADER TOO: the assertion above is on a block that is genuinely unmodeled, so it can only
+        // catch a duplicate of something the writer never emits.  The case that matters is `version`, regenerated
+        // by the writer AND carried over by the reader, which matched case-sensitively while the file says
+        // `Version`.
+        int versions = 0;
 
-            // AND THE MODELED HEADER TOO: the assertion above is on a block that is genuinely unmodeled, so it can only
-            // catch a duplicate of something the writer never emits.  The case that matters is `version`, regenerated
-            // by the writer AND carried over by the reader, which matched case-sensitively while the file says
-            // `Version`.
-            int versions = 0;
-
-            for (String line : after.split("\n"))
-            {
-                if (line.trim().equalsIgnoreCase("version")) versions++;
-            }
-
-            assertEquals(versions, 1,
-                "the index now carries " + versions + " version blocks.  A fix for a finding about "
-                + "deleting part of a user's file must not write a duplicate into it instead "
-                + "(VLD-B2).  File was:\n" + after);
-
-            // The ids still stand, so the preservation did not cost what the writer is actually for.
-            java.util.Map<String, Integer> back =
-                org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath());
-
-            assertEquals(back.get("Page One"), Integer.valueOf(7), "the first page's id changed");
-            assertEquals(back.get("Page Two"), Integer.valueOf(9), "the second page's id changed");
-        }
-        finally
+        for (String line : after.split("\n"))
         {
-            Trees.delete(folder);
+            if (line.trim().equalsIgnoreCase("version")) versions++;
         }
+
+        assertEquals(versions, 1,
+            "the index now carries " + versions + " version blocks.  A fix for a finding about "
+            + "deleting part of a user's file must not write a duplicate into it instead "
+            + "(VLD-B2).  File was:\n" + after);
+
+        assertTheIdsStand(folder);
     }
     /**
      * The page id from gleisbild.cs2 reaches the parsed layout.  Autonomy stores its setup against it (a name is what
@@ -286,11 +271,9 @@ public class testParseCS2Layout
     @Test
     public void testTheLayoutListIsStillSortedLexicographically() throws Exception
     {
-        java.lang.reflect.Field field = Reflect.field(MarklinControlStation.class, "layoutDB");
-
         @SuppressWarnings("unchecked")
-        org.traincontrol.base.RemoteDeviceCollection<LayoutDiagram, String> layoutDB =
-            (org.traincontrol.base.RemoteDeviceCollection<LayoutDiagram, String>) field.get(model);
+        RemoteDeviceCollection<LayoutDiagram, String> layoutDB =
+            (RemoteDeviceCollection<LayoutDiagram, String>) Reflect.get(MarklinControlStation.class, model, "layoutDB");
 
         // Deliberately out of both insertion order and alphabetical order.
         String[] scrambled = {"TSTC13_Zulu", "TSTC13_Alpha", "TSTC13_Mike"};
@@ -319,7 +302,7 @@ public class testParseCS2Layout
                 + "(Alpha, Mike, Zulu) - they did not: " + shown);
 
             List<String> sorted = new ArrayList<>(shown);
-            java.util.Collections.sort(sorted);
+            Collections.sort(sorted);
 
             assertEquals(shown, sorted, "the layout selector should list pages in lexicographic order");
         }
@@ -347,16 +330,7 @@ public class testParseCS2Layout
                 + exported.substring(0, Math.min(200, exported.length())));
 
         // every component that went in comes back out
-        int elements = 0;
-        int index = exported.indexOf("element");
-
-        while (index >= 0)
-        {
-            elements++;
-            index = exported.indexOf("element", index + 1);
-        }
-
-        assertEquals(elements, layouts.get(0).getAll().size(),
+        assertEquals(timesIn(exported, "element"), layouts.get(0).getAll().size(),
             "every tile should be written back");
     }
 
@@ -376,7 +350,7 @@ public class testParseCS2Layout
 
         for (String[] each : cases)
         {
-            LayoutDiagramComponent link = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.LINK, 0, 0, 0, 0,
+            LayoutDiagramComponent link = new LayoutDiagramComponent(componentType.LINK, 0, 0, 0, 0,
                 Integer.parseInt(each[0]), Integer.parseInt(each[0]), MM2);
 
             link.setLinkPageIdFromFile("5", each[1]);
@@ -401,89 +375,39 @@ public class testParseCS2Layout
      */
     @Test
     public void testDCCAcc()
-    {           
-        int valid = 0;
-        
-        for (LayoutDiagram l : layouts)
-        {
-            for (LayoutDiagramComponent c : l.getAll())
-            {
-                if (c.getAddress() == 65)
-                {
-                    assertEquals(c.getProtocol(), DCC);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 67)
-                {
-                    assertEquals(c.getProtocol(), DCC);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 68)
-                {
-                    assertEquals(c.getProtocol(), DCC);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 21)
-                {
-                    assertEquals(c.getProtocol(), MM2);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 54)
-                {
-                    assertEquals(c.getProtocol(), MM2);
-                    valid++;
-                }
-            }
-        }
-        
-        assertEquals(5, valid);
+    {
+        assertProtocols(layouts, DCC);
     }
     
     @Test
     public void testDCCAccNoMags()
-    {           
+    {
+        assertProtocols(layouts_nomags, MM2);
+    }
+
+    /** The accessories 65, 67 and 68 of these pages speak this protocol and 21 and 54 MM2, each there once. */
+    private static void assertProtocols(List<LayoutDiagram> pages, accessoryDecoderType ofTheDccThree)
+    {
         int valid = 0;
-        
-        for (LayoutDiagram l : layouts_nomags)
+
+        for (LayoutDiagram l : pages)
         {
             for (LayoutDiagramComponent c : l.getAll())
             {
-                if (c.getAddress() == 65)
+                if (Arrays.asList(65, 67, 68).contains(c.getAddress()))
                 {
-                    assertEquals(c.getProtocol(), MM2);
+                    assertEquals(c.getProtocol(), ofTheDccThree);
                     valid++;
                 }
-                
-                if (c.getAddress() == 67)
-                {
-                    assertEquals(c.getProtocol(), MM2);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 68)
-                {
-                    assertEquals(c.getProtocol(), MM2);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 21)
-                {
-                    assertEquals(c.getProtocol(), MM2);
-                    valid++;
-                }
-                
-                if (c.getAddress() == 54)
+
+                if (Arrays.asList(21, 54).contains(c.getAddress()))
                 {
                     assertEquals(c.getProtocol(), MM2);
                     valid++;
                 }
             }
         }
-        
+
         assertEquals(5, valid);
     }
     
@@ -495,25 +419,10 @@ public class testParseCS2Layout
     }
    
      
-    @BeforeClass
-    public static void setUpClass() throws Exception
+    /** A switch as the file states it, by its state and its address. */
+    private static LayoutDiagramComponent aSwitch(componentType type, int state, int address) throws IOException
     {
-        
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-    }
-
-    @BeforeMethod
-    public void setUpMethod() throws Exception
-    {
-    }
-
-    @AfterMethod
-    public void tearDownMethod() throws Exception
-    {
+        return new LayoutDiagramComponent(type, 0, 0, 0, state, address, address, MM2);
     }
 
     /**
@@ -530,29 +439,25 @@ public class testParseCS2Layout
     {
         for (int state = 0; state <= 2; state++)
         {
-            LayoutDiagramComponent c = new LayoutDiagramComponent(
-                LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, state, 36, 36, MM2);
+            LayoutDiagramComponent c = aSwitch(componentType.SWITCH_THREE, state, 36);
 
             assertFalse(c.getPrimaryDriveState() && c.getSecondaryDriveState(),
                 "state " + state + " records both drives thrown, which is not a position a three-way has");
         }
 
         // state 2 is "right": the second drive over, the first released
-        LayoutDiagramComponent right = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, 2, 36, 36, MM2);
+        LayoutDiagramComponent right = aSwitch(componentType.SWITCH_THREE, 2, 36);
 
         assertFalse(right.getPrimaryDriveState(), "the first drive is released at right");
         assertTrue(right.getSecondaryDriveState(), "and the second is the one thrown");
 
         // the other two, unchanged
-        LayoutDiagramComponent left = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, 0, 36, 36, MM2);
+        LayoutDiagramComponent left = aSwitch(componentType.SWITCH_THREE, 0, 36);
 
         assertTrue(left.getPrimaryDriveState(), "state 0 is left");
         assertFalse(left.getSecondaryDriveState());
 
-        LayoutDiagramComponent straight = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, 1, 36, 36, MM2);
+        LayoutDiagramComponent straight = aSwitch(componentType.SWITCH_THREE, 1, 36);
 
         assertFalse(straight.getPrimaryDriveState(), "state 1 is straight - both released");
         assertFalse(straight.getSecondaryDriveState());
@@ -564,11 +469,9 @@ public class testParseCS2Layout
     @Test
     public void testAnOrdinaryTurnoutStillSeedsFromStateOne() throws Exception
     {
-        LayoutDiagramComponent thrown = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SWITCH_LEFT, 0, 0, 0, 0, 10, 10, MM2);
+        LayoutDiagramComponent thrown = aSwitch(componentType.SWITCH_LEFT, 0, 10);
 
-        LayoutDiagramComponent released = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SWITCH_LEFT, 0, 0, 0, 1, 10, 10, MM2);
+        LayoutDiagramComponent released = aSwitch(componentType.SWITCH_LEFT, 1, 10);
 
         assertTrue(thrown.getPrimaryDriveState());
         assertFalse(released.getPrimaryDriveState());
@@ -603,62 +506,52 @@ public class testParseCS2Layout
 
         downloader.setLayoutDataLoc(source);
 
-        Path destination = Files.createTempDirectory("tc-rsc2");
+        File destination = aFolder();
 
         try
         {
-            try
-            {
-                downloader.downloadCS2Layout(destination.toFile());
-            }
-            catch (Exception e)
-            {
-                // Expected: the accessory file is fetched over http and there is no station here.
-                // Anything thrown from the page loop instead would surface as a failed assertion
-                // below, which is the point of asserting on the files rather than on this call.
-                assertTrue(String.valueOf(e).contains("magnetartikel")
-                        || String.valueOf(e).toLowerCase().contains("http")
-                        || e instanceof java.net.MalformedURLException
-                        || e instanceof java.net.UnknownHostException,
-                    "the only tolerated failure is the accessory fetch: " + e);
-            }
-
-            File pages = new File(new File(destination.toFile(), "config"), "gleisbilder");
-
-            assertTrue(new File(pages, "Main.cs2").exists(),
-                "precondition: the ordinary page must download - it is listed before the awkward one, "
-                    + "so if this is missing the run failed before reaching the case under test");
-
-            // Fix-shape agnostic: sanitizing the name to a flat file and creating the subdirectory are
-            // both acceptable, and both keep every written page inside the layouts folder.
-            List<String> written = new ArrayList<>();
-
-            if (pages.exists())
-            {
-                java.nio.file.Files.walk(pages.toPath())
-                    .filter(java.nio.file.Files::isRegularFile)
-                    .forEach(p -> written.add(pages.toPath().relativize(p).toString()));
-            }
-
-            assertEquals(written.size(), 2,
-                "both pages must be written, and both inside the layouts folder - found: " + written);
-
-            File strayDir = new File(destination.toFile(), "config");
-
-            for (File stray : strayDir.listFiles())
-            {
-                assertTrue(stray.isDirectory() || "gleisbild.cs2".equals(stray.getName())
-                        || "magnetartikel.cs2".equals(stray.getName()),
-                    "nothing may be written into config/ except the index and the accessory file, "
-                        + "but found " + stray.getName());
-            }
+            downloader.downloadCS2Layout(destination);
         }
-        finally
+        catch (Exception e)
         {
-            java.nio.file.Files.walk(destination)
-                .sorted(java.util.Comparator.reverseOrder())
-                .map(Path::toFile)
-                .forEach(File::delete);
+            // Expected: the accessory file is fetched over http and there is no station here.
+            // Anything thrown from the page loop instead would surface as a failed assertion
+            // below, which is the point of asserting on the files rather than on this call.
+            assertTrue(String.valueOf(e).contains("magnetartikel")
+                    || String.valueOf(e).toLowerCase().contains("http")
+                    || e instanceof MalformedURLException
+                    || e instanceof UnknownHostException,
+                "the only tolerated failure is the accessory fetch: " + e);
+        }
+
+        File pages = new File(new File(destination, "config"), "gleisbilder");
+
+        assertTrue(new File(pages, "Main.cs2").exists(),
+            "precondition: the ordinary page must download - it is listed before the awkward one, "
+                + "so if this is missing the run failed before reaching the case under test");
+
+        // Fix-shape agnostic: sanitizing the name to a flat file and creating the subdirectory are
+        // both acceptable, and both keep every written page inside the layouts folder.
+        List<String> written = new ArrayList<>();
+
+        if (pages.exists())
+        {
+            Files.walk(pages.toPath())
+                .filter(Files::isRegularFile)
+                .forEach(p -> written.add(pages.toPath().relativize(p).toString()));
+        }
+
+        assertEquals(written.size(), 2,
+            "both pages must be written, and both inside the layouts folder - found: " + written);
+
+        File strayDir = new File(destination, "config");
+
+        for (File stray : strayDir.listFiles())
+        {
+            assertTrue(stray.isDirectory() || "gleisbild.cs2".equals(stray.getName())
+                    || "magnetartikel.cs2".equals(stray.getName()),
+                "nothing may be written into config/ except the index and the accessory file, "
+                    + "but found " + stray.getName());
         }
     }
 
@@ -669,19 +562,8 @@ public class testParseCS2Layout
     @Test
     public void testAnUnrecognisedElementSurvivesASave() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=gerade\n"
-            + " .artikel=-1\n"
-            + "element\n"
-            + " .id=0x202\n"
-            + " .typ=weltraumbahnhof\n"
-            + " .artikel=7\n"
-            + " .drehung=2\n";
+        String original = PAGE + element("0x101", "gerade", ".artikel=-1")
+            + element("0x202", "weltraumbahnhof", ".artikel=7", ".drehung=2");
 
         String written = roundTrip(original);
 
@@ -724,7 +606,7 @@ public class testParseCS2Layout
             + "page (X8-A1).  File was:\n" + written);
 
         // AND EXACTLY ONCE - the other direction, a line both carried over and regenerated.
-        assertEquals(written.split("page=1", -1).length - 1, 1,
+        assertEquals(timesIn(written, "page=1"), 1,
             "the header key appears more than once:\n" + written);
 
         // AND WHERE THE FILE HAS IT: before the first block, which is where a station writes it.
@@ -765,60 +647,38 @@ public class testParseCS2Layout
     @Test
     public void testAPageEditKeepsWhatTheStationWroteInsideThePage() throws Exception
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-index").toFile();
+        // Only the SECOND page carries the offsets, so a writer that emitted them for every page
+        // would fail this as surely as one that emitted them for none.
+        String original = "[gleisbild]\n"
+            + "version\n .major=1\n"
+            + "groesse\n"
+            + "seite\n .id=7\n .name=Page One\n"
+            + "seite\n .id=9\n .name=Page Two\n .xoffset=3\n .yoffset=11\n";
 
-        try
-        {
-            java.io.File config = new java.io.File(folder, "config");
+        File folder = aLayoutWithTheIndex(original);
 
-            assertTrue(config.mkdirs(), "precondition: the config folder has to be made");
+        LayoutDiagram.writeLayoutIndex(folder.getAbsolutePath(),
+            Arrays.asList("Page One", "Page Two"));
 
-            // Only the SECOND page carries the offsets, so a writer that emitted them for every page
-            // would fail this as surely as one that emitted them for none.
-            String original = "[gleisbild]\n"
-                + "version\n .major=1\n"
-                + "groesse\n"
-                + "seite\n .id=7\n .name=Page One\n"
-                + "seite\n .id=9\n .name=Page Two\n .xoffset=3\n .yoffset=11\n";
+        String after = DiskState.text(indexOf(folder));
 
-            java.io.File index = new java.io.File(config, "gleisbild.cs2");
+        assertTrue(after.contains(".xoffset=3") && after.contains(".yoffset=11"),
+            "writing the index deleted what the station wrote inside the page.  `seite` was "
+            + "declared modelled, which is true of the two keys the writer emits and not of the "
+            + "block (X8-B2).  File was:\n" + after);
 
-            java.nio.file.Files.write(index.toPath(),
-                original.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // ON THE RIGHT PAGE, which is the whole reason they are kept by id.
+        int pageTwo = after.indexOf(".name=Page Two");
+        int offset = after.indexOf(".xoffset=3");
 
-            org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder.getAbsolutePath(),
-                java.util.Arrays.asList("Page One", "Page Two"));
+        assertTrue(pageTwo >= 0 && offset > pageTwo,
+            "the offsets came back attached to the wrong page:\n" + after);
 
-            String after = new String(java.nio.file.Files.readAllBytes(index.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+        // AND NOT ON THE OTHER ONE.
+        assertEquals(timesIn(after, ".xoffset"), 1,
+            "the offset was written for more than one page:\n" + after);
 
-            assertTrue(after.contains(".xoffset=3") && after.contains(".yoffset=11"),
-                "writing the index deleted what the station wrote inside the page.  `seite` was "
-                + "declared modelled, which is true of the two keys the writer emits and not of the "
-                + "block (X8-B2).  File was:\n" + after);
-
-            // ON THE RIGHT PAGE, which is the whole reason they are kept by id.
-            int pageTwo = after.indexOf(".name=Page Two");
-            int offset = after.indexOf(".xoffset=3");
-
-            assertTrue(pageTwo >= 0 && offset > pageTwo,
-                "the offsets came back attached to the wrong page:\n" + after);
-
-            // AND NOT ON THE OTHER ONE.
-            assertEquals(after.split("\\.xoffset", -1).length - 1, 1,
-                "the offset was written for more than one page:\n" + after);
-
-            // The ids still stand.
-            java.util.Map<String, Integer> back =
-                org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath());
-
-            assertEquals(back.get("Page One"), Integer.valueOf(7), "the first page's id changed");
-            assertEquals(back.get("Page Two"), Integer.valueOf(9), "the second page's id changed");
-        }
-        finally
-        {
-            Trees.delete(folder);
-        }
+        assertTheIdsStand(folder);
     }
 
     /**
@@ -837,14 +697,14 @@ public class testParseCS2Layout
         assertKeysStayWithTheirPage(
             "seite\n .id=1\n .name=Alpha\n"
             + "seite\n .id=1\n .name=Beta\n .xoffset=42\n .yoffset=43\n",
-            java.util.Arrays.asList("Alpha", "Beta"), "Beta", "Alpha", ".xoffset=42");
+            Arrays.asList("Alpha", "Beta"), "Beta", "Alpha", ".xoffset=42");
 
         // The shape `Oles kreds` actually has: the FIRST page carries the offsets and states no id, and
         // the page after it states the id that page's position resolves to.
         assertKeysStayWithTheirPage(
             "seite\n .name=Gamma\n .xoffset=1\n .yoffset=3\n"
             + "seite\n .id=1\n .name=Delta\n",
-            java.util.Arrays.asList("Gamma", "Delta"), "Gamma", "Delta", ".xoffset=1");
+            Arrays.asList("Gamma", "Delta"), "Gamma", "Delta", ".xoffset=1");
     }
 
     /** A change to the layout index of a folder, given the folder's path. */
@@ -853,30 +713,59 @@ public class testParseCS2Layout
         void on(String folder) throws Exception;
     }
 
-    /** Puts the text in a new folder's index, runs the rewrite on the folder, and returns the index file then. */
-    private static String theIndexAfter(String index, IndexRewrite rewrite) throws Exception
+    /** An empty folder, deleted after the claim. */
+    private File aFolder() throws IOException
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-index").toFile();
+        folders.add(Files.createTempDirectory("tc-parse").toFile());
 
-        try
-        {
-            java.io.File config = new java.io.File(folder, "config");
+        return folders.get(folders.size() - 1);
+    }
 
-            assertTrue(config.mkdirs(), "precondition: the config folder has to be made");
+    /** A layout folder that has nothing but this index in it. */
+    private File aLayoutWithTheIndex(String index) throws IOException
+    {
+        File folder = aFolder();
 
-            java.nio.file.Files.write(new java.io.File(config, "gleisbild.cs2").toPath(),
-                index.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue(new File(folder, "config").mkdirs(), "precondition: the config folder has to be made");
 
-            rewrite.on(folder.getAbsolutePath());
+        Files.write(indexOf(folder).toPath(), index.getBytes(StandardCharsets.UTF_8));
 
-            return new String(
-                java.nio.file.Files.readAllBytes(new java.io.File(config, "gleisbild.cs2").toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-        }
-        finally
-        {
-            Trees.delete(folder);
-        }
+        return folder;
+    }
+
+    private static File indexOf(File folder)
+    {
+        return new File(folder, "config/gleisbild.cs2");
+    }
+
+    /** The ids the index gives its pages. */
+    private static Map<String, Integer> idsIn(File folder)
+    {
+        return LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath());
+    }
+
+    /** The two pages still have the ids the station gave them, so keeping the rest did not cost what the writer is for. */
+    private static void assertTheIdsStand(File folder)
+    {
+        Map<String, Integer> back = idsIn(folder);
+
+        assertEquals(back.get("Page One"), Integer.valueOf(7), "the first page's id changed");
+        assertEquals(back.get("Page Two"), Integer.valueOf(9), "the second page's id changed");
+    }
+
+    private static int timesIn(String text, String word)
+    {
+        return text.split(Pattern.quote(word), -1).length - 1;
+    }
+
+    /** Puts the text in a new folder's index, runs the rewrite on the folder, and returns the index file then. */
+    private String theIndexAfter(String index, IndexRewrite rewrite) throws Exception
+    {
+        File folder = aLayoutWithTheIndex(index);
+
+        rewrite.on(folder.getAbsolutePath());
+
+        return DiskState.text(indexOf(folder));
     }
 
     /**
@@ -889,12 +778,12 @@ public class testParseCS2Layout
      * @param other the page that must not inherit it
      * @param key the line to look for
      */
-    private static void assertKeysStayWithTheirPage(String pages, java.util.List<String> order,
+    private void assertKeysStayWithTheirPage(String pages, List<String> order,
         String keeper, String other, String key) throws Exception
     {
         String after = theIndexAfter(
             "[gleisbild]\nversion\n .major=1\ngroesse\n" + pages,
-            folder -> org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder, order));
+            folder -> LayoutDiagram.writeLayoutIndex(folder, order));
 
         int at = after.indexOf(key);
 
@@ -927,8 +816,8 @@ public class testParseCS2Layout
             "[gleisbild]\nversion\n .major=1\ngroesse\n"
                 + "seite\n .id=1\n .name=Alpha\n"
                 + "seite\n .id=2\n .name=Beta\n .xoffset=42\n",
-            folder -> org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder,
-                java.util.Arrays.asList("Alpha", "Beta")));
+            folder -> LayoutDiagram.writeLayoutIndex(folder,
+                Arrays.asList("Alpha", "Beta")));
 
         int beta = after.indexOf(".name=Beta");
         int offset = after.indexOf(".xoffset=42");
@@ -954,8 +843,8 @@ public class testParseCS2Layout
                 + "zuletztBenutzt\n .name=Page One\n"
                 + "seite\n .name=Page One\n .xoffset=1\n .yoffset=3\n"
                 + "seite\n .id=2\n .name=Page Two\n",
-            folder -> org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder,
-                java.util.Arrays.asList("Page One", "Page Two")));
+            folder -> LayoutDiagram.writeLayoutIndex(folder,
+                Arrays.asList("Page One", "Page Two")));
 
         assertTrue(after.contains(".xoffset=1") && after.contains(".yoffset=3"),
             "the page with no stated id lost what the station wrote inside it.  An absent id is "
@@ -984,10 +873,10 @@ public class testParseCS2Layout
                 + "seite\n .id=7\n .name=Page One\n .xoffset=5\n",
             folder ->
             {
-                java.util.Map<String, String> renamed = new java.util.HashMap<>();
+                Map<String, String> renamed = new HashMap<>();
                 renamed.put("Page One", "Page Renamed");
-                org.traincontrol.base.LayoutDiagram.writeLayoutIndex(folder,
-                    java.util.Arrays.asList("Page Renamed"), renamed, 0, null);
+                LayoutDiagram.writeLayoutIndex(folder,
+                    Arrays.asList("Page Renamed"), renamed, 0, null);
             });
 
         assertTrue(after.contains(".name=Page Renamed"),
@@ -1006,15 +895,7 @@ public class testParseCS2Layout
     @Test
     public void testAnUnknownKeyOnAKnownComponentSurvivesASave() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=gerade\n"
-            + " .artikel=-1\n"
-            + " .sonderfarbe=blau\n";
+        String original = PAGE + element("0x101", "gerade", ".artikel=-1", ".sonderfarbe=blau");
 
         String written = roundTrip(original);
 
@@ -1022,6 +903,16 @@ public class testParseCS2Layout
             "a key this program does not read is still a key it may not delete:\n" + written);
 
         assertTrue(written.contains("blau"), "with its value:\n" + written);
+    }
+
+    /** One element of a page file: its square, its type and the lines after them. */
+    private static String element(String id, String type, String... lines)
+    {
+        StringBuilder out = new StringBuilder("element\n .id=" + id + "\n .typ=" + type + "\n");
+
+        for (String line : lines) out.append(' ').append(line).append('\n');
+
+        return out.toString();
     }
 
     /**
@@ -1039,34 +930,38 @@ public class testParseCS2Layout
      */
     private LayoutDiagram parsePage(String contents) throws Exception
     {
-        File folder = Files.createTempDirectory("tc-layout").toFile();
+        return parsePage(aFolder(), "Test", contents);
+    }
 
-        File config = new File(folder, "config");
-        File pages = new File(config, "gleisbilder");
+    /** Writes a layout of this one page into the folder, the page in the pages folder and the index beside it, and parses it. */
+    private static LayoutDiagram parsePage(File folder, String name, String contents) throws Exception
+    {
+        File pages = pagesOf(folder);
 
         assertTrue(pages.mkdirs(), "could not create " + pages);
 
-        Files.write(new File(pages, "Test.cs2").toPath(), contents.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(pages, name + ".cs2").toPath(), contents.getBytes(StandardCharsets.UTF_8));
 
-        // The index lives beside the gleisbilder folder, not inside it - config/gleisbild.cs2 is what
-        // getLayoutMasterURL asks for, and the pages are config/gleisbilder/<name>.cs2.
-        Files.write(new File(config, "gleisbild.cs2").toPath(),
-            ("[gleisbild]\nversion\n .major=1\ngroesse\nseite\n .id=1\n .name=Test\n")
+        Files.write(indexOf(folder).toPath(),
+            ("[gleisbild]\nversion\n .major=1\ngroesse\nseite\n .id=1\n .name=" + name + "\n")
                 .getBytes(StandardCharsets.UTF_8));
 
         String url = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
 
-        org.traincontrol.marklin.file.CS2File parser =
-            new org.traincontrol.marklin.file.CS2File(url, null);
+        CS2File parser = new CS2File(url, null);
 
         parser.setLayoutDataLoc(url);
 
-        List<LayoutDiagram> parsed =
-            parser.parseLayout(new java.util.LinkedList<org.traincontrol.marklin.MarklinAccessory>());
+        List<LayoutDiagram> parsed = parser.parseLayout(new LinkedList<>());
 
         assertFalse(parsed.isEmpty(), "the fixture page did not parse");
 
         return parsed.get(0);
+    }
+
+    private static File pagesOf(File folder)
+    {
+        return new File(folder, "config/gleisbilder");
     }
 
     /**
@@ -1093,15 +988,7 @@ public class testParseCS2Layout
     @Test
     public void testASignalKeepsItsExactTypeAndRotation() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=signal_f_hp01\n"
-            + " .drehung=1\n"
-            + " .artikel=12\n";
+        String original = PAGE + element("0x101", "signal_f_hp01", ".drehung=1", ".artikel=12");
 
         String written = roundTrip(original);
 
@@ -1118,17 +1005,7 @@ public class testParseCS2Layout
     @Test
     public void testAnArrayInAnUnmodelledElementKeepsItsShape() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x202\n"
-            + " .typ=weltraumbahnhof\n"
-            + " .artikel=7\n"
-            + " .plan\n"
-            + " ..gleis=3\n"
-            + " ..bahnsteig=b\n";
+        String original = PAGE + element("0x202", "weltraumbahnhof", ".artikel=7", ".plan", "..gleis=3", "..bahnsteig=b");
 
         String written = roundTrip(original);
 
@@ -1149,14 +1026,7 @@ public class testParseCS2Layout
     @Test
     public void testASemaphoreWithNoRotationDoesNotDriftOnSave() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=signal_f_hp01\n"
-            + " .artikel=12\n";
+        String original = PAGE + element("0x101", "signal_f_hp01", ".artikel=12");
 
         int meant = onlyComponent(parsePage(original)).getOrientation();
 
@@ -1173,15 +1043,7 @@ public class testParseCS2Layout
     @Test
     public void testATurnedSemaphoreComesBackTurnedTheSameWay() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=signal_f_hp01\n"
-            + " .drehung=1\n"
-            + " .artikel=12\n";
+        String original = PAGE + element("0x101", "signal_f_hp01", ".drehung=1", ".artikel=12");
 
         LayoutDiagram page = parsePage(original);
 
@@ -1200,16 +1062,7 @@ public class testParseCS2Layout
     @Test
     public void testACopiedComponentStillKnowsWhatTheFileSaid() throws Exception
     {
-        String original =
-            "[gleisbildseite]\n"
-            + "version\n"
-            + " .major=1\n"
-            + "element\n"
-            + " .id=0x101\n"
-            + " .typ=signal_f_hp01\n"
-            + " .drehung=1\n"
-            + " .artikel=12\n"
-            + " .weltraumbahnhof=42\n";
+        String original = PAGE + element("0x101", "signal_f_hp01", ".drehung=1", ".artikel=12", ".weltraumbahnhof=42");
 
         LayoutDiagramComponent parsed = onlyComponent(parsePage(original));
 
@@ -1228,41 +1081,19 @@ public class testParseCS2Layout
     @Test
     public void testACaseOnlyRenameDoesNotDeleteThePage() throws Exception
     {
-        File folder = Files.createTempDirectory("tc-rename").toFile();
+        File folder = aFolder();
 
-        File config = new File(folder, "config");
-        File pages = new File(config, "gleisbilder");
-
-        assertTrue(pages.mkdirs(), "could not create " + pages);
-
-        Files.write(new File(pages, "Main.cs2").toPath(),
-            ("[gleisbildseite]\nversion\n .major=1\nelement\n .id=0x101\n .typ=weiche\n .artikel=8\n")
-                .getBytes(StandardCharsets.UTF_8));
-
-        Files.write(new File(config, "gleisbild.cs2").toPath(),
-            ("[gleisbild]\nversion\n .major=1\ngroesse\nseite\n .id=1\n .name=Main\n")
-                .getBytes(StandardCharsets.UTF_8));
-
-        String url = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(url, null);
-        parser.setLayoutDataLoc(url);
-
-        List<LayoutDiagram> parsed = parser.parseLayout(new LinkedList<MarklinAccessory>());
-
-        assertFalse(parsed.isEmpty(), "the fixture page did not parse");
-
-        parsed.get(0).saveChanges("MAIN", false);
+        parsePage(folder, "Main", PAGE + element("0x101", "weiche", ".artikel=8")).saveChanges("MAIN", false);
 
         // PAGES, not files.  A page is found by the name the index gives it, so anything in this
         // folder that is not a .cs2 - the backup saveChanges keeps of a file it is about to rewrite -
         // is not a page and cannot become one.
-        File[] left = pages.listFiles((dir, name) -> name.endsWith(".cs2"));
+        File[] left = pagesOf(folder).listFiles((dir, name) -> name.endsWith(".cs2"));
 
         assertEquals(left.length, 1,
-            "a case-only rename should leave exactly one page: " + java.util.Arrays.toString(left));
+            "a case-only rename should leave exactly one page: " + Arrays.toString(left));
 
-        String kept = new String(Files.readAllBytes(left[0].toPath()), StandardCharsets.UTF_8);
+        String kept = DiskState.text(left[0]);
 
         assertTrue(kept.contains("weiche"),
             "the surviving file is not the page that was renamed:\n" + kept);
@@ -1283,7 +1114,7 @@ public class testParseCS2Layout
 
         try
         {
-            LayoutDiagram.writeLayoutIndex(null, new ArrayList<String>(java.util.Arrays.asList("A")), null, 0, null);
+            LayoutDiagram.writeLayoutIndex(null, new ArrayList<String>(Arrays.asList("A")), null, 0, null);
 
             assertFalse(stray.exists(), "a null layout path wrote an index under a folder called null");
         }
@@ -1336,16 +1167,16 @@ public class testParseCS2Layout
             + "CUSTOM_PERM_SCISSORS custom_perm_scissors layout.scissorSwitchStatic custom_perm_scissors, "
             + "CUSTOM_SCISSORS custom_scissors layout.scissorSwitch hosentraeger, TEXT - layout.textLabel text";
 
-        assertEquals(names.split(", ").length, LayoutDiagramComponent.componentType.values().length, "a type is missing here");
+        assertEquals(names.split(", ").length, componentType.values().length, "a type is missing here");
 
         for (String row : names.split(", "))
         {
             String[] f = row.split(" ");
-            LayoutDiagramComponent.componentType type = LayoutDiagramComponent.componentType.valueOf(f[0]);
+            componentType type = componentType.valueOf(f[0]);
             LayoutDiagramComponent tile = new LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0, MM2);
 
             assertEquals(tile.getTypeName(), f[1].equals("-") ? "" : f[1], f[0] + "'s icon file");
-            assertEquals(tile.getUserFriendlyTypeName(), org.traincontrol.util.I18n.t(f[2]), f[0] + "'s display name");
+            assertEquals(tile.getUserFriendlyTypeName(), I18n.t(f[2]), f[0] + "'s display name");
             assertEquals(LayoutDiagramComponent.getTypeString(type), f[3], f[0] + "'s file word");
         }
 
@@ -1366,23 +1197,27 @@ public class testParseCS2Layout
             + "hosentraeger custom_scissors/CUSTOM_SCISSORS/CUSTOM_PERM_SCISSORS; "
             + "custom_perm_scissors/CUSTOM_PERM_SCISSORS/CUSTOM_PERM_SCISSORS";
 
-        java.lang.reflect.Method read = Reflect.method(CS2File.class, "getComponentType", String.class, int.class);
-
         for (String row : words.split("; "))
         {
             String[] f = row.split("/");
 
             for (String word : f[0].split(" "))
             {
-                assertEquals(read.invoke(parser, word, 1), LayoutDiagramComponent.componentType.valueOf(f[1]), word);
-                assertEquals(read.invoke(parser, word, 0), LayoutDiagramComponent.componentType.valueOf(f[2]), word);
-                assertEquals(read.invoke(parser, word, -1), LayoutDiagramComponent.componentType.valueOf(f[2]), word);
+                assertEquals(typeOf(word, 1), componentType.valueOf(f[1]), word);
+                assertEquals(typeOf(word, 0), componentType.valueOf(f[2]), word);
+                assertEquals(typeOf(word, -1), componentType.valueOf(f[2]), word);
             }
         }
 
         for (String unknown : new String[] {"Gerade", "weiche", "", "custom_perm_text"})
         {
-            assertNull(read.invoke(parser, unknown, 1), "an unknown word is no type: " + unknown);
+            assertNull(typeOf(unknown, 1), "an unknown word is no type: " + unknown);
         }
+    }
+
+    /** The type the parser reads from a file's word at this address. */
+    private componentType typeOf(String word, int address)
+    {
+        return Reflect.call(CS2File.class, parser, "getComponentType", word, address);
     }
 }
