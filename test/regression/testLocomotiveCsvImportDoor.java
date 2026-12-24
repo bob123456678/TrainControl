@@ -1,31 +1,52 @@
 package regression;
 
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import javax.swing.AbstractButton;
+import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JRadioButton;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ChoiceTable;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import support.Reflect;
+import support.Components;
+import support.DialogWatch;
+import support.DiskState;
+import support.MainWindow;
+import support.PopupShape;
+import support.Questions;
 import support.SandboxedWindow;
 
 /**
@@ -55,7 +76,7 @@ public class testLocomotiveCsvImportDoor
         /** Every dialog's title, in the order they showed. */
         final List<String> titles = Collections.synchronizedList(new ArrayList<>());
         final List<String> said = Collections.synchronizedList(new ArrayList<>());
-        final List<support.PopupShape> saidShapes = Collections.synchronizedList(new ArrayList<>());
+        final List<PopupShape> saidShapes = Collections.synchronizedList(new ArrayList<>());
         /** The titles of the dialogs that stood lower than an always-on-top main window, so under it. */
         final List<String> under = Collections.synchronizedList(new ArrayList<>());
     }
@@ -108,21 +129,21 @@ public class testLocomotiveCsvImportDoor
     {
         final int[] gaps = new int[2];
 
-        press(ui, file, CANCEL, s -> s.answered, () -> support.Components.run(() ->
+        press(ui, file, CANCEL, s -> s.answered, () -> Components.run(() ->
         {
-            List<javax.swing.JTextArea> sentence = support.Components.all(asking, javax.swing.JTextArea.class, a -> true);
-            javax.swing.JLabel heading = support.Components.all(asking, javax.swing.JLabel.class,
+            List<JTextArea> sentence = Components.all(asking, JTextArea.class, a -> true);
+            JLabel heading = Components.all(asking, JLabel.class,
                 l -> l.getText() != null && l.getText().startsWith("Locomotives that may already")).get(0);
-            org.traincontrol.gui.widgets.ChoiceTable table = support.Components.all(asking,
-                org.traincontrol.gui.widgets.ChoiceTable.class, t -> true).get(0);
-            java.awt.Rectangle head = SwingUtilities.convertRectangle(heading.getParent().getParent(),
+            ChoiceTable table = Components.all(asking,
+                ChoiceTable.class, t -> true).get(0);
+            Rectangle head = SwingUtilities.convertRectangle(heading.getParent().getParent(),
                 heading.getParent().getBounds(), asking);
-            java.awt.Rectangle grid = SwingUtilities.convertRectangle(table.getParent(), table.getBounds(), asking);
+            Rectangle grid = SwingUtilities.convertRectangle(table.getParent(), table.getBounds(), asking);
 
             gaps[0] = heading.getParent().getY();
             if (!sentence.isEmpty())
             {
-                java.awt.Rectangle text = SwingUtilities.convertRectangle(sentence.get(0).getParent(),
+                Rectangle text = SwingUtilities.convertRectangle(sentence.get(0).getParent(),
                     sentence.get(0).getBounds(), asking);
                 gaps[0] = head.y - (text.y + text.height);
             }
@@ -171,18 +192,18 @@ public class testLocomotiveCsvImportDoor
     private static int popupWidth(TrainControlUI ui, File file, int width) throws Exception
     {
         final int[] shown = new int[2];
-        final java.awt.Dimension was = support.Components.onTheEventThread(() -> ui.getSize());
-        final java.awt.Dimension least = support.Components.onTheEventThread(() -> ui.getMinimumSize());
+        final Dimension was = Components.onTheEventThread(() -> ui.getSize());
+        final Dimension least = Components.onTheEventThread(() -> ui.getMinimumSize());
 
         try
         {
-            support.Components.run(() ->
+            Components.run(() ->
             {
-                ui.setMinimumSize(new java.awt.Dimension(300, 300));
+                ui.setMinimumSize(new Dimension(300, 300));
                 ui.setSize(width, was.height);
                 ui.setVisible(true);
             });
-            press(ui, file, CANCEL, s -> s.answered, () -> support.Components.run(() ->
+            press(ui, file, CANCEL, s -> s.answered, () -> Components.run(() ->
             {
                 shown[0] = SwingUtilities.getWindowAncestor(asking).getWidth();
                 shown[1] = ui.getWidth();
@@ -190,7 +211,7 @@ public class testLocomotiveCsvImportDoor
         }
         finally
         {
-            support.Components.run(() ->
+            Components.run(() ->
             {
                 ui.setMinimumSize(least);
                 ui.setVisible(false);
@@ -225,10 +246,10 @@ public class testLocomotiveCsvImportDoor
     {
         final Seen seen = new Seen();
         final boolean[] going = {true};
-        final java.util.Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        final Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
         // Stopped as it wakes, so a watcher left from an earlier press never answers the next press's question
-        Thread answering = new Thread(() -> support.DialogWatch.untilStillGoing(() -> going[0], 150, dialog ->
+        Thread answering = new Thread(() -> DialogWatch.untilStillGoing(() -> going[0], 150, dialog ->
         {
             if (handled.add(dialog))
             {
@@ -237,7 +258,7 @@ public class testLocomotiveCsvImportDoor
                 if (ui.isAlwaysOnTop() && !dialog.isAlwaysOnTop()) seen.under.add(dialog.getTitle());
             }
 
-            JFileChooser chooser = support.Components.inside(dialog.getContentPane(), JFileChooser.class);
+            JFileChooser chooser = Components.inside(dialog.getContentPane(), JFileChooser.class);
 
             if (chooser != null)
             {
@@ -261,11 +282,11 @@ public class testLocomotiveCsvImportDoor
                 return;
             }
 
-            JOptionPane pane = support.Components.inside(dialog.getContentPane(), JOptionPane.class);
+            JOptionPane pane = Components.inside(dialog.getContentPane(), JOptionPane.class);
 
             if (pane == null || !handled.add(pane)) return;
 
-            support.PopupShape shape = support.PopupShape.of(pane);
+            PopupShape shape = PopupShape.of(pane);
 
             if (I18n.t("loc.ui.importCsvTitle").equals(dialog.getTitle()))
             {
@@ -299,16 +320,16 @@ public class testLocomotiveCsvImportDoor
 
         try
         {
-            final JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, doorField);
+            final JMenuItem door = MainWindow.part(ui, doorField);
 
             assertNotNull(door, "the Locomotives menu has no " + doorField + " item");
 
             SwingUtilities.invokeLater(door::doClick);
 
-            support.Components.waitFor(() -> until.test(seen), 60000);
+            Components.waitFor(() -> until.test(seen), 60000);
 
             // WHATEVER ELSE IT POSTS
-            support.Components.settle();
+            Components.settle();
         }
         finally
         {
@@ -320,22 +341,7 @@ public class testLocomotiveCsvImportDoor
 
     private static void inAWindow(Claim claim) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
-        {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            TrainControlUI window = sandboxed.hold(SandboxedWindow.openSettled());
-
-            claim.check(window, (MarklinControlStation) window.getModel());
-        }
-        finally
-        {
-            sandboxed.close();
-        }
+        SandboxedWindow.with("live-snapshot", ui -> claim.check(ui, (MarklinControlStation) ui.getModel()));
     }
 
     private static File write(String text) throws Exception
@@ -457,8 +463,7 @@ public class testLocomotiveCsvImportDoor
 
                 assertTrue(said.startsWith(words(I18n.f("loc.ui.infoImportCsvDone", 1, 1))), said);
                 assertTrue(said.contains(words(I18n.f("loc.ui.infoImportCsvReaddressed", 1))), said);
-                assertEquals(seen.saidShapes.get(0).details, Collections.singletonList(I18n.f("loc.ui.importCsvSkippedLine", 4) + ": "
-                    + I18n.f("loc.ui.importCsvReasonCells", I18n.f("loc.ui.importCsvBadCell", "Address", "xx"))),
+                assertEquals(seen.saidShapes.get(0).details, Collections.singletonList(skipped(4, cell("Address", "xx"))),
                     "the skipped row's line and reason are not named");
 
                 Locomotive added = model.getLocByName("FR049 door new");
@@ -497,14 +502,10 @@ public class testLocomotiveCsvImportDoor
             + "FR049 door two,,MFX,51,150,0:00:00,0,19x0,,,\n" + "FR049 door fine,,MFX,52,0,0:00:00,0,0,,,\n"
             + "FR049 door kept,,DCC,21,101,0:00:00,0,0,,,\n");
 
-        assertEquals(lines, java.util.Arrays.asList(
-            I18n.f("loc.ui.importCsvSkippedLine", 2) + ": " + I18n.f("loc.ui.importCsvReasonCells",
-                I18n.f("loc.ui.importCsvBadCell", "Start Year", "c. 1950")),
-            I18n.f("loc.ui.importCsvSkippedLine", 3) + ": " + I18n.f("loc.ui.importCsvReasonCells",
-                I18n.f("loc.ui.importCsvBadCell", "PreferredSpeed", "150") + ", "
-                + I18n.f("loc.ui.importCsvBadCell", "End Year", "19x0")),
-            I18n.f("loc.ui.importCsvSkippedLine", 5) + ": " + I18n.f("loc.ui.importCsvReasonCells",
-                I18n.f("loc.ui.importCsvBadCell", "PreferredSpeed", "101"))), "the skipped rows do not name their cells");
+        assertEquals(lines, Arrays.asList(
+            skipped(2, cell("Start Year", "c. 1950")),
+            skipped(3, cell("PreferredSpeed", "150"), cell("End Year", "19x0")),
+            skipped(5, cell("PreferredSpeed", "101"))), "the skipped rows do not name their cells");
     }
 
     /**
@@ -517,13 +518,12 @@ public class testLocomotiveCsvImportDoor
     @Test
     public void testNothingToImportNamesTheSkippedCell() throws Exception
     {
-        support.PopupShape said = shapeOfImporting("FR049 door only,,MFX,50,0,0:00:00,c. 1950,0,,,\n");
+        PopupShape said = shapeOfImporting("FR049 door only,,MFX,50,0,0:00:00,c. 1950,0,,,\n");
 
         assertEquals(words(said.sentence), words(I18n.f("loc.ui.infoImportCsvNothing", 1)), "the nothing-to-import"
             + " message does not say so, or miscounts the skipped row");
         assertEquals(said.details, Collections.singletonList(
-            I18n.f("loc.ui.importCsvSkippedLine", 2) + ": " + I18n.f("loc.ui.importCsvReasonCells",
-                I18n.f("loc.ui.importCsvBadCell", "Start Year", "c. 1950"))), "the nothing-to-import message does not name the cell");
+            skipped(2, cell("Start Year", "c. 1950"))), "the nothing-to-import message does not name the cell");
     }
 
     /**
@@ -549,7 +549,7 @@ public class testLocomotiveCsvImportDoor
                 assertTrue(lines.size() >= 3 && !lines.get(1).contains("\""), "precondition: the export has no plain"
                     + " first row and a second to merge: " + lines.size() + " lines");
 
-                int year = java.util.Arrays.asList(lines.get(0).split(",")).indexOf("Start Year");
+                int year = Arrays.asList(lines.get(0).split(",")).indexOf("Start Year");
                 String[] first = lines.get(1).split(",", -1);
 
                 first[year] = "c. 1950";
@@ -561,8 +561,7 @@ public class testLocomotiveCsvImportDoor
                 assertEquals(seen.said.size(), 1, "the door said: " + seen.said);
                 assertTrue(words(seen.said.get(0)).contains(words(I18n.f("loc.ui.infoImportCsvSkipped", 1))),
                     "the summary does not say one row was skipped: " + seen.said.get(0));
-                assertTrue(seen.saidShapes.get(0).details.contains(I18n.f("loc.ui.importCsvSkippedLine", 2) + ": "
-                    + I18n.f("loc.ui.importCsvReasonCells", I18n.f("loc.ui.importCsvBadCell", "Start Year", "c. 1950"))),
+                assertTrue(seen.saidShapes.get(0).details.contains(skipped(2, cell("Start Year", "c. 1950"))),
                     "the summary does not name line 2 and its Start Year: " + seen.saidShapes.get(0).details);
                 assertEquals(everyLocomotive(model), before, "importing the export changed a locomotive, "
                     + first[0] + "'s skipped row included");
@@ -591,13 +590,13 @@ public class testLocomotiveCsvImportDoor
         {
             window[0] = ui;
 
-            final JMenuItem onTop = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "windowAlwaysOnTopMenuItem");
+            final JMenuItem onTop = MainWindow.part(ui, "windowAlwaysOnTopMenuItem");
             final boolean was = onTop.isSelected();
             File file = new File(System.getProperty("java.io.tmpdir"), "tc-export-" + System.nanoTime() + ".csv");
 
             try
             {
-                if (!was) SwingUtilities.invokeAndWait(onTop::doClick);
+                if (!was) Components.run(onTop::doClick);
 
                 assertTrue(ui.isAlwaysOnTop(), "precondition: Always on Top did not put the window on top");
 
@@ -609,7 +608,7 @@ public class testLocomotiveCsvImportDoor
             }
             finally
             {
-                if (onTop.isSelected() != was) SwingUtilities.invokeAndWait(onTop::doClick);
+                if (onTop.isSelected() != was) Components.run(onTop::doClick);
 
                 file.delete();
             }
@@ -619,23 +618,25 @@ public class testLocomotiveCsvImportDoor
     }
 
     /**
-     * Canceling the Save window Export to CSV opens at once ends the export: no panel and no message follow (OB-525).
+     * Canceling the Save window an export opens at once ends the export: no panel and no message follow (OB-525).
      *
      * MUTATION: show the panel whatever `JsonExportPanel.isCancelled()` says and the export window opens after Cancel.
      */
-    @Test
-    public void testCancelingTheCsvExportsSaveWindowEndsTheExport() throws Exception
+    @Test(dataProvider = "exports")
+    public void testCancelingAnExportsSaveWindowEndsTheExport(String export, String door, String title) throws Exception
     {
-        inAWindow((ui, model) ->
-            cancelTheSaveWindow(ui, "exportLocsToCSVMenuItem", I18n.t("loc.ui.dialogExportLocomotiveData")));
+        inAWindow((ui, model) -> cancelTheSaveWindow(ui, door, I18n.t(title)));
     }
 
-    /** The same for Export Routes. */
-    @Test
-    public void testCancelingTheRoutesExportsSaveWindowEndsTheExport() throws Exception
+    /** The menu items that export into a Save window: the item, its field in the window, its export window's title. */
+    @DataProvider(name = "exports")
+    public static Object[][] exports()
     {
-        inAWindow((ui, model) ->
-            cancelTheSaveWindow(ui, "exportRoutesMenuItem", I18n.t("route.ui.dialogExportRouteData")));
+        return new Object[][]
+        {
+            {"Export to CSV", "exportLocsToCSVMenuItem", "loc.ui.dialogExportLocomotiveData"},
+            {"Export Routes", "exportRoutesMenuItem", "route.ui.dialogExportRouteData"}
+        };
     }
 
     /** Cancels the door's Save window, waits until it is gone, and looks for the export's window `title`. */
@@ -647,17 +648,16 @@ public class testLocomotiveCsvImportDoor
 
             assertTrue(seen.chose, door + ": the export's chooser never showed");
 
-            support.Components.waitFor(() -> !showing(null), 60000);
+            Components.waitFor(() -> !aChooserShows(), 60000);
 
-            SwingUtilities.invokeAndWait(() -> { });
-            SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(2);
 
-            assertFalse(showing(title), door + ": the export window opened after Cancel");
+            assertNull(Questions.titled(title), door + ": the export window opened after Cancel");
             assertEquals(seen.said, Collections.emptyList(), door + ": a message followed Cancel");
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 for (java.awt.Window each : java.awt.Window.getWindows())
                 {
@@ -673,17 +673,12 @@ public class testLocomotiveCsvImportDoor
             || I18n.t("route.ui.dialogExportRouteData").equals(dialog.getTitle());
     }
 
-    /** Whether a dialog titled `title` is showing, or, for null, one holding a file chooser. */
-    private static boolean showing(String title)
+    private static boolean aChooserShows()
     {
         for (java.awt.Window each : java.awt.Window.getWindows())
         {
-            if (!each.isShowing() || !(each instanceof javax.swing.JDialog)) continue;
-
-            javax.swing.JDialog dialog = (javax.swing.JDialog) each;
-
-            if (title == null ? support.Components.inside(dialog.getContentPane(), JFileChooser.class) != null
-                : title.equals(dialog.getTitle())) return true;
+            if (each.isShowing() && each instanceof JDialog
+                && Components.inside(((JDialog) each).getContentPane(), JFileChooser.class) != null) return true;
         }
 
         return false;
@@ -711,7 +706,7 @@ public class testLocomotiveCsvImportDoor
     /** The message the door says after importing a file of these rows; the locomotives made are deleted. */
     private static support.PopupShape shapeOfImporting(String rows) throws Exception
     {
-        List<support.PopupShape> shape = new ArrayList<>();
+        List<PopupShape> shape = new ArrayList<>();
 
         inAWindow((ui, model) ->
         {
@@ -779,11 +774,10 @@ public class testLocomotiveCsvImportDoor
             {
                 model.go();
                 model.waitForPowerState(true);
-                rolling.setSpeed(30);
-                rolling.waitForSpeedAtOrAbove(1);
+                setOff(rolling, 30);
 
                 // The simulated station does not echo a stop, so the power is set where the model keeps it
-                if (powerOff) Reflect.field(MarklinControlStation.class, "powerState").setBoolean(model, false);
+                if (powerOff) MainWindow.power(ui, model, false);
 
                 assertTrue(!powerOff || rolling.getSpeed() > 0, "precondition: the train's speed did not stay showing");
 
@@ -796,8 +790,7 @@ public class testLocomotiveCsvImportDoor
             }
             finally
             {
-                rolling.setSpeed(0);
-                rolling.waitForSpeedBelow(1);
+                halt(rolling);
                 model.stop();
                 model.waitForPowerState(false);
                 file.delete();
@@ -873,10 +866,40 @@ public class testLocomotiveCsvImportDoor
         });
     }
 
-    /** Puts a locomotive on the first free point of the layout; the point, to be emptied afterwards. */
-    private static org.traincontrol.automation.Point stand(MarklinControlStation model, Locomotive l)
+    private static void setOff(Locomotive train, int speed)
     {
-        for (org.traincontrol.automation.Point point : model.getAutoLayout().getPoints())
+        train.setSpeed(speed);
+        train.waitForSpeedAtOrAbove(1);
+    }
+
+    private static void halt(Locomotive train)
+    {
+        train.setSpeed(0);
+        train.waitForSpeedBelow(1);
+    }
+
+    /** A route that fires this locomotive's F1 after 20 s, so while it runs it drives the locomotive. */
+    private static void aRouteDriving(MarklinControlStation model, String route, String train)
+    {
+        RouteCommand fires = RouteCommand.RouteCommandFunction(train, 1, true);
+
+        fires.setDelay(20000);
+        model.newRoute(route, new ArrayList<>(Collections.singletonList(fires)), 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+    }
+
+    /** Runs it on a thread of its own, and waits until it does. */
+    private static void start(MarklinControlStation model, String route)
+    {
+        new Thread(() -> model.execRoute(route)).start();
+
+        Components.waitFor(() -> model.getRoute(route).isExecuting(), 5000);
+    }
+
+    /** Puts a locomotive on the first free point of the layout; the point, to be emptied afterwards. */
+    private static Point stand(MarklinControlStation model, Locomotive l)
+    {
+        for (Point point : model.getAutoLayout().getPoints())
         {
             if (point.getCurrentLocomotive() == null)
             {
@@ -943,13 +966,13 @@ public class testLocomotiveCsvImportDoor
 
             if (ontoTheMember)
             {
-                java.util.Map<String, Double> link = new HashMap<>();
+                Map<String, Double> link = new HashMap<>();
 
                 link.put(member.getName(), 1.0);
                 head.setLinkedLocomotives(link);
             }
 
-            org.traincontrol.automation.Point point = stand(model, head);
+            Point point = stand(model, head);
             File file = write(HEADER + "FR049 door other,,MM2," + (ontoTheMember ? 73 : 72) + ",0,0:00:00,0,0,,\n");
 
             try
@@ -1009,15 +1032,14 @@ public class testLocomotiveCsvImportDoor
         {
             Locomotive standing = model.newMM2Locomotive("FR049 door leaves", 70);
             Locomotive rolling = model.newMM2Locomotive("FR049 door arrives", 71);
-            org.traincontrol.automation.Point point = stand(model, standing);
+            Point point = stand(model, standing);
             File file = write(HEADER + "FR049 door leaves,,MM2,75,0,0:00:00,0,0,,\nFR049 door arrives,,MM2,70,0,0:00:00,0,0,,\n");
 
             try
             {
                 model.go();
                 model.waitForPowerState(true);
-                rolling.setSpeed(40);
-                rolling.waitForSpeedAtOrAbove(1);
+                setOff(rolling, 40);
 
                 Seen seen = press(ui, file, IMPORT, s -> !s.said.isEmpty());
 
@@ -1028,8 +1050,7 @@ public class testLocomotiveCsvImportDoor
             }
             finally
             {
-                rolling.setSpeed(0);
-                rolling.waitForSpeedBelow(1);
+                halt(rolling);
                 model.stop();
                 model.waitForPowerState(false);
                 point.setLocomotive(null);
@@ -1058,8 +1079,7 @@ public class testLocomotiveCsvImportDoor
             {
                 Seen seen = press(ui, file, IMPORT, s -> !s.said.isEmpty(), () ->
                 {
-                    behind.setSpeed(40);
-                    behind.waitForSpeedAtOrAbove(1);
+                    setOff(behind, 40);
                 });
 
                 assertNotNull(seen.question, "precondition: the door did not ask");
@@ -1068,8 +1088,7 @@ public class testLocomotiveCsvImportDoor
             }
             finally
             {
-                behind.setSpeed(0);
-                behind.waitForSpeedBelow(1);
+                halt(behind);
                 file.delete();
                 model.deleteLoc("FR049 door behind");
             }
@@ -1122,21 +1141,13 @@ public class testLocomotiveCsvImportDoor
 
             model.newMM2Locomotive(loc, 63);
 
-            List<RouteCommand> commands = new ArrayList<>();
-            RouteCommand fires = RouteCommand.RouteCommandFunction(loc, 1, true);
-
-            fires.setDelay(20000);
-            commands.add(fires);
-
-            model.newRoute(route, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            aRouteDriving(model, route, loc);
 
             File file = write(HEADER + loc + ",,MM2,63,50,9:00:00,0,0,,Merged\n");
 
             try
             {
-                new Thread(() -> model.execRoute(route)).start();
-
-                support.Components.waitFor(() -> model.getRoute(route).isExecuting(), 5000);
+                start(model, route);
 
                 assertNotNull(model.runningRouteDriving(loc), "precondition: the route is not driving the locomotive");
 
@@ -1193,7 +1204,7 @@ public class testLocomotiveCsvImportDoor
     /** An address no locomotive holds, counting down from `from`. */
     private static int freeAddress(MarklinControlStation model, int from)
     {
-        java.util.Set<Integer> held = new java.util.HashSet<>();
+        Set<Integer> held = new HashSet<>();
 
         for (Locomotive l : model.getLocomotives()) held.add(l.getAddress());
 
@@ -1231,7 +1242,7 @@ public class testLocomotiveCsvImportDoor
             }
         }
 
-        return out.append(field).toString().getBytes(java.nio.charset.Charset.forName("windows-1252"));
+        return out.append(field).toString().getBytes(Charset.forName("windows-1252"));
     }
 
     /**
@@ -1300,8 +1311,7 @@ public class testLocomotiveCsvImportDoor
 
             try
             {
-                String text = new String(Files.readAllBytes(exportThroughTheMenu(ui, file).toPath()),
-                    StandardCharsets.UTF_8).replace("\uFEFF", "");
+                String text = DiskState.text(exportThroughTheMenu(ui, file)).replace("\uFEFF", "");
                 String row = "\n" + moved + ",,MFX," + from + ",";
 
                 assertTrue(text.contains(row), "precondition: the export has no plain row for " + moved);
@@ -1309,7 +1319,7 @@ public class testLocomotiveCsvImportDoor
                 text = text.replace(row, "\n" + moved + ",,MFX," + to + ",") + (text.endsWith("\n") ? "" : "\n") + added
                     + ",,MFX," + freeAddress(model, 12000) + ",0,0:00:00,0,0,,,\n";
 
-                assertTrue(java.nio.charset.Charset.forName("windows-1252").newEncoder().canEncode(text),
+                assertTrue(Charset.forName("windows-1252").newEncoder().canEncode(text),
                     "precondition: the export holds a name the Windows code page cannot save");
 
                 Files.write(file.toPath(), asExcelSavesIt(text));
@@ -1404,10 +1414,12 @@ public class testLocomotiveCsvImportDoor
         });
     }
 
-    /** Runs `look` while the question shows; a failure is kept in `failed`, so the question is still answered. */
-    private static Runnable safely(List<String> failed, Runnable look)
+    /** The same, for a `look` at the question that may itself fail: it is still answered, and what failed fails here. */
+    private static Seen pressLooking(TrainControlUI ui, File file, String answer, java.util.function.Predicate<Seen> until,
+        Runnable look) throws Exception
     {
-        return () ->
+        final List<String> failed = new ArrayList<>();
+        final Seen seen = press(ui, file, answer, until, () ->
         {
             try
             {
@@ -1417,7 +1429,11 @@ public class testLocomotiveCsvImportDoor
             {
                 failed.add(String.valueOf(t));
             }
-        };
+        });
+
+        assertEquals(failed, Collections.emptyList());
+
+        return seen;
     }
 
     /** The selected radios of the question's table, by name ("row:ANSWER"), top to bottom. */
@@ -1425,8 +1441,8 @@ public class testLocomotiveCsvImportDoor
     {
         List<String> out = new ArrayList<>();
 
-        for (javax.swing.JRadioButton b : support.Components.all(asking, javax.swing.JRadioButton.class,
-            javax.swing.JRadioButton::isSelected)) out.add(b.getName());
+        for (JRadioButton b : Components.all(asking, JRadioButton.class,
+            JRadioButton::isSelected)) out.add(b.getName());
 
         return out;
     }
@@ -1434,10 +1450,27 @@ public class testLocomotiveCsvImportDoor
     /** Clicks the question's control named `name`, or saying `text` when name is null, and waits for what it does. */
     private static void click(String name, String text)
     {
-        javax.swing.AbstractButton b = name != null ? support.Components.named(asking, name,
-            javax.swing.AbstractButton.class) : support.Components.withText(asking, text);
+        AbstractButton b = name != null ? Components.named(asking, name,
+            AbstractButton.class) : Components.withText(asking, text);
 
-        support.Components.run(() -> b.doClick());
+        Components.run(() -> b.doClick());
+    }
+
+    /** The message's line for a skipped row of the file: its number, and each cell that could not be read. */
+    private static String skipped(int line, String... cells)
+    {
+        return skippedFor(line, I18n.f("loc.ui.importCsvReasonCells", String.join(", ", cells)));
+    }
+
+    private static String skippedFor(int line, String reason)
+    {
+        return I18n.f("loc.ui.importCsvSkippedLine", line) + ": " + reason;
+    }
+
+    /** A cell that could not be read, by the heading the file has and the value in it. */
+    private static String cell(String heading, String value)
+    {
+        return I18n.f("loc.ui.importCsvBadCell", heading, value);
     }
 
     /** What the question says of the new and the merged counts: a count of 0 is left out, and 1 reads in the singular. */
@@ -1475,14 +1508,13 @@ public class testLocomotiveCsvImportDoor
             final int free = freeAddress(model, held - 1);
             File file = write(HEADER + mfx(twin, held) + mfx(alone, free));
             File plain = write(HEADER + mfx(alone, free));
-            List<String> rows = new ArrayList<>(), none = new ArrayList<>(), failed = new ArrayList<>();
+            List<String> rows = new ArrayList<>(), none = new ArrayList<>();
 
             try
             {
                 Map<String, String> before = everyLocomotive(model);
-                Seen seen = press(ui, file, CANCEL, s -> s.answered, safely(failed, () -> rows.addAll(picked())));
+                Seen seen = pressLooking(ui, file, CANCEL, s -> s.answered, () -> rows.addAll(picked()));
 
-                assertEquals(failed, Collections.emptyList());
                 assertEquals(rows, Collections.singletonList(twin + ":MERGE"),
                     "the table is not one row for the possible duplicate, on Merge");
                 assertTrue(words(seen.question).startsWith(words(counts(1, 0))),
@@ -1494,9 +1526,8 @@ public class testLocomotiveCsvImportDoor
                 assertEquals(everyLocomotive(model), before, "Cancel imported something");
                 assertTrue(seen.said.isEmpty(), "Cancel went on to say something: " + seen.said);
 
-                press(ui, plain, CANCEL, s -> s.answered, safely(failed, () -> none.addAll(picked())));
+                pressLooking(ui, plain, CANCEL, s -> s.answered, () -> none.addAll(picked()));
 
-                assertEquals(failed, Collections.emptyList());
                 assertTrue(none.isEmpty(), "a file with no possible duplicate showed a table: " + none);
             }
             finally
@@ -1522,11 +1553,11 @@ public class testLocomotiveCsvImportDoor
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout layout = model.getAutoLayout();
-            org.traincontrol.automation.Point standing = null;
+            Layout layout = model.getAutoLayout();
+            Point standing = null;
 
             // A train standing alone at its decoder address, so its Merge is offered
-            for (org.traincontrol.automation.Point p : layout.getPoints())
+            for (Point p : layout.getPoints())
             {
                 Locomotive l = p.getCurrentLocomotive();
                 long sharing = l == null ? 0 : model.getLocomotives().stream().filter(o -> o.getAddress()
@@ -1537,7 +1568,7 @@ public class testLocomotiveCsvImportDoor
 
             assertNotNull(standing, "precondition: no train stands alone at its address in the snapshot");
 
-            final org.traincontrol.automation.Point stands = standing;
+            final Point stands = standing;
             final Locomotive train = stands.getCurrentLocomotive();
             final String was = train.getName(), both = "FR249 door both", left = "FR249 door left", taken = "FR249 door took";
             final String bothHere = "FR249 door both here", leftHere = "FR249 door left here";
@@ -1549,26 +1580,24 @@ public class testLocomotiveCsvImportDoor
 
             model.newMFXLocomotive(leftHere, b);
 
-            org.traincontrol.automation.TimetablePath entry = new org.traincontrol.automation.TimetablePath(train,
+            TimetablePath entry = new TimetablePath(train,
                 Collections.singletonList(layout.getEdges().iterator().next()), 0);
 
             layout.getTimetable().add(entry);
 
             File file = write(HEADER + mfx(both, a) + mfx(left, b) + taken + ",," + train.getDecoderType() + ","
                 + train.getAddress() + ",0,0:00:00,0,0,,\n");
-            List<String> failed = new ArrayList<>();
             final int unsettled = model.getUnsettledCount();
 
             try
             {
-                Seen seen = press(ui, file, IMPORT, s -> !s.said.isEmpty(), safely(failed, () ->
+                Seen seen = pressLooking(ui, file, IMPORT, s -> !s.said.isEmpty(), () ->
                 {
                     click(both + ":BOTH", null);
                     click(left + ":IGNORE", null);
                     click(taken + ":MERGE", null);
-                }));
+                });
 
-                assertEquals(failed, Collections.emptyList());
                 assertNotNull(model.getLocByName(both), "Keep Both did not add the file's locomotive");
                 assertNotNull(model.getLocByName(bothHere), "Keep Both lost the locomotive here");
                 assertNull(model.getLocByName(left), "Ignore added the file's locomotive");
@@ -1621,15 +1650,13 @@ public class testLocomotiveCsvImportDoor
             here.raiseTotalRuntimeTo(3600000L, "2026-01-02");
 
             File file = write(HEADER + name + ",,MFX," + address + ",25,0:00:00,1960,0,DB,\n");
-            List<String> failed = new ArrayList<>();
             final int unsettled = model.getUnsettledCount();
 
             try
             {
-                Seen seen = press(ui, file, IMPORT, s -> !s.said.isEmpty(), safely(failed, () -> click(name + ":REPLACE",
-                    null)));
+                Seen seen = pressLooking(ui, file, IMPORT, s -> !s.said.isEmpty(), () -> click(name + ":REPLACE",
+                    null));
 
-                assertEquals(failed, Collections.emptyList());
                 assertTrue(model.getLocByName(name) == here && model.getLocByName(was) == null,
                     "Replace did not rename the locomotive here");
                 assertEquals(here.getFunctionTypes(), new int[here.getNumF()], "Replace kept the functions");
@@ -1687,83 +1714,77 @@ public class testLocomotiveCsvImportDoor
             model.newMFXLocomotive(held, t);
 
             final int d = freeAddress(model, t - 1);
-            RouteCommand fires = RouteCommand.RouteCommandFunction(driven, 1, true);
 
             model.newMFXLocomotive(driven, d);
-            fires.setDelay(20000);
-            model.newRoute(route, new ArrayList<>(Collections.singletonList(fires)), 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            aRouteDriving(model, route, driven);
 
             File file = write(HEADER + mfx(sNew, s) + mfx(lNew, l) + mfx(listed, l) + mfx(rNew, r) + mfx(dNew, d)
                 + mfx(t1, t) + mfx(t2, t));
-            List<String> failed = new ArrayList<>(), reasons = new ArrayList<>(), onReplace = new ArrayList<>();
+            List<String> notGrayed = new ArrayList<>(), reasons = new ArrayList<>(), onReplace = new ArrayList<>();
             List<String> onIgnore = new ArrayList<>(), tookTip = new ArrayList<>(), start = new ArrayList<>();
 
             try
             {
                 model.go();
                 model.waitForPowerState(true);
-                moving.setSpeed(30);
-                moving.waitForSpeedAtOrAbove(1);
-                new Thread(() -> model.execRoute(route)).start();
-                support.Components.waitFor(() -> model.getRoute(route).isExecuting(), 5000);
+                setOff(moving, 30);
+                start(model, route);
 
                 Map<String, String> before = everyLocomotive(model);
 
-                press(ui, file, CANCEL, seen -> seen.answered, safely(failed, () ->
+                pressLooking(ui, file, CANCEL, seen -> seen.answered, () ->
                 {
                     String cant = I18n.t("sync.ui.cantApply");
 
                     start.addAll(picked());
 
-                    for (javax.swing.JLabel mark : support.Components.all(asking, javax.swing.JLabel.class,
+                    for (JLabel mark : Components.all(asking, JLabel.class,
                         x -> cant.equals(x.getText()) && x.isVisible() && x.getName() == null)) reasons.add(mark.getToolTipText());
 
                     for (String row : new String[] {sNew, lNew, rNew, dNew, t2})
                     {
                         for (String answer : new String[] {":MERGE", ":REPLACE"})
                         {
-                            javax.swing.AbstractButton b = support.Components.named(asking, row + answer,
-                                javax.swing.AbstractButton.class);
+                            AbstractButton b = Components.named(asking, row + answer,
+                                AbstractButton.class);
 
-                            if (b == null || b.isEnabled()) failed.add(row + answer + " is not grayed");
+                            if (b == null || b.isEnabled()) notGrayed.add(row + answer + " is not grayed");
                             else if (row != t2) reasons.add(b.getToolTipText());
                         }
                     }
 
-                    javax.swing.JLabel took = support.Components.named(asking, t2 + ":taken", javax.swing.JLabel.class);
+                    JLabel took = Components.named(asking, t2 + ":taken", JLabel.class);
 
                     tookTip.add(took.getText().equals(cant) + " " + took.getToolTipText());
                     click(null, I18n.t("loc.ui.importCsvReplace"));
                     onReplace.addAll(picked());
                     click(null, I18n.t("sync.ui.ignore"));
                     onIgnore.addAll(picked());
-                }));
+                });
 
                 String several = I18n.f("loc.ui.importCsvWhySeveral", "MFX " + s);
                 String lists = I18n.f("loc.ui.importCsvWhyListed", listed);
                 String runs = I18n.f("loc.ui.importCsvWhyRunning", rolling);
                 String drives = I18n.f("loc.ui.importCsvWhyRunning", driven);
 
-                assertEquals(failed, Collections.emptyList());
-                assertEquals(start, java.util.Arrays.asList(sNew + ":BOTH", lNew + ":BOTH", rNew + ":BOTH", dNew + ":BOTH",
+                assertEquals(notGrayed, Collections.emptyList());
+                assertEquals(start, Arrays.asList(sNew + ":BOTH", lNew + ":BOTH", rNew + ":BOTH", dNew + ":BOTH",
                     t1 + ":MERGE", t2 + ":BOTH"), "a row whose Merge is grayed or taken does not start on Keep Both");
-                assertEquals(reasons, java.util.Arrays.asList(several, lists, runs, drives, several, several, lists, lists,
+                assertEquals(reasons, Arrays.asList(several, lists, runs, drives, several, several, lists, lists,
                     runs, runs, drives, drives), "each grayed Merge and Replace does not say why, beside (can't apply) and "
                     + "on hover");
-                assertEquals(onReplace, java.util.Arrays.asList(sNew + ":BOTH", lNew + ":BOTH", rNew + ":BOTH",
+                assertEquals(onReplace, Arrays.asList(sNew + ":BOTH", lNew + ":BOTH", rNew + ":BOTH",
                     dNew + ":BOTH", t1 + ":REPLACE", t2 + ":BOTH"),
                     "the Replace heading did not skip the grayed rows and the one taken");
                 assertEquals(tookTip, Collections.singletonList("true " + I18n.f("loc.ui.importCsvWhyTaken", t1, held)),
                     "the row whose locomotive another row took does not say so");
-                assertEquals(onIgnore, java.util.Arrays.asList(sNew + ":IGNORE", lNew + ":IGNORE", rNew + ":IGNORE",
+                assertEquals(onIgnore, Arrays.asList(sNew + ":IGNORE", lNew + ":IGNORE", rNew + ":IGNORE",
                     dNew + ":IGNORE", t1 + ":IGNORE", t2 + ":IGNORE"), "the Ignore heading did not set every row");
                 assertEquals(everyLocomotive(model), before, "Cancel imported something");
             }
             finally
             {
-                moving.setSpeed(0);
-                moving.waitForSpeedBelow(1);
+                halt(moving);
                 model.stop();
                 model.waitForPowerState(false);
                 file.delete();
@@ -1791,34 +1812,33 @@ public class testLocomotiveCsvImportDoor
             model.newMFXLocomotive(here, address);
 
             File file = write(HEADER + mfx(first, address) + mfx(second, address));
-            List<String> failed = new ArrayList<>(), out = new ArrayList<>();
+            List<String> out = new ArrayList<>();
 
             try
             {
-                press(ui, file, CANCEL, s -> s.answered, safely(failed, () ->
+                pressLooking(ui, file, CANCEL, s -> s.answered, () ->
                 {
                     click(first + ":REPLACE", null);
-                    support.Components.settle();
-                    out.addAll(support.Components.onTheEventThread(() ->
+                    Components.settle();
+                    out.addAll(Components.onTheEventThread(() ->
                     {
                         List<String> bad = new ArrayList<>();
-                        org.traincontrol.gui.widgets.ChoiceTable table = support.Components.inside(asking,
-                            org.traincontrol.gui.widgets.ChoiceTable.class);
+                        ChoiceTable table = Components.inside(asking,
+                            ChoiceTable.class);
 
                         if (table.getHorizontalScrollBar().isVisible()) bad.add("a scroll bar shows");
 
-                        for (javax.swing.AbstractButton b : support.Components.all(asking, javax.swing.AbstractButton.class,
+                        for (AbstractButton b : Components.all(asking, AbstractButton.class,
                             x -> x.getName() != null && x.getName().matches(".*:(MERGE|REPLACE)")))
                         {
-                            if (!table.getViewport().getViewRect().contains(javax.swing.SwingUtilities.convertRectangle(
+                            if (!table.getViewport().getViewRect().contains(SwingUtilities.convertRectangle(
                                 b.getParent(), b.getBounds(), table.getViewport().getView()))) bad.add(b.getName());
                         }
 
                         return bad;
                     }));
-                }));
+                });
 
-                assertEquals(failed, Collections.emptyList());
                 assertEquals(out, Collections.emptyList(), "the taken mark pushed a Merge or Replace out of view");
             }
             finally
@@ -1851,11 +1871,10 @@ public class testLocomotiveCsvImportDoor
             model.newMFXLocomotive(holdsOld, b);
 
             File file = write(HEADER + mfx(keepNew, a) + mfx(keepOld, b));
-            List<String> failed = new ArrayList<>();
 
             try
             {
-                Seen seen = press(ui, file, IMPORT, s -> !s.said.isEmpty(), safely(failed, () ->
+                Seen seen = pressLooking(ui, file, IMPORT, s -> !s.said.isEmpty(), () ->
                 {
                     click(keepNew + ":MERGE", null);
                     click(keepOld + ":IGNORE", null);
@@ -1863,17 +1882,16 @@ public class testLocomotiveCsvImportDoor
                     // Behind the question, both rows stop being possible duplicates
                     model.deleteLoc(holdsNew);
                     model.deleteLoc(holdsOld);
-                }));
+                });
 
-                assertEquals(failed, Collections.emptyList());
                 assertNotNull(model.getLocByName(keepNew), "the Merge row was not added");
                 assertNotNull(model.getLocByName(keepOld), "the Ignore row was not added");
                 assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotRenamed",
-                    org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(keepNew) + " ("
+                    WrappingOptionPaneUI.unbroken(keepNew) + " ("
                     + I18n.t("loc.ui.importCsvNotGone") + ")")), "the message does not say the rename was not made: "
                     + seen.said);
                 assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotLeftOut",
-                    org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(keepOld))),
+                    WrappingOptionPaneUI.unbroken(keepOld))),
                     "the message does not say the row was not left out: " + seen.said);
             }
             finally
@@ -1898,10 +1916,10 @@ public class testLocomotiveCsvImportDoor
         List<String> lines = detailsOfImporting("\"FR262 a,b\",,MFX,50,0,0:00:00,0,0,,,\n"
             + "FR262 multi,,Multi-Unit,51,0,0:00:00,0,0,,,\n" + "FR262 no address,,MFX,0,0,0:00:00,0,0,,,\n");
 
-        assertEquals(lines, java.util.Arrays.asList(
-            I18n.f("loc.ui.importCsvSkippedLine", 2) + ": " + I18n.t("loc.ui.importCsvReasonName"),
-            I18n.f("loc.ui.importCsvSkippedLine", 3) + ": " + I18n.t("loc.ui.importCsvReasonMultiUnit"),
-            I18n.f("loc.ui.importCsvSkippedLine", 4) + ": " + I18n.t("loc.ui.importCsvReasonAddress")),
+        assertEquals(lines, Arrays.asList(
+            skippedFor(2, I18n.t("loc.ui.importCsvReasonName")),
+            skippedFor(3, I18n.t("loc.ui.importCsvReasonMultiUnit")),
+            skippedFor(4, I18n.t("loc.ui.importCsvReasonAddress"))),
             "a skipped row does not give its own reason");
     }
 
