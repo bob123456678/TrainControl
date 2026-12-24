@@ -6460,6 +6460,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         finally
         {
             syncInFlight.set(false);
+            // A key without its picture asks for it again (OB-732)
+            SwingUtilities.invokeLater(() -> this.drawnOnKey.keySet().removeIf(key -> key.getIcon() == null));
             SwingUtilities.invokeLater(this::greyWhatARunRefuses);
             if (syncOwed.get()) editorGone();
         }

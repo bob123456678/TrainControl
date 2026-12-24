@@ -25,6 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ThreadPoolExecutor;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -472,6 +473,53 @@ public class testTheKeyboardPages
             more.setImageURL(picture.toURI().toString());
             ui.doSync(null);
             assertTrue(Components.waitFor(() -> key(KeyEvent.VK_D).getIcon() != null, WAIT), "D keeps the old picture");
+        }
+        finally
+        {
+            more.setImageURL(null);
+            picture.delete();
+        }
+    }
+
+    /**
+     * A picture that could not be read is asked for again when Sync is pressed, on a key that is not the chosen one, and
+     * not at the usual repaints (OB-732).
+     *
+     * MUTATION: in `TrainControlUI.holdingTheSync`, leave out the line on `drawnOnKey`, and D stays without its picture;
+     * in `repaintMappings`, forget the keys without a picture, and each repaint asks again.
+     */
+    @Test
+    public void testAPictureNotReadIsAskedForAgainAtTheNextSync() throws Exception
+    {
+        ThreadPoolExecutor loader = (ThreadPoolExecutor) field("ImageLoader");
+        File picture = pictureFile();
+        byte[] readable = java.nio.file.Files.readAllBytes(picture.toPath());
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            assertTrue(picture.delete(), "precondition: the picture can still be read");
+            more.setImageURL(picture.toURI().toString());
+            long before = loader.getCompletedTaskCount();
+            put(1, KeyEvent.VK_S, one);
+            put(1, KeyEvent.VK_D, more);
+            choose(KeyEvent.VK_S);
+            assertTrue(Components.waitFor(() -> loader.getCompletedTaskCount() > before, WAIT), "precondition: D asked for no"
+                + " picture");
+            Components.waitForTheLocRender(ui);
+            Components.settle();
+
+            long asked = loader.getTaskCount();
+            for (int i = 0; i < 5; i++)
+            {
+                ui.repaintMappings();
+                Components.settle();
+            }
+            assertEquals(loader.getTaskCount(), asked, "pictures asked for after five usual repaints");
+            assertNull(Components.onTheEventThread(key(KeyEvent.VK_D)::getIcon), "precondition: D shows a picture");
+
+            java.nio.file.Files.write(picture.toPath(), readable);
+            SwingUtilities.invokeLater(() -> ui.doSync(ui));
+            assertTrue(answering.awaitAsked(1, 30000), "precondition: the Sync never ended");
+            assertTrue(Components.waitFor(() -> key(KeyEvent.VK_D).getIcon() != null, WAIT), "D is still without its picture");
         }
         finally
         {

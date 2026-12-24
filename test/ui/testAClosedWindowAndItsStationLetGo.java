@@ -415,6 +415,8 @@ public class testAClosedWindowAndItsStationLetGo
         finally
         {
             prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
+            // Or every window opened later in this run opens this page beside it
+            for (String size : new String[] {"_30", "_60"}) prefs.remove(Preference.PAGE_TITLES.key + size);
             close(railway);
         }
     }

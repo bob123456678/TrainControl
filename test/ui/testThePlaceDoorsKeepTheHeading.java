@@ -1067,6 +1067,64 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * A station's menu left open is closed before Control+V asks which side the train came in by, and before it asks which
+     * way it is facing, so it does not lie over the question (OB-734).
+     *
+     * MUTATION: in `DiagramTrainKeys.place`, leave out either `closeOpenMenu()`, and the menu is open over that question.
+     */
+    @Test
+    public void testAStationsMenuClosesBeforeAQuestionComesUp() throws Exception
+    {
+        final java.awt.Component keyboard = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
+        final List<String> asked = new ArrayList<>(), covered = new ArrayList<>();
+        final javax.swing.JPopupMenu[] menu = {null};
+        final TileKey square = stations().stream().filter(each -> session.stations().isMayTurn(each)
+            && session.stations().arrivalSides(each).size() > 1
+            && FacingPrompt.wouldAsk(session.stations().facingsFor(each).values())).findFirst().orElse(null);
+        assertNotNull(square, "precondition: no station asks both questions");
+        final Side facing = FacingPrompt.choicesFor(session.stations().facingsFor(square).values()).get(0);
+        final java.util.Set<Side> barred = new java.util.HashSet<>(session.stations().getBarredArrivals(square));
+
+        // With a side barred, the train can only have come in by the other
+        session.stations().setBarredArrivals(square, java.util.Collections.emptySet());
+
+        try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)).looking(dialog ->
+        {
+            asked.add(dialog.getTitle());
+            if (menu[0].isShowing()) covered.add(dialog.getTitle());
+        }))
+        {
+            // One question at a time, the other answered without a dialog: the first would close the menu for the second
+            for (boolean side : new boolean[] {true, false})
+            {
+                ArrivalSidePrompt.answerForTests(side ? null : "N");
+                FacingPrompt.answerForTests(side ? facing : null);
+                standOn(mainB, Side.W);
+                gesture(mainB, KeyEvent.VK_X);
+                menu[0] = support.Mouse.rightClick(labelOf(square), 15000);
+                assertTrue(menu[0].isShowing(), "precondition: the station's menu is not open");
+
+                support.Keys.press(keyboard, KeyEvent.VK_V, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+                Components.drain(1);
+                assertTrue(standsOn(square), "precondition: Control+V did not put the train down");
+                support.Mouse.closeMenus();
+            }
+
+            assertEquals(asked, java.util.Arrays.asList(I18n.t("autolayout.ui.askArrivalSideTitle"),
+                I18n.t("autolayout.ui.askFacingTitle")), "precondition: the questions Control+V asked");
+            assertEquals(covered, new ArrayList<String>(), "the station's menu is still open over these questions");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+            FacingPrompt.answerForTests(null);
+            ArrivalSidePrompt.answerForTests(null);
+            nothingStanding();
+            session.stations().setBarredArrivals(square, barred);
+        }
+    }
+
+    /**
      * The right-click Place shows what its save did in a dialog: here a save that left the setup alone for a page that
      * is not loaded (FR-331).
      *

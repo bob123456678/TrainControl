@@ -2036,8 +2036,8 @@ public class testLocMappingPages
      * cuts; otherwise none, and never the key or the decoder (FR-281).  English and German, on the real line with a DCC
      * 3301 pill: the number counts as shown with the numbers on or as a whole number in the name.
      *
-     * MUTATION: in `CurrentKeyRow.getToolTipText`, drop the whole-number test, count a number inside another as shown, or
-     * ignore a cut name, and this fails.
+     * MUTATION: in `CurrentKeyRow.getToolTipText`, drop the whole-number test, count a number inside another as shown,
+     * ask the name instead of `pageWords` (OB-733), or ignore a cut name, and this fails.
      */
     @Test
     public void testThePageTooltipOnlySaysWhatTheLineDoesNot() throws Exception
@@ -2049,7 +2049,7 @@ public class testLocMappingPages
         Object[][] cases = {
             {"en", 1, "", false, null}, {"en", 1, "", true, null}, {"en", 2, "Yard", false, "Yard"},
             {"en", 2, "Yard", true, null}, {"en", 5, "Freight 5", false, null}, {"en", 12, "12 Steam", false, null},
-            {"en", 5, "15 Steam", false, "15 Steam"}, {"en", 3, express, false, express}, {"en", 3, express, true, express},
+            {"en", 5, "15 Steam", false, "15 Steam"}, {"en", 3, "Page 5", false, null}, {"en", 3, express, false, express}, {"en", 3, express, true, express},
             {"de", 2, "Bahnhof", false, "Bahnhof"}, {"de", 5, "Güterzüge 5", false, null},
             {"de", 3, rhein, false, rhein}, {"de", 3, rhein, true, rhein}};
 

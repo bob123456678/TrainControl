@@ -289,6 +289,9 @@ public final class DiagramTrainKeys
             }
         }
 
+        // An open menu would lie over the question (OB-734)
+        if (!dropping && ArrivalSidePrompt.wouldAsk(ui.getModel().getAutoLayout(), point, mayTurnHere(aimed),
+            onto.stations().unbarredArrivalSides(aimed))) ui.closeOpenMenu();
         // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
         // train on the clipboard, unlike the other two nulls `forPlacement` answers.
         this.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
@@ -317,6 +320,7 @@ public final class DiagramTrainKeys
 
             if (!dropping && !keepHeading && FacingPrompt.wouldAsk(canHold))
             {
+                ui.closeOpenMenu();
                 // Named as the square: a copy's name states a heading, which is what this asks.
                 this.facingChosenAtTheLanding = FacingPrompt.forPlacement(
                     canHold, this.facingAtTheLanding, ui.getAutonomySession().stations().baseNameOf(point.getName()),

@@ -1103,9 +1103,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Presses the editor's Save and waits for the editor to close and Edit to be back. */
     private void saveAndClose(Watched editor)
     {
-        SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
-        assertTrue(Components.waitFor(() -> !editor.window.isDisplayable()
-            && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), "Save did not close the editor");
+        closeBy(editor.window, "layout.ui.saveChanges");
+    }
+
+    private void closeBy(LayoutEditor window, String button)
+    {
+        SwingUtilities.invokeLater(Components.withText(window, I18n.t(button))::doClick);
+        assertTrue(Components.waitFor(() -> !window.isDisplayable()
+            && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), button + " did not close the editor");
     }
 
     /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
@@ -2068,7 +2073,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
             "testAStationTurnedWithItsTrainAndBackIsAsItWas", "testACutPastedOnAnotherPageBringsItsSettings",
-            "testACutStationBuiltOnIsToldOnce", "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift")
+            "testACutStationBuiltOnIsToldOnce", "testACutStationCoveredByADragIsToldOnceLetGoOf",
+            "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift")
                 .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
@@ -2455,10 +2461,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Map<String, int[]> places = java.util.Collections.singletonMap("A0", new int[] {station.getX(), station.getY()});
         final Watched editor = editPage(station.getPage(), false);
 
-        cutX = station.getX();
-        cutY = station.getY();
-        cutWide = cutHigh = 1;
-        for (String step : new String[] {"cut", "go B"}) doStep(editor, step, places);
+        cutTheStation(editor, station);
+        doStep(editor, "go B", places);
         SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
         for (String step : new String[] {"go A", "paste 0"}) doStep(editor, step, places);
         saveAndClose(editor);
@@ -2480,10 +2484,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Watched editor = editPage(MAIN, false);
         final TileKey station = new TileKey(MAIN, 13, 9);
 
-        cutX = station.getX();
-        cutY = station.getY();
-        cutWide = cutHigh = 1;
-        for (String step : visit ? new String[] {"cut", "go B", "go A"} : new String[] {"cut"}) doStep(editor, step, null);
+        cutTheStation(editor, station);
+        for (String step : visit ? new String[] {"go B", "go A"} : new String[0]) doStep(editor, step, null);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -2507,8 +2509,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             saveAndClose(editor);
             Components.settle();
 
-            assertEquals(answering.asked().stream().filter(each -> each.contains("BottomInner")).count(), 1,
-                "told: " + answering.asked());
+            assertEquals(timesTold(answering), 1, "told: " + answering.asked());
         }
     }
 
@@ -2516,6 +2517,98 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     public static Object[][] waysToBuildOnACut()
     {
         return new Object[][] {{false, false}, {false, true}, {true, true}};
+    }
+
+    /**
+     * A selection dragged onto the empty square of a station cut says nothing while a paste or an undo can bring the
+     * station back; letting go of the cut, whichever way, tells it once, and never during a press.  Cancel puts the
+     * station back, and what other squares keep of it, and says nothing (OB-736).
+     *
+     * MUTATION: in `LayoutEditorUndo.namesOnEmptySquares`, leave out the names off the page, and no row is told; in
+     * `tellTheSetup`, do not ask for `dragWindow` (press); in `LayoutEditor.dispose`, leave out `holdInstead` (save);
+     * in `LayoutEditor.confirmExit`, leave out `holdAsBeforeTheEdits` (cancel).
+     */
+    @Test(timeOut = 200000, dataProvider = "waysToLetGoOfACut")
+    public void testACutStationCoveredByADragIsToldOnceLetGoOf(String way) throws Exception
+    {
+        final int told = java.util.Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
+        final TileKey station = new TileKey(MAIN, 13, 9), blocked = new TileKey("2 - Bottom", 13, 14);
+
+        ui.getAutonomySession().getStore().setBlockingPoints(blocked, Collections.singletonList(station));
+        final Watched editor = editPage(MAIN, false);
+        final LayoutEditor window = editor.window;
+
+        cutTheStation(editor, station);
+        try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
+            ? Answering.press(I18n.t("ui.yes")) : message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+            ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                window.getSelection().add(10, 13);
+                assertTrue(window.moveSelection(3, -4), "precondition: nothing dragged");
+                window.clearSelection();
+            });
+            letGoOfTheCut(window, way);
+            if (way.equals("press"))
+            {
+                assertFalse(answering.awaitAsked(1, 600), "told under a press");
+                SwingUtilities.invokeAndWait(() -> window.endDrag(null, null));
+            }
+            if (way.equals("save")) saveAndClose(editor);
+            assertTrue(Components.waitFor(() -> timesTold(answering) == told, 10000), "not told: " + answering.asked());
+            if (window.isDisplayable()) saveAndClose(editor);
+            Components.settle();
+            assertFalse(Components.waitFor(() -> timesTold(answering) > told, 600), "told: " + answering.asked());
+        }
+        if (way.equals("cancel")) assertEquals(ui.getAutonomySession().getStore().getBlockingPoints(blocked),
+            Collections.singletonList(station), "Cancel did not put back what another square keeps of the station");
+    }
+
+    private static long timesTold(Answering answering)
+    {
+        return answering.asked().stream().filter(each -> each.contains("BottomInner")).count();
+    }
+
+    private void letGoOfTheCut(LayoutEditor window, String way) throws Exception
+    {
+        if (way.equals("cancel")) closeBy(window, "ui.cancel");
+        else if (way.equals("setup"))
+        {
+            SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", MAIN, true));
+            assertTrue(Components.waitFor(window::isAutonomyMode, 15000), "the setup did not open");
+        }
+        else SwingUtilities.invokeAndWait(() ->
+        {
+            final org.traincontrol.gui.layout.LayoutLabel track = aTurnoutOn(window);
+
+            if (way.equals("undo")) for (int i = 0; i < 2; i++) window.undo();
+            else if (way.equals("paste")) assertTrue(window.pasteSelection(13, 8), "nothing pasted");
+            else if (way.equals("press")) window.beginDrag(new java.awt.event.MouseEvent(track,
+                java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false), track);
+            else if (way.equals("copy") || way.equals("cut"))
+            {
+                window.getSelection().add(10, 12);
+                assertTrue(way.equals("cut") ? window.cutSelection() : window.copySelection());
+            }
+            else if (way.equals("delete")) window.delete(track);
+            else if (way.equals("escape")) Reflect.call(LayoutEditor.class, window, "letGoOfWhateverIsHeld");
+        });
+    }
+
+    @DataProvider(name = "waysToLetGoOfACut")
+    public static Object[][] waysToLetGoOfACut()
+    {
+        return java.util.stream.Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel")
+            .map(way -> new Object[] {way}).toArray(Object[][]::new);
+    }
+
+    private void cutTheStation(Watched editor, TileKey station) throws Exception
+    {
+        cutX = station.getX();
+        cutY = station.getY();
+        cutWide = cutHigh = 1;
+        doStep(editor, "cut", null);
     }
 
     private void doStep(Watched editor, String step, Map<String, int[]> places) throws Exception

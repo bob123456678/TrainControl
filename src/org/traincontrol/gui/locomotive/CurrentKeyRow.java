@@ -351,7 +351,7 @@ public class CurrentKeyRow extends JComponent
 
     /**
      * "Page 5 (Name)" only for a named page whose number the line does not show, or whose name it cuts (FR-281); else
-     * none, as the line says it all.  The number is shown with "Show Page Numbers" on or in the name as a whole number.
+     * none, as the line says it all.  The number is shown when `pageWords` has it as a whole number.
      */
     @Override
     public String getToolTipText()
@@ -360,8 +360,8 @@ public class CurrentKeyRow extends JComponent
         Geometry at = geometry(getWidth(), getHeight());
         if (at == null || c.getPageName().isEmpty()) return null;
 
-        boolean numberShown = c.showsNumber()
-            || java.util.regex.Pattern.compile("(?<!\\d)" + c.getPage() + "(?!\\d)").matcher(c.getPageName()).find();
+        boolean numberShown = java.util.regex.Pattern.compile("(?<!\\d)" + c.getPage() + "(?!\\d)")
+            .matcher(pageWords(c.getPage(), c.getPageName(), c.showsNumber(), whole -> whole)).find();
         return numberShown && at.name.equals(c.getPageName()) ? null
             : I18n.f("page.ui.plainPageName", c.getPage(), c.getPageName());
     }
