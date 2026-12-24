@@ -360,14 +360,14 @@ public final class LocomotiveKeyboardPages
         });
     }
 
-    /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128); the name cut to MAX_PAGE_NAME_LENGTH_TAB. */
+    /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128), the name cut. */
     public String getLocMappingPageTabTitle(int tabNumber)
     {
         String title = CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
             name -> name.length() > MAX_PAGE_NAME_LENGTH_TAB
                 ? name.substring(0, MAX_PAGE_NAME_LENGTH_TAB) : name);
 
-        // An invisible mark first, as a tab has no other way to show a name such as `<html>Big` as it is (OB-651)
+        // The only way for a tab to show a name such as `<html>Big` as it is (OB-651)
         return BasicHTML.isHTMLString(title) ? "\u200E" + title : title;
     }
 
@@ -502,7 +502,7 @@ public final class LocomotiveKeyboardPages
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: a page's whole set of key mappings is destructive to lose to a stray Enter.
+                // Default to No: a stray Enter must not lose a page's mappings.
                 WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
             if (dialogResult == JOptionPane.YES_OPTION) doClearCurrentPage();
