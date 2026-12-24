@@ -10,6 +10,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import static support.Components.onTheEventThread;
 
 /**
@@ -95,6 +96,8 @@ public class testDiagramTileRegistry
         Object[] seen = onTheEventThread(() ->
         {
             DiagramTileRegistry registry = new DiagramTileRegistry();
+            ApplicationLook.installLookAndFeel();
+
             JFrame window = new JFrame();
             LayoutLabel label = new LayoutLabel(null, window, 30, null, false);
 
