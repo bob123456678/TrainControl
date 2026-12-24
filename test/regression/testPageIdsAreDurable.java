@@ -6,9 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -16,6 +19,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
+import support.DiskState;
+import support.Trees;
 
 /**
  * A page's id is its identity, and it survives what happens to other pages (MT-135): the autonomy setup is keyed by
@@ -38,7 +43,7 @@ public class testPageIdsAreDurable
     @AfterMethod
     public void tearDown()
     {
-        delete(layout);
+        Trees.delete(layout);
     }
 
     /**
@@ -71,11 +76,7 @@ public class testPageIdsAreDurable
 
         // Renamed to sort FIRST: the page list arrives sorted, so every page's id would change if ids followed position
         // (MT-135).
-        Map<String, String> renamed = new LinkedHashMap<>();
-        renamed.put("Bravo", "Aardvark");
-
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Aardvark", "Alpha")), renamed);
+        writeRenaming("Bravo", "Aardvark", "Aardvark", "Alpha");
 
         assertEquals(ids(), map("Aardvark", 2, "Alpha", 1),
             "a renamed page did not keep its id, so its whole setup is keyed to a number that now "
@@ -117,9 +118,8 @@ public class testPageIdsAreDurable
     @Test(timeOut = 60000)
     public void testTheLargestPageIdLeavesNewPagesAFreeId() throws IOException
     {
-        Files.write(new File(layout, "config/gleisbild.cs2").toPath(), ("[gleisbild]\nversion\n .major=1\ngroesse\n"
-            + "seite\n .id=0\n .name=Alpha\nseite\n .id=1\n .name=Echo\nseite\n .id=2147483647\n .name=Bravo\n")
-            .getBytes(StandardCharsets.UTF_8));
+        writeByHand("[gleisbild]\nversion\n .major=1\ngroesse\n"
+            + "seite\n .id=0\n .name=Alpha\nseite\n .id=1\n .name=Echo\nseite\n .id=2147483647\n .name=Bravo\n");
 
         write("Alpha", "Bravo", "Echo", "Charlie", "Delta");
 
@@ -132,7 +132,7 @@ public class testPageIdsAreDurable
             "a new page after one numbered 2147483647 did not get a free id of its own: " + now);
 
         Map<String, Integer> apart = LayoutDiagram.dedupeIds(map("Alpha", 0, "Echo", 1, "Bravo", Integer.MAX_VALUE,
-            "Delta", Integer.MAX_VALUE, "Foxtrot", Integer.MAX_VALUE), new java.util.TreeMap<>(), 0);
+            "Delta", Integer.MAX_VALUE, "Foxtrot", Integer.MAX_VALUE), new TreeMap<>(), 0);
 
         assertTrue(apart.get("Delta") >= 0 && apart.get("Foxtrot") >= 0 && !live.contains(apart.get("Delta"))
             && !live.contains(apart.get("Foxtrot")) && !apart.get("Delta").equals(apart.get("Foxtrot")),
@@ -150,14 +150,11 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Bravo");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey doomed = new TileKey("Bravo", 3, 3);
 
-        store.setPointName(doomed, "Bravo Platform");
-        store.setStation(doomed, true);
+        aPlatform(store, doomed, "Bravo Platform");
         store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
@@ -173,9 +170,7 @@ public class testPageIdsAreDurable
         assertEquals(ids().get("Zulu"), Integer.valueOf(2),
             "the fixture did not reuse the retired id, so this tests nothing");
 
-        AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
-        reloaded.pages().setPageIds(idsAsNameToId());
-        reloaded.load();
+        AutonomyCompanionStore reloaded = reload();
 
         TileKey sameSquare = new TileKey("Zulu", 3, 3);
 
@@ -202,9 +197,7 @@ public class testPageIdsAreDurable
             "the fixture needs Ghost to hold id 1, since the collision under test is with a page "
             + "later named \"1\"");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey onGhost = new TileKey("Ghost", 3, 3);
         TileKey onAlpha = new TileKey("Alpha", 4, 4);
@@ -214,24 +207,17 @@ public class testPageIdsAreDurable
         store.save();
 
         // Ghost's page file goes away (an unhydrated placeholder) and a new page arrives called "1".
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "1")), null);
+        write("Alpha", "1");
 
         assertNotEquals(ids().get("1"), Integer.valueOf(1),
             "the fixture needs the page NAMED 1 to hold some other id, or the collision it is here "
             + "to reproduce is not set up");
 
         // Loaded and saved with Ghost absent: its entry cannot be resolved to a name, so it stays in id form.
-        AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
-
-        reopened.pages().setPageIds(idsAsNameToId());
-        reopened.load();
+        AutonomyCompanionStore reopened = reload();
         reopened.save();
 
-        AutonomyCompanionStore after = new AutonomyCompanionStore(layout);
-
-        after.pages().setPageIds(idsAsNameToId());
-        after.load();
+        AutonomyCompanionStore after = reload();
 
         assertNull(after.getPointName(new TileKey("1", 3, 3)),
             "the page named \"1\" came back holding the station of the page whose ID is 1. Its name "
@@ -244,7 +230,7 @@ public class testPageIdsAreDurable
 
         // The absent page's entry is still in the file under its old id after a save made while it was away.  Asserted
         // on the FILE: a page whose file returns is a NEW page with a new id, so reading it back is another question.
-        String written = new String(Files.readAllBytes(setupFile().toPath()), StandardCharsets.UTF_8);
+        String written = DiskState.text(setupFile());
 
         assertTrue(written.contains("1:3,3"),
             "the absent page's station is no longer in the file at all. One save while its page was "
@@ -263,6 +249,17 @@ public class testPageIdsAreDurable
         return new File(new File(new File(layout, "config"), "autonomy"), "setup.json");
     }
 
+    /** Fails unless the setup as it was written holds each of these. */
+    private static void assertTheFixtureWrote(String setup, String... names)
+    {
+        for (String must : names)
+        {
+            assertTrue(setup.contains(must),
+                "the fixture did not take - " + must + " is not in the file, so this test would pass "
+                + "by having written nothing.  File:\n" + setup);
+        }
+    }
+
     /**
      * A retired id stays retired for longer than one write: `next` is derived from the ids in the FILE, so the write
      * after the one that drops a page would hand its id to a new page.  The index cannot record the floor itself
@@ -273,14 +270,11 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Bravo");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey onBravo = new TileKey("Bravo", 3, 3);
 
-        store.setPointName(onBravo, "Bravo Platform");
-        store.setStation(onBravo, true);
+        aPlatform(store, onBravo, "Bravo Platform");
         store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
@@ -294,11 +288,9 @@ public class testPageIdsAreDurable
 
         // Bravo's FILE goes missing (nothing told to forget it) and the index is written twice: once while it is on
         // record, once after.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, floor);
+        writeAbove(floor, "Alpha");
 
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "Zulu")), null, floor);
+        writeAbove(floor, "Alpha", "Zulu");
 
         assertNotEquals(ids().get("Zulu"), Integer.valueOf(2),
             "a brand new page was handed the id of a page whose file is merely missing. Its settings "
@@ -306,10 +298,7 @@ public class testPageIdsAreDurable
             + "them - so Zulu comes up carrying another page's stations, and nothing reports a "
             + "renumber because none happened (IAR-A1)");
 
-        AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
-
-        reloaded.pages().setPageIds(idsAsNameToId());
-        reloaded.load();
+        AutonomyCompanionStore reloaded = reload();
 
         assertNull(reloaded.getPointName(new TileKey("Zulu", 3, 3)),
             "the new page came up holding the absent page's station name");
@@ -330,9 +319,7 @@ public class testPageIdsAreDurable
     {
         write("Ghost", "Alpha");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey ghost = new TileKey("Ghost", 3, 3);
         TileKey ghostSignal = new TileKey("Ghost", 4, 4);
@@ -344,12 +331,11 @@ public class testPageIdsAreDurable
         TileKey liveCaption = new TileKey("Alpha", 7, 7);
 
         // One of each shape the hold classifies, so a field dropped or misclassified shows up.
-        store.setPointName(ghost, "Ghost Platform");
-        store.setStation(ghost, true);
+        aPlatform(store, ghost, "Ghost Platform");
         store.setTileLength(ghost, 42);
         store.setPointName(ghostSignal, "Ghost Signal");
-        store.setProtectingSignals(ghost, java.util.Arrays.asList(ghostSignal));
-        store.setBlockingPoints(ghost, java.util.Arrays.asList(ghostSignal));
+        store.setProtectingSignals(ghost, Arrays.asList(ghostSignal));
+        store.setBlockingPoints(ghost, Arrays.asList(ghostSignal));
         store.setCaption(ghostCaption, ghost);
         store.setCaption(liveCaption, ghost);
         store.setLinkName(ghostFar, "Ghost Link");
@@ -359,23 +345,14 @@ public class testPageIdsAreDurable
         store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
-        String before = read(setupFile());
+        String before = DiskState.text(setupFile());
 
-        for (String must : new String[] {"Ghost Platform", "Ghost Signal", "Ghost Link"})
-        {
-            assertTrue(before.contains(must),
-                "the fixture did not take - " + must + " is not in the file, so this test would pass "
-                + "by having written nothing.  File:\n" + before);
-        }
+        assertTheFixtureWrote(before, "Ghost Platform", "Ghost Signal", "Ghost Link");
 
         // Ghost's file goes away; nothing is told to forget it.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
+        writeAbove(store.pages().highestPageIdSeen(), "Alpha");
 
-        AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
-
-        reopened.pages().setPageIds(idsAsNameToId());
-        reopened.load();
+        AutonomyCompanionStore reopened = reload();
 
         // The entries really ARE held: a file that still has them passes just as well when they were never taken out.
         assertNull(reopened.getPointName(ghost),
@@ -389,7 +366,7 @@ public class testPageIdsAreDurable
 
         reopened.save();
 
-        String after = read(setupFile());
+        String after = DiskState.text(setupFile());
 
         // Every field, by the value that could only have come from Ghost.
         assertTrue(after.contains("Ghost Platform"),
@@ -456,11 +433,6 @@ public class testPageIdsAreDurable
         return entries;
     }
 
-    private String read(File file) throws IOException
-    {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-    }
-
     /**
      * An index written in the platform's encoding is read, not refused.
      *
@@ -473,12 +445,12 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Bahnhof Sud");
 
-        File index = new File(new File(layout, "config"), "gleisbild.cs2");
+        File index = indexFile();
 
         assertTrue(index.isFile(), "the fixture wrote no index");
 
         // Rewrite it as an old build would have, with one name carrying a byte that is not valid UTF-8.
-        String asWritten = new String(Files.readAllBytes(index.toPath()), StandardCharsets.UTF_8)
+        String asWritten = DiskState.text(index)
             .replace("Bahnhof Sud", "Bahnhof S\u00fcd");
 
         Files.write(index.toPath(), asWritten.getBytes(StandardCharsets.ISO_8859_1));
@@ -510,8 +482,7 @@ public class testPageIdsAreDurable
             + "could not see it (TA-A1).  Got: " + ids);
 
         // And the write must go through: a retry cannot clear what it refuses on.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "Bahnhof S\u00fcd", "Zulu")), null, 0);
+        writeAbove(0, "Alpha", "Bahnhof S\u00fcd", "Zulu");
 
         Map<String, Integer> after = ids();
 
@@ -521,26 +492,9 @@ public class testPageIdsAreDurable
 
         assertNotNull(after.get("Zulu"), "the new page was not added.  Got: " + after);
 
-        // AND THE ACCENTED PAGE KEEPS ITS ID ACROSS THE WRITE, which is the half the guard was
-        // missing and the half that costs the operator something.
-        //
-        // The read is asserted twenty lines up.  A write is where the loss actually happens: if the
-        // name comes back mangled, `writeLayoutIndex`'s lookup of the existing entry misses it, the
-        // page is issued a FRESH id, and every stored setting keyed to the old one reattaches to
-        // whatever now holds that number.  That is the loss this class documents at length,
-        // and it was reproducible with this guard green.
-        //
-        // WHAT IS AND IS NOT PROVEN HERE, because claiming more would repeat the guard's blind spot.
-        //
-        // The finding's mutation - swapping the ISO-8859-1 fallback for a UTF-8 decode - now turns
-        // this class RED, which it did not when the finding was written.  But the assertion that
-        // catches it is the READ one twenty lines above: with the fallback gone the ids never come
-        // back at all, so the write is never reached.
-        //
-        // This assertion covers the write side, which no mutation currently exercises.  It is cheap
-        // and it is correct, and a reader should know it is defensive rather than load-bearing -
-        // the mutation that would prove it mangles the name only on the WRITE path, and nobody has
-        // written that one.
+        // The accented page keeps its id across the write too: a name read back mangled would miss its own entry and
+        // take a fresh id, its settings going to whichever page has the old one.  No mutation proves this half, since
+        // the fallback decoded as UTF-8 is caught by the read above.
         assertEquals(after.get("Bahnhof S\u00fcd"), Integer.valueOf(2),
             "the accented page was renumbered by the write. Its settings are now keyed to an id"
             + " nothing holds, and whatever took that number has inherited them (TA-A1 / SV-B1).  Got: "
@@ -563,26 +517,22 @@ public class testPageIdsAreDurable
             "the fixture needs Main to hold id 5, since renaming the other page TO \"5\" is the "
             + "collision under test.  Got: " + ids());
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey onMain = new TileKey("Main", 3, 3);
         TileKey mainSignal = new TileKey("Main", 4, 4);
         TileKey onTest = new TileKey("Test", 7, 7);
 
         // Everything the store holds, on the page that must NOT move.
-        store.setPointName(onMain, "Main Platform");
-        store.setStation(onMain, true);
+        aPlatform(store, onMain, "Main Platform");
         store.setTileLength(onMain, 42);
         store.setPointName(mainSignal, "Main Signal");
-        store.setProtectingSignals(onMain, java.util.Arrays.asList(mainSignal));
-        store.setBlockingPoints(onMain, java.util.Arrays.asList(mainSignal));
+        store.setProtectingSignals(onMain, Arrays.asList(mainSignal));
+        store.setBlockingPoints(onMain, Arrays.asList(mainSignal));
         store.setLinkName(onMain, "Main Link");
 
         // And on the page being renamed, including the exclusion that broke.
-        store.setPointName(onTest, "Test Platform");
-        store.setStation(onTest, true);
+        aPlatform(store, onTest, "Test Platform");
         store.setPageExcluded("Test", true);
 
         store.configurationFiles().createConfiguration("Only", null);
@@ -591,7 +541,7 @@ public class testPageIdsAreDurable
         // THE MUTATION: rename it to a string that is also a live id.
         store.renamePage("Test", "5");
 
-        java.util.Map<String, String> renamed = new java.util.LinkedHashMap<>();
+        Map<String, String> renamed = new LinkedHashMap<>();
         renamed.put("Test", "5");
 
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
@@ -607,10 +557,7 @@ public class testPageIdsAreDurable
         assertFalse(store.getExcludedPages().contains("Main"),
             "renaming one page excluded another, in memory.  Got: " + store.getExcludedPages());
 
-        AutonomyCompanionStore back = new AutonomyCompanionStore(layout);
-
-        back.pages().setPageIds(idsAsNameToId());
-        back.load();
+        AutonomyCompanionStore back = reload();
 
         // THE MUTATION IS STILL THERE.
         assertTrue(back.getExcludedPages().contains("5"),
@@ -636,10 +583,10 @@ public class testPageIdsAreDurable
         assertEquals(back.getPointName(mainSignal), "Main Signal", "Main lost its signal's name");
         assertEquals(back.getLinkName(onMain), "Main Link", "Main lost its link name");
 
-        assertEquals(back.getProtectingSignals(onMain), java.util.Arrays.asList(mainSignal),
+        assertEquals(back.getProtectingSignals(onMain), Arrays.asList(mainSignal),
             "Main lost its protecting signal");
 
-        assertEquals(back.getBlockingPoints(onMain), java.util.Arrays.asList(mainSignal),
+        assertEquals(back.getBlockingPoints(onMain), Arrays.asList(mainSignal),
             "Main lost the square that holds it back");
 
         // And the id itself did not move: a rename is the one thing ids exist to survive.
@@ -668,8 +615,7 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Bravo");
 
-        String contents = new String(Files.readAllBytes(
-            new File(layout, "config/gleisbild.cs2").toPath()), StandardCharsets.UTF_8);
+        String contents = DiskState.text(indexFile());
 
         assertTrue(contents.contains(".id=1"),
             "the first page's id is not in the file, so it is read as a position - and after a delete "
@@ -692,20 +638,18 @@ public class testPageIdsAreDurable
         TileKey going = new TileKey("Bravo", 3, 4);
         TileKey staying = new TileKey("Alpha", 3, 4);
 
-        store.setPointName(going, "Doomed");
-        store.setStation(going, true);
+        aPlatform(store, going, "Doomed");
         store.setTileLength(going, 7);
 
-        store.setPointName(staying, "Survivor");
-        store.setStation(staying, true);
+        aPlatform(store, staying, "Survivor");
         store.setTileLength(staying, 9);
 
         store.setPageExcluded("Bravo", true);
 
         store.configurationFiles().createConfiguration("Only", null);
-        store.getConfiguration("Only").put("points", new org.json.JSONObject()
-            .put("Bravo:3,4", new org.json.JSONObject().put("home", "BR 232"))
-            .put("Alpha:3,4", new org.json.JSONObject().put("home", "MY 1106")));
+        store.getConfiguration("Only").put("points", new JSONObject()
+            .put("Bravo:3,4", new JSONObject().put("home", "BR 232"))
+            .put("Alpha:3,4", new JSONObject().put("home", "MY 1106")));
 
         int forgotten = store.deletePage("Bravo");
 
@@ -776,15 +720,13 @@ public class testPageIdsAreDurable
         write("Alpha", "Bravo", "Charlie");
 
         // Bravo and Charlie are both missing from the list.  Only Bravo is coming back.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, 0, Arrays.asList("Bravo"));
+        writeHolding("Bravo", "Alpha");
 
         assertEquals(ids(), map("Alpha", 1, "Bravo", 2),
             "the page held back did not keep its number, or the page nobody held back kept one");
 
         // Bravo's file hydrates and the layout is written again with everything present.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "Bravo")), null, 0, null);
+        write("Alpha", "Bravo");
 
         assertEquals(ids(), map("Alpha", 1, "Bravo", 2),
             "a page that came back was issued a fresh id, so its settings - still keyed to 2 - now "
@@ -800,8 +742,7 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Bravo");
 
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "Delta")), null, 0, Arrays.asList("Bravo"));
+        writeHolding("Bravo", "Alpha", "Delta");
 
         Map<String, Integer> after = ids();
 
@@ -829,9 +770,7 @@ public class testPageIdsAreDurable
     {
         write("Ghost", "Wraith", "Alpha");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey ghost = new TileKey("Ghost", 3, 3);
         TileKey ghostLink = new TileKey("Ghost", 5, 5);
@@ -845,35 +784,22 @@ public class testPageIdsAreDurable
         // On the staying page, POINTING at the going one: its key resolves; only its value names the pruned page.
         TileKey liveCaption = new TileKey("Alpha", 7, 7);
 
-        store.setPointName(ghost, "Ghost Platform");
-        store.setStation(ghost, true);
+        aPlatform(store, ghost, "Ghost Platform");
         store.setLinkName(ghostLink, "Ghost Link");
-        store.setPointName(wraith, "Wraith Platform");
-        store.setStation(wraith, true);
+        aPlatform(store, wraith, "Wraith Platform");
         store.setCaption(liveCaption, ghost);
-        store.setPointName(live, "Alpha Platform");
-        store.setStation(live, true);
+        aPlatform(store, live, "Alpha Platform");
         store.save();
 
-        String before = read(setupFile());
+        String before = DiskState.text(setupFile());
 
-        for (String must : new String[] {"Ghost Platform", "Ghost Link", "Wraith Platform",
-            "Alpha Platform"})
-        {
-            assertTrue(before.contains(must),
-                "the fixture did not take - " + must + " is not in the file, so this test would pass "
-                + "by having written nothing.  File:\n" + before);
-        }
+        assertTheFixtureWrote(before, "Ghost Platform", "Ghost Link", "Wraith Platform", "Alpha Platform");
 
         // Both files go away and neither is kept in the index, so the setup holds two unresolvable pages.  (A page the
         // index still lists resolves and holds nothing: that is "Keep it", tested above.)
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
+        writeAbove(store.pages().highestPageIdSeen(), "Alpha");
 
-        AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
-
-        reopened.pages().setPageIds(idsAsNameToId());
-        reopened.load();
+        AutonomyCompanionStore reopened = reload();
 
         // Both really are held, or the prune below is operating on an empty hold and proves nothing.
         assertNull(reopened.getPointName(ghost), "the fixture did not hold the page being pruned");
@@ -885,7 +811,7 @@ public class testPageIdsAreDurable
 
         reopened.save();
 
-        String after = read(setupFile());
+        String after = DiskState.text(setupFile());
 
         // The caption is keyed "<Alpha's id>:7,7"; nothing else sits on 7,7.
         assertFalse(after.contains("7,7"),
@@ -926,10 +852,9 @@ public class testPageIdsAreDurable
     {
         // Written by hand, since writeLayoutIndex will not produce a duplicate; a corrupt file or older build leaves
         // it.
-        Files.write(new File(new File(layout, "config"), "gleisbild.cs2").toPath(),
-            ("[gleisbild]\nversion\n .major=1\ngroesse\n"
+        writeByHand("[gleisbild]\nversion\n .major=1\ngroesse\n"
             + "seite\n .id=4\n .name=Alpha\n"
-            + "seite\n .id=4\n .name=Bravo\n").getBytes(StandardCharsets.UTF_8));
+            + "seite\n .id=4\n .name=Bravo\n");
 
         Map<String, Integer> read = ids();
 
@@ -937,8 +862,7 @@ public class testPageIdsAreDurable
             "the fixture is not a duplicate, so this test proves nothing: " + read);
 
         // Any ordinary write - a page added, renamed, deleted - goes through here.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha", "Bravo")), null, 0);
+        writeAbove(0, "Alpha", "Bravo");
 
         Map<String, Integer> after = ids();
 
@@ -966,9 +890,7 @@ public class testPageIdsAreDurable
     {
         write("Alpha", "Ghost");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         store.setPointName(new TileKey("Ghost", 3, 3), "Ghost Platform");
         store.setPointName(new TileKey("Alpha", 4, 4), "Alpha Platform");
@@ -978,13 +900,9 @@ public class testPageIdsAreDurable
         store.deletePage("Ghost");
         store.save();
 
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
+        writeAbove(store.pages().highestPageIdSeen(), "Alpha");
 
-        AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
-
-        reopened.pages().setPageIds(idsAsNameToId());
-        reopened.load();
+        AutonomyCompanionStore reopened = reload();
 
         assertTrue(reopened.pages().pagesNotLoaded(Arrays.asList("Alpha")).isEmpty(),
             "a page that was DELETED is still reported as one that merely did not load, so the setup "
@@ -1012,22 +930,16 @@ public class testPageIdsAreDurable
             "the fixture is not what it says it is: Main must hold id 5 for this to test the pun");
         assertEquals(ids().get("5"), (Integer) 1, "the page NAMED 5 must not also hold id 5");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         store.setPointName(new TileKey("5", 1, 1), "Five Platform");
         store.setPointName(new TileKey("Main", 2, 2), "Main Platform");
         store.save();
 
         // Both pages go missing, so both are HELD - which is the only state forgetHeldPages acts on.
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Beta")), null, store.pages().highestPageIdSeen());
+        writeAbove(store.pages().highestPageIdSeen(), "Beta");
 
-        AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
-
-        reopened.pages().setPageIds(idsAsNameToId());
-        reopened.load();
+        AutonomyCompanionStore reopened = reload();
 
         assertNull(reopened.getPointName(new TileKey("Main", 2, 2)),
             "the fixture did not take: Main's entry is not being held, so nothing below is tested");
@@ -1036,7 +948,7 @@ public class testPageIdsAreDurable
         reopened.pages().forgetHeldPages(Arrays.asList("5"));
         reopened.save();
 
-        String after = read(setupFile());
+        String after = DiskState.text(setupFile());
 
         assertFalse(after.contains("Five Platform"),
             "the page that was actually declared gone kept its settings.  File:\n" + after);
@@ -1051,6 +963,37 @@ public class testPageIdsAreDurable
     {
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
             new ArrayList<>(Arrays.asList(pages)));
+    }
+
+    /** Writes the index with these pages, a new one numbered above `floor`. */
+    private void writeAbove(int floor, String... pages) throws IOException
+    {
+        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(), new ArrayList<>(Arrays.asList(pages)), null, floor);
+    }
+
+    /** Writes the index with these pages and one that did not load and keeps its entry. */
+    private void writeHolding(String held, String... pages) throws IOException
+    {
+        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(), new ArrayList<>(Arrays.asList(pages)), null, 0,
+            Arrays.asList(held));
+    }
+
+    /** Writes the index with these pages, one of them renamed. */
+    private void writeRenaming(String from, String to, String... pages) throws IOException
+    {
+        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(), new ArrayList<>(Arrays.asList(pages)),
+            Collections.singletonMap(from, to));
+    }
+
+    /** An index no build writes any more, or one a fault left behind. */
+    private void writeByHand(String index) throws IOException
+    {
+        Files.write(indexFile().toPath(), index.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private File indexFile()
+    {
+        return new File(layout, "config/gleisbild.cs2");
     }
 
     private Map<String, Integer> ids()
@@ -1070,23 +1013,6 @@ public class testPageIdsAreDurable
         return out;
     }
 
-    private void delete(File f)
-    {
-        if (f == null) return;
-
-        if (f.isDirectory())
-        {
-            File[] kids = f.listFiles();
-
-            if (kids != null)
-            {
-                for (File kid : kids) delete(kid);
-            }
-        }
-
-        f.delete();
-    }
-
     /**
      * A page keeps its identity through a whole sequence of page operations: rename, add, delete, add again, with both
      * watched pages checked after EVERY step and the ids of surviving pages never moving.
@@ -1102,19 +1028,15 @@ public class testPageIdsAreDurable
 
         assertEquals(issued, map("Alpha", 1, "Bravo", 2, "Charlie", 3), "the fixture");
 
-        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-
-        store.pages().setPageIds(idsAsNameToId());
+        AutonomyCompanionStore store = aStore();
 
         TileKey onAlpha = new TileKey("Alpha", 2, 2);
         TileKey onCharlie = new TileKey("Charlie", 5, 5);
 
-        store.setPointName(onAlpha, "Alpha Platform");
-        store.setStation(onAlpha, true);
+        aPlatform(store, onAlpha, "Alpha Platform");
         store.setTileLength(onAlpha, 12);
 
-        store.setPointName(onCharlie, "Charlie Platform");
-        store.setStation(onCharlie, true);
+        aPlatform(store, onCharlie, "Charlie Platform");
         store.setTileLength(onCharlie, 7);
 
         store.configurationFiles().createConfiguration("Only", null);
@@ -1128,11 +1050,7 @@ public class testPageIdsAreDurable
         int charlieId = issued.get("Charlie");
 
         // 1. rename a page to something that sorts to the FRONT
-        Map<String, String> renamed = new LinkedHashMap<>();
-        renamed.put("Bravo", "Aardvark");
-
-        LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Aardvark", "Alpha", "Charlie")), renamed);
+        writeRenaming("Bravo", "Aardvark", "Aardvark", "Alpha", "Charlie");
 
         AutonomyCompanionStore afterRename = reload();
 
@@ -1186,24 +1104,38 @@ public class testPageIdsAreDurable
             "Charlie's id moved " + when + " - which reattaches its whole setup to another page");
     }
 
-    /**
-     * The store as it comes back off disk, under the numbering the index now has.
-     */
+    /** The setup as the next start reads it from disk. */
     private AutonomyCompanionStore reload() throws IOException
     {
-        AutonomyCompanionStore fresh = new AutonomyCompanionStore(layout);
+        AutonomyCompanionStore fresh = aStore();
 
-        fresh.pages().setPageIds(idsAsNameToId());
         fresh.load();
 
         return fresh;
     }
 
-    private void place(org.json.JSONObject configuration, String key, String loc)
+    /** A setup that knows the pages of the index and has read nothing yet. */
+    private AutonomyCompanionStore aStore()
     {
-        if (!configuration.has("points")) configuration.put("points", new org.json.JSONObject());
+        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        configuration.getJSONObject("points").put(key, new org.json.JSONObject()
-            .put("loc", new org.json.JSONObject().put("name", loc)));
+        store.pages().setPageIds(idsAsNameToId());
+
+        return store;
+    }
+
+    /** A named station of the setup. */
+    private static void aPlatform(AutonomyCompanionStore store, TileKey square, String name)
+    {
+        store.setPointName(square, name);
+        store.setStation(square, true);
+    }
+
+    private void place(JSONObject configuration, String key, String loc)
+    {
+        if (!configuration.has("points")) configuration.put("points", new JSONObject());
+
+        configuration.getJSONObject("points").put(key, new JSONObject()
+            .put("loc", new JSONObject().put("name", loc)));
     }
 }
