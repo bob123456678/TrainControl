@@ -69,7 +69,7 @@ final class EditorClicks
             if (chosen != null) panel.recordTailRoad(standing, chosen.getRoad());
             else panel.refresh();
 
-            panel.say(panel.hint, I18n.t("autosetup.ui.hintClickToCycle"));
+            panel.say(panel.hint, panel.whatAClickDoes());
 
             return;
         }
@@ -83,7 +83,7 @@ final class EditorClicks
             // Not on a square autonomy ignores (OB-235).
             if (panel.session.ignores(tile))
             {
-                panel.say(panel.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+                panel.say(panel.hint, panel.session.whyIgnored(tile));
 
                 return;
             }
@@ -110,6 +110,14 @@ final class EditorClicks
                 panel.say(panel.hint, I18n.t("autosetup.ui.oneWaySameSquare"));
 
                 panel.oneWayFrom = from;
+
+                panel.refresh();
+                return;
+            }
+
+            if (panel.session.getGraph().findUndirectedPath(from, tile) == null)
+            {
+                panel.say(panel.hint, I18n.t("autosetup.ui.oneWayNoPath"));
 
                 panel.refresh();
                 return;
@@ -208,6 +216,9 @@ final class EditorClicks
 
             panel.blockingFor = null;
 
+            // The pick's prompt, or a refusal before it, is answered
+            panel.say(panel.hint, panel.whatAClickDoes());
+
             List<TileKey> held = new ArrayList<>(panel.session.getStore().getBlockingPoints(station));
 
             if (!held.contains(tile)) held.add(tile);
@@ -225,7 +236,7 @@ final class EditorClicks
         // A square autonomy ignores: a route button's connections are inferred, so setting them would be discarded.
         if (panel.session.ignores(tile))
         {
-            panel.say(panel.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            panel.say(panel.hint, panel.session.whyIgnored(tile));
             return;
         }
 

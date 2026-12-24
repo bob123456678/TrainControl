@@ -1166,6 +1166,62 @@ public class testMassAssignLengths
         }
     }
 
+    /**
+     * Whatever a page is called, Mass Assign Lengths asks for the same 13 pieces, of the same squares: a leg that crosses
+     * pages never takes a square from a leg on one page (OB-684).
+     *
+     * MUTATION: key the legs by page name, or let the ones crossing pages come first, and this fails.
+     */
+    @Test
+    public void testRenamingAPageChangesNoPiece() throws Exception
+    {
+        onHisRailway(model ->
+        {
+            java.util.List<org.traincontrol.base.LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
+            java.util.Set<String> before = piecesAsked("", "");
+
+            assertEquals(session.lengths().stretchesNeedingALengthOn("1 - Main").size(), 13);
+
+            for (org.traincontrol.base.LayoutDiagram page : pages)
+            {
+                String was = page.getName();
+
+                for (String now : new String[] {"0 First", "zz Last"})
+                {
+                    rename(page, now, pages);
+                    assertEquals(piecesAsked(now + ":", was + ":"), before, was + " renamed " + now);
+                    rename(page, was, pages);
+                }
+            }
+        });
+    }
+
+    private void rename(org.traincontrol.base.LayoutDiagram page, String now,
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws Exception
+    {
+        session.renamePage(page.getName(), now);
+        Reflect.set(org.traincontrol.base.LayoutDiagram.class, page, "name", now);
+        assertTrue(session.saveQuietly());
+        session.open(pages);
+    }
+
+    /** The squares of each piece still asked for, one page's name written as another. */
+    private java.util.Set<String> piecesAsked(String page, String as)
+    {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+
+        for (SetupLengths.Stretch piece : session.lengths().stretchesNeedingALength())
+        {
+            java.util.Set<String> squares = new java.util.TreeSet<>();
+
+            for (TileKey square : piece.getTiles()) squares.add(String.valueOf(square).replace(page, as));
+
+            out.add(squares.toString());
+        }
+
+        return out;
+    }
+
     private interface OnTheRailway
     {
         void run(org.traincontrol.marklin.MarklinControlStation model) throws Exception;
