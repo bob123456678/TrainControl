@@ -164,7 +164,12 @@ public final class SandboxedWindow
     {
         try
         {
-            Components.run(() -> ui.setViewListener(station, new java.util.concurrent.CountDownLatch(1)));
+            Components.onTheEventThread(() ->
+            {
+                ui.setViewListener(station, new java.util.concurrent.CountDownLatch(1));
+
+                return null;
+            });
         }
         catch (IllegalStateException e)
         {
