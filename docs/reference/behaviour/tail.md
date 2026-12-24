@@ -34,6 +34,9 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
     `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore`.
   - **A train as long as its loop lies all round it** (OB-716): the last rail of its road goes back to the place its front
     stands on, and is walked. `org.traincontrol.automation.testStandingTrains.testATrainAsLongAsItsLoopLiesAllRoundIt`.
+  - **A railway let go of with a train under way** (Load or Unload, once their Yes has stopped the trains) keeps the train at
+    the station it passed last, with the side and road it had there (OB-718).
+    `core.testATailFollowsTheRouteItCameIn.testATrainWrittenUnderWayKeepsItsTail`.
   - **The road is kept** (Adam: *"Then state will always be fully consistent."*): saved with the point (`arrivedAlong`,
     as start/end name pairs), read back on load, carried across every rebuild and captured into the setup with the
     placement and the side. Of a road naming a rail the layout no longer has, the part driven after that rail is

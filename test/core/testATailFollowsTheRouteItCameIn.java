@@ -450,6 +450,50 @@ public class testATailFollowsTheRouteItCameIn
             + " let onto it");
     }
 
+    /**
+     * A railway let go of with a train under way, as Load and Unload do once their Yes has stopped the trains, keeps the train
+     * at the station it passed last with the side and road it had there (OB-718): read back, it covers the track behind it.
+     *
+     * MUTATION: in `LayoutFile.toJSON` write no tail for a train kept at a point, or in `TrainControlUI.placeOf` take the
+     * point's own side and road, and this fails.
+     */
+    @Test
+    public void testATrainWrittenUnderWayKeepsItsTail() throws Exception
+    {
+        // A -> J -> D -> E, D a station it passes, and K -> J the junction's other road
+        aRailway(2820).stations("TW_A", "TW_K").plain("TW_J").stations("TW_D", "TW_E")
+            .rail("TW_A", "TW_J", 3, "W").rail("TW_K", "TW_J", 3, "W").rail("TW_J", "TW_D", 1, "W")
+            .rail("TW_D", "TW_E", 3, "W");
+
+        loc.setTrainLength(3);
+        layout.moveLocomotive(loc.getName(), "TW_A", false);
+
+        List<String> written = new ArrayList<>();
+
+        drive(() ->
+        {
+            if (layout.standingTrains().whereTheTrainIs(loc) != layout.getPoint("TW_D")) return;
+
+            try
+            {
+                written.add(layout.toJSON(layout.standingTrains().getLastPointsReached()));
+                written.add(Arrays.toString(org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout).get(loc.getName())));
+            }
+            catch (Exception cannotWrite)
+            {
+                throw new IllegalStateException(cannotWrite);
+            }
+        }, "TW_A", "TW_J", "TW_D", "TW_E");
+
+        Layout read = Layout.fromJSON(written.get(0), model);
+
+        assertSame(read.getPoint("TW_D").getCurrentLocomotive(), loc, "precondition: the train is not written at TW_D");
+        assertTrue(read.edgesCoveredByStandingTrains().containsKey(read.getEdge("TW_A", "TW_J")), "read back, a train of 3 at"
+            + " TW_D covers " + read.edgesCoveredByStandingTrains().keySet() + ", and not the road it came by past the junction");
+        assertTrue(written.get(1).startsWith("[TW_D, W, [[\"TW_A\",\"TW_J\"],[\"TW_J\",\"TW_D\"]]"), "a load that waited on"
+            + " the run carries the train across as " + written.get(1));
+    }
+
     /** {whether a second road joins behind the station, how the trip ends: at its end, or failing as it passes TP_B}. */
     @DataProvider
     public Object[][] putDown()

@@ -3258,9 +3258,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (underWay.containsKey(loc) && underWay.get(loc) != point) continue;
 
-            standing.put(loc.getName(), new String[]{point.getName(), point.getArrivedFrom(),
-                StandingTrains.namesOfRoad(point.getArrivedAlong()), point.getSquare(),
-                point.getCopyFacing(), squaresOfRoad(point.getArrivedAlong())});
+            standing.put(loc.getName(), placeOf(layout, loc, point));
         }
 
         // Where a release cleared the point behind a train (atomic routes off): still there, unless another stands.
@@ -3282,11 +3280,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (anotherStands) continue;
 
-            standing.put(name, new String[]{kept.getValue().getName(), null, null, kept.getValue().getSquare(),
-                kept.getValue().getCopyFacing(), null});
+            standing.put(name, placeOf(layout, kept.getKey(), kept.getValue()));
         }
 
         return standing;
+    }
+
+    /** One train's entry in `whereTheTrainsAre`, with the side and road it has under way (OB-718). */
+    private static String[] placeOf(Layout layout, Locomotive loc, Point point)
+    {
+        Map.Entry<String, List<Edge>> tail = layout.standingTrains().tailAt(loc, point);
+
+        return new String[]{point.getName(), tail.getKey(), StandingTrains.namesOfRoad(tail.getValue()), point.getSquare(),
+            point.getCopyFacing(), squaresOfRoad(tail.getValue())};
     }
 
     /** Each Point on a road with its square and facing: a JSON object of Point name to [square, facing], or null. */

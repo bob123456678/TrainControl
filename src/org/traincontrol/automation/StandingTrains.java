@@ -165,6 +165,15 @@ public final class StandingTrains
             roadBehind(before, driven));
     }
 
+    /** The side and road of a train at a point: what it has under way as it was there, or what the point records (OB-718). */
+    public Map.Entry<String, List<Edge>> tailAt(Locomotive loc, Point at)
+    {
+        List<Edge> path = owner.explanations().pathHeldBy(loc);
+
+        return path == null || path.isEmpty() ? new AbstractMap.SimpleImmutableEntry<>(at.getArrivedFrom(), at.getArrivedAlong())
+            : tailOfTheRun(path, at, owner.getReachedMilestones(loc), loc);
+    }
+
     /** The road this train is recorded to have come to a point along, if it still stands there by that side, or null. */
     List<Edge> roadRecordedAt(Point start, Locomotive loc)
     {
