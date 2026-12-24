@@ -358,6 +358,8 @@ public interface ViewListener
         logf(key, args);
     }
     public Feedback newFeedback(int id, CANMessage message);
+    /** Redraws every device's squares, dropping closed windows'. */
+    public void updateDiagramTiles();
 
     /**
      * Whether autonomy, a timetable, a Return Home run or its planning, or a route is running (FR-129): the one

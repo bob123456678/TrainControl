@@ -524,13 +524,14 @@ public final class SetupRepairs
 
             if (placed != null && from.equals(placed.optString("name", null)))
             {
-                if (to == null) point.remove(AutonomyBuilder.LOCOMOTIVE);
+                // With where it faced and came from, which the next train there would take (OB-682)
+                if (to == null) point.keySet().removeAll(TRAIN_KEYS);
                 else placed.put("name", to);
             }
 
             if (from.equals(point.optString(HOME_KEY, null)))
             {
-                if (to == null) point.remove(HOME_KEY);
+                if (to == null) point.keySet().removeAll(Arrays.asList(HOME_KEY, AutonomyBuilder.HOME_FACING));
                 else point.put(HOME_KEY, to);
             }
 
@@ -564,6 +565,10 @@ public final class SetupRepairs
 
         point.put(key, kept);
     }
+
+    /** What a square holds of the train standing there. */
+    private static final List<String> TRAIN_KEYS = Arrays.asList(AutonomyBuilder.LOCOMOTIVE, AutonomyBuilder.FACING,
+        "arrivedFrom", "arrivedAlong");
 
     /** Named here rather than borrowed: AutonomyBuilder keeps its copy private. */
     private static final String HOME_KEY = "home";

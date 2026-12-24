@@ -63,6 +63,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -580,8 +581,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (window != null) SwingUtilities.invokeLater(window::refresh);
     }
 
-    // Popup references
-    private List<LayoutPopupWindow> popups = new ArrayList<>();
+    // The page windows open, which a backup reads off the event thread
+    private List<LayoutPopupWindow> popups = new CopyOnWriteArrayList<>();
     
     // So we can track locomotive (autonomy) locations on track diagrams
     // The diagram labels showing each station, keyed by its SQUARE (what a caption points at).  Concurrent: written on
@@ -2142,7 +2143,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return;
         }
 
-        for (LayoutPopupWindow popup : new ArrayList<>(this.popups))
+        for (LayoutPopupWindow popup : this.popups)
         {
             if (popup.isVisible() && !popup.captionsAreAsBuilt()) popup.refreshCaptions();
         }
@@ -2153,7 +2154,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Not while the pages are being read again, when one not read yet looks gone
         if (refreshesUnderWay.get() == 0 && !syncInFlight.get()) closePopupsWhosePagesAreGone();
-        for (LayoutPopupWindow popup : new ArrayList<>(this.popups))
+        for (LayoutPopupWindow popup : this.popups)
         {
             if (popup.isVisible() && popup.showsAPageReadAgain()) popup.refreshCaptions();
         }
@@ -2162,16 +2163,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Closes the page windows whose page the layout no longer has (OB-466). */
     private void closePopupsWhosePagesAreGone()
     {
-        for (LayoutPopupWindow popup : new ArrayList<>(this.popups))
+        for (LayoutPopupWindow popup : this.popups)
         {
-            if (popup.isVisible() && popup.showsAPageThatIsGone()) closePopup(popup);
+            if (popup.isVisible() && popup.showsAPageThatIsGone()) popup.dispose();
         }
     }
 
     /** Closes every page window; `forget` also forgets those remembered for the next start, at a switch (OB-466). */
     private void closeThePageWindows(boolean forget)
     {
-        for (LayoutPopupWindow popup : new ArrayList<>(this.popups)) closePopup(popup);
+        for (LayoutPopupWindow popup : this.popups) popup.dispose();
 
         if (forget) for (Integer size : layoutSizes.values()) getPrefs().remove(LAYOUT_TITLES_PREF + "_" + size);
     }
@@ -2191,10 +2192,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.drawnWhileHeld = held;
     }
 
-    private void closePopup(LayoutPopupWindow popup)
+    /** Lets go of the windows closed: the page windows, and their squares, which devices and the registry hold (OB-683). */
+    @Override
+    public void forgetClosedWindows()
     {
-        popup.close();
-        this.popups.remove(popup);
+        this.popups.removeIf(popup -> !popup.isVisible());
+        this.model.updateDiagramTiles();
+        this.diagramTileRegistry.forgetClosedWindows();
     }
 
     /** Whether the shown diagram is the chosen page and size with its built captions (MT-670); false where unsure. */
@@ -14007,10 +14011,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
     
-    /** Forgets the page windows closed and, when asked, draws the others again where their page changed (FR-216). */
+    /** Draws the page windows again, when asked, where their page changed (FR-216). */
     private void updatePopups(boolean doRefresh)
     {
-        this.popups.removeIf(popup -> !popup.isVisible());
         if (doRefresh) for (LayoutPopupWindow popup : this.popups) popup.refreshDiagram();
         if (this.model.isDebug()) this.model.logf("layout.ui.infoCurrentlyActivePopups", this.popups.size());
     }
@@ -14860,7 +14863,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
                 catch (RuntimeException notDrawn)
                 {
-                    if (popup != null) popup.dispose();
+                    // Once the others show: a window not shown yet counts as closed
+                    if (popup != null) SwingUtilities.invokeLater(popup::dispose);
                     failed = notDrawn;
                 }
             }

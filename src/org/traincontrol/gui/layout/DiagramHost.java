@@ -21,6 +21,7 @@ public interface DiagramHost
     org.traincontrol.model.ViewListener getModel();
     Locomotive getActiveLoc();
     DiagramTileRegistry getDiagramTileRegistry();
+    void forgetClosedWindows();
     boolean isPageExcludedFromAutonomy(String page);
     void jumpToLocomotive(String s);
     boolean tilesAreSettled();

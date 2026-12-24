@@ -118,6 +118,12 @@ public class DiagramTileRegistry
         }
     }
 
+    /** Drops the squares of closed windows, as `publish` does. */
+    public void forgetClosedWindows()
+    {
+        for (Set<LayoutLabel> here : tiles.values()) here.removeIf(label -> !label.isParentVisible());
+    }
+
     /** Clears every tile, for when autonomy stops. */
     public void clearOverlays()
     {
