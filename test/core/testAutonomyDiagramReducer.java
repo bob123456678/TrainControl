@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +23,8 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.BuiltReach;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.GraphReducer.ReducedEdge;
 import org.traincontrol.automationui.GraphReducer.ReducedPoint;
@@ -60,7 +65,7 @@ public class testAutonomyDiagramReducer
         TileKey c = key("main", 5, 1);
 
         Set<TileKey> none = Collections.emptySet();
-        Map<TileKey, Set<Side>> noBars = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> noBars = new LinkedHashMap<>();
 
         // THE CONTROL: with nothing closed, C is both reachable and routable; else a fixture whose run does not join up
         // satisfies everything below.
@@ -113,9 +118,9 @@ public class testAutonomyDiagramReducer
         Set<TileKey> none = Collections.emptySet();
 
         // B refuses trains arriving from A's side: a train may not STOP there that way, but may run through to C.
-        Map<TileKey, Set<Side>> barred = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> barred = new LinkedHashMap<>();
 
-        barred.put(b, java.util.EnumSet.of(arrivalSideAt(reducer, a, b)));
+        barred.put(b, EnumSet.of(arrivalSideAt(reducer, a, b)));
 
         assertNotNull(reducer.findPath(a, c, none, none, barred),
             "no route from A to C because the square BETWEEN them refuses arrivals from A's side - but "
@@ -155,9 +160,9 @@ public class testAutonomyDiagramReducer
         assertTrue(builtReaches(reducer, a, c, none, none, Collections.<TileKey, Set<Side>>emptyMap(), none),
             "the plain run should be reachable too");
 
-        Map<TileKey, Set<Side>> barred = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> barred = new LinkedHashMap<>();
 
-        barred.put(c, java.util.EnumSet.of(arrivalSideAt(reducer, b, c)));
+        barred.put(c, EnumSet.of(arrivalSideAt(reducer, b, c)));
 
         assertNull(reducer.findPath(a, c, none, none, barred),
             "the path test found a run into a station that refuses arrivals from that side - a route "
@@ -167,9 +172,9 @@ public class testAutonomyDiagramReducer
             "the build still counts a barred station as reachable, so the findings panel "
             + "and the path test now disagree about the same run");
 
-        Map<TileKey, Set<Side>> barredStart = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> barredStart = new LinkedHashMap<>();
 
-        barredStart.put(a, java.util.EnumSet.allOf(Side.class));
+        barredStart.put(a, EnumSet.allOf(Side.class));
 
         assertNotNull(reducer.findPath(a, c, none, none, barredStart),
             "a station that refuses every arrival can no longer send a train anywhere. A train "
@@ -222,9 +227,9 @@ public class testAutonomyDiagramReducer
 
         // AND AN EDGE READS IT BACK, as parseAuto does.  Two points with sensors, because a destination without one is
         // refused by the model, a rule about the railway rather than this test.
-        org.traincontrol.automation.Edge fresh = new org.traincontrol.automation.Edge(
-            new org.traincontrol.automation.Point("A", true, "8991"),
-            new org.traincontrol.automation.Point("B", true, "8992"));
+        Edge fresh = new Edge(
+            new Point("A", true, "8991"),
+            new Point("B", true, "8992"));
 
         assertFalse(fresh.crossesASwitch(),
             "precondition: a fresh edge must not already claim a room");
@@ -370,8 +375,8 @@ public class testAutonomyDiagramReducer
 
         GraphReducer reducer = reduce(graph(page), null);
 
-        java.util.Iterator<ReducedEdge> edges = reducer.getEdges().iterator();
-        java.util.Iterator<TileKey> points = reducer.getPoints().keySet().iterator();
+        Iterator<ReducedEdge> edges = reducer.getEdges().iterator();
+        Iterator<TileKey> points = reducer.getPoints().keySet().iterator();
 
         edges.next();
         points.next();
@@ -1687,7 +1692,6 @@ public class testAutonomyDiagramReducer
             "2 for the track between them and 5 for the platform arrived at");
     }
 
-
     /**
      * A ---- X ---- R, R a reversing point: no walk runs past another copy of either end, as `RouteSearch.bfsBySettings`
      * never does (`testNoRoutePassesAnotherCopyOfItsDestination`).  X refusing arrivals from A's side is not reached
@@ -1711,17 +1715,17 @@ public class testAutonomyDiagramReducer
         // CONTROLS: without them a fault that breaks the fixture rather than the rule reads as a pass.
         assertNotNull(reducer.findPath(a, x, mayTurn, none), "A cannot reach X at all with nothing barred");
         assertNotNull(reducer.findPath(x, a, mayTurn, none, noBars, none, none,
-            java.util.EnumSet.of(arrivalSideAt(reducer, r, x))), "a train on X facing A cannot reach A");
+            EnumSet.of(arrivalSideAt(reducer, r, x))), "a train on X facing A cannot reach A");
 
-        Map<TileKey, Set<Side>> barred = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> barred = new LinkedHashMap<>();
 
-        barred.put(x, java.util.EnumSet.of(arrivalSideAt(reducer, a, x)));
+        barred.put(x, EnumSet.of(arrivalSideAt(reducer, a, x)));
 
         assertNull(reducer.findPath(a, x, mayTurn, none, barred), "Test a Path reaches X by running past it to R and"
             + " turning there, past another copy of X, a route the railway never offers");
 
         assertNull(reducer.findPath(x, a, mayTurn, none, noBars, none, none,
-            java.util.EnumSet.of(arrivalSideAt(reducer, a, x))), "a train on X facing R reaches A by turning at R and"
+            EnumSet.of(arrivalSideAt(reducer, a, x))), "a train on X facing R reaches A by turning at R and"
             + " running back past X, a route the railway never offers");
     }
 
@@ -1761,7 +1765,7 @@ public class testAutonomyDiagramReducer
 
         Map<TileKey, Set<Side>> barred = new HashMap<>();
 
-        barred.put(dc, java.util.EnumSet.of(Side.W));
+        barred.put(dc, EnumSet.of(Side.W));
 
         Set<TileKey> mayTurn = new HashSet<>(Arrays.asList(a, key("main", 2, 4)));
         Set<TileKey> none = Collections.emptySet();
@@ -1794,9 +1798,9 @@ public class testAutonomyDiagramReducer
         assertTrue(builtReaches(reducer, a, x, mayTurn, none, Collections.<TileKey, Set<Side>>emptyMap(), none),
             "control: the findings do not reach X from A with nothing barred");
 
-        Map<TileKey, Set<Side>> barred = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<Side>> barred = new LinkedHashMap<>();
 
-        barred.put(x, java.util.EnumSet.of(arrivalSideAt(reducer, a, x)));
+        barred.put(x, EnumSet.of(arrivalSideAt(reducer, a, x)));
 
         assertNull(reducer.findPath(a, x, mayTurn, none, barred), "precondition: Test a Path reaches X past its other copy");
 

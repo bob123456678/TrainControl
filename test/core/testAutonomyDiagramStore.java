@@ -2,15 +2,19 @@ package core;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -24,6 +28,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.util.I18n;
 import support.DiskState;
 import support.Narrowed;
 import support.Reflect;
@@ -136,7 +141,7 @@ public class testAutonomyDiagramStore
         catch (IOException expected)
         {
             // and it names the reason, with its remedy, the download
-            assertTrue(expected.getMessage().equals(org.traincontrol.util.I18n.t(AutonomyCompanionStore.ERROR_NOT_LOCAL)),
+            assertTrue(expected.getMessage().equals(I18n.t(AutonomyCompanionStore.ERROR_NOT_LOCAL)),
                 expected.getMessage());
         }
     }
@@ -242,8 +247,8 @@ public class testAutonomyDiagramStore
     public void testDuplicatingAConfigurationTakesEverything() throws IOException
     {
         store.configurationFiles().createConfiguration("Morning", null);
-        store.getConfiguration("Morning").put("placements", new org.json.JSONObject().put("Loc1", "A"));
-        store.getConfiguration("Morning").put("globals", new org.json.JSONObject().put("minDelay", 7));
+        store.getConfiguration("Morning").put("placements", new JSONObject().put("Loc1", "A"));
+        store.getConfiguration("Morning").put("globals", new JSONObject().put("minDelay", 7));
 
         store.configurationFiles().createConfiguration("Evening", "Morning");
 
@@ -452,7 +457,7 @@ public class testAutonomyDiagramStore
         {
             try
             {
-                if ("import".equals(door)) store.configurationFiles().importConfiguration("Night_ Yard", new org.json.JSONObject());
+                if ("import".equals(door)) store.configurationFiles().importConfiguration("Night_ Yard", new JSONObject());
                 else if ("create".equals(door)) store.configurationFiles().createConfiguration("Night_ Yard", null);
                 else store.configurationFiles().renameConfiguration("Depot", "Night_ Yard");
 
@@ -504,9 +509,9 @@ public class testAutonomyDiagramStore
         store.setPointName(other, "Second Point");
         store.configurationFiles().createConfiguration("Mine", null);
 
-        org.json.JSONObject bundle = store.bundles().exportBundle("Mine");
+        JSONObject bundle = store.bundles().exportBundle("Mine");
 
-        org.json.JSONObject names = bundle.getJSONObject("shared").getJSONObject("pointNames");
+        JSONObject names = bundle.getJSONObject("shared").getJSONObject("pointNames");
 
         assertFalse(names.keySet().isEmpty(),
             "precondition: the exported bundle names no points, so there is no key to corrupt");
@@ -697,8 +702,8 @@ public class testAutonomyDiagramStore
         reloaded.configurationFiles().createConfiguration("Night: Yard", null);
         assertTrue(reloaded.pages().isPageNumberingSuspect(), "precondition: the renumber was read");
 
-        org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
-            .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
+        JSONObject file = new JSONObject().put("configuration", new JSONObject())
+            .put("shared", new JSONObject().put("names", new JSONObject()));
         try
         {
             reloaded.bundles().importBundle("Night_ Yard", file);
@@ -874,7 +879,7 @@ public class testAutonomyDiagramStore
             "a save that dropped track lengths and directions says nothing at all - isClean() counts "
             + "them, so the dialog is reached, and then there is nothing in it to show");
 
-        assertTrue(said.contains(org.traincontrol.util.I18n.t("autosetup.ui.infoTilePropertiesDropped")),
+        assertTrue(said.contains(I18n.t("autosetup.ui.infoTilePropertiesDropped")),
             "the text does not carry the sentence that explains what was dropped: " + said);
     }
 
@@ -984,7 +989,7 @@ public class testAutonomyDiagramStore
 
         store.configurationFiles().createConfiguration("Evening", null);
         store.getConfiguration("Evening").put("timetable",
-            new org.json.JSONArray().put(new org.json.JSONObject().put("point", "Yard throat")));
+            new JSONArray().put(new JSONObject().put("point", "Yard throat")));
 
         AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
 
@@ -1197,26 +1202,26 @@ public class testAutonomyDiagramStore
     @Test
     public void testAnEntryThatWillNotReadIsDroppedAndAListKeepsWhatReads() throws Exception
     {
-        org.json.JSONObject root = new org.json.JSONObject()
-            .put("pairs", new org.json.JSONObject().put("main:1,1", "nowhere").put("main:2,2", "main:3,3"))
-            .put("lists", new org.json.JSONObject().put("main:1,1", new org.json.JSONArray().put("nowhere").put("main:3,3"))
-                .put("main:2,2", new org.json.JSONArray().put("nowhere")).put("main:4,4", "main:5,5"));
-        org.json.JSONObject corrupt = new org.json.JSONObject().put("pairs", new org.json.JSONObject().put("nowhere", 7))
-            .put("lists", new org.json.JSONObject().put("nowhere", 7));
+        JSONObject root = new JSONObject()
+            .put("pairs", new JSONObject().put("main:1,1", "nowhere").put("main:2,2", "main:3,3"))
+            .put("lists", new JSONObject().put("main:1,1", new JSONArray().put("nowhere").put("main:3,3"))
+                .put("main:2,2", new JSONArray().put("nowhere")).put("main:4,4", "main:5,5"));
+        JSONObject corrupt = new JSONObject().put("pairs", new JSONObject().put("nowhere", 7))
+            .put("lists", new JSONObject().put("nowhere", 7));
 
         Map<TileKey, TileKey> pairs = new LinkedHashMap<>();
         Map<TileKey, List<TileKey>> lists = new LinkedHashMap<>();
-        java.lang.reflect.Method pairReader = Reflect.method(PageIndex.class, "readSquarePairMap",
-            org.json.JSONObject.class, String.class, Map.class);
-        java.lang.reflect.Method listReader = Reflect.method(PageIndex.class, "readSquareListMap",
-            org.json.JSONObject.class, String.class, Map.class);
+        Method pairReader = Reflect.method(PageIndex.class, "readSquarePairMap",
+            JSONObject.class, String.class, Map.class);
+        Method listReader = Reflect.method(PageIndex.class, "readSquareListMap",
+            JSONObject.class, String.class, Map.class);
 
         pairReader.invoke(store.pages(), root, "pairs", pairs);
         listReader.invoke(store.pages(), root, "lists", lists);
         listReader.invoke(store.pages(), corrupt, "lists", lists);
 
         assertThrows(java.lang.reflect.InvocationTargetException.class,
-            () -> pairReader.invoke(store.pages(), corrupt, "pairs", new java.util.HashMap<>()));
+            () -> pairReader.invoke(store.pages(), corrupt, "pairs", new HashMap<>()));
 
         assertEquals(pairs, Collections.singletonMap(new TileKey("main", 2, 2), new TileKey("main", 3, 3)),
             "a pair whose value is no square must go, and the good one stay");
@@ -1528,7 +1533,6 @@ public class testAutonomyDiagramStore
         assertTrue(layout.isDirectory(), "the layout folder is not autonomy to remove");
     }
 
-
     /**
      * An exported configuration carries the station names and station flags it refers to, asserted through a real
      * import into an empty store (a bundle with the right fields that the importer ignored would pass on keys alone).
@@ -1546,14 +1550,14 @@ public class testAutonomyDiagramStore
 
         store.configurationFiles().createConfiguration("Adam 1", null);
 
-        org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
+        JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
         assertNotNull(bundle, "there was no such configuration to export");
 
         // A different setup entirely: the same track, nothing filled in yet
         AutonomyCompanionStore fresh = onAnotherLayout();
 
-        int filled = fresh.bundles().importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+        int filled = fresh.bundles().importBundle("Adam 1", new JSONObject(bundle.toString()));
 
         assertTrue(filled > 0, "the import filled nothing in, so the file carried nothing to fill");
 
@@ -1588,14 +1592,14 @@ public class testAutonomyDiagramStore
 
         store.configurationFiles().createConfiguration("Adam 1", null);
 
-        org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
+        JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
         AutonomyCompanionStore local = onAnotherLayout();
 
         local.setStation(shared, true);
         local.setPointName(shared, "My name for it");
 
-        local.bundles().importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+        local.bundles().importBundle("Adam 1", new JSONObject(bundle.toString()));
 
         assertEquals(local.getPointName(shared), "My name for it",
             "importing renamed a station this setup had already named");
@@ -1614,8 +1618,8 @@ public class testAutonomyDiagramStore
         store.configurationFiles().createConfiguration("Old Export", null);
 
         // The old format: the configuration object on its own, with no shared half beside it
-        org.json.JSONObject bare =
-            new org.json.JSONObject(store.getConfiguration("Old Export").toString());
+        JSONObject bare =
+            new JSONObject(store.getConfiguration("Old Export").toString());
 
         AutonomyCompanionStore fresh = onAnotherLayout();
 
@@ -1744,7 +1748,7 @@ public class testAutonomyDiagramStore
 
         for (String which : new String[]{"Running", "Put away"})
         {
-            org.json.JSONObject point = pointOf(store, which, "Running".equals(which) ? "1:4,4" : "1:9,2");
+            JSONObject point = pointOf(store, which, "Running".equals(which) ? "1:4,4" : "1:9,2");
 
             assertEquals(point.getJSONObject("loc").getString("name"), "New Name",
                 which + ": the placement still names the old locomotive. parseAuto refuses a name it "
@@ -1777,7 +1781,7 @@ public class testAutonomyDiagramStore
 
         for (String which : new String[]{"Running", "Put away"})
         {
-            org.json.JSONObject point = pointOf(store, which, "Running".equals(which) ? "1:4,4" : "1:9,2");
+            JSONObject point = pointOf(store, which, "Running".equals(which) ? "1:4,4" : "1:9,2");
 
             assertFalse(point.has("loc"),
                 which + ": a deleted locomotive is still placed. The name resolves to nothing, and "
@@ -1808,7 +1812,7 @@ public class testAutonomyDiagramStore
     }
 
     /** What a configuration keeps about one square. */
-    private static org.json.JSONObject pointOf(AutonomyCompanionStore from, String configuration, String key)
+    private static JSONObject pointOf(AutonomyCompanionStore from, String configuration, String key)
     {
         return from.getConfiguration(configuration).getJSONObject("points").getJSONObject(key);
     }
@@ -1818,14 +1822,14 @@ public class testAutonomyDiagramStore
      */
     private void place(String configuration, String key, String loc)
     {
-        org.json.JSONObject into = store.getConfiguration(configuration);
+        JSONObject into = store.getConfiguration(configuration);
 
-        if (!into.has("points")) into.put("points", new org.json.JSONObject());
+        if (!into.has("points")) into.put("points", new JSONObject());
 
-        into.getJSONObject("points").put(key, new org.json.JSONObject()
-            .put("loc", new org.json.JSONObject().put("name", loc))
+        into.getJSONObject("points").put(key, new JSONObject()
+            .put("loc", new JSONObject().put("name", loc))
             .put("home", loc)
-            .put("excludedLocs", new org.json.JSONArray().put(loc)));
+            .put("excludedLocs", new JSONArray().put(loc)));
     }
 
     /**
@@ -1843,7 +1847,7 @@ public class testAutonomyDiagramStore
         exporter.configurationFiles().createConfiguration("Theirs", null);
         exporter.setPointName(new TileKey("Yard", 3, 3), "Their siding");
 
-        org.json.JSONObject bundle = exporter.bundles().exportBundle("Theirs");
+        JSONObject bundle = exporter.bundles().exportBundle("Theirs");
 
         assertNotNull(bundle, "nothing was exported, so nothing below tests anything");
 
@@ -1882,14 +1886,14 @@ public class testAutonomyDiagramStore
 
         for (String name : new String[] {"Theirs", "Broken"})
         {
-            org.json.JSONObject before = store.snapshotSetup();
-            org.json.JSONObject bundle = new org.json.JSONObject();
+            JSONObject before = store.snapshotSetup();
+            JSONObject bundle = new JSONObject();
             bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
-                new org.json.JSONObject().put("name", "Incoming").put("note", "the file's"));
-            bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
+                new JSONObject().put("name", "Incoming").put("note", "the file's"));
+            bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new JSONObject()
             {
                 @Override
-                public org.json.JSONObject optJSONObject(String key)
+                public JSONObject optJSONObject(String key)
                 {
                     throw new IllegalStateException("a failure forced inside the import");
                 }
@@ -2052,7 +2056,7 @@ public class testAutonomyDiagramStore
         // file, as a hand edit would leave it.
         File file = new File(new File(layout, "config/autonomy"), "setup.json");
 
-        org.json.JSONObject root = new org.json.JSONObject(new String(
+        JSONObject root = new JSONObject(new String(
             Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
 
         root.getJSONObject("pointNames").put("1:9,9", 7);
@@ -2088,17 +2092,17 @@ public class testAutonomyDiagramStore
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
         store.configurationFiles().createConfiguration("Ours", null);
 
-        store.getConfiguration("Ours").put("points", new org.json.JSONObject()
-            .put("1:4,4", new org.json.JSONObject().put("home", "BR 218")));
+        store.getConfiguration("Ours").put("points", new JSONObject()
+            .put("1:4,4", new JSONObject().put("home", "BR 218")));
 
-        org.json.JSONObject bundle = new org.json.JSONObject();
+        JSONObject bundle = new JSONObject();
 
         bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
-            new org.json.JSONObject().put("name", "Theirs"));
+            new JSONObject().put("name", "Theirs"));
 
         // A point name that is a NUMBER, which readShared's strict accessors refuse
-        bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
-            .put("pointNames", new org.json.JSONObject().put("1:7,7", 5)));
+        bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new JSONObject()
+            .put("pointNames", new JSONObject().put("1:7,7", 5)));
 
         try
         {
@@ -2133,7 +2137,7 @@ public class testAutonomyDiagramStore
         place("Running", "1:4,4", "Old Name");
 
         // What the editor takes when it opens
-        org.json.JSONObject asOpened = store.snapshotSetup();
+        JSONObject asOpened = store.snapshotSetup();
 
         store.repairs().locomotiveRenamed("Old Name", "New Name");
 
@@ -2142,7 +2146,7 @@ public class testAutonomyDiagramStore
         // What Cancel does
         store.restoreSetup(asOpened);
 
-        org.json.JSONObject point = pointOf(store, "Running", "1:4,4");
+        JSONObject point = pointOf(store, "Running", "1:4,4");
 
         assertEquals(point.getJSONObject("loc").getString("name"), "New Name",
             "cancelling the editor put the old locomotive name back. It is not in the database any "
@@ -2166,7 +2170,7 @@ public class testAutonomyDiagramStore
 
         place("Running", "1:4,4", "Gone");
 
-        org.json.JSONObject asOpened = store.snapshotSetup();
+        JSONObject asOpened = store.snapshotSetup();
 
         store.repairs().locomotiveDeleted("Gone");
 
@@ -2174,7 +2178,7 @@ public class testAutonomyDiagramStore
 
         store.restoreSetup(asOpened);
 
-        org.json.JSONObject point = pointOf(store, "Running", "1:4,4");
+        JSONObject point = pointOf(store, "Running", "1:4,4");
 
         assertFalse(point.has("loc"),
             "cancelling put back a placement for a locomotive that has been deleted");
@@ -2205,7 +2209,7 @@ public class testAutonomyDiagramStore
         // What Ctrl+Z does
         store.restorePage("1", pushed);
 
-        org.json.JSONObject point = pointOf(store, "Only", "1:4,4");
+        JSONObject point = pointOf(store, "Only", "1:4,4");
 
         assertEquals(point.getJSONObject("loc").getString("name"), "New Name",
             "undoing an edit put the old locomotive name back, and restoring a page SAVES - so this "
@@ -2294,7 +2298,7 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = reloadedStore();
 
-        org.json.JSONObject point = pointOf(reloaded, "Only", "1:4,4");
+        JSONObject point = pointOf(reloaded, "Only", "1:4,4");
 
         assertEquals(point.getJSONObject("loc").getString("name"), "New Name",
             "the placement still names the old locomotive. Choosing this configuration invalidates "
@@ -2375,7 +2379,7 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = reloadedStore();
 
-        org.json.JSONObject point = pointOf(reloaded, "Only", "1:4,4");
+        JSONObject point = pointOf(reloaded, "Only", "1:4,4");
 
         assertFalse(point.has("loc") && point.getJSONObject("loc").has("name")
             && "Going".equals(point.getJSONObject("loc").getString("name")),
@@ -2681,7 +2685,7 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = reloadedStore();
 
-        org.json.JSONArray legs = reloaded.getConfiguration("Only")
+        JSONArray legs = reloaded.getConfiguration("Only")
             .getJSONObject("globals").getJSONArray("timetable");
 
         assertEquals(legs.length(), 1, "the deleted locomotive still has a timetable leg: " + legs);
@@ -2692,20 +2696,20 @@ public class testAutonomyDiagramStore
     /**
      * Two timetable legs, one per locomotive, in the place a captured timetable actually lives.
      */
-    private void timetable(org.json.JSONObject configuration, String first, String second)
+    private void timetable(JSONObject configuration, String first, String second)
     {
-        org.json.JSONArray legs = new org.json.JSONArray();
+        JSONArray legs = new JSONArray();
 
         for (String loc : new String[] {first, second})
         {
-            legs.put(new org.json.JSONObject()
+            legs.put(new JSONObject()
                 .put("loc", loc)
-                .put("path", new org.json.JSONArray())
+                .put("path", new JSONArray())
                 .put("executionTime", 0)
                 .put("secondsToNext", 0));
         }
 
-        if (!configuration.has("globals")) configuration.put("globals", new org.json.JSONObject());
+        if (!configuration.has("globals")) configuration.put("globals", new JSONObject());
 
         configuration.getJSONObject("globals").put("timetable", legs);
     }
@@ -2774,16 +2778,16 @@ public class testAutonomyDiagramStore
         store.configurationFiles().createConfiguration("Other", null);
         store.setActiveConfiguration("Running");
 
-        org.json.JSONObject other = store.getConfiguration("Other");
+        JSONObject other = store.getConfiguration("Other");
 
-        if (!other.has("globals")) other.put("globals", new org.json.JSONObject());
+        if (!other.has("globals")) other.put("globals", new JSONObject());
 
         other.getJSONObject("globals").put(Layout.PAUSED_LOCOMOTIVES,
-            new org.json.JSONArray(Arrays.asList("Another", "Old Name")));
+            new JSONArray(Arrays.asList("Another", "Old Name")));
 
         store.repairs().locomotiveRenamed("Old Name", "New Name");
 
-        org.json.JSONArray paused = store.getConfiguration("Other").getJSONObject("globals")
+        JSONArray paused = store.getConfiguration("Other").getJSONObject("globals")
             .getJSONArray(Layout.PAUSED_LOCOMOTIVES);
 
         List<Object> names = paused.toList();
@@ -2794,7 +2798,7 @@ public class testAutonomyDiagramStore
         store.repairs().locomotiveDeleted("Another");
         store.repairs().locomotiveDeleted("New Name");
 
-        org.json.JSONObject globals = store.getConfiguration("Other").getJSONObject("globals");
+        JSONObject globals = store.getConfiguration("Other").getJSONObject("globals");
 
         assertFalse(globals.has(Layout.PAUSED_LOCOMOTIVES), "trains deleted are still listed as"
             + " paused: " + globals.opt(Layout.PAUSED_LOCOMOTIVES) + " - a new train given one"

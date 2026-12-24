@@ -17,6 +17,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -985,7 +986,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     {
         String line = "Not placed: " + org.traincontrol.gui.widgets.WrappingOptionPaneUI.names(
             Arrays.asList("75 407 DB", "EN57-203"));
-        assertEquals(org.traincontrol.automationui.SetupTrains.listForTheLog("Left:", Arrays.asList(line)),
+        assertEquals(SetupTrains.listForTheLog("Left:", Arrays.asList(line)),
             "Left:\n  Not placed: 75 407 DB, EN57-203",
             "the log gets a listed name with no-break spaces, which a typed search does not find");
     }

@@ -686,8 +686,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         Diagrams.put(second, componentType.SWITCH_THREE, 5, 2, 0, 0, 0);
         session.open(Arrays.asList(SetupPages.run(null), second));
 
-        IntPredicate warns = address -> session.guards().isSwitchAddress(new org.traincontrol.automationui
-            .AutonomyCompanionStore.GuardSignal(address, accessoryDecoderType.MM2, null));
+        IntPredicate warns = address -> session.guards().isSwitchAddress(
+            new AutonomyCompanionStore.GuardSignal(address, accessoryDecoderType.MM2, null));
 
         assertTrue(warns.test(77), "a switch drawn at the address did not warn");
         assertFalse(warns.test(1), "a three-way with no address made address 1 warn");
@@ -766,13 +766,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertTrue(index.sameSquare("Ghost", "Ghost"),
             "a Point is in the same place as itself, whether or not this index has heard of it");
 
-        Point ghost = new Point("Ghost", false, null);
-        Point elsewhere = new Point("Elsewhere", false, null);
+        Point ghost = aPoint("Ghost");
+        Point elsewhere = aPoint("Elsewhere");
 
-        List<Edge> loopsBack =
-            Arrays.asList(new Edge(ghost, ghost));
-        List<Edge> genuineJourney =
-            Arrays.asList(new Edge(ghost, elsewhere));
+        List<Edge> loopsBack = aPath(ghost, ghost);
+        List<Edge> genuineJourney = aPath(ghost, elsewhere);
 
         // MUTATION this catches: delete `if (sameSquare(from, to)) continue;` in StationIndex.distinctDestinations;
         // both loopsBack and genuineJourney would then survive.
@@ -802,16 +800,12 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertTrue(copies.size() > 1,
             "precondition: the fixture must actually split, or the dedupe below proves nothing");
 
-        Point origin = new Point("Origin", false, null);
-        Point firstCopy =
-            new Point(copies.get(0), false, null);
-        Point secondCopy =
-            new Point(copies.get(copies.size() - 1), false, null);
+        Point origin = aPoint("Origin");
+        Point firstCopy = aPoint(copies.get(0));
+        Point secondCopy = aPoint(copies.get(copies.size() - 1));
 
-        List<Edge> viaFirstCopy =
-            Arrays.asList(new Edge(origin, firstCopy));
-        List<Edge> viaSecondCopy =
-            Arrays.asList(new Edge(origin, secondCopy));
+        List<Edge> viaFirstCopy = aPath(origin, firstCopy);
+        List<Edge> viaSecondCopy = aPath(origin, secondCopy);
 
         // MUTATION this catches: key the "seen" set in distinctDestinations by `to` (the point name) instead of by
         // square, and the menu lists one station twice.
@@ -822,10 +816,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertEquals(kept.get(0), viaFirstCopy, "the first copy reached should be the one kept");
 
         // Control: a genuinely different destination is not swallowed by the same dedupe.
-        Point somewhereElse =
-            new Point("Somewhere else", false, null);
-        List<Edge> aThirdPath =
-            Arrays.asList(new Edge(origin, somewhereElse));
+        Point somewhereElse = aPoint("Somewhere else");
+        List<Edge> aThirdPath = aPath(origin, somewhereElse);
 
         assertEquals(index.distinctDestinations(Arrays.asList(viaFirstCopy, aThirdPath)).size(), 2,
             "two genuinely different destinations must both survive");
