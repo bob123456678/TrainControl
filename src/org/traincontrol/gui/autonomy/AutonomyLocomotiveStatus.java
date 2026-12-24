@@ -16,7 +16,6 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
-import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import javax.swing.DefaultListModel;
@@ -31,6 +30,7 @@ import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
 import org.traincontrol.automationui.AutonomySession;
 
 /**
@@ -344,15 +344,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 
                 this.locStation.setToolTipText(I18n.t("autolayout.ui.tooltip.currentLocation"));
                 
-                // Sort the list
-                IdentityHashMap<List<Edge>, String> key = new IdentityHashMap<>();
-
-                for (List<Edge> path : this.paths)
-                {
-                    key.put(path, Edge.pathToString(path));
-                }
-
-                this.paths.sort(java.util.Comparator.comparing(key::get));
+                // By the name shown, as the diagram's menu does
+                this.paths.sort(java.util.Comparator.comparing((List<Edge> path) ->
+                    stationName(path.get(path.size() - 1).getEnd()), Util::compareAsRead).thenComparing(Edge::pathToString));
                 
                 for (List<Edge> path : this.paths)
                 {

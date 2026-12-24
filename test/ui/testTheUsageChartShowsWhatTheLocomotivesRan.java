@@ -1539,6 +1539,35 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     }
 
     /**
+     * The days under the bars are written as the language writes them: in German the day before the month (OB-712).
+     *
+     * MUTATION: in `UsageChart.refresh`, use the pattern "MMM d" for every language, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheDaysAreWrittenAsTheLanguageWritesThem() throws Exception
+    {
+        UsageChart chart = open();
+        java.util.Locale was = I18n.getLocale();
+
+        try
+        {
+            I18n.setLocale(java.util.Locale.GERMAN);
+            Components.press(segment(chart, 1));
+            Components.press(segment(chart, 0));
+            Components.settle();
+
+            for (UsageChartPanel.Bar bar : bars(chart))
+            {
+                assertTrue(bar.label.startsWith(bar.first.getDayOfMonth() + ". "), "a German day reads " + bar.label);
+            }
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+    }
+
+    /**
      * The window opens in the application's look (FlatLaf's title bar and fonts, not Metal's) and wears its icon.
      *
      * MUTATION: take `ApplicationLook.applyWindowIcon(this)` out of the constructor, or the look and feel install out

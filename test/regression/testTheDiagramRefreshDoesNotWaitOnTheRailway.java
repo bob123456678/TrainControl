@@ -754,7 +754,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
     /**
      * Station names sort as a person reads them (MT-865): ParkingTrack4 before ParkingTrack10, as the sample layout's
-     * parking tracks are named, and case aside.
+     * parking tracks are named, case and accents aside (OB-713).
      *
      * MUTATION: `compareAsRead` returning `a.compareTo(b)`, and this fails on ParkingTrack10 before ParkingTrack4.
      */
@@ -762,12 +762,12 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     public void testStationNamesSortAsRead() throws Exception
     {
         java.util.List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(
-            "ParkingTrack10", "TunnelPre", "ParkingTrack4", "parkingTrack5", "BottomMainA", "ParkingTrack12"));
+            "ParkingTrack10", "TunnelPre", "ParkingTrack4", "parkingTrack5", "\u00d6lberg", "BottomMainA", "ParkingTrack12"));
 
         java.util.Collections.sort(names, org.traincontrol.util.Util::compareAsRead);
 
         assertEquals(names, java.util.Arrays.asList(
-            "BottomMainA", "ParkingTrack4", "parkingTrack5", "ParkingTrack10", "ParkingTrack12", "TunnelPre"),
+            "BottomMainA", "\u00d6lberg", "ParkingTrack4", "parkingTrack5", "ParkingTrack10", "ParkingTrack12", "TunnelPre"),
             "station names are not in the order they are read");
 
         assertTrue(org.traincontrol.util.Util.compareAsRead("Track07", "Track7") != 0,

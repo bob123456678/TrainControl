@@ -18,6 +18,7 @@ import java.util.Set;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.util.I18n;
 
 /**
  * Layer 1 of autonomy on the track diagram: every tile is a node, and adjacent tiles whose ports face each other are
@@ -1414,6 +1415,16 @@ public class TileGraph
         return mask;
     }
 
+    /** Compass letters ("NW-SE", "N, W") as the bundle writes them; saved data keeps N, E, S, W. */
+    public static String compass(Object letters)
+    {
+        String[] keys = {"autosetup.ui.compassN", "autosetup.ui.compassE", "autosetup.ui.compassS", "autosetup.ui.compassW"};
+        StringBuilder out = new StringBuilder();
+        for (char c : String.valueOf(letters).toCharArray())
+            out.append("NESW".indexOf(c) < 0 ? String.valueOf(c) : I18n.t(keys["NESW".indexOf(c)]));
+        return out.toString();
+    }
+
     /** The arms open in a mask over `arms`, in words ("N, W"); empty when none is open. */
     public static String armsInWords(int mask, List<Side> arms)
     {
@@ -1421,7 +1432,7 @@ public class TileGraph
 
         for (int i = 0; i < arms.size(); i++)
         {
-            if ((mask & (1 << i)) != 0) open.add(String.valueOf(arms.get(i)));
+            if ((mask & (1 << i)) != 0) open.add(compass(arms.get(i)));
         }
 
         return String.join(", ", open);

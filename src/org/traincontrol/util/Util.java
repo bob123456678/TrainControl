@@ -716,8 +716,8 @@ public class Util
     }
 
     /**
-     * Names in the order a person reads them (MT-865): case aside, a run of digits by its value (ParkingTrack4 before
-     * ParkingTrack10); names that read the same fall back to plain order, so only equal names tie.
+     * Names in the order a person reads them (MT-865): by their letters (`byLetters`), a run of digits by its value
+     * (ParkingTrack4 before ParkingTrack10); names that read the same fall back to plain order, so only equal names tie.
      *
      * @param a one name
      * @param b the other
@@ -725,25 +725,27 @@ public class Util
      */
     public static int compareAsRead(String a, String b)
     {
+        String p = plain(a);
+        String q = plain(b);
         int i = 0;
         int j = 0;
 
-        while (i < a.length() && j < b.length())
+        while (i < p.length() && j < q.length())
         {
-            char x = a.charAt(i);
-            char y = b.charAt(j);
+            char x = p.charAt(i);
+            char y = q.charAt(j);
 
             if (Character.isDigit(x) && Character.isDigit(y))
             {
                 int endA = i;
                 int endB = j;
 
-                while (endA < a.length() && Character.isDigit(a.charAt(endA))) endA++;
-                while (endB < b.length() && Character.isDigit(b.charAt(endB))) endB++;
+                while (endA < p.length() && Character.isDigit(p.charAt(endA))) endA++;
+                while (endB < q.length() && Character.isDigit(q.charAt(endB))) endB++;
 
                 // Leading zeros aside, the longer run is the larger number; equal lengths compare digit by digit
-                String m = a.substring(i, endA).replaceFirst("^0+(?=.)", "");
-                String n = b.substring(j, endB).replaceFirst("^0+(?=.)", "");
+                String m = p.substring(i, endA).replaceFirst("^0+(?=.)", "");
+                String n = q.substring(j, endB).replaceFirst("^0+(?=.)", "");
 
                 int byValue = m.length() != n.length() ? m.length() - n.length() : m.compareTo(n);
 
@@ -754,15 +756,13 @@ public class Util
                 continue;
             }
 
-            int byLetter = Character.compare(Character.toLowerCase(x), Character.toLowerCase(y));
-
-            if (byLetter != 0) return byLetter;
+            if (x != y) return Character.compare(x, y);
 
             i++;
             j++;
         }
 
-        int byLength = (a.length() - i) - (b.length() - j);
+        int byLength = (p.length() - i) - (q.length() - j);
 
         return byLength != 0 ? byLength : a.compareTo(b);
     }

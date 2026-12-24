@@ -282,8 +282,8 @@ public class UsageChart extends JFrame
 
         List<LocalDate[]> spans = spans(range, page, today, earliest);
 
-        DateTimeFormatter labels = DateTimeFormatter.ofPattern(byMonth(range, today, earliest) ? "MMM yyyy" : "MMM d",
-            I18n.getLocale());
+        DateTimeFormatter labels = DateTimeFormatter.ofPattern(byMonth(range, today, earliest) ? "MMM yyyy"
+            : I18n.t("stats.ui.chartDayPattern"), I18n.getLocale());
 
         List<UsageChartPanel.Bar> bars = new ArrayList<>();
 

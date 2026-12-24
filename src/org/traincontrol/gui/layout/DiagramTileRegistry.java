@@ -51,8 +51,8 @@ public class DiagramTileRegistry
         }
 
         // Registering a new label for a square is the moment the old ones for it became rubbish.  The prune in publish
-        // cannot do this on the main window: it asks whether the label's parent is VISIBLE, and the main window's grid
-        // parent is the tab, always visible.
+        // cannot do this on the main window: it asks whether the label's window is CLOSED, and the main window's grid
+        // parent is the tab, never closed.
         //
         // Judged by isDisplayable rather than visibility: a label whose grid was replaced was removed from a realized
         // window and has no peer.  Only the labels already here are judged, never the arriving one, which may not be

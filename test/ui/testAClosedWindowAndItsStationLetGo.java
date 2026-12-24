@@ -30,7 +30,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
@@ -421,6 +423,122 @@ public class testAClosedWindowAndItsStationLetGo
         }
     }
 
+    /**
+     * Two page windows asked for together, a sensor, a switch and a route of the first changing on another thread and
+     * its autonomy pictures published before it is sized or shown, and the second failing: once the first shows, its
+     * squares still follow each of them (OB-690).
+     *
+     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()`, and none follows.
+     */
+    @Test(timeOut = 200000)
+    public void testAPageWindowFollowsWhatChangedWhileItOpened() throws Exception
+    {
+        final AskingWindows.Railway railway = AskingWindows.openRailway("live-snapshot", null);
+        final org.traincontrol.base.LayoutDiagram page = railway.model.getLayout("1 - Main");
+        final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> pages =
+            (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
+            Reflect.get(MarklinControlStation.class, railway.model, "layoutDB");
+        final TileOverlay path = new TileOverlay(TileOverlay.State.ACTIVE, false);
+        final TileAnnotation mark = new TileAnnotation(java.util.Collections.<TileAnnotation.Mark>emptyList(), 5, false);
+        final LayoutDiagramComponent sensor = squareWith(page, each -> each.isFeedback() && each.getFeedback() != null);
+        final LayoutDiagramComponent turnout = squareWith(page, each -> each.isSwitch() && !each.isThreeWay()
+            && each.getAccessory() != null);
+        final LayoutDiagramComponent route = squareWith(page, each -> each.isRoute() && each.getRoute() != null);
+        final TileKey square = new TileKey("opening", sensor.getX(), sensor.getY());
+        final CompletableFuture<Void> reported = new CompletableFuture<>();
+        final CompletableFuture<Void> failed = new CompletableFuture<>();
+
+        // The window reads its page's text once its squares are tied to their devices, before it is sized
+        final org.traincontrol.base.LayoutDiagram opening = new org.traincontrol.base.LayoutDiagram("opening",
+            page.getSx(), page.getSy(), "", null)
+        {
+            @Override
+            public synchronized String exportToCS2TextFormat() throws Exception
+            {
+                if (!reported.isDone())
+                {
+                    CompletableFuture.runAsync(() ->
+                    {
+                        for (LayoutDiagramComponent each : Arrays.asList(sensor, turnout, route)) change(each);
+                        railway.ui.getDiagramTileRegistry().publish(java.util.Collections.emptyMap());
+                        railway.ui.getDiagramTileRegistry().annotate(square, null);
+                    }).get(PATIENCE_MS, TimeUnit.MILLISECONDS);
+                    reported.complete(null);
+                }
+
+                return super.exportToCS2TextFormat();
+            }
+        };
+
+        for (LayoutDiagramComponent each : page.getAll()) opening.addComponent(each, each.getX(), each.getY());
+
+        pages.add(opening, "opening", "opening");
+        pages.add(new org.traincontrol.base.LayoutDiagram("failing", 1, 1, "", null)
+        {
+            @Override
+            public boolean getEdit()
+            {
+                failed.complete(null);
+                throw new IllegalStateException("cannot be drawn");
+            }
+        }, "failing", "failing");
+
+        try
+        {
+            final Set<java.awt.Window> before = new HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
+
+            support.FaultWatch.take();
+            SwingUtilities.invokeAndWait(() ->
+            {
+                Reflect.call(TrainControlUI.class, railway.ui, "showLayoutPopup", "opening", 30);
+                Reflect.call(TrainControlUI.class, railway.ui, "showLayoutPopup", "failing", 30);
+            });
+
+            final LayoutPopupWindow window = AskingWindows.theNewPageWindow(before, "no page window opened");
+
+            Components.settle();
+            support.FaultWatch.takeExpected("threw java.lang.IllegalStateException: cannot be drawn");
+            assertTrue(reported.isDone() && failed.isDone(), "precondition: nothing changed while the window opened");
+
+            for (LayoutDiagramComponent each : Arrays.asList(sensor, turnout, route)) follows(window, each);
+
+            final LayoutLabel shown = squareIn(window, sensor);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+            {
+                railway.ui.getDiagramTileRegistry().publish(java.util.Collections.singletonMap(square, path));
+                railway.ui.getDiagramTileRegistry().annotate(square, mark);
+
+                return path.equals(Reflect.get(LayoutLabel.class, shown, "autonomyOverlay"))
+                    && mark.equals(Reflect.get(LayoutLabel.class, shown, "autonomyAnnotation"));
+            }), PATIENCE_MS), "the window's squares no longer show what autonomy publishes");
+        }
+        finally
+        {
+            close(railway);
+        }
+    }
+
+    private static LayoutDiagramComponent squareWith(org.traincontrol.base.LayoutDiagram page,
+        java.util.function.Predicate<LayoutDiagramComponent> with)
+    {
+        return page.getAll().stream().filter(with).findFirst()
+            .orElseThrow(() -> new AssertionError("precondition: the page lacks a square of one kind"));
+    }
+
+    /** Changes what the square's device shows; a route turns executing. */
+    private static void change(LayoutDiagramComponent square)
+    {
+        if (square.isFeedback()) square.getFeedback().setState(!square.getFeedback().isSet());
+        else if (square.isRoute())
+        {
+            if (square.getRoute().isExecuting()) square.getRoute().stopExecuting();
+            else square.getRoute().setExecuting();
+            ((org.traincontrol.marklin.MarklinRoute) square.getRoute()).updateTiles();
+        }
+        else square.getAccessory().setSwitched(!square.getAccessory().isSwitched());
+    }
+
     private static LayoutPopupWindow openAPage(TrainControlUI ui, String page, int size) throws Exception
     {
         final java.util.Set<java.awt.Window> before = new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
@@ -505,16 +623,26 @@ public class testAClosedWindowAndItsStationLetGo
 
     private static void followsASensor(java.awt.Window window) throws Exception
     {
-        final LayoutLabel square = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
-            each -> each.getComponent() != null && each.getComponent().getFeedback() != null));
-        final org.traincontrol.base.Feedback sensor = square.getComponent().getFeedback();
+        follows(window, Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
+            each -> each.getComponent() != null && each.getComponent().getFeedback() != null)).getComponent());
+    }
+
+    private static void follows(java.awt.Window window, LayoutDiagramComponent device) throws Exception
+    {
+        final LayoutLabel square = squareIn(window, device);
         final int[] before = Components.onTheEventThread(() -> support.Pixels.asPainted(square));
 
-        sensor.setState(!sensor.isSet());
+        change(device);
 
         assertTrue(Components.waitFor(() -> !Arrays.equals(before,
-            Components.onTheEventThread(() -> support.Pixels.asPainted(square))), PATIENCE_MS), "a sensor square of "
-            + window.getClass().getSimpleName() + " no longer follows its sensor after a window closed");
+            Components.onTheEventThread(() -> support.Pixels.asPainted(square))), PATIENCE_MS), "a " + device.getType()
+            + " square of " + window.getClass().getSimpleName() + " no longer follows its device");
+    }
+
+    private static LayoutLabel squareIn(java.awt.Window window, LayoutDiagramComponent device)
+    {
+        return Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
+            each -> each.getComponent() == device));
     }
 
     /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */

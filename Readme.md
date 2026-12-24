@@ -486,8 +486,10 @@ Tab icons provided by Freepik.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
             - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had fixed when you used Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
+            - Fixed a bug where the log gave directions as English letters in every language when an older autonomy setup was opened.
             - Fixed a bug where `Toggle specified routes` switched when you right-clicked it in the autonomy settings.
             - Fixed a bug where a station without a name was missing from the list when you chose `Show a Station Name Here...` in the autonomy editor.
+            - Fixed a bug where station names with accented letters came last, and Track 10 came before Track 4, when you looked for a station in the lists of autonomy.
             - Fixed a bug where `Segment Length...` changed the selected squares instead of the one you clicked when you right-clicked a square outside the selection in the autonomy editor.
             - Fixed a bug where a link lost its partner without a message when you paired another link with it in the autonomy editor.
             - Fixed a bug where the wrong reason was given when you used a keyboard shortcut on a page left out of autonomy in the autonomy editor.
@@ -532,12 +534,15 @@ Tab icons provided by Freepik.
             - Fixed a bug where the search for similar locomotives failed when a key was cleared on the current page of the locomotive keyboard.
             - Fixed a bug where long and renamed locomotives were not found when you filtered the Multi-Unit list in `Locomotive Settings`.
             - Fixed a bug where the filter was dropped when you clicked `Refresh` in the locomotive statistics.
+            - Fixed a bug where days were written in the English order, such as Nov 26, in every language when you opened the usage graph.
         - Routes
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
             - Improved input validation on route IDs.
         - Track Diagram
+            - Fixed a bug where a sensor could stay red when it was occupied and free again within a moment in the track diagram.
+            - Fixed a bug where some squares stopped updating when a switch, signal, sensor or route changed while the page was opening in its own window in the track diagram.
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
@@ -548,6 +553,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where an edit, or a station's settings, could be lost without a question when you left the track diagram editor after more than 100 edits that you then undid.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
+            - Fixed a bug where the log ended in an English sentence in every language when the layout folder could not be read at start-up.
             - Fixed a bug where files of the sample layout were added to an existing layout when you chose its folder for `Create New Layout...` in the `Layouts` menu.
             - Fixed a bug where a layout could not be created, opened or saved when its folder or a page had a character such as % or # in its name.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.

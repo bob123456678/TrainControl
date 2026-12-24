@@ -2,6 +2,7 @@ package org.traincontrol.gui.layout;
 
 import java.util.Arrays;
 import java.util.Collections;
+import javax.swing.JFrame;
 import javax.swing.JPanel;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -79,6 +80,42 @@ public class testDiagramTileRegistry
         });
 
         assertEquals(left, new int[] {0, 0}, "a label off screen is still registered after a reset");
+    }
+
+    /**
+     * A label of a window built but not shown yet takes the picture and the mark published meanwhile and stays
+     * registered; closing the window lets it go (OB-690).
+     *
+     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()`, and the label is gone before its window
+     * shows; ask only for a parent, and it outlives the window.
+     */
+    @Test
+    public void testALabelOfAWindowNotShownYetStaysUntilItCloses()
+    {
+        Object[] seen = onTheEventThread(() ->
+        {
+            DiagramTileRegistry registry = new DiagramTileRegistry();
+            JFrame window = new JFrame();
+            LayoutLabel label = new LayoutLabel(null, window, 30, null, false);
+
+            window.pack();
+
+            registry.register(SQUARE, label);
+            registry.publish(Collections.singletonMap(SQUARE, PATH));
+            registry.annotate(SQUARE, MARK);
+            registry.forgetClosedWindows();
+
+            int building = registry.labelsFor(SQUARE).size();
+
+            window.dispose();
+            registry.forgetClosedWindows();
+
+            return new Object[] {shown(label, "autonomyOverlay"), shown(label, "autonomyAnnotation"), building,
+                registry.labelsFor(SQUARE).size()};
+        });
+
+        assertEquals(Arrays.asList(seen), Arrays.asList(PATH, MARK, 1, 0), "the label shows [overlay, annotation], and is"
+            + " registered before its window shows and once it closed");
     }
 
     /** A label in a panel, displayable (given a peer, as a window on screen gives one) or not. */

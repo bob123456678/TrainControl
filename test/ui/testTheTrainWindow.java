@@ -4326,11 +4326,17 @@ public class testTheTrainWindow
 
             Components.settle();
 
+            // Off the railway too, as LocomotiveActions.deleteLoc does
+            final Locomotive deleted = model.getLocByName(name);
             SwingUtilities.invokeAndWait(() -> assertTrue(model.deleteLoc(name), "precondition: delete refused"));
+            Components.onTheEventThread(() -> { model.getAutoLayout().locDeleted(deleted); return null; });
 
             Components.onTheEventThread(() -> model.newMM2Locomotive(name, 79));
 
             Components.settle();
+
+            // Another train placed, for Cancel to undo
+            placeFromTheMenu(panel, second, aTrainOffTheRailway());
 
             cancelTheEditor();
 
