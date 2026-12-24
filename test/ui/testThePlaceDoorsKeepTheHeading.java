@@ -1036,7 +1036,7 @@ public class testThePlaceDoorsKeepTheHeading
 
                 final javax.swing.JPopupMenu menu = support.Mouse.rightClick(labelOf(mainB), 15000);
 
-                assertNotNull(Components.onTheEventThread(() -> itemNamed(menu, I18n.f("layout.ui.menuRemoveLocomotive", there))),
+                assertNotNull(Components.onTheEventThread(() -> Menus.find(menu, I18n.f("layout.ui.menuRemoveLocomotive", there))),
                     "precondition: the menu does not offer to remove " + there);
 
                 support.Keys.press(keyboard, key, key == KeyEvent.VK_DELETE ? 0 : java.awt.event.InputEvent.CTRL_DOWN_MASK);

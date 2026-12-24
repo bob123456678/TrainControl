@@ -16,6 +16,8 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import support.LayoutSandbox;
 import support.Reflect;
@@ -193,7 +195,8 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     @Test(dataProvider = "besideACurve")
     public void testATurnedTrainCoversTheTrackItCoveredBefore(String square, String side, boolean drove) throws Exception
     {
-        TileKey at = named(square);
+        AutonomySession session = scenario.getSession();
+        TileKey at = squareNamed(session, square);
         Edge in = null;
 
         for (Edge rail : layout.getEdges())
@@ -218,7 +221,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
             in.getEnd().setArrivedFrom(side);
             if (drove) in.getEnd().setArrivedAlong(Arrays.asList(in));
 
-            Set<String> before = support.LayoutSandbox.claimedBy(layout, turned);
+            Set<String> before = LayoutSandbox.claimedBy(layout, turned);
 
             assertTrue(before.size() > 1, "precondition: the train covers nothing behind " + square);
 
@@ -231,7 +234,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
 
                 assertNotSame(on, in.getEnd(), "precondition: the train was not turned");
                 assertStillCovered(before, layout, square + ", turned to stand on " + on);
-                assertStillCovered(before, Layout.fromJSON(layout.toJSON(), model), square + ", saved and loaded");
+                assertStillCovered(before, Layout.fromJSON(layout.toJSON(), scenario.getModel()), square + ", saved and loaded");
                 assertFalse(layout.isPathClear(Arrays.asList(in), parked, false), "another train was let onto " + in
                     + ", under the cars of the train turned at " + square);
 
@@ -249,7 +252,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     private static void assertStillCovered(Set<String> before, Layout railway, String where)
     {
         Set<String> gone = new TreeSet<>(before);
-        gone.removeAll(support.LayoutSandbox.claimedBy(railway, turned));
+        gone.removeAll(LayoutSandbox.claimedBy(railway, turned));
 
         assertTrue(gone.isEmpty(), where + ": its cars lie where they did, and the railway holds nothing at " + gone);
     }
