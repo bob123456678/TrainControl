@@ -220,7 +220,15 @@ public final class StandingTrains
     {
         Point into = copyItCameInto(standing, arrivedFrom);
         List<Edge> rails = walkOneTail(into, loc, loc.getTrainLength(), arrivedFrom, arrivedAlong, covered, places, reach);
-        if (into != standing) walkOneTail(standing, loc, loc.getTrainLength(), arrivedFrom, null, covered, places, reach);
+        if (into == standing || rails.isEmpty()) return rails;
+
+        // Out only by the rail to where it came from: any other is a guess (OB-739)
+        Point from = rails.get(rails.size() - 1).getStart();
+        for (Edge out : owner.getNeighbors(standing))
+        {
+            if (out.getEnd().isSamePlaceAs(from) && arrivedFrom.equalsIgnoreCase(entrySideOf(out, standing)))
+                walkOneTail(standing, loc, loc.getTrainLength(), arrivedFrom, Collections.singletonList(out), covered, places, reach);
+        }
         return rails;
     }
 
@@ -456,11 +464,11 @@ public final class StandingTrains
                 if (remaining <= 0) break;
             }
 
+            if (sure) rails.addFirst(segment);
+
             // THE MEASUREMENT RULE.  Nothing can be said about an unmeasured segment; one answered 0 throughout is
             // measured, at no length (`Edge.isMeasured`): claimed, free, and the walk goes on behind it (OB-278).
             if (segment.getLength() <= 0 && !segment.isMeasured()) break;
-
-            if (sure) rails.addFirst(segment);
 
             // BOTH DIRECTIONS OF THE SAME RAIL: the graph writes a rail as two `Edge` objects and `isPathClear` looks
             // the covered set up by Edge identity, so covering A -> B alone left B -> A clear (`behaviour/tail.md` 5c:

@@ -162,6 +162,37 @@ public class testStandingTrains
     }
 
     /**
+     * A train turned beside a switch covers the leg it came by and not the other, and neither where its road is not known
+     * (OB-739).
+     *
+     * MUTATION: in `StandingTrains.walkTail` walk out by every rail on its side, or in walkOneTail
+     * give back only the measured rails, and this fails.
+     */
+    @Test
+    public void testATurnedTrainIsWalkedOutOnlyWhereItCameFrom() throws Exception
+    {
+        Layout railway = points("P in", "P out", "M", "Q");
+        for (String copy : new String[] {"P in", "P out"}) railway.getPoint(copy).setBlock("1:5,5");
+
+        for (String leg : new String[] {"M", "Q"})
+        {
+            testLaterSensors.rail(railway, "P out", leg, "1:5,4 " + leg + "p " + leg, 1, 1, 1);
+            testLaterSensors.rail(railway, leg, "P in", leg + "p 1:5,4 1:5,5", 1, 1, 1).setEntrySide("N");
+        }
+
+        Point out = railway.getPoint("P out");
+        out.setY(5);
+        out.reserve(trainOf(4)).setArrivedFrom("N");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "put down there, it may lie on either leg");
+
+        out.setArrivedAlong(Arrays.asList(railway.getEdge("Q", "P in")));
+        assertEquals(covered(railway), "[1:5,4, 1:5,5, Q, Qp]", "it came from Q");
+
+        railway.getEdge("Q", "P in").setLength(0);
+        assertEquals(covered(railway), "[1:5,4, Q, Qp]", "it came from Q by a rail with no length, and the rail out has one");
+    }
+
+    /**
      * A train almost as long as its loop lies on every rail of it: the last goes back to the place its front stands on
      * (OB-716), told by its road or, where nothing else comes in, by the graph.
      *

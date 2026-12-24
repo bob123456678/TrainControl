@@ -111,8 +111,10 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   Where there is none (a square a train has been turned on) the other is used.
 - **A turn moves the train to another copy of its square, and its cars stay where they are** (OB-711): it is walked from
   the copy whose rails arrive by the recorded side, so a train turned on the throttle, with Change Direction or on the
-  Train tab covers what it covered before, and from the copy it stands on too, whose rail out also names the square at its
-  far end. `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`.
+  Train tab covers what it covered before, and from the copy it stands on too, by the rail out to where it came from, which
+  also names the square at its far end. Any other rail out is a guess and is left alone (OB-739).
+  `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`,
+  `org.traincontrol.automation.testStandingTrains.testATurnedTrainIsWalkedOutOnlyWhereItCameFrom`.
 - **With no road to follow, a fork right behind the platform stops the tail at the switch** (MT-477; Adam: *"stop
   at the switch"*): where the rails arriving by the recorded side part before the train's length is spent (at
   BottomSecondary, switch 51) and the train was placed with no answer, the squares they share are claimed up to and
