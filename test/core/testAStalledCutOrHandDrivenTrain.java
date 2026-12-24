@@ -488,7 +488,7 @@ public class testAStalledCutOrHandDrivenTrain
      * running walk had them, so its body still claims the track behind it (OB-493).
      *
      * MUTATION: in `Journeys.executePath`'s catch, take the tail from `reached.getArrivedFrom()` and
-     * `reached.getArrivedAlong()` instead of `standingTrains.tailOfTheRun`, and this fails.
+     * `reached.getArrivedAlong()` instead of `standingTrains.tailAt`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureAtAnIntermediatePointKeepsTheTrackBehindItClaimed() throws Exception
