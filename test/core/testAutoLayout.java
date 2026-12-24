@@ -1,33 +1,51 @@
 package core;
 
+import java.io.File;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import static org.testng.Assert.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.marklin.MarklinFeedback;
-import org.traincontrol.marklin.MarklinAccessory;
-import org.traincontrol.base.Accessory;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.base.Locomotive;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.automation.StandingTrains;
-import org.traincontrol.automation.Edge;
-import org.traincontrol.base.RouteCommand;
-import org.traincontrol.marklin.MarklinRoute;
-import support.Reflect;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automation.TrainFit;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.MarklinRoute;
+import support.Components;
+import support.DiskState;
+import support.Reflect;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.*;
 
 /**
  *
@@ -35,6 +53,13 @@ import org.traincontrol.automation.TrainFit;
 public class testAutoLayout
 {    
     public static MarklinControlStation model;
+
+    private static final List<String> TEST_LOCOMOTIVES = Arrays.asList("Test loc MU 1+2", "Test loc MU 3+2", "Test loc 1",
+        "Test loc 1 copy", "Test loc 2", "Test loc 3", "Test loc 4", "Test loc 5", "Test loc 1 DCC", "Test loc MU CS");
+
+    /** What the two locomotives that claims borrow were set to as the claim began */
+    private final Map<Locomotive, Integer> lengthsBefore = new HashMap<>();
+    private boolean reversibleBefore;
     
     public testAutoLayout()
     {
@@ -58,48 +83,33 @@ public class testAutoLayout
             Collections.singletonList(RouteCommand.RouteCommandStop()), 8873,
             MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
 
-        try
+        MarklinRoute other = model.getRoute("AR switched off by autonomy");
+
+        other.enable();
+
+        assertEquals(other.isEnabled(), true);
+
+        // This should not enable the route
+        model.applyAutonomyRouteActivations();
+
+        layout.setActivateRoutes(true);
+        assertEquals(r.isEnabled(), false);
+
+        // This should now enable the route
+        model.applyAutonomyRouteActivations();
+
+        assertEquals(r.isEnabled(), true);
+
+        // And disable all other routes
+        int others = 0;
+
+        for (MarklinRoute otherRoute : model.getRoutes())
         {
-            MarklinRoute other = model.getRoute("AR switched off by autonomy");
-
-            other.enable();
-
-            assertEquals(other.isEnabled(), true);
-
-            // This should not enable the route
-            model.applyAutonomyRouteActivations();
-
-            layout.setActivateRoutes(true);
-            assertEquals(r.isEnabled(), false);
-
-            // This should now enable the route
-            model.applyAutonomyRouteActivations();
-
-            assertEquals(r.isEnabled(), true);
-
-            // And disable all other routes
-            int others = 0;
-
-            for (MarklinRoute otherRoute : model.getRoutes())
-            {
-                if (otherRoute.getId() == r.getId())
-                {
-                    assertEquals(otherRoute.isEnabled(), true);
-                }
-                else
-                {
-                    assertEquals(otherRoute.isEnabled(), false);
-
-                    others++;
-                }
-            }
-
-            assertTrue(others > 0, "there is no other route, so nothing was disabled");
+            assertEquals(otherRoute.isEnabled(), otherRoute.getId() == r.getId());
+            if (otherRoute.getId() != r.getId()) others++;
         }
-        finally
-        {
-            model.deleteRoute("AR switched off by autonomy");
-        }
+
+        assertTrue(others > 0, "there is no other route, so nothing was disabled");
     }
     
     /**
@@ -111,50 +121,24 @@ public class testAutoLayout
     @Test
     public void testAnActivatedRouteIsArmedAndNotJustFlagged() throws Exception
     {
-        final int sensor = 8871;
-        final int turnout = 295;
-        final int routeId = 9821;
-
-        model.newFeedback(sensor, null);
-        model.setFeedbackState(String.valueOf(sensor), false);
-
-        MarklinAccessory acc = model.getAccessoryByAddress(turnout, MarklinAccessory.accessoryDecoderType.MM2);
-
-        acc.setSwitched(false);
-
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandAccessory(turnout, Accessory.accessoryDecoderType.MM2, true));
+        MarklinAccessory acc = straightSwitch(295);
+        String sensor = model.newFeedback(8871, null).getName();
 
         // Built disabled, so nothing is armed until autonomy says so - which is the sequence under test.
-        model.newRoute("AR arm probe", routeId, commands, sensor,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        MarklinRoute route = routeThrowing("AR arm probe", 9821, 295, 8871, false);
 
-        try
-        {
-            MarklinRoute route = model.getRoute("AR arm probe");
+        assertFalse(route.isEnabled(), "precondition: the route starts disarmed");
 
-            assertFalse(route.isEnabled(), "precondition: the route starts disarmed");
+        autonomyActivatesOnly(9821);
 
-            Layout layout = model.getAutoLayout();
+        assertTrue(route.isEnabled(), "precondition: autonomy reports the route as enabled");
 
-            layout.setActivateRouteIDs(Collections.singletonList(routeId));
-            layout.setActivateRoutes(true);
+        pulseFeedback(sensor);
 
-            model.applyAutonomyRouteActivations();
-
-            assertTrue(route.isEnabled(), "precondition: autonomy reports the route as enabled");
-
-            pulseFeedback(String.valueOf(sensor));
-
-            assertTrue(acc.isSwitched(),
-                "autonomy enabled the route and the sensor then fired, but the turnout did not move - "
-                + "so the route carries the flag and nothing is watching the railway.  enable() sets a "
-                + "boolean; executeAutoRoute() is what parks the monitor");
-        }
-        finally
-        {
-            model.deleteRoute("AR arm probe");
-        }
+        assertTrue(acc.isSwitched(),
+            "autonomy enabled the route and the sensor then fired, but the turnout did not move - "
+            + "so the route carries the flag and nothing is watching the railway.  enable() sets a "
+            + "boolean; executeAutoRoute() is what parks the monitor");
     }
 
     /**
@@ -166,69 +150,41 @@ public class testAutoLayout
     @Test
     public void testADeactivatedRouteStopsFiring() throws Exception
     {
-        final int sensor = 8872;
-        final int turnout = 297;
-        final int routeId = 9822;
+        MarklinAccessory acc = straightSwitch(297);
+        String sensor = model.newFeedback(8872, null).getName();
 
-        model.newFeedback(sensor, null);
-        model.setFeedbackState(String.valueOf(sensor), false);
+        MarklinRoute route = routeThrowing("AR disarm probe", 9822, 297, 8872, true);
 
-        MarklinAccessory acc = model.getAccessoryByAddress(turnout, MarklinAccessory.accessoryDecoderType.MM2);
+        route.enable();
+        route.executeAutoRoute();
+
+        Thread.sleep(600);
+
+        // THE CONTROL: it fires while it is armed, so the assertion below is about the disarming.
+        pulseFeedback(sensor);
+        assertTrue(acc.isSwitched(),
+            "control: the route did not fire even while armed, so this test cannot tell a disarmed "
+            + "route from a broken fixture");
 
         acc.setSwitched(false);
 
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandAccessory(turnout, Accessory.accessoryDecoderType.MM2, true));
+        // Autonomy now loads a configuration that does not list this route.
+        autonomyActivatesOnly(9823);
 
-        model.newRoute("AR disarm probe", routeId, commands, sensor,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+        assertFalse(route.isEnabled(), "precondition: autonomy reports the route as disabled");
 
-        try
-        {
-            MarklinRoute route = model.getRoute("AR disarm probe");
-
-            route.enable();
-            route.executeAutoRoute();
-
-            Thread.sleep(600);
-
-            // THE CONTROL: it fires while it is armed, so the assertion below is about the disarming.
-            pulseFeedback(String.valueOf(sensor));
-
-            assertTrue(acc.isSwitched(),
-                "control: the route did not fire even while armed, so this test cannot tell a disarmed "
-                + "route from a broken fixture");
-
-            acc.setSwitched(false);
-
-            // Autonomy now loads a configuration that does not list this route.
-            Layout layout = model.getAutoLayout();
-
-            layout.setActivateRouteIDs(Collections.singletonList(routeId + 1));
-            layout.setActivateRoutes(true);
-
-            model.applyAutonomyRouteActivations();
-
-            assertFalse(route.isEnabled(), "precondition: autonomy reports the route as disabled");
-
-            pulseFeedback(String.valueOf(sensor));
-
-            assertFalse(acc.isSwitched(),
-                "the route was switched off by autonomy and still threw its turnout when the sensor "
-                + "fired.  Two systems command this railway and the operator was told this one had "
-                + "stopped");
-        }
-        finally
-        {
-            model.deleteRoute("AR disarm probe");
-        }
+        pulseFeedback(sensor);
+        assertFalse(acc.isSwitched(),
+            "the route was switched off by autonomy and still threw its turnout when the sensor "
+            + "fired.  Two systems command this railway and the operator was told this one had "
+            + "stopped");
     }
 
     /**
      * Routes armed and disarmed by hand against the configuration's list follow the list again when a run starts, as
      * long as Activate Routes is ticked; with it clear they stay as set.  The run starts with nothing to run.
      */
-    private static void aRunStartHoldsToTheRouteList(java.util.function.Consumer<Layout> start) throws Exception
+    private static void aRunStartHoldsToTheRouteList(Consumer<Layout> start) throws Exception
     {
         final Layout layout = model.getAutoLayout();
         final MarklinRoute listed = model.getRoute("Testcase Route 1");
@@ -237,10 +193,10 @@ public class testAutoLayout
         final boolean listedWas = listed.isEnabled();
 
         @SuppressWarnings("unchecked")
-        final java.util.Set<Locomotive> toRun = (java.util.Set<Locomotive>) Reflect.get(Layout.class, layout,
+        final Set<Locomotive> toRun = (Set<Locomotive>) Reflect.get(Layout.class, layout,
             "locomotivesToRun");
         final List<Locomotive> wasToRun = new ArrayList<>(toRun);
-        final List<org.traincontrol.automation.TimetablePath> wasTimetable = new ArrayList<>(layout.getTimetable());
+        final List<TimetablePath> wasTimetable = new ArrayList<>(layout.getTimetable());
 
         model.newRoute("AR armed by hand", 9824, Collections.singletonList(RouteCommand.RouteCommandStop()), 8874,
             MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
@@ -312,34 +268,40 @@ public class testAutoLayout
     @Test
     public void testAListedRouteWithNoSensorIsNotActivated() throws Exception
     {
-        final int routeId = 9823;
+        MarklinRoute route = routeThrowing("AR sensorless probe", 9823, 299, 0, false);
 
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandAccessory(299, Accessory.accessoryDecoderType.MM2, true));
+        assertFalse(route.hasS88(), "precondition: the route has no sensor");
 
-        model.newRoute("AR sensorless probe", routeId, commands, 0,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        autonomyActivatesOnly(9823);
 
-        try
-        {
-            MarklinRoute route = model.getRoute("AR sensorless probe");
+        assertFalse(route.isEnabled(),
+            "a route with no sensor was marked as automatically firing, which it can never do");
+    }
 
-            assertFalse(route.hasS88(), "precondition: the route has no sensor");
+    /** The MM2 switch at this address, set straight. */
+    private static MarklinAccessory straightSwitch(int address)
+    {
+        MarklinAccessory turnout = model.getAccessoryByAddress(address, MarklinAccessory.accessoryDecoderType.MM2);
+        turnout.setSwitched(false);
 
-            Layout layout = model.getAutoLayout();
+        return turnout;
+    }
 
-            layout.setActivateRouteIDs(Collections.singletonList(routeId));
-            layout.setActivateRoutes(true);
+    /** A new route that turns one MM2 switch when its sensor goes from clear to occupied. */
+    private static MarklinRoute routeThrowing(String name, int id, int turnout, int sensor, boolean enabled)
+    {
+        model.newRoute(name, id, Arrays.asList(RouteCommand.RouteCommandAccessory(turnout, Accessory.accessoryDecoderType.MM2,
+            true)), sensor, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, enabled, null);
 
-            model.applyAutonomyRouteActivations();
+        return model.getRoute(name);
+    }
 
-            assertFalse(route.isEnabled(),
-                "a route with no sensor was marked as automatically firing, which it can never do");
-        }
-        finally
-        {
-            model.deleteRoute("AR sensorless probe");
-        }
+    /** Autonomy loads a configuration that lists this route and no other. */
+    private static void autonomyActivatesOnly(int route)
+    {
+        model.getAutoLayout().setActivateRouteIDs(Collections.singletonList(route));
+        model.getAutoLayout().setActivateRoutes(true);
+        model.applyAutonomyRouteActivations();
     }
 
     /**
@@ -364,20 +326,13 @@ public class testAutoLayout
     {
         // THE BASELINE CONFIGURATION, not the sample layout: entrySide is written by AutonomyBuilder, so the legacy
         // sample has none and the test would pass with nothing to preserve (hence the floor below).
-        String file = new String(java.nio.file.Files.readAllBytes(
-            java.nio.file.Paths.get(System.getProperty("baseline.dir", "test/baseline"),
-                "configuration.json")), java.nio.charset.StandardCharsets.UTF_8);
+        String file = DiskState.text(new File(System.getProperty("baseline.dir", "test/baseline"), "configuration.json"));
 
         Layout layout = Layout.fromJSON(file, model);
 
         assertNotNull(layout, "precondition: the baseline configuration could not be read");
 
-        int sides = 0;
-
-        for (Edge e : layout.getEdges())
-        {
-            if (e.getEntrySide() != null) sides++;
-        }
+        long sides = arrivalSides(layout);
 
         assertTrue(sides > 0,
             "precondition: no edge in the baseline configuration has an arrival side, so this test "
@@ -388,18 +343,19 @@ public class testAutoLayout
 
         assertNotNull(back, "the exported configuration could not be read back at all");
 
-        int sidesBack = 0;
-
-        for (Edge e : back.getEdges())
-        {
-            if (e.getEntrySide() != null) sidesBack++;
-        }
+        long sidesBack = arrivalSides(back);
 
         assertEquals(sidesBack, sides,
             "the layout has " + sides + " edges with an arrival side and the export brought back "
             + sidesBack + ".  Edge.toJSON did not write entrySide, which Layout.fromJSON reads and the "
             + "field's javadoc says travels in the configuration - so Export JSON then Load JSON lost "
             + "the arrival side of every edge (S14-B3)");
+    }
+
+    /** How many of the railway's edges say which side trains arrive by. */
+    private static long arrivalSides(Layout layout)
+    {
+        return layout.getEdges().stream().filter(e -> e.getEntrySide() != null).count();
     }
 
     /**
@@ -448,106 +404,138 @@ public class testAutoLayout
         assertTrue(l5.getLinkedLocomotiveNames().containsKey(l1copy.getName()));
 
         // Place the locomotive on station 1
-        layout.moveLocomotive(mu_1_2.getName(), "Station 1", true);
+        put(mu_1_2, "Station 1");
         
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint("Station 1"));
+        standsAt(mu_1_2, "Station 1");
 
         // Place the other mu on station 2.  Station 1 should be cleared.
-        layout.moveLocomotive(mu_3_2.getName(), "Station 2", true);
+        put(mu_3_2, "Station 2");
         
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), null);
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), layout.getPoint("Station 2"));
+        standsNowhere(mu_1_2);
+        standsAt(mu_3_2, "Station 2");
         
         // Place loc 2 on station 1.  Station 2 should then be cleared
-        layout.moveLocomotive(mu_3_2.getName(), "Station 2", true);
-        layout.moveLocomotive(l2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), null);
-        assertEquals(layout.getLocomotiveLocation(l2), layout.getPoint("Station 1"));
+        put(mu_3_2, "Station 2");
+        put(l2, "Station 1");
+        standsNowhere(mu_3_2);
+        standsAt(l2, "Station 1");
 
         // Place loc 3 on station 1.  Station 2 should then be cleared
-        layout.moveLocomotive(mu_3_2.getName(), "Station 2", true);
-        layout.moveLocomotive(l3.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), null);
-        assertEquals(layout.getLocomotiveLocation(l3), layout.getPoint("Station 1"));
-        assertEquals(layout.getLocomotiveLocation(l2), null);
+        put(mu_3_2, "Station 2");
+        put(l3, "Station 1");
+        standsNowhere(mu_3_2);
+        standsAt(l3, "Station 1");
+        standsNowhere(l2);
 
         // Place unrelated loc on station 2.  Station 1 should remain the same
-        layout.moveLocomotive(l4.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(l3), layout.getPoint("Station 1"));
-        assertEquals(layout.getLocomotiveLocation(l4), layout.getPoint("Station 2"));
+        put(l4, "Station 2");
+        standsAt(l3, "Station 1");
+        standsAt(l4, "Station 2");
 
         // Place MU 3_2 on another station.  l3 should be cleared from station 1
-        layout.moveLocomotive(mu_3_2.getName(), "StationArrival", true);
-        assertEquals(layout.getLocomotiveLocation(l3), null);
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), layout.getPoint("StationArrival"));
+        put(mu_3_2, "StationArrival");
+        standsNowhere(l3);
+        standsAt(mu_3_2, "StationArrival");
         
         // Place MU 1_2 on station 1.  MU3_2 should vanish.
-        layout.moveLocomotive(mu_1_2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), null);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint("Station 1"));
-        assertEquals(layout.getLocomotiveLocation(l4), layout.getPoint("Station 2"));
+        put(mu_1_2, "Station 1");
+        standsNowhere(mu_3_2);
+        standsAt(mu_1_2, "Station 1");
+        standsAt(l4, "Station 2");
 
         // Place dcc 1 on station 2.  MU 1_2 should stay put
-        layout.moveLocomotive(l1_dcc.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint("Station 1"));
-        assertEquals(layout.getLocomotiveLocation(l1_dcc), layout.getPoint("Station 2"));
+        put(l1_dcc, "Station 2");
+        standsAt(mu_1_2, "Station 1");
+        standsAt(l1_dcc, "Station 2");
 
         // Place locomotive 1 on station 1 and 1 dcc on station2, then add 1 copy to StationArrival and locomotive 1 should vanish
-        layout.moveLocomotive(l1.getName(), "Station 1", true);
-        layout.moveLocomotive(l1_dcc.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(l1_dcc), layout.getPoint("Station 2"));
-        assertEquals(layout.getLocomotiveLocation(l1), layout.getPoint("Station 1"));
-        layout.moveLocomotive(l1copy.getName(), "StationArrival", true);
-        assertEquals(layout.getLocomotiveLocation(l1_dcc), layout.getPoint("Station 2"));
-        assertEquals(layout.getLocomotiveLocation(l1), null);
-        assertEquals(layout.getLocomotiveLocation(l1copy), layout.getPoint("StationArrival"));
+        put(l1, "Station 1");
+        put(l1_dcc, "Station 2");
+        standsAt(l1_dcc, "Station 2");
+        standsAt(l1, "Station 1");
+        put(l1copy, "StationArrival");
+        standsAt(l1_dcc, "Station 2");
+        standsNowhere(l1);
+        standsAt(l1copy, "StationArrival");
         
         // l5 contains a locomotive with the same address as mu1_2 and l1. l5 should delete l1, and mu1_2 should delete l5
-        layout.moveLocomotive(l1.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(l1), layout.getPoint("Station 1"));
+        put(l1, "Station 1");
+        standsAt(l1, "Station 1");
 
-        layout.moveLocomotive(l5.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(l1), null);
-        assertEquals(layout.getLocomotiveLocation(l5), layout.getPoint("Station 2"));
+        put(l5, "Station 2");
+        standsNowhere(l1);
+        standsAt(l5, "Station 2");
 
-        layout.moveLocomotive(mu_1_2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint("Station 1"));
-        assertEquals(layout.getLocomotiveLocation(l5), layout.getPoint(null));
+        put(mu_1_2, "Station 1");
+        standsAt(mu_1_2, "Station 1");
+        standsNowhere(l5);
         
         // Place CS MU, should overwrite the TC one
-        layout.moveLocomotive(mu_1_2_cs.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint(null));
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint("Station 2"));
+        put(mu_1_2_cs, "Station 2");
+        standsNowhere(mu_1_2);
+        standsAt(mu_1_2_cs, "Station 2");
 
         // Vice versa
-        layout.moveLocomotive(mu_1_2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint(null));
-        assertEquals(layout.getLocomotiveLocation(mu_1_2), layout.getPoint("Station 1"));
+        put(mu_1_2, "Station 1");
+        standsNowhere(mu_1_2_cs);
+        standsAt(mu_1_2, "Station 1");
         
         // Same with 3_2
-        layout.moveLocomotive(mu_1_2_cs.getName(), "Station 2", true);
-        layout.moveLocomotive(mu_3_2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint(null));
-        assertEquals(layout.getLocomotiveLocation(mu_3_2), layout.getPoint("Station 1"));
+        put(mu_1_2_cs, "Station 2");
+        put(mu_3_2, "Station 1");
+        standsNowhere(mu_1_2_cs);
+        standsAt(mu_3_2, "Station 1");
 
         // Placing l1 should delete cs MU
-        layout.moveLocomotive(mu_1_2_cs.getName(), "Station 2", true);
-        layout.moveLocomotive(l1.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint(null));
-        assertEquals(layout.getLocomotiveLocation(l1), layout.getPoint("Station 1"));
+        put(mu_1_2_cs, "Station 2");
+        put(l1, "Station 1");
+        standsNowhere(mu_1_2_cs);
+        standsAt(l1, "Station 1");
 
         // Same for l2
-        layout.moveLocomotive(mu_1_2_cs.getName(), "Station 2", true);
-        layout.moveLocomotive(l2.getName(), "Station 1", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint(null));
-        assertEquals(layout.getLocomotiveLocation(l2), layout.getPoint("Station 1")); 
+        put(mu_1_2_cs, "Station 2");
+        put(l2, "Station 1");
+        standsNowhere(mu_1_2_cs);
+        standsAt(l2, "Station 1"); 
         
         // Should remove l2
-        layout.moveLocomotive(mu_1_2_cs.getName(), "Station 2", true);
-        assertEquals(layout.getLocomotiveLocation(mu_1_2_cs), layout.getPoint("Station 2"));
-        assertEquals(layout.getLocomotiveLocation(l2), null);         
+        put(mu_1_2_cs, "Station 2");
+        standsAt(mu_1_2_cs, "Station 2");
+        standsNowhere(l2);         
     }
     
+    /** Puts a locomotive on a station by hand, over whatever stands there. */
+    private static void put(Locomotive loc, String station)
+    {
+        model.getAutoLayout().moveLocomotive(loc.getName(), station, true);
+    }
+
+    private static void standsAt(Locomotive loc, String station)
+    {
+        assertEquals(model.getAutoLayout().getLocomotiveLocation(loc), model.getAutoLayout().getPoint(station));
+    }
+
+    private static void standsNowhere(Locomotive loc)
+    {
+        assertEquals(model.getAutoLayout().getLocomotiveLocation(loc), null);
+    }
+
+    /** The first rail out of this point ends at that one. */
+    private static void leadsTo(String from, String to)
+    {
+        Layout layout = model.getAutoLayout();
+
+        assertTrue(layout.getNeighbors(layout.getPoint(from)).get(0).getEnd().equals(layout.getPoint(to)));
+    }
+
+    /** The search finds a way from this point to that one. */
+    private static void reaches(String from, String to) throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+
+        assertTrue(!layout.bfs(layout.getPoint(from), layout.getPoint(to), null).isEmpty());
+    }
+
     /**
      * Test connections
      */
@@ -556,27 +544,25 @@ public class testAutoLayout
     {  
         Layout layout = model.getAutoLayout();
         
-        assertTrue(layout.getNeighbors(layout.getPoint("Station 1")).get(0).getEnd().equals(layout.getPoint("Departure")));
-        assertTrue(layout.getNeighbors(layout.getPoint("Station 2")).get(0).getEnd().equals(layout.getPoint("Departure")));
-        assertTrue(layout.getNeighbors(layout.getPoint("Departure")).get(0).getEnd().equals(layout.getPoint("Main Track")));
-        assertTrue(layout.getNeighbors(layout.getPoint("Main Track")).get(0).getEnd().equals(layout.getPoint("StationArrival")));
+        leadsTo("Station 1", "Departure");
+        leadsTo("Station 2", "Departure");
+        leadsTo("Departure", "Main Track");
+        leadsTo("Main Track", "StationArrival");
         assertEquals(layout.getNeighbors(layout.getPoint("StationArrival")).size(), 2);
         
-        assertTrue(!layout.bfs(layout.getPoint("Station 1"), layout.getPoint("StationArrival"), null).isEmpty());
-        assertTrue(!layout.bfs(layout.getPoint("Station 2"), layout.getPoint("StationArrival"), null).isEmpty());
-        assertTrue(!layout.bfs(layout.getPoint("StationArrival"), layout.getPoint("Station 1"), null).isEmpty());
-        assertTrue(!layout.bfs(layout.getPoint("StationArrival"), layout.getPoint("Station 2"), null).isEmpty());
+        reaches("Station 1", "StationArrival");
+        reaches("Station 2", "StationArrival");
+        reaches("StationArrival", "Station 1");
+        reaches("StationArrival", "Station 2");
     }
     
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        testAutoLayout.model = support.TestStation.simulatedInDebug(); 
+        testAutoLayout.model = TestStation.simulatedInDebug(); 
         model.stop();
         
-        String s = readTheSample();
-        
-        model.parseAuto(s);
+        reloadSampleLayout();
         
         model.newMM2Locomotive("Test loc MU 1+2", 1);
         model.newMM2Locomotive("Test loc MU 3+2", 3);
@@ -602,32 +588,34 @@ public class testAutoLayout
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null) model.deleteLoc("Test loc MU 1+2");
-        if (model != null) model.deleteLoc("Test loc MU 3+2");
+        if (model == null) return;
 
-        if (model != null) model.deleteLoc("Test loc 1");
-        if (model != null) model.deleteLoc("Test loc 1 copy");
-        
-        if (model != null) model.deleteLoc("Test loc 2");
-        if (model != null) model.deleteLoc("Test loc 3");
-        if (model != null) model.deleteLoc("Test loc 4");
-        if (model != null) model.deleteLoc("Test loc 5");
-
-        if (model != null) model.deleteLoc("Test loc 1 DCC");
-        
-        if (model != null) model.deleteLoc("Test loc MU CS");
-        
-        if (model != null) model.deleteRoute("Testcase Route 1");
+        for (String name : TEST_LOCOMOTIVES) model.deleteLoc(name);
+        model.deleteRoute("Testcase Route 1");
     }
 
     @BeforeMethod
     public void setUpMethod() throws Exception
     {
+        lengthsBefore.clear();
+        for (Locomotive loc : Arrays.asList(train(0), model.getLocByName("Test loc 1"))) lengthsBefore.put(loc, loc.getTrainLength());
+
+        reversibleBefore = train(0).isReversible();
     }
 
     @AfterMethod
     public void tearDownMethod() throws Exception
     {
+        lengthsBefore.forEach(Locomotive::setTrainLength);
+        train(0).setReversible(reversibleBefore);
+
+        for (String route : new ArrayList<>(model.getRouteList())) if (route.startsWith("AR ")) model.deleteRoute(route);
+    }
+
+    /** One of the station's locomotives, by its place in the list. */
+    private static MarklinLocomotive train(int place)
+    {
+        return model.getLocByName(model.getLocList().get(place));
     }
 
     /**
@@ -637,13 +625,12 @@ public class testAutoLayout
     @Test
     public void testALocomotiveCanOnlyBeInOnePlace() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 9911).stations("EX_First", "EX_Second", "EX_Third").layout();
+        Point first = layout.getPoint("EX_First");
+        Point second = layout.getPoint("EX_Second");
+        Point third = layout.getPoint("EX_Third");
 
-        Point first = layout.createPoint("EX_First", true, "1");
-        Point second = layout.createPoint("EX_Second", true, "2");
-        Point third = layout.createPoint("EX_Third", true, "3");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         first.setLocomotive(loc);
         second.setLocomotive(loc);
@@ -673,13 +660,12 @@ public class testAutoLayout
     @Test
     public void testRemovingALocomotiveLeavesTheOthersAlone() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 9911).stations("EX_One", "EX_Two").layout();
+        Point one = layout.getPoint("EX_One");
+        Point two = layout.getPoint("EX_Two");
 
-        Point one = layout.createPoint("EX_One", true, "1");
-        Point two = layout.createPoint("EX_Two", true, "2");
-
-        Locomotive a = model.getLocByName(model.getLocList().get(0));
-        Locomotive b = model.getLocByName(model.getLocList().get(1));
+        Locomotive a = train(0);
+        Locomotive b = train(1);
 
         one.setLocomotive(a);
         two.setLocomotive(b);
@@ -701,96 +687,75 @@ public class testAutoLayout
     @Test
     public void testTrackAnsweredZeroIsMeasuredTrack() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("AZ_C", true, "5");
-        layout.createPoint("AZ_A", true, "6");
-        layout.createPoint("AZ_B", true, "7");
-
-        Edge ca = layout.createEdge("AZ_C", "AZ_A");
-        Edge ab = layout.createEdge("AZ_A", "AZ_B");
-        Edge ba = layout.createEdge("AZ_B", "AZ_A");
-
-        ca.setPlaces(java.util.Arrays.asList("AZ:1"), java.util.Arrays.asList(3));
-        ca.setLength(3);
+        Layout layout = TrackPlan.on(model, 9911).stations("AZ_C", "AZ_A", "AZ_B", "AZ_P", "AZ_D").rail("AZ_C", "AZ_A", 3)
+            .line("AZ_A", "AZ_B", "AZ_A").layout();
+        Edge ca = layout.getEdge("AZ_C", "AZ_A");
+        Edge ab = layout.getEdge("AZ_A", "AZ_B");
+        Edge ba = layout.getEdge("AZ_B", "AZ_A");
+        ca.setPlaces(Arrays.asList("AZ:1"), Arrays.asList(3));
 
         for (Edge adjacent : new Edge[] {ab, ba})
         {
-            adjacent.setPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"), java.util.Arrays.asList(0, 0));
+            adjacent.setPlaces(Arrays.asList("AZ:2", "AZ:3"), Arrays.asList(0, 0));
         }
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1, "CONTROL: the rail between AZ_A and AZ_B"
+        assertEquals(releasable(layout).size(), 1, "CONTROL: the rail between AZ_A and AZ_B"
             + " has no length and nobody answered it, so it is the one piece a non-atomic run could release under a"
-            + " train - counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + " train - counted: " + releasable(layout));
 
         // ANSWERED 0 ON PURPOSE - his adjacent tracks.
-        ab.setAnsweredPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"));
-        ba.setAnsweredPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"));
+        ab.setAnsweredPlaces(Arrays.asList("AZ:2", "AZ:3"));
+        ba.setAnsweredPlaces(Arrays.asList("AZ:2", "AZ:3"));
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0, "the rail was answered 0 on purpose - Adam,"
+        assertEquals(releasable(layout).size(), 0, "the rail was answered 0 on purpose - Adam,"
             + " 2026-09-24, TDU-C6: \"0 lengths count as measures, so non-atomic should be allowed\" - and Atomic Routes"
-            + " is still held on for it: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + " is still held on for it: " + releasable(layout));
 
         // THE ESCAPE AGREES, or the gate lets through a railway the runtime then releases under a train.
-        java.lang.reflect.Method unmeasured = Reflect.method(TrainFit.class, "pathIsUnmeasured", List.class);
-
-        assertEquals(unmeasured.invoke(null, java.util.Arrays.asList(ab)), Boolean.FALSE, "a path over track answered 0"
+        assertEquals(Reflect.<Object>call(TrainFit.class, null, "pathIsUnmeasured", Arrays.asList(ab)), Boolean.FALSE, "a path over track answered 0"
             + " is still taken for one with nothing measured, so `tailHasProvablyPassed` hands its edges back at once -"
             + " the gate and the escape have to ask one question");
 
         // AND THE ROUTE IN COUNTS ON PAST IT, adding nothing: 3, then 0, then 2.  A leg nobody answered still ends it.
-        layout.createPoint("AZ_P", true, "8");
-
         Edge bp = layout.createEdge("AZ_B", "AZ_P");
 
-        bp.setPlaces(java.util.Arrays.asList("AZ:4", "AZ:5"), java.util.Arrays.asList(1, 1));
+        bp.setPlaces(Arrays.asList("AZ:4", "AZ:5"), Arrays.asList(1, 1));
         bp.setLength(2);
 
-        java.util.List<Edge> road = java.util.Arrays.asList(ca, ab, bp);
+        List<Edge> road = Arrays.asList(ca, ab, bp);
 
         assertEquals(TrainFit.measuredRouteIn(road), 5, "the route in stops at a leg answered 0, so a train the 5 measured"
             + " end to end holds is refused - Adam, 2026-09-25: \"allow trains in ... if the total track lengths allow\"");
 
-        org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName("Test loc 1");
+        MarklinLocomotive loc = model.getLocByName("Test loc 1");
 
         assertNotNull(loc, "precondition: this class's Test loc 1 is gone");
 
-        Integer was = loc.getTrainLength();
+        loc.setTrainLength(4);
 
-        try
-        {
-            loc.setTrainLength(4);
+        // THE ROOM WALK TOO: no switch on this road, so the room is the whole of it, over the 0.
+        assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(5), "the room walk stops at a leg"
+            + " answered 0 as if nobody had measured it");
 
-            // THE ROOM WALK TOO: no switch on this road, so the room is the whole of it, over the 0.
-            assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(5), "the room walk stops at a leg"
-                + " answered 0 as if nobody had measured it");
+        // AND A ROOM OF 0 IS A ROOM, not an unknown: the leg alone, answered 0, holds nothing.
+        assertEquals(TrainFit.measuredRoomAtTheEndOf(Arrays.asList(ab), loc), Integer.valueOf(0), "a leg"
+            + " answered 0 is read as a room nobody measured, so nothing is judged there");
 
-            // AND A ROOM OF 0 IS A ROOM, not an unknown: the leg alone, answered 0, holds nothing.
-            assertEquals(TrainFit.measuredRoomAtTheEndOf(java.util.Arrays.asList(ab), loc), Integer.valueOf(0), "a leg"
-                + " answered 0 is read as a room nobody measured, so nothing is judged there");
+        // AND WHERE THE WALK STOPS AT A LEG NOBODY MEASURED, the answered 0 it counted first is still a room of 0.
+        Edge da = layout.createEdge("AZ_D", "AZ_A");
 
-            // AND WHERE THE WALK STOPS AT A LEG NOBODY MEASURED, the answered 0 it counted first is still a room of 0.
-            layout.createPoint("AZ_D", true, "9");
+        da.setPlaces(Arrays.asList("AZ:6"), Arrays.asList(0));
 
-            Edge da = layout.createEdge("AZ_D", "AZ_A");
+        assertEquals(TrainFit.measuredRoomAtTheEndOf(Arrays.asList(da, ab), loc), Integer.valueOf(0), "the room"
+            + " walk counted a leg answered 0, stopped at one nobody measured, and called the room unknown");
 
-            da.setPlaces(java.util.Arrays.asList("AZ:6"), java.util.Arrays.asList(0));
+        // A LEG NOBODY ANSWERED STILL ENDS BOTH.
+        ab.setAnsweredPlaces(Collections.<String>emptyList());
 
-            assertEquals(TrainFit.measuredRoomAtTheEndOf(java.util.Arrays.asList(da, ab), loc), Integer.valueOf(0), "the room"
-                + " walk counted a leg answered 0, stopped at one nobody measured, and called the room unknown");
+        assertEquals(TrainFit.measuredRouteIn(road), 2, "CONTROL: the route in counts on past a leg nobody answered");
 
-            // A LEG NOBODY ANSWERED STILL ENDS BOTH.
-            ab.setAnsweredPlaces(java.util.Collections.<String>emptyList());
-
-            assertEquals(TrainFit.measuredRouteIn(road), 2, "CONTROL: the route in counts on past a leg nobody answered");
-
-            assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(2), "CONTROL: the room walk counts on"
-                + " past a leg nobody answered");
-        }
-        finally
-        {
-            loc.setTrainLength(was);
-        }
+        assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(2), "CONTROL: the room walk counts on"
+            + " past a leg nobody answered");
     }
 
     /**
@@ -803,61 +768,37 @@ public class testAutoLayout
     @SuppressWarnings("unchecked")
     public void testAnAnsweredRailIsCoveredWhereTheRoadsPart() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 9911).stations("RP_X", "RP_Y", "RP_P").rail("RP_X", "RP_P").rail("RP_Y", "RP_P").layout();
+        Edge xp = layout.getEdge("RP_X", "RP_P");
+        Edge yp = layout.getEdge("RP_Y", "RP_P");
 
-        layout.createPoint("RP_X", true, "5");
-        layout.createPoint("RP_Y", true, "6");
-        layout.createPoint("RP_P", true, "7");
+        xp.setPlaces(Arrays.asList("RP:x", "RP:s", "RP:p"), Arrays.asList(0, 0, 0));
+        yp.setPlaces(Arrays.asList("RP:y", "RP:s", "RP:p"), Arrays.asList(0, 0, 0));
 
-        Edge xp = layout.createEdge("RP_X", "RP_P");
-        Edge yp = layout.createEdge("RP_Y", "RP_P");
+        xp.setAnsweredPlaces(Arrays.asList("RP:x", "RP:s", "RP:p"));
+        yp.setAnsweredPlaces(Arrays.asList("RP:y", "RP:s", "RP:p"));
 
-        xp.setPlaces(java.util.Arrays.asList("RP:x", "RP:s", "RP:p"), java.util.Arrays.asList(0, 0, 0));
-        yp.setPlaces(java.util.Arrays.asList("RP:y", "RP:s", "RP:p"), java.util.Arrays.asList(0, 0, 0));
-
-        xp.setAnsweredPlaces(java.util.Arrays.asList("RP:x", "RP:s", "RP:p"));
-        yp.setAnsweredPlaces(java.util.Arrays.asList("RP:y", "RP:s", "RP:p"));
-
-        org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName("Test loc 1");
+        MarklinLocomotive loc = model.getLocByName("Test loc 1");
 
         assertNotNull(loc, "precondition: this class's Test loc 1 is gone");
 
-        Integer was = loc.getTrainLength();
+        loc.setTrainLength(3);
 
-        try
-        {
-            loc.setTrainLength(3);
+        Map<String, Locomotive> places = new LinkedHashMap<>();
+        Object parted = Reflect.call(StandingTrains.class, null, "claimUpToWhereTheRailsPart", Arrays.asList(xp, yp), loc,
+            places, new HashSet<String>(), 3, null);
 
-            java.lang.reflect.Method part = Class.forName("org.traincontrol.automation.StandingTrains")
-                .getDeclaredMethod("claimUpToWhereTheRailsPart", List.class, org.traincontrol.base.Locomotive.class,
-                java.util.Map.class, java.util.Set.class, int.class, java.util.Map.class);
+        assertEquals(parted, Boolean.TRUE, "two rails answered 0 were declined as rails nobody measured, so the"
+            + " squares they share behind the train are left to the ordinary walk's guess of one road");
 
-            part.setAccessible(true);
+        assertEquals(places.keySet(), new LinkedHashSet<>(Arrays.asList("RP:p", "RP:s")), "the"
+            + " claim up to where the rails part does not claim the two squares they share: " + places.keySet());
 
-            java.util.Map<String, org.traincontrol.base.Locomotive> places = new java.util.LinkedHashMap<>();
+        Set<String> covered = Reflect.call(TailCrossedPrompt.class, null, "reachOf", xp, 3);
 
-            Object parted = part.invoke(null, java.util.Arrays.asList(xp, yp), loc, places,
-                new java.util.HashSet<String>(), 3, null);
-
-            assertEquals(parted, Boolean.TRUE, "two rails answered 0 were declined as rails nobody measured, so the"
-                + " squares they share behind the train are left to the ordinary walk's guess of one road");
-
-            assertEquals(places.keySet(), new java.util.LinkedHashSet<>(java.util.Arrays.asList("RP:p", "RP:s")), "the"
-                + " claim up to where the rails part does not claim the two squares they share: " + places.keySet());
-
-            java.lang.reflect.Method reach =
-                Reflect.method(org.traincontrol.gui.autonomy.TailCrossedPrompt.class, "reachOf", Edge.class, int.class);
-
-            java.util.Set<String> covered = (java.util.Set<String>) reach.invoke(null, xp, 3);
-
-            assertEquals(covered, new java.util.LinkedHashSet<>(java.util.Arrays.asList("RP:p", "RP:s", "RP:x")), "the"
-                + " tail question reads a rail answered 0 as reaching nothing, where a tail of 3 lies over all of it: "
-                + covered);
-        }
-        finally
-        {
-            loc.setTrainLength(was);
-        }
+        assertEquals(covered, new LinkedHashSet<>(Arrays.asList("RP:p", "RP:s", "RP:x")), "the"
+            + " tail question reads a rail answered 0 as reaching nothing, where a tail of 3 lies over all of it: "
+            + covered);
     }
 
     /**
@@ -872,34 +813,26 @@ public class testAutoLayout
     @Test
     public void testARailwayCountsItsUnmeasuredDrivableTrack() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("UE_A", false, null);
-        layout.createPoint("UE_B", true, "1");
-        layout.createPoint("UE_C", true, "2");
-        layout.createPoint("UE_D", true, "3");
-
-        Edge ab = layout.createEdge("UE_A", "UE_B");
-        Edge bc = layout.createEdge("UE_B", "UE_C");
-        Edge cb = layout.createEdge("UE_C", "UE_B");
-        Edge cd = layout.createEdge("UE_C", "UE_D");
-
-        ab.setLength(3);
-        cd.setLength(2);
+        Layout layout = TrackPlan.on(model, 9911).unsensed("UE_A").stations("UE_B", "UE_C", "UE_D").unsensed("UE_E")
+            .stations("UE_F").unsensed("UE_G", "UE_H", "UE_I", "UE_J", "UE_K")
+            .rail("UE_A", "UE_B", 3).line("UE_B", "UE_C", "UE_B").rail("UE_C", "UE_D", 2).layout();
+        Edge bc = layout.getEdge("UE_B", "UE_C");
+        Edge cb = layout.getEdge("UE_C", "UE_B");
+        Edge cd = layout.getEdge("UE_C", "UE_D");
 
         // BOTH DIRECTIONS OF ONE RAIL, neither measured: one piece of track, not two.
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1,
+        assertEquals(releasable(layout).size(), 1,
             "UE_B and UE_C are joined by one rail written as two edges, and neither has a length, so"
             + " this railway has ONE unmeasured piece of track - it counts "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased() + ".  Telling the operator 2 about one piece is a number"
+            + releasable(layout) + ".  Telling the operator 2 about one piece is a number"
             + " that means nothing to him");
 
         // THE CONTROL: measured end to end, so nothing is in the way of running non-atomic.
         bc.setLength(1);
         cb.setLength(1);
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
-            "every rail has a length and the railway still reports " + layout.fit().unmeasuredTrackThatCouldBeReleased()
+        assertEquals(releasable(layout).size(), 0,
+            "every rail has a length and the railway still reports " + releasable(layout)
             + " without one - so a setup that is measured end to end would have non-atomic mode taken"
             + " away from it at every load");
 
@@ -907,18 +840,16 @@ public class testAutoLayout
         cd.setLength(0);
         layout.getPoint("UE_D").setActive(false);
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(releasable(layout).size(), 0,
             "the rail into UE_D has no length, but UE_D is switched off - `isPathClear` refuses a path"
             + " whose destination or intermediate point is inactive, so no train can ever be driven"
             + " over it and it must not hold the setting back.  Counted: "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + releasable(layout));
 
         // AND AN UNMEASURED RAIL WITH MEASURED TRACK BETWEEN IT AND EVERY DESTINATION: the three above are about rails
         // whose far end IS an active destination, so replacing the reachability walk with "every unmeasured edge" would
         // leave them green.  Refusing the setting for such a rail takes non-atomic mode away from a railway where it is
         // provably safe.
-        layout.createPoint("UE_E", false, null);
-        layout.createPoint("UE_F", true, "4");
 
         // ONE-WAY, AND THAT IS THE WHOLE POINT: a train can be sent UE_C -> UE_E and never come back, so there is no
         // unmeasured way from UE_E to any destination; the fifth claim adds the reverse to show the difference.
@@ -927,88 +858,86 @@ public class testAutoLayout
 
         ef.setLength(4);
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(releasable(layout).size(), 0,
             "UE_C - UE_E has no length, but UE_E is not a destination, the rail is one-way, and the"
             + " only way on from UE_E is measured - so no path over that rail can be an unmeasured"
             + " one and no train can be released onto it.  Counted: "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + releasable(layout));
 
         // AND IT COUNTS THE MOMENT THERE IS AN UNMEASURED WAY ON, including the reverse of itself: UE_E -> UE_C is a
         // complete unmeasured path to the destination UE_C.
         Edge ec = layout.createEdge("UE_E", "UE_C");
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1,
+        assertEquals(releasable(layout).size(), 1,
             "with the reverse direction added and unmeasured, UE_E -> UE_C is itself a path with no"
             + " measurement anywhere on it, ending at the destination UE_C - so the rail CAN be"
             + " released under a train and has to be counted.  Counted: "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + releasable(layout));
 
         ec.setLength(5);
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(releasable(layout).size(), 0,
             "the way back from UE_E is measured again, so the rail is once more one a train can only"
-            + " be sent along.  Counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
+            + " be sent along.  Counted: " + releasable(layout));
 
         // AND THE WALK IS A CHAIN, not one hop back from each destination: UE_H reaches a destination only through
         // UE_G, which reaches one only through UE_E, and the rail into UE_G is counted only if the walk got that far.
-        layout.createPoint("UE_G", false, null);
-        layout.createPoint("UE_H", false, null);
-
-        Edge ge = layout.createEdge("UE_G", "UE_E");
-        Edge hg = layout.createEdge("UE_H", "UE_G");
+        layout.createEdge("UE_G", "UE_E");
+        layout.createEdge("UE_H", "UE_G");
 
         ef.setLength(0);
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 4,
+        assertEquals(releasable(layout).size(), 4,
             "UE_H -> UE_G -> UE_E -> UE_F has no measurement anywhere on it and ends at a"
             + " destination, so every one of its rails would be handed back under the train, and so"
-            + " would UE_C - UE_E.  Counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased()
+            + " would UE_C - UE_E.  Counted: " + releasable(layout)
             + " - a walk that marks only the direct predecessors of a destination finds three of"
             + " them, and one that asks whether a rail's far end IS a destination finds one");
 
         // AND THE WALK RUNS OUT OF TRACK, NOT OUT OF PATIENCE: a walk bounded at two levels satisfies the claim above,
         // as nothing lies behind UE_H.  One more rail behind it, and only a walk that goes on until nothing is left to
         // mark finds five.
-        layout.createPoint("UE_I", false, null);
-
         layout.createEdge("UE_I", "UE_H");
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 5,
+        assertEquals(releasable(layout).size(), 5,
             "UE_I - UE_H is four unmeasured rails from the destination UE_F, and a train on it would"
             + " be handed its own track back like any other.  Counted: "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased() + " - a walk that stops two marks deep"
+            + releasable(layout) + " - a walk that stops two marks deep"
             + " finds four");
 
         // AND A POINT THAT IS SWITCHED OFF IS NOT A WAY THROUGH.  The walk's `isActive` test needs an inactive point
         // with a rail out of it, or the line could be deleted with every claim still green: a rail whose only route to
         // a destination passes through one can never be part of an unmeasured path.
-        layout.createPoint("UE_J", false, null);
-        layout.createPoint("UE_K", false, null);
-
         layout.getPoint("UE_J").setActive(false);
 
         layout.createEdge("UE_J", "UE_E");
         layout.createEdge("UE_K", "UE_J");
 
-        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 6,
+        assertEquals(releasable(layout).size(), 6,
             "UE_J - UE_E ends at a square the walk has marked, so it counts; UE_K - UE_J does not,"
             + " because UE_J is switched off and no path may run through it - a train cannot be"
             + " driven from UE_K to any destination over unmeasured track.  Counted: "
-            + layout.fit().unmeasuredTrackThatCouldBeReleased() + " - seven means the walk marks squares"
+            + releasable(layout) + " - seven means the walk marks squares"
             + " that are off, and a railway is refused non-atomic mode over track nothing can reach");
 
         // AND IN ALPHABETICAL ORDER: `this.edges` is a HashMap, the message names only the first three, and three
         // arbitrary names that move between runs are no list to work down.
-        java.util.List<String> named = layout.fit().unmeasuredTrackThatCouldBeReleased();
+        List<String> named = releasable(layout);
 
-        java.util.List<String> sorted = new java.util.ArrayList<>(named);
+        List<String> sorted = new ArrayList<>(named);
 
-        java.util.Collections.sort(sorted);
+        Collections.sort(sorted);
 
         assertEquals(named, sorted,
             "the rails come back in the graph's own order, which is a HashMap's and therefore none -"
             + " the refusal shows the first three of them, so on the same railway it would name a"
             + " different three from one run to the next.  " + named);
+    }
+
+    /** The unmeasured track a non-atomic run could release under a train. */
+    private static List<String> releasable(Layout layout)
+    {
+        return layout.fit().unmeasuredTrackThatCouldBeReleased();
     }
 
     /**
@@ -1018,26 +947,16 @@ public class testAutoLayout
     @Test
     public void testLockingAPathReservesEveryPointOnIt() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RS_A", false, null);
-        // Sensors of its own: 1 and 2 are the live layout's, whose saved occupancy can refuse the path
-        model.newFeedback(9901, null);
-        model.newFeedback(9902, null);
-        layout.createPoint("RS_B", true, "9901");
-        layout.createPoint("RS_C", true, "9902");
-
-        Edge ab = layout.createEdge("RS_A", "RS_B");
-        Edge bc = layout.createEdge("RS_B", "RS_C");
+        Layout layout = TrackPlan.on(model, 9901).unsensed("RS_A").stations("RS_B", "RS_C").line("RS_A", "RS_B", "RS_C").layout();
 
         layout.setSimulate(true);
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         // where the train stands before it departs
         layout.getPoint("RS_A").setLocomotive(loc);
 
-        boolean locked = layout.configureAndLockPath(java.util.Arrays.asList(ab, bc), loc);
+        boolean locked = layout.configureAndLockPath(TrackPlan.path(layout, "RS_A", "RS_B", "RS_C"), loc);
 
         assertTrue(locked, "the clean path should lock in simulation");
 
@@ -1058,24 +977,19 @@ public class testAutoLayout
     @Test
     public void testASecondTrainIsNotRoutedOntoAnOccupiedSquare() throws Exception
     {
-        Layout layout = new Layout(model);
+        // one square, two arrival-side copies, plus somewhere for each train to start; the copies are one piece of track -
+        // which only the builder can say, so it is said here
+        Layout layout = TrackPlan.on(model, 9911).unsensed("BK_WestApproach", "BK_EastApproach")
+            .stations("BK_Platform (eastbound)", "BK_Platform (westbound)")
+            .block("main:5,5", "BK_Platform (eastbound)", "BK_Platform (westbound)")
+            .rail("BK_WestApproach", "BK_Platform (eastbound)").rail("BK_EastApproach", "BK_Platform (westbound)").layout();
+        Point eastbound = layout.getPoint("BK_Platform (eastbound)");
+        Point westbound = layout.getPoint("BK_Platform (westbound)");
+        Edge toEast = layout.getEdge("BK_WestApproach", "BK_Platform (eastbound)");
+        Edge toWest = layout.getEdge("BK_EastApproach", "BK_Platform (westbound)");
 
-        // one square, two arrival-side copies, plus somewhere for each train to start
-        layout.createPoint("BK_WestApproach", false, null);
-        layout.createPoint("BK_EastApproach", false, null);
-
-        Point eastbound = layout.createPoint("BK_Platform (eastbound)", true, "1");
-        Point westbound = layout.createPoint("BK_Platform (westbound)", true, "2");
-
-        // the copies are one piece of track - which only the builder can say, so it is said here
-        eastbound.setBlock("main:5,5");
-        westbound.setBlock("main:5,5");
-
-        Edge toEast = layout.createEdge("BK_WestApproach", "BK_Platform (eastbound)");
-        Edge toWest = layout.createEdge("BK_EastApproach", "BK_Platform (westbound)");
-
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
+        Locomotive first = train(0);
+        Locomotive second = train(1);
 
         // the first train is standing on the platform, on the eastbound copy
         eastbound.setLocomotive(first);
@@ -1143,48 +1057,16 @@ public class testAutoLayout
     @Test
     public void testFewestSensorsCountsSensorsAndNotGraphHops() throws Exception
     {
-        // No save and restore: the rule belongs to this Layout, so it cannot reach another test.
-        Layout layout = new Layout(model);
+        // Two copies of ONE square, the way the builder emits an arrival-side split, and two genuinely different squares:
+        // both ways are THREE hops
+        Layout layout = TrackPlan.on(model, 81).stations("SC_Start").square("SC_SharedSquare", "SC_Split1", "SC_Split2")
+            .plain("SC_PlainA", "SC_PlainB").block("SC_SquareA", "SC_PlainA").block("SC_SquareB", "SC_PlainB")
+            .stations("SC_End").line("SC_Start", "SC_Split1", "SC_Split2", "SC_End")
+            .line("SC_Start", "SC_PlainA", "SC_PlainB", "SC_End").layout();
+        layout.getPoint("SC_Split1").setDestination(false);
+        layout.getPoint("SC_Split2").setDestination(false);
 
-        MarklinFeedback start = model.newFeedback(81, null);
-        MarklinFeedback shared = model.newFeedback(82, null);
-        MarklinFeedback plainA = model.newFeedback(83, null);
-        MarklinFeedback plainB = model.newFeedback(84, null);
-        MarklinFeedback end = model.newFeedback(85, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, shared, plainA, plainB, end})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("SC_Start", true, start.getName());
-        layout.createPoint("SC_End", true, end.getName());
-
-        // Two copies of ONE square, the way the builder emits an arrival-side split: different Points,
-        // same block
-        layout.createPoint("SC_Split1", false, shared.getName());
-        layout.createPoint("SC_Split2", false, shared.getName());
-
-        layout.getPoint("SC_Split1").setBlock("SC_SharedSquare");
-        layout.getPoint("SC_Split2").setBlock("SC_SharedSquare");
-
-        // Two genuinely different squares
-        layout.createPoint("SC_PlainA", false, plainA.getName());
-        layout.createPoint("SC_PlainB", false, plainB.getName());
-
-        layout.getPoint("SC_PlainA").setBlock("SC_SquareA");
-        layout.getPoint("SC_PlainB").setBlock("SC_SquareB");
-
-        // Both ways are THREE hops
-        layout.createEdge("SC_Start", "SC_Split1");
-        layout.createEdge("SC_Split1", "SC_Split2");
-        layout.createEdge("SC_Split2", "SC_End");
-
-        layout.createEdge("SC_Start", "SC_PlainA");
-        layout.createEdge("SC_PlainA", "SC_PlainB");
-        layout.createEdge("SC_PlainB", "SC_End");
-
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train(0);
 
         layout.moveLocomotive(loc.getName(), "SC_Start", false);
 
@@ -1206,26 +1088,10 @@ public class testAutoLayout
     @Test
     public void testLeastRecentlyVisitedGoesWhereTrainsHaveNotBeen() throws Exception
     {
-        // No save and restore: the rule belongs to this Layout, so it cannot reach another test.
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 86).stations("LR_Start", "LR_Nearby", "LR_Faraway").rail("LR_Start", "LR_Nearby")
+            .rail("LR_Start", "LR_Faraway").layout();
 
-        MarklinFeedback start = model.newFeedback(86, null);
-        MarklinFeedback nearby = model.newFeedback(87, null);
-        MarklinFeedback faraway = model.newFeedback(88, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{start, nearby, faraway})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("LR_Start", true, start.getName());
-        layout.createPoint("LR_Nearby", true, nearby.getName());
-        layout.createPoint("LR_Faraway", true, faraway.getName());
-
-        layout.createEdge("LR_Start", "LR_Nearby");
-        layout.createEdge("LR_Start", "LR_Faraway");
-
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train(0);
 
         layout.moveLocomotive(loc.getName(), "LR_Start", false);
 
@@ -1265,7 +1131,7 @@ public class testAutoLayout
 
         // AND ITS VISITS, which the re-parse below carries forward: put back as they were, not with this test's arrival in
         // them (OB-267)
-        java.util.Map<String, Long> visitsWere = new java.util.HashMap<>(before.routes().getVisitHistory());
+        Map<String, Long> visitsWere = new HashMap<>(before.routes().getVisitHistory());
 
         try
         {
@@ -1273,7 +1139,7 @@ public class testAutoLayout
 
             before.noteArrivalForTest(visited);
 
-            java.util.Map<String, Long> history = before.routes().getVisitHistory();
+            Map<String, Long> history = before.routes().getVisitHistory();
 
             assertFalse(history.isEmpty(),
                 "precondition: noting an arrival at " + visited + " recorded nothing, so there is no"
@@ -1297,27 +1163,14 @@ public class testAutoLayout
 
             Layout restored = model.getAutoLayout();
 
-            ((java.util.Map<?, ?>) Reflect.get(Layout.class, restored, "lastArrival")).clear();
+            ((Map<?, ?>) Reflect.get(Layout.class, restored, "lastArrival")).clear();
 
             restored.routes().restoreVisitHistory(visitsWere);
         }
     }
 
-    /** Creates a point per name on a fresh feedback of its own (off), each a station or not. */
-    private static void createPoints(Layout layout, String[] names, boolean[] stations, int[] sensors) throws Exception
-    {
-        for (int i = 0; i < names.length; i++)
-        {
-            MarklinFeedback fb = model.newFeedback(sensors[i], null);
-
-            model.setFeedbackState(fb.getName(), false);
-
-            layout.createPoint(names[i], stations[i], fb.getName());
-        }
-    }
-
     /** The name of the point a route reaches first, which is what says which way it went. */
-    private String nameOfSecondPoint(java.util.List<Edge> path)
+    private String nameOfSecondPoint(List<Edge> path)
     {
         assertNotNull(path, "no route was offered at all");
 
@@ -1357,29 +1210,19 @@ public class testAutoLayout
     @Test
     public void testAProtectingSignalIsRedWheneverThePlatformIsHeld() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback fb = model.newFeedback(101, null);
-        model.setFeedbackState(fb.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 101).square("main:5,5", "SIG_east", "SIG_west").layout();
         MarklinAccessory signal = borrowedAccessory(0);
-
-        layout.createPoint("SIG_east", true, fb.getName());
-        layout.createPoint("SIG_west", true, fb.getName());
 
         // Signals are only thrown while trains are being RUN - see refreshProtectingSignal.  Placing
         // one by hand is how a railway is arranged before a run, and driving real ironwork from that
         // is what the guard exists to stop.
         running(layout);
 
-        for (String name : new String[]{"SIG_east", "SIG_west"})
-        {
-            layout.getPoint(name).setBlock("main:5,5");
-            layout.getPoint(name).setProtectingSignal(signal.getName());
-        }
+        layout.getPoint("SIG_east").setProtectingSignal(signal.getName());
+        layout.getPoint("SIG_west").setProtectingSignal(signal.getName());
 
-        MarklinLocomotive first = model.getLocByName(model.getLocList().get(0));
-        MarklinLocomotive second = model.getLocByName(model.getLocList().get(1));
+        MarklinLocomotive first = train(0);
+        MarklinLocomotive second = train(1);
 
         // a train claims the platform through the west copy
         layout.getPoint("SIG_west").setLocomotive(first);
@@ -1413,15 +1256,9 @@ public class testAutoLayout
     @Test
     public void testEverySignalGuardingAPlatformIsThrown() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback fb = model.newFeedback(104, null);
-        model.setFeedbackState(fb.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 104).stations("BOTH_ENDS").layout();
         MarklinAccessory north = borrowedAccessory(0);
         MarklinAccessory south = borrowedAccessory(1);
-
-        layout.createPoint("BOTH_ENDS", true, fb.getName());
 
         running(layout);
 
@@ -1431,7 +1268,7 @@ public class testAutoLayout
         assertEquals(layout.getPoint("BOTH_ENDS").getProtectingSignals().size(), 2,
             "a platform could not be given two signals at all");
 
-        MarklinLocomotive train = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive train = train(0);
 
         layout.getPoint("BOTH_ENDS").setLocomotive(train);
 
@@ -1455,22 +1292,15 @@ public class testAutoLayout
     @Test
     public void testSwitchingAProtectingSignalByHandAsksOnlyOneWay() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback platform = model.newFeedback(210, null);
-
-        model.setFeedbackState(platform.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 210).stations("MT256_PLATFORM").layout();
         MarklinAccessory signal = borrowedAccessory(0);
-
-        layout.createPoint("MT256_PLATFORM", true, platform.getName());
 
         running(layout);
 
         layout.getPoint("MT256_PLATFORM").setProtectingSignals(
-            java.util.Arrays.asList(signal.getName()));
+            Arrays.asList(signal.getName()));
 
-        MarklinLocomotive train = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive train = train(0);
 
         // THE CONTROL, and step 4 of the manual test: with the platform EMPTY, neither direction is a
         // question.  Without this, "asked when green" passes on a rule that asks about everything.
@@ -1483,29 +1313,24 @@ public class testAutoLayout
 
         layout.getPoint("MT256_PLATFORM").setLocomotive(train);
 
-        try
-        {
-            // Step 3: green, with a train standing there.
-            assertTrue(layout.locks().clearsProtection(signal, true),
-                "turning a protecting signal GREEN with a train standing at the platform it protects "
-                + "was not a question.  That is the command that takes protection off, and it is the "
-                + "one the operator has to be asked about (MT-256)");
+        // Step 3: green, with a train standing there.
+        assertTrue(layout.locks().clearsProtection(signal, true),
+            "turning a protecting signal GREEN with a train standing at the platform it protects "
+            + "was not a question.  That is the command that takes protection off, and it is the "
+            + "one the operator has to be asked about (MT-256)");
 
-            // Step 2: red, with the same train standing there.
-            assertFalse(layout.locks().clearsProtection(signal, false),
-                "turning a protecting signal RED was a question.  That is doing what the protection "
-                + "mechanism would do anyway - the over-strictness WK3-B1 removed from the route door "
-                + "and this rule must not put back");
+        // Step 2: red, with the same train standing there.
+        assertFalse(layout.locks().clearsProtection(signal, false),
+            "turning a protecting signal RED was a question.  That is doing what the protection "
+            + "mechanism would do anyway - the over-strictness WK3-B1 removed from the route door "
+            + "and this rule must not put back");
 
-            // AND AN ACCESSORY THAT PROTECTS NOTHING is never a question, whichever way it is sent.
-            assertFalse(layout.locks().clearsProtection(borrowedAccessory(1), true),
-                "an accessory that protects no platform was treated as one, so every hand-switched "
-                + "turnout on the railway would raise a dialog");
-        }
-        finally
-        {
-            layout.getPoint("MT256_PLATFORM").setLocomotive(null);
-        }
+        // AND AN ACCESSORY THAT PROTECTS NOTHING is never a question, whichever way it is sent.
+        assertFalse(layout.locks().clearsProtection(borrowedAccessory(1), true),
+            "an accessory that protects no platform was treated as one, so every hand-switched "
+            + "turnout on the railway would raise a dialog");
+
+        layout.getPoint("MT256_PLATFORM").setLocomotive(null);
 
         // And it stops asking the moment the train leaves.
         assertFalse(layout.locks().clearsProtection(signal, true),
@@ -1522,32 +1347,10 @@ public class testAutoLayout
     @Test
     public void testAClosedSquareRefusesTrainsExceptAsAStart() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback one = model.newFeedback(220, null);
-        MarklinFeedback two = model.newFeedback(221, null);
-        MarklinFeedback three = model.newFeedback(222, null);
-
-        for (MarklinFeedback sensor : new MarklinFeedback[] {one, two, three})
-        {
-            model.setFeedbackState(sensor.getName(), false);
-        }
-
-        layout.createPoint("SHUT_A", true, one.getName());
-        layout.createPoint("SHUT_B", true, two.getName());
-        layout.createPoint("SHUT_C", true, three.getName());
-
-        layout.createEdge("SHUT_A", "SHUT_B");
-        layout.createEdge("SHUT_B", "SHUT_C");
-
-        MarklinLocomotive train = model.getLocByName(model.getLocList().get(0));
-
-        java.util.List<Edge> toB = new java.util.ArrayList<>();
-        toB.add(layout.getEdge("SHUT_A", "SHUT_B"));
-
-        java.util.List<Edge> toC = new java.util.ArrayList<>();
-        toC.add(layout.getEdge("SHUT_A", "SHUT_B"));
-        toC.add(layout.getEdge("SHUT_B", "SHUT_C"));
+        Layout layout = TrackPlan.on(model, 220).stations("SHUT_A", "SHUT_B", "SHUT_C").line("SHUT_A", "SHUT_B", "SHUT_C").layout();
+        MarklinLocomotive train = train(0);
+        List<Edge> toB = TrackPlan.path(layout, "SHUT_A", "SHUT_B");
+        List<Edge> toC = TrackPlan.path(layout, "SHUT_A", "SHUT_B", "SHUT_C");
 
         layout.getPoint("SHUT_A").setLocomotive(train);
 
@@ -1588,13 +1391,13 @@ public class testAutoLayout
 
         // AND THE DOOR, not only the rule: `getPossiblePaths` is what the right-click menu and the Locomotive commands
         // tab OFFER, and a rule can be tested while its call site is not.
-        assertTrue(offers(layout, train, "SHUT_C"),
+        assertFalse(waysTo(layout, train, "SHUT_C").isEmpty(),
             "control: SHUT_C must be offered with every square in service, or the assertion below "
             + "passes on a door that offers nothing at all");
 
         layout.getPoint("SHUT_C").setActive(false);
 
-        assertFalse(offers(layout, train, "SHUT_C"),
+        assertTrue(waysTo(layout, train, "SHUT_C").isEmpty(),
             "a square switched out of service is still offered as somewhere to send a train by hand.  "
             + "isPathClear refuses it now, so the operator is offered a destination the railway will "
             + "refuse - which is the shape testTheCheckerAgreesWithTheBuild exists to stop");
@@ -1602,22 +1405,11 @@ public class testAutoLayout
         layout.getPoint("SHUT_C").setActive(true);
     }
 
-    /**
-     * Whether the manual destination doors would offer this point for this locomotive.
-     *
-     * @param layout the railway
-     * @param loc the train
-     * @param point the destination
-     * @return true when a path to it is offered
-     */
-    private static boolean offers(Layout layout, MarklinLocomotive loc, String point)
+    /** The ways the manual destination doors offer for sending this locomotive to this point. */
+    private static List<List<Edge>> waysTo(Layout layout, Locomotive loc, String point)
     {
-        for (java.util.List<Edge> path : layout.getPossiblePaths(loc, false))
-        {
-            if (path.get(path.size() - 1).getEnd().getName().equals(point)) return true;
-        }
-
-        return false;
+        return layout.getPossiblePaths(loc, false).stream()
+            .filter(path -> path.get(path.size() - 1).getEnd().getName().equals(point)).collect(Collectors.toList());
     }
     /**
      * One signal protecting TWO platforms stays red while either of them is claimed (the release is the failure to
@@ -1629,18 +1421,8 @@ public class testAutoLayout
     @Test
     public void testOneSignalProtectingTwoPlatforms() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback first = model.newFeedback(105, null);
-        MarklinFeedback second = model.newFeedback(106, null);
-
-        model.setFeedbackState(first.getName(), false);
-        model.setFeedbackState(second.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 105).stations("PLATFORM_ONE", "PLATFORM_TWO").layout();
         MarklinAccessory shared = borrowedAccessory(0);
-
-        layout.createPoint("PLATFORM_ONE", true, first.getName());
-        layout.createPoint("PLATFORM_TWO", true, second.getName());
 
         running(layout);
 
@@ -1648,8 +1430,8 @@ public class testAutoLayout
         layout.getPoint("PLATFORM_ONE").setProtectingSignals(Arrays.asList(shared.getName()));
         layout.getPoint("PLATFORM_TWO").setProtectingSignals(Arrays.asList(shared.getName()));
 
-        MarklinLocomotive one = model.getLocByName(model.getLocList().get(0));
-        MarklinLocomotive two = model.getLocByName(model.getLocList().get(1));
+        MarklinLocomotive one = train(0);
+        MarklinLocomotive two = train(1);
 
         assertNotSame(one, two, "precondition: two different locomotives are needed, or both "
             + "platforms are claimed by the same one and the release below is not a release");
@@ -1692,8 +1474,6 @@ public class testAutoLayout
     @Test
     public void testBothShapesOfProtectingSignalAreRead() throws Exception
     {
-        Layout layout = new Layout(model);
-
         // The s88 is written as a NUMBER, and the run-wide delays are present, because parseAuto
         // invalidates the WHOLE layout over either - and an invalidated layout answers null for every
         // point in it, which reads exactly like the signal having been dropped
@@ -1718,9 +1498,9 @@ public class testAutoLayout
             Arrays.asList("Signal 12", "Signal 14"), "a list of signals did not survive the file");
 
         // and what is read is written back out the same way round
-        org.json.JSONObject back = parsed.getPoint("NEW_SHAPE").toJSON();
+        JSONObject back = parsed.getPoint("NEW_SHAPE").toJSON();
 
-        assertTrue(back.get("protectingSignal") instanceof org.json.JSONArray,
+        assertTrue(back.get("protectingSignal") instanceof JSONArray,
             "two signals were exported as something an import would read as one");
 
         assertTrue(parsed.getPoint("OLD_SHAPE").toJSON().get("protectingSignal") instanceof String,
@@ -1734,20 +1514,14 @@ public class testAutoLayout
     @Test
     public void testPlacingATrainByHandDoesNotThrowItsSignals() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback fb = model.newFeedback(106, null);
-        model.setFeedbackState(fb.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 106).stations("ARRANGING").layout();
         MarklinAccessory signal = borrowedAccessory(0);
-
-        layout.createPoint("ARRANGING", true, fb.getName());
         layout.getPoint("ARRANGING").setProtectingSignal(signal.getName());
 
         // Whatever it happens to be showing now is what it must still be showing afterwards
         boolean before = signal.isRed();
 
-        MarklinLocomotive train = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive train = train(0);
 
         // Nothing is running: this is somebody setting their railway up
         layout.getPoint("ARRANGING").setLocomotive(train);
@@ -1785,7 +1559,7 @@ public class testAutoLayout
         synchronized (layout.getActiveLocomotives())
         {
             layout.getActiveLocomotives().put(
-                model.getLocByName(model.getLocList().get(0)), new java.util.ArrayList<>());
+                train(0), new ArrayList<>());
         }
     }
 
@@ -1795,25 +1569,16 @@ public class testAutoLayout
     @Test
     public void testASignalSharedByTwoStationsStaysRedWhileEitherIsHeld() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback one = model.newFeedback(102, null);
-        MarklinFeedback two = model.newFeedback(103, null);
-        model.setFeedbackState(one.getName(), false);
-        model.setFeedbackState(two.getName(), false);
-
+        Layout layout = TrackPlan.on(model, 102).stations("SHARE_A", "SHARE_B").layout();
         MarklinAccessory signal = borrowedAccessory(1);
-
-        layout.createPoint("SHARE_A", true, one.getName());
-        layout.createPoint("SHARE_B", true, two.getName());
 
         running(layout);
 
         layout.getPoint("SHARE_A").setProtectingSignal(signal.getName());
         layout.getPoint("SHARE_B").setProtectingSignal(signal.getName());
 
-        MarklinLocomotive first = model.getLocByName(model.getLocList().get(0));
-        MarklinLocomotive second = model.getLocByName(model.getLocList().get(1));
+        MarklinLocomotive first = train(0);
+        MarklinLocomotive second = train(1);
 
         layout.getPoint("SHARE_A").setLocomotive(first);
         layout.getPoint("SHARE_B").setLocomotive(second);
@@ -1897,8 +1662,7 @@ public class testAutoLayout
      */
     private static String readTheSample() throws Exception
     {
-        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(SAMPLE_AUTONOMY)),
-            java.nio.charset.StandardCharsets.UTF_8);
+        return DiskState.text(new File(SAMPLE_AUTONOMY));
     }
 
     /** Where the sample autonomy layout is, from the project root the tests run in. */
@@ -1911,91 +1675,51 @@ public class testAutoLayout
     @Test
     public void testEveryKeyParseAutoReadsIsAlsoWritten() throws Exception
     {
-        Layout layout = model.getAutoLayout();
-
+        // Read afresh, so that nothing set below reaches the railway the rest of this class runs on
+        Layout layout = Layout.fromJSON(readTheSample(), model);
         Point point = layout.getPoints().iterator().next();
 
-        String hadBlock = point.getBlock();
-        String hadSignal = point.getProtectingSignal();
-        org.traincontrol.base.Locomotive hadHome = point.getHomeLoc();
-        boolean wasActive = point.isActive();
-        java.util.List<Point> hadBlockedBy = new java.util.ArrayList<>(point.getBlockedBy());
-        java.util.Set<Locomotive> hadExcludedLocs = new java.util.HashSet<>(point.getExcludedLocs());
-        boolean hadAllowOnly = point.isAllowOnlyListed();
-
-        // These four are put back in the finally below, or this point of the shared sample layout would stay
-        // non-dispatchable and speed-scaled for every test that runs after this one in the same JVM.
-        Integer hadMaxTrainLength = point.getMaxTrainLength();
-        int hadPriority = point.getPriority();
-        double hadSpeedMultiplier = point.getSpeedMultiplier();
-        boolean hadAutoDestination = point.isAutoDestination();
-
-        // A second, unrelated point of the same real layout, purely to be named as a blocker - never
-        // touched itself, so nothing about it needs restoring.
-        Point blocker = null;
-
-        for (Point candidate : layout.getPoints())
-        {
-            if (candidate != point) { blocker = candidate; break; }
-        }
+        // A second, unrelated point of the same railway, purely to be named as a blocker
+        Point blocker = layout.getPoints().stream().filter(candidate -> candidate != point).findFirst().orElse(null);
 
         assertNotNull(blocker,
             "precondition: needed a second point of the same layout to name as a blocker");
 
-        try
+        // Everything optional set to a non-default, so nothing is omitted for being absent
+        point.setBlock("main:9,9");
+        point.setProtectingSignal("Signal 12");
+        point.setHomeLoc(model.getLocByName("Test loc 1"));
+        point.setMaxTrainLength(7);
+        point.setPriority(3);
+        point.setSpeedMultiplier(0.75);
+        point.setAutoDestination(false);
+        point.setExcludedLocs(new HashSet<>(Arrays.asList(model.getLocByName("Test loc 2"))));
+        point.setAllowOnlyListed(true);
+        point.setBlockedBy(Arrays.asList(blocker));
+
+        // Not the default, deliberately: the format omits a field that holds its default ("active" is written only
+        // when false), so demanding every key would assert something it does not promise.  What it DOES promise is
+        // that a value somebody set is written, so every field is moved off its default first.
+        point.setActive(false);
+
+        JSONObject json = point.toJSON();
+
+        // The keys parseAuto looks for on a point, in the reader's order so the two compare by eye.  "terminus",
+        // "reversing" and "loc" are checked separately below: the first two are mutually exclusive (each setter
+        // refuses the other).
+        String[] readsOffAPoint =
         {
-            // Everything optional set to a non-default, so nothing is omitted for being absent
-            point.setBlock("main:9,9");
-            point.setProtectingSignal("Signal 12");
-            point.setHomeLoc(model.getLocByName("Test loc 1"));
-            point.setMaxTrainLength(7);
-            point.setPriority(3);
-            point.setSpeedMultiplier(0.75);
-            point.setAutoDestination(false);
-            point.setExcludedLocs(new java.util.HashSet<>(
-                Arrays.asList(model.getLocByName("Test loc 2"))));
-            point.setAllowOnlyListed(true);
-            point.setBlockedBy(Arrays.asList(blocker));
+            "name", "station", "s88", "x", "y",
+            "block", "protectingSignal", "home", "maxTrainLength",
+            "active", "autoDestination", "priority", "speedMultiplier",
+            "blockedBy", "excludedLocs", "excludedLocsMode"
+        };
 
-            // Not the default, deliberately: the format omits a field that holds its default ("active" is written only
-            // when false), so demanding every key would assert something it does not promise.  What it DOES promise is
-            // that a value somebody set is written, so every field is moved off its default first.
-            point.setActive(false);
-
-            org.json.JSONObject json = point.toJSON();
-
-            // The keys parseAuto looks for on a point, in the reader's order so the two compare by eye.  "terminus",
-            // "reversing" and "loc" are checked separately below: the first two are mutually exclusive (each setter
-            // refuses the other), and "loc" needs a Point attached to a live layout, which this shared sample Point
-            // already is.
-            String[] readsOffAPoint =
-            {
-                "name", "station", "s88", "x", "y",
-                "block", "protectingSignal", "home", "maxTrainLength",
-                "active", "autoDestination", "priority", "speedMultiplier",
-                "blockedBy", "excludedLocs", "excludedLocsMode"
-            };
-
-            for (String key : readsOffAPoint)
-            {
-                assertTrue(json.has(key),
-                    "parseAuto reads \"" + key + "\" off a point and toJSON did not write it, so a "
-                        + "setup exported and imported comes back without it: " + json.toString());
-            }
-        }
-        finally
+        for (String key : readsOffAPoint)
         {
-            point.setBlock(hadBlock);
-            point.setProtectingSignal(hadSignal);
-            point.setHomeLoc(hadHome);
-            point.setActive(wasActive);
-            point.setBlockedBy(hadBlockedBy);
-            point.setExcludedLocs(hadExcludedLocs);
-            point.setAllowOnlyListed(hadAllowOnly);
-            point.setMaxTrainLength(hadMaxTrainLength);
-            point.setPriority(hadPriority);
-            point.setSpeedMultiplier(hadSpeedMultiplier);
-            point.setAutoDestination(hadAutoDestination);
+            assertTrue(json.has(key),
+                "parseAuto reads \"" + key + "\" off a point and toJSON did not write it, so a "
+                    + "setup exported and imported comes back without it: " + json.toString());
         }
 
         // "terminus", "reversing" and "loc" are checked on a standalone Point, so setLocomotive cannot move a
@@ -2027,18 +1751,15 @@ public class testAutoLayout
     @Test
     public void testPointsThatMerelyShareASensorDoNotBlockEachOther() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("BK_Start", false, null);
-
         // two DIFFERENT places that happen to report on one feedback, as a real layout has
-        Point guard = layout.createPoint("BK_ApproachGuard", true, "1");
-        Point station = layout.createPoint("BK_Station", true, "1");
-
+        TrackPlan plan = TrackPlan.on(model, 9911).unsensed("BK_Start").stations("BK_ApproachGuard");
+        Layout layout = plan.layout();
+        Point guard = layout.getPoint("BK_ApproachGuard");
+        Point station = layout.createPoint("BK_Station", true, guard.getS88());
         Edge toStation = layout.createEdge("BK_Start", "BK_Station");
 
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
+        Locomotive first = train(0);
+        Locomotive second = train(1);
 
         guard.setLocomotive(first);
 
@@ -2057,18 +1778,13 @@ public class testAutoLayout
     @Test
     public void testACopyWithNowhereToBeSentIsNotPlaceable() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        // the two arrival copies of one platform
-        Point northbound = layout.createPoint("RD_Platform (northbound)", true, "1");
-        Point southbound = layout.createPoint("RD_Platform (southbound)", true, "2");
-
-        // northbound leads on to a real station; southbound leads only to a plain point
-        Point onward = layout.createPoint("RD_Onward", true, "3");
-        Point deadEnd = layout.createPoint("RD_PlainPoint", false, null);
-
-        layout.createEdge("RD_Platform (northbound)", "RD_Onward");
-        layout.createEdge("RD_Platform (southbound)", "RD_PlainPoint");
+        // the two arrival copies of one platform: northbound leads on to a real station; southbound only to a plain point
+        Layout layout = TrackPlan.on(model, 9911).stations("RD_Platform (northbound)", "RD_Platform (southbound)", "RD_Onward")
+            .unsensed("RD_PlainPoint").rail("RD_Platform (northbound)", "RD_Onward")
+            .rail("RD_Platform (southbound)", "RD_PlainPoint").layout();
+        Point northbound = layout.getPoint("RD_Platform (northbound)");
+        Point southbound = layout.getPoint("RD_Platform (southbound)");
+        Point deadEnd = layout.getPoint("RD_PlainPoint");
 
         assertTrue(layout.standingTrains().canReachAnyDestination(northbound),
             "this copy reaches a station and a train placed here can be dispatched");
@@ -2087,12 +1803,9 @@ public class testAutoLayout
     @Test
     public void testParkingDoesNotMakeACopyPlaceable() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        Point from = layout.createPoint("RD_From", true, "1");
-        Point berth = layout.createPoint("RD_Berth", true, "2");
-
-        layout.createEdge("RD_From", "RD_Berth");
+        Layout layout = TrackPlan.on(model, 9911).stations("RD_From", "RD_Berth").rail("RD_From", "RD_Berth").layout();
+        Point from = layout.getPoint("RD_From");
+        Point berth = layout.getPoint("RD_Berth");
 
         assertTrue(layout.standingTrains().canReachAnyDestination(from), "precondition: a plain station counts");
 
@@ -2101,7 +1814,6 @@ public class testAutoLayout
         assertFalse(layout.standingTrains().canReachAnyDestination(from),
             "a berth is somewhere autonomy will not send a train, so it is not somewhere to go");
     }
-
 
     /**
      * A failure part way along a path stops the run, says so, and gives the track back.
@@ -2116,33 +1828,17 @@ public class testAutoLayout
     @Test
     public void testAFailedPathStopsTheRunAndGivesTheTrackBack() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 140).stations("FAIL_FROM", "FAIL_TO").rail("FAIL_FROM", "FAIL_TO").layout();
+        model.setFeedbackState(layout.getPoint("FAIL_FROM").getS88(), true);
 
-        MarklinFeedback from = model.newFeedback(140, null);
-        MarklinFeedback to = model.newFeedback(141, null);
-
-        model.setFeedbackState(from.getName(), true);
-        model.setFeedbackState(to.getName(), false);
-
-        layout.createPoint("FAIL_FROM", true, from.getName());
-        layout.createPoint("FAIL_TO", true, to.getName());
-        layout.createEdge("FAIL_FROM", "FAIL_TO");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         layout.getPoint("FAIL_FROM").setLocomotive(loc);
 
-        java.util.List<Edge> path = new java.util.ArrayList<>();
-
-        path.add(layout.getEdge("FAIL_FROM", "FAIL_TO"));
-
+        List<Edge> path = TrackPlan.path(layout, "FAIL_FROM", "FAIL_TO");
         assertNotNull(path.get(0), "the fixture produced no edge, so nothing below is exercised");
-
         // The throw, fifty lines after the path has been locked.
-        loc.setCallback(Layout.CB_ROUTE_START, l ->
-        {
-            throw new RuntimeException("deliberate mid-path failure");
-        });
+        failsAtTheStart(loc, () -> { });
 
         layout.runLocomotives();
 
@@ -2152,20 +1848,7 @@ public class testAutoLayout
 
         assertEquals(loc.getSpeed(), 30, "precondition: the locomotive must be moving before the fault");
 
-        try
-        {
-            layout.executePath(path, loc, 20, null);
-
-            fail("executePath swallowed the failure, so the handler under test never ran");
-        }
-        catch (RuntimeException expected)
-        {
-            // The handler does not swallow it - executeTimetable's retry loop depends on that.
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, null);
-        }
+        theRunThrows(layout, path, loc, "executePath swallowed the failure, so the handler under test never ran");
 
         assertFalse(layout.isRunning(),
             "the run did not stop itself.  A locomotive is somewhere on a path with nothing tracking "
@@ -2194,6 +1877,48 @@ public class testAutoLayout
             + "running on track the model had just declared free (VD10-B1)");
     }
 
+    /** Has the locomotive's next run do this as its route starts, and then fail. */
+    private static void failsAtTheStart(Locomotive loc, Components.Action first)
+    {
+        loc.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            try
+            {
+                first.run();
+            }
+            catch (Exception e)
+            {
+                throw new RuntimeException(e);
+            }
+
+            throw new RuntimeException("deliberate mid-path failure");
+        });
+    }
+
+    /**
+     * Runs the route, which has to throw: the handler does not swallow the failure, as executeTimetable's retry loop
+     * depends on that.  Returns what it threw.
+     */
+    private static RuntimeException theRunThrows(Layout layout, List<Edge> path, Locomotive loc, String otherwise)
+    {
+        try
+        {
+            layout.executePath(path, loc, 20, null);
+        }
+        catch (RuntimeException expected)
+        {
+            return expected;
+        }
+        finally
+        {
+            loc.setCallback(Layout.CB_ROUTE_START, null);
+        }
+
+        fail(otherwise);
+
+        return null;
+    }
+
     /**
      * A failure does not release an edge the tail had already given up: the handler
      * must hand the trip to `unlockPath`, or each early-released edge is released twice.
@@ -2204,99 +1929,60 @@ public class testAutoLayout
     @Test
     public void testAFailureDoesNotReleaseAnEdgeTheTailAlreadyGaveUp() throws Exception
     {
-        Layout layout = new Layout(model);
-
+        Layout layout = TrackPlan.on(model, 150).stations("VD10_FROM", "VD10_MID", "VD10_TO")
+            .line("VD10_FROM", "VD10_MID", "VD10_TO").layout();
         layout.setAtomicRoutes(false);
-
-        MarklinFeedback from = model.newFeedback(150, null);
-        MarklinFeedback mid = model.newFeedback(151, null);
-        MarklinFeedback to = model.newFeedback(152, null);
-
-        model.setFeedbackState(from.getName(), true);
-        model.setFeedbackState(mid.getName(), false);
-        model.setFeedbackState(to.getName(), false);
-
-        layout.createPoint("VD10_FROM", true, from.getName());
-        layout.createPoint("VD10_MID", true, mid.getName());
-        layout.createPoint("VD10_TO", true, to.getName());
-
-        org.traincontrol.automation.Edge first = layout.createEdge("VD10_FROM", "VD10_MID");
-        org.traincontrol.automation.Edge second = layout.createEdge("VD10_MID", "VD10_TO");
-
+        model.setFeedbackState(layout.getPoint("VD10_FROM").getS88(), true);
+        Edge first = layout.getEdge("VD10_FROM", "VD10_MID");
+        Edge second = layout.getEdge("VD10_MID", "VD10_TO");
         // The throat: `first` names `second` as a lock edge, so releasing `first` releases it too.
-        layout.getEdge("VD10_FROM", "VD10_MID").addLockEdge(second);
+        first.addLockEdge(second);
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         layout.getPoint("VD10_FROM").setLocomotive(loc);
-
-        java.util.List<org.traincontrol.automation.Edge> path = new java.util.ArrayList<>();
-
-        path.add(first);
 
         // The claim is made IN BETWEEN, after the path is locked and before it fails, because that is the sequence the
         // lookup exists for (a throat claimed beforehand refuses the lock and the handler never runs).  Read at the
         // MOMENT OF FAILURE, since a baseline taken beforehand is a different number.
         final int[] atTheMoment = { -1 };
-        loc.setCallback(Layout.CB_ROUTE_START, l ->
+        failsAtTheStart(loc, () ->
         {
             // SEEDED HERE, not before the dispatch: executePathInternal starts the trip's own record when the run
             // starts, overwriting anything put there earlier; by this callback it exists, as when a real tail adds.
             // The tail has given `first` up: cleared, and released, which is what the unlock reads.
-            support.Trips.cleared(layout, loc).add(first);
-            support.Trips.releasedEarly(layout, loc).add(first);
+            Trips.cleared(layout, loc).add(first);
+            Trips.releasedEarly(layout, loc).add(first);
 
             // And the claim another train makes in between.
             second.setOccupied();
 
-            try
-            {
-                java.lang.reflect.Field held = Reflect.field(org.traincontrol.automation.Edge.class, "occupancy");
-
-                atTheMoment[0] = held.getInt(second);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
-
-            throw new RuntimeException("deliberate mid-path failure");
+            atTheMoment[0] = claimsOn(second);
         });
-
-
-
 
         layout.runLocomotives();
 
-        try
-        {
-            layout.executePath(path, loc, 20, null);
-
-            fail("executePath swallowed the failure, so the handler under test never ran");
-        }
-        catch (RuntimeException expected)
-        {
-            // expected
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, null);
-        }
+        theRunThrows(layout, Arrays.asList(first), loc, "executePath swallowed the failure, so the handler under test never ran");
 
         // THE COUNT, not the boolean.  `release()` floors at zero and occupancy is a COUNT, so a throat held by two
         // claims and released once is still "occupied", and asserting isOccupied would pass against both orderings.
-        java.lang.reflect.Field occupancy = Reflect.field(org.traincontrol.automation.Edge.class, "occupancy");
 
         assertTrue(atTheMoment[0] > 0, "the callback never ran, so nothing below is exercised");
         assertTrue(layout.releasedBehind(loc).isEmpty(), "the failed trip's record of its track was left behind");
 
-        assertEquals(occupancy.getInt(second), atTheMoment[0],
+        assertEquals(claimsOn(second), atTheMoment[0],
             "the failure released a throat this locomotive had already given up, taking away the "
             + "claim another train made after the tail went by.  unlockPath reads releasedEarly to "
             + "know which edges not to release twice, and the handler had emptied that map fifty "
             + "lines earlier - so the lookup was null and every early-released edge went again, "
             + "lock edges included.  The ordinary ending clears the map AFTER the release, which is "
             + "where this one clears it now (VD10-A1)");
+    }
+
+    /** How many claims hold this edge. */
+    private static int claimsOn(Edge edge) throws ReflectiveOperationException
+    {
+        return (int) Reflect.get(Edge.class, edge, "occupancy");
     }
 
     /**
@@ -2309,19 +1995,10 @@ public class testAutoLayout
     @Test
     public void testTheDiagramMenuSplitsOnWhatAutonomyWouldChoose() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback ordinary = model.newFeedback(160, null);
-        MarklinFeedback parking = model.newFeedback(161, null);
-        MarklinFeedback shut = model.newFeedback(162, null);
-
-        model.setFeedbackState(ordinary.getName(), false);
-        model.setFeedbackState(parking.getName(), false);
-        model.setFeedbackState(shut.getName(), false);
-
-        Point plain = layout.createPoint("FR058_PLAIN", true, ordinary.getName());
-        Point park = layout.createPoint("FR058_PARK", true, parking.getName());
-        Point off = layout.createPoint("FR058_OFF", true, shut.getName());
+        Layout layout = TrackPlan.on(model, 160).stations("FR058_PLAIN", "FR058_PARK", "FR058_OFF").layout();
+        Point plain = layout.getPoint("FR058_PLAIN");
+        Point park = layout.getPoint("FR058_PARK");
+        Point off = layout.getPoint("FR058_OFF");
 
         // A station autonomy may pick.
         assertTrue(layout.isChoosableByAutonomy(plain),
@@ -2356,74 +2033,54 @@ public class testAutoLayout
     @Test
     public void testATerminusIsOfferedByHandAndAnExcludedSquareIsNotOfferedAtAll() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback end = model.newFeedback(170, null);
-
-        model.setFeedbackState(end.getName(), false);
-
-        Point terminus = layout.createPoint("VD11_TERMINUS", true, end.getName());
+        Layout layout = TrackPlan.on(model, 170).stations("VD11_TERMINUS", "VD11_EXCLUDED").layout();
+        Point terminus = layout.getPoint("VD11_TERMINUS");
 
         terminus.setTerminus(true);
 
-        Locomotive plain = model.getLocByName(model.getLocList().get(0));
+        Locomotive plain = train(0);
 
-        // Borrowed from the real database and given back - the suite runs against the live LocDB, and
-        // a locomotive left non-reversible would follow this test into every class after it.
-        boolean wasReversible = plain.isReversible();
+        plain.setReversible(false);
 
-        try
-        {
-            plain.setReversible(false);
+        // THE RULING: a train that cannot turn around may still be backed into a BERTH by hand -
+        // somewhere autonomy will never send it, which is what that exemption is for.
+        terminus.setAutoDestination(false);
 
-            // THE RULING: a train that cannot turn around may still be backed into a BERTH by hand -
-            // somewhere autonomy will never send it, which is what that exemption is for.
-            terminus.setAutoDestination(false);
+        assertTrue(layout.isOfferableToOperator(terminus, plain),
+            "a parking berth is being kept off the menu for a non-reversible train. Putting a train"
+            + " away by hand is exactly what Adam's 2026-09-01 exemption is for - \"the operator"
+            + " asking for that BERTH by hand is no longer refused\" - and it survived the"
+            + " narrowing of 2026-09-12");
 
-            assertTrue(layout.isOfferableToOperator(terminus, plain),
-                "a parking berth is being kept off the menu for a non-reversible train. Putting a train"
-                + " away by hand is exactly what Adam's 2026-09-01 exemption is for - \"the operator"
-                + " asking for that BERTH by hand is no longer refused\" - and it survived the"
-                + " narrowing of 2026-09-12");
+        // AND THE HALF HE NARROWED IT TO (OB-205): an ordinary terminus, one autonomy may
+        // choose, is not offered to a train that could not get out of it again.
+        terminus.setAutoDestination(true);
 
-            // AND THE HALF HE NARROWED IT TO (OB-205): an ordinary terminus, one autonomy may
-            // choose, is not offered to a train that could not get out of it again.
-            terminus.setAutoDestination(true);
+        assertFalse(layout.isOfferableToOperator(terminus, plain),
+            "an ordinary terminus is still offered to a train that cannot reverse. Adam, OB-205:"
+            + " \"75 407 DB can go from Tunnel to BottomMainC manually, even though it is not"
+            + " reversible and this is not a parking berth (excluded from autonomy). it should not"
+            + " be allowed to be chosen\"");
 
-            assertFalse(layout.isOfferableToOperator(terminus, plain),
-                "an ordinary terminus is still offered to a train that cannot reverse. Adam, OB-205:"
-                + " \"75 407 DB can go from Tunnel to BottomMainC manually, even though it is not"
-                + " reversible and this is not a parking berth (excluded from autonomy). it should not"
-                + " be allowed to be chosen\"");
+        terminus.setAutoDestination(false);
 
-            terminus.setAutoDestination(false);
+        // AND THE OTHER RULING: an exclusion is not a demotion, it is a removal.
+        Point excluded = layout.getPoint("VD11_EXCLUDED");
 
-            // AND THE OTHER RULING: an exclusion is not a demotion, it is a removal.
-            MarklinFeedback barred = model.newFeedback(171, null);
+        assertTrue(layout.isOfferableToOperator(excluded, plain),
+            "an ordinary station is already off the menu, so the exclusion below proves nothing");
 
-            model.setFeedbackState(barred.getName(), false);
+        excluded.getExcludedLocs().add(plain);
 
-            Point excluded = layout.createPoint("VD11_EXCLUDED", true, barred.getName());
+        assertFalse(layout.isOfferableToOperator(excluded, plain),
+            "a station that excludes this train is still on its menu - Adam: 'if it excludes the loc, "
+            + "don't even include it in the list'");
 
-            assertTrue(layout.isOfferableToOperator(excluded, plain),
-                "an ordinary station is already off the menu, so the exclusion below proves nothing");
+        // And the earlier ruling this shares a method with, which is the one it must not break.
+        excluded.setActive(false);
 
-            excluded.getExcludedLocs().add(plain);
-
-            assertFalse(layout.isOfferableToOperator(excluded, plain),
-                "a station that excludes this train is still on its menu - Adam: 'if it excludes the loc, "
-                + "don't even include it in the list'");
-
-            // And the earlier ruling this shares a method with, which is the one it must not break.
-            excluded.setActive(false);
-
-            assertFalse(layout.isOfferableToOperator(excluded, null),
-                "a switched-off square is still on the menu, which is the 2026-09-01 ruling");
-        }
-        finally
-        {
-            plain.setReversible(wasReversible);
-        }
+        assertFalse(layout.isOfferableToOperator(excluded, null),
+            "a switched-off square is still on the menu, which is the 2026-09-01 ruling");
     }
     /**
      * A failure during the LOCK PHASE leaves the train where it is standing, and leaves other trains' claims alone.
@@ -2437,41 +2094,23 @@ public class testAutoLayout
     @Test
     public void testALockPhaseFailureLeavesTheTrainWhereItStands() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 180).stations("LOCKFAIL_FROM", "LOCKFAIL_MID", "LOCKFAIL_TO")
+            .line("LOCKFAIL_FROM", "LOCKFAIL_MID", "LOCKFAIL_TO").layout();
 
-        MarklinFeedback from = model.newFeedback(180, null);
-        MarklinFeedback mid = model.newFeedback(181, null);
-        MarklinFeedback to = model.newFeedback(182, null);
-
-        model.setFeedbackState(from.getName(), false);
-        model.setFeedbackState(mid.getName(), false);
-        model.setFeedbackState(to.getName(), false);
-
-        layout.createPoint("LOCKFAIL_FROM", true, from.getName());
-        layout.createPoint("LOCKFAIL_MID", true, mid.getName());
-        layout.createPoint("LOCKFAIL_TO", true, to.getName());
-
-        layout.createEdge("LOCKFAIL_FROM", "LOCKFAIL_MID");
-        layout.createEdge("LOCKFAIL_MID", "LOCKFAIL_TO");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         Point start = layout.getPoint("LOCKFAIL_FROM");
 
         start.setLocomotive(loc);
 
-        java.util.List<Edge> path = new java.util.ArrayList<>();
-
-        path.add(layout.getEdge("LOCKFAIL_FROM", "LOCKFAIL_MID"));
-        path.add(layout.getEdge("LOCKFAIL_MID", "LOCKFAIL_TO"));
-
+        List<Edge> path = TrackPlan.path(layout, "LOCKFAIL_FROM", "LOCKFAIL_MID", "LOCKFAIL_TO");
         assertNotNull(path.get(0), "the fixture produced no first edge");
         assertNotNull(path.get(1), "the fixture produced no second edge");
 
         // An accessory that EXISTS, commanded to a null state.  The preview formats nothing and
         // passes; the lock loop formats it and throws.
         MarklinAccessory real = model.newSwitch(190,
-            org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
+            Accessory.accessoryDecoderType.MM2, false);
 
         assertNotNull(model.getAccessoryByName(real.getName()),
             "the accessory has to exist, or configureEdge refuses in the preview and the lock loop is "
@@ -2479,26 +2118,14 @@ public class testAutoLayout
 
         path.get(0).addConfigCommand(real.getName(), null);
 
-
         layout.runLocomotives();
 
-        RuntimeException caught = null;
-
-        try
-        {
-            layout.executePath(path, loc, 20, null);
-
-            fail("the lock loop did not throw, so the handler under test never ran");
-        }
-        catch (RuntimeException expected)
-        {
-            caught = expected;
-        }
+        RuntimeException caught = theRunThrows(layout, path, loc, "the lock loop did not throw, so the handler under test never ran");
 
         // WHERE IT THREW.
-        java.io.StringWriter trace = new java.io.StringWriter();
+        StringWriter trace = new StringWriter();
 
-        caught.printStackTrace(new java.io.PrintWriter(trace));
+        caught.printStackTrace(new PrintWriter(trace));
 
         // `configureEdge` ALONE DOES NOT SAY WHICH: `configureAndLockPath` calls it twice over, through `isPathClear`'s
         // preview and directly in the lock loop, so a stack carrying it fits both the strong window and the weak one.
@@ -2536,20 +2163,8 @@ public class testAutoLayout
     @Test
     public void testAReversibleTrainIsNotSentToATerminusItCouldNotLeave() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        String[] names = {"TL_Start", "TL_Turn", "TL_Short", "TL_Long"};
-        int[] sensors = {8964, 8965, 8966, 8967};
-
-        for (int i = 0; i < names.length; i++)
-        {
-            MarklinFeedback fb = model.newFeedback(sensors[i], null);
-
-            model.setFeedbackState(fb.getName(), false);
-
-            layout.createPoint(names[i], true, fb.getName());
-        }
-
+        Layout layout = TrackPlan.on(model, 8964).stations("TL_Start", "TL_Turn", "TL_Short", "TL_Long")
+            .line("TL_Start", "TL_Turn", "TL_Short").rail("TL_Start", "TL_Long").layout();
         Point turn = layout.getPoint("TL_Turn");
 
         turn.setTerminus(true);
@@ -2561,60 +2176,48 @@ public class testAutoLayout
         layout.getPoint("TL_Short").setMaxTrainLength(2);
         layout.getPoint("TL_Long").setMaxTrainLength(9);
 
-        layout.createEdge("TL_Start", "TL_Turn");
-        layout.createEdge("TL_Turn", "TL_Short");
-        layout.createEdge("TL_Start", "TL_Long");
-
         layout.setPathPreference(Layout.PathPreference.FEWEST_POINTS);
 
-        org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train(0);
 
-        // Borrowed from the real database and given back
-        boolean wasReversible = loc.isReversible();
-        Integer wasLength = loc.getTrainLength();
+        loc.setReversible(true);
+        loc.setTrainLength(4);
 
-        try
-        {
-            loc.setReversible(true);
-            loc.setTrainLength(4);
+        placed(layout, loc, "TL_Start");
 
-            assertTrue(layout.moveLocomotive(loc.getName(), "TL_Start", false), "precondition: the train is not placed");
+        assertEquals(nameOfSecondPoint(layout.pickPath(loc)), "TL_Long", "a reversible train of 4 was sent to a"
+            + " terminus that leads only to a station of 2 - it could never leave it again (E2E-B1, BottomMainB)");
 
-            assertEquals(nameOfSecondPoint(layout.pickPath(loc)), "TL_Long", "a reversible train of 4 was sent to a"
-                + " terminus that leads only to a station of 2 - it could never leave it again (E2E-B1, BottomMainB)");
+        assertNotNull(layout.explainDestinations(loc).get("TL_Turn"), "Why Not Moving? says the train of 4 may go"
+            + " to the terminus that autonomy will not send it to");
 
-            assertNotNull(layout.explainDestinations(loc).get("TL_Turn"), "Why Not Moving? says the train of 4 may go"
-                + " to the terminus that autonomy will not send it to");
+        // THE CONTROL: a train of 2 fits the station beyond, so it can leave the terminus and is sent there first
+        loc.setTrainLength(2);
 
-            // THE CONTROL: a train of 2 fits the station beyond, so it can leave the terminus and is sent there first
-            loc.setTrainLength(2);
+        assertEquals(nameOfSecondPoint(layout.pickPath(loc)), "TL_Turn", "a reversible train of 2, which fits the"
+            + " station beyond the terminus, was not sent to it - the rule refuses a terminus it could leave");
 
-            assertEquals(nameOfSecondPoint(layout.pickPath(loc)), "TL_Turn", "a reversible train of 2, which fits the"
-                + " station beyond the terminus, was not sent to it - the rule refuses a terminus it could leave");
+        assertNull(layout.explainDestinations(loc).get("TL_Turn"), "Why Not Moving? gives a reason against a"
+            + " terminus the train of 2 is sent to");
 
-            assertNull(layout.explainDestinations(loc).get("TL_Turn"), "Why Not Moving? gives a reason against a"
-                + " terminus the train of 2 is sent to");
+        // AND THE YIELD PROBE AGREES - pickPath's mirror, which decides whether the other trains wait for this one.
+        // With the other station switched off, the terminus is all there is for a train of 4, and a train autonomy
+        // will send nowhere is not one to wait for.
+        loc.setTrainLength(4);
 
-            // AND THE YIELD PROBE AGREES - pickPath's mirror, which decides whether the other trains wait for this one.
-            // With the other station switched off, the terminus is all there is for a train of 4, and a train autonomy
-            // will send nowhere is not one to wait for.
-            loc.setTrainLength(4);
+        layout.getPoint("TL_Long").setActive(false);
 
-            layout.getPoint("TL_Long").setActive(false);
+        assertNull(layout.pickPath(loc), "precondition: autonomy found somewhere to send the train of 4");
 
-            assertNull(layout.pickPath(loc), "precondition: autonomy found somewhere to send the train of 4");
+        assertFalse(Reflect.<Boolean>call(RouteSearch.class, layout.routes(), "hasAutonomousDestination", loc), "the yield probe says autonomy has somewhere to send the"
+            + " train of 4, whose only station is a terminus it could not leave - the other trains would stop and wait"
+            + " for a train that is never sent");
+    }
 
-            java.lang.reflect.Method probe = Reflect.method(RouteSearch.class, "hasAutonomousDestination", Locomotive.class);
-
-            assertFalse((Boolean) probe.invoke(layout.routes(), loc), "the yield probe says autonomy has somewhere to send the"
-                + " train of 4, whose only station is a terminus it could not leave - the other trains would stop and wait"
-                + " for a train that is never sent");
-        }
-        finally
-        {
-            loc.setReversible(wasReversible);
-            loc.setTrainLength(wasLength);
-        }
+    /** Puts the locomotive on this station by hand. */
+    private static void placed(Layout layout, Locomotive loc, String station)
+    {
+        assertTrue(layout.moveLocomotive(loc.getName(), station, false), "precondition: the train is not placed");
     }
 
     /**
@@ -2627,34 +2230,20 @@ public class testAutoLayout
     @Test
     public void testAClearRouteIsNotHiddenByAConflictingOne() throws Exception
     {
-        Layout layout = new Layout(model);
-
+        Layout layout = TrackPlan.on(model, 8970).stations("RV_S").plain("RV_X", "RV_Y", "RV_W").stations("RV_E")
+            .line("RV_S", "RV_X", "RV_E").line("RV_S", "RV_Y", "RV_W", "RV_X").layout();
         MarklinAccessory sw = borrowedAccessory(0);
+        layout.getEdge("RV_S", "RV_X").addConfigCommand(sw.getName(), Accessory.accessorySetting.STRAIGHT);
+        layout.getEdge("RV_X", "RV_E").addConfigCommand(sw.getName(), Accessory.accessorySetting.TURN);
 
-        String[] names = {"RV_S", "RV_X", "RV_Y", "RV_W", "RV_E"};
-        boolean[] stations = {true, false, false, false, true};
-        int[] sensors = {8970, 8971, 8972, 8973, 8974};
+        Locomotive loc = train(0);
 
-        createPoints(layout, names, stations, sensors);
-
-        layout.createEdge("RV_S", "RV_X").addConfigCommand(sw.getName(), Accessory.accessorySetting.STRAIGHT);
-        layout.createEdge("RV_X", "RV_E").addConfigCommand(sw.getName(), Accessory.accessorySetting.TURN);
-        layout.createEdge("RV_S", "RV_Y");
-        layout.createEdge("RV_Y", "RV_W");
-        layout.createEdge("RV_W", "RV_X");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        assertTrue(layout.moveLocomotive(loc.getName(), "RV_S", false), "precondition: the train is not placed");
+        placed(layout, loc, "RV_S");
 
         for (int ask = 1; ask <= 12; ask++)
         {
-            List<Edge> found = null;
-
-            for (List<Edge> path : layout.getPossiblePaths(loc, false))
-            {
-                if ("RV_E".equals(path.get(path.size() - 1).getEnd().getName())) found = path;
-            }
+            List<List<Edge>> ways = waysTo(layout, loc, "RV_E");
+            List<Edge> found = ways.isEmpty() ? null : ways.get(ways.size() - 1);
 
             assertNotNull(found, "on ask " + ask + " RV_E was not offered: the only clear way there, by RV_Y and RV_W, was"
                 + " hidden by the shorter way through RV_X, which throws the switch both ways (RSA59-B1)");
@@ -2665,7 +2254,6 @@ public class testAutoLayout
         assertNull(layout.explainDestinations(loc, true).get("RV_E"), "Why Not Moving? (by hand) gives a reason against"
             + " RV_E, which the clear way reaches: " + layout.explainDestinations(loc, true).get("RV_E"));
 
-        layout.moveLocomotive(null, "RV_S", true);
     }
 
     /**
@@ -2677,42 +2265,20 @@ public class testAutoLayout
     @Test
     public void testTwoRoutesOfTheSameLengthAreBothOffered() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 8975).stations("EQ_S").plain("EQ_A", "EQ_B", "EQ_X").stations("EQ_E")
+            .line("EQ_S", "EQ_A", "EQ_X", "EQ_E").line("EQ_S", "EQ_B", "EQ_X").layout();
 
-        String[] names = {"EQ_S", "EQ_A", "EQ_B", "EQ_X", "EQ_E"};
-        boolean[] stations = {true, false, false, false, true};
-        int[] sensors = {8975, 8976, 8977, 8978, 8979};
+        Locomotive loc = train(0);
 
-        createPoints(layout, names, stations, sensors);
+        placed(layout, loc, "EQ_S");
 
-        layout.createEdge("EQ_S", "EQ_A");
-        layout.createEdge("EQ_S", "EQ_B");
-        layout.createEdge("EQ_A", "EQ_X");
-        layout.createEdge("EQ_B", "EQ_X");
-        layout.createEdge("EQ_X", "EQ_E");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        assertTrue(layout.moveLocomotive(loc.getName(), "EQ_S", false), "precondition: the train is not placed");
-
-        try
+        for (int ask = 1; ask <= 12; ask++)
         {
-            for (int ask = 1; ask <= 12; ask++)
-            {
-                java.util.Set<String> via = new java.util.TreeSet<>();
+            Set<String> via = new TreeSet<>();
+            for (List<Edge> path : waysTo(layout, loc, "EQ_E")) via.add(path.get(0).getEnd().getName());
 
-                for (List<Edge> path : layout.getPossiblePaths(loc, false))
-                {
-                    if ("EQ_E".equals(path.get(path.size() - 1).getEnd().getName())) via.add(path.get(0).getEnd().getName());
-                }
-
-                assertEquals(via, new java.util.TreeSet<>(java.util.Arrays.asList("EQ_A", "EQ_B")), "on ask " + ask
-                    + " EQ_E was offered by way of " + via + " only - the other route of the same length was dropped");
-            }
-        }
-        finally
-        {
-            layout.moveLocomotive(null, "EQ_S", true);
+            assertEquals(via, new TreeSet<>(Arrays.asList("EQ_A", "EQ_B")), "on ask " + ask
+                + " EQ_E was offered by way of " + via + " only - the other route of the same length was dropped");
         }
     }
 
@@ -2726,37 +2292,22 @@ public class testAutoLayout
     @Test
     public void testAConflictThatIsAllThereIsIsStillTheReason() throws Exception
     {
-        Layout layout = new Layout(model);
-
+        Layout layout = TrackPlan.on(model, 8980).stations("RC_S").plain("RC_X", "RC_Y").stations("RC_E")
+            .line("RC_S", "RC_X", "RC_Y", "RC_E").layout();
         MarklinAccessory sw = borrowedAccessory(0);
+        layout.getEdge("RC_S", "RC_X").addConfigCommand(sw.getName(), Accessory.accessorySetting.STRAIGHT);
+        layout.getEdge("RC_X", "RC_Y").addConfigCommand(sw.getName(), Accessory.accessorySetting.TURN);
 
-        String[] names = {"RC_S", "RC_X", "RC_Y", "RC_E"};
-        boolean[] stations = {true, false, false, true};
-        int[] sensors = {8980, 8981, 8983, 8982};
+        Locomotive loc = train(0);
 
-        createPoints(layout, names, stations, sensors);
+        placed(layout, loc, "RC_S");
 
-        layout.createEdge("RC_S", "RC_X").addConfigCommand(sw.getName(), Accessory.accessorySetting.STRAIGHT);
-        layout.createEdge("RC_X", "RC_Y").addConfigCommand(sw.getName(), Accessory.accessorySetting.TURN);
-        layout.createEdge("RC_Y", "RC_E");
+        String why = layout.explainDestinations(loc, true).get("RC_E");
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        assertNotNull(why, "RC_E, which only a route throwing " + sw.getName() + " both ways reaches, has no reason"
+            + " against it");
 
-        assertTrue(layout.moveLocomotive(loc.getName(), "RC_S", false), "precondition: the train is not placed");
-
-        try
-        {
-            String why = layout.explainDestinations(loc, true).get("RC_E");
-
-            assertNotNull(why, "RC_E, which only a route throwing " + sw.getName() + " both ways reaches, has no reason"
-                + " against it");
-
-            assertTrue(why.contains(sw.getName()), "RC_E is explained without the switch whose commands disagree: " + why);
-        }
-        finally
-        {
-            layout.moveLocomotive(null, "RC_S", true);
-        }
+        assertTrue(why.contains(sw.getName()), "RC_E is explained without the switch whose commands disagree: " + why);
     }
 
     /**
@@ -2774,8 +2325,7 @@ public class testAutoLayout
 
         for (String file : new String[] {"test/baseline/configuration.json", SAMPLE_AUTONOMY, "test/autonomy.json"})
         {
-            layouts.add(Layout.fromJSON(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)),
-                java.nio.charset.StandardCharsets.UTF_8), model));
+            layouts.add(Layout.fromJSON(DiskState.text(new File(file)), model));
         }
 
         for (int size : new int[] {300, 1000}) layouts.add(blockRing(size));
@@ -2810,7 +2360,7 @@ public class testAutoLayout
 
             Map<String, List<Point>> kept = blockIndex(layout);
 
-            Reflect.method(StandingTrains.class, "reindexBlocks").invoke(layout.standingTrains());
+            Reflect.call(StandingTrains.class, layout.standingTrains(), "reindexBlocks");
             assertEquals(blockIndex(layout).keySet(), kept.keySet(), "the rebuild found other blocks");
 
             for (Map.Entry<String, List<Point>> e : blockIndex(layout).entrySet())
@@ -2854,7 +2404,7 @@ public class testAutoLayout
         Locomotive loc = model.getLocByName("Test loc 1");
 
         here.setLocomotive(loc);
-        Reflect.set(Layout.class, layout, "copiesByBlock", new java.util.concurrent.ConcurrentHashMap<>());
+        Reflect.set(Layout.class, layout, "copiesByBlock", new ConcurrentHashMap<>());
         assertNull(there.getBlockLocomotive(), "precondition: the emptied index still answered");
 
         try
@@ -2900,7 +2450,7 @@ public class testAutoLayout
 
         List<Locomotive> trains = model.getLocomotives().stream()
             .filter(l -> l.getName().startsWith("Test loc")).collect(Collectors.toList());
-        java.util.Set<String> taken = new java.util.HashSet<>();
+        Set<String> taken = new HashSet<>();
         int placed = 0, fromACopy = 0;
 
         for (int i = 0; i < all.size() && placed < trains.size(); i += 3)
