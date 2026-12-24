@@ -5667,6 +5667,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         copyTargetPage = 0;
     }
     
+    /** Whether copy, cut or clear on the chosen key, an empty one, would lose a locomotive cut off its key (OB-702). */
+    private boolean wouldLoseTheCut()
+    {
+        return hasCopyTarget() && getSwapTarget() != copyTarget && !buttonHasLocomotive(this.currentButton);
+    }
+
     public boolean buttonHasLocomotive(JButton b)
     {
         return this.currentLocMapping().get(b) != null;
@@ -13143,10 +13149,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             row("save preferred functions", Held.ALT.on(KeyEvent.VK_S),
                 key -> key.ui.savePreferredFunctions(key.ui.activeLoc));
             row("save preferred speed", Held.ALT.on(KeyEvent.VK_U), key -> key.ui.savePreferredSpeed(key.ui.activeLoc));
-            // On an empty key copy, cut and clear do nothing, as in the menu: a locomotive cut before stays cut (OB-639, OB-702)
+            // On an empty key copy, cut and clear let go of a copied locomotive, never of a cut one (OB-639, OB-702)
             row("copy the button", Held.CONTROL.on(KeyEvent.VK_C), key ->
             {
-                if (key.ui.buttonHasLocomotive(key.ui.currentButton)) key.ui.setCopyTarget(key.ui.currentButton, false);
+                if (!key.ui.wouldLoseTheCut()) key.ui.setCopyTarget(key.ui.currentButton, false);
             });
             row("choose a locomotive", Held.CONTROL.on(KeyEvent.VK_A),
                 key -> key.ui.selectLocomotiveActivated(key.ui.currentButton));
@@ -13195,7 +13201,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             });
             row("cut the button", Held.CONTROL.on(KeyEvent.VK_X), key ->
             {
-                if (key.ui.buttonHasLocomotive(key.ui.currentButton)) key.ui.setCopyTarget(key.ui.currentButton, true);
+                if (!key.ui.wouldLoseTheCut()) key.ui.setCopyTarget(key.ui.currentButton, true);
             });
             // Autonomy's run doors (FR-200), Control alone: AltGr, which Windows reports as Control+Alt, types @ on Q.
             // What Start says in a message is said on screen, once per press; the rest only in the log.
@@ -13234,7 +13240,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             });
             row("clear the button", Held.NOT_CONTROL.on(KeyEvent.VK_DELETE), key ->
             {
-                if (!key.ui.buttonHasLocomotive(key.ui.currentButton)) return;
+                if (key.ui.wouldLoseTheCut()) return;
 
                 // This is the same as clearing the button
                 key.ui.setCopyTarget(key.ui.currentButton, true);

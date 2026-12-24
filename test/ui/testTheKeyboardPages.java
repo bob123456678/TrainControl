@@ -327,10 +327,10 @@ public class testTheKeyboardPages
 
     /**
      * Control+X again on the key it emptied, as a held key repeats it, keeps the locomotive cut for Control+V (OB-639);
-     * so do Control+C and Delete on an empty key (OB-702).
+     * so do Control+C and Delete on an empty key (OB-702).  Each lets go of a locomotive copied, still on its key.
      *
      * MUTATION: in `TrainControlUI`'s key row "cut the button", "copy the button" or "clear the button", take out the
-     * `buttonHasLocomotive` question.
+     * `wouldLoseTheCut` question; in it, leave out the test on the swap target, and the copied one is kept.
      */
     @Test
     public void testARepeatedCutKeepsTheLocomotiveCut() throws Exception
@@ -341,7 +341,7 @@ public class testTheKeyboardPages
 
         int[][] onTheEmptyKey = {{KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK}, {KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK},
             {KeyEvent.VK_DELETE, 0}};
-        StringBuilder lost = new StringBuilder();
+        StringBuilder lost = new StringBuilder(), kept = new StringBuilder();
 
         for (int[] again : onTheEmptyKey)
         {
@@ -354,9 +354,16 @@ public class testTheKeyboardPages
             Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
             Components.settle();
             if (onKey(2, KeyEvent.VK_D) != one) lost.append(' ').append(KeyEvent.getKeyText(again[0]));
+
+            copyTheKey(2, KeyEvent.VK_D);
+            choose(KeyEvent.VK_E);
+            Keys.press(keyboard(), again[0], again[1]);
+            if (ui.hasCopyTarget()) kept.append(' ').append(KeyEvent.getKeyText(again[0]));
+            choose(KeyEvent.VK_D);
         }
 
         assertEquals(lost.toString(), "", "the cut locomotive did not come back after these on the empty key");
+        assertEquals(kept.toString(), "", "a copied locomotive is still held after these on an empty key");
     }
 
     /**
