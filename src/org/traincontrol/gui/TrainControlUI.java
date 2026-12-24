@@ -470,8 +470,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private Locomotive copyTarget = null;
     private JButton copyTargetButton = null;
     private int copyTargetPage = 0;
-    // The locomotive each key was last drawn for
-    private final Map<JButton, Locomotive> drawnOnKey = new HashMap<>();
+    // The locomotive each key was last drawn for, with its picture
+    private final Map<JButton, List<Object>> drawnOnKey = new HashMap<>();
     
     // Other UIs
     private LocomotiveSelector selector;
@@ -3478,6 +3478,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.diagramLocGestures;
     }
 
+    /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
+    @Override
+    public void closeOpenMenu()
+    {
+        MenuSelectionManager.defaultManager().clearSelectedPath();
+    }
+
     /** The diagram square under the pointer, for the keys; page null when the pointer left the diagram. */
     public void hoveredTile(String page, int x, int y)
     {
@@ -5980,8 +5987,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             name = name.substring(0, 9);
                         }
 
-                        // The name shown is cut off, so two locomotives can share it (OB-707)
-                        if (this.drawnOnKey.put(b, l) != l || !this.labelMapping.get(b).getText().equals(name) || updateIcon)
+                        // The name shown is cut off, so two locomotives can share it (OB-707); a sync changes pictures (OB-724)
+                        List<Object> drawn = Arrays.asList(l, l.getImageURL());
+                        if (!drawn.equals(this.drawnOnKey.put(b, drawn)) || !this.labelMapping.get(b).getText().equals(name) || updateIcon)
                         {
                             showKeyName(b, name);
                             repaintIcon(b, l, this.locMappingNumber);
@@ -13125,8 +13133,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             private void run(TrainControlUI ui, KeyEvent evt)
             {
-                // A menu left open would go on offering what the key has just changed (OB-706)
-                MenuSelectionManager.defaultManager().clearSelectedPath();
+                ui.closeOpenMenu();
                 action.accept(new Press(ui, evt));
             }
 

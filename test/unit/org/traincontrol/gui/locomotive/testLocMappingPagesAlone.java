@@ -131,6 +131,26 @@ public class testLocMappingPagesAlone
     }
 
     /**
+     * "Page 4" typed as the name of another page is shown with that page's number, so no two tabs read the same; on page
+     * 4 itself it reads as it did (OB-725).
+     *
+     * MUTATION: in `CurrentKeyRow.pageWords`, leave out `anothers`, and pages 2 and 4 both read "Page 4".
+     */
+    @Test
+    public void testAPageNamedAsAnotherPagesNumberShowsItsOwn()
+    {
+        Fake ui = new Fake(4);
+        ui.names.put(2, I18n.f("page.ui.pageNo", 4));
+
+        assertEquals(words(ui.pages()).subList(0, 3), Arrays.asList("2. " + I18n.f("page.ui.pageNo", 4),
+            I18n.f("page.ui.pageNo", 3), I18n.f("page.ui.pageNo", 4)), "page 2 named so");
+
+        ui.names.put(4, ui.names.remove(2));
+
+        assertEquals(words(ui.pages()).get(2), I18n.f("page.ui.pageNo", 4), "page 4 named so");
+    }
+
+    /**
      * Naming the page showing keeps the name trimmed, words the label by it and redraws the locomotive's controls in
      * full; a blank name takes the name away.
      *

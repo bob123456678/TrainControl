@@ -19,6 +19,7 @@ public final class DiagramTrainKeys
     {
         org.traincontrol.model.ViewListener getModel();
         java.awt.Frame frame();
+        void closeOpenMenu();
         String getActiveDiagramConfiguration();
         Locomotive getActiveLoc();
         boolean isPageExcludedFromAutonomy(String page);
@@ -402,6 +403,7 @@ public final class DiagramTrainKeys
     /** Writes the square into the setup, saved, and redraws; `byMenu` shows what the save did, else it is logged. */
     private boolean remembered(Point point, TileGraph.TileKey aimed, boolean byMenu)
     {
+        ui.closeOpenMenu();
         rememberPlacement(point, aimed, byMenu);
 
         ui.updateVisiblePoints();
