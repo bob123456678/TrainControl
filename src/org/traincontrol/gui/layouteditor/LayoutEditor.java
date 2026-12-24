@@ -257,7 +257,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private LayoutLabel autonomyHover = null;
     
     // Floating ghost for drag and drop
-    private JWindow dragWindow; 
+    JWindow dragWindow; 
     private JLabel ghostLabel;
     
     // Default size of new layouts
@@ -533,6 +533,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         Toolkit.getDefaultToolkit().removeAWTEventListener(this.pointerWatch);
 
         this.undoPoint.giveTheNoteBack();
+        this.undoOps.holdInstead(null);
 
         super.dispose();
 
@@ -3983,7 +3984,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         // The names, trains and homes of a cut group built over are free to give away in the setup, and a
         // page action may rename or delete the page they are kept for (OB-665)
-        if ((autonomy || pageAction != null) && this.groupClipboard != null) this.groupClipboard.waiting = null;
+        if (autonomy || pageAction != null) undoOps.holdInstead(this.groupClipboard);
 
         changingPage = true;
 
@@ -4312,6 +4313,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         
         // Both halves of the edit, or neither: the pages are re-read, and this undoes the setup.
         undoPoint.undoAutonomyEdits();
+        undoOps.holdAsBeforeTheEdits();
 
         // Counted before the editor closes
         parent.layoutEditingCompleteFromTheEditor();

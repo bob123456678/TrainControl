@@ -169,7 +169,7 @@ final class LayoutEditorSelection
         this.editor.toolFlag = null;
 
         // The group goes too: paste prefers it, so a stale group copy would hijack every later paste of a single tile.
-        this.editor.groupClipboard = null;
+        this.editor.undoOps.holdInstead(null);
         this.editor.clearBordersFromChildren(this.editor.newComponents());
     }
 
@@ -199,7 +199,7 @@ final class LayoutEditorSelection
 
         // Picking up a single tile puts the group down: paste prefers the group, and resetClipboard does not run on cut or
         // copy, so a stale group would otherwise be stamped over the layout.
-        this.editor.groupClipboard = null;
+        this.editor.undoOps.holdInstead(null);
 
         this.editor.lastX = x;
         this.editor.lastY = y;
@@ -242,7 +242,7 @@ final class LayoutEditorSelection
             return false;
         }
 
-        this.editor.groupClipboard = taken;
+        this.editor.undoOps.holdInstead(taken);
         return true;
     }
 
