@@ -43,6 +43,9 @@ public class PositionAwareJFrame extends JFrame
 
     /** A remembered state that maximizes the window, held until the window is on screen (OB-328), or -1 for none. */
     private int maximisedOnceShown = -1;
+
+    /** Read by the threads devices report on. */
+    private volatile boolean closed;
     
     public PositionAwareJFrame()
     {
@@ -212,6 +215,19 @@ public class PositionAwareJFrame extends JFrame
 
             toFront();
         }
+    }
+
+    @Override
+    public void dispose()
+    {
+        this.closed = true;
+        super.dispose();
+    }
+
+    /** Whether the window was closed; one still being built, hidden or minimized was not (OB-690). */
+    public boolean isClosed()
+    {
+        return this.closed;
     }
 
     /**

@@ -9,6 +9,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import static support.Components.onTheEventThread;
 
 /**
@@ -79,6 +80,40 @@ public class testDiagramTileRegistry
         });
 
         assertEquals(left, new int[] {0, 0}, "a label off screen is still registered after a reset");
+    }
+
+    /**
+     * A label of a window built but not shown yet takes the picture and the mark published meanwhile and stays
+     * registered; closing the window lets it go (OB-690).
+     *
+     * MUTATION: in `LayoutLabel.isParentVisible`, ask `parent.isVisible()` or `parent.isDisplayable()`, and the label is
+     * gone before its window shows; drop the `isClosed` test, and it outlives the window.
+     */
+    @Test
+    public void testALabelOfAWindowNotShownYetStaysUntilItCloses()
+    {
+        Object[] seen = onTheEventThread(() ->
+        {
+            DiagramTileRegistry registry = new DiagramTileRegistry();
+            PositionAwareJFrame window = new PositionAwareJFrame();
+            LayoutLabel label = new LayoutLabel(null, window, 30, null, false);
+
+            registry.register(SQUARE, label);
+            registry.publish(Collections.singletonMap(SQUARE, PATH));
+            registry.annotate(SQUARE, MARK);
+            registry.forgetClosedWindows();
+
+            int building = registry.labelsFor(SQUARE).size();
+
+            window.dispose();
+            registry.forgetClosedWindows();
+
+            return new Object[] {shown(label, "autonomyOverlay"), shown(label, "autonomyAnnotation"), building,
+                registry.labelsFor(SQUARE).size()};
+        });
+
+        assertEquals(Arrays.asList(seen), Arrays.asList(PATH, MARK, 1, 0), "the label shows [overlay, annotation], and is"
+            + " registered before its window shows and once it closed");
     }
 
     /** A label in a panel, displayable (given a peer, as a window on screen gives one) or not. */

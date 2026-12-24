@@ -29,6 +29,7 @@ import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
+import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 
@@ -586,16 +587,12 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         this.setImage(false);
     }
     
-    /**
-     * Checks if the parent window is visible
-     * Used for pruning old label references
-     */
+    /** False once its window is closed, or with none (an export): what holds it then drops it (OB-690). */
     @Override
     public boolean isParentVisible()
     {
-        // No parent counts as not visible, which removes the label from the accessory or feedback that holds it.  A
-        // grid built for an export has a null master, and a throw here would abandon every tile after it.
-        return this.parent != null && this.parent.isVisible();
+        return this.parent != null
+            && !(this.parent instanceof PositionAwareJFrame && ((PositionAwareJFrame) this.parent).isClosed());
     }
 
     /**

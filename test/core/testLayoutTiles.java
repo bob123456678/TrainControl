@@ -131,11 +131,12 @@ public class testLayoutTiles
         });
 
         final JPanel visibleParent = new JPanel();
-        final JPanel hiddenParent = new JPanel();
-        hiddenParent.setVisible(false);
+        final org.traincontrol.gui.widgets.PositionAwareJFrame closedParent =
+            new org.traincontrol.gui.widgets.PositionAwareJFrame();
+        closedParent.dispose();
 
         assertTrue(visibleParent.isVisible(), "filler tiles must never be pruned");
-        assertFalse(hiddenParent.isVisible(), "churn tiles must be pruned by updateTiles");
+        assertTrue(closedParent.isClosed(), "churn tiles must be pruned by updateTiles");
 
         // A null component keeps LayoutLabel cheap - updateImage() is a no-op for it, which isolates
         // the test to the collection access itself.
@@ -150,14 +151,14 @@ public class testLayoutTiles
 
             for (int i = 0; i < CHURN_TILES; i++)
             {
-                churn.add(new LayoutLabel(null, hiddenParent, 30, ui, false));
+                churn.add(new LayoutLabel(null, closedParent, 30, ui, false));
             }
         });
 
         final AtomicBoolean stop = new AtomicBoolean(false);
 
-        // Continuously re-inserts the churn tiles.  Because updateTiles prunes them (their parent is
-        // not visible), each re-insert is a genuine structural modification of the set.
+        // Continuously re-inserts the churn tiles.  Because updateTiles prunes them (their window is
+        // closed), each re-insert is a genuine structural modification of the set.
         Thread adder = new Thread(() ->
         {
             while (!stop.get())
