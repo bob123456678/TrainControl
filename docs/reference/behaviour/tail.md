@@ -147,6 +147,15 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so a
   four-unit train goes and a twenty-unit one does not.
   `core.testATrainDoesNotRunIntoItsOwnTail`, `core.testTheOwnTailArithmetic`.
+- **And out over its own cars only by the leg they lie on** (OB-741; Adam: *"Refuse those routes, in 3.1.8. The train can
+  still leave the way it came in. A train whose length isn't filled in is not affected"*). A station takes a train as long as
+  its measured way in (FR-087), so its cars may lie over the switch behind it; turned there, the other leg would move that
+  switch under them. The way out is followed square by square along the rails the walk is sure of (`StandingTrains.walkTail`):
+  where the two part on a square a car lies on, the last one included, the route is refused with the sentence other trains get.
+  A leg the walk picked as a guess refuses nothing, and a train that drives on is not asked. The same method as the loop rule,
+  so the same doors: `TrainFit.whyItWouldMeetItsOwnTail`. Where the leg it came in by is one way, the train is left with no
+  way out until it is turned back. `org.traincontrol.automation.testStandingTrains.testATurnedTrainLeavesByTheLegItsCarsLieOn`,
+  `core.testATrainDoesNotRunIntoItsOwnTail.testATurnedTrainMovesNoSwitchUnderItsCars`.
 - **Every other train's tail is asked about, not only the one the record kept.** The claims record one train per place,
   and two tails fouling one switch from its two legs both claim its square, so a train's route is judged against every
   OTHER train, walked without it, and Return Home keeps each train's claims apart. `core.testATailIsNotHiddenByAnother`.
