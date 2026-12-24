@@ -28,13 +28,16 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
     the square it set out from as it did there, and a trip that fails leaves it the rails that walk was sure of, never one
     picked at a fork. `core.testATailFollowsTheRouteItCameIn.testATrainPutDownKeepsTheTrackBehindItUnderWay`.
   - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
-    and, in front, the road it came to the start along, as far as its cars reached on measured track then (a length raised
-    later reaches no further back than that), and never past a turn, after which they lie ahead.
+    and, in front, the whole road it came to the start along, back to a turn, after which its cars lie ahead, or to a place
+    met twice, so it never grows past the railway. How far the cars reach is asked at each walk, so a length raised later
+    reaches further back along it (OB-717).
     `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore`.
+  - **A train as long as its loop lies all round it** (OB-716): the last rail of its road goes back to the place its front
+    stands on, and is walked. `org.traincontrol.automation.testStandingTrains.testATrainAsLongAsItsLoopLiesAllRoundIt`.
   - **The road is kept** (Adam: *"Then state will always be fully consistent."*): saved with the point (`arrivedAlong`,
     as start/end name pairs), read back on load, carried across every rebuild and captured into the setup with the
-    placement and the side. A road naming a rail the layout no longer has is dropped whole, and the fork rule applies
-    again. `core.testATailRouteIsKept`, `regression.testAPassingTrainMayStandAcrossThePoints`.
+    placement and the side. Of a road naming a rail the layout no longer has, the part driven after that rail is
+    kept (OB-717), and the fork rule applies where it begins. `core.testATailRouteIsKept`, `regression.testAPassingTrainMayStandAcrossThePoints`.
   - **A train placed by hand is asked** (Adam: *"pick from a list and select the farthest sensor
     the tail of the train recently crossed.  Also, ideally in the autonomy editor, it should allow the user to
     click to select as well."*). The whole train lies between the farthest sensor its tail has crossed and the square it

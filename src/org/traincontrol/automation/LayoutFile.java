@@ -1095,7 +1095,7 @@ public final class LayoutFile
                 if (landed != null && landed.getCurrentLocomotive() != null) landed.setArrivedFrom(entry.getValue());
             }
 
-            // And the roads, likewise; a road naming a missing edge is dropped whole (see roadNamed).
+            // And the roads, likewise; a road naming a missing edge keeps the part after it (see roadNamed).
             for (java.util.Map.Entry<String, Object> entry : arrivalRoadByPoint.entrySet())
             {
                 Point landed = layout.getPoint(entry.getKey());

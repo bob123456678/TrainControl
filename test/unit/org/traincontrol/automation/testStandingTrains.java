@@ -3,6 +3,7 @@ package org.traincontrol.automation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.TreeSet;
 import org.testng.annotations.Test;
@@ -20,14 +21,13 @@ public class testStandingTrains
     /**
      * A road is written as its rails' end names in the order driven, and that text is looked up as the same rails.
      *
-     * MUTATION: return null from StandingTrains.namesOfRoad in place of `pairs.toString()`, and this fails.
+     * MUTATION: return null from StandingTrains.namesOfRoad in place of `pairs.toString()`, or from roadNamed for an edge
+     * that is not there, and this fails.
      */
     @Test
     public void testARoadIsWrittenByItsNamesAndReadBack() throws Exception
     {
-        Layout railway = Layout.forSettings();
-
-        for (String name : new String[] {"A", "B", "C"}) railway.createPoint(name, false, null);
+        Layout railway = points("A", "B", "C");
 
         railway.createEdge("A", "B");
         railway.createEdge("B", "C");
@@ -39,46 +39,45 @@ public class testStandingTrains
         assertEquals(written, "[[\"A\",\"B\"],[\"B\",\"C\"]]", "the road is not written as its rails' end names");
         assertEquals(railway.standingTrains().roadNamed(written), road, "the road written is not the road read back");
         assertNull(StandingTrains.namesOfRoad(Collections.<Edge>emptyList()), "a road of no rails was written");
+
+        assertEquals(railway.standingTrains().roadNamed("[[\"Gone\",\"A\"],[\"A\",\"B\"],[\"C\",\"B\"],[\"B\",\"C\"]]"),
+            road.subList(1, 2), "of a road over rails that are gone, the part after them is the road (OB-717)");
+        assertNull(railway.standingTrains().roadNamed("[[\"A\",\"B\"],[\"B\",\"Gone\"]]"), "the rail by the train is gone");
     }
 
     /**
-     * The road behind a train is this trip's and, in front, as much of the road before it as its cars reach (OB-695): not
-     * past a turn on either trip or between them, nor track with no length, nor twice round a loop.
+     * The road behind a train is this trip's and, in front, the road before it (OB-695), whatever its cars reach (OB-717):
+     * not past a turn on either trip or between them, nor twice round a loop.
      *
-     * MUTATION: in StandingTrains.roadBehind drop the length, isMeasured, `been` or goesOn, or in goesOn the plain copy, the
-     * block or the tile, and this fails.
+     * MUTATION: in StandingTrains.roadBehind drop `been` or goesOn, or in goesOn the plain copy, the block or the tile, and
+     * this fails.
      */
     @Test
     public void testTheRoadBehindATrainReachesOverItsTrips() throws Exception
     {
-        Layout railway = Layout.forSettings();
-
-        for (String name : new String[] {"A", "B", "C", "D", "E", "F"}) railway.createPoint(name, false, null);
+        Layout railway = points("A", "B", "C", "D", "E", "F");
 
         String[] cases =
         {
-            "2 | A B C | C D E | C D E | a train of 2 lies on this trip's two rails alone",
-            "3 | A B C | C D E | B C D E | a train of 3 reaches one rail of the trip before",
-            "9 | A B C | C D E | A B C D E | a train of 9 reaches all of it",
-            "9 | A B C | C B F | C B F | turned at the start, its cars lie ahead",
-            "9 | A B C | C D C B | C D C B | turned on the way, they lie on neither trip's start",
-            "9 | A B A F | F D E | B A F D E | the road goes back past a turn on the trip before",
-            "9 | A B C | D E | D E | a road that does not reach the start was put in front",
-            "9 | C D E C | C F | C D E C F | a loop is gone round once",
-            "9 | D E C D E C | C F | C D E C F | a loop is gone round once"
+            "A B C | C D E | A B C D E | the road of the trip before is lost",
+            "A B C | C B F | C B F | turned at the start, its cars lie ahead",
+            "A B C | C D C B | C D C B | turned on the way, they lie on neither trip's start",
+            "A B A F | F D E | B A F D E | the road goes back past a turn on the trip before",
+            "A B C | D E | D E | a road that does not reach the start was put in front",
+            "C D E C | C F | C D E C F | a loop is gone round once",
+            "D E C D E C | C F | C D E C F | a loop is gone round once"
         };
 
         for (String each : cases)
         {
             String[] c = each.split(" \\| ");
-            assertEquals(behind(railway, Integer.valueOf(c[0]), c[1], c[2]), c[3], c[4]);
+            assertEquals(behind(railway, c[0], c[1]), c[2], c[3]);
         }
 
-        assertEquals(behind(railway, null, "A B C", "C D E"), "C D E", "with no length nothing is known to be under it");
-        assertEquals(behind(railway, 9, null, "C D E"), "C D E", "a train with no road was given one");
+        assertEquals(behind(railway, null, "C D E"), "C D E", "a train with no road was given one");
 
         railway.getPoint("C").setReversing(true);
-        assertEquals(behind(railway, 9, "A B C", "C D E"), "C D E", "a train sets off turned from a point that turns trains");
+        assertEquals(behind(railway, "A B C", "C D E"), "C D E", "a train sets off turned from a point that turns trains");
         railway.getPoint("C").setReversing(false);
 
         for (String copy : new String[] {"P", "Q"})
@@ -87,10 +86,7 @@ public class testStandingTrains
             railway.getPoint(copy).setBlock("1");
         }
 
-        assertEquals(behind(railway, 9, "A P", "Q D"), "A P D", "turned twice, the train goes on with its cars behind it");
-
-        railway.getEdge("B", "C").setLength(0);
-        assertEquals(behind(railway, 9, "A B C", "C D E"), "C D E", "nothing is known past a rail with no length");
+        assertEquals(behind(railway, "A P", "Q D"), "A P D", "turned twice, the train goes on with its cars behind it");
     }
 
     /**
@@ -101,9 +97,7 @@ public class testStandingTrains
     @Test
     public void testAPointsRoadIsItsOwnTrains() throws Exception
     {
-        Layout railway = Layout.forSettings();
-
-        for (String name : new String[] {"A", "B"}) railway.createPoint(name, false, null);
+        Layout railway = points("A", "B");
 
         Point b = railway.getPoint("B");
         List<Edge> road = road(railway, "A B");
@@ -132,9 +126,7 @@ public class testStandingTrains
     @Test
     public void testATurnedTrainIsWalkedFromTheCopyItCameInto() throws Exception
     {
-        Layout railway = Layout.forSettings();
-
-        for (String name : new String[] {"P in", "P out", "J", "A", "B"}) railway.createPoint(name, false, null);
+        Layout railway = points("P in", "P out", "J", "A", "B");
         for (String copy : new String[] {"P in", "P out"}) railway.getPoint(copy).setBlock("1:5,5");
 
         testLaterSensors.rail(railway, "P out", "J", "1:5,4 1:0,4", 1, 1);
@@ -142,10 +134,11 @@ public class testStandingTrains
         testLaterSensors.rail(railway, "A", "J", "1:1,4 1:0,4", 1, 1).setEntrySide("N");
         testLaterSensors.rail(railway, "B", "J", "1:1,3 1:0,4", 1, 1);
 
-        Locomotive train = new MarklinLocomotive(null, 1, Locomotive.decoderType.MM2, "Road A");
-        train.setTrainLength(3);
+        Locomotive train = trainOf(3);
 
         railway.getPoint("P in").reserve(train).setArrivedFrom("N");
+        assertEquals(covered(railway), "[1:0,4, 1:5,4, 1:5,5]", "whichever way it came, it lies on the fork's own square");
+        train.setTrainLength(2);
         assertEquals(covered(railway), "[1:5,4, 1:5,5]", "where it came in, up to the fork");
         railway.getPoint("P in").setLocomotive(null);
 
@@ -162,18 +155,90 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:0,4, 1:5,4]", "no rail comes in by the west, the rail out leaves by it");
     }
 
+    /**
+     * A train almost as long as its loop lies on every rail of it: the last goes back to the place its front stands on
+     * (OB-716), told by its road or, where nothing else comes in, by the graph.
+     *
+     * MUTATION: in `StandingTrains.cameInAt` answer null for a rail from a place walked, or in walkOneTail stop where every
+     * neighbor has been walked, and this fails.
+     */
+    @Test
+    public void testATrainAsLongAsItsLoopLiesAllRoundIt() throws Exception
+    {
+        Layout railway = points("A", "B", "C", "Z");
+
+        List<Edge> round = Arrays.asList(testLaterSensors.rail(railway, "A", "B", "ab A-B", 1, 1),
+            testLaterSensors.rail(railway, "B", "C", "bc B-C", 1, 1), testLaterSensors.rail(railway, "C", "A", "ca C-A", 1, 1));
+
+        Locomotive train = trainOf(6);
+        railway.getPoint("A").reserve(train).setArrivedAlong(round.subList(2, 3));
+        assertEquals(covered(railway), "[A-B, B-C, C-A, ab, bc, ca]", "a road of its last rail, and one way in to each point");
+
+        testLaterSensors.rail(railway, "Z", "B", "zb Z-B", 1, 1);
+        railway.getPoint("A").setArrivedAlong(round);
+        assertEquals(covered(railway), "[A-B, B-C, C-A, ab, bc, ca]", "the squares under a train of 6 on a loop of 6");
+    }
+
+    /**
+     * Put down with a side where two roads join behind it, a train is sure of a rail only where there is one: with one of two
+     * not measured the first is held at rest, and never goes into the road of its trip (OB-715).
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` keep `sure`, and this fails.
+     */
+    @Test
+    public void testAGuessedRailIsNotPutIntoARoad() throws Exception
+    {
+        Layout railway = points("A", "K", "D", "B");
+
+        Edge in = testLaterSensors.rail(railway, "A", "D", "a D-D", 1, 1), on = testLaterSensors.rail(railway, "D", "B", "b B-B", 1, 1);
+        in.setEntrySide("W");
+
+        Locomotive train = trainOf(4);
+        railway.getPoint("D").reserve(train).setArrivedFrom("W");
+
+        assertEquals(rails(railway, "D", train, "W", null), Arrays.asList(in), "where it stands, one road behind it");
+        assertEquals(rails(railway, "B", train, null, on), Arrays.asList(in, on), "past B, as it stood at D");
+
+        railway.createEdge("K", "D").setEntrySide("W");
+
+        assertEquals(rails(railway, "D", train, "W", null), Collections.emptyList(), "where it stands, a road picked at a fork");
+        assertEquals(rails(railway, "B", train, null, on), Arrays.asList(on), "past B, a road picked at a fork");
+    }
+
+    /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */
+    private static List<Edge> rails(Layout railway, String at, Locomotive train, String side, Edge along)
+    {
+        return railway.standingTrains().walkTail(railway.getPoint(at), train, side, along == null ? null : Arrays.asList(along),
+            new HashMap<>(), new HashMap<>(), null);
+    }
+
+    /** A railway of these points and no rail. */
+    private static Layout points(String... names) throws Exception
+    {
+        Layout railway = Layout.forSettings();
+
+        for (String name : names) railway.createPoint(name, false, null);
+
+        return railway;
+    }
+
+    private static Locomotive trainOf(int length)
+    {
+        Locomotive train = new MarklinLocomotive(null, 1, Locomotive.decoderType.MM2, "Road A");
+        train.setTrainLength(length);
+
+        return train;
+    }
+
     private static String covered(Layout railway)
     {
         return new TreeSet<>(railway.placesCoveredByStandingTrains().keySet()).toString();
     }
 
-    /** The points a train of this length has behind it, having come `before` and driven `driven`. */
-    private static String behind(Layout railway, Integer length, String before, String driven) throws Exception
+    /** The points a train has behind it, having come `before` and driven `driven`. */
+    private static String behind(Layout railway, String before, String driven) throws Exception
     {
-        Locomotive train = new MarklinLocomotive(null, 1, Locomotive.decoderType.MM2, "Road A");
-        train.setTrainLength(length);
-
-        List<Edge> road = StandingTrains.roadBehind(road(railway, before), road(railway, driven), train);
+        List<Edge> road = StandingTrains.roadBehind(road(railway, before), road(railway, driven));
         StringBuilder out = new StringBuilder(road.get(0).getStart().getName());
 
         for (Edge e : road) out.append(' ').append(e.getEnd().getName());

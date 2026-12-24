@@ -40,6 +40,9 @@ public class testATailFollowsTheRouteItCameIn
 
     private static Locomotive loc;
 
+    /** The train asked for the track under the cars of `loc`. */
+    private static Locomotive other;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
@@ -48,6 +51,7 @@ public class testATailFollowsTheRouteItCameIn
         model = track.model;
 
         loc = track.loc;
+        other = model.getLocByName(model.getLocList().get(1));
     }
 
     @AfterClass(alwaysRun = true)
@@ -364,28 +368,22 @@ public class testATailFollowsTheRouteItCameIn
     /**
      * On its next trip a train still lies on the road of the one before, as far as it is long (OB-695): another train is
      * not sent over the junction under its cars while it is under way, nor where a trip that failed left it, nor once it
-     * has arrived, longer by then than its last trip.  Shorter, it holds only what it lies on.
+     * has arrived and its length is raised past that trip (OB-717).  Shorter, it holds only what it lies on.
      *
-     * MUTATION: in `StandingTrains.tailOfTheRun` return `driven` alone, and all four fail.
+     * MUTATION: in `StandingTrains.tailOfTheRun` return `driven` alone, and all four fail; put in front what its cars reach
+     * alone, and the two that arrive do.
      */
     @Test(dataProvider = "secondTrips")
     public void testTheTailRunsBackOverTheTripBefore(boolean atomic, boolean arrives) throws Exception
     {
-        layout = new Layout(model);
-        layout.setSimulate(false);
-        layout.setDefaultLocSpeed(30);
-        layout.setAtomicRoutes(atomic);
-
         // C -> J -> D -> B -> E, with J -> Z the other leg of the junction
-        support.TrackPlan.on(layout, model, 2760).stations("TT_C", "TT_Z").plain("TT_J").stations("TT_D").plain("TT_B")
+        aRailway(2760).stations("TT_C", "TT_Z").plain("TT_J").stations("TT_D").plain("TT_B")
             .stations("TT_E").rail("TT_C", "TT_J", 3, "W").rail("TT_J", "TT_Z", 5, "W").rail("TT_J", "TT_D", 1, "W")
             .rail("TT_D", "TT_B", 1, "W").rail("TT_B", "TT_E", 3, "W");
+        layout.setAtomicRoutes(atomic);
 
-        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
-
-        Locomotive other = model.getLocByName(model.getLocList().get(1));
         Integer otherWas = other.getTrainLength();
-        List<Edge> behind = Arrays.asList(layout.getEdge("TT_C", "TT_J"), layout.getEdge("TT_J", "TT_Z"));
+        List<Edge> behind = over("TT_C", "TT_J", "TT_Z");
 
         try
         {
@@ -398,18 +396,9 @@ public class testATailFollowsTheRouteItCameIn
             assertTrue(layout.moveLocomotive(other.getName(), "TT_C", false), "could not stand the other train at TT_C");
             assertFalse(layout.isPathClear(behind, other, false), "precondition: at TT_D the junction is under its cars");
 
-            boolean[] clear = {true, false};
+            boolean[] clear = clearOnTheWay(behind, 4, 2, arrives, "TT_D", "TT_B", "TT_E");
 
-            drive(() ->
-            {
-                clear[0] = layout.isPathClear(behind, other, false);
-
-                loc.setTrainLength(2);
-                clear[1] = layout.isPathClear(behind, other, false);
-
-                loc.setTrainLength(arrives ? 6 : 4);
-                if (!arrives) throw new IllegalStateException("thrown by the progress callback");
-            }, "TT_D", "TT_B", "TT_E");
+            if (arrives) loc.setTrainLength(6);
 
             assertFalse(clear[0], "passing TT_B, one from TT_D and two from the junction, a train of 4 lies over it, and"
                 + " another train was let through");
@@ -425,7 +414,6 @@ public class testATailFollowsTheRouteItCameIn
         }
         finally
         {
-            loc.setCallback(Layout.CB_ROUTE_PROG, l -> { });
             other.setTrainLength(otherWas);
         }
     }
@@ -439,12 +427,8 @@ public class testATailFollowsTheRouteItCameIn
     @Test
     public void testTheTailRunsBackPastAStationWhereTrainsMayTurn() throws Exception
     {
-        layout = new Layout(model);
-        layout.setSimulate(false);
-        layout.setDefaultLocSpeed(30);
-
         // B -> A -> J -> S, with K -> J, and A a square of two copies
-        support.TrackPlan.on(layout, model, 2780).stations("TU_B", "TU_K", "TU_A (southbound)").plain("TU_J")
+        aRailway(2780).stations("TU_B", "TU_K", "TU_A (southbound)").plain("TU_J")
             .stations("TU_S", "TU_A (northbound, reverse)")
             .rail("TU_B", "TU_A (southbound)", 1, "N").rail("TU_A (southbound)", "TU_J", 1, "N")
             .rail("TU_A (northbound, reverse)", "TU_J", 1, "N").rail("TU_K", "TU_J", 1, "N").rail("TU_J", "TU_S", 7, "N");
@@ -453,10 +437,7 @@ public class testATailFollowsTheRouteItCameIn
 
         layout.getPoint("TU_A (northbound, reverse)").setReversing(true);
 
-        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
-
-        Locomotive other = model.getLocByName(model.getLocList().get(1));
-        List<Edge> behind = Arrays.asList(layout.getEdge("TU_B", "TU_A (southbound)"));
+        List<Edge> behind = over("TU_B", "TU_A (southbound)");
 
         loc.setTrainLength(7);
         layout.moveLocomotive(loc.getName(), "TU_B", false);
@@ -486,25 +467,21 @@ public class testATailFollowsTheRouteItCameIn
     @Test(dataProvider = "putDown")
     public void testATrainPutDownKeepsTheTrackBehindItUnderWay(boolean fork, boolean arrives) throws Exception
     {
-        layout = new Layout(model);
-        layout.setSimulate(false);
-        layout.setDefaultLocSpeed(30);
-
         // C -> D -> B -> E, D -> U a fork ahead of D, C -> V over the switch behind it, and K -> D the second road
-        support.TrackPlan.on(layout, model, 2800).stations("TP_C", "TP_K", "TP_D", "TP_U", "TP_V").plain("TP_B")
-            .stations("TP_E").rail("TP_C", "TP_D", 3, "W").rail("TP_C", "TP_V", 3, "W").rail("TP_D", "TP_U", 1, "W")
+        aRailway(2800).stations("TP_C", "TP_K", "TP_D", "TP_U", "TP_V").plain("TP_B")
+            .stations("TP_E").rail("TP_D", "TP_U", 1, "W")
             .rail("TP_D", "TP_B", 1, "W").rail("TP_B", "TP_E", 5, "W");
 
-        if (fork) layout.createEdge("TP_K", "TP_D").setPlaces(Arrays.asList("k", "switch", "D"), Arrays.asList(1, 1, 1));
-        if (fork) layout.getEdge("TP_K", "TP_D").setLength(3);
-        if (fork) layout.getEdge("TP_K", "TP_D").setEntrySide("W");
-        layout.getEdge("TP_C", "TP_D").setPlaces(Arrays.asList("c", "switch", "D"), Arrays.asList(1, 1, 1));
-        layout.getEdge("TP_C", "TP_V").setPlaces(Arrays.asList("c", "switch", "V"), Arrays.asList(1, 1, 1));
+        for (String rail : (fork ? "TP_C,TP_D TP_C,TP_V TP_K,TP_D" : "TP_C,TP_D TP_C,TP_V").split(" "))
+        {
+            String[] ends = rail.split(",");
+            Edge over = layout.createEdge(ends[0], ends[1]);
+            over.setLength(3);
+            over.setEntrySide("W");
+            over.setPlaces(Arrays.asList(ends[0], "switch", ends[1]), Arrays.asList(1, 1, 1));
+        }
 
-        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
-
-        Locomotive other = model.getLocByName(model.getLocList().get(1));
-        List<Edge> behind = Arrays.asList(layout.getEdge("TP_C", "TP_V"));
+        List<Edge> behind = over("TP_C", "TP_V");
 
         loc.setTrainLength(3);
         layout.moveLocomotive(other.getName(), "TP_C", false);
@@ -512,39 +489,56 @@ public class testATailFollowsTheRouteItCameIn
         layout.getPoint("TP_D").setArrivedFrom("W");
         assertFalse(layout.isPathClear(behind, other, false), "precondition: at TP_D the switch is under its cars");
 
-        boolean[] clear = {true, false};
-
-        try
-        {
-            drive(() ->
-            {
-                clear[0] = layout.isPathClear(behind, other, false);
-
-                loc.setTrainLength(1);
-                clear[1] = layout.isPathClear(behind, other, false);
-
-                loc.setTrainLength(3);
-                if (!arrives) throw new IllegalStateException("thrown by the progress callback");
-            }, "TP_D", "TP_B", "TP_E");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_PROG, l -> { });
-        }
+        boolean[] clear = clearOnTheWay(behind, 3, 1, arrives, "TP_D", "TP_B", "TP_E");
 
         assertFalse(clear[0], "passing TP_B, one from TP_D and two from the switch, a train of 3 lies over it, and another train"
             + " was let through");
         assertTrue(clear[1], "control: a train of 1 passing TP_B has left the switch");
-        assertTrue(arrives || !layout.isPathClear(behind, other, false), "failed at TP_B it lies over the switch still, and"
-            + " another train was let through");
+
+        if (arrives) loc.setTrainLength(8);
+        assertFalse(layout.isPathClear(behind, other, false), "where its trip ended it lies over the switch still, and another"
+            + " train was let through");
+    }
+
+    /**
+     * Whether the other train is let onto this way as this test's train passes the first point of its trip, at its length and
+     * cut to `shorter`; a trip that does not arrive fails there.
+     */
+    private static boolean[] clearOnTheWay(List<Edge> way, int length, int shorter, boolean arrives,
+        String... names) throws Exception
+    {
+        boolean[] clear = {true, false};
+
+        drive(() ->
+        {
+            clear[0] = layout.isPathClear(way, other, false);
+
+            loc.setTrainLength(shorter);
+            clear[1] = layout.isPathClear(way, other, false);
+
+            loc.setTrainLength(length);
+            if (!arrives) throw new IllegalStateException("thrown by the progress callback");
+        }, names);
+
+        return clear;
+    }
+
+    /** The rails over these points. */
+    private static List<Edge> over(String... names)
+    {
+        List<Edge> path = new ArrayList<>();
+
+        for (int i = 1; i < names.length; i++) path.add(layout.getEdge(names[i - 1], names[i]));
+
+        return path;
     }
 
     /** Sends this test's train over these points, pressing each sensor till it is counted; `passing` runs at the first. */
     private static void drive(Runnable passing, String... names) throws Exception
     {
-        List<Edge> path = new ArrayList<>();
+        List<Edge> path = over(names);
 
-        for (int i = 1; i < names.length; i++) path.add(layout.getEdge(names[i - 1], names[i]));
+        for (Edge e : layout.getEdges()) model.setFeedbackState(e.getEnd().getS88(), false);
 
         loc.setCallback(Layout.CB_ROUTE_PROG, l ->
         {
@@ -568,9 +562,20 @@ public class testATailFollowsTheRouteItCameIn
         }
         finally
         {
+            loc.setCallback(Layout.CB_ROUTE_PROG, l -> { });
             loc.setSpeed(0);
             run.interrupt();
         }
+    }
+
+    /** A railway to drive on, laid out by the plan this returns. */
+    private static support.TrackPlan aRailway(int s88) throws Exception
+    {
+        layout = new Layout(model);
+        layout.setSimulate(false);
+        layout.setDefaultLocSpeed(30);
+
+        return support.TrackPlan.on(layout, model, s88);
     }
 
     /** The edges this test's locomotive is claimed on, named start>end. */

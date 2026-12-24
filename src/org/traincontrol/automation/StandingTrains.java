@@ -162,7 +162,7 @@ public final class StandingTrains
         }
 
         return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), head),
-            roadBehind(before, driven, loc));
+            roadBehind(before, driven));
     }
 
     /** The road this train is recorded to have come to a point along, if it still stands there by that side, or null. */
@@ -175,10 +175,13 @@ public final class StandingTrains
         return start.getArrivedFrom().equalsIgnoreCase(entrySideOf(last, last.getEnd())) ? road : null;
     }
 
-    /** The road behind a train over its trips (OB-695): this one and, in front, what its cars reach of the road before. */
-    static List<Edge> roadBehind(List<Edge> before, List<Edge> driven, Locomotive loc)
+    /**
+     * The road behind a train over its trips (OB-695): this one and, in front, the road before back to a turn or to a place
+     * met twice.  Whole, not only what its cars reach: its length can be raised (OB-717).
+     */
+    static List<Edge> roadBehind(List<Edge> before, List<Edge> driven)
     {
-        if (before == null || loc.getTrainLength() == null) return driven;
+        if (before == null) return driven;
 
         List<Edge> road = new ArrayList<>(before);
         road.addAll(driven);
@@ -186,16 +189,8 @@ public final class StandingTrains
         int from = road.size();
         Set<Object> been = new HashSet<>();
 
-        for (int left = loc.getTrainLength(); from > 0 && left > 0; from--)
-        {
-            Edge back = road.get(from - 1);
-
-            // Once round a loop: its cars cannot reach further
-            if (!back.isMeasured() || !been.add(placeOf(back.getEnd()))
-                || from < road.size() && !goesOn(back, back.getEnd(), road.get(from), road.get(from).getStart())) break;
-
-            left -= back.getLength();
-        }
+        while (from > 0 && been.add(placeOf(road.get(from - 1).getEnd())) && (from == road.size()
+            || goesOn(road.get(from - 1), road.get(from - 1).getEnd(), road.get(from), road.get(from).getStart()))) from--;
 
         return road.subList(Math.min(from, before.size()), road.size());
     }
@@ -311,14 +306,8 @@ public final class StandingTrains
             }
             else along = 0;
 
-            // THE SIDE IT CAME IN BY, where it stands or, under way, where it set out from, which it holds still (OB-715)
-            String side = last == null ? arrivedFrom
-                : loc.equals(here.getCurrentLocomotive()) ? here.getArrivedFrom() : null;
-
-            if (cameIn == null && side != null)
+            if (cameIn == null && last == null && arrivedFrom != null)
             {
-                if (last != null) here = copyItCameInto(here, side);
-
                 // The first rail arriving by that side, kept in case none comes from a plain copy (below).
                 Edge arriving = null;
 
@@ -334,7 +323,7 @@ public final class StandingTrains
                     String cameInBy = entrySideOf(candidate, here);
 
                     if (cameInBy == null
-                        || !side.equalsIgnoreCase(cameInBy))
+                        || !arrivedFrom.equalsIgnoreCase(cameInBy))
                     {
                         continue;
                     }
@@ -381,14 +370,13 @@ public final class StandingTrains
 
                     String cameInBy = entrySideOf(candidate, here);
 
-                    if (cameInBy != null && side.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
+                    if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                 }
 
                 if (claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, reach)) break;
 
-                // Not all measured: at rest the first is taken, which is a guess and stays there
+                // Not all measured: the first is taken here, which is a guess, and is no part of a road (OB-715)
                 for (Edge rail : arrivingBySide) sure &= rail.getStart().isSamePlaceAs(arrivingBySide.get(0).getStart());
-                if (!sure && last != null) break;
 
                 // Recorded, but naming a side no track leaves by (stale after an edit): guessing would block the wrong
                 // rail.
@@ -418,7 +406,20 @@ public final class StandingTrains
                     if (neighbours.add(placeKey(other))) segment = candidate;
                 }
 
-                if (neighbours.size() != 1) break;
+                if (neighbours.size() != 1)
+                {
+                    // Whichever way it came, it lies on the squares every way in shares (OB-715), or on the one way there is,
+                    // from a place it has been on: a train almost as long as its loop (OB-716)
+                    List<Edge> ways = last == null ? new ArrayList<>() : waysInto(here, last);
+
+                    if (!neighbours.isEmpty() || ways.size() != 1)
+                    {
+                        claimUpToWhereTheRailsPart(ways, loc, places, spent, remaining, reach);
+                        break;
+                    }
+
+                    segment = ways.get(0);
+                }
 
                 // AT THE SQUARE IT STANDS ON, THE RAIL THAT ARRIVES THERE: `getNeighborsAndIncoming` lists rails
                 // LEAVING a Point first, whose places begin after the standing square, so it would be neither claimed
@@ -561,6 +562,14 @@ public final class StandingTrains
         }
 
         return rails;
+    }
+
+    /** The rails by which a train may have come to this point that went on by this one. */
+    private List<Edge> waysInto(Point here, Edge wentOn)
+    {
+        List<Edge> ways = new ArrayList<>(owner.getIncomingEdges(here));
+        ways.removeIf(way -> !goesOn(way, here, wentOn, here));
+        return ways;
     }
 
     /** The tail a train would leave standing at the end of this road, its side the road's last rail (OB-228). */
@@ -946,7 +955,7 @@ public final class StandingTrains
 
     /**
      * A road written by namesOfRoad, looked up on this layout (a JSON array of [start, end] point-name pairs, its
-     * string form, or null).  All or nothing: an unknown edge drops the whole road (null).  Null for none.
+     * string form, or null), from after the last edge this layout does not have (OB-717).  Null for none.
      */
     public List<Edge> roadNamed(Object named)
     {
@@ -963,28 +972,24 @@ public final class StandingTrains
             return null;
         }
 
-        List<Edge> road = new java.util.ArrayList<>();
+        List<Edge> road = new ArrayList<>();
 
         for (int i = 0; i < pairs.length(); i++)
         {
             JSONArray pair = pairs.optJSONArray(i);
-
-            if (pair == null || pair.length() != 2) return null;
-
-            Edge edge;
+            Edge edge = null;
 
             try
             {
-                edge = owner.getEdge(pair.optString(0, null), pair.optString(1, null));
+                if (pair != null && pair.length() == 2) edge = owner.getEdge(pair.optString(0, null), pair.optString(1, null));
             }
             catch (RuntimeException noSuchEdge)
             {
-                return null;
+                // as one that is not there
             }
 
-            if (edge == null) return null;
-
-            road.add(edge);
+            if (edge == null) road.clear();
+            else road.add(edge);
         }
 
         return road.isEmpty() ? null : road;
