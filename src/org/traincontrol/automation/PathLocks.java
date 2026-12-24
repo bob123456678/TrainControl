@@ -302,6 +302,9 @@ public final class PathLocks
             // Stood on the path's start by the claim's holder.
             if (stood != null && stood != path.get(0).getStart()) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
+            // Now: the start may be given back on the way
+            mine.before = owner.standingTrains().roadRecordedAt(path.get(0).getStart(), loc);
+
             for (Edge e : path)
             {
                 // Counted before it is taken, so a throw out of setOccupied or reserve still falls inside the release
