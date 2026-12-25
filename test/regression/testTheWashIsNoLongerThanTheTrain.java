@@ -1,17 +1,9 @@
 package regression;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import javax.swing.Icon;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -20,16 +12,17 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Reflect;
+import support.CoveredMarks;
+import support.Railway;
+import support.Rendered;
+import support.Settle;
+import support.TileLengths;
 
 /**
  * MT-309, second half: the wash is as long as the train, not as long as the edge.  Coverage is recorded per EDGE, so a
@@ -45,128 +38,95 @@ import support.Reflect;
  */
 public class testTheWashIsNoLongerThanTheTrain
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
+    private static Railway window;
     private static TrainControlUI ui;
     private static AutonomySession session;
     private static Layout layout;
-    private static ExecutorService watchdog;
-
-    /** The parent of the labels this test registers, so the window's own tiles and these never evict each other. */
-    private static final JPanel OURS = new JPanel();
-
-    /**
-     * One unit per square, so "length" is a count of squares; almost nothing on the real railway carries a length and
-     * the tail walk stops at the first unmeasured segment.
-     */
-    private static final int TILE_LENGTH = 1;
 
     private static Locomotive train;
     private static Integer trainLengthWas;
 
     /** Put back in teardown: a static this class turns ON leaks into every later class in the JVM. */
     private static boolean simulatingWas;
-    private static Point home;
 
-    /** Where the train came to rest after the run, and the squares the OLD rule washed behind it. */
+    /** Where the train came to rest after the run, its square, and the squares of the edge behind it. */
     private static Point arrived;
+    private static TileKey standingOn;
     private static int wholeEdgeBehind;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // The frozen copy, not the railway he is operating (OB-111, `test/layouts/live-snapshot`):
-        // `cs2_sample_layout`'s placements and lengths move as Adam runs trains, and a class that skips everything
-        // reads as green.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        // showUI, because the subject is what is drawn.  debug on, so the simulated Central Station
-        // echoes the accessory commands a path configuration waits for.
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
         simulatingWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
+        // The frozen copy, not the railway he is operating (OB-111), in a window, because the subject is what is drawn.
+        window = Railway.open("live-snapshot");
+
+        // The station echoes the accessory commands a path configuration waits for.
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window, so nothing here can reach the drawing path");
-
-        // init returns with display() still queued.
-        Components.drain(1);
-        Components.drain(1);
-
-        session = ui.getAutonomySession();
+        ui = window.ui;
+        session = window.session();
 
         assertNotNull(session, "the sandbox copy holds no autonomy setup");
 
-        watchdog = Executors.newSingleThreadExecutor();
+        // One unit per square, so "length" is a count of squares; almost nothing on the real railway carries a length
+        // and the tail walk stops at the first unmeasured segment.
+        Components.run(() -> TileLengths.measureEveryTileAs(session, 1));
 
-        // Every tile measured, because the tail walk stops at the first unmeasured segment.
-        SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, TILE_LENGTH));
+        window.model.parseAuto(session.buildConfiguration());
 
-        model.parseAuto(session.buildConfiguration());
-
-        layout = model.getAutoLayout();
+        layout = window.model.getAutoLayout();
 
         assertNotNull(layout, "the setup did not build");
 
-        oneTrainOnly();
+        train = CoveredMarks.leaveOneTrainThatCovers(layout, 2);
 
         assertNotNull(train, "no locomotive is standing on this railway");
 
+        trainLengthWas = train.getTrainLength();
+
         // Short enough to go somewhere, on a railway measured at one unit a tile: the room rule is asked wherever a
-        // train comes to rest, so a long train is refused everywhere and the run below never starts.  Each claim sets
-        // its own length and `tearDownClass` puts the real one back.
+        // train comes to rest, so a long train is refused everywhere.  Each claim sets its own length.
         train.setTrainLength(1);
 
-        home = layout.getLocomotiveLocation(train);
-
         layout.setSimulate(true);
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        Settle.simulate(layout);
 
         // The production monitor, pointed at the layout this class parsed - so the recompute and the
         // redraw below are the ones a run really goes through rather than a call made by the test.
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             ui.getDiagramMonitorDriver().bind(session);
             ui.getDiagramMonitorDriver().attach();
             ui.getDiagramMonitorDriver().start();
         });
 
-        registerLabels();
-
         // A REAL RUN, because Adam's report is about what is on the screen after one.
-        arrived = runToTheNextStation();
+        assertNotNull(Settle.driveToTheNextStation(layout, train, 90000),
+            "the train never left " + layout.getLocomotiveLocation(train));
 
-        assertNotNull(arrived, "the train never left " + home.getName());
+        arrived = layout.getLocomotiveLocation(train);
+        standingOn = session.getStationIndex().squareOf(arrived);
 
-        settle();
+        // With the train long enough to claim all of the edge it came in by
+        train.setTrainLength(500);
 
-        wholeEdgeBehind = squaresOfTheEdgeBehindTheTrain();
+        wholeEdgeBehind = CoveredMarks.tilesOfTheCoveredEdges(session, layout).size();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            // The global first: a throw in a later statement would leave mock packets echoing for every later class.
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = simulatingWas;
+        // The global first: a throw in a later statement would leave mock packets echoing for every later class.
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = simulatingWas;
 
-            if (layout != null) layout.stopLocomotives();
+        if (layout != null) layout.stopLocomotives();
 
-            // PUT BACK: init() opens Adam's own locomotive database, and a length this test chose is
-            // not a measurement of his train.
-            if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
-        }
-        finally
-        {
-            if (watchdog != null) watchdog.shutdownNow();
+        // PUT BACK: a length this test chose is not a measurement of his train.
+        if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
 
-            if (sandbox != null) sandbox.close();
-        }
+        if (window != null) window.close();
     }
 
     /**
@@ -182,9 +142,7 @@ public class testTheWashIsNoLongerThanTheTrain
             + "the whole-edge answer and the one-square answer are the same number and this test "
             + "cannot tell them apart");
 
-        washWith(1);
-
-        Set<TileKey> washed = washedBehindTheTrain();
+        Set<TileKey> washed = washedBehindATrainOf(1);
 
         assertTrue(washed.isEmpty(),
             "the train is one square long, stands on a square measuring one, and " + washed.size()
@@ -192,9 +150,7 @@ public class testTheWashIsNoLongerThanTheTrain
             + " ... as I set the length of EN57-203 to 1\" - and the square it stands on consumes its one"
             + " unit (OB-278)");
 
-        TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
-
-        assertTrue(covered(ui, standingOn),
+        assertTrue(CoveredMarks.covers(ui, standingOn),
             "a one-unit train shades nothing at all - not even the square it stands on - so the claim above"
             + " would pass equally well with the wash switched off altogether");
     }
@@ -209,9 +165,7 @@ public class testTheWashIsNoLongerThanTheTrain
 
         assertTrue(longer > 2, "the edge behind the train is too short to lengthen the train into");
 
-        washWith(longer);
-
-        Set<TileKey> washed = washedBehindTheTrain();
+        Set<TileKey> washed = washedBehindATrainOf(longer);
 
         assertEquals(washed.size(), longer - 1,
             "a train " + longer + " squares long, on a square measuring one, shades " + washed.size()
@@ -225,9 +179,7 @@ public class testTheWashIsNoLongerThanTheTrain
     @Test(dependsOnMethods = "testALongerTrainCoversMoreOfIt")
     public void testTheWashNeverClaimsMoreThanTheRailwayBlocks() throws Exception
     {
-        washWith(2);
-
-        Set<TileKey> washed = washedBehindTheTrain();
+        Set<TileKey> washed = washedBehindATrainOf(2);
 
         assertFalse(washed.isEmpty(), "nothing is shaded, so the containment below is vacuous");
 
@@ -243,21 +195,12 @@ public class testTheWashIsNoLongerThanTheTrain
     @Test
     public void testTheSquareTheTrainStandsOnIsOrange() throws Exception
     {
-        washWith(1);
+        washedBehindATrainOf(1);
 
-        TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
-
-        assertTrue(covered(ui, standingOn),
+        assertTrue(CoveredMarks.covers(ui, standingOn),
             "the train stands on " + standingOn + " and the orange line leaves that square out (OB-277)");
 
-        assertFalse(ui.coveredRoutesAt(standingOn).isEmpty(),
-            "the standing square is covered but no road of it is named, so the tile has nothing to draw the line along");
-
-        for (LayoutLabel label : labelsFor(java.util.Collections.singleton(standingOn)))
-        {
-            assertTrue(support.Rendered.showsTheTrainMark(label),
-                "the standing square is in the covered set and is still drawn without the orange line");
-        }
+        assertDrawnOrange(standingOn, "the standing square");
     }
 
     /**
@@ -268,46 +211,42 @@ public class testTheWashIsNoLongerThanTheTrain
     @Test
     public void testASensorTheTailLiesAcrossIsOrange() throws Exception
     {
-        TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
-
-        java.util.Set<TileKey> sensors = session.getReducer().getPoints().keySet();
-
         TileKey reached = null;
         int length = 0;
 
-        for (int l = 1; l <= 40 && reached == null; l++)
+        while (reached == null && length < 40)
         {
-            washWith(l);
+            Set<TileKey> sensors = washedBehindATrainOf(++length);
 
-            for (TileKey square : washedBehindTheTrain())
-            {
-                if (sensors.contains(square) && !square.equals(standingOn))
-                {
-                    reached = square;
-                    length = l;
+            sensors.retainAll(session.getReducer().getPoints().keySet());
 
-                    break;
-                }
-            }
+            if (!sensors.isEmpty()) reached = sensors.iterator().next();
         }
 
         assertNotNull(reached, "no train up to 40 units long reaches a sensor behind " + standingOn
             + " with the orange line, so the tail's sensor squares are never drawn (OB-277)");
 
-        assertFalse(ui.coveredRoutesAt(reached).isEmpty(),
-            "the sensor " + reached + " is covered but no road of it is named, so nothing is drawn on it");
+        assertDrawnOrange(reached, "the sensor " + reached);
 
-        for (LayoutLabel label : labelsFor(java.util.Collections.singleton(reached)))
-        {
-            assertTrue(support.Rendered.showsTheTrainMark(label),
-                "the sensor " + reached + " is in the covered set and is drawn without the orange line");
-        }
+        washedBehindATrainOf(length - 1);
 
-        washWith(length - 1);
-
-        assertFalse(covered(ui, reached),
+        assertFalse(CoveredMarks.covers(ui, reached),
             "a train one unit too short to reach " + reached + " is drawn across it anyway - the line follows the"
             + " covered edges rather than the train's length");
+    }
+
+    /** A square in the covered set names a road, and its tile is drawn with the orange line. */
+    private static void assertDrawnOrange(TileKey square, String which) throws Exception
+    {
+        assertFalse(ui.coveredRoutesAt(square).isEmpty(),
+            which + " is covered but no road of it is named, so the tile has nothing to draw the line along");
+
+        LayoutLabel tile = CoveredMarks.tilesOn(ui, Collections.singleton(square)).get(square);
+
+        assertNotNull(tile, which + " has no tile on the diagram, so there is nothing an operator could have seen");
+
+        assertTrue(Rendered.showsTheTrainMark(tile),
+            which + " is in the covered set and is still drawn without the orange line");
     }
 
     /**
@@ -321,13 +260,11 @@ public class testTheWashIsNoLongerThanTheTrain
     @Test(dependsOnMethods = "testALongerTrainCoversMoreOfIt")
     public void testAPathLockedAheadDoesNotMoveTheWash() throws Exception
     {
-        washWith(2);
-
         Point standing = layout.getLocomotiveLocation(train);
 
         assertNotNull(standing, "precondition: nothing holds the train, so there is no anchor to move");
 
-        Set<TileKey> before = washedBehindTheTrain();
+        Set<TileKey> before = washedBehindATrainOf(2);
 
         assertFalse(before.isEmpty(),
             "precondition: nothing is shaded before the lock, so this claim could not see it move");
@@ -336,71 +273,16 @@ public class testTheWashIsNoLongerThanTheTrain
         String sideWas = standing.getArrivedFrom();
         List<Edge> roadWas = standing.getArrivedAlong();
 
-        // Which path would have moved the old anchor, worked out rather than tried: locking a candidate and unlocking
-        // again took the train off its square (`unlockPath` sweeps the locomotive off every Point but the path's
-        // arrival).  The old anchor was the first Point in the graph's iteration order that holds the locomotive, so a
-        // path moves it exactly when one of its edges ends at an earlier Point; the lock below happens once.
-        List<Point> inOrder = new ArrayList<>(layout.getPoints());
-
-        int standingAt = inOrder.indexOf(standing);
-
-        assertTrue(standingAt >= 0, "the square the train stands on is not in the graph's own point list");
-
-        List<Edge> locked = null;
-
-        for (Point to : inOrder)
-        {
-            if (to.isSamePlaceAs(standing)) continue;
-
-            List<Edge> candidate;
-
-            try
-            {
-                candidate = layout.bfs(standing, to, null);
-            }
-            catch (Exception noRoad)
-            {
-                continue;
-            }
-
-            if (candidate == null || candidate.isEmpty()) continue;
-
-            boolean wouldMoveIt = false;
-
-            for (Edge leg : candidate)
-            {
-                int reserved = inOrder.indexOf(leg.getEnd());
-
-                if (reserved >= 0 && reserved < standingAt) wouldMoveIt = true;
-            }
-
-            if (!wouldMoveIt) continue;
-
-                if (!layout.configureAndLockPath(candidate, train)) continue;
-
-            locked = candidate;
-
-            break;
-        }
-
-        
-
-        if (locked == null)
-        {
-            throw new AssertionError("no path from " + standing.getName() + " reserves a Point that comes"
-                + " before it in the graph's own iteration order, so the anchor this is about cannot be"
-                + " made to move on this railway - the claim would pass without asking anything");
-        }
+        List<Edge> locked = lockARouteOverAnEarlierPoint(standing);
 
         boolean putBack = false;
 
         try
         {
-            // Measured, not derived, and inside the block that puts the railway back: the loop above predicts by the
+            // Measured, not derived, and inside the block that puts the railway back: the route was chosen by the
             // graph's point order, sound only while `getPoints()` and `getLocomotiveLocation` walk the same collection
             // the same way.  By place, not by object: a square is several Points, and a first leg onto the other copy
             // of the train's square reserves a different Point on the same track, which is not the anchor moving.
-            // Null-safe, because this is read when something has gone wrong and an NPE would replace the diagnosis.
             Point held = layout.getLocomotiveLocation(train);
 
             assertNotNull(held, "the lock left no Point holding the train at all, which is a worse"
@@ -412,26 +294,23 @@ public class testTheWashIsNoLongerThanTheTrain
                 + " not move and the claim would pass without asking anything.  The prediction above"
                 + " and `getLocomotiveLocation` have stopped agreeing about the graph's order");
 
-            washWith(2);
+            Set<TileKey> washed = washedBehindATrainOf(2);
 
-            Set<TileKey> washed = washedBehindTheTrain();
-
-            Point anchoredAt = layout.standingTrains().whereTheTrainIs(train);
-
-            String anchor = anchoredAt == null ? "nothing at all" : anchoredAt.getName();
+            String anchor = "  Anchor: " + layout.standingTrains().whereTheTrainIs(train) + ", standing at "
+                + standing.getName();
 
             assertFalse(washed.isEmpty(),
                 "with a path locked ahead of it the train has no wash at all: the walk anchored"
                 + " somewhere the covered track cannot be reached from, so the operator loses the one"
-                + " mark that says which track is blocked.  covered=" + layout.edgesCoveredByStandingTrains().keySet() + " side=" + standing.getArrivedFrom() + " road=" + standing.getArrivedAlong() + " milestones=" + layout.getReachedMilestones(train) + "  Anchor: "
-                + anchor + ", standing at " + standing.getName());
+                + " mark that says which track is blocked.  covered=" + layout.edgesCoveredByStandingTrains().keySet()
+                + " side=" + standing.getArrivedFrom() + " road=" + standing.getArrivedAlong() + " milestones="
+                + layout.getReachedMilestones(train) + anchor);
 
             assertTrue(everySquareTheRailwayHoldsCovered().containsAll(washed),
                 "with a path locked ahead of it, the diagram shades track the railway does not hold"
                 + " covered: " + washed + " against " + everySquareTheRailwayHoldsCovered()
                 + ".  The train has not moved - the lock only reserved the road - so the wash cannot"
-                + " have moved either.  Anchor: " + anchor
-                + ", standing at " + standing.getName() + " (VD12-B1)");
+                + " have moved either (VD12-B1)." + anchor);
 
             assertEquals(washed, before,
                 "the wash moved when a path was locked ahead of the train.  Before: " + before
@@ -440,7 +319,7 @@ public class testTheWashIsNoLongerThanTheTrain
         }
         finally
         {
-            if (locked != null) layout.unlockPath(locked, train);
+            layout.unlockPath(locked, train);
 
             // Back where it was, with the record the wash is computed from: `unlockPath` keeps the path's arrival and
             // `setLocomotive` clears the arrival side on a change of occupant, so both halves are written back in this
@@ -450,58 +329,59 @@ public class testTheWashIsNoLongerThanTheTrain
             standing.setArrivedFrom(sideWas);
             standing.setArrivedAlong(roadWas);
 
-            washWith(2);
-
-            putBack = back && before.equals(washedBehindTheTrain());
+            putBack = back && before.equals(washedBehindATrainOf(2));
         }
 
         assertTrue(putBack,
-            "this claim has not put the railway back: the train is at " + describeLocation() + " and the"
-            + " wash is " + washedBehindTheTrain() + " against " + before + " before the lock.  Every"
+            "this claim has not put the railway back: the train is at " + layout.getLocomotiveLocation(train) + " and the"
+            + " wash is " + washedBehindATrainOf(2) + " against " + before + " before the lock.  Every"
             + " claim after it in this class would be measuring the leftovers of this one");
     }
 
-    /** Where the train stands, for the restore's own failure message. */
-    private static String describeLocation()
+    /**
+     * Locks a route that would move an anchor taken from `getLocomotiveLocation`, the first Point in the graph's order
+     * that holds the train: one with an edge ending at a Point before the one it stands at.  Worked out rather than
+     * tried, as unlocking a candidate sweeps the train off every Point but the route's arrival; the lock happens once.
+     */
+    private static List<Edge> lockARouteOverAnEarlierPoint(Point standing) throws Exception
     {
-        Point at = layout.getLocomotiveLocation(train);
+        List<Point> inOrder = new ArrayList<>(layout.getPoints());
 
-        return at == null ? "(nowhere)" : at.getName();
+        List<Point> earlier = inOrder.subList(0, inOrder.indexOf(standing));
+
+        for (Point to : inOrder)
+        {
+            if (!to.isDestination() || to.isSamePlaceAs(standing)) continue;
+
+            List<Edge> route = layout.bfs(standing, to, null);
+
+            if (route != null && route.stream().anyMatch(leg -> earlier.contains(leg.getEnd()))
+                && layout.configureAndLockPath(route, train)) return route;
+        }
+
+        throw new AssertionError("no path from " + standing.getName() + " reserves a Point that comes"
+            + " before it in the graph's own iteration order, so the anchor this is about cannot be"
+            + " made to move on this railway - the claim would pass without asking anything");
     }
 
-    // ---------------------------------------------------------------- the railway
+    // ---------------------------------------------------------------- the wash
 
     /**
-     * Sets the train's length and lets the window catch up with it: the layout is told through the callback a train
-     * movement fires.
+     * Every square the window draws the train on BEHIND it, at this length: all but the one it stands on (OB-277 put
+     * the orange there).  A length is not a movement, so nothing fires the monitor's callback and the recompute the
+     * window does on every refresh is asked for.
      */
-    private static void washWith(int squares) throws Exception
+    private static Set<TileKey> washedBehindATrainOf(int squares) throws Exception
     {
         train.setTrainLength(squares);
 
-        // The recompute the window does on every refresh, asked directly: a length is not a movement, so nothing fires
-        // the monitor's callback.  And waited for (OB-192): the window works the marks out on a worker, so asking and
-        // reading are two moments, and `support.CoveredMarks` knows it.
-        support.CoveredMarks.refresh(ui);
+        CoveredMarks.refresh(ui);
 
         Components.drain(1);
-    }
 
-    /**
-     * Every square the window draws the train on BEHIND it: all but the one it stands on (OB-277 put the orange there).
-     */
-    private static Set<TileKey> washedBehindTheTrain()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
+        Set<TileKey> out = TileLengths.everyTile(session);
 
-        TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
-
-        for (TileKey tile : everyTile())
-        {
-            if (tile.equals(standingOn)) continue;
-
-            if (covered(ui, tile)) out.add(tile);
-        }
+        out.removeIf(square -> square.equals(standingOn) || !CoveredMarks.covers(ui, square));
 
         return out;
     }
@@ -512,239 +392,14 @@ public class testTheWashIsNoLongerThanTheTrain
      */
     private static Set<TileKey> everySquareTheRailwayHoldsCovered()
     {
-        Set<TileKey> out = everyTileOfTheCoveredEdges();
+        Set<TileKey> out = CoveredMarks.tilesOfTheCoveredEdges(session, layout);
 
         for (Edge covered : layout.edgesCoveredByStandingTrains().keySet())
         {
-            if (covered.getStart() == null || covered.getEnd() == null) continue;
-
-            TileKey from = session.getStationIndex().squareOf(covered.getStart().getName());
-            TileKey to = session.getStationIndex().squareOf(covered.getEnd().getName());
-
-            if (from != null) out.add(from);
-            if (to != null) out.add(to);
+            out.add(session.getStationIndex().squareOf(covered.getStart()));
+            out.add(session.getStationIndex().squareOf(covered.getEnd()));
         }
 
         return out;
-    }
-
-    /** Every tile of every edge the RAILWAY holds covered - the old, whole-edge answer. */
-    private static Set<TileKey> everyTileOfTheCoveredEdges()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (Edge covered : layout.edgesCoveredByStandingTrains().keySet())
-        {
-            if (covered.getStart() == null || covered.getEnd() == null) continue;
-
-            TileKey from = session.getStationIndex().squareOf(covered.getStart().getName());
-            TileKey to = session.getStationIndex().squareOf(covered.getEnd().getName());
-
-            if (from == null || to == null) continue;
-
-            for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-            {
-                boolean sameWay = from.equals(edge.getStart()) && to.equals(edge.getEnd());
-                boolean otherWay = to.equals(edge.getStart()) && from.equals(edge.getEnd());
-
-                if (!sameWay && !otherWay) continue;
-
-                for (GraphReducer.TileStep step : edge.getPath())
-                {
-                    if (step.getTile() == null) continue;
-
-                    if (step.getTile().equals(from) || step.getTile().equals(to)) continue;
-
-                    out.add(step.getTile());
-                }
-            }
-        }
-
-        return out;
-    }
-
-    /** How many squares the edge the train arrived along has, taken with the train long enough to claim all of it. */
-    private static int squaresOfTheEdgeBehindTheTrain() throws Exception
-    {
-        train.setTrainLength(500);
-
-        return everyTileOfTheCoveredEdges().size();
-    }
-
-    private static Point runToTheNextStation() throws Exception
-    {
-        for (Point candidate : layout.getPoints())
-        {
-            if (candidate == home || !candidate.isDestination()) continue;
-
-            // Neither turns the train round on arrival, which would put its tail on the other side of
-            // it - a different covered set for an honest reason.
-            if (candidate.isTerminus() || candidate.isReversing()) continue;
-
-            List<Edge> out = layout.bfs(home, candidate, null);
-
-            if (out == null || out.isEmpty()) continue;
-
-            if (!layout.isPathClear(out, train, false)) continue;
-
-            if (!runLeg(out)) continue;
-
-            return layout.getLocomotiveLocation(train);
-        }
-
-        return null;
-    }
-
-    private static boolean runLeg(final List<Edge> path) throws Exception
-    {
-        Future<Boolean> leg = watchdog.submit(new Callable<Boolean>()
-        {
-            @Override
-            public Boolean call() throws Exception
-            {
-                return layout.executePath(path, train, 30, null);
-            }
-        });
-
-        try
-        {
-            return leg.get(90, TimeUnit.SECONDS);
-        }
-        catch (java.util.concurrent.TimeoutException wedged)
-        {
-            layout.stopLocomotives();
-
-            fail("a leg never arrived, so this run would have hung rather than failed");
-
-            return false;
-        }
-    }
-
-    // ---------------------------------------------------------------- the diagram
-
-    private static Set<TileKey> everyTile()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey tile : session.getReducer().getPoints().keySet()) out.add(tile);
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            for (GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-        }
-
-        return out;
-    }
-
-    /** Puts a real tile on every square of the railway, so there is something for the redraw to reach. */
-    private static void registerLabels() throws Exception
-    {
-        for (TileKey square : everyTile())
-        {
-            org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
-
-            if (page == null) continue;
-
-            LayoutDiagramComponent component = page.getComponent(square.getX(), square.getY());
-
-            // A caption is not track and refuses the wash on purpose.
-            if (component == null || component.isText()) continue;
-
-            LayoutLabel label = new LayoutLabel(component, OURS, 30, ui, false);
-
-            label.setSquare(square);
-
-            ui.getDiagramTileRegistry().register(square, label);
-        }
-
-        Components.drain(1);
-    }
-
-    /** The tiles this test registered for these squares, drawn and ready to be asked what they show. */
-    private static List<LayoutLabel> labelsFor(Set<TileKey> squares) throws Exception
-    {
-        List<LayoutLabel> out = new ArrayList<>();
-
-        long until = System.currentTimeMillis() + 30000;
-
-        for (TileKey square : squares)
-        {
-            for (LayoutLabel label : ui.getDiagramTileRegistry().labelsFor(square))
-            {
-                while (bareIconOf(label) == null && System.currentTimeMillis() < until)
-                {
-                    Components.drain(1);
-                }
-
-                if (bareIconOf(label) == null) continue;
-
-                label.refreshCoveredMark();
-
-                out.add(label);
-            }
-        }
-
-        Components.drain(1);
-
-        assertFalse(out.isEmpty(),
-            "none of " + squares + " has a drawn tile, so there is nothing an operator could have "
-            + "seen and nothing to assert about");
-
-        return out;
-    }
-
-    private static Icon bareIconOf(LayoutLabel label) throws Exception
-    {
-        return (Icon) Reflect.get(LayoutLabel.class, label, "lastIcon");
-    }
-
-    /** Lets the production monitor tick and the event thread catch up. */
-    private static void settle() throws Exception
-    {
-        long until = System.currentTimeMillis() + 2000;
-
-        while (System.currentTimeMillis() < until)
-        {
-            Thread.sleep(50);
-
-            Components.drain(1);
-        }
-    }
-
-    // ---------------------------------------------------------------- the fixture
-
-    /** Leaves one train on the railway, so a square that stops being shaded stopped for a reason this test caused. */
-    private static void oneTrainOnly()
-    {
-        Point keep = null;
-
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() == null) continue;
-
-            if (keep == null && point.getArrivedFrom() != null) keep = point;
-        }
-
-        if (keep == null) return;
-
-        for (Point point : layout.getPoints())
-        {
-            if (point == keep || point.getCurrentLocomotive() == null) continue;
-
-            layout.moveLocomotive(null, point.getName(), true);
-        }
-
-        train = keep.getCurrentLocomotive();
-
-        trainLengthWas = train.getTrainLength();
-    }
-
-    /** Whether the window draws a standing train across `square`. */
-    private static boolean covered(TrainControlUI ui, Object square)
-    {
-        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
     }
 }
