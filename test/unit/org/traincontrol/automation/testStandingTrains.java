@@ -294,6 +294,43 @@ public class testStandingTrains
         assertEquals(covered(railway), "[D, X, xd]", "two rails come in, and it may lie on either");
     }
 
+    /**
+     * A train that turned at S and drove back out to A, longer than that, does not lie on B, the other leg of the switch right
+     * beside S, though it is the one rail left there: nor once it is turned at A (OB-746).  Of a rail that comes from B it holds
+     * the square of S.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` follow the one neighbor wherever it is, or ask only behind a rail that starts
+     * where the walk stands, or claim no square of S, and this fails.
+     */
+    @Test
+    public void testTheOneRailAheadIsNotFollowed() throws Exception
+    {
+        Layout railway = points("S (westbound, reverse)", "A (eastbound)", "A (westbound)", "B");
+        railway.getPoint("S (westbound, reverse)").setReversing(true);
+        railway.getPoint("S (westbound, reverse)").setBlock("1:0,0");
+        for (String copy : new String[] {"A (eastbound)", "A (westbound)"}) railway.getPoint(copy).setBlock("1:2,0");
+
+        Edge in = testLaterSensors.rail(railway, "S (westbound, reverse)", "A (eastbound)", "1:1,0 1:2,0", 1, 1);
+        testLaterSensors.rail(railway, "A (westbound)", "S (westbound, reverse)", "1:1,0 1:0,0", 1, 1);
+        testLaterSensors.rail(railway, "B", "S (westbound, reverse)", "1:1,0 1:0,0", 1, 1);
+        in.setEntrySide("W");
+
+        Locomotive train = trainOf(5);
+        railway.getPoint("A (eastbound)").reserve(train).setArrivedFrom("W");
+        railway.getPoint("A (eastbound)").setArrivedAlong(Arrays.asList(in));
+        assertEquals(covered(railway), "[1:0,0, 1:1,0, 1:2,0]", "back to S, by the rail from B");
+
+        testLaterSensors.rail(railway, "S (westbound, reverse)", "B", "1:1,0 1:2,1", 1, 1);
+        assertEquals(covered(railway), "[1:1,0, 1:2,0]", "B is closed to other trains by a train that is not on it");
+
+        railway.getPoint("A (eastbound)").setLocomotive(null);
+        Point turned = railway.getPoint("A (westbound)");
+        turned.setX(2);
+        turned.reserve(train).setArrivedFrom("W");
+        turned.setArrivedAlong(Arrays.asList(in));
+        assertEquals(covered(railway), "[1:0,0, 1:1,0, 1:2,0]", "turned at A, it closes B");
+    }
+
     /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */
     private static List<Edge> rails(Layout railway, String at, Locomotive train, String side, Edge along)
     {
