@@ -343,6 +343,53 @@ public class testATimetableAtRunTime
     }
 
     /**
+     * An entry waits out its own train's earlier trip, longer than the limit, and then runs; where that trip never ends,
+     * Stop and Stop where it is still end the entry (OB-775).
+     *
+     * MUTATION: in `TimetableRun` start the clock whether or not `trips` holds the train, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnEntryWaitsForItsOwnTrainsTrip() throws Exception
+    {
+        long was = Layout.TIMETABLE_STUCK_MS;
+        Layout.TIMETABLE_STUCK_MS = 750;
+        try
+        {
+            for (String stop : new String[] {"none", "Stop", "Stop where it is"})
+            {
+                aFreshSetup();
+                Layout railway = twoLegs(0);
+                java.util.concurrent.CountDownLatch arrives = new java.util.concurrent.CountDownLatch(1);
+                train.setCallback(Layout.CB_PRE_ARRIVAL, l -> support.Components.waitFor(() -> arrives.getCount() == 0, 60000));
+                java.util.concurrent.FutureTask<Boolean> run = new java.util.concurrent.FutureTask<>(railway::executeTimetable);
+                new Thread(run).start();
+
+                java.util.concurrent.atomic.AtomicInteger entries = (java.util.concurrent.atomic.AtomicInteger)
+                    support.Reflect.get(Layout.class, railway, "timetableEntries");
+                String second = railway.getTimetable().get(1).toString();
+                String waits = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", second), stuck = I18n.f("autolayout.errorTimetableEntryStuck", second);
+                // Refused past the limit, a poll apart
+                assertTrue(support.Components.waitFor(() -> LOGGED.contains(stuck) || Collections.frequency(new ArrayList<>(LOGGED), waits) > 10, 30000),
+                    "precondition: the second entry was not refused: " + LOGGED);
+                assertEquals(entries.get(), 2, stop + ": the second entry gave up while its train was on its way: " + LOGGED);
+
+                if (stop.equals("Stop")) railway.stopLocomotives();
+                else if (!stop.equals("none")) railway.stopEveryTrainWhereItIs();
+                if (!stop.equals("none")) assertTrue(support.Components.waitFor(() -> entries.get() == 1, 10000), stop + " left the entry waiting");
+
+                arrives.countDown();
+                assertTrue(run.get(60, java.util.concurrent.TimeUnit.SECONDS), stop + ": the run gave up: " + LOGGED);
+                assertEquals(railway.getTimetable().get(1).isExecuted(), stop.equals("none"), stop + ": the second entry ran");
+            }
+        }
+        finally
+        {
+            Layout.TIMETABLE_STUCK_MS = was;
+            train.setCallback(Layout.CB_PRE_ARRIVAL, l -> { });
+        }
+    }
+
+    /**
      * A saved timetable with an entry for a train that is gone loads the rest and says so once.  An unknown station
      * is not that: the entry is kept as written, with no warning (it is refused when run; not asserted here).
      *
