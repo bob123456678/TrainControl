@@ -17,7 +17,9 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   rail whichever way traffic runs.
 - **It stops at a fork.** *"If entering a switch from the fork direction where it splits, just end
   locking at the switch and call it a day."* One way back means the tail certainly lies there; several means the graph
-  cannot say which.
+  cannot say which. Behind the first rail the ways back are the pieces of track that come in opposite the rail it went on
+  by (OB-738): a rail that leads off ahead is none, and one rail from two copies of a place is one.
+  `org.traincontrol.automation.testStandingTrains.testTheOnePieceOfTrackBehindIsFollowed`.
   - **Unless the train was driven there** (MT-333/MT-335; Adam: *"Follow its last route"*). A train that arrived by a
     run remembers the route (`Point.arrivedAlong`), and past a junction the walk takes the road that route came in on.
     `core.testATailFollowsTheRouteItCameIn`, with a placed train with no road as its control.
@@ -30,12 +32,13 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
     and, in front, the whole road it came to the start along, back to a turn, after which its cars lie ahead, or to a place
     met twice, so it never grows past the railway. How far the cars reach is asked at each walk, so a length raised later
-    reaches further back along it (OB-717).
-    `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore`.
+    reaches further back along it (OB-717). The road before is read once, as the route is claimed (`Trip.roadBefore`): with
+    Atomic Routes off the start is given back on the way.
+    `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackOverTheTripBefore` and `testATripKeepsTheRoadBeforeItsStart`.
   - **A train as long as its loop lies all round it** (OB-716): the last rail of its road goes back to the place its front
     stands on, and is walked. `org.traincontrol.automation.testStandingTrains.testATrainAsLongAsItsLoopLiesAllRoundIt`.
   - **A railway let go of with a train under way** (Load or Unload, once their Yes has stopped the trains) keeps the train at
-    the station it passed last, with the side and road it had there (OB-718).
+    the station it passed last, with the side and road it had there, given back since or not (OB-718).
     `core.testATailFollowsTheRouteItCameIn.testATrainWrittenUnderWayKeepsItsTail`.
   - **The road is kept** (Adam: *"Then state will always be fully consistent."*): saved with the point (`arrivedAlong`,
     as start/end name pairs), read back on load, carried across every rebuild and captured into the setup with the
@@ -108,8 +111,10 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   Where there is none (a square a train has been turned on) the other is used.
 - **A turn moves the train to another copy of its square, and its cars stay where they are** (OB-711): it is walked from
   the copy whose rails arrive by the recorded side, so a train turned on the throttle, with Change Direction or on the
-  Train tab covers what it covered before, and from the copy it stands on too, whose rail out also names the square at its
-  far end. `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`.
+  Train tab covers what it covered before, and from the copy it stands on too, by the rail out to where it came from, which
+  also names the square at its far end. Any other rail out is a guess and is left alone (OB-739).
+  `core.testATurnedTrainIsNotSentIntoAnotherTail.testATurnedTrainCoversTheTrackItCoveredBefore`,
+  `org.traincontrol.automation.testStandingTrains.testATurnedTrainIsWalkedOutOnlyWhereItCameFrom`.
 - **With no road to follow, a fork right behind the platform stops the tail at the switch** (MT-477; Adam: *"stop
   at the switch"*): where the rails arriving by the recorded side part before the train's length is spent (at
   BottomSecondary, switch 51) and the train was placed with no answer, the squares they share are claimed up to and

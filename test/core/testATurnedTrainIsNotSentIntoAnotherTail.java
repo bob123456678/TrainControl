@@ -135,13 +135,14 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
         }
     }
 
-    /** The train at Tunnel: came in from the south, turned where it stands, so its tail lies on its way out. */
+    /** The train at Tunnel: came in from BottomMainAPre in the south, turned where it stands, so its tail lies on its way out. */
     private static void standTheTurnedTrain()
     {
         turned.setTrainLength(1);
 
         atTunnel.setLocomotive(turned);
         atTunnel.setArrivedFrom("S");
+        atTunnel.setArrivedAlong(Arrays.asList(layout.getEdge("BottomMainAPre (westbound)", "Tunnel (northbound)")));
 
         assertEquals(layout.edgesCoveredByStandingTrains().get(wayOut), turned, "precondition: the turned train's own"
             + " tail is not what lies on its way out, so this is not the case OB-285 is about");

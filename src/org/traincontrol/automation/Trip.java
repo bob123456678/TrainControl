@@ -10,6 +10,8 @@ final class Trip
     final List<Edge> path;
     final Layout.ReversalPolicy reversals;
 
+    List<Edge> roadBefore;
+
     // Until the hand-over
     volatile boolean claimed = true;
     // Null till then
