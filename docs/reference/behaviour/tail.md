@@ -144,8 +144,8 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   counts whole legs. **After a turn the body is ahead of the train** and moves with it, so the question starts again.
   Asked by every tier, Why Not Moving? and Return Home's planner. A hand door does not offer a destination the rule
   refuses on every route; the sentence shows where a menu built before the length changed is used, and in Why Not
-  Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so a
-  four-unit train goes and a twenty-unit one does not.
+  Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so the
+  loop alone lets a four-unit train go and not a twenty-unit one; the switch both stand on refuses both (next rule).
   `core.testATrainDoesNotRunIntoItsOwnTail`, `core.testTheOwnTailArithmetic`.
 - **And over a switch its own cars lie on only by the leg they lie on** (OB-741, OB-745; D550 A, D551 A: such routes are
   refused, and a train whose length is not filled in is not affected). A route sets all of its switches as the train
