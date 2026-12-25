@@ -360,7 +360,11 @@ public final class StandingTrains
                     if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                 }
 
-                if (claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, body)) break;
+                if (claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, body))
+                {
+                    if (body != null) for (Edge rail : arrivingBySide) body.ways.add(body.cameBy(rail, remaining));
+                    break;
+                }
 
                 // Not all measured: the first is taken here, which is a guess, and is no part of a road (OB-715)
                 for (Edge rail : arrivingBySide) sure &= rail.getStart().isSamePlaceAs(arrivingBySide.get(0).getStart());
