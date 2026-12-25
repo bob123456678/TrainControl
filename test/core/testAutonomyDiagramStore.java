@@ -976,6 +976,27 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * A deleted tile takes what every configuration keeps of it, not only the one that runs (OB-764).
+     *
+     * MUTATION: in `AutonomyCompanionStore.reconcile`, leave the configurations' points.
+     */
+    @Test
+    public void testADeletedTileTakesItsSettingsInEveryConfiguration() throws IOException
+    {
+        for (String name : new String[] {"Day", "Evening"})
+        {
+            store.configurationFiles().createConfiguration(name, null);
+            store.getConfiguration(name).put("points", new org.json.JSONObject().put("1 - Main:1,1",
+                new org.json.JSONObject().put("parking", true)).put("1 - Main:9,9", new org.json.JSONObject().put("maxTrainLength", 4)));
+        }
+
+        store.reconcile(only(new TileKey("1 - Main", 1, 1)));
+
+        for (String name : new String[] {"Day", "Evening"}) assertEquals(store.getConfiguration(name).getJSONObject("points").keySet(),
+            java.util.Collections.singleton("1 - Main:1,1"), name);
+    }
+
+    /**
      * A name whose tile is gone but which a timetable still uses is KEPT, and named (reported for a person to
      * resolve), rather than dropped.
      */

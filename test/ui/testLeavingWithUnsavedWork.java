@@ -2343,7 +2343,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
      * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, skip squares of another page (the rows that paste a cut on B or
      * C); in `LayoutEditorUndo.restoreSetup`, leave out the other pages (those that undo); in `LayoutEditor.leaveFor`, leave
      * out `holdAsBeforeTheEdits` (throw C); in `AutonomySession.squaresThere`, leave out the cut's (the rows that load); in
-     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place).
+     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place); in `AutonomyCompanionStore.reconcile`,
+     * leave the configurations' points (unloaded, nothing pasted; OB-764).
      */
     @Test(dataProvider = "acrossPages", timeOut = 200000)
     public void testACutPastedOnAnotherPageBringsItsSettings(String cut, String steps, String settings, String pieces) throws Exception
@@ -2394,7 +2395,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
             final List<String> changed = whatChanged(valuesOf(setupMovedTo(setup, settings.equals("gone") ? "home" : settings,
                 places)), valuesOf(theSetup()));
 
-            assertTrue(changed.removeIf(each -> each.matches(squares)), "precondition: nothing of " + gone + " was forgotten");
+            assertTrue(changed.removeIf(each -> each.matches(squares) && !each.contains("/timetable")), "precondition: nothing of " + gone + " was forgotten");
             assertEquals(String.join("\n", changed), "", "the setup after " + steps);
             assertFalse(theSetup().contains(gone + ":") || theSetupSays("\\n:"), "a square of no page in the setup: " + theSetup());
         }
@@ -2452,6 +2453,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
             told.removeIf(each -> !each.contains(MAIN + ":13,9"));
             assertEquals(told.size(), pieces.isEmpty() ? 1 : 0, "told after " + steps + ": " + told);
             if (!pieces.isEmpty()) assertEquals(String.join("\n", whatChanged(landed, valuesOf(theSetup()))), "", "saved after " + steps);
+            else assertFalse(theSetupSays("\"" + MAIN + ":13,9\""), "kept of a square with no piece: " + theSetup());
         }
     }
 
@@ -2462,6 +2464,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
         {
             "link: cut, go B: home: ",
             "loads: cut, go B: home: ",
+            "loads, unloaded: cut, go B: home: ",
             "link: cut, go B, paste 1: B1: B1",
             "loads: cut, go B, paste 1: B1: B1",
             "loads, unloaded: cut, go B, paste 1: B1: B1",
@@ -2508,6 +2511,10 @@ public class testLeavingWithUnsavedWork extends EditedPages
             "loads: cut, go B, go A, fail rename, paste 0: home: home",
             "loads: cut, delete, paste 1: B1: B1",
             "link: cut, delete, paste 1, undo, redo: B1: B1",
+            "link: cut, delete, go C, go B, paste 1, undo, paste 2: B2: B2",
+            // Let go of by the page's move, the timetable says what it said (OB-763).  MUTATION: in `LayoutEditorUndo`, do not
+            // use `gone` in `moveTiles` (the rows above), or keep it in `holdInstead` (this one).
+            "link: cut, delete, move 1, move -1, paste 1: gone: B1",
             "loads, unloaded: cut, delete, paste 1: B1: B1",
             "loads: cut, delete, go C, go B, paste 1, throw C, paste 1: C1: C1",
             "loads: cut, go B, delete, go A, paste 0: home: home",

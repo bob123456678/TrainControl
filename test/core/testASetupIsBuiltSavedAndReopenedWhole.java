@@ -109,10 +109,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         TileKey nowhereOnTheFirst = onMain(7, 3);
 
         session.stations().setPointProperty(onTheSecondPage, "priority", 7);
-        session.stations().setPointProperty(nowhereOnTheFirst, "priority", 3);
         session.save();
 
         AutonomySession withAStandIn = reopenedOn(SetupPages.run(null), aStandInFor("second", "2"));
+        // Here, as a save keeps none of a square not there (OB-764)
+        withAStandIn.stations().setPointProperty(nowhereOnTheFirst, "priority", 3);
 
         assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(onTheSecondPage, "priority")), "7",
             "precondition: the priority on the second page did not reach the reopened setup");

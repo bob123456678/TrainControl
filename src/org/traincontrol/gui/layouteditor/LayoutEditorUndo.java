@@ -158,6 +158,10 @@ final class LayoutEditorUndo
             if (step.emptied.contains(to)) inSetup.put(to, step.moved.get(to));
         }
 
+        // Nothing is kept of a page deleted but names made from its squares, as in a timetable: they go along
+        if (this.editor.groupClipboard != null) for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard.tiles)
+            if (tile.gone != null && moves.containsKey(tile.from)) inSetup.put(tile.gone, moves.get(tile.from));
+
         this.editor.selectionOps.follow(step.moved);
         tellTheSetup(autonomy -> autonomy.moveTiles(inSetup, builtOver));
     }
@@ -225,8 +229,9 @@ final class LayoutEditorUndo
         if (this.editor.groupClipboard != null) for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard.tiles)
         {
             TileGraph.TileKey at = tile.from;
-            if (at.getPage().equals(page) && (to != null || cut.contains(at)))
-                moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
+            if (!at.getPage().equals(page) || to == null && !cut.contains(at)) continue;
+            if (to == null) tile.gone = at;
+            moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
         }
         this.editor.selectionOps.follow(moves);
         if (to != null) return 0;
@@ -246,7 +251,11 @@ final class LayoutEditorUndo
     /** Holds this group, or none, in place of the one held: what waits for that one's paste is lost, and told (OB-736). */
     void holdInstead(LayoutEditor.HeldGroup next)
     {
-        if (this.editor.groupClipboard != null) tellTheSetup(autonomy -> autonomy.getStore().deletePage(AWAY) < 0);
+        if (this.editor.groupClipboard != null)
+        {
+            tellTheSetup(autonomy -> autonomy.getStore().deletePage(AWAY) < 0);
+            this.editor.groupClipboard.tiles.forEach(tile -> tile.gone = null);
+        }
         this.editor.groupClipboard = next;
     }
 

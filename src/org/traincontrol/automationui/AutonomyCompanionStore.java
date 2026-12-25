@@ -1567,6 +1567,13 @@ public class AutonomyCompanionStore
             report.droppedTileProperties.add("link switched off at " + key);
         }
 
+        // And what each configuration keeps of it: a fold drops only the running one's, and not after every edit (OB-764)
+        for (JSONObject configuration : configurations.values())
+        {
+            JSONObject points = configuration.optJSONObject("points");
+            if (points != null) points.keySet().removeIf(key -> parseTileKey(key) != null && !keys.contains(parseTileKey(key)));
+        }
+
         // A caption goes when either end of it does: the square it is drawn on, or the sensor it is about.
         report.droppedTileProperties.addAll(reconcileCaptions(keys));
 

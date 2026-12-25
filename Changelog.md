@@ -118,6 +118,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
             - Fixed a bug where a station lost its name, settings and train when you cut it and pasted it on another page, or opened, renamed or deleted a page before pasting it, in the track diagram editor.
             - Fixed a bug where a cut station's name and settings were removed without a message when you built on its empty square in the track diagram editor.
+            - Fixed a bug where a new station could have the settings of one you had deleted from the same square in the track diagram editor.
             - Fixed a bug where a station's closed sides, its allowed trains for each side, and the way its train faces, were wrong or lost when you rotated its track in the track diagram editor.
             - Fixed a bug where the direction of a one-way or closed track spread to the track beside it when you rotated it in the track diagram editor.
             - Fixed a bug where a train disappeared from its station when you rotated track and pressed `Undo` in the track diagram editor.
