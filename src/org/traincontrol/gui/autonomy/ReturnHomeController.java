@@ -655,7 +655,7 @@ public final class ReturnHomeController extends SettledQuestion
             String name = home == null ? shown.apply(l.getName())
                 : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home)));
 
-            for (String why : plan.getReasons().get(l)) named.add(I18n.f("autolayout.infoReturnToHomeWhy", name, why).trim());
+            for (String why : plan.getReasons().get(l)) named.add(HomeStaging.Plan.line(l, name, why).trim());
         }
 
         return named;

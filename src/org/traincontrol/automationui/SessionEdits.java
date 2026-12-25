@@ -632,7 +632,6 @@ public final class SessionEdits
         }
 
         boolean changed = false;
-
         for (NamedLeg leg : legs)
         {
             for (int end = 0; end < 2; end++)
@@ -651,19 +650,26 @@ public final class SessionEdits
         return joinAlongTheOtherCurve(legs, bases, rails) || changed;
     }
 
+    /** Whether an older name stands for this square, one that is no Point now by the name given to it. */
+    private boolean isCalled(TileKey tile, String name, Map<TileKey, String> bases)
+    {
+        String called = bases.getOrDefault(tile, owner.store.getPointName(tile));
+        if (called == null) called = GraphReducer.generatedName(tile);
+        return name.equals(called) || name.startsWith(called + " (");
+    }
+
     /** Joins legs by way of an s88 double curve's other curve, which 3.1.7 built as a Point, into the one rail along it (OB-770). */
-    private static boolean joinAlongTheOtherCurve(List<NamedLeg> legs, Map<TileKey, String> bases, Map<String, ReducedEdge> rails)
+    private boolean joinAlongTheOtherCurve(List<NamedLeg> legs, Map<TileKey, String> bases, Map<String, ReducedEdge> rails)
     {
         boolean joined = false;
         for (int i = legs.size() - 1; i >= 0; i--)
         {
             NamedLeg first = legs.get(i);
-            Map.Entry<TileKey, String> curve = rails.containsKey(first.rail()) ? null : squareCalled(first.get(1), bases);
-            for (int last = i + 1; curve != null && last < legs.size() && legs.get(last).of == first.of
+            for (int last = i + 1; !rails.containsKey(first.rail()) && last < legs.size() && legs.get(last).of == first.of
                 && !rails.containsKey(legs.get(last).rail()); last++)
             {
                 ReducedEdge rail = rails.get(first.get(0) + " -> " + legs.get(last).get(1));
-                if (rail == null || rail.getPath().stream().noneMatch(step -> step.getTile().equals(curve.getKey()))) continue;
+                if (rail == null || rail.getPath().stream().noneMatch(step -> isCalled(step.getTile(), first.get(1), bases))) continue;
 
                 first.set(1, legs.get(last).get(1));
                 for (; last > i; last--) first.of.remove(legs.get(last).at);

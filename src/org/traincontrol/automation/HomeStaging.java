@@ -387,6 +387,13 @@ public final class HomeStaging
             return Collections.unmodifiableMap(this.reasons);
         }
 
+        /** A reason with the train's name before it, but where it names the train itself, its own cars being in the way (OB-771). */
+        public static String line(Locomotive loc, String named, String why)
+        {
+            return why.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), "|").split("\\|")[0])
+                ? "   " + why : I18n.f("autolayout.infoReturnToHomeWhy", named, why);
+        }
+
         public Outcome getOutcome()
         {
             return this.outcome;

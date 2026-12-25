@@ -221,6 +221,9 @@ public final class RouteSearch
         }
     }
 
+    /** This thread's last refusal: `lastError` is every train's (OB-776). */
+    final ThreadLocal<String> whyRefused = new ThreadLocal<>();
+
     /**
      * Records why a path was refused, and optionally says so in the log.
      *
@@ -230,7 +233,7 @@ public final class RouteSearch
     private void logPathError(Locomotive loc, List<Edge> path, boolean log, String message)
     {
         Layout.lastError = message;
-
+        whyRefused.set(message);
         if (log && owner.control.isDebug())
         {
             owner.control.logf("autolayout.errorLocomotivePathInvalid", loc.getName(), message, owner.pathToString(path));

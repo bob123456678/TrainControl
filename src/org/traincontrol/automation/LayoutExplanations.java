@@ -486,7 +486,7 @@ public final class LayoutExplanations
      * Null when some route from start to end is clear, and otherwise why the last one was not.  Where `accepted` is
      * given, the route taken goes into it: the first clear one by hand, else the one `pickPath` would run.
      *
-     * The reason comes from isPathClear itself, through lastError, which it sets whether or not it is
+     * The reason comes from isPathClear itself, through whyRefused, which it sets whether or not it is
      * logging.  Enumerating the alternatives matters: a layout with a train parked across one way
      * round is the ordinary case, and reporting that first blocked route as though it were the only
      * one would tell the user their railway is broken when it is merely busy.
@@ -516,7 +516,6 @@ public final class LayoutExplanations
                     continue;
                 }
 
-                // lastError is static, written by every train's pickPath, so the decision comes from the return value.
                 if (owner.routes().isPathClear(path, loc, false, byHand, false, owner.routes().new OnePass(loc)))
                 {
                     if (accepted != null) accepted.add(byHand ? path : owner.routes().rankedFrom(path, loc, start, end, seenPaths));
@@ -524,8 +523,7 @@ public final class LayoutExplanations
                     return null;
                 }
 
-                // FR-001 asked directly, not read from the static: while autonomy runs the wording would say "blocked
-                // while running".  The same rule isPathClear refuses on, in every tier (OB-295).
+                // FR-001 before any other reason, by the rule isPathClear refuses on, in every tier (OB-295).
                 Point[] held = heldBackAlong(path, loc);
 
                 if (held != null)
@@ -536,8 +534,9 @@ public final class LayoutExplanations
                     continue;
                 }
 
-                why = owner.isAutoRunning()
-                    ? I18n.t("autolayout.why.blockedWhileRunning") : Layout.getLastError();
+                // For a train on its way the route in progress is its own
+                why = owner.isAutoRunning() && pathHeldBy(loc) != null
+                    ? I18n.t("autolayout.why.blockedWhileRunning") : owner.routes().whyRefused.get();
 
             } while (path != null);
         }
@@ -545,10 +544,6 @@ public final class LayoutExplanations
         {
             return String.valueOf(e.getMessage());
         }
-
-        // Not a train or a route in progress where the standing train itself fits no route (OB-772)
-        String cannotFit = why == null || !owner.isAutoRunning() || pathHeldBy(loc) != null ? null : whyNoRouteFitsTo(loc, start, end);
-        if (cannotFit != null) return cannotFit;
 
         // No route at all is a different answer from every route blocked.  But the search above never passes a
         // terminus or a copy of either end, so ask the track once more: if a route exists that way, name what is in it.

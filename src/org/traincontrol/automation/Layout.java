@@ -3156,7 +3156,7 @@ public class Layout
         {
             for (String why : entry.getValue())
             {
-                this.control.logf("autolayout.infoReturnToHomeWhy", entry.getKey().getName(), why);
+                this.control.log(HomeStaging.Plan.line(entry.getKey(), entry.getKey().getName(), why));
             }
         }
 

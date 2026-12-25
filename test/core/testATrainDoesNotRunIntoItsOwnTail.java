@@ -752,10 +752,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     /**
      * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
      * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
-     * its cars are across it (OB-741), as Return Home does (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
+     * its cars are across it (OB-741), as Return Home does where they alone hold it (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
      *
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, or in `HomeStaging.plan` never
-     * set `passesItsCars`, and this fails.
+     * set `passesItsCars`, or give `heldByItsCars` whenever there is one, and this fails.
      */
     @Test
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
@@ -763,6 +763,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
         // The first station that way, by LowerFrontPre, too short for a train of 4
         Point beyond = layout.getPoint("ParkingTrack11");
         layout.setSimulate(true);
+        Map<Point, Integer> longest = new java.util.HashMap<>();
+        for (Point p : layout.getPoints()) longest.put(p, p.getMaxTrainLength());
 
         for (int length : new int[] {4, 2, 1, 0})
         {
@@ -805,13 +807,44 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 clearSensors();
                 List<String> held = layout.planReturnToHome().getReasons().get(train);
                 if (length < 4) assertEquals(held, goes ? null : Arrays.asList(said), which + ": why Return Home cannot send it");
+                if (length != 2) continue;
+
+                assertTrue(whatThePlanLogs().contains("   " + said), which + ": the log does not name it once: " + whatThePlanLogs());
+
+                // Not its cars alone where no station would take it without them
+                layout.setHomeLocomotive(beyond.getName(), null);
+                layout.setHomeLocomotive("BottomMainC", OUR_TRAIN);
+                for (Point p : layout.getPoints()) p.setMaxTrainLength(p.getName().equals("BottomMainC") ? 0 : 1);
+                String cannot = I18n.f("autolayout.whyHomeCannotLeave", "LowerFront");
+                assertTrue(whatThePlanLogs().contains(I18n.f("autolayout.infoReturnToHomeWhy", OUR_TRAIN, cannot)), which
+                    + ", which no station takes: " + whatThePlanLogs());
             }
             finally
             {
                 layout.setHomeLocomotive(beyond.getName(), null);
+                layout.setHomeLocomotive("BottomMainC", null);
+                for (Point p : longest.keySet()) p.setMaxTrainLength(longest.get(p));
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
         }
+    }
+
+    /** The lines Return Home logs of its plan. */
+    private static List<String> whatThePlanLogs()
+    {
+        List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        log.addHandler(tap);
+        try
+        {
+            layout.planReturnToHome();
+        }
+        finally
+        {
+            log.removeHandler(tap);
+        }
+        return logged;
     }
 
     /**
@@ -1044,10 +1077,11 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
     /**
      * A timetable stops at once, and says why, at an entry its train's own cars or its length refuse, which waiting cannot
-     * change (OB-769): on from BottomInnerOtherside over the switch under its cars, and into a station too short for it.
+     * change (OB-769): on from BottomInnerOtherside over the switch under its cars, and into a station too short for it.  Not
+     * before the train has come to the entry's start.
      *
-     * MUTATION: in `TimetableRun` let `whyItsTrainCannotFit` answer null, or ask it only once the entry is stuck, and this
-     * fails.
+     * MUTATION: in `TimetableRun` let `whyItsTrainCannotFit` answer null, or ask it only once the entry is stuck, or not ask
+     * `trips`, and this fails.
      */
     @Test
     public void testATimetableStopsAtOnceWhereItsTrainCannotFit() throws Exception
@@ -1056,15 +1090,18 @@ public class testATrainDoesNotRunIntoItsOwnTail
         Layout.TIMETABLE_STUCK_MS = 40000;
         layout.setSimulate(true);
         train.setTrainLength(2);
-        Point between = layout.getPoint("BottomInnerOtherside");
+        Point between = layout.getPoint("BottomInnerOtherside"), beyond = layout.getPoint("BottomMainA (eastbound)");
+        List<String> onItsWay = new ArrayList<>();
+        train.setCallback(Layout.CB_ROUTE_END, z -> onItsWay.add(layout.whyTheTimetableStopped()));
         try
         {
-            for (int longest = 0; longest < 2; longest++)
+            for (int longest = 0; longest < 3; longest++)
             {
                 clearSensors();
                 assertTrue(layout.moveLocomotive(OUR_TRAIN, "BottomMainC", true), "precondition: no BottomMainC");
-                between.setMaxTrainLength(longest);
-                List<Edge> on = layout.bfs(between, layout.getPoint("BottomMainA (eastbound)"), null);
+                between.setMaxTrainLength(longest % 2);
+                beyond.setMaxTrainLength(longest / 2);
+                List<Edge> on = layout.bfs(between, beyond, null);
                 layout.setTimetable(new ArrayList<>(Arrays.asList(
                     new org.traincontrol.automation.TimetablePath(train, way(layout, null, "BottomMainC,BottomMainBCPre,Tunnel,BottomInnerOtherside"), 0),
                     new org.traincontrol.automation.TimetablePath(train, on, 0))));
@@ -1073,8 +1110,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 assertFalse(layout.executeTimetable(), "the timetable ran a train of 2 past a station for " + longest);
                 String why = layout.whyTheTimetableStopped();
                 assertTrue(longest == 0 ? saysItsCarsAreAcross(why)
-                    : I18n.f("autolayout.errorTrainLengthTooLong", between.getName()).equals(why), "it stopped because " + why);
-                assertEquals(layout.getUnfinishedTimetablePathIndex(), 1 - longest, "the entry it stopped at");
+                    : I18n.f("autolayout.errorTrainLengthTooLong", longest == 1 ? "BottomInnerOtherside" : "BottomMainA").equals(why), "it stopped because " + why);
+                assertEquals(layout.getUnfinishedTimetablePathIndex(), longest == 1 ? 0 : 1, "the entry it stopped at");
+                assertEquals(onItsWay.toString(), longest == 1 ? "[]" : "[null]", "it stopped with its train on the way");
+                onItsWay.clear();
                 assertTrue(System.currentTimeMillis() - began < Layout.TIMETABLE_STUCK_MS, "it waited for what no wait changes");
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
@@ -1082,8 +1121,53 @@ public class testATrainDoesNotRunIntoItsOwnTail
         finally
         {
             Layout.TIMETABLE_STUCK_MS = was;
+            train.setCallback(Layout.CB_ROUTE_END, z -> { });
             between.setMaxTrainLength(0);
+            beyond.setMaxTrainLength(0);
             layout.setTimetable(new ArrayList<>());
+        }
+    }
+
+    /**
+     * Why Not Moving? gives the same reasons while autonomy runs as at rest, for autonomy and by hand, conflicting switch
+     * commands among them (OB-776); for a train on its way, its own route in progress (OB-772).
+     *
+     * MUTATION: in `LayoutExplanations.firstClearOrWhyNot` give the general line for one of the doors, or not ask `pathHeldBy`, and
+     * this fails.
+     */
+    @Test
+    public void testAutonomyRunningGivesTheReasonsGivenAtRest() throws Exception
+    {
+        clearSensors();
+        train.setTrainLength(2);
+        assertTrue(layout.moveLocomotive(OUR_TRAIN, "BottomMainC", true), "precondition: no BottomMainC");
+        @SuppressWarnings("unchecked")
+        Map<Locomotive, List<Edge>> active = (Map<Locomotive, List<Edge>>) Reflect.get(Layout.class, layout, "activeLocomotives");
+        for (boolean byHand : new boolean[] {false, true})
+        {
+            Map<String, String> rest = layout.explainDestinations(train, byHand), running, onItsWay;
+            Reflect.set(Layout.class, layout, "running", true);
+            try
+            {
+                running = layout.explainDestinations(train, byHand);
+                active.put(train, new ArrayList<>());
+                onItsWay = layout.explainDestinations(train, byHand);
+            }
+            finally
+            {
+                active.remove(train);
+                Reflect.set(Layout.class, layout, "running", false);
+            }
+            int conflicts = 0;
+            for (String at : rest.keySet())
+            {
+                // Without the switches, named in no fixed order
+                String[] said = String.valueOf(rest.get(at)).split("\\["), now = String.valueOf(running.get(at)).split("\\[");
+                assertEquals(now[0], said[0], at + (byHand ? " by hand" : " by autonomy") + " while autonomy runs");
+                if (now[0].equals(I18n.f("autolayout.errorConflictingAccessoryCommands", "[").split("\\[")[0])) conflicts++;
+            }
+            assertEquals(onItsWay.get("BottomMainA (eastbound)"), I18n.t("autolayout.why.blockedWhileRunning"), "a train on its way");
+            assertTrue(conflicts > 5, "precondition: switch commands conflict on the way to few stations: " + rest);
         }
     }
 
