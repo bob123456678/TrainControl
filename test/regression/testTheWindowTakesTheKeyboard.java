@@ -265,8 +265,9 @@ public class testTheWindowTakesTheKeyboard
 
                 MainWindow.comeToTheForeground(ui);
 
-                // Bounded, because the restore is posted: up to two attempts at FOREGROUND_SETTLE_MS plus slack.
-                Components.waitFor(() -> ui.isAlwaysOnTop() == onTop, 4000);
+                // Bounded: up to two attempts at FOREGROUND_SETTLE_MS plus slack.  Asked between events, as the flag is
+                // back for a moment before the second.
+                Components.waitFor(() -> Components.onTheEventThread(ui::isAlwaysOnTop) == onTop, 4000);
 
                 assertEquals(ui.isAlwaysOnTop(), onTop,
                     "coming to the front left always-on-top at " + ui.isAlwaysOnTop() + " when the "
