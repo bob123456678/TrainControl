@@ -383,7 +383,7 @@ The two latest versions:
             - TrainControl is now available in Czech.
     - Bug Fixes
         - Autonomy
-            - Fixed a bug where another train could be sent over a train's cars when that train had gone on to its next station, come through a station where trains may turn, been turned where it stands, or been placed by hand in autonomy.
+            - Fixed a bug where another train could be sent into a standing train's cars after that train had changed direction, moved on to its next station or been placed by hand in autonomy.
             - Fixed a bug where the track under a train's last cars was not kept clear when the train was almost as long as its loop, its length was raised after it arrived, or a configuration was loaded or unloaded while it was moving in autonomy.
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
             - Fixed a bug where a paused train was set going again when you pressed `Cancel` in the autonomy editor, or deleted or moved a square in the track diagram editor.
