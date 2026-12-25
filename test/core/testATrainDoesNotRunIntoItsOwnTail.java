@@ -755,11 +755,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
     {
-        java.lang.reflect.Method route = plannersRoute();
-
         // The first station that way, by LowerFrontPre, too short for a train of 4
         Point beyond = layout.getPoint("ParkingTrack11");
         layout.setSimulate(true);
@@ -795,11 +792,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 List<Edge> picked = layout.pickPath(train);
                 assertTrue(goes || picked == null || picked.get(0) != other, which + ": autonomy picks " + picked);
 
-                org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
-                Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.field(
-                    org.traincontrol.automation.HomeStaging.class, "start").get(staging);
-                assertEquals(route.invoke(staging, start, new java.util.HashSet<String>(), train, at, beyond) != null,
-                    goes, which + ": Return Home plans it over the switch");
+                assertEquals(plansAWay(at, beyond), goes, which + ": Return Home plans it over the switch");
 
                 String said = layout.explainDestinations(train, true).get(beyond.getName());
                 if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
@@ -833,10 +826,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
             List<String> set = new ArrayList<>(), planned = new ArrayList<>();
             for (Point end : lowerFront)
             {
-                org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
-                Object start = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start").get(staging);
-                if (plannersRoute().invoke(staging, start, new java.util.HashSet<String>(), train, atBottomSecondary, end) != null)
-                    planned.add(end.getName());
+                if (plansAWay(atBottomSecondary, end)) planned.add(end.getName());
             }
             assertEquals(menu, length == 0, "a train of " + length + " put down at BottomSecondary: LowerFront in the menu");
             assertEquals(!planned.isEmpty(), length == 0, "a train of " + length + " put down there: Return Home plans " + planned);
@@ -1018,6 +1008,14 @@ public class testATrainDoesNotRunIntoItsOwnTail
             "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
     }
 
+    /** Whether Return Home finds the train a clear way between these, the railway as it stands. */
+    private static boolean plansAWay(Point at, Point end) throws Exception
+    {
+        org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+        Object start = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start").get(staging);
+        return plannersRoute().invoke(staging, start, new java.util.HashSet<String>(), train, at, end) != null;
+    }
+
     private static void clearSensors()
     {
         clearSensors(layout);
@@ -1037,11 +1035,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
     {
-        java.lang.reflect.Method route = plannersRoute();
-
         layout.setSimulate(true);
 
         for (String each : new String[] {"RampDown (southbound),BottomSecondary,LowerFront (eastbound),Switch 99,2,0",
@@ -1123,11 +1118,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
                     assertEquals(offered, goes, which + ": offered in the menu");
                     assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");
 
-                    org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
-                    Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.field(
-                        org.traincontrol.automation.HomeStaging.class, "start").get(staging);
-                    assertEquals(route.invoke(staging, start, new java.util.HashSet<String>(), train, at, end) != null,
-                        goes, which + ": Return Home plans it over the switch");
+                    assertEquals(plansAWay(at, end), goes, which + ": Return Home plans it over the switch");
                 }
                 finally
                 {

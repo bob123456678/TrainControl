@@ -376,10 +376,9 @@ public class testStandingTrains
         }
         testLaterSensors.rail(railway, "NA in", "NB", "1:7,2 NB", 1, 1);
         testLaterSensors.rail(railway, "NA out", "S", "1:9,2 1:10,2", 1, 1);
-        testLaterSensors.rail(railway, "NB", "LW", "1:11,9 1:11,2 1:12,8 LW", 1, 1, 1, 1);
+        for (String way : new String[] {"1:11,9 1:11,2 1:12,8 LW", "1:11,2 1:10,2 1:10,3 LW2", "1:11,5 1:11,4 1:10,4 LW3"})
+            testLaterSensors.rail(railway, "NB", way.split(" ")[3], way, 1, 1, 1, 1);
         testLaterSensors.rail(railway, "Y", "X", "Yp X", 1, 1).getEnd().setX(1);
-        testLaterSensors.rail(railway, "NB", "LW2", "1:11,2 1:10,2 1:10,3 LW2", 1, 1, 1, 1);
-        testLaterSensors.rail(railway, "NB", "LW3", "1:11,5 1:11,4 1:10,4 LW3", 1, 1, 1, 1);
         testLaterSensors.rail(railway, "Q", "Z", "Qp Z", 1, 1).getEnd().setX(1);
         testLaterSensors.rail(railway, "CH", "Z", "1:11,3 Z", 1, 1);
 
