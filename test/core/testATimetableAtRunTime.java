@@ -342,9 +342,10 @@ public class testATimetableAtRunTime
 
                 java.util.concurrent.atomic.AtomicInteger entries = (java.util.concurrent.atomic.AtomicInteger)
                     support.Reflect.get(Layout.class, railway, "timetableEntries");
-                String waits = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", railway.getTimetable().get(1).toString());
+                String second = railway.getTimetable().get(1).toString();
+                String waits = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", second), stuck = I18n.f("autolayout.errorTimetableEntryStuck", second);
                 // Refused past the limit, a poll apart
-                assertTrue(support.Components.waitFor(() -> entries.get() < 2 || Collections.frequency(new ArrayList<>(LOGGED), waits) > 10, 30000),
+                assertTrue(support.Components.waitFor(() -> LOGGED.contains(stuck) || Collections.frequency(new ArrayList<>(LOGGED), waits) > 10, 30000),
                     "precondition: the second entry was not refused: " + LOGGED);
                 assertEquals(entries.get(), 2, stop + ": the second entry gave up while its train was on its way: " + LOGGED);
 
