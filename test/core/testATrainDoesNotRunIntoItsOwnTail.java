@@ -139,6 +139,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @AfterMethod(alwaysRun = true)
     public void clearTheRailway()
     {
+        // Where a claim drew its own
+        layout.runs().makeCurrent();
         atBottomSecondary.setLocomotive(null);
         atBottomSecondary.setArrivedFrom(null);
         atBottomSecondary.setArrivedAlong(null);
@@ -792,7 +794,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 List<Edge> picked = layout.pickPath(train);
                 assertTrue(goes || picked == null || picked.get(0) != other, which + ": autonomy picks " + picked);
 
-                assertEquals(plansAWay(at, beyond), goes, which + ": Return Home plans it over the switch");
+                assertEquals(plansAWay(layout, at, beyond), goes, which + ": Return Home plans it over the switch");
 
                 String said = layout.explainDestinations(train, true).get(beyond.getName());
                 if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
@@ -826,7 +828,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
             List<String> set = new ArrayList<>(), planned = new ArrayList<>();
             for (Point end : lowerFront)
             {
-                if (plansAWay(atBottomSecondary, end)) planned.add(end.getName());
+                if (plansAWay(layout, atBottomSecondary, end)) planned.add(end.getName());
             }
             assertEquals(menu, length == 0, "a train of " + length + " put down at BottomSecondary: LowerFront in the menu");
             assertEquals(!planned.isEmpty(), length == 0, "a train of " + length + " put down there: Return Home plans " + planned);
@@ -856,22 +858,15 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @Test
     public void testATrainComesBackOverACrossingOnTwoSquares() throws Exception
     {
-        Layout balloon = drawn("CUSTOM_PERM_Y 5 5 0", "CUSTOM_PERM_Y 5 6 2", "STRAIGHT 6 5 0", "STRAIGHT 6 6 0", "CURVE 7 6 2",
-            "SWITCH_LEFT 7 5 1 201", "STRAIGHT 8 5 0", "T 9 5", "A 4 5", "STRAIGHT 3 5 0", "STRAIGHT 2 5 0", "CURVE 1 5 0",
-            "CURVE 1 6 1", "STRAIGHT 2 6 0", "STRAIGHT 3 6 0", "B 4 6",
-            "SWITCH_RIGHT 10 5 3 202", "C 11 5", "CURVE 12 5 3", "CURVE 12 6 2", "STRAIGHT 11 6 0", "CURVE 10 6 1");
+        Layout balloon = drawn("CUSTOM_PERM_Y 5 5 0, CUSTOM_PERM_Y 5 6 2, STRAIGHT 6 5 0, STRAIGHT 6 6 0, CURVE 7 6 2, "
+            + "SWITCH_LEFT 7 5 1 201, STRAIGHT 8 5 0, T 9 5, A 4 5, STRAIGHT 3 5 0, STRAIGHT 2 5 0, CURVE 1 5 0, "
+            + "CURVE 1 6 1, STRAIGHT 2 6 0, STRAIGHT 3 6 0, B 4 6, SWITCH_RIGHT 10 5 3 202, C 11 5, CURVE 12 5 3, "
+            + "CURVE 12 6 2, STRAIGHT 11 6 0, CURVE 10 6 1");
 
-        try
+        for (int length = 2; length <= 6; length++)
         {
-            for (int length = 2; length <= 6; length++)
-            {
-                assertGoesOn(balloon, length, length <= 5, "T,A", "A,B,T");
-                assertGoesOn(balloon, length, length <= 4, "T,B", "B,A,T");
-            }
-        }
-        finally
-        {
-            layout.runs().makeCurrent();
+            assertGoesOn(balloon, length, length <= 5, "T,A", "A,B,T");
+            assertGoesOn(balloon, length, length <= 4, "T,B", "B,A,T");
         }
     }
 
@@ -885,33 +880,27 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @Test
     public void testATrainComesBackOverAPermanentTurnout() throws Exception
     {
-        Layout ring = drawn("U 2 4", "STRAIGHT 3 4 0", "STRAIGHT 4 4 0", "STRAIGHT 5 4 0", "STRAIGHT 6 4 0", "STRAIGHT 7 4 0",
-            "CURVE 8 4 3", "CURVE 8 5 2", "SWITCH_LEFT 7 5 1 201", "CURVE 7 6 2", "STRAIGHT 6 5 0", "A 5 5", "STRAIGHT 4 5 0",
-            "STRAIGHT 6 6 0", "B 5 6", "STRAIGHT 4 6 0", "CURVE 3 6 1", "CUSTOM_PERM_RIGHT 3 5 3", "W 2 5", "CURVE 1 5 1", "CURVE 1 4 0");
+        Layout ring = drawn("U 2 4, STRAIGHT 3 4 0, STRAIGHT 4 4 0, STRAIGHT 5 4 0, STRAIGHT 6 4 0, STRAIGHT 7 4 0, CURVE 8 4 3, "
+            + "CURVE 8 5 2, SWITCH_LEFT 7 5 1 201, CURVE 7 6 2, STRAIGHT 6 5 0, A 5 5, STRAIGHT 4 5 0, "
+            + "STRAIGHT 6 6 0, B 5 6, STRAIGHT 4 6 0, CURVE 3 6 1, CUSTOM_PERM_RIGHT 3 5 3, W 2 5, CURVE 1 5 1, "
+            + "CURVE 1 4 0");
 
-        try
-        {
-            for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
-            for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
-        }
-        finally
-        {
-            layout.runs().makeCurrent();
-        }
+        for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
+        for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
     }
 
     /**
      * A railway drawn square by square ("type x y orientation address", or a station's letter and place), each of length 1,
-     * the current one until `layout` is made so again.
+     * the current one for the rest of the claim.
      */
-    private static Layout drawn(String... squares) throws Exception
+    private static Layout drawn(String squares) throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("main", 14, 8, null, null);
         page.setPageId("1");
         java.io.File folder = java.nio.file.Files.createTempDirectory("tc-drawn").toFile();
         AutonomySession drawn = new AutonomySession(folder);
         Map<TileKey, String> stations = new java.util.LinkedHashMap<>();
-        for (String square : squares)
+        for (String square : squares.split(", "))
         {
             String[] s = square.split(" ");
             int x = Integer.parseInt(s[1]), y = Integer.parseInt(s[2]), address = s.length > 4 ? Integer.parseInt(s[4]) : 0;
@@ -947,8 +936,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
     }
 
     /**
-     * Drives the train in over these stations and asks whether it may go on over those: in the menu, by autonomy and by
-     * hand.  Where it may not, its cars are said to be across.
+     * Drives the train in over these stations and asks whether it may go on over those: in the menu, by autonomy, in a plan
+     * and by hand.  Where it may not, its cars are said to be across.
      */
     private static void assertGoesOn(Layout on, int length, boolean goes, String in, String round) throws Exception
     {
@@ -981,6 +970,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         String why = on.debugPath(train, at, end).get(out);
         assertEquals(on.getPossiblePaths(train, false).contains(out), goes, which + ": offered in the menu; " + why);
         assertEquals(out.equals(on.pickPath(train)), goes, which + ": picked by autonomy");
+        assertEquals(plansAWay(on, at, end), goes, which + ": planned by Return Home");
         assertEquals(saysItsCarsAreAcross(why), !goes, which + ": the reason is " + why);
         assertEquals(on.journeys().executePathByHand(out, train, 40, null, -1), goes, which + ": sent by hand");
     }
@@ -1008,10 +998,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
             "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
     }
 
-    /** Whether Return Home finds the train a clear way between these, the railway as it stands. */
-    private static boolean plansAWay(Point at, Point end) throws Exception
+    /** Whether Return Home finds the train a clear way between these, this railway as it stands. */
+    private static boolean plansAWay(Layout on, Point at, Point end) throws Exception
     {
-        org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+        org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(on);
         Object start = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start").get(staging);
         return plannersRoute().invoke(staging, start, new java.util.HashSet<String>(), train, at, end) != null;
     }
@@ -1118,7 +1108,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
                     assertEquals(offered, goes, which + ": offered in the menu");
                     assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");
 
-                    assertEquals(plansAWay(at, end), goes, which + ": Return Home plans it over the switch");
+                    assertEquals(plansAWay(layout, at, end), goes, which + ": Return Home plans it over the switch");
                 }
                 finally
                 {

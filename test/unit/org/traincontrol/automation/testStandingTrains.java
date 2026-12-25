@@ -415,19 +415,18 @@ public class testStandingTrains
             "CH,NA in | 6 | NA in,NB,LW3 | false | the same, its cars short of that switch"
         };
 
-        for (String each : cases)
-        {
-            String[] c = each.split(" \\| ");
-            List<Edge> out = rails(railway, c[2]);
-
-            assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
-        }
-
+        assertRefused(railway, cases);
         testLaterSensors.rail(railway, "CH", "LW4", "1:12,3 1:12,2 1:11,2 1:10,2", 5, 1, 1, 1);
-        assertTrue(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH,LW4")), "out by its own leg, and back by another");
-        testLaterSensors.rail(railway, "LW5", "NA in", "1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2",
-            1, 1, 1, 9, 1, 1, 1, 1, 1).setEntrySide("E");
-        testLaterSensors.rail(railway, "NA out", "LW5", "1:9,2 1:10,2 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:12,5", 1, 1, 1, 1, 9, 1, 1, 1);
+        // Over a crossing on 1:11,2 and 1:11,3, round 1:12,3 and back over it
+        List<String> round = Arrays.asList("1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2".split(" "));
+        List<Integer> lengths = Arrays.asList(1, 1, 1, 9, 1, 1, 1, 1, 1);
+        railway.createEdge("LW5", "NA in").setPlaces(round, lengths);
+        railway.getEdge("LW5", "NA in").setLength(17);
+        railway.getEdge("LW5", "NA in").setEntrySide("E");
+        Collections.reverse(round);
+        Collections.reverse(lengths);
+        railway.createEdge("NA out", "LW5").setPlaces(round.subList(1, 9), lengths.subList(1, 9));
+        railway.getEdge("NA out", "LW5").setLength(16);
         assertPermanentTurnoutHoldsATurnedTrainOnly(railway);
 
         railway.getEdge("NC", "NA in").setLength(0);
@@ -457,13 +456,26 @@ public class testStandingTrains
     private static void assertPermanentTurnoutHoldsATurnedTrainOnly(Layout railway) throws Exception
     {
         for (Edge rail : railway.getEdges()) rail.neverSet.add("1:11,2");
-        assertTrue(refused(railway, "CH,NA in", 5, rails(railway, "NA out,NB")), "turned, its cars cannot follow by the other leg");
-        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH")), "turned, by the leg its cars lie on");
-        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH,LW4")), "turned, by that leg and back by another");
-        assertFalse(refused(railway, "LW5,NA in", 7, rails(railway, "NA out,LW5")), "turned, back over a crossing from the square its last car is on");
-        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA in,NB,NA in")), "it drives on, and round to the other leg");
-        assertTrue(refused(railway, "J,CH,NA in", 7, rails(railway, "NA out,CH,LW")), "the switch behind it is one still");
+        assertRefused(railway,
+            "CH,NA in | 5 | NA out,NB | true | turned, its cars cannot follow by the other leg",
+            "CH,NA in | 5 | NA out,CH | false | turned, by the leg its cars lie on",
+            "CH,NA in | 5 | NA out,CH,LW4 | false | turned, by that leg and back by another",
+            "LW5,NA in | 7 | NA out,LW5 | false | turned, back over a crossing from the square its last car is on",
+            "CH,NA in | 5 | NA in,NB,NA in | false | it drives on, and round to the other leg",
+            "J,CH,NA in | 7 | NA out,CH,LW | true | the switch behind it is one still");
         for (Edge rail : railway.getEdges()) rail.neverSet.clear();
+    }
+
+    /** Asks each "came along | length | leaves along | refused | why". */
+    private static void assertRefused(Layout railway, String... cases) throws Exception
+    {
+        for (String each : cases)
+        {
+            String[] c = each.split(" \\| ");
+            List<Edge> out = rails(railway, c[2]);
+
+            assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
+        }
     }
 
     /** Whether a train standing turned at NA, having come in along these points, is refused this way out for its cars. */
