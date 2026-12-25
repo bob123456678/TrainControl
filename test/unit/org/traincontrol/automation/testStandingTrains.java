@@ -331,6 +331,32 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:0,0, 1:1,0, 1:2,0]", "turned at A, it closes B");
     }
 
+    /**
+     * Two sensors right at one switch have rails with the same squares behind it, and are two roads: a train put down past the
+     * switch lies on the switch and may lie on either (OB-747).
+     *
+     * MUTATION: in `StandingTrains.waysInto` tell two rails apart by their squares alone, or in claimUpToWhereTheRailsPart
+     * claim nothing for rails with the same squares, or in walkOneTail claim up to where such rails part by its side too, and
+     * this fails.
+     */
+    @Test
+    public void testTwoSensorsAtOneSwitchAreTwoRoads() throws Exception
+    {
+        Layout railway = points("Y", "Z", "A", "B", "H", "D");
+
+        testLaterSensors.rail(railway, "Y", "A", "ya A", 1, 1);
+        testLaterSensors.rail(railway, "Z", "B", "zb B", 1, 1);
+        for (String leg : new String[] {"A", "B"}) testLaterSensors.rail(railway, leg, "H", "switch H", 1, 1).setEntrySide("W");
+        testLaterSensors.rail(railway, "H", "D", "hd D", 1, 1).setEntrySide("W");
+
+        railway.getPoint("D").reserve(trainOf(8)).setArrivedFrom("W");
+        assertEquals(covered(railway), "[D, H, hd, switch]", "it closes one of the two roads it may lie on");
+
+        railway.getPoint("D").setLocomotive(null);
+        railway.getPoint("H").reserve(trainOf(8)).setArrivedFrom("W");
+        assertEquals(covered(railway), "[A, H, switch, ya]", "right past the switch the first of the two is still taken");
+    }
+
     /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */
     private static List<Edge> rails(Layout railway, String at, Locomotive train, String side, Edge along)
     {

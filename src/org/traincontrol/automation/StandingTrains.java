@@ -2,6 +2,7 @@ package org.traincontrol.automation;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -360,7 +361,8 @@ public final class StandingTrains
                     if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                 }
 
-                if (claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, reach)) break;
+                if (arrivingBySide.stream().map(Edge::getPlaceIds).distinct().count() > 1
+                    && claimUpToWhereTheRailsPart(arrivingBySide, loc, places, spent, remaining, reach)) break;
 
                 // Not all measured: the first is taken here, which is a guess, and is no part of a road (OB-715)
                 for (Edge rail : arrivingBySide) sure &= rail.getStart().isSamePlaceAs(arrivingBySide.get(0).getStart());
@@ -562,7 +564,7 @@ public final class StandingTrains
     }
 
     /** The rails by which a train may have come to this point that went on by this one: one for each piece of track,
-     * from a plain copy where there is one (OB-738). */
+     * from a plain copy where there is one (OB-738).  Two sensors right at one switch are two (OB-747). */
     private List<Edge> waysInto(Point here, Edge wentOn)
     {
         Map<Object, Edge> ways = new LinkedHashMap<>();
@@ -570,7 +572,7 @@ public final class StandingTrains
         for (Edge way : owner.getIncomingEdges(here))
         {
             if (goesOn(way, here, wentOn, here)) ways.merge(way.getPlaceIds().isEmpty() ? placeKey(way.getStart())
-                : way.getPlaceIds(), way, (a, b) -> isPlainCopy(a.getStart()) ? a : b);
+                : Arrays.asList(placeOf(way.getStart()), way.getPlaceIds()), way, (a, b) -> isPlainCopy(a.getStart()) ? a : b);
         }
 
         return new ArrayList<>(ways.values());
@@ -629,7 +631,7 @@ public final class StandingTrains
             roads.add(ids);
         }
 
-        if (roads.size() < 2) return false;
+        if (roads.isEmpty()) return false;
 
         List<String> ids = rails.get(0).getPlaceIds();
         List<Integer> spans = rails.get(0).getPlaceLengths();
