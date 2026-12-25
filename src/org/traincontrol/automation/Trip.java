@@ -11,6 +11,7 @@ final class Trip
     final Layout.ReversalPolicy reversals;
 
     List<Edge> roadBefore;
+    String sideBefore;
 
     // Until the hand-over
     volatile boolean claimed = true;

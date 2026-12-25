@@ -133,11 +133,8 @@ public final class StandingTrains
         List<Edge> before = trip == null ? null : trip.roadBefore;
 
         // Its start, given back since, records nothing
-        if (driven.isEmpty() && before != null && at == trip.path.get(0).getStart() && !loc.equals(at.getCurrentLocomotive()))
-        {
-            driven = before;
-            before = null;
-        }
+        if (trip != null && driven.isEmpty() && at == trip.path.get(0).getStart() && !loc.equals(at.getCurrentLocomotive()))
+            return new AbstractMap.SimpleImmutableEntry<>(trip.sideBefore, before);
 
         if (driven.isEmpty()) return new AbstractMap.SimpleImmutableEntry<>(at.getArrivedFrom(), at.getArrivedAlong());
 

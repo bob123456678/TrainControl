@@ -304,6 +304,7 @@ public final class PathLocks
 
             // Now: the start may be given back on the way
             mine.roadBefore = owner.standingTrains().roadRecordedAt(path.get(0).getStart(), loc);
+            mine.sideBefore = path.get(0).getStart().getArrivedFrom();
 
             for (Edge e : path)
             {
