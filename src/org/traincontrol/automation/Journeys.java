@@ -332,13 +332,20 @@ public final class Journeys
         if (interrupted) Thread.currentThread().interrupt();
     }
 
-    /** Whether a sensor this train's run has yet to reach reads occupied, with the option on that may count it (FR-320). */
+    /**
+     * Whether a sensor this train's run has yet to reach reads occupied, with the option on that may count it (FR-320):
+     * of points the route comes back to, those not passed since its last turn, as `LaterSensors` does (OB-726).
+     */
     private boolean aLaterSensorIsPressed(Locomotive l)
     {
-        List<Edge> path = owner.activeLocomotives.get(l);
-        List<Point> reached = owner.getReachedMilestones(l);
-        if (!Layout.COUNT_LATER_SENSORS || path == null || reached == null) return false;
-        for (Edge e : path) if (!reached.contains(e.getEnd()) && owner.isFeedbackOccupied(e.getEnd().getS88())) return true;
+        Trip trip = owner.trips.get(l);
+        if (!Layout.COUNT_LATER_SENSORS || trip == null || trip.milestones == null) return false;
+        int turned = Math.max(0, trip.turnedAt - 1);
+        List<Point> reached = new ArrayList<>(trip.milestones);
+        for (Edge e : trip.path.subList(reached.size() - 1, trip.path.size()))
+        {
+            if (reached.lastIndexOf(e.getEnd()) < turned && owner.isFeedbackOccupied(e.getEnd().getS88())) return true;
+        }
         return false;
     }
 
@@ -743,7 +750,7 @@ public final class Journeys
                                 reached.setArrivedFrom(tail.getKey());
 
                                 // A turn there stands it on the copy it now faces, as at a destination (MT-368).
-                                if (mine.turnedAt == reached && loc.getName() != null)
+                                if (mine.turnedAt == mine.milestones.size() && loc.getName() != null)
                                 {
                                     owner.reversedOnArrival.put(loc.getName(), reached.getName());
                                     standOnTheCopyItFacesAfterTheTurn(reached, loc);
@@ -1075,7 +1082,7 @@ public final class Journeys
                     loc.switchDirection()
                     .delay(owner.getMinDelay(), owner.getMaxDelay()); // a more realistic appearance
 
-                    mine.turnedAt = current;
+                    mine.turnedAt = mine.milestones.size();
                     // Its cars now lie ahead: rails under a train are the only way it can leave, so their press is true.
                     later = new LaterSensors(owner, path.get(i + 1), loc, lengthAtDispatch);
 

@@ -1649,6 +1649,74 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertEquals(two.layout.getPoint(at).getArrivedAlong(), way.subList(0, driven), "the road it had driven");
     }
 
+    /**
+     * A train that turned at a point on its way and fails as it is back there, before it is turned again, is recorded as
+     * turned at none (OB-726).
+     *
+     * MUTATION: in `Journeys.executePath`'s catch, count a turn at an earlier milestone (`mine.turnedAt > 0`).
+     */
+    @Test
+    public void testATripFailingWhereItTurnedOnItsLastPassIsNotToldAsTurned() throws Exception
+    {
+        Two two = new Two("LV", 2400);
+        List<Edge> way = two.way(2403, 1);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        int[] turns = {0};
+
+        two.layout.getPoint("LV_TO").setReversing(true);
+        two.layout.createPoint("LV_END", true, model.newFeedback(2404, null).getName());
+        Collections.addAll(way, two.layout.createEdge("LV_TO_ON", "LV_TO"), two.layout.createEdge("LV_TO", "LV_END"));
+        two.hook((said, on) ->
+        {
+            if (said.equals("autolayout.infoIntermediateReversingForLocomotive") && ++turns[0] == 2) throw failure;
+        });
+        two.failsWith(way, failure);
+
+        assertEquals(two.on(two.train), Collections.singletonList("LV_TO"), "where the train is");
+        assertNull(two.layout.journeys().turnedOnArrivalAt(two.train.getName()), "where the window is told it was turned");
+    }
+
+    /**
+     * A train under way that has passed a station twice, where another has since stopped, is kept on the first station
+     * after its second pass, not on one after its first that it comes to later (OB-726).
+     *
+     * MUTATION: in `StandingTrains.stationsAheadItHolds`, take `indexOf` for `lastIndexOf`, or 0 for `at`.
+     */
+    @Test
+    public void testATrainPastAStationTwiceIsKeptOnTheNextStationOfItsWay() throws Exception
+    {
+        Two two = new Two("LK", 2410);
+        String[] points = {"LK_TO", "LK_X", "LK_Y", "LK_TO", "LK_M", "LK_N", "LK_Y", "LK_X", "LK_END"};
+        List<Edge> way = new ArrayList<>(Collections.singletonList(two.otherEdge));
+        Object[] kept = {null, null};
+        int sensor = 2413;
+
+        support.Settle.simulate(two.layout);
+        two.layout.setAtomicRoutes(false);
+        for (String station : new String[] {"LK_X", "LK_Y", "LK_END"})
+        {
+            two.layout.createPoint(station, true, model.newFeedback(sensor++, null).getName());
+        }
+        for (String point : new String[] {"LK_M", "LK_N"})
+        {
+            two.layout.createPoint(point, false, model.newFeedback(sensor++, null).getName());
+        }
+        for (int i = 1; i < points.length; i++) way.add(two.layout.createEdge(points[i - 1], points[i]));
+
+        // At LK_N the station is free again
+        two.other.setCallback(Layout.CB_ROUTE_PROG, loc ->
+        {
+            if (two.layout.getReachedMilestones(loc).size() != 7) return;
+            model.setFeedbackState(two.edge.getEnd().getS88(), false);
+            kept[0] = two.layout.executePath(two.path, two.train, 40, null);
+            kept[1] = two.layout.getLastPointsReached().get(loc).getName();
+        });
+
+        assertTrue(two.layout.executePath(way, two.other, 40, null), "the train did not go " + tail());
+        assertEquals(kept[0], true, "precondition: whether the other train stopped at the station " + tail());
+        assertEquals(kept[1], "LK_Y", "where the train on its way is kept");
+    }
+
     /** Atomic routes, the point the route comes back to, the edges driven when it fails there, and its first sensor. */
     @org.testng.annotations.DataProvider
     public static Object[][] routesThatFail()

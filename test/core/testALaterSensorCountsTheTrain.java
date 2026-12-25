@@ -396,6 +396,54 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
+     * On, a route asking whether the train is at P1, which its way passed, turned at P3 and comes back to, is told yes as
+     * P1's press is checked.  Its own cars on P1 before the turn, or after it on P2, behind for good, and P3, where it
+     * turned, keep no route waiting (OB-726).
+     *
+     * MUTATION: in `Journeys.aLaterSensorIsPressed`, count a point ever reached as passed (`lastIndexOf` below 0), and it
+     * is told no; count none (drop `lastIndexOf`), take `turnedAt` for `turnedAt - 1`, or read the route from its start, and a route is kept
+     * waiting.
+     */
+    @Test
+    public void testOnARouteAskingAtASensorTheWayComesBackToIsToldYes() throws Exception
+    {
+        try (Run run = new Run(25200, 14, true, false, 3))
+        {
+            run.path.set(4, run.rail.createEdge("P4", "P1"));
+            run.path.add(run.rail.createEdge("P1", "P3"));
+            run.path.add(run.rail.createEdge("P3", "P5"));
+            for (Edge e : run.path) e.setLength(10);
+
+            run.start().press(1);
+            assertEquals(run.reachedAfter(2, 5000), "P0 P1", "precondition: the way to P1");
+            assertNotAtNorKeptWaiting(run, 2);
+
+            run.release(1);
+            run.press(2);
+            run.reachedAfter(3, 5000);
+            run.press(3);
+            assertEquals(run.reachedAfter(4, 5000), "P0 P1 P2 P3", "precondition: the way to P3");
+            assertFalse(Components.waitFor(() -> run.reached().size() >= 5, 1000), "the train went on with no sensor pressed");
+            assertNotAtNorKeptWaiting(run, 4);
+
+            run.release(3);
+            run.press(1);
+            assertTrue(org.traincontrol.model.ViewListener.trainStandsAt(run.rail, run.loc, run.sensors[1]), "the train is not at P1, whose"
+                + " press moves it there");
+            assertEquals(run.reachedAfter(6, 5000), "P0 P1 P2 P3 P4 P1", "precondition: the way back to P1");
+        }
+    }
+
+    /** The answer is no, and at once: a press that may count holds it up for three times as long as one must last. */
+    private static void assertNotAtNorKeptWaiting(Run run, int k)
+    {
+        long asked = System.currentTimeMillis();
+
+        assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(run.rail, run.loc, run.sensors[k]), "the train is at P" + k);
+        assertTrue(System.currentTimeMillis() - asked < 400, "asked of P" + k + ", a sensor passed kept a route waiting");
+    }
+
+    /**
      * On, a hand send over P2, whose square has a turning copy its operator may choose: P3 makes no progress before P2.
      *
      * MUTATION: ask `mayTurnHere` only what the operator is asked about and the point itself, and P3 moves the train.
