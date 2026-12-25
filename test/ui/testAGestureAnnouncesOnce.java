@@ -644,7 +644,8 @@ public class testAGestureAnnouncesOnce
      * The stations offered for a name on the diagram, and those to close while occupied, are in the order a person reads
      * (OB-713), a name that looks like HTML shown as it is (OB-651).
      *
-     * MUTATION: in `promptStationLabel` or in `promptBlockingPoints`, sort without `compareAsRead`, and this fails.
+     * MUTATION: in `promptStationLabel` or in `promptBlockingPoints`, sort without `compareAsRead` or leave out `UiStyle.plain`, and
+     * this fails.
      */
     @Test(timeOut = 60000)
     public void testTheStationListsAreInTheOrderRead() throws Exception
@@ -652,6 +653,7 @@ public class testAGestureAnnouncesOnce
         session.stations().setPointName(WEST, "Track 10");
         session.stations().setPointName(EAST, "Track 4");
         List<String> named = new ArrayList<>(), closed = new ArrayList<>();
+        List<Object> plain = new ArrayList<>();
         Object prompts = Reflect.get(AutonomyEditorPanel.class, panel, "prompts");
 
         try (Answering answering = Answering.start(m -> Answering.pressAt(1)).looking(asked ->
@@ -659,15 +661,20 @@ public class testAGestureAnnouncesOnce
             for (javax.swing.JComboBox<?> box : Components.all(asked, javax.swing.JComboBox.class, x -> true))
             {
                 for (int i = 0; i < box.getItemCount(); i++) named.add(String.valueOf(box.getItemAt(i)));
-                assertEquals(((javax.swing.JComponent) box.getRenderer()).getClientProperty("html.disable"), true);
+                plain.add(((javax.swing.JComponent) box.getRenderer()).getClientProperty("html.disable"));
             }
-            for (JCheckBox box : Components.all(asked, JCheckBox.class, x -> true)) closed.add(box.getText());
+            for (JCheckBox box : Components.all(asked, JCheckBox.class, x -> true))
+            {
+                closed.add(box.getText());
+                plain.add(box.getClientProperty("html.disable"));
+            }
         }))
         {
             onTheEditor(() -> panel.showStationNameFor(TRACK));
             onTheEditor(() -> Reflect.call(prompts.getClass(), prompts, "promptBlockingPoints", new TileKey("line", 0, 9)));
         }
 
+        assertFalse(plain.isEmpty() || plain.contains(null), "drawn as HTML: " + plain);
         assertTrue(named.contains("Track 4") && named.indexOf("Track 4") < named.indexOf("Track 10"), "names: " + named);
         assertTrue(closed.contains("Track 4") && closed.indexOf("Track 4") < closed.indexOf("Track 10"), "closed: " + closed);
     }

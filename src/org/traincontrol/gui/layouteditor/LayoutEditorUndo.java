@@ -217,12 +217,17 @@ final class LayoutEditorUndo
         return changed;
     }
 
-    /** Takes a held cut to its page's new name; with none, the setup forgets the page (how much), not the cut (OB-759). */
+    /** Takes what is held to its page's new name; with none, the setup forgets the page (how much), not a cut (OB-759). */
     int followPage(String page, String to)
     {
         Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
-        for (TileGraph.TileKey at : this.editor.selectionOps.emptyCutOrigins().keySet()) if (at.getPage().equals(page))
-            moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
+        Set<TileGraph.TileKey> cut = this.editor.selectionOps.emptyCutOrigins().keySet();
+        if (this.editor.groupClipboard != null) for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard.tiles)
+        {
+            TileGraph.TileKey at = tile.from;
+            if (at.getPage().equals(page) && (to != null || cut.contains(at)))
+                moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
+        }
         this.editor.selectionOps.follow(moves);
         if (to != null) return 0;
         // The page's edits go with it: no name of theirs is told

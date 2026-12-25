@@ -2001,7 +2001,7 @@ public class testNoSetupEditWhileARouteRuns
      * The refusal names the first few routes and says how many more, and shortens a long name,
      * so a railway of running routes does not make a dialog as big as the screen (MT-760).
      *
-     * MUTATION: name every route, or leave a name whole, or take the width out, and this fails.
+     * MUTATION: name every route, or leave a name whole, or escape it, and this fails.
      */
     @Test
     public void testTheRefusalNamesFewRoutesAndStaysSmall()

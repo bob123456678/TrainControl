@@ -2495,6 +2495,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "loads: cut, go B, paste 1, go A, delete: B1: B1",
             "loads: copy, delete, paste 1: gone: B1",
             "loads: cut, turn, drop, paste 1: gone: B1",
+            // Pasted while the page has its new name, on the square it is from (OB-762)
+            "loads: cut, paste 0, rename paste 0: home: home",
+            "loads: copy, rename paste 0: home: home",
         }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
@@ -2715,6 +2718,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 SwingUtilities.invokeLater(() -> ui.renamePageFromTheEditor(window));
                 assertTrue(Components.waitFor(() -> editor.shows(name), 15000), "not renamed: " + answering.asked());
                 Components.settle();
+                if (words.length > 1 && name.equals("Renamed")) doStep(editor, step.substring(7), places);
                 assertFalse(answering.asked().toString().contains(I18n.t("autosetup.ui.infoNamesForgotten")), step + ": " + answering.asked());
             }
         }
@@ -2754,7 +2758,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
         else Components.onTheEventThread(() ->
         {
-            final String page = PAGES.entrySet().stream().filter(each -> editor.shows(each.getValue())).findFirst().get().getKey();
+            final String page = PAGES.entrySet().stream().filter(each -> editor.shows(each.getValue())).findFirst().map(Map.Entry::getKey).orElse("A");
             final int[] at = words.length < 2 ? null : places.get(page + words[1]);
 
             if (words[0].equals("undo")) window.undo();
