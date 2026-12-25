@@ -264,6 +264,16 @@ System.out.println(setup.getPausedLocomotives());
 setup.setLocomotiveActive("BR 111", true);
 ```
 
+### Deleting a locomotive
+
+Stop autonomy first.  `deleteLoc` takes the locomotive out of your database, and `locDeleted` takes it off the railway.
+
+```java
+Locomotive loc = data.getLocByName("BR 111");
+data.deleteLoc("BR 111");
+data.getAutoLayout().locDeleted(loc);
+```
+
 ### Configurations
 
 *Since v3.1.7.*  Each of these calls saves your changes first, and is itself saved at once.

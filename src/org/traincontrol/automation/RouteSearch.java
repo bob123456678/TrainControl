@@ -317,7 +317,7 @@ public final class RouteSearch
         private Map<Edge, Locomotive> coveredTrack;
         private final Map<String, Locomotive> coveredPlaces = new LinkedHashMap<>();
         private final Map<Edge, List<Edge>> railsBack = new java.util.IdentityHashMap<>();
-        private final Map<Point, Map<String, Integer>> bodies = new java.util.IdentityHashMap<>();
+        private final Map<Point, TrainFit.Body> bodies = new java.util.IdentityHashMap<>();
 
         OnePass(Locomotive loc)
         {
@@ -380,7 +380,7 @@ public final class RouteSearch
                     return owner.fit().bodyOfATrainAt(standing, loc, null);
                 }
 
-                return new LinkedHashMap<>();
+                return new TrainFit.Body();
             }));
         }
     }

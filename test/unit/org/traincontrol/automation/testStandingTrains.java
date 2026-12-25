@@ -10,6 +10,7 @@ import org.testng.annotations.Test;
 import static org.testng.Assert.*;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.util.I18n;
 
 /**
  * Where trains stand (FR-343) through StandingTrains alone, on a railway with no model: the road a train came in on, as
@@ -125,9 +126,11 @@ public class testStandingTrains
 
     /**
      * A train turned to another copy of its square covers what it covered there, and what the rail out on its side names
-     * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.
+     * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.  At a copy no rail arrives at, its own
+     * square is under it as at the other (OB-750).
      *
-     * MUTATION: in `StandingTrains.walkTail` drop either walk, and this fails.
+     * MUTATION: in `StandingTrains.walkTail` drop either walk, or in walkOneTail read its square off a rail to its own copy
+     * alone, and this fails.
      */
     @Test
     public void testATurnedTrainIsWalkedFromTheCopyItCameInto() throws Exception
@@ -153,12 +156,15 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:5,4, 1:5,5]", "turned there");
 
         out.setY(5);
-        assertEquals(covered(railway), "[1:0,4, 1:5,4, 1:5,5]", "turned, and the rail out reads north");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "turned, and the rail out reads north");
+        train.setTrainLength(1);
+        assertEquals(covered(railway), "[1:5,5]", "it fits its square, and it closes the switch behind it");
+        train.setTrainLength(2);
 
         out.setY(0);
         out.setX(5);
         out.setArrivedFrom("W");
-        assertEquals(covered(railway), "[1:0,4, 1:5,4]", "no rail comes in by the west, the rail out leaves by it");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "no rail comes in by the west, the rail out leaves by it");
     }
 
     /**
@@ -189,7 +195,7 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:5,4, 1:5,5, Q, Qp]", "it came from Q");
 
         railway.getEdge("Q", "P in").setLength(0);
-        assertEquals(covered(railway), "[1:5,4, Q, Qp]", "it came from Q by a rail with no length, and the rail out has one");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5, Q, Qp]", "it came from Q by a rail with no length, and the rail out has one");
     }
 
     /**
@@ -292,6 +298,266 @@ public class testStandingTrains
 
         testLaterSensors.rail(railway, "B", "X", "bx X", 1, 1);
         assertEquals(covered(railway), "[D, X, xd]", "two rails come in, and it may lie on either");
+    }
+
+    /**
+     * A train that turned at S and drove back out to A, longer than that, does not lie on B, the other leg of the switch right
+     * beside S, though it is the one rail left there: nor once it is turned at A (OB-746).  Of a rail that comes from B it holds
+     * the square of S.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` follow the one neighbor wherever it is, or ask only behind a rail that starts
+     * where the walk stands, or claim no square of S, and this fails.
+     */
+    @Test
+    public void testTheOneRailAheadIsNotFollowed() throws Exception
+    {
+        Layout railway = points("S (westbound, reverse)", "A (eastbound)", "A (westbound)", "B");
+        railway.getPoint("S (westbound, reverse)").setReversing(true);
+        railway.getPoint("S (westbound, reverse)").setBlock("1:0,0");
+        for (String copy : new String[] {"A (eastbound)", "A (westbound)"}) railway.getPoint(copy).setBlock("1:2,0");
+
+        Edge in = testLaterSensors.rail(railway, "S (westbound, reverse)", "A (eastbound)", "1:1,0 1:2,0", 1, 1);
+        testLaterSensors.rail(railway, "A (westbound)", "S (westbound, reverse)", "1:1,0 1:0,0", 1, 1);
+        testLaterSensors.rail(railway, "B", "S (westbound, reverse)", "1:1,0 1:0,0", 1, 1);
+        in.setEntrySide("W");
+
+        Locomotive train = trainOf(5);
+        railway.getPoint("A (eastbound)").reserve(train).setArrivedFrom("W");
+        railway.getPoint("A (eastbound)").setArrivedAlong(Arrays.asList(in));
+        assertEquals(covered(railway), "[1:0,0, 1:1,0, 1:2,0]", "back to S, by the rail from B");
+
+        testLaterSensors.rail(railway, "S (westbound, reverse)", "B", "1:1,0 1:2,1", 1, 1);
+        assertEquals(covered(railway), "[1:1,0, 1:2,0]", "B is closed to other trains by a train that is not on it");
+
+        railway.getPoint("A (eastbound)").setLocomotive(null);
+        Point turned = railway.getPoint("A (westbound)");
+        turned.setX(2);
+        turned.reserve(train).setArrivedFrom("W");
+        turned.setArrivedAlong(Arrays.asList(in));
+        assertEquals(covered(railway), "[1:0,0, 1:1,0, 1:2,0]", "turned at A, it closes B");
+    }
+
+    /**
+     * A train at NA is sent over a switch its cars lie on only by the leg they lie on, turned (OB-741) or driving on and
+     * coming back round (OB-745): 11,2 behind the platform, a three-way one, and one behind the next sensor.  As far as
+     * they are known to lie, only.
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body look at the first rail out alone or refuse where the roads
+     * share neither square, in `bodyOfATrainAt` drop the question of `reach` or of the first rail, or in `legsAt` take the start's square from its
+     * name or not at all, and this fails.  In `StandingTrains.walkOneTail` keep `sure`, and the guess fails; in
+     * `claimUpToWhereTheRailsPart` keep no legs, or the first way's where they differ, or behind a guess do not clear them (there
+     * and in `bodyOfATrainAt`), and the trains put down fail.  Refuse by any way in, not by all, or keep them behind a road
+     * too, or in `TrainFit.Body.cameBy` do not stop at the last car, and the cases of OB-761 fail.
+     */
+    @Test
+    public void testATurnedTrainLeavesByTheLegItsCarsLieOn() throws Exception
+    {
+        Layout railway = points("NA in", "NA out", "CH", "NB", "NC", "K", "J", "LW", "LW2", "LW3", "LW4", "LW5", "LW6", "LW7", "S", "Y", "X", "Q", "Z");
+        for (String copy : new String[] {"NA in", "NA out"}) railway.getPoint(copy).setBlock("1:8,2");
+        railway.getPoint("K").setBlock("1:12,1");
+        railway.getPoint("CH").setSquare("CH");
+
+        for (String leg : new String[] {"CH 11,3", "NB 12,2", "NC 11,1", "K 12,1"})
+        {
+            String to = leg.split(" ")[0], beside = "1:" + leg.split(" ")[1];
+            if (to.equals("K"))
+            {
+                testLaterSensors.rail(railway, "K", "NA in", "1:11,2 1:10,2 1:9,2 1:8,2", 1, 1, 1, 1).setEntrySide("E");
+                testLaterSensors.rail(railway, "NA out", "K", "1:9,2 1:10,2 1:11,2 1:12,1", 1, 1, 1, 1);
+                continue;
+            }
+            testLaterSensors.rail(railway, to, "NA in", beside + " 1:11,2 1:10,2 1:9,2 1:8,2", 1, 1, 1, 1, 1).setEntrySide("E");
+            testLaterSensors.rail(railway, "NA out", to, "1:9,2 1:10,2 1:11,2 " + beside + " " + to, 1, 1, 1, 1, 1);
+        }
+
+        for (String leg : new String[] {"J", "LW"})
+        {
+            testLaterSensors.rail(railway, leg, "CH", leg + "p 1:11,5 1:11,4 CH", 1, 1, 0, 1);
+            testLaterSensors.rail(railway, "CH", leg, "1:11,4 1:11,5 " + leg + "p " + leg, 0, 1, 1, 1);
+        }
+        testLaterSensors.rail(railway, "NA in", "NB", "1:7,2 NB", 1, 1);
+        testLaterSensors.rail(railway, "NA out", "S", "1:9,2 1:10,2", 1, 1);
+        for (String way : new String[] {"1:11,9 1:11,2 1:12,8 LW", "1:11,2 1:10,2 1:10,3 LW2", "1:11,5 1:11,4 1:10,4 LW3",
+            "1:11,8 1:11,2 1:10,2 LW4", "1:11,8 1:11,2 1:12,2 LW5", "1:11,6 1:11,5 1:11,4 LW6",
+            "1:11,8 1:11,2 1:11,3 LW7"})
+        {
+            // To LW4, LW6 and LW7 the rail ends on the square before the name
+            String[] at = way.split(" ");
+            boolean on = "LW4 LW6 LW7".contains(at[3]) && !at[3].equals("LW");
+            testLaterSensors.rail(railway, "NB", at[3], on ? way.substring(0, way.lastIndexOf(' ')) : way, on ? new Integer[] {1, 1, 1} : new Integer[] {1, 1, 1, 1});
+        }
+        testLaterSensors.rail(railway, "Y", "X", "Yp X", 1, 1).getEnd().setX(1);
+        testLaterSensors.rail(railway, "Q", "Z", "Qp Z", 1, 1).getEnd().setX(1);
+        testLaterSensors.rail(railway, "CH", "Z", "1:11,3 Z", 1, 1);
+
+        String[] cases =
+        {
+            // came along | length | leaves along | refused
+            "CH,NA in | 5 | NA out,NB | true | the other leg, a car on its own",
+            "CH,NA in | 4 | NA out,NB | true | the last car stands on the switch itself",
+            "CH,NA in | 3 | NA out,NB | false | its cars stop short of the switch",
+            "CH,NA in | 5 | NA out,NC | true | the third leg of a three-way switch",
+            "NB,NA in | 5 | NA out,CH | true | the same the other way round",
+            "CH,NA in | 5 | NA out,CH | false | the way it came in",
+            "CH,NA in | 5 | NA out,S | false | the way it came in, to a sensor on it",
+            "Y,X | 2 | Y,X | false | the way it came in, a rail laid only from here",
+            "K,NA in | 4 | NA out,K | false | the way it came in, from a sensor beside the switch",
+            "K,NA in | 4 | NA out,CH | true | from that sensor, by another leg",
+            "J,CH,NA in | 7 | NA out,CH,LW | true | a switch behind the sensor behind",
+            "J,CH,NA in | 7 | NA out,CH,J | false | the way it came in over it",
+            "J,CH,NA in | 6 | NA out,CH,LW | false | its cars stop short of that one",
+            "CH,NA in | 5 | NA in,NB | false | not turned, it drives on",
+            "CH,NA in | 5 | NA in,NB,NA in | true | it drives on, and round to the other leg",
+            "CH,NA in | 4 | NA in,NB,NA in | true | the same, its last car on the switch itself",
+            "CH,NA in | 3 | NA in,NB,NA in | false | the same, its cars short of the switch",
+            "CH,NA in | 0 | NA in,NB,NA in | false | the same, and nobody filled in its length",
+            "NB,NA in | 5 | NA in,NB,NA in | false | round to the leg it lies on",
+            "CH,NA in | 5 | NA in,NB,LW | false | round and straight across, both roads on one setting",
+            " | 5 | NA in,NB,NA in | false | put down, and which leg it is on is not known, round",
+            "CH,NA in | 0 | NA out,NB | false | nobody filled in its length",
+            " | 5 | NA out,NB | false | put down, and which leg it is on is not known",
+            " | 3 | NA in,NB,LW2 | true | put down, and every way in lies on one leg of the switch before it (OB-752)",
+            " | 2 | NA in,NB,LW2 | false | the same, its cars short of that switch",
+            "J,CH,NA in | 7 | NA in,NB,LW2 | true | the same leg, driven",
+            "CH,NA in | 7 | NA in,NB,LW3 | true | longer than its road, and every way on behind it lies on one leg",
+            "CH,NA in | 6 | NA in,NB,LW3 | false | the same, its cars short of that switch"
+        };
+        String[] byEveryWay =
+        {
+            " | 4 | NA in,NB,LW4 | true | put down, and it moves the switch under it whichever way it came (OB-761)",
+            " | 3 | NA in,NB,LW4 | false | the same, its cars short of that switch",
+            " | 0 | NA in,NB,LW4 | false | the same, and nobody filled in its length",
+            " | 5 | NA in,NB,LW5 | false | put down, and straight across from one of the ways in",
+            " | 5 | NA in,NB,LW7 | false | the same, from another of them",
+            "NB,NA in | 5 | NA in,NB,LW5 | true | the same, known to have come by another",
+            "CH,NA in | 8 | NA in,NB,LW6 | false | longer than its road, and the ways part behind it: not asked"
+        };
+
+        assertRefused(railway, cases);
+        assertRefused(railway, byEveryWay);
+        testLaterSensors.rail(railway, "CH", "LW4", "1:12,3 1:12,2 1:11,2 1:10,2", 5, 1, 1, 1);
+        // Over a crossing on 1:11,2 and 1:11,3, about 1:12,3 and back over it
+        List<String> round = Arrays.asList("1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2".split(" "));
+        List<Integer> lengths = Arrays.asList(1, 1, 1, 9, 1, 1, 1, 1, 1);
+        railway.createEdge("LW5", "NA in").setPlaces(round, lengths);
+        railway.getEdge("LW5", "NA in").setLength(17);
+        railway.getEdge("LW5", "NA in").setEntrySide("E");
+        Collections.reverse(round);
+        Collections.reverse(lengths);
+        railway.createEdge("NA out", "LW5").setPlaces(round.subList(1, 9), lengths.subList(1, 9));
+        railway.getEdge("NA out", "LW5").setLength(16);
+        assertPermanentTurnoutHoldsATurnedTrainOnly(railway);
+
+        railway.getEdge("NC", "NA in").setLength(0);
+        railway.getEdge("NC", "NA in").setPlaces(Arrays.asList("1:11,1", "1:8,2"), Arrays.asList(0, 0));
+        assertFalse(refused(railway, "", 5, rails(railway, "NA out,NB")), "with one leg not measured the walk picks a leg, a guess");
+        assertFalse(refused(railway, "", 7, rails(railway, "NA in,NB,LW3")), "nor does a switch behind the leg it picked count");
+        railway.getEdge("NC", "NA in").setPlaces(Arrays.asList("1:11,1", "1:11,2", "1:10,2", "1:8,2"), Arrays.asList(0, 0, 0, 0));
+        assertFalse(refused(railway, "", 4, rails(railway, "NA in,NB,LW4")), "nor every way in, where one is not measured");
+        assertFalse(refused(railway, "", 5, Arrays.asList(railway.getEdge("Q", "Z"), railway.getEdge("NB", "LW3"))),
+            "nor one behind a first rail that only leaves");
+
+        railway.getPoint("Y").setSquare("Y");
+        testLaterSensors.rail(railway, "Y", "CH", "Yp CH", 1, 1);
+        assertFalse(refused(railway, "", 2, rails(railway, "Y,CH")), "no rail comes in by its side, and one that leaves is a guess");
+
+        railway.getPoint("K").setBlock(null);
+        assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "which square K is on is not known");
+        railway.getPoint("K").setSquare("1:12,1");
+        assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,K")), "K's square known, the way it came in");
+        assertTrue(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "K's square known, by another leg");
+    }
+
+    /**
+     * Switch 1:2,0 with a sensor right on each of its legs, X and Y: two ways in over the same squares, not one road.  A
+     * train put down may lie on either, and is on switch 1:1,0 before it by one leg; round a loop too short for it, it runs
+     * into its own tail whichever way it came.
+     *
+     * MUTATION: in `StandingTrains.waysInto` or `claimUpToWhereTheRailsPart` leave out where the rail starts, or in
+     * `TrainFit.Body.cameBy` do not copy `reach`, and this fails.
+     */
+    @Test
+    public void testTwoWaysInFromSensorsOnOneSwitchAreTwoRoads() throws Exception
+    {
+        Layout railway = points("P in", "P out", "T in", "T out", "X", "Y", "Q");
+        for (String at : new String[] {"P in 0,0", "P out 0,0", "T in 9,0", "T out 9,0", "X 3,0", "Y 2,1", "Q 1,1"})
+            railway.getPoint(at.substring(0, at.lastIndexOf(' '))).setBlock("1:" + at.substring(at.lastIndexOf(' ') + 1));
+        for (String leg : new String[] {"X 1:3,0", "Y 1:2,1"})
+        {
+            testLaterSensors.rail(railway, leg.substring(0, 1), "P in", "1:2,0 1:1,0 1:0,0", 1, 5, 1).setEntrySide("E");
+            testLaterSensors.rail(railway, "P out", leg.substring(0, 1), "1:1,0 1:2,0 " + leg.substring(2), 5, 1, 1);
+        }
+        testLaterSensors.rail(railway, "P out", "Q", "1:1,0 1:1,1", 5, 1);
+        testLaterSensors.rail(railway, "P in", "X", "1:3,0", 1);
+        testLaterSensors.rail(railway, "P in", "T in", "1:9,1 1:9,0", 1, 1).setEntrySide("E");
+        testLaterSensors.rail(railway, "T out", "P out", "1:9,1 1:0,0", 1, 1);
+        assertRefused(railway,
+            " | 2 | P out,Q | true | put down, the switch under it set by either way in",
+            " | 7 | P out,X | false | put down, and it may have come from there",
+            " | 7 | P out,Y | false | or from there",
+            "P in,T in | 9 | T out,P out,X | false | longer than its road, and the same behind it",
+            "P in,T in | 9 | T out,P out,Y | false | or from there",
+            "P in,T in | 4 | T out,P out,Q | true | the switch before them");
+        railway.getPoint("P in").reserve(trainOf(7)).setArrivedFrom("E");
+        assertNotNull(railway.routes().whyItWouldMeetItsOwnTail(rails(railway, "P in,X,P in"), railway.getPoint("P in").getCurrentLocomotive()));
+    }
+
+    /**
+     * The same with a permanent turnout for the switch at 1:11,2, where nothing is ever set (OB-760).
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body drop `overItsCars`, never set it back, or ask `reach`
+     * and not `ahead`, and this fails.
+     */
+    private static void assertPermanentTurnoutHoldsATurnedTrainOnly(Layout railway) throws Exception
+    {
+        for (Edge rail : railway.getEdges()) rail.neverSet.add("1:11,2");
+        assertRefused(railway,
+            "CH,NA in | 5 | NA out,NB | true | turned, its cars cannot follow by the other leg",
+            "CH,NA in | 5 | NA out,CH | false | turned, by the leg its cars lie on",
+            "CH,NA in | 5 | NA out,CH,LW4 | false | turned, by that leg and back by another",
+            "LW5,NA in | 7 | NA out,LW5 | false | turned, back over a crossing from the square its last car is on",
+            "CH,NA in | 5 | NA in,NB,NA in | false | it drives on, and round to the other leg",
+            "J,CH,NA in | 7 | NA out,CH,LW | true | the switch behind it is one still");
+        for (Edge rail : railway.getEdges()) rail.neverSet.clear();
+    }
+
+    /** Asks each "came along | length | leaves along | refused | why". */
+    private static void assertRefused(Layout railway, String... cases) throws Exception
+    {
+        for (String each : cases)
+        {
+            String[] c = each.split(" \\| ");
+            List<Edge> out = rails(railway, c[2]);
+
+            assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
+        }
+    }
+
+    /** Whether a train standing turned at NA, having come in along these points, is refused this way out for its cars. */
+    private static boolean refused(Layout railway, String came, int length, List<Edge> out) throws Exception
+    {
+        for (Point p : railway.getPoints()) p.setLocomotive(null);
+        Locomotive train = trainOf(length);
+
+        Point at = out.get(0).getStart();
+        at.reserve(train).setArrivedFrom("E");
+        at.setArrivedAlong(came.isEmpty() ? null : rails(railway, came));
+
+        String why = railway.routes().whyItWouldMeetItsOwnTail(out, train);
+        assertTrue(why == null || why.equals(I18n.f("autolayout.errorTrackCoveredByStandingTrain", train.getName(),
+            Layout.placeNameOf(out.get(out.size() - 1)))), "it says another reason: " + why);
+
+        return why != null;
+    }
+
+    /** The rails over these points, as laid. */
+    private static List<Edge> rails(Layout railway, String points)
+    {
+        String[] names = points.split(",");
+        List<Edge> road = new ArrayList<>();
+        for (int i = 1; i < names.length; i++) road.add(railway.getEdge(names[i - 1], names[i]));
+
+        return road;
     }
 
     /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */

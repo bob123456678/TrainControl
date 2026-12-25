@@ -906,6 +906,7 @@ public final class LayoutFile
 
                         if (place.optBoolean("answered", false)) answered.add(place.getString("at"));
 
+                        if (place.optBoolean("neverSet", false)) e.neverSet.add(place.getString("at"));
                         if (place.has("toMeasure")) asked.put(place.getString("at"), place.getString("toMeasure"));
                     }
 

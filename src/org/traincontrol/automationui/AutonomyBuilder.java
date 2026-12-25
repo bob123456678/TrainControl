@@ -1004,6 +1004,7 @@ public class AutonomyBuilder
                 String asked = place.getTile() == null || piecesToMeasure == null ? null : piecesToMeasure.get(place.getTile());
 
                 if (asked != null) at.put("toMeasure", asked);
+                if (reducer.isPermanentTurnout(place.getTile())) at.put("neverSet", true);
 
                 places.put(at);
             }

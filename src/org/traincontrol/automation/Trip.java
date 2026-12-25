@@ -11,6 +11,7 @@ final class Trip
     final Layout.ReversalPolicy reversals;
 
     List<Edge> roadBefore;
+    String sideBefore;
 
     // Until the hand-over
     volatile boolean claimed = true;
@@ -27,7 +28,7 @@ final class Trip
     final List<Edge> releasedEarly = new CopyOnWriteArrayList<>();
 
     // For a failure (OB-493)
-    Point turnedAt;
+    int milestonesAtTurn;
 
     Trip(List<Edge> path, Layout.ReversalPolicy reversals)
     {

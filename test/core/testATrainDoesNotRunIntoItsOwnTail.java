@@ -16,9 +16,13 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Diagrams;
 import support.Reflect;
 
 /**
@@ -28,7 +32,9 @@ import support.Reflect;
  * back to it round a loop is not.
  *
  * The frozen railway, because the loop is his and no hand-drawn fixture has one; LowerFront's size is raised for the
- * test so the station's own limit does not refuse a long train.
+ * test so the station's own limit does not refuse a long train.  That way round comes back over a switch the train
+ * stands on, by its other leg, so since OB-745 no train with a length is sent there; the figures of the loop are asked of
+ * its own question.
  *
  * MUTATION: leave the train's starting body out of the question, and the 20-unit claim fails.  Refuse at the gap
  * itself rather than past it, and the remedy claim fails.  Judge a train leaving over its own tail as though its body
@@ -133,6 +139,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @AfterMethod(alwaysRun = true)
     public void clearTheRailway()
     {
+        // Where a claim drew its own
+        layout.runs().makeCurrent();
         atBottomSecondary.setLocomotive(null);
         atBottomSecondary.setArrivedFrom(null);
         atBottomSecondary.setArrivedAlong(null);
@@ -158,6 +166,23 @@ public class testATrainDoesNotRunIntoItsOwnTail
         assertFalse(out.isEmpty(), "precondition: no route from BottomSecondary to LowerFront on the frozen railway");
 
         return out;
+    }
+
+    /** What the loop question alone says of a route: the switches under the train, which refuse it first here, left out. */
+    private static String loopSays(List<Edge> route) throws Exception
+    {
+        Object body = Reflect.method(TrainFit.class, "bodyOfATrainAt", Point.class, Locomotive.class, List.class)
+            .invoke(layout.fit(), atBottomSecondary, train, null);
+
+        return (String) Reflect.method(TrainFit.class, "whyItWouldMeetItsOwnTail", List.class, Locomotive.class, Map.class)
+            .invoke(null, route, train, Reflect.field(body.getClass(), "reach").get(body));
+    }
+
+    /** Whether a refusal says the train's cars lie across the way (OB-745). */
+    private static boolean saysItsCarsAreAcross(String reason)
+    {
+        return reason != null && reason.startsWith(
+            I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN, "|").split("\\|")[0]);
     }
 
     /**
@@ -217,7 +242,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     }
 
     /**
-     * Twenty units at BottomSecondary is refused every way to LowerFront, and the refusal says it is the train's own tail.
+     * Twenty units at BottomSecondary is refused every way to LowerFront, and the loop question alone refuses it too.
      */
     @Test
     public void testALongTrainIsNotSentRoundIntoItsOwnTail() throws Exception
@@ -233,38 +258,34 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 + " 11, was cleared to LowerFront round by the tunnel and back east along row 11 over its own tail - Adam,"
                 + " OB-294: \"it is collision currently possible, and preventable\".  Route: " + route.getKey());
 
-            assertNotNull(gapNamedBy(route.getValue()), "the route to LowerFront was refused, but not for running into"
-                + " its own tail, which is the thing to fix - it said: " + route.getValue());
+            assertNotNull(gapNamedBy(loopSays(route.getKey())), "the loop question lets a 20-unit train round into its own"
+                + " tail - it said: " + loopSays(route.getKey()));
 
             assertFalse(layout.isPathClear(route.getKey(), train, false), "debugPath and isPathClear disagree");
         }
     }
 
     /**
-     * Four units at BottomSecondary is gone from row 11 before it comes back, and goes (Adam: "the check should pass if
-     * the train would be gone").
+     * Four units at BottomSecondary is gone from row 11 before it comes back, so the loop does not refuse it (Adam: "the
+     * check should pass if the train would be gone"); the switch it stands on, set as it leaves, does (OB-745).
      */
     @Test
     public void testAShortTrainIsGoneBeforeItComesBack() throws Exception
     {
         standItAsArrived(4);
 
-        boolean anyClear = false;
-
         for (Map.Entry<List<Edge>, String> route : routesToLowerFront().entrySet())
         {
-            assertNull(gapNamedBy(route.getValue()), "a 4-unit train at BottomSecondary was refused LowerFront for running"
+            assertNull(loopSays(route.getKey()), "a 4-unit train at BottomSecondary was refused LowerFront for running"
                 + " into its own tail - Adam: \"the check should pass if the train would be gone (i.e. if that one was only"
-                + " length 4, for example)\".  It said: " + route.getValue());
+                + " length 4, for example)\".  It said: " + loopSays(route.getKey()));
 
-            if (route.getValue() == null) anyClear = true;
+            assertTrue(saysItsCarsAreAcross(route.getValue()), "a 4-unit train at BottomSecondary is sent to LowerFront over"
+                + " Switch 99 under its cars, or refused for another reason: " + route.getValue());
         }
-
-        assertTrue(anyClear, "control: a 4-unit train at BottomSecondary is refused every way to LowerFront for some other"
-            + " reason, so the claim above is not about its tail");
     }
 
-    /** The refusal's remedy is true: a train as long as the gap it names goes, and one unit more does not. */
+    /** The loop refusal's remedy is true: it lets a train as long as the gap it names round, and one unit more not. */
     @Test
     public void testTheRefusalNamesTheLongestTrainThatGoes() throws Exception
     {
@@ -275,7 +296,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         for (Map.Entry<List<Edge>, String> each : routesToLowerFront().entrySet())
         {
-            Integer named = gapNamedBy(each.getValue());
+            Integer named = gapNamedBy(loopSays(each.getKey()));
 
             if (named != null && (gap == null || named < gap))
             {
@@ -289,8 +310,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         assertTrue(gap > 0 && gap < 20, "the gap named is " + gap + ", which a 20-unit train would not be refused for");
 
-        // WHAT ADAM SEES AT 20 (MT-571): LowerFront not offered by the send doors, Why Not Moving? giving the own-tail
-        // sentence for it, and the refusal naming where the way round comes back.
+        // WHAT ADAM SEES AT 20 (MT-571): LowerFront not offered by the send doors, Why Not Moving? saying the train's own
+        // cars are across it, and the loop refusal naming where the way round comes back.
         assertFalse(offersLowerFront(), "a 20-unit EN57-203 at BottomSecondary is still offered LowerFront (MT-571)");
 
         boolean told = false;
@@ -299,13 +320,13 @@ public class testATrainDoesNotRunIntoItsOwnTail
         {
             for (Point end : lowerFront)
             {
-                if (end.getName().equals(why.getKey()) && gapNamedBy(why.getValue()) != null) told = true;
+                if (end.getName().equals(why.getKey()) && saysItsCarsAreAcross(why.getValue())) told = true;
             }
         }
 
-        assertTrue(told, "Why Not Moving? does not give the own-tail sentence for LowerFront at 20 units (MT-571)");
+        assertTrue(told, "Why Not Moving? does not say the train's own cars are across LowerFront's way at 20 units (MT-571)");
 
-        String tightest = routesToLowerFront().get(route);
+        String tightest = loopSays(route);
 
         assertTrue(tightest.contains("BottomMainAPre") && tightest.contains("BottomCrossover"), "the refusal does not name"
             + " BottomMainAPre -> BottomCrossover, where the way round comes back to the train (MT-571): " + tightest);
@@ -318,38 +339,18 @@ public class testATrainDoesNotRunIntoItsOwnTail
         clearTheRailway();
         standItAsArrived(gap);
 
-        String atTheGap = null;
+        String atTheGap = loopSays(route);
 
-        for (Map.Entry<List<Edge>, String> each : routesToLowerFront().entrySet())
-        {
-            if (each.getKey().equals(route)) atTheGap = each.getValue();
-        }
-
-        assertNull(gapNamedBy(atTheGap), "the refusal said a train of " + gap + " units or shorter can take this route,"
+        assertNull(atTheGap, "the refusal said a train of " + gap + " units or shorter can take this route,"
             + " and a train of exactly " + gap + " is refused for its own tail: " + atTheGap);
 
-        // AND AT THE FIGURE IT GOES (MT-571 step 4): some way to LowerFront is clear of every rule, and it is offered.
-        boolean anyClear = false;
-
-        for (Map.Entry<List<Edge>, String> each : routesToLowerFront().entrySet())
-        {
-            if (each.getValue() == null) anyClear = true;
-        }
-
-        assertTrue(anyClear, "at " + gap + " units every way to LowerFront is refused for some reason, so the train does"
-            + " not go (MT-571)");
-
-        assertTrue(offersLowerFront(), "at " + gap + " units LowerFront is not offered by the send doors (MT-571)");
+        // AND AT THE FIGURE IT STAYS all the same (OB-745, over MT-571 step 4): Switch 99 would be set under its cars.
+        assertFalse(offersLowerFront(), "at " + gap + " units LowerFront is offered over Switch 99, under the train's cars");
 
         clearTheRailway();
         standItAsArrived(gap + 1);
 
-        String pastTheGap = null;
-
-        for (Map.Entry<List<Edge>, String> each : routesToLowerFront().entrySet())
-        {
-            if (each.getKey().equals(route)) pastTheGap = each.getValue();
-        }
+        String pastTheGap = loopSays(route);
 
         assertNotNull(gapNamedBy(pastTheGap), "a train of " + (gap + 1) + " units - one more than the refusal allows - is"
             + " not refused for its own tail: " + pastTheGap);
@@ -361,9 +362,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
         // clear, so a train one unit past the figure is kept off LowerFront only if every route there refuses it.
         for (Map.Entry<List<Edge>, String> each : routesToLowerFront().entrySet())
         {
-            assertNotNull(gapNamedBy(each.getValue()), "a train of " + (gap + 1) + " units is not refused for its own tail"
-                + " on one of the ways to LowerFront, so it is still offered there: " + each.getKey() + " - "
-                + each.getValue());
+            assertNotNull(gapNamedBy(loopSays(each.getKey())), "a train of " + (gap + 1) + " units is not refused for its"
+                + " own tail on one of the ways to LowerFront: " + each.getKey() + " - " + loopSays(each.getKey()));
         }
     }
 
@@ -614,8 +614,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         java.lang.reflect.Field startField = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start");
 
-        // THE CONTROL: four units is gone in time, and the planner finds a way.
-        standItAsArrived(4);
+        // THE CONTROL: no length filled in, and the planner finds a way.
+        standItAsArrived(0);
 
         org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
 
@@ -631,7 +631,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
         }
 
-        assertTrue(anyPlanned, "control: Return Home finds no way for a 4-unit train from BottomSecondary to LowerFront,"
+        assertTrue(anyPlanned, "control: Return Home finds no way for a train of no length from BottomSecondary to LowerFront,"
             + " so the claim below is not about the train's tail");
 
         clearTheRailway();
@@ -658,9 +658,11 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
     /**
      * Return Home judges a train it has already moved by the road it moved it along, not by the railway's record
-     * (OB-073).
+     * (OB-073): the loop, the switch under a train driven to BottomSecondary (OB-745), and the one under a train it took
+     * from ParkingTrack12 to LowerFront and turned there (OB-741).
      *
-     * MUTATION: judge the moved train by the railway's record of its square, and this fails.
+     * MUTATION: judge the moved train by the railway's record of its square, or in `TrainFit.bodyOfATrainAt` learn no legs
+     * where the road is given, and this fails.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -674,7 +676,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         // Nothing on the railway at BottomSecondary: the train is there only in the plan.
         clearTheRailway();
 
-        for (int length : new int[] {4, 20})
+        for (int length : new int[] {0, 2, 20})
         {
             train.setTrainLength(length);
 
@@ -700,16 +702,475 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 if (planned != null) anyPlanned = true;
             }
 
-            if (length == 4)
+            if (length == 0)
             {
-                assertTrue(anyPlanned, "control: Return Home plans no way for a 4-unit train it has moved to BottomSecondary"
+                assertTrue(anyPlanned, "control: Return Home plans no way for a train of no length it has moved to BottomSecondary"
                     + " on to LowerFront, so the claim below is not about the train's tail");
             }
             else
             {
-                assertFalse(anyPlanned, "Return Home planned a 20-unit train it had moved to BottomSecondary, down RampDown,"
+                assertFalse(anyPlanned, "Return Home planned a " + length + "-unit train it had moved to BottomSecondary, down RampDown,"
                     + " on round to LowerFront into its own tail - it judged the train by the railway's record of the"
                     + " square, where nothing stands (TDA-C3)");
+            }
+        }
+    }
+
+    /** The same of its own move from ParkingTrack12 to LowerFront, turned there: on over the switch at 10,14 for a train of 1 only. */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testReturnHomeMovesNoSwitchUnderATrainItTurned() throws Exception
+    {
+        java.lang.reflect.Method route = plannersRoute();
+
+        Edge in = null;
+        for (Edge out : layout.getNeighbors(layout.getPoint("ParkingTrack12")))
+        {
+            if (lowerFront.contains(out.getEnd()) && out.getEnd().isTerminus()) in = out;
+        }
+        assertNotNull(in, "precondition: no rail from ParkingTrack12 to where trains turn at LowerFront");
+
+        for (int length : new int[] {1, 2, 3})
+        {
+            train.setTrainLength(length);
+
+            org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+            Map<Locomotive, List<Edge>> moved = new java.util.HashMap<>();
+            moved.put(train, Arrays.asList(in));
+            Reflect.field(org.traincontrol.automation.HomeStaging.class, "movedAlong").set(staging, moved);
+
+            Map<Point, Locomotive> state = new java.util.LinkedHashMap<>();
+            state.put(in.getEnd(), train);
+
+            Object planned = route.invoke(staging, state, new java.util.HashSet<String>(), train, in.getEnd(),
+                layout.getPoint("ParkingTrack11"));
+            assertEquals(planned != null, length == 1, "a train of " + length + " Return Home took from ParkingTrack12 to"
+                + " LowerFront and turned, on to ParkingTrack11: " + planned);
+        }
+    }
+
+    /**
+     * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
+     * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
+     * its cars are across it (OB-741).  A train of 1 stops short of the switch and goes, as does one with no length.
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, and this fails.
+     */
+    @Test
+    public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
+    {
+        // The first station that way, by LowerFrontPre, too short for a train of 4
+        Point beyond = layout.getPoint("ParkingTrack11");
+        layout.setSimulate(true);
+
+        for (int length : new int[] {4, 2, 1, 0})
+        {
+            train.setTrainLength(length);
+            assertTrue(layout.moveLocomotive(OUR_TRAIN, "ParkingTrack12", true), "precondition: no ParkingTrack12");
+
+            try
+            {
+                List<Edge> in = null;
+                for (List<Edge> path : layout.getPossiblePaths(train, true))
+                {
+                    if (path.size() == 1 && lowerFront.contains(path.get(0).getEnd()) && path.get(0).getEnd().isTerminus()) in = path;
+                }
+                assertNotNull(in, "precondition: ParkingTrack12 offers no way to LowerFront for a train of " + length);
+                assertTrue(layout.journeys().executePathByHand(in, train, 40, null, -1), "precondition: it did not go there");
+
+                Point at = layout.getLocomotiveLocation(train);
+                Edge other = null;
+                for (Edge out : layout.getNeighbors(at)) if (out.getEnd().getName().startsWith("LowerFrontPre")) other = out;
+                assertNotNull(other, "precondition: no rail from " + at + " to LowerFrontPre");
+
+                boolean goes = length < 2;
+                String which = "a train of " + length + " turned at LowerFront with its cars back to ParkingTrack12";
+
+                boolean offered = false;
+                for (List<Edge> path : layout.getPossiblePaths(train, false)) offered |= path.get(0) == other;
+                assertEquals(offered, goes, which + ": offered LowerFrontPre over the switch at 10,14");
+                assertEquals(layout.isPathClear(Arrays.asList(other), train, false), goes, which + ": the path check itself");
+
+                List<Edge> picked = layout.pickPath(train);
+                assertTrue(goes || picked == null || picked.get(0) != other, which + ": autonomy picks " + picked);
+
+                assertEquals(plansAWay(layout, at, beyond), goes, which + ": Return Home plans it over the switch");
+
+                String said = layout.explainDestinations(train, true).get(beyond.getName());
+                if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
+                    Reflect.method(Layout.class, "placeNameOf", Edge.class).invoke(null, other)), which + ": Why Not Moving?");
+            }
+            finally
+            {
+                layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
+            }
+        }
+    }
+
+    /**
+     * Put down by hand at BottomSecondary, the question of its tail closed, a train lies on Switch 99 whichever way it
+     * came: no route wants it otherwise, by the menu, by hand or in a plan (OB-752).
+     *
+     * MUTATION: in `StandingTrains.claimUpToWhereTheRailsPart` keep no legs, and this fails.
+     */
+    @Test
+    public void testNoSwitchIsSetUnderATrainPutDownByHand() throws Exception
+    {
+        layout.setSimulate(true);
+        clearSensors();
+        for (int length : new int[] {0, 2, 5})
+        {
+            standItAsArrived(length);
+            atBottomSecondary.setArrivedAlong(null);
+            boolean menu = false;
+            for (List<Edge> path : layout.getPossiblePaths(train, false)) menu |= lowerFront.contains(path.get(path.size() - 1).getEnd());
+            List<String> planned = new ArrayList<>();
+            for (Point end : lowerFront)
+            {
+                if (plansAWay(layout, atBottomSecondary, end)) planned.add(end.getName());
+            }
+            assertEquals(menu, length == 0, "a train of " + length + " put down at BottomSecondary: LowerFront in the menu");
+            assertEquals(!planned.isEmpty(), length == 0, "a train of " + length + " put down there: Return Home plans " + planned);
+            if (length == 0) continue;
+
+            assertEquals(sentByHand(routesToLowerFront().keySet(), "Switch 99"), "[]", "a train of " + length + " was sent");
+        }
+    }
+
+    /**
+     * Nothing is set at a crossing drawn on two squares, so a train whose cars lie on it goes round and over its other
+     * track, though the two rails want Switch 201 differently; cars on that switch keep the train off it (OB-760).
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body leave out the question of `neverSet`, or do not write it
+     * in `AutonomyBuilder`, and this fails.
+     */
+    @Test
+    public void testATrainComesBackOverACrossingOnTwoSquares() throws Exception
+    {
+        Layout balloon = drawn("CUSTOM_PERM_Y 5 5 0, CUSTOM_PERM_Y 5 6 2, STRAIGHT 6 5 0, STRAIGHT 6 6 0, CURVE 7 6 2, "
+            + "SWITCH_LEFT 7 5 1 201, STRAIGHT 8 5 0, T 9 5, A 4 5, STRAIGHT 3 5 0, STRAIGHT 2 5 0, CURVE 1 5 0, "
+            + "CURVE 1 6 1, STRAIGHT 2 6 0, STRAIGHT 3 6 0, B 4 6, SWITCH_RIGHT 10 5 3 202, C 11 5, CURVE 12 5 3, "
+            + "CURVE 12 6 2, STRAIGHT 11 6 0, CURVE 10 6 1");
+
+        for (int length = 2; length <= 6; length++)
+        {
+            assertGoesOn(balloon, length, length <= 5, "T,A", "A,B,T");
+            assertGoesOn(balloon, length, length <= 4, "T,B", "B,A,T");
+        }
+    }
+
+    /**
+     * Nor at a permanent turnout on its own: a train that drives on comes back over it by its other leg.  The switch behind
+     * it in the same railway keeps its cars' leg (OB-760).
+     *
+     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, and this
+     * fails.
+     */
+    @Test
+    public void testATrainComesBackOverAPermanentTurnout() throws Exception
+    {
+        Layout ring = drawn("U 2 4, STRAIGHT 3 4 0, STRAIGHT 4 4 0, STRAIGHT 5 4 0, STRAIGHT 6 4 0, STRAIGHT 7 4 0, CURVE 8 4 3, "
+            + "CURVE 8 5 2, SWITCH_LEFT 7 5 1 201, CURVE 7 6 2, STRAIGHT 6 5 0, A 5 5, STRAIGHT 4 5 0, "
+            + "STRAIGHT 6 6 0, B 5 6, STRAIGHT 4 6 0, CURVE 3 6 1, CUSTOM_PERM_RIGHT 3 5 3, W 2 5, CURVE 1 5 1, "
+            + "CURVE 1 4 0");
+
+        for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
+        for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+    }
+
+    /**
+     * A railway drawn square by square ("type x y orientation address", or a station's letter and place), each of length 1,
+     * the current one for the rest of the claim.
+     */
+    private static Layout drawn(String squares) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 14, 8, null, null);
+        page.setPageId("1");
+        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-drawn").toFile();
+        AutonomySession drawn = new AutonomySession(folder);
+        Map<TileKey, String> stations = new java.util.LinkedHashMap<>();
+        for (String square : squares.split(", "))
+        {
+            String[] s = square.split(" ");
+            int x = Integer.parseInt(s[1]), y = Integer.parseInt(s[2]), address = s.length > 4 ? Integer.parseInt(s[4]) : 0;
+            if (s.length > 3) Diagrams.put(page, componentType.valueOf(s[0]), x, y, Integer.parseInt(s[3]), address, address);
+            else
+            {
+                stations.put(new TileKey("main", x, y), s[0]);
+                Diagrams.feedback(page, x, y, 220 + stations.size(), 220 + stations.size());
+            }
+        }
+        model.wireComponents(page, null);
+        try
+        {
+            drawn.open(Arrays.asList(page));
+            drawn.initialize("Main");
+            for (TileKey station : stations.keySet())
+            {
+                drawn.stations().setStation(station, true);
+                drawn.stations().setPointName(station, stations.get(station));
+            }
+            drawn.directions().allowEveryPath();
+            support.TileLengths.measureEveryTileAs(drawn, 1);
+            Layout built = Layout.fromJSON(drawn.buildConfiguration(), model);
+            assertTrue(built.isValid(), "precondition: the drawn railway does not build");
+            built.runs().makeCurrent();
+            built.setSimulate(true);
+            return built;
+        }
+        finally
+        {
+            support.Trees.delete(folder);
+        }
+    }
+
+    /**
+     * Drives the train in over these stations and asks whether it may go on over those: in the menu, by autonomy, in a plan
+     * and by hand.  Where it may not, its cars are said to be across.
+     */
+    private static void assertGoesOn(Layout on, int length, boolean goes, String in, String round) throws Exception
+    {
+        String which = "a train of " + length + " driven " + in + ", on over " + round;
+        train.setTrainLength(length);
+        for (Point p : on.getPoints())
+        {
+            p.setLocomotive(null);
+            p.setActive(true);
+            p.setAutoDestination(true);
+        }
+        List<Edge> came = way(on, null, in);
+        assertNotNull(came, "precondition: no way " + in + " in " + on.getEdges());
+        came.get(0).getStart().setLocomotive(train);
+        clearSensors(on);
+        assertTrue(on.journeys().executePathByHand(came, train, 40, null, -1), "precondition: it was not driven " + in + ": " + Layout.getLastError());
+        clearSensors(on);
+
+        Point at = came.get(came.size() - 1).getEnd();
+        List<Edge> out = way(on, at, round);
+        assertNotNull(out, "precondition: no way " + round + " in " + on.getEdges());
+        Point end = out.get(out.size() - 1).getEnd();
+        // Autonomy has this way and no other to choose
+        for (Point p : on.getPoints())
+        {
+            p.setAutoDestination(p == end);
+            p.setActive(Arrays.asList(round.split(",")).contains(p.getName().split(" ")[0]));
+        }
+
+        String why = on.debugPath(train, at, end).get(out);
+        assertEquals(on.getPossiblePaths(train, false).contains(out), goes, which + ": offered in the menu; " + why);
+        assertEquals(out.equals(on.pickPath(train)), goes, which + ": picked by autonomy");
+        assertEquals(plansAWay(on, at, end), goes, which + ": planned by Return Home");
+        assertEquals(saysItsCarsAreAcross(why), !goes, which + ": the reason is " + why);
+        assertEquals(on.journeys().executePathByHand(out, train, 40, null, -1), goes, which + ": sent by hand");
+    }
+
+    /** The rails over these stations, from this copy of the first where one is given; null where there is no such way. */
+    private static List<Edge> way(Layout on, Point from, String stations)
+    {
+        String[] names = stations.split(",", 2);
+        if (names.length < 2) return new ArrayList<>();
+        for (Edge rail : on.getEdges())
+        {
+            if (from == null ? !rail.getStart().getName().startsWith(names[0]) : rail.getStart() != from) continue;
+            List<Edge> rest = rail.getEnd().getName().startsWith(names[1].split(",")[0]) ? way(on, rail.getEnd(), names[1]) : null;
+            if (rest == null) continue;
+            rest.add(0, rail);
+            return rest;
+        }
+        return null;
+    }
+
+    /**
+     * Put down by hand at BottomInnerOtherside, the question of its tail closed, a train of 3 lies on Switch 103 or on
+     * Switch 10: a route that sets both otherwise is not in the menu, sent by hand, picked by autonomy or planned
+     * (OB-761).  Its cars short of both switches, it goes.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` keep no way in, and this fails.
+     */
+    @Test
+    public void testNoSwitchIsSetWhicheverWayATrainPutDownCameIn() throws Exception
+    {
+        Point at = layout.getPoint("BottomInnerOtherside"), end = layout.getPoint("BottomMainA (eastbound)");
+        layout.setSimulate(true);
+        clearSensors();
+        try
+        {
+            for (int length : new int[] {0, 2, 3, 4, 5})
+            {
+                String which = "a train of " + length + " put down at BottomInnerOtherside";
+                boolean goes = length < 3;
+                train.setTrainLength(length);
+                assertTrue(layout.moveLocomotive(OUR_TRAIN, at.getName(), true), "precondition: " + which);
+                at.setArrivedFrom("W");
+                at.setArrivedAlong(null);
+
+                java.util.Set<String> menu = new java.util.TreeSet<>();
+                for (List<Edge> path : layout.getPossiblePaths(train, false)) menu.add(path.get(path.size() - 1).getEnd().getName());
+                assertEquals(menu.contains(end.getName()), goes, which + ": the menu has " + menu);
+                if (length == 3) assertEquals(menu.toString(), "[BottomInner (northbound)]", which + ": the way clear of both switches");
+                List<Edge> picked = layout.pickPath(train);
+                assertEquals(picked != null, length < 4, which + ": autonomy picks " + picked);
+                if (length == 3) assertTrue(menu.contains(picked.get(picked.size() - 1).getEnd().getName()), which + ": autonomy picks " + picked);
+                assertEquals(plansAWay(layout, at, end), goes, which + ": Return Home plans it");
+                if (goes) continue;
+
+                assertEquals(sentByHand(layout.debugPath(train, at, end).keySet(), "Switch 103", "Switch 10"), "[]", which + " was sent");
+                String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? says " + said);
+            }
+        }
+        finally
+        {
+            layout.moveLocomotive(null, at.getName(), true);
+        }
+    }
+
+    /** The routes the train was sent by hand, and the switches that moved as it left. */
+    private static String sentByHand(java.util.Collection<List<Edge>> routes, String... switches) throws Exception
+    {
+        List<String> out = new ArrayList<>(), was = new ArrayList<>(), now = new ArrayList<>();
+        for (String each : switches) was.add(each + model.getAccessoryByName(each).isSwitched());
+        train.setCallback(Layout.CB_ROUTE_START, z ->
+        {
+            for (String each : switches) now.add(each + model.getAccessoryByName(each).isSwitched());
+            now.removeAll(was);
+            out.addAll(now);
+        });
+        try
+        {
+            assertFalse(routes.isEmpty(), "precondition: no route to send it by");
+            for (List<Edge> path : routes) if (layout.journeys().executePathByHand(path, train, 40, null, -1)) out.add("sent " + path);
+        }
+        finally
+        {
+            train.setCallback(Layout.CB_ROUTE_START, z -> { });
+        }
+        return out.toString();
+    }
+
+    /** Return Home's own search for a clear route. */
+    private static java.lang.reflect.Method plannersRoute() throws Exception
+    {
+        return Reflect.method(org.traincontrol.automation.HomeStaging.class,
+            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+    }
+
+    /** Whether Return Home finds the train a clear way between these, this railway as it stands. */
+    private static boolean plansAWay(Layout on, Point at, Point end) throws Exception
+    {
+        org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(on);
+        Object start = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start").get(staging);
+        return plannersRoute().invoke(staging, start, new java.util.HashSet<String>(), train, at, end) != null;
+    }
+
+    private static void clearSensors()
+    {
+        clearSensors(layout);
+    }
+
+    private static void clearSensors(Layout on)
+    {
+        for (Point p : on.getPoints()) if (p.hasS88()) model.setFeedbackState(p.getS88(), false);
+    }
+
+    /**
+     * A train that drives on is not sent round over another leg of a switch its cars stand on, which would be set under
+     * them as it leaves (OB-745): Switch 99 at 14,11 from BottomSecondary to LowerFront, Switch 103 at 12,5 from
+     * BottomInnerOtherside to BottomMainA.  Neither the hand send, the menu, autonomy nor Return Home sends it, and Why Not
+     * Moving? says its cars are across.  With no length, or one short of the switch, it goes.
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, and this fails.
+     */
+    @Test
+    public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
+    {
+        layout.setSimulate(true);
+
+        for (String each : new String[] {"RampDown (southbound),BottomSecondary,LowerFront (eastbound),Switch 99,2,0",
+            "BottomInner (northbound),BottomInnerOtherside,BottomMainA (eastbound),Switch 103,3,2"})
+        {
+            String[] c = each.split(",");
+            Point end = layout.getPoint(c[2]);
+            org.traincontrol.base.Accessory points = model.getAccessoryByName(c[3]);
+
+            for (int n = 4; n < 6; n++)
+            {
+                int length = Integer.parseInt(c[n]);
+                boolean goes = n == 5;
+                String which = "a train of " + length + " at " + c[1] + " with its cars back to " + c[0] + ", on to " + c[2];
+
+                clearSensors();
+                train.setTrainLength(length);
+                assertTrue(layout.moveLocomotive(OUR_TRAIN, c[0], true), "precondition: no " + c[0]);
+
+                try
+                {
+                    List<Edge> in = null;
+                    for (List<Edge> path : layout.getPossiblePaths(train, true))
+                    {
+                        if (path.size() <= 3 && path.get(path.size() - 1).getEnd().getName().equals(c[1])) in = path;
+                    }
+                    assertNotNull(in, "precondition: " + c[0] + " offers no way to " + c[1]);
+                    assertTrue(layout.journeys().executePathByHand(in, train, 40, null, -1), "precondition: it did not go there");
+
+                    // No sensor in the way, so that what refuses is the rule
+                    clearSensors();
+
+                    // The way round that wants the switch as the cars do not have it
+                    Point at = layout.getLocomotiveLocation(train);
+                    Object lies = in.get(in.size() - 1).getConfigCommands().get(c[3]);
+                    assertNotNull(lies, "precondition: the way in does not set " + c[3]);
+                    List<Edge> round = null;
+                    List<List<Edge>> seen = new ArrayList<>();
+                    for (List<Edge> path; round == null && (path = layout.bfs(at, end, seen)) != null; seen.add(path))
+                    {
+                        for (Edge e : path)
+                        {
+                            Object wants = e.getConfigCommands().get(c[3]);
+                            if (wants != null && wants != lies) round = path;
+                        }
+                    }
+                    assertNotNull(round, "precondition: no way round to " + c[2] + " by the other leg of " + c[3]);
+
+                    boolean was = points.isSwitched();
+                    boolean offered = false;
+                    for (List<Edge> path : layout.getPossiblePaths(train, false)) offered |= path.equals(round);
+
+                    if (!goes)
+                    {
+                        List<String> set = new ArrayList<>();
+                        train.setCallback(Layout.CB_ROUTE_START, z ->
+                        {
+                            if (points.isSwitched() != was) set.add(c[3] + " set at speed " + z.getSpeed() + ", standing at " + at);
+                        });
+                        boolean sent;
+                        try
+                        {
+                            sent = layout.journeys().executePathByHand(round, train, 40, null, -1);
+                        }
+                        finally
+                        {
+                            train.setCallback(Layout.CB_ROUTE_START, z -> { });
+                        }
+                        assertEquals(set.toString(), "[]", which + ": the switch moved under its cars");
+                        assertFalse(sent, which + ": sent by hand");
+
+                        List<Edge> picked = layout.pickPath(train);
+                        assertNotNull(picked, which + ": autonomy has no way left at all");
+                        assertNotEquals(picked, round, which + ": autonomy picks it");
+                        String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                        assertTrue(said.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN, "|").split("\\|")[0]),
+                            which + ": Why Not Moving? says " + said);
+                    }
+                    assertEquals(offered, goes, which + ": offered in the menu");
+                    assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");
+
+                    assertEquals(plansAWay(layout, at, end), goes, which + ": Return Home plans it over the switch");
+                }
+                finally
+                {
+                    layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
+                }
             }
         }
     }

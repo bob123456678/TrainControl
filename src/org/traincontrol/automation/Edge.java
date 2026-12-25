@@ -134,11 +134,9 @@ public class Edge
             Accessory.accessoryDecoderType protocol = rc.getProtocol();
             Accessory.accessoryType type = Accessory.stringToAccessoryType(rc.getAccessoryType());
             
-            // No accessory is registered at this address - getAccessoryByName above already falls back
-            // to the address and protocol encoded in the name, so a signal and a switch at the same
-            // address resolve to each other.  There is therefore nothing here to conflict with: the two
-            // are the same decoder, and the type only selects how it is displayed.  Note we must not
-            // look the address up via getAccessoryByAddress, which would invent an accessory here.
+            // No accessory is registered at this address: getAccessoryByName above also tries the address and protocol
+            // in the name, so a signal and a switch at one address resolve to each other, and nothing conflicts.  Do
+            // not look it up via getAccessoryByAddress, which would invent an accessory here.
             if (type == Accessory.accessoryType.SIGNAL)
             {
                 control.newSignal(address, protocol, false);
@@ -314,7 +312,6 @@ public class Edge
      * The places this edge runs over, in order from its start, and what each measures (OB-207); empty for old configs.
      */
     private List<String> placeIds = Collections.emptyList();
-
     private List<Integer> placeLengths = Collections.emptyList();
 
     /**
@@ -371,6 +368,9 @@ public class Edge
     {
         return id != null && this.answeredPlaces.contains(id);
     }
+
+    /** The places of permanent turnouts, where no route sets anything (OB-760).  Not exported. */
+    final java.util.Set<String> neverSet = new java.util.HashSet<>();
 
     /**
      * What Mass Assign Lengths would ask a length for, place by place (OB-297); empty before `knowsPiecesToMeasure`.
