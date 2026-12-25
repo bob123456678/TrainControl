@@ -23,6 +23,7 @@ public interface DiagramEditing
     boolean isAutonomyMode();
     void arriveOn(String page);
     void stepOutFor(Runnable work);
+    int followPage(String page, String to);
     java.awt.Frame frame();
 
     LayoutLabel trainClicked(MouseEvent e);

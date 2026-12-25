@@ -3490,7 +3490,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         // The diagram follows the dropdown, not OK, so the square is shown while choosing; by hand for the combo box.
         final JComboBox<String> choice = new JComboBox<>(labels.toArray(new String[0]));
-
+        UiStyle.plain((JComponent) choice.getRenderer());
         choice.addActionListener(e ->
         {
             int at = choice.getSelectedIndex();

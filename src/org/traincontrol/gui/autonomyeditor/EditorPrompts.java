@@ -20,6 +20,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
@@ -202,7 +203,7 @@ final class EditorPrompts
         {
             // describeTile, not getPointName: an entry that lost its name would render with no text at all;
             // testEditorSurfaceRules pins the caption rule here as there.
-            JCheckBox box = new JCheckBox(editor.describeTile(tile), already.contains(tile));
+            JCheckBox box = UiStyle.plain(new JCheckBox(editor.describeTile(tile), already.contains(tile)));
 
             box.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
 
