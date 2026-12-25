@@ -2654,7 +2654,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
         if (way.equals("cancel")) closeBy(window, "ui.cancel");
         else if (way.equals("setup"))
         {
-            SwingUtilities.invokeLater(() -> EditorWindow.switchTo(window, MAIN, true));
+            SwingUtilities.invokeLater(() -> EditorWindow.switchTo(window, window.getMarklinLayout().getName(), true));
             assertTrue(Components.waitFor(window::isAutonomyMode, 15000), "the setup did not open");
         }
         else Components.run(() ->
