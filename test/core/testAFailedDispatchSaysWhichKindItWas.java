@@ -1653,7 +1653,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train that turned at a point on its way and fails as it is back there, before it is turned again, is recorded as
      * turned at none (OB-726).
      *
-     * MUTATION: in `Journeys.executePath`'s catch, count a turn at an earlier milestone (`mine.turnedAt > 0`).
+     * MUTATION: in `Journeys.executePath`'s catch, count a turn at an earlier milestone (`mine.milestonesAtTurn > 0`).
      */
     @Test
     public void testATripFailingWhereItTurnedOnItsLastPassIsNotToldAsTurned() throws Exception

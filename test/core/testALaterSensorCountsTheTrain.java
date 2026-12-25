@@ -401,8 +401,7 @@ public class testALaterSensorCountsTheTrain
      * turned, keep no route waiting (OB-726).
      *
      * MUTATION: in `Journeys.aLaterSensorIsPressed`, count a point ever reached as passed (`lastIndexOf` below 0), and it
-     * is told no; count none (drop `lastIndexOf`), take `turnedAt` for `turnedAt - 1`, or read the route from its start, and a route is kept
-     * waiting.
+     * is told no; count none (drop `lastIndexOf`), drop the `- 1`, or read the route from its start, and a route is kept waiting.
      */
     @Test
     public void testOnARouteAskingAtASensorTheWayComesBackToIsToldYes() throws Exception
