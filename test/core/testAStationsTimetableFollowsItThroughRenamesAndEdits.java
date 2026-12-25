@@ -1354,46 +1354,68 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
     /**
      * A journey 3.1.7 saved along an s88 double curve's other curve, a Point then and none now, goes along the one rail there,
-     * in the timetable and as the road a standing train came along; past two such curves too (OB-770).
+     * in the timetable and as the road a standing train came along; past two such curves too, with track on the contact's
+     * curves or without (OB-770).  Legs by way of a square the rail does not pass, and a leg that is a rail, stay as they are.
      *
-     * MUTATION: in `SessionEdits.joinAlongTheOtherCurve` join two legs only, or no road, and this fails.
+     * MUTATION: in `SessionEdits.joinAlongTheOtherCurve` join two legs only, or no road, or without asking the rail's squares,
+     * or on past a leg `rails` holds, and this fails.
      */
     @Test
     public void testAJourneyAlongADoubleCurvesOtherCurveIsKept() throws Exception
     {
-        // Track on each contact curve too, or its sensor is no Point at all
-        LayoutDiagram page = pageOf("FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK_DOUBLE_CURVE 3 2 2",
+        // The last three are the track on the contacts' curves, without which their sensors are no Points at all
+        String[] tiles = {"FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK_DOUBLE_CURVE 3 2 2",
             "FEEDBACK 4 2 0", "STRAIGHT 5 2 0", "FEEDBACK_DOUBLE_CURVE 6 2 1", "STRAIGHT 6 3 1", "FEEDBACK 6 4 1", "STRAIGHT 4 3 0",
-            "STRAIGHT 3 1 1", "STRAIGHT 7 2 0");
-        session.open(Arrays.asList(page));
-        session.initialize("curves");
-
-        String[] named = {"West 1 3", "Low 3 3", "High 3 2", "Mid 4 2", "Far 6 2", "End 6 4"};
-        for (int i = 0; i < named.length; i++)
+            "STRAIGHT 3 1 1", "STRAIGHT 7 2 0"};
+        for (int without = 0; without < 4; without += 3)
         {
-            String[] each = named[i].split(" ");
-            TileKey at = onMain(Integer.parseInt(each[1]), Integer.parseInt(each[2]));
-            session.stations().setPointName(at, each[0]);
-            if (i % 5 == 0 || i == 3) session.stations().setStation(at, true);
-            if (i % 5 == 0) session.stations().setPointFlag(at, AutonomyBuilder.CAN_REVERSE, true);
-        }
+            session.open(Arrays.asList(pageOf(Arrays.copyOf(tiles, tiles.length - without))));
+            session.initialize("curves" + without);
 
-        // As 3.1.7 wrote them
-        String[] way = {"West", "Low (eastbound)", "High (northbound)", "Mid (eastbound)", "Far (eastbound)", "End"};
-        org.json.JSONArray path = new org.json.JSONArray(), road = new org.json.JSONArray();
-        for (int i = 0; i + 1 < way.length; i++)
-        {
-            path.put(new org.json.JSONObject().put("start", way[i]).put("end", way[i + 1]));
-            road.put(new org.json.JSONArray(Arrays.asList(way[i], way[i + 1])));
-        }
-        session.fold().setGlobal("timetable", new org.json.JSONArray().put(new org.json.JSONObject().put("loc", "X").put("path", path)));
-        session.trains().placeLocomotive(onMain(6, 4), "X");
-        session.trains().setArrivedAlong(onMain(6, 4), road.toString());
-        session.rebuild();
+            String[] named = {"West 1 3", "Low 3 3", "High 3 2", "Mid 4 2", "Far 6 2", "End 6 4"};
+            for (int i = 0; i < named.length; i++)
+            {
+                String[] each = named[i].split(" ");
+                TileKey at = onMain(Integer.parseInt(each[1]), Integer.parseInt(each[2]));
+                session.stations().setPointName(at, each[0]);
+                if (i % 5 == 0 || i == 3) session.stations().setStation(at, true);
+                if (i % 5 == 0) session.stations().setPointFlag(at, AutonomyBuilder.CAN_REVERSE, true);
+            }
 
-        assertTheTimetableIsLoadable(session, "the upgrade", 1);
-        assertEquals(legsOfTheTimetable(session), Arrays.asList("West -> Mid (eastbound)"));
-        assertEquals(String.valueOf(session.trains().getArrivedAlong(onMain(6, 4))), "[[\"West\",\"Mid (eastbound)\"],[\"Mid (eastbound)\",\"End\"]]");
+            // As 3.1.7 wrote them
+            String[] way = {"West", "Low (eastbound)", "High (northbound)", "Mid (eastbound)", "Far (eastbound)", "End"};
+            org.json.JSONArray path = new org.json.JSONArray(), road = new org.json.JSONArray();
+            for (int i = 0; i + 1 < way.length; i++)
+            {
+                path.put(new org.json.JSONObject().put("start", way[i]).put("end", way[i + 1]));
+                road.put(new org.json.JSONArray(Arrays.asList(way[i], way[i + 1])));
+            }
+            org.json.JSONArray table = new org.json.JSONArray().put(new org.json.JSONObject().put("loc", "X").put("path", path));
+            String[][] asTheyAre = {{"West -> Far (eastbound)", "Far (eastbound) -> Mid (eastbound)"}, {"West -> Low (eastbound)", "West -> Mid (eastbound)"}};
+            for (String[] legs : asTheyAre)
+            {
+                path = new org.json.JSONArray();
+                for (String leg : legs) path.put(new org.json.JSONObject().put("start", leg.split(" -> ")[0]).put("end", leg.split(" -> ")[1]));
+                table.put(new org.json.JSONObject().put("loc", "X").put("path", path));
+            }
+            session.fold().setGlobal("timetable", table);
+            session.trains().placeLocomotive(onMain(6, 4), "X");
+            session.trains().setArrivedAlong(onMain(6, 4), road.toString());
+            session.rebuild();
+
+            List<List<String>> now = new ArrayList<>();
+            for (Object entry : new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable"))))
+            {
+                now.add(new ArrayList<>());
+                for (Object leg : ((org.json.JSONObject) entry).getJSONArray("path"))
+                {
+                    now.get(now.size() - 1).add(((org.json.JSONObject) leg).get("start") + " -> " + ((org.json.JSONObject) leg).get("end"));
+                }
+            }
+            assertEquals(now, Arrays.asList(Arrays.asList("West -> Mid (eastbound)", "Mid (eastbound) -> End"), Arrays.asList(asTheyAre[0]),
+                Arrays.asList(asTheyAre[1])), "without " + without);
+            assertEquals(String.valueOf(session.trains().getArrivedAlong(onMain(6, 4))), "[[\"West\",\"Mid (eastbound)\"],[\"Mid (eastbound)\",\"End\"]]", "without " + without);
+        }
     }
 
     /** The page `main` of these squares ("type x y orientation"), each sensor with an address of its own. */
