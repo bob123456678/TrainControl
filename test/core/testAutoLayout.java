@@ -835,7 +835,7 @@ public class testAutoLayout
 
             java.lang.reflect.Method part = Class.forName("org.traincontrol.automation.StandingTrains")
                 .getDeclaredMethod("claimUpToWhereTheRailsPart", List.class, org.traincontrol.base.Locomotive.class,
-                java.util.Map.class, java.util.Set.class, int.class, java.util.Map.class);
+                java.util.Map.class, java.util.Set.class, int.class, Class.forName("org.traincontrol.automation.TrainFit$Body"));
 
             part.setAccessible(true);
 

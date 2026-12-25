@@ -808,6 +808,50 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * Put down by hand at BottomSecondary, the question of its tail closed, a train lies on Switch 99 whichever way it
+     * came: no route wants it otherwise, by the menu, by hand or in a plan (OB-752).
+     *
+     * MUTATION: in `StandingTrains.claimUpToWhereTheRailsPart` keep no legs, and this fails.
+     */
+    @Test
+    public void testNoSwitchIsSetUnderATrainPutDownByHand() throws Exception
+    {
+        org.traincontrol.base.Accessory points = model.getAccessoryByName("Switch 99");
+        layout.setSimulate(true);
+        clearSensors();
+        for (int length : new int[] {0, 2, 5})
+        {
+            standItAsArrived(length);
+            atBottomSecondary.setArrivedAlong(null);
+            boolean was = points.isSwitched(), menu = false;
+            for (List<Edge> path : layout.getPossiblePaths(train, false)) menu |= lowerFront.contains(path.get(path.size() - 1).getEnd());
+            List<String> set = new ArrayList<>(), planned = new ArrayList<>();
+            for (Point end : lowerFront)
+            {
+                org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+                Object start = Reflect.field(org.traincontrol.automation.HomeStaging.class, "start").get(staging);
+                if (plannersRoute().invoke(staging, start, new java.util.HashSet<String>(), train, atBottomSecondary, end) != null)
+                    planned.add(end.getName());
+            }
+            assertEquals(menu, length == 0, "a train of " + length + " put down at BottomSecondary: LowerFront in the menu");
+            assertEquals(!planned.isEmpty(), length == 0, "a train of " + length + " put down there: Return Home plans " + planned);
+            if (length == 0) continue;
+
+            train.setCallback(Layout.CB_ROUTE_START, z -> { if (points.isSwitched() != was) set.add("Switch 99 under " + length); });
+            try
+            {
+                for (List<Edge> path : routesToLowerFront().keySet())
+                    assertFalse(layout.journeys().executePathByHand(path, train, 40, null, -1), "a train of " + length + " was sent " + path);
+            }
+            finally
+            {
+                train.setCallback(Layout.CB_ROUTE_START, z -> { });
+            }
+            assertEquals(set.toString(), "[]", "the switch moved under its cars");
+        }
+    }
+
     /** Return Home's own search for a clear route. */
     private static java.lang.reflect.Method plannersRoute() throws Exception
     {

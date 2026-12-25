@@ -128,7 +128,7 @@ public final class TrainFit
     }
 
     /** The two squares an edge's road joins at one of its places, or null at its end or where the start's square is not known. */
-    private static Set<String> legsAt(Edge edge, int at)
+    static Set<String> legsAt(Edge edge, int at)
     {
         List<String> ids = edge.getPlaceIds();
         Point start = edge.getStart();
@@ -727,10 +727,14 @@ public final class TrainFit
         boolean given = road != null && !road.isEmpty();
         List<Edge> rails = owner.standingTrains().walkTail(standing, loc, given
             ? owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing) : standing.getArrivedFrom(),
-            given ? road : standing.getArrivedAlong(), new LinkedHashMap<>(), new LinkedHashMap<>(), body.reach);
+            given ? road : standing.getArrivedAlong(), new LinkedHashMap<>(), new LinkedHashMap<>(), body);
 
         // A first rail that only leaves here was picked by where it points, a guess
-        if (rails.isEmpty() || !rails.get(rails.size() - 1).getEnd().isSamePlaceAs(standing)) return body;
+        if (!rails.isEmpty() && !rails.get(rails.size() - 1).getEnd().isSamePlaceAs(standing))
+        {
+            body.legs.clear();
+            return body;
+        }
         for (Edge rail : rails)
         {
             for (int at = 0; at < rail.getPlaceIds().size(); at++)
