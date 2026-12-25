@@ -333,7 +333,8 @@ public class NetworkProxy
             }
             return reached.await(tcpConnectTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         }
-        catch (IOException e)
+        // The port reads -1 once the socket is closed
+        catch (IOException | IllegalArgumentException e)
         {
             return false;
         }
