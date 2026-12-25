@@ -733,6 +733,9 @@ public final class TrainFit
             ? owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing) : standing.getArrivedFrom(),
             given ? road : standing.getArrivedAlong(), new LinkedHashMap<>(), new LinkedHashMap<>(), body.reach);
 
+        // A first rail that only leaves here was picked by where it points, a guess
+        if (rails.isEmpty() || !rails.get(rails.size() - 1).getEnd().isSamePlaceAs(standing)) return body;
+
         for (Edge rail : rails)
         {
             for (int at = 0; at < rail.getPlaceIds().size(); at++)

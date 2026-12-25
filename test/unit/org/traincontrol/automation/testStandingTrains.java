@@ -301,7 +301,7 @@ public class testStandingTrains
      * they are known to lie, only.
      *
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body look at the first rail out alone or refuse where the roads
-     * share neither square, in `bodyOfATrainAt` drop the question of `reach`, or in `legsAt` take the start's square from its
+     * share neither square, in `bodyOfATrainAt` drop the question of `reach` or of the first rail, or in `legsAt` take the start's square from its
      * name or not at all, and this fails.  In `StandingTrains.walkOneTail` keep `sure`, and the guess fails.
      */
     @Test
@@ -370,6 +370,10 @@ public class testStandingTrains
 
             assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
         }
+
+        railway.getPoint("Y").setSquare("Y");
+        testLaterSensors.rail(railway, "Y", "CH", "Yp CH", 1, 1);
+        assertFalse(refused(railway, "", 2, rails(railway, "Y,CH")), "no rail comes in by its side, and one that leaves is a guess");
 
         railway.getPoint("K").setBlock(null);
         assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "which square K is on is not known");
