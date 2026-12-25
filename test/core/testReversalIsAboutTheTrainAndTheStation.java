@@ -1,17 +1,9 @@
 package core;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.LayoutExplanations;
@@ -19,10 +11,18 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Reflect;
+import support.Scenario;
+import support.StandingTrain;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 
 /**
  * Reversal where the locomotive is the subject (OB-456).  The reversible flag gates terminus behavior only: a
@@ -39,88 +39,33 @@ public class testReversalIsAboutTheTrainAndTheStation
 {
     private static final String PROBE = "reversal probe";
 
-    private static support.LayoutSandbox sandbox;
+    private static Scenario scenario;
     private static MarklinControlStation model;
+
+    /** This class's own; each claim says whether it can reverse. */
+    private static Locomotive loc;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        scenario = Scenario.openSimulated("live-snapshot");
 
-        model = support.TestStation.simulatedInDebug();
+        model = scenario.getModel();
 
         model.stop();
 
-        assertNotNull(model.newMM2Locomotive(PROBE, 2397), "could not create this class's train");
-    }
-
-    /** A session over his railway's pages. */
-    private static AutonomySession sessionOverHisRailway() throws Exception
-    {
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        model.getLayoutList().forEach(name -> pages.add(model.getLayout(name)));
-
-        AutonomySession made = new AutonomySession(sandbox.getFolder());
-
-        made.open(pages);
-
-        return made;
-    }
-
-    private static TileKey squareNamed(AutonomySession in, String name)
-    {
-        return in.getStore().getNamedTiles().stream()
-            .filter(key -> name.equals(in.getStore().getPointName(key))).findFirst().orElse(null);
+        loc = scenario.newTrain(PROBE, 2397);
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        try
-        {
-            if (model != null) model.deleteLoc(PROBE);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (scenario != null) scenario.close();
     }
 
-    private static Layout.ReversalPolicy answering(final boolean turn, final Point askedAbout)
+    private static boolean mayEndAt(Layout rail, Point end)
     {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(Locomotive train, Point at)
-            {
-                return turn;
-            }
-
-            @Override
-            public boolean asksAbout(Point at)
-            {
-                return at == askedAbout;
-            }
-        };
-    }
-
-    private static Point station(Layout rail, String name, int feedback, String block, boolean turns) throws Exception
-    {
-        rail.createPoint(name, true, model.newFeedback(feedback, null).getName());
-
-        Point point = rail.getPoint(name);
-
-        point.setBlock(block);
-        point.setTerminus(turns);
-
-        return point;
-    }
-
-    private static boolean mayEndAt(Layout rail, Point end, Locomotive loc) throws Exception
-    {
-        return (Boolean) Reflect.method(LayoutExplanations.class, "autonomyMayEndAt", Point.class, Locomotive.class)
-            .invoke(rail.explanations(), end, loc);
+        return Reflect.<Boolean>call(LayoutExplanations.class, rail.explanations(), "autonomyMayEndAt", end, loc);
     }
 
     /**
@@ -133,55 +78,37 @@ public class testReversalIsAboutTheTrainAndTheStation
     @Test
     public void testAReversibleTrainIsOfferedATurnAndLeavesTheOtherEnd() throws Exception
     {
-        Layout rail = new Layout(model);
+        Layout rail = TrackPlan.on(model, 3901).stations("RV_from", "RV_turn", "RV_out", "RV_stuck")
+            .line("RV_from", "RV_turn", "RV_out").rail("RV_from", "RV_stuck").layout();
 
-        Locomotive loc = model.getLocByName(PROBE);
+        Point turn = rail.getPoint("RV_turn");
+        Point stuck = rail.getPoint("RV_stuck");
 
-        Point from = station(rail, "RV_from", 3901, "RVF", false);
-        Point turn = station(rail, "RV_turn", 3902, "RVT", true);
-        Point out = station(rail, "RV_out", 3903, "RVO", false);
-        Point stuck = station(rail, "RV_stuck", 3904, "RVS", true);
+        turn.setTerminus(true);
+        stuck.setTerminus(true);
 
-        rail.createEdge("RV_from", "RV_turn");
-        rail.createEdge("RV_turn", "RV_out");
-        rail.createEdge("RV_from", "RV_stuck");
+        loc.setReversible(true);
 
-        boolean was = loc.isReversible();
+        assertTrue(rail.isOfferableToOperator(turn, loc), "a reversible train was not offered the turning copy");
+        assertTrue(mayEndAt(rail, turn), "autonomy may not send a reversible train to turn at a station with a"
+            + " road out the other end");
+        assertFalse(mayEndAt(rail, stuck), "a reversible train was sent to turn where no road leads out: it"
+            + " would stand there for good");
 
-        try
-        {
-            loc.setReversible(true);
+        // THE ROAD OUT THE OTHER END, from where it stands after the turn
+        model.setFeedbackState(turn.getS88(), false);
+        turn.setLocomotive(loc);
 
-            assertTrue(rail.isOfferableToOperator(turn, loc), "a reversible train was not offered the turning copy");
-            assertTrue(mayEndAt(rail, turn, loc), "autonomy may not send a reversible train to turn at a station with a"
-                + " road out the other end");
-            assertFalse(mayEndAt(rail, stuck, loc), "a reversible train was sent to turn where no road leads out: it"
-                + " would stand there for good");
+        assertTrue(rail.getPossiblePaths(loc, false).stream()
+            .anyMatch(path -> path.get(path.size() - 1).getEnd() == rail.getPoint("RV_out")),
+            "a reversible train standing on the turning copy found no route out the other end");
 
-            // THE ROAD OUT THE OTHER END, from where it stands after the turn
-            model.setFeedbackState(turn.getS88(), false);
-            turn.setLocomotive(loc);
+        loc.setReversible(false);
 
-            boolean leaves = false;
+        assertFalse(mayEndAt(rail, turn), "a train that cannot reverse was sent to a terminus it cannot leave");
 
-            for (List<Edge> path : rail.getPossiblePaths(loc, false))
-            {
-                if (path.get(path.size() - 1).getEnd() == out) leaves = true;
-            }
-
-            assertTrue(leaves, "a reversible train standing on the turning copy found no route out the other end");
-
-            loc.setReversible(false);
-
-            assertFalse(mayEndAt(rail, turn, loc), "a train that cannot reverse was sent to a terminus it cannot leave");
-
-            assertFalse(rail.isOfferableToOperator(turn, loc), "a train that cannot reverse was offered a turning copy"
-                + " no copy of its square faces on from");
-        }
-        finally
-        {
-            loc.setReversible(was);
-        }
+        assertFalse(rail.isOfferableToOperator(turn, loc), "a train that cannot reverse was offered a turning copy"
+            + " no copy of its square faces on from");
     }
 
     /**
@@ -194,48 +121,35 @@ public class testReversalIsAboutTheTrainAndTheStation
     @Test
     public void testTurningIsTheSetupsCallAndTheTrainsAbility() throws Exception
     {
-        Layout rail = new Layout(model);
+        Layout rail = TrackPlan.on(model, 3911).stations("TR_from").square("TRX", "TR_turn", "TR_plain").stations("TR_never")
+            .rail("TR_from", "TR_turn").rail("TR_from", "TR_plain").rail("TR_from", "TR_never").layout();
 
-        Locomotive loc = model.getLocByName(PROBE);
-
-        Point approach = station(rail, "TR_from", 3911, "TRF", false);
-        Point turning = station(rail, "TR_turn", 3912, "TRX", false);
-        Point plain = station(rail, "TR_plain", 3913, "TRX", false);
-        Point never = station(rail, "TR_never", 3914, "TRN", false);
+        Point turning = rail.getPoint("TR_turn");
+        Point plain = rail.getPoint("TR_plain");
+        Point never = rail.getPoint("TR_never");
 
         turning.setReversing(true);
 
-        rail.createEdge("TR_from", "TR_turn");
-        rail.createEdge("TR_from", "TR_plain");
-        rail.createEdge("TR_from", "TR_never");
+        Layout.ReversalPolicy turnThere = Trips.answering(true, turning);
 
         assertTrue(rail.journeys().mayReverseAt(plain), "precondition: the square does not let trains turn");
         assertFalse(rail.journeys().mayReverseAt(never), "precondition: the other square lets trains turn");
 
-        boolean was = loc.isReversible();
+        loc.setReversible(true);
 
-        try
-        {
-            loc.setReversible(true);
+        assertTrue(rail.journeys().turnsOnArrival(turning, loc, turnThere), "a reversible train told to turn at"
+            + " a square the setup lets it turn at was not turned");
+        assertFalse(rail.journeys().turnsOnArrival(turning, loc, Trips.answering(false, turning)), "a reversible train told to keep"
+            + " direction was turned");
+        assertFalse(rail.journeys().turnsOnArrival(never, loc, turnThere), "a reversible train was turned at a"
+            + " square the setup does not let trains turn at, because an answer said so");
 
-            assertTrue(rail.journeys().turnsOnArrival(turning, loc, answering(true, turning)), "a reversible train told to turn at"
-                + " a square the setup lets it turn at was not turned");
-            assertFalse(rail.journeys().turnsOnArrival(turning, loc, answering(false, turning)), "a reversible train told to keep"
-                + " direction was turned");
-            assertFalse(rail.journeys().turnsOnArrival(never, loc, answering(true, turning)), "a reversible train was turned at a"
-                + " square the setup does not let trains turn at, because an answer said so");
+        loc.setReversible(false);
 
-            loc.setReversible(false);
-
-            assertFalse(rail.journeys().turnsOnArrival(turning, loc, answering(true, turning)), "a train that cannot reverse was"
-                + " turned at a square where turning is optional");
-            assertFalse(rail.journeys().turnsOnArrival(never, loc, answering(true, turning)), "a train that cannot reverse was turned"
-                + " at a square nobody turns at");
-        }
-        finally
-        {
-            loc.setReversible(was);
-        }
+        assertFalse(rail.journeys().turnsOnArrival(turning, loc, turnThere), "a train that cannot reverse was"
+            + " turned at a square where turning is optional");
+        assertFalse(rail.journeys().turnsOnArrival(never, loc, turnThere), "a train that cannot reverse was turned"
+            + " at a square nobody turns at");
     }
 
     /**
@@ -247,11 +161,13 @@ public class testReversalIsAboutTheTrainAndTheStation
     @Test
     public void testTheTurnedTrainStandsOnTheCopyTheStationAllows() throws Exception
     {
-        Layout rail = new Layout(model);
+        Layout rail = TrackPlan.on(model, 3921).square("CPX", "CP_east", "CP_barred", "CP_turn").layout();
 
-        Point arrived = station(rail, "CP_east", 3921, "CPX", false);
-        Point barred = station(rail, "CP_barred", 3922, "CPX", false);
-        Point turning = station(rail, "CP_turn", 3923, "CPX", true);
+        Point arrived = rail.getPoint("CP_east");
+        Point barred = rail.getPoint("CP_barred");
+        Point turning = rail.getPoint("CP_turn");
+
+        turning.setTerminus(true);
 
         arrived.setCopyFacing("E");
         barred.setCopyFacing("W");
@@ -259,18 +175,22 @@ public class testReversalIsAboutTheTrainAndTheStation
 
         barred.setDestination(false);
 
-        java.lang.reflect.Method choose = Reflect.method(Journeys.class, "copyAfterTheTurn", Point.class, String.class);
-
-        assertSame(choose.invoke(rail.journeys(), arrived, "W"), turning, "the train stood on a copy trains may not arrive at, when"
+        assertSame(copyAfterTheTurn(rail, arrived, "W"), turning, "the train stood on a copy trains may not arrive at, when"
             + " a copy they may arrive at faces the same way");
 
         // A plain copy trains may arrive at is preferred to a turning one
-        Point allowed = station(rail, "CP_plain", 3924, "CPX", false);
+        Point allowed = TrackPlan.on(rail, model, 3924).onTheSensorOf("CP_east", true, "CP_plain").block("CPX", "CP_plain")
+            .layout().getPoint("CP_plain");
 
         allowed.setCopyFacing("W");
 
-        assertSame(choose.invoke(rail.journeys(), arrived, "W"), allowed, "the train stood on a turning copy when a plain copy it may"
+        assertSame(copyAfterTheTurn(rail, arrived, "W"), allowed, "the train stood on a turning copy when a plain copy it may"
             + " arrive at faces the same way");
+    }
+
+    private static Point copyAfterTheTurn(Layout rail, Point arrived, String facing)
+    {
+        return Reflect.call(Journeys.class, rail.journeys(), "copyAfterTheTurn", arrived, facing);
     }
 
     /**
@@ -282,65 +202,43 @@ public class testReversalIsAboutTheTrainAndTheStation
     @Test
     public void testFlipFacingTurnsTheTrainWhetherOrNotItCanReverse() throws Exception
     {
-        Locomotive loc = model.getLocByName(PROBE);
+        AutonomySession session = scenario.getSession();
 
-        boolean was = loc.isReversible();
+        TileKey mainA = StandingTrain.squareNamed(session, "BottomMainA");
 
-        try
+        for (boolean reversible : new boolean[] {true, false})
         {
-            for (boolean reversible : new boolean[] {true, false})
+            loc.setReversible(reversible);
+
+            Layout running = scenario.build();
+
+            session.setRunningLayoutSource(() -> running);
+
+            Point east = null;
+
+            for (Map.Entry<String, Side> copy : session.stations().facingsFor(mainA).entrySet())
             {
-                loc.setReversible(reversible);
+                Point point = running.getPoint(copy.getKey());
 
-                AutonomySession session = sessionOverHisRailway();
-
-                TileKey mainA = squareNamed(session, "BottomMainA");
-
-                assertNotNull(mainA, "his railway has no BottomMainA");
-
-                model.parseAuto(session.buildConfiguration());
-
-                Layout running = model.getAutoLayout();
-
-                assertNotNull(running, "the setup did not build: " + Layout.getLastError());
-
-                session.setRunningLayoutSource(() -> running);
-
-                Point east = null;
-
-                for (Map.Entry<String, Side> copy : session.stations().facingsFor(mainA).entrySet())
-                {
-                    Point point = running.getPoint(copy.getKey());
-
-                    if (copy.getValue() == Side.E && point != null && point.isDestination()) east = point;
-                }
-
-                assertNotNull(east, "precondition: no station copy faces east");
-                assertTrue(running.moveLocomotive(PROBE, east.getName(), false), "could not stand the train");
-
-                session.trains().placeLocomotive(mainA, PROBE);
-                session.trains().setFacing(mainA, Side.E);
-
-                assertEquals(session.trains().flipFacing(PROBE, running), mainA, "a train with reversible=" + reversible
-                    + " was not followed");
-                assertEquals(session.trains().getFacing(mainA), Side.W, "the setup did not record the turn, reversible="
-                    + reversible);
-
-                Point standing = null;
-
-                for (Point p : running.getPoints())
-                {
-                    if (p.getCurrentLocomotive() != null && PROBE.equals(p.getCurrentLocomotive().getName())) standing = p;
-                }
-
-                assertNotNull(standing, "the flip took the train off the railway");
-                assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "the railway's train was not"
-                    + " turned with the setup, reversible=" + reversible);
+                if (copy.getValue() == Side.E && point != null && point.isDestination()) east = point;
             }
-        }
-        finally
-        {
-            loc.setReversible(was);
+
+            assertNotNull(east, "precondition: no station copy faces east");
+            assertTrue(running.moveLocomotive(PROBE, east.getName(), false), "could not stand the train");
+
+            session.trains().placeLocomotive(mainA, PROBE);
+            session.trains().setFacing(mainA, Side.E);
+
+            assertEquals(session.trains().flipFacing(PROBE, running), mainA, "a train with reversible=" + reversible
+                + " was not followed");
+            assertEquals(session.trains().getFacing(mainA), Side.W, "the setup did not record the turn, reversible="
+                + reversible);
+
+            Point standing = running.getLocomotiveLocation(loc);
+
+            assertNotNull(standing, "the flip took the train off the railway");
+            assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "the railway's train was not"
+                + " turned with the setup, reversible=" + reversible);
         }
     }
 }

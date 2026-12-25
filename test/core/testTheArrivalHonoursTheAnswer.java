@@ -1,19 +1,43 @@
 package core;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automationui.DiagramMonitor;
+import org.traincontrol.automationui.GraphReducer.ReducedEdge;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.ManualReversalPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
+import org.traincontrol.marklin.udp.CS2Message;
+import support.LayoutSandbox;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import static support.Settle.until;
 
 /**
@@ -27,101 +51,128 @@ import static support.Settle.until;
  */
 public class testTheArrivalHonoursTheAnswer
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
+
+    /** The railway the claims about the rule itself ask; the rest build one of their own. */
     private static Layout layout;
+
+    /** The class's own train. */
     private static Locomotive loc;
 
-    /** The operator's answer, as the two doors hand it over: a constant, decided before departure. */
-    private static Layout.ReversalPolicy answering(final boolean turn, final Point askedAbout)
-    {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(Locomotive train, Point at)
-            {
-                return turn;
-            }
-
-            @Override
-            public boolean asksAbout(Point at)
-            {
-                // Independent of the ANSWER, which is the contract `ReversalPolicy` spells out.
-                return at == askedAbout;
-            }
-        };
-    }
+    /** The journey a claim sent off last, let go of after it. */
+    private static Thread journey;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference and would otherwise open Adam's real
         // railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
 
-        layout = new Layout(model);
-        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
-        layout.setSimulate(false);
+        loc = model.newMM2Locomotive("MT368 driver", 2209);
 
-        MarklinFeedback a = model.newFeedback(2210, null);
-        MarklinFeedback b = model.newFeedback(2211, null);
-        MarklinFeedback c = model.newFeedback(2212, null);
+        // MT368_BLOCK is a square as the builder really emits one: a turning copy and a plain copy the same approach
+        // reaches, and a second plain copy for the other arrival side.  With one plain copy, "not a turning copy" and
+        // "the copy this approach reaches" are the same Point and a claim cannot tell the rule from the accident.  The
+        // arriving edge knows which side it comes in by: a hand-built Point has no compass geometry to fall back on,
+        // and without a side the tail has nothing to carry over.
+        layout = TrackPlan.on(model, 2210).stations("MT368_MAY", "MT368_TERMINUS", "MT368_PLAIN", "MT368_ARRIVE",
+                "MT368_OTHERAPPROACH")
+            .square("MT368_BLOCK", "MT368_TURNCOPY", "MT368_PLAINCOPY", "MT368_OTHERWAY")
+            .rail("MT368_ARRIVE", "MT368_TURNCOPY", 0, "W").rail("MT368_ARRIVE", "MT368_PLAINCOPY")
+            .rail("MT368_OTHERAPPROACH", "MT368_OTHERWAY").layout();
 
         // A MAY-TURN SQUARE AS THE BUILDER EMITS ONE: the turning copy carries the terminus flag, which is the whole of
         // the confusion.
-        layout.createPoint("MT368_MAY", true, a.getName());
-        layout.createPoint("MT368_TERMINUS", true, b.getName());
-        layout.createPoint("MT368_PLAIN", true, c.getName());
+        for (String turning : new String[] {"MT368_MAY", "MT368_TERMINUS", "MT368_TURNCOPY"})
+        {
+            layout.getPoint(turning).setTerminus(true);
+        }
 
-        layout.getPoint("MT368_MAY").setTerminus(true);
-        layout.getPoint("MT368_TERMINUS").setTerminus(true);
-
-        // A square as the builder really emits one: both copies, tied by a block. A may-turn square is routinely
-        // reached on its TURNING copy, and where the train is left standing needs the other copy to exist.
-        support.TrackPlan.on(layout, model, 2213).stations("MT368_ARRIVE", "MT368_TURNCOPY", "MT368_PLAINCOPY");
-
-        // One square, two copies.
-        layout.getPoint("MT368_TURNCOPY").setBlock("MT368_BLOCK");
-        layout.getPoint("MT368_PLAINCOPY").setBlock("MT368_BLOCK");
-
-        // The turning copy carries the terminus flag, exactly as the builder writes it.
-        layout.getPoint("MT368_TURNCOPY").setTerminus(true);
-
-        layout.createEdge("MT368_ARRIVE", "MT368_TURNCOPY");
-
-        // The arriving edge knows which side it comes in by: a hand-built Point has no compass geometry to fall back
-        // on, and without a side the tail has nothing to carry over.
-        layout.getEdge("MT368_ARRIVE", "MT368_TURNCOPY").setEntrySide("W");
-
-        // The plain copy is reached by the same approach, as the builder emits them.
-        layout.createEdge("MT368_ARRIVE", "MT368_PLAINCOPY");
-
-        // A second plain copy, for the other arrival side: with one, "not a turning copy" and "the copy this approach
-        // reaches" are the same Point and a claim cannot tell the rule from the accident. A train that came in by
-        // MT368_ARRIVE must not be stood on it.
-        support.TrackPlan.on(layout, model, 2216).stations("MT368_OTHERWAY", "MT368_OTHERAPPROACH");
-
-        layout.getPoint("MT368_OTHERWAY").setBlock("MT368_BLOCK");
-
-        layout.createEdge("MT368_OTHERAPPROACH", "MT368_OTHERWAY");
-
-        loc = model.getLocByName(model.getLocList().get(0));
+        handDriven(layout);
     }
 
-    /** Makes the class's railway current again: a claim that builds a railway of its own retires every other one. */
-    @AfterMethod(alwaysRun = true)
-    public void theClassRailwayIsCurrentAgain()
+    /** A standing train two units long that can reverse. */
+    @BeforeMethod
+    public void theTrainAsEachClaimStarts()
     {
+        loc.setSpeed(0);
+        loc.setTrainLength(2);
+        loc.setReversible(true);
+    }
+
+    /**
+     * Ends a journey a failed claim left waiting on its sensor, and makes the class's railway current again: a claim that
+     * builds a railway of its own retires every other one.
+     */
+    @AfterMethod(alwaysRun = true)
+    public void endTheJourney() throws Exception
+    {
+        if (journey != null)
+        {
+            journey.interrupt();
+            journey.join(5000);
+        }
+
+        journey = null;
+
         if (layout != null) layout.runs().makeCurrent();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        // The Points belong to a Layout this class made; there is nothing on the real railway to put back.
+        if (loc != null) model.deleteLoc(loc.getName());
+
         if (sandbox != null) sandbox.close();
+    }
+
+    /** The railway in use, with no pauses, and the claim playing its sensors, which a simulation would do (FR-267). */
+    private static Layout handDriven(Layout rail) throws Exception
+    {
+        rail.setSimulate(false);
+        Settle.simulate(rail);
+        rail.runs().makeCurrent();
+
+        return rail;
+    }
+
+    /**
+     * Stands the train at the first of these points and sends it to the last with this answer, on a thread of its own;
+     * back once it moves, waiting for the sensor of the point after.
+     */
+    private static void send(Layout rail, Layout.ReversalPolicy answer, String... way)
+    {
+        List<Edge> path = TrackPlan.path(rail, way);
+
+        path.get(0).getStart().setLocomotive(loc);
+
+        journey = new Thread(() -> rail.journeys().executePath(path, loc, 30, null, answer), "sent by the claim");
+
+        journey.setDaemon(true);
+        journey.start();
+
+        assertTrue(until(() -> isUnderWay(rail), 15000), "precondition: the train was not sent over "
+            + String.join(", ", way) + ": " + Layout.getLastError());
+    }
+
+    private static boolean isUnderWay(Layout rail)
+    {
+        return loc.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(loc);
+    }
+
+    /** Plays the point's sensor for the train on its way there, and waits for its journey to end. */
+    private static void arrives(Point at)
+    {
+        model.setFeedbackState(at.getS88(), true);
+
+        assertTrue(until(() -> !journey.isAlive(), 30000), "precondition: the journey did not end after the sensor of "
+            + at.getName() + " went on");
+
+        model.setFeedbackState(at.getS88(), false);
     }
 
     /** "Keep direction" at a may-turn square keeps the direction. */
@@ -134,7 +185,7 @@ public class testTheArrivalHonoursTheAnswer
             "precondition: the fixture's may-turn square does not carry the terminus flag, so it is"
             + " not the case MT-368 is about - the flag is the whole confusion");
 
-        assertFalse(layout.journeys().turnsOnArrival(may, loc, answering(false, may)),
+        assertFalse(layout.journeys().turnsOnArrival(may, loc, Trips.answering(false, may)),
             "the operator said KEEP DIRECTION at a square trains may turn at, and the train was turned"
             + " anyway. Adam, MT-368: \"I said yes, but it still got reversed... 'no' also reverses"
             + " it, so it is just always getting reversed\". The arrival read"
@@ -151,7 +202,6 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testDecliningTheTurnDoesNotLeaveItOnTheTurningCopy() throws Exception
     {
-        Point arrive = layout.getPoint("MT368_ARRIVE");
         Point turning = layout.getPoint("MT368_TURNCOPY");
         Point plain = layout.getPoint("MT368_PLAINCOPY");
 
@@ -167,56 +217,15 @@ public class testTheArrivalHonoursTheAnswer
             "precondition: the plain copy carries the terminus flag too, so the two are"
             + " indistinguishable and nothing below could pick between them");
 
-        model.setFeedbackState(arrive.getS88(), true);
-        model.setFeedbackState(turning.getS88(), false);
-        model.setFeedbackState(plain.getS88(), false);
+        send(layout, Trips.answering(false, turning), "MT368_ARRIVE", "MT368_TURNCOPY");
 
-        arrive.setLocomotive(loc);
+        // On its way the railway already knows the copy it will stand on (OB-314), not the turning copy its path ends on.
+        Point expected = layout.standingTrains().copyItWillStandOn(loc);
 
-        final java.util.List<org.traincontrol.automation.Edge> path =
-            new java.util.ArrayList<>();
+        assertSame(expected, plain, "on its way, the railway says the train will stand on " + expected + " - the copy its"
+            + " path ends on - though KEEP DIRECTION puts it on the plain copy (OB-314)");
 
-        path.add(layout.getEdge("MT368_ARRIVE", "MT368_TURNCOPY"));
-
-        assertNotNull(path.get(0), "the fixture produced no edge, so nothing below is exercised");
-
-        layout.runLocomotives();
-
-        // On another thread, with the sensor fired by hand: `executePath` blocks until the destination's feedback goes
-        // on, and there is no Central Station in this class.
-        final Layout running = layout;
-        final Locomotive driver = loc;
-
-        Thread run = new Thread(() -> running.journeys().executePath(path, driver, 20, null,
-            answering(false, turning)));
-
-        run.setDaemon(true);
-        run.start();
-
-        try
-        {
-            assertTrue(until(() -> running.isRunning() && driver.getSpeed() > 0, 15000),
-                "the train never set off, so no arrival happened and this claim tested nothing");
-
-            // On its way the railway already knows the copy it will stand on (OB-314), not the turning copy its path
-            // ends on.
-            org.testng.Assert.assertSame(running.standingTrains().copyItWillStandOn(driver), plain, "on its way, the railway says the train will stand on "
-                + running.standingTrains().copyItWillStandOn(driver) + " - the copy its path ends on - though KEEP DIRECTION puts it on the"
-                + " plain copy (OB-314)");
-
-            model.setFeedbackState(turning.getS88(), true);
-            model.setFeedbackState(arrive.getS88(), false);
-
-            assertTrue(until(() -> !run.isAlive(), 30000),
-                "the run never finished after the destination's sensor went on, so the arrival this"
-                + " claim is about was never reached");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-
-            run.interrupt();
-        }
+        arrives(turning);
 
         assertTrue(plain.getCurrentLocomotive() == loc,
             "the operator said KEEP DIRECTION, the train was correctly not turned, and it was left"
@@ -285,7 +294,7 @@ public class testTheArrivalHonoursTheAnswer
         assertEquals(plain.getCurrentLocomotive(), loc,
             "precondition: the train is not on the plain copy, so there is no route to check");
 
-        java.util.List<org.traincontrol.automation.Edge> along = plain.getArrivedAlong();
+        List<Edge> along = plain.getArrivedAlong();
 
         assertNotNull(along,
             "the train was driven to the may-turn square, declined the turn, and was re-stood on "
@@ -306,48 +315,39 @@ public class testTheArrivalHonoursTheAnswer
     {
         Point may = layout.getPoint("MT368_TURNCOPY");
 
-        boolean was = loc.isReversible();
+        loc.setReversible(false);
 
-        try
-        {
-            loc.setReversible(false);
+        assertFalse(layout.journeys().turnsOnArrival(may, loc,
+            ManualReversalPrompt.KEEP_DIRECTION),
+            "a locomotive that cannot reverse arrived at a square where turning is OPTIONAL - it"
+            + " has a plain copy of its own - and was turned anyway. Adam, MT-368: \"I get the"
+            + " prompt, but I shouldn't because the train is not reversible.\" KEEP_DIRECTION's"
+            + " asksAbout answers false, so the policy branch is skipped and the terminus flag on"
+            + " the turning copy decides - which is the flag a may-turn square shares with a real"
+            + " terminus.");
 
-            assertFalse(layout.journeys().turnsOnArrival(may, loc,
-                org.traincontrol.gui.autonomy.ManualReversalPrompt.KEEP_DIRECTION),
-                "a locomotive that cannot reverse arrived at a square where turning is OPTIONAL - it"
-                + " has a plain copy of its own - and was turned anyway. Adam, MT-368: \"I get the"
-                + " prompt, but I shouldn't because the train is not reversible.\" KEEP_DIRECTION's"
-                + " asksAbout answers false, so the policy branch is skipped and the terminus flag on"
-                + " the turning copy decides - which is the flag a may-turn square shares with a real"
-                + " terminus.");
+        assertFalse(layout.journeys().turnsOnArrival(may, loc, Trips.answering(true, may)),
+            "the same train was turned because a POLICY said to. It cannot run backwards; that is"
+            + " not a preference anybody may overrule at a square it can simply drive through.");
 
-            assertFalse(layout.journeys().turnsOnArrival(may, loc, answering(true, may)),
-                "the same train was turned because a POLICY said to. It cannot run backwards; that is"
-                + " not a preference anybody may overrule at a square it can simply drive through.");
+        // A plan is not an operator: `ALWAYS_REVERSE` is what `executePath`'s four-argument form hands in
+        // (autonomy, the staging planner), and declining the turn there would abandon Return Home half-staged.
+        assertTrue(layout.journeys().turnsOnArrival(may, loc, Layout.ALWAYS_REVERSE),
+            "a plan said turn here and the train was not turned, because it cannot reverse. That"
+            + " rule is for the hand-driven doors: ALWAYS_REVERSE is a plan speaking, and it has"
+            + " already routed the next leg from the copy it expects the train to be on.");
 
-            // A plan is not an operator: `ALWAYS_REVERSE` is what `executePath`'s four-argument form hands in
-            // (autonomy, the staging planner), and declining the turn there would abandon Return Home half-staged.
-            assertTrue(layout.journeys().turnsOnArrival(may, loc, org.traincontrol.automation.Layout.ALWAYS_REVERSE),
-                "a plan said turn here and the train was not turned, because it cannot reverse. That"
-                + " rule is for the hand-driven doors: ALWAYS_REVERSE is a plan speaking, and it has"
-                + " already routed the next leg from the copy it expects the train to be on.");
-
-            // No policy at all is read as the railway deciding, not a door asking: the fence reads `reversals != null
-            // && reversals != ALWAYS_REVERSE`, and `shouldReverseAt` reads null the same way. Nothing in `src/` hands
-            // in null today, so this pins the reading, not a live path.
-            //
-            // MUTATION: deleting `reversals != null &&` fails this claim.
-            assertTrue(layout.journeys().turnsOnArrival(may, loc, null),
-                "with no reversal policy at all, a train that cannot reverse was NOT turned at a"
-                + " may-turn square. Null means no caller has an opinion, and the railway then"
-                + " decides - the same answer ALWAYS_REVERSE gets. Reading it as \"a door that said"
-                + " no\" would apply the hand-driven rule to callers that never asked anybody, and"
-                + " would strand a plan the way SEV-B2 did.");
-        }
-        finally
-        {
-            loc.setReversible(was);
-        }
+        // No policy at all is read as the railway deciding, not a door asking: the fence reads `reversals != null
+        // && reversals != ALWAYS_REVERSE`, and `shouldReverseAt` reads null the same way. Nothing in `src/` hands
+        // in null today, so this pins the reading, not a live path.
+        //
+        // MUTATION: deleting `reversals != null &&` fails this claim.
+        assertTrue(layout.journeys().turnsOnArrival(may, loc, null),
+            "with no reversal policy at all, a train that cannot reverse was NOT turned at a"
+            + " may-turn square. Null means no caller has an opinion, and the railway then"
+            + " decides - the same answer ALWAYS_REVERSE gets. Reading it as \"a door that said"
+            + " no\" would apply the hand-driven rule to callers that never asked anybody, and"
+            + " would strand a plan the way SEV-B2 did.");
     }
 
     /**
@@ -359,23 +359,14 @@ public class testTheArrivalHonoursTheAnswer
     {
         Point terminus = layout.getPoint("MT368_TERMINUS");
 
-        boolean was = loc.isReversible();
+        loc.setReversible(false);
 
-        try
-        {
-            loc.setReversible(false);
-
-            assertTrue(layout.journeys().turnsOnArrival(terminus, loc,
-                org.traincontrol.gui.autonomy.ManualReversalPrompt.KEEP_DIRECTION),
-                "a locomotive that cannot reverse arrived at a compulsory terminus and was NOT turned."
-                + " Backing in is how it gets there - the reversal is part of the journey rather than"
-                + " a preference - so the rule that spares it at a may-turn square must not reach"
-                + " here. hasAWayThrough is what separates the two.");
-        }
-        finally
-        {
-            loc.setReversible(was);
-        }
+        assertTrue(layout.journeys().turnsOnArrival(terminus, loc,
+            ManualReversalPrompt.KEEP_DIRECTION),
+            "a locomotive that cannot reverse arrived at a compulsory terminus and was NOT turned."
+            + " Backing in is how it gets there - the reversal is part of the journey rather than"
+            + " a preference - so the rule that spares it at a may-turn square must not reach"
+            + " here. hasAWayThrough is what separates the two.");
     }
 
     /** And "turn around" at the same square turns it, so the answer is read in both directions. */
@@ -384,7 +375,7 @@ public class testTheArrivalHonoursTheAnswer
     {
         Point may = layout.getPoint("MT368_MAY");
 
-        assertTrue(layout.journeys().turnsOnArrival(may, loc, answering(true, may)),
+        assertTrue(layout.journeys().turnsOnArrival(may, loc, Trips.answering(true, may)),
             "the operator said TURN AROUND at a square trains may turn at and the train was not"
             + " turned, so the answer is ignored in both directions rather than honoured");
     }
@@ -400,7 +391,7 @@ public class testTheArrivalHonoursTheAnswer
 
         Point may = layout.getPoint("MT368_MAY");
 
-        assertTrue(layout.journeys().turnsOnArrival(terminus, loc, answering(false, may)),
+        assertTrue(layout.journeys().turnsOnArrival(terminus, loc, Trips.answering(false, may)),
             "a train arriving at a real terminus was not turned, so it can never leave again. The"
             + " door does not ask about a compulsory turn, and MT-245 turns on that: \"a train that"
             + " cannot reverse may back into a terminus\"");
@@ -414,7 +405,7 @@ public class testTheArrivalHonoursTheAnswer
 
         Point may = layout.getPoint("MT368_MAY");
 
-        assertFalse(layout.journeys().turnsOnArrival(plain, loc, answering(true, may)),
+        assertFalse(layout.journeys().turnsOnArrival(plain, loc, Trips.answering(true, may)),
             "an ordinary through platform turned the train round. Nothing about it says to: it is not"
             + " a terminus, it does not reverse, and the door was not asked about it");
     }
@@ -441,49 +432,33 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testATrainArrivingOnARailwayRetiredOnTheWayIsNotTurned() throws Exception
     {
-        Point from = layout.createPoint("RLV12_FROM", true, model.newFeedback(2218, null).getName());
-        Point end = layout.createPoint("RLV12_END", true, model.newFeedback(2219, null).getName());
+        Layout rail = TrackPlan.on(model, 2218).stations("RLV12_FROM", "RLV12_END").line("RLV12_FROM", "RLV12_END").layout();
+
+        Point end = rail.getPoint("RLV12_END");
 
         end.setTerminus(true);
 
-        layout.createEdge("RLV12_FROM", "RLV12_END");
+        handDriven(rail);
 
-        final java.util.List<org.traincontrol.automation.Edge> path =
-            java.util.Arrays.asList(layout.getEdge("RLV12_FROM", "RLV12_END"));
+        assertTrue(rail.journeys().turnsOnArrival(end, loc, null), "precondition: a train arriving at the terminus is not turned");
 
-        assertNotNull(path.get(0), "the fixture produced no edge, so nothing below is exercised");
+        boolean forward = loc.goingForward();
 
-        assertTrue(layout.journeys().turnsOnArrival(end, loc, null), "precondition: a train arriving at the terminus is not turned");
-
-        model.setFeedbackState(from.getS88(), true);
-        model.setFeedbackState(end.getS88(), false);
-
-        from.setLocomotive(loc);
-
-        final boolean forward = loc.goingForward();
-
-        final java.lang.reflect.Field version = Reflect.field(Layout.class, "version");
-
-        final int current = version.getInt(layout);
-
-        final int minWas = layout.getMinDelay();
-        final int maxWas = layout.getMaxDelay();
-
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        AtomicBoolean retired = new AtomicBoolean();
 
         // Retired from the arrival's callback, after the last milestone's check and before the turn.
-        layout.setCallback("rlv12-retire", (edges, train, underWay) ->
+        rail.setCallback("rlv12-retire", (edges, train, underWay) ->
         {
-            java.util.List<Point> reached = layout.getReachedMilestones(train);
+            List<Point> reached = rail.getReachedMilestones(train);
 
             if (Boolean.TRUE.equals(underWay) && train == loc && reached != null && reached.contains(end))
             {
                 try
                 {
-                    version.setInt(layout, current - 1000);
+                    Reflect.set(Layout.class, rail, "version", (Integer) Reflect.get(Layout.class, rail, "version") - 1000);
+                    retired.set(true);
                 }
-                catch (IllegalAccessException e)
+                catch (ReflectiveOperationException e)
                 {
                     throw new IllegalStateException(e);
                 }
@@ -492,50 +467,17 @@ public class testTheArrivalHonoursTheAnswer
             return null;
         });
 
-        layout.runLocomotives();
+        send(rail, Layout.ALWAYS_REVERSE, "RLV12_FROM", "RLV12_END");
 
-        final Layout running = layout;
-        final Locomotive driver = loc;
+        arrives(end);
 
-        Thread run = new Thread(() -> running.executePath(path, driver, 20, null), "arriving on a retired railway");
-
-        run.setDaemon(true);
-        run.start();
-
-        try
-        {
-            assertTrue(until(() -> running.isRunning() && driver.getSpeed() > 0, 15000),
-                "the train never set off, so no arrival happened and this claim tested nothing");
-
-            model.setFeedbackState(end.getS88(), true);
-            model.setFeedbackState(from.getS88(), false);
-
-            assertTrue(until(() -> !run.isAlive(), 30000), "the run never finished after the destination's sensor went"
-                + " on, so the arrival this claim is about was never reached");
-
-            assertTrue(version.getInt(layout) != current, "precondition: the arrival's callback never retired the"
-                + " railway, so this claim tested nothing");
-        }
-        finally
-        {
-            // Put down, as a callback is: the map holds no nulls
-            layout.setCallback("rlv12-retire", (edges, train, underWay) -> null);
-
-            version.setInt(layout, current);
-
-            layout.stopLocomotives();
-
-            run.interrupt();
-
-            // Max first: min may never pass it
-            layout.setMaxDelay(maxWas);
-            layout.setMinDelay(minWas);
-        }
+        assertTrue(retired.get(), "precondition: the arrival's callback never retired the"
+            + " railway, so this claim tested nothing");
 
         assertEquals(loc.goingForward(), forward, "a train arriving at a terminus on a railway retired on its way was"
             + " turned - after Unload wrote where it stood and which way it faced (RLV12-C5)");
 
-        assertEquals(layout.journeys().turnedOnArrivalAt(loc.getName()), null, "a turn on a retired railway was recorded as owed"
+        assertEquals(rail.journeys().turnedOnArrivalAt(loc.getName()), null, "a turn on a retired railway was recorded as owed"
             + " (RLV12-C5)");
     }
 
@@ -548,47 +490,26 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testTheReStandNeverShowsTheSquareEmpty() throws Exception
     {
-        MarklinFeedback ms = model.newFeedback(1961, null);
-        MarklinFeedback mm = model.newFeedback(1962, null);
-
-        model.setFeedbackState(ms.getName(), false);
-        model.setFeedbackState(mm.getName(), false);
-
-        final org.traincontrol.base.Accessory guard = model.newSignal(293,
-            org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
-
-        final Locomotive x = model.getLocByName(model.getLocList().get(6));
-
-        final Integer lengthWas = x.getTrainLength();
-
-        final Layout rail = new Layout(model);
-        rail.setSimulate(false);
-
-        rail.createPoint("RSMS", true, ms.getName());
-        aSquareOfTwoCopies(rail, "RSM", mm);
-        rail.getPoint("RSMT").setProtectingSignal(guard.getName());
-        rail.getPoint("RSMP").setProtectingSignal(guard.getName());
-        rail.createEdge("RSMS", "RSMT");
-        rail.createEdge("RSMS", "RSMP");
+        String guard = model.newSignal(293, Accessory.accessoryDecoderType.MM2, false).getName();
 
         // The side the train comes in by, as the builder records it, so the arrival has one to carry across
-        rail.getEdge("RSMS", "RSMT").setEntrySide("W");
-        rail.runs().makeCurrent();
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 1961).stations("RSMS").square("RSM", "RSMT", "RSMP")
+            .rail("RSMS", "RSMT", 0, "W").rail("RSMS", "RSMP"), "RSMT");
 
-        final Point turning = rail.getPoint("RSMT");
-        final Point plain = rail.getPoint("RSMP");
+        Point turning = rail.getPoint("RSMT");
+        Point plain = rail.getPoint("RSMP");
 
-        // THE OPERATOR SAID KEEP THE DIRECTION: asked about the turning copy, and no
-        final Layout.ReversalPolicy keep = answering(false, turning);
+        turning.setProtectingSignal(guard);
+        plain.setProtectingSignal(guard);
 
-        final java.util.concurrent.atomic.AtomicBoolean arriving = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final java.util.List<String> atTheArrival = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final AtomicBoolean arriving = new AtomicBoolean(false);
+        final List<String> atTheArrival = Collections.synchronizedList(new ArrayList<>());
 
         // Every signal command sent once the train reaches its sensor, with who stands on the square as it goes out
         model.setSentMessageObserver(m ->
         {
             if (!arriving.get() || m == null || m.getCommand() == null
-                || m.getCommand() != org.traincontrol.marklin.udp.CS2Message.CMD_ACC_SWITCH) return;
+                || m.getCommand() != CS2Message.CMD_ACC_SWITCH) return;
 
             byte[] data = m.getData();
 
@@ -597,39 +518,16 @@ public class testTheArrivalHonoursTheAnswer
                 + (plain.getCurrentLocomotive() == null ? "nobody" : "the train") + " on the plain one");
         });
 
-        Thread journey = null;
-
         try
         {
-            x.setSpeed(0);
-            x.setTrainLength(2);
-
-            rail.getPoint("RSMS").setLocomotive(x);
-
-            journey = new Thread(() -> rail.journeys().executePath(java.util.Arrays.asList(rail.getEdge("RSMS", "RSMT")), x, 30, null,
-                keep), "restand-claim");
-
-            journey.setDaemon(true);
-            journey.start();
-
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!(x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x)) && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(20);
-            }
-
-            assertTrue(rail.getActiveLocomotives().containsKey(x), "precondition: the train was not sent to the turning"
-                + " copy: " + Layout.getLastError());
+            send(rail, Trips.answering(false, turning), "RSMS", "RSMT");
 
             // It arrives, and is stood on the plain copy
             arriving.set(true);
 
-            model.setFeedbackState(mm.getName(), true);
+            arrives(turning);
 
-            journey.join(10000);
-
-            assertEquals(plain.getCurrentLocomotive(), x, "precondition: the train was not stood on the plain copy, so"
+            assertEquals(plain.getCurrentLocomotive(), loc, "precondition: the train was not stood on the plain copy, so"
                 + " the re-stand never ran");
 
             assertFalse(atTheArrival.stream().anyMatch(command -> command.startsWith("GREEN")), "the re-stand commanded"
@@ -642,13 +540,6 @@ public class testTheArrivalHonoursTheAnswer
         finally
         {
             model.setSentMessageObserver(null);
-            model.setFeedbackState(mm.getName(), false);
-            model.setFeedbackState(ms.getName(), false);
-
-            if (journey != null) journey.join(5000);
-
-            x.setSpeed(0);
-            x.setTrainLength(lengthWas);
         }
     }
 
@@ -661,73 +552,46 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testTheIconFacesTheWayTheTrainWillStand() throws Exception
     {
-        MarklinFeedback ms = model.newFeedback(1971, null);
-        MarklinFeedback mm = model.newFeedback(1972, null);
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 1971).stations("ICFS").square("ICF", "ICFT", "ICFP")
+            .rail("ICFS", "ICFT", 0, "W").rail("ICFS", "ICFP"), "ICFT");
 
-        model.setFeedbackState(ms.getName(), false);
-        model.setFeedbackState(mm.getName(), false);
-
-        final Locomotive x = model.getLocByName(model.getLocList().get(6));
-
-        final Integer lengthWas = x.getTrainLength();
-
-        final Layout rail = new Layout(model);
-        rail.setSimulate(false);
-
-        rail.createPoint("ICFS", true, ms.getName());
-        aSquareOfTwoCopies(rail, "ICF", mm);
-        rail.createEdge("ICFS", "ICFT");
-        rail.createEdge("ICFS", "ICFP");
-        rail.getEdge("ICFS", "ICFT").setEntrySide("W");
-        rail.runs().makeCurrent();
-
-        final Point turning = rail.getPoint("ICFT");
-        final Point plain = rail.getPoint("ICFP");
-
-        // THE OPERATOR SAID KEEP THE DIRECTION: asked about the turning copy, and no
-        final Layout.ReversalPolicy keep = answering(false, turning);
+        Point turning = rail.getPoint("ICFT");
+        Point plain = rail.getPoint("ICFP");
 
         // The diagram: the start on one square, both copies of the destination on another - the turning copy facing back
         // the way trains come in, the plain one onward
-        final org.traincontrol.automationui.TileGraph.TileKey square =
-            new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
+        TileKey square = new TileKey("main", 5, 1);
 
-        java.util.Map<String, org.traincontrol.automationui.TileGraph.TileKey> tiles = new java.util.LinkedHashMap<>();
+        Map<String, TileKey> tiles = new LinkedHashMap<>();
 
-        tiles.put("ICFS", new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1));
+        tiles.put("ICFS", new TileKey("main", 1, 1));
         tiles.put("ICFT", square);
         tiles.put("ICFP", square);
 
-        java.util.Map<String, org.traincontrol.automationui.TilePorts.Side> facings = new java.util.LinkedHashMap<>();
+        Map<String, Side> facings = new LinkedHashMap<>();
 
-        facings.put("ICFS", org.traincontrol.automationui.TilePorts.Side.E);
-        facings.put("ICFT", org.traincontrol.automationui.TilePorts.Side.W);
-        facings.put("ICFP", org.traincontrol.automationui.TilePorts.Side.E);
+        facings.put("ICFS", Side.E);
+        facings.put("ICFT", Side.W);
+        facings.put("ICFP", Side.E);
 
-        final org.traincontrol.automationui.DiagramMonitor monitor = new org.traincontrol.automationui.DiagramMonitor(
-            () -> rail, new java.util.LinkedHashMap<String, org.traincontrol.automationui.GraphReducer.ReducedEdge>(), tiles,
+        DiagramMonitor monitor = new DiagramMonitor(() -> rail, new LinkedHashMap<String, ReducedEdge>(), tiles,
             overlays -> { });
 
         monitor.setFacings(facings);
 
         // THE ROUTE'S END HELD OPEN, the train stopped on the turning copy
-        final java.util.function.Consumer<Locomotive> wasEnd = x.hasCallback(Layout.CB_ROUTE_END)
-            ? x.getCallback(Layout.CB_ROUTE_END) : null;
-
-        final java.util.concurrent.CountDownLatch atTheEnd = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
-
-        Thread journey = null;
+        final CountDownLatch atTheEnd = new CountDownLatch(1);
+        final CountDownLatch letGo = new CountDownLatch(1);
 
         try
         {
-            x.setCallback(Layout.CB_ROUTE_END, l ->
+            loc.setCallback(Layout.CB_ROUTE_END, l ->
             {
                 atTheEnd.countDown();
 
                 try
                 {
-                    letGo.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    letGo.await(10, TimeUnit.SECONDS);
                 }
                 catch (InterruptedException e)
                 {
@@ -735,79 +599,52 @@ public class testTheArrivalHonoursTheAnswer
                 }
             });
 
-            x.setSpeed(0);
-            x.setTrainLength(2);
+            send(rail, Trips.answering(false, turning), "ICFS", "ICFT");
 
-            rail.getPoint("ICFS").setLocomotive(x);
+            model.setFeedbackState(turning.getS88(), true);
 
-            journey = new Thread(() -> rail.journeys().executePath(java.util.Arrays.asList(rail.getEdge("ICFS", "ICFT")), x, 30, null,
-                keep), "icon-facing-claim");
-
-            journey.setDaemon(true);
-            journey.start();
-
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!(x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x)) && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(20);
-            }
-
-            assertTrue(rail.getActiveLocomotives().containsKey(x), "precondition: the train was not sent to the turning"
-                + " copy: " + Layout.getLastError());
-
-            model.setFeedbackState(mm.getName(), true);
-
-            assertTrue(atTheEnd.await(10, java.util.concurrent.TimeUnit.SECONDS), "precondition: the run never reached its"
+            assertTrue(atTheEnd.await(10, TimeUnit.SECONDS), "precondition: the run never reached its"
                 + " end");
 
-            assertEquals(turning.getCurrentLocomotive(), x, "precondition: the train is not on the turning copy while its"
+            assertEquals(turning.getCurrentLocomotive(), loc, "precondition: the train is not on the turning copy while its"
                 + " run ends, so there is nothing here to draw the wrong way");
 
-            assertEquals(x.getSpeed(), 0, "precondition: the train has not stopped");
+            assertEquals(loc.getSpeed(), 0, "precondition: the train has not stopped");
 
             monitor.refresh();
 
-            org.traincontrol.automationui.TileOverlay stopped = monitor.getPublished().get(square);
+            TileOverlay stopped = monitor.getPublished().get(square);
 
             assertTrue(stopped != null && stopped.hasTrain() && stopped.isParked(), "precondition: the stopped train is"
                 + " not drawn standing on its square: " + monitor.getPublished());
 
-            assertEquals(stopped.getFacing(), org.traincontrol.automationui.TilePorts.Side.E, "the stopped train's icon"
+            assertEquals(stopped.getFacing(), Side.E, "the stopped train's icon"
                 + " faces the turning copy's way while its run ends, though it kept its direction and the arrow says the"
                 + " plain copy's (Adam, 2026-10-07, on MT-701)");
 
             // AND ONCE IT IS STOOD ON THE PLAIN COPY: the same way, no flip
             letGo.countDown();
 
-            journey.join(10000);
+            arrives(turning);
 
-            assertEquals(plain.getCurrentLocomotive(), x, "precondition: the train was not stood on the plain copy");
+            assertEquals(plain.getCurrentLocomotive(), loc, "precondition: the train was not stood on the plain copy");
 
             monitor.refresh();
 
-            org.traincontrol.automationui.TileOverlay standing = monitor.getPublished().get(square);
+            TileOverlay standing = monitor.getPublished().get(square);
 
             assertTrue(standing != null && standing.isParked(), "the standing train is not drawn: "
                 + monitor.getPublished());
 
-            assertEquals(standing.getFacing(), org.traincontrol.automationui.TilePorts.Side.E, "the train stood on the"
+            assertEquals(standing.getFacing(), Side.E, "the train stood on the"
                 + " plain copy faces the other way");
         }
         finally
         {
             letGo.countDown();
 
-            // No way to remove a callback: an absent one is put back as one that does nothing
-            x.setCallback(Layout.CB_ROUTE_END, wasEnd != null ? wasEnd : l -> { });
-
-            model.setFeedbackState(mm.getName(), false);
-            model.setFeedbackState(ms.getName(), false);
-
-            if (journey != null) journey.join(5000);
-
-            x.setSpeed(0);
-            x.setTrainLength(lengthWas);
+            // No way to remove a callback: it is put down as one that does nothing
+            loc.setCallback(Layout.CB_ROUTE_END, l -> { });
         }
     }
 
@@ -821,103 +658,38 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testKeepingTheDirectionWhereNoCopyFacesOnStillTurnsTheTrain() throws Exception
     {
-        MarklinFeedback s1 = model.newFeedback(1981, null);
-        MarklinFeedback t1 = model.newFeedback(1982, null);
-        MarklinFeedback s2 = model.newFeedback(1983, null);
-        MarklinFeedback t2 = model.newFeedback(1984, null);
-        MarklinFeedback q2 = model.newFeedback(1985, null);
+        // THE END OF A LINE, one copy and that the turning one; and a square whose PLAIN COPY is only for trains from the
+        // other way
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 1981).stations("NCF1S").square("NCF1", "NCF1T")
+            .rail("NCF1S", "NCF1T", 0, "W").stations("NCF2S").square("NCF2", "NCF2T", "NCF2P").stations("NCF2Q")
+            .rail("NCF2S", "NCF2T", 0, "W").rail("NCF2Q", "NCF2P", 0, "E"), "NCF1T", "NCF2T");
 
-        for (MarklinFeedback f : new MarklinFeedback[] {s1, t1, s2, t2, q2}) model.setFeedbackState(f.getName(), false);
+        assertTurnedKeeping(rail, "NCF1S", "NCF1T", "the end of a line marked may");
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(6));
+        assertTurnedKeeping(rail, "NCF2S", "NCF2T", "a may-turn square whose plain copy this approach cannot reach");
 
-        final Integer lengthWas = x.getTrainLength();
-        final boolean reversibleWas = x.isReversible();
+        loc.setReversible(false);
 
-        final Layout rail = new Layout(model);
-        rail.setSimulate(false);
-
-        // THE END OF A LINE: one copy, the turning one
-        rail.createPoint("NCF1S", true, s1.getName());
-        rail.createPoint("NCF1T", true, t1.getName());
-        rail.getPoint("NCF1T").setTerminus(true);
-        rail.getPoint("NCF1T").setBlock("NCF1");
-        rail.createEdge("NCF1S", "NCF1T");
-        rail.getEdge("NCF1S", "NCF1T").setEntrySide("W");
-
-        // A PLAIN COPY, but only for trains from the other way
-        rail.createPoint("NCF2S", true, s2.getName());
-        rail.createPoint("NCF2Q", true, q2.getName());
-        aSquareOfTwoCopies(rail, "NCF2", t2);
-        rail.createEdge("NCF2S", "NCF2T");
-        rail.createEdge("NCF2Q", "NCF2P");
-        rail.getEdge("NCF2S", "NCF2T").setEntrySide("W");
-        rail.getEdge("NCF2Q", "NCF2P").setEntrySide("E");
-        rail.runs().makeCurrent();
-
-        try
-        {
-            x.setTrainLength(2);
-
-            assertTurnedKeeping(rail, x, "NCF1S", "NCF1T", t1, "the end of a line marked may");
-
-            assertTurnedKeeping(rail, x, "NCF2S", "NCF2T", t2, "a may-turn square whose plain copy this approach cannot"
-                + " reach");
-
-            x.setReversible(false);
-
-            assertTurnedKeeping(rail, x, "NCF2S", "NCF2T", t2, "the same, with a train that cannot reverse");
-        }
-        finally
-        {
-            for (MarklinFeedback f : new MarklinFeedback[] {s1, t1, s2, t2, q2}) model.setFeedbackState(f.getName(), false);
-
-            x.setSpeed(0);
-            x.setTrainLength(lengthWas);
-            x.setReversible(reversibleWas);
-        }
+        assertTurnedKeeping(rail, "NCF2S", "NCF2T", "the same, with a train that cannot reverse");
     }
 
     /** Sends a train with the answer keep, asked about the destination, and asserts it was turned there. */
-    private static void assertTurnedKeeping(Layout rail, Locomotive x, String from, String to, MarklinFeedback arrive,
-        String shape) throws Exception
+    private static void assertTurnedKeeping(Layout rail, String from, String to, String shape)
     {
-        final Point end = rail.getPoint(to);
+        Point end = rail.getPoint(to);
 
-        model.setFeedbackState(arrive.getName(), false);
+        boolean forward = loc.goingForward();
 
-        x.setSpeed(0);
+        send(rail, Trips.answering(false, end), from, to);
 
-        rail.getPoint(from).setLocomotive(x);
+        arrives(end);
 
-        final boolean forward = x.goingForward();
-
-        final Layout.ReversalPolicy keep = answering(false, end);
-
-        final java.util.List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(rail.getEdge(from, to));
-
-        Thread journey = new Thread(() -> rail.journeys().executePath(path, x, 30, null, keep), "no-copy-faces-on-claim");
-
-        journey.setDaemon(true);
-        journey.start();
-
-        assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
-            "precondition (" + shape + "): the train was not sent: " + Layout.getLastError());
-
-        model.setFeedbackState(arrive.getName(), true);
-
-        journey.join(15000);
-
-        assertFalse(journey.isAlive(), "precondition (" + shape + "): the journey did not end");
-
-        assertEquals(end.getCurrentLocomotive(), x, "precondition (" + shape + "): the train is not on the copy it was"
+        assertEquals(end.getCurrentLocomotive(), loc, "precondition (" + shape + "): the train is not on the copy it was"
             + " sent to");
 
-        assertEquals(x.goingForward(), !forward, shape + ": the train was kept facing on where no copy of the square faces"
+        assertEquals(loc.goingForward(), !forward, shape + ": the train was kept facing on where no copy of the square faces"
             + " on from its approach, so it stands on the copy facing back out with its decoder still driving it forward,"
             + " and its next journey drives it into the end of the line (RSA49-A1)");
-
-        model.setFeedbackState(arrive.getName(), false);
     }
 
     /**
@@ -929,18 +701,8 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testNobodyIsAskedWhereTheAnswerCouldNotBeHonoured() throws Exception
     {
-        MarklinFeedback s = model.newFeedback(1991, null);
-        MarklinFeedback t = model.newFeedback(1992, null);
-        MarklinFeedback q = model.newFeedback(1993, null);
-
-        final Layout rail = new Layout(model);
-
-        rail.createPoint("NAS", true, s.getName());
-        rail.createPoint("NAQ", true, q.getName());
-        aSquareOfTwoCopies(rail, "NA", t);
-        rail.createEdge("NAS", "NAT");
-        rail.createEdge("NAQ", "NAT");
-        rail.createEdge("NAQ", "NAP");
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 1991).stations("NAS").square("NA", "NAT", "NAP").stations("NAQ")
+            .rail("NAS", "NAT").rail("NAQ", "NAT").rail("NAQ", "NAP"), "NAT");
 
         // The setup's answer: every square is one the operator may be asked about
         final Layout.ReversalPolicy everywhere = new Layout.ReversalPolicy()
@@ -958,13 +720,13 @@ public class testTheArrivalHonoursTheAnswer
             }
         };
 
-        assertEquals(org.traincontrol.gui.autonomy.ManualReversalPrompt.destinationAskedAbout(everywhere, rail,
-            java.util.Arrays.asList(rail.getEdge("NAS", "NAT"))), null, "the operator is asked whether to keep the"
+        assertEquals(ManualReversalPrompt.destinationAskedAbout(everywhere, rail,
+            TrackPlan.path(rail, "NAS", "NAT")), null, "the operator is asked whether to keep the"
             + " direction at a square no copy of which faces on from the train's approach - an answer the arrival cannot"
             + " honour (RSA49-A1)");
 
-        assertEquals(org.traincontrol.gui.autonomy.ManualReversalPrompt.destinationAskedAbout(everywhere, rail,
-            java.util.Arrays.asList(rail.getEdge("NAQ", "NAT"))), rail.getPoint("NAT"), "the operator is no longer asked"
+        assertEquals(ManualReversalPrompt.destinationAskedAbout(everywhere, rail,
+            TrackPlan.path(rail, "NAQ", "NAT")), rail.getPoint("NAT"), "the operator is no longer asked"
             + " at a may-turn square whose plain copy the train's approach reaches");
 
         assertTrue(rail.journeys().noCopyFacesOnFrom(rail.getPoint("NAT"), rail.getPoint("NAS")), "a turning copy with no plain copy"
@@ -986,61 +748,36 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testATimetableRecordedByHandPlaysBackTheAnswer() throws Exception
     {
-        MarklinFeedback s = model.newFeedback(2001, null);
-        MarklinFeedback m = model.newFeedback(2002, null);
-        MarklinFeedback c = model.newFeedback(2003, null);
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 2001).stations("TBS").square("TB", "TBT", "TBP").stations("TBC")
+            .rail("TBS", "TBT", 0, "W").line("TBS", "TBP", "TBC"), "TBT");
 
-        for (MarklinFeedback f : new MarklinFeedback[] {s, m, c}) model.setFeedbackState(f.getName(), false);
-
-        final Locomotive x = model.getLocByName(model.getLocList().get(6));
-
-        final Integer lengthWas = x.getTrainLength();
-
-        // Playback drives an entry at the train's preferred speed, and one with none is skipped
-        final int speedWas = x.getPreferredSpeed();
-
-        final Layout rail = new Layout(model);
-        rail.setSimulate(false);
-
-        rail.setMaxDelay(1);
-        rail.setMinDelay(1);
-
-        rail.createPoint("TBS", true, s.getName());
-        aSquareOfTwoCopies(rail, "TB", m);
-        rail.createPoint("TBC", true, c.getName());
-        rail.createEdge("TBS", "TBT");
-        rail.createEdge("TBS", "TBP");
-        rail.createEdge("TBP", "TBC");
-        rail.getEdge("TBS", "TBT").setEntrySide("W");
-        rail.runs().makeCurrent();
-
-        final Point turning = rail.getPoint("TBT");
-        final Point plain = rail.getPoint("TBP");
-        final Point onward = rail.getPoint("TBC");
+        Point turning = rail.getPoint("TBT");
+        Point plain = rail.getPoint("TBP");
+        Point onward = rail.getPoint("TBC");
 
         final long stuckWas = Layout.TIMETABLE_STUCK_MS;
 
         try
         {
-            x.setSpeed(0);
-            x.setTrainLength(2);
-            x.setPreferredSpeed(30);
+            // Playback drives an entry at the train's preferred speed, and one with none is skipped
+            loc.setPreferredSpeed(30);
 
-            rail.getPoint("TBS").setLocomotive(x);
-
-            final boolean forward = x.goingForward();
+            boolean forward = loc.goingForward();
 
             // RECORDED BY HAND: kept at the turning copy and stood on the plain one, then on from there
             rail.setTimetableCapture(true);
 
-            sendByHand(rail, x, java.util.Arrays.asList(rail.getEdge("TBS", "TBT")), answering(false, turning), m);
+            send(rail, Trips.answering(false, turning), "TBS", "TBT");
 
-            assertEquals(plain.getCurrentLocomotive(), x, "precondition: the kept train was not stood on the plain copy");
+            arrives(turning);
 
-            sendByHand(rail, x, java.util.Arrays.asList(rail.getEdge("TBP", "TBC")),
-                org.traincontrol.gui.autonomy.ManualReversalPrompt.KEEP_DIRECTION, c);
+            assertEquals(plain.getCurrentLocomotive(), loc, "precondition: the kept train was not stood on the plain copy");
 
-            assertEquals(onward.getCurrentLocomotive(), x, "precondition: the second send did not arrive");
+            send(rail, ManualReversalPrompt.KEEP_DIRECTION, "TBP", "TBC");
+
+            arrives(onward);
+
+            assertEquals(onward.getCurrentLocomotive(), loc, "precondition: the second send did not arrive");
 
             rail.setTimetableCapture(false);
 
@@ -1051,18 +788,18 @@ public class testTheArrivalHonoursTheAnswer
                 + " answer its arrival was given, so playback cannot give it again (RSA49-B1)");
 
             // AND IT IS SAVED WITH IT: the timetable is written to the configuration and read back at the next start
-            assertEquals(org.traincontrol.automation.TimetablePath.fromJSON(rail.getTimetable().get(0).toJSON().toString(),
+            assertEquals(TimetablePath.fromJSON(rail.getTimetable().get(0).toJSON().toString(),
                 model, rail).getTurnAtTheEnd(), Boolean.FALSE, "the answer is lost when the timetable is saved and read"
                 + " back (RSA49-B1)");
 
             // BACK TO THE START, facing as it did when the recording began, and played back
-            x.setSpeed(0);
+            loc.setSpeed(0);
 
-            rail.getPoint("TBS").setLocomotive(x);
+            rail.getPoint("TBS").setLocomotive(loc);
 
-            if (x.goingForward() != forward) x.switchDirection();
+            if (loc.goingForward() != forward) loc.switchDirection();
 
-            for (org.traincontrol.automation.TimetablePath entry : rail.getTimetable())
+            for (TimetablePath entry : rail.getTimetable())
             {
                 entry.setSecondsToNext(0);
                 entry.setExecutionTime(0);
@@ -1076,29 +813,29 @@ public class testTheArrivalHonoursTheAnswer
             runner.start();
 
             // THE FIRST ENTRY: to the square, and kept as recorded
-            assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
+            assertTrue(until(() -> isUnderWay(rail), 10000),
                 "precondition: the first entry did not start: " + Layout.getLastError());
 
-            model.setFeedbackState(m.getName(), true);
+            model.setFeedbackState(turning.getS88(), true);
 
-            assertTrue(until(() -> plain.getCurrentLocomotive() == x || (turning.getCurrentLocomotive() == x
-                && !rail.getActiveLocomotives().containsKey(x)), 15000), "precondition: the first entry did not end");
+            assertTrue(until(() -> plain.getCurrentLocomotive() == loc || (turning.getCurrentLocomotive() == loc
+                && !rail.getActiveLocomotives().containsKey(loc)), 15000), "precondition: the first entry did not end");
 
-            model.setFeedbackState(m.getName(), false);
+            model.setFeedbackState(turning.getS88(), false);
 
-            assertEquals(x.goingForward(), forward, "playback turned the train where the recording kept its direction"
+            assertEquals(loc.goingForward(), forward, "playback turned the train where the recording kept its direction"
                 + " (RSA49-B1)");
 
-            assertEquals(plain.getCurrentLocomotive(), x, "playback left the train on the turning copy, where the recording"
+            assertEquals(plain.getCurrentLocomotive(), loc, "playback left the train on the turning copy, where the recording"
                 + " had it stood on the plain one, so the next entry cannot start (RSA49-B1)");
 
             // THE SECOND ENTRY, from the plain copy, as recorded
-            assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
+            assertTrue(until(() -> isUnderWay(rail), 10000),
                 "the second entry, recorded from the plain copy, never started (RSA49-B1): " + Layout.getLastError());
 
-            model.setFeedbackState(c.getName(), true);
+            model.setFeedbackState(onward.getS88(), true);
 
-            assertTrue(until(() -> onward.getCurrentLocomotive() == x && !rail.getActiveLocomotives().containsKey(x),
+            assertTrue(until(() -> onward.getCurrentLocomotive() == loc && !rail.getActiveLocomotives().containsKey(loc),
                 15000), "the second entry did not arrive");
         }
         finally
@@ -1106,35 +843,7 @@ public class testTheArrivalHonoursTheAnswer
             Layout.TIMETABLE_STUCK_MS = stuckWas;
 
             rail.stopLocomotives();
-            rail.setTimetableCapture(false);
-
-            for (MarklinFeedback f : new MarklinFeedback[] {s, m, c}) model.setFeedbackState(f.getName(), false);
-
-            x.setSpeed(0);
-            x.setTrainLength(lengthWas);
-            x.setPreferredSpeed(speedWas);
         }
-    }
-
-    /** Sends a train by hand along a path with the answer given, and plays its arrival sensor. */
-    private static void sendByHand(Layout rail, Locomotive x, java.util.List<org.traincontrol.automation.Edge> path,
-        Layout.ReversalPolicy answer, MarklinFeedback arrive) throws Exception
-    {
-        Thread journey = new Thread(() -> rail.journeys().executePath(path, x, 30, null, answer), "recorded-by-hand");
-
-        journey.setDaemon(true);
-        journey.start();
-
-        assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
-            "precondition: the hand send did not start: " + Layout.getLastError());
-
-        model.setFeedbackState(arrive.getName(), true);
-
-        journey.join(15000);
-
-        assertFalse(journey.isAlive(), "precondition: the hand send did not end");
-
-        model.setFeedbackState(arrive.getName(), false);
     }
 
     /**
@@ -1146,53 +855,31 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testATrainThatCannotReverseIsNotOfferedATurnItCannotAvoid() throws Exception
     {
-        MarklinFeedback s = model.newFeedback(2011, null);
-        MarklinFeedback t = model.newFeedback(2012, null);
-        MarklinFeedback q = model.newFeedback(2013, null);
+        Layout rail = aMayTurnSquare(TrackPlan.on(model, 2011).stations("NOS").square("NO", "NOT", "NOP").stations("NOQ")
+            .rail("NOS", "NOT").rail("NOQ", "NOP"), "NOT");
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(6));
+        loc.setReversible(false);
 
-        final boolean reversibleWas = x.isReversible();
+        assertTrue(rail.explanations().hasAWayThrough(rail.getPoint("NOT")), "precondition: the square has no way through, so the"
+            + " square's own rule would bar it and this asks nothing new");
 
-        final Layout rail = new Layout(model);
+        assertFalse(rail.isOfferableToOperator(rail.getPoint("NOT"), loc), "a train that cannot reverse is offered the"
+            + " turning copy of a may-turn square whose only way in has no copy facing on - it would be turned there"
+            + " and leave backwards (RSA49-A1, MT-367)");
 
-        rail.createPoint("NOS", true, s.getName());
-        rail.createPoint("NOQ", true, q.getName());
-        aSquareOfTwoCopies(rail, "NO", t);
-        rail.createEdge("NOS", "NOT");
-        rail.createEdge("NOQ", "NOP");
+        assertTrue(rail.isOfferableToOperator(rail.getPoint("NOP"), loc), "the plain copy, which it can drive through,"
+            + " is not offered to it");
 
-        try
-        {
-            x.setReversible(false);
+        loc.setReversible(true);
 
-            assertTrue(rail.explanations().hasAWayThrough(rail.getPoint("NOT")), "precondition: the square has no way through, so the"
-                + " square's own rule would bar it and this asks nothing new");
-
-            assertFalse(rail.isOfferableToOperator(rail.getPoint("NOT"), x), "a train that cannot reverse is offered the"
-                + " turning copy of a may-turn square whose only way in has no copy facing on - it would be turned there"
-                + " and leave backwards (RSA49-A1, MT-367)");
-
-            assertTrue(rail.isOfferableToOperator(rail.getPoint("NOP"), x), "the plain copy, which it can drive through,"
-                + " is not offered to it");
-
-            x.setReversible(true);
-
-            assertTrue(rail.isOfferableToOperator(rail.getPoint("NOT"), x), "a train that can reverse is not offered it");
-        }
-        finally
-        {
-            x.setReversible(reversibleWas);
-        }
+        assertTrue(rail.isOfferableToOperator(rail.getPoint("NOT"), loc), "a train that can reverse is not offered it");
     }
 
-    /** NameT and nameP, two copies of the square `name` on one sensor, nameT the turning one (a terminus). */
-    private static void aSquareOfTwoCopies(Layout rail, String name, MarklinFeedback sensor) throws Exception
+    /** The plan's railway, hand driven, these of its points turning copies of their squares: a terminus each. */
+    private static Layout aMayTurnSquare(TrackPlan plan, String... turning) throws Exception
     {
-        rail.createPoint(name + "T", true, sensor.getName());
-        rail.createPoint(name + "P", true, sensor.getName());
-        rail.getPoint(name + "T").setTerminus(true);
-        rail.getPoint(name + "T").setBlock(name);
-        rail.getPoint(name + "P").setBlock(name);
+        for (String copy : turning) plan.layout().getPoint(copy).setTerminus(true);
+
+        return handDriven(plan.layout());
     }
 }

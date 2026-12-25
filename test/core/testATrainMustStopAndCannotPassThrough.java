@@ -1,17 +1,27 @@
 package core;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
+import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -20,15 +30,24 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.BuiltReach;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.LogTap;
+import support.Reflect;
+import support.Scenario;
+import support.Settle;
+import support.SetupDump;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * "Trains must stop and can't pass through" (FR-111), on its own, through the real doors with simulated trains running
@@ -40,17 +59,20 @@ import org.traincontrol.util.I18n;
  */
 public class testATrainMustStopAndCannotPassThrough
 {
-    private static support.Scenario scenario;
+    private static Scenario scenario;
     private static MarklinControlStation model;
     private static AutonomySession session;
-    private static List<LayoutDiagram> pages;
 
     private static Locomotive train;
 
     private static final List<String> LOGGED = Collections.synchronizedList(new ArrayList<String>());
-    private static java.util.logging.Handler tap;
+    private static Handler tap;
 
+    /** The squares of WestEnd, Approach and MainPlatform. */
+    private static TileKey west;
     private static TileKey approach;
+    private static TileKey main;
+
     private static final RouteId THE_ROAD = new RouteId(0, 0);
 
     private static JSONObject pristine;
@@ -58,31 +80,31 @@ public class testATrainMustStopAndCannotPassThrough
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        scenario = support.Scenario.openSimulated("single-switch");
+        scenario = Scenario.openSimulated("single-switch");
 
         model = scenario.getModel();
 
         model.stop();
 
-        pages = scenario.getPages();
-
         session = scenario.getSession();
 
-        approach = new TileKey(pages.get(0).getName(), 3, 3);
+        west = scenario.tile(1, 3);
+        approach = scenario.tile(3, 3);
+        main = scenario.tile(7, 3);
 
         train = scenario.newTrain("Stop-only train", 2201);
 
         pristine = session.edits().snapshotSetup();
 
-        tap = support.LogTap.messagesInto(LOGGED);
+        tap = LogTap.messagesInto(LOGGED);
 
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (tap != null) java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
 
         if (scenario != null) scenario.close();
     }
@@ -91,6 +113,8 @@ public class testATrainMustStopAndCannotPassThrough
     public void aFreshSetup() throws Exception
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
+
+        train.setReversible(true);
 
         LOGGED.clear();
     }
@@ -116,8 +140,7 @@ public class testATrainMustStopAndCannotPassThrough
 
     private static List<Edge> theWayThrough(Layout railway)
     {
-        return Arrays.asList(railway.getEdge(Edge.getEdgeName(railway.getPoint("WestEnd"), eastbound(railway))),
-            railway.getEdge(Edge.getEdgeName(eastbound(railway), railway.getPoint("MainPlatform"))));
+        return TrackPlan.path(railway, "WestEnd", copyArrivingFromTheWest(railway).getName(), "MainPlatform");
     }
 
     private static Layout trainAtWestEnd(Layout railway)
@@ -127,20 +150,19 @@ public class testATrainMustStopAndCannotPassThrough
         return railway;
     }
 
-    private static Point eastbound(Layout railway)
+    private static String standsAt(Layout railway)
     {
-        return copyArrivingFromTheWest(railway);
+        return railway.getLocomotiveLocation(train).getName();
     }
 
     /** The copy of Approach a train from WestEnd arrives on, by the rail, not by a name a change could move. */
     private static Point copyArrivingFromTheWest(Layout railway)
     {
-        for (Edge e : railway.getNeighbors(railway.getPoint("WestEnd")))
-        {
-            return e.getEnd();
-        }
+        List<Edge> leaving = railway.getNeighbors(railway.getPoint("WestEnd"));
 
-        throw new AssertionError("nothing leaves WestEnd");
+        assertFalse(leaving.isEmpty(), "nothing leaves WestEnd");
+
+        return leaving.get(0).getEnd();
     }
 
     private static String sentence(String station)
@@ -194,19 +216,27 @@ public class testATrainMustStopAndCannotPassThrough
         }
     }
 
-    private static void waitFor(BooleanSupplier what, long ms, String failure) throws InterruptedException
+    /** Waits until the railway is at rest, a minute at most. */
+    private static void rests(Layout railway, String failure)
     {
-        assertTrue(support.Components.waitFor(what, ms), failure);
+        assertTrue(Settle.until(() -> !railway.isRunning(), 60000), failure);
     }
 
+    /** Whether the train arrives, sent by hand from where it stands to this station. */
     private static boolean sentArrives(Layout railway, String end) throws Exception
     {
-        return railway.journeys().executePathByHand(sendTo(railway, train, end), train, 50, Layout.ALWAYS_REVERSE, -1);
+        return sentOver(railway, routeTo(railway, end));
     }
 
-    private static List<Edge> sendTo(Layout railway, Locomotive loc, String end) throws Exception
+    /** Whether the train arrives, sent by hand over this route. */
+    private static boolean sentOver(Layout railway, List<Edge> route) throws Exception
     {
-        Point from = railway.getLocomotiveLocation(loc);
+        return railway.journeys().executePathByHand(route, train, 50, Layout.ALWAYS_REVERSE, -1);
+    }
+
+    private static List<Edge> routeTo(Layout railway, String end) throws Exception
+    {
+        Point from = railway.getLocomotiveLocation(train);
 
         List<Edge> path = railway.bfs(from, railway.getPoint(end), null);
 
@@ -230,12 +260,12 @@ public class testATrainMustStopAndCannotPassThrough
 
         railway.getPoint("WestEnd").setLocomotive(train);
 
-        assertEquals(support.Scenario.endsOffered(railway, train),
+        assertEquals(Scenario.endsOffered(railway, train),
             Arrays.asList(copyArrivingFromTheWest(railway).getName(), "BranchPlatform", "MainPlatform").stream()
-                .sorted().collect(java.util.stream.Collectors.toList()),
+                .sorted().collect(Collectors.toList()),
             "an ordinary through station does not let trains through on this fixture");
 
-        assertEquals(sendTo(railway, train, "MainPlatform").size(), 2, "the route is not WestEnd, Approach, Main");
+        assertEquals(routeTo(railway, "MainPlatform").size(), 2, "the route is not WestEnd, Approach, Main");
     }
 
     /**
@@ -304,10 +334,10 @@ public class testATrainMustStopAndCannotPassThrough
 
         try (Watched watched = new Watched(railway, train))
         {
-            assertFalse(railway.journeys().executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
+            assertFalse(sentOver(railway, theWayThrough(railway)),
                 "a hand-sent trip ran through a stop-only station");
 
-            assertEquals(railway.getLocomotiveLocation(train).getName(), "WestEnd", "the refused train moved");
+            assertEquals(standsAt(railway), "WestEnd", "the refused train moved");
 
             assertTrue(Collections.singleton("WestEnd").containsAll(watched.squares()),
                 "the refused trip held squares it was refused: " + watched.squares());
@@ -319,7 +349,7 @@ public class testATrainMustStopAndCannotPassThrough
             "the log calls a standing rule busy track, which sends the operator to look for a train");
 
         // The doors a person uses offer only the station itself
-        assertEquals(support.Scenario.endsOffered(railway, train), Arrays.asList(copyArrivingFromTheWest(railway).getName()),
+        assertEquals(Scenario.endsOffered(railway, train), Arrays.asList(copyArrivingFromTheWest(railway).getName()),
             "the right-click menu's list offers somewhere beyond a stop-only station");
     }
 
@@ -335,41 +365,29 @@ public class testATrainMustStopAndCannotPassThrough
 
         railway.setTimetableCapture(true);
 
-        List<TripSeen> trips;
+        railway.setLocomotivesToRun(Collections.singletonList(train));
 
-        try (support.FastSimulation fast = support.FastSimulation.unpace(railway))
-        {
-            railway.setLocomotivesToRun(Collections.singletonList(train));
+        railway.runLocomotives();
 
-            railway.runLocomotives();
+        assertTrue(Settle.until(() -> railway.getTimetable().size() >= 6, 120000),
+            "the run did not make six trips: " + railway.getTimetable());
 
-            waitFor(() -> railway.getTimetable().size() >= 6, 120000,
-                "the run did not make six trips: " + railway.getTimetable());
+        railway.stopLocomotives();
 
-            railway.stopLocomotives();
+        rests(railway, "the run did not stop");
 
-            waitFor(() -> !railway.isRunning(), 60000, "the run did not stop");
-
-            trips = TripSeen.all(railway);
-        }
-        finally
-        {
-            railway.setTimetableCapture(false);
-        }
-
-        boolean wentBeyond = false;
+        List<TripSeen> trips = railway.getTimetable().stream().map(TripSeen::new).collect(Collectors.toList());
 
         for (TripSeen trip : trips)
         {
             assertTrue(trip.throughTheStation == null, "a trip ran through the station: " + trip);
-
-            if (trip.end.equals("MainPlatform") || trip.end.equals("BranchPlatform")) wentBeyond = true;
         }
 
         assertTrue(trips.get(0).end.startsWith("Approach"),
             "the first trip from WestEnd did not end at the station: " + trips);
 
-        assertTrue(wentBeyond, "no later trip went on beyond the station, so the run was stuck there: " + trips);
+        assertTrue(trips.stream().anyMatch(trip -> trip.end.equals("MainPlatform") || trip.end.equals("BranchPlatform")),
+            "no later trip went on beyond the station, so the run was stuck there: " + trips);
     }
 
     /** One entry the run recorded, by the names of its squares. */
@@ -379,7 +397,7 @@ public class testATrainMustStopAndCannotPassThrough
         final String throughTheStation;
         final String path;
 
-        TripSeen(Layout railway, org.traincontrol.automation.TimetablePath entry)
+        TripSeen(TimetablePath entry)
         {
             List<Edge> edges = entry.getPath();
 
@@ -394,18 +412,6 @@ public class testATrainMustStopAndCannotPassThrough
             }
 
             this.throughTheStation = through;
-        }
-
-        static List<TripSeen> all(Layout railway)
-        {
-            List<TripSeen> out = new ArrayList<>();
-
-            for (org.traincontrol.automation.TimetablePath entry : railway.getTimetable())
-            {
-                out.add(new TripSeen(railway, entry));
-            }
-
-            return out;
         }
 
         @Override
@@ -436,37 +442,36 @@ public class testATrainMustStopAndCannotPassThrough
             assertTrue(sentArrives(railway, middle),
                 "the trip to the station did not arrive");
 
-            assertEquals(new java.util.TreeSet<>(watched.squares()),
-                new java.util.TreeSet<>(Arrays.asList("WestEnd", middle)),
+            assertEquals(new TreeSet<>(watched.squares()),
+                new TreeSet<>(Arrays.asList("WestEnd", middle)),
                 "the first trip held a square beyond the station");
         }
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), middle, "the train is not at the station");
+        assertEquals(standsAt(railway), middle, "the train is not at the station");
 
         assertEquals(train.getDirection(), setOff, "arriving at a stop-only station turned the train round");
 
-        assertEquals(support.Scenario.endsOffered(railway, train), Arrays.asList("BranchPlatform", "MainPlatform"),
+        assertEquals(Scenario.endsOffered(railway, train), Arrays.asList("BranchPlatform", "MainPlatform"),
             "a train at the station is not offered the way on");
 
         assertTrue(sentArrives(railway, "MainPlatform"),
             "the later trip did not arrive");
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the train did not go on");
+        assertEquals(standsAt(railway), "MainPlatform", "the train did not go on");
 
         // The control: Must turns a train at the same place, and offers no way on.
         session.stations().setStopsAndRunsThrough(approach, true, true);
-        session.stations().setPointProperty(approach, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         Layout must = trainAtWestEnd(build());
 
         Locomotive.locDirection before = train.getDirection();
 
-        Point turning = must.getNeighbors(must.getPoint("WestEnd")).get(0).getEnd();
+        Point turning = copyArrivingFromTheWest(must);
 
         assertTrue(turning.isTerminus(), "the control's station is not Must: " + turning);
 
-        assertTrue(must.journeys().executePathByHand(must.bfs(must.getPoint("WestEnd"), turning, null), train, 50,
-            Layout.ALWAYS_REVERSE, -1), "the control's trip did not arrive");
+        assertTrue(sentArrives(must, turning.getName()), "the control's trip did not arrive");
 
         assertNotEquals(train.getDirection(), before, "the control: Must did not turn the train");
     }
@@ -490,15 +495,15 @@ public class testATrainMustStopAndCannotPassThrough
 
         Point middle = copyArrivingFromTheWest(railway);
 
-        assertEquals(support.Scenario.endsOffered(railway, train), Arrays.asList(middle.getName()),
+        assertEquals(Scenario.endsOffered(railway, train), Arrays.asList(middle.getName()),
             "the station is not reached, or something past it is offered");
 
         assertTrue(sentArrives(railway, middle.getName()),
             "the trip to the station did not arrive");
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), middle.getName(), "the train is not at the station");
+        assertEquals(standsAt(railway), middle.getName(), "the train is not at the station");
 
-        assertEquals(support.Scenario.endsOffered(railway, train), Collections.emptyList(),
+        assertEquals(Scenario.endsOffered(railway, train), Collections.emptyList(),
             "May depart is off that way, and the train was offered somewhere");
 
         assertNotNull(railway.explainDestinations(train, true).get("MainPlatform"),
@@ -512,23 +517,7 @@ public class testATrainMustStopAndCannotPassThrough
         {
             session.directions().setDirection(approach, THE_ROAD, candidate);
 
-            model.parseAuto(session.buildConfiguration());
-
-            Layout railway = model.getAutoLayout();
-
-            boolean goesEast = false;
-
-            for (Point copy : railway.getPoints())
-            {
-                if (!copy.getName().startsWith("Approach")) continue;
-
-                for (Edge e : railway.getNeighbors(copy))
-                {
-                    if (e.getEnd().getName().equals("MainPlatform")) goesEast = true;
-                }
-            }
-
-            if (!goesEast) return candidate;
+            if (build().getIncomingEdges(model.getAutoLayout().getPoint("MainPlatform")).isEmpty()) return candidate;
         }
 
         throw new AssertionError("neither direction closes the way on");
@@ -543,39 +532,32 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testATrainThatCannotReverseComesHomeToAMustTurnSquare() throws Exception
     {
-        TileKey home = new TileKey(pages.get(0).getName(), 7, 3);
-
-        session.stations().setPointProperty(home, "home", train.getName());
-        session.stations().setPointProperty(home, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-
-        boolean wasReversible = train.isReversible();
+        session.stations().setPointProperty(main, "home", train.getName());
+        session.stations().setPointProperty(main, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         train.setReversible(false);
+        Layout railway = trainAtWestEnd(build());
 
-        try
-        {
-            Layout railway = trainAtWestEnd(build());
+        HomeStaging.Plan plan = railway.loadReturnToHomeTimetable();
 
-            HomeStaging.Plan plan = railway.loadReturnToHomeTimetable();
+        assertTrue(plan.isPossible(), "no plan home to a must-turn square for a train that cannot reverse: " + plan.getOutcome());
 
-            assertTrue(plan.isPossible(), "no plan home to a must-turn square for a train that cannot reverse: " + plan.getOutcome());
+        runsHome(railway);
 
-            assertTrue(railway.executeTimetable(), "the plan was refused on the way: " + railway.whyTheTimetableStopped());
+        Point there = railway.getLocomotiveLocation(train);
 
-            waitFor(() -> !railway.isRunning(), 60000, "the plan did not finish");
+        assertNotNull(there, "the train is nowhere after Return Home");
 
-            Point there = railway.getLocomotiveLocation(train);
+        assertTrue(there.getName().startsWith("MainPlatform"), "the train did not get home: " + there.getName());
 
-            assertNotNull(there, "the train is nowhere after Return Home");
+        assertTrue(there.isTerminus(), "the train stands on a copy that does not turn it: " + there.getName());
+    }
 
-            assertTrue(there.getName().startsWith("MainPlatform"), "the train did not get home: " + there.getName());
+    private static void runsHome(Layout railway)
+    {
+        assertTrue(railway.executeTimetable(), "the plan was refused on the way: " + railway.whyTheTimetableStopped());
 
-            assertTrue(there.isTerminus(), "the train stands on a copy that does not turn it: " + there.getName());
-        }
-        finally
-        {
-            train.setReversible(wasReversible);
-        }
+        rests(railway, "the plan did not finish");
     }
 
     /**
@@ -590,7 +572,7 @@ public class testATrainMustStopAndCannotPassThrough
     {
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setPointProperty(main, "home", train.getName());
 
         Layout railway = trainAtWestEnd(build());
 
@@ -606,21 +588,19 @@ public class testATrainMustStopAndCannotPassThrough
 
         try (Watched watched = new Watched(railway, train))
         {
-            assertTrue(railway.executeTimetable(), "the plan was refused on the way: " + railway.whyTheTimetableStopped());
-
-            waitFor(() -> !railway.isRunning(), 60000, "the plan did not finish");
+            runsHome(railway);
 
             assertTrue(watched.squares().contains(copyArrivingFromTheWest(railway).getName()),
                 "the train did not pass the station: " + watched.squares());
         }
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the train did not get home");
+        assertEquals(standsAt(railway), "MainPlatform", "the train did not get home");
 
         // And only Return Home.  The train goes back to the far side by hand, stopping, and is then sent through.
         railway.getPoint("MainPlatform").setLocomotive(null);
         railway.getPoint("WestEnd").setLocomotive(train);
 
-        assertFalse(railway.journeys().executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
+        assertFalse(sentOver(railway, theWayThrough(railway)),
             "the exemption outlived Return Home: a hand-sent trip then ran through the station");
     }
 
@@ -636,38 +616,38 @@ public class testATrainMustStopAndCannotPassThrough
     public void testAReturnHomeLegDuringTheAuditKeepsItsPass() throws Exception
     {
         session.stations().setStopsAndRunsThrough(approach, true, false);
-        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setPointProperty(main, "home", train.getName());
         Layout railway = trainAtWestEnd(build());
         assertTrue(railway.loadReturnToHomeTimetable().isPossible(), "precondition: no plan home");
-        org.traincontrol.automation.TimetablePath leg = railway.getTimetable().get(0);
+        TimetablePath leg = railway.getTimetable().get(0);
         HomeStaging audit = HomeStaging.snapshot(railway);
 
-        java.util.concurrent.atomic.AtomicBoolean arrived = new java.util.concurrent.atomic.AtomicBoolean();
+        AtomicBoolean arrived = new AtomicBoolean();
         Interleaved marks = new Interleaved(railway, Thread.currentThread(),
             () -> arrived.set(railway.executePath(leg.getPath(), leg.getLoc(), 50, leg)));
-        support.Reflect.set(Layout.class, railway, "returningHome", marks);
+        Reflect.set(Layout.class, railway, "returningHome", marks);
 
         audit.auditAgainstRuntime();
         marks.dispatch();
         marks.leg.join(60000);
 
         assertTrue(arrived.get(), "the leg dispatched during the audit was refused: " + LOGGED);
-        assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the train did not get home");
+        assertEquals(standsAt(railway), "MainPlatform", "the train did not get home");
     }
 
     /** Layout's set of trains on Return Home, whose first mark from the audit's thread dispatches the leg and waits. */
-    private static final class Interleaved extends java.util.AbstractSet<Locomotive>
+    private static final class Interleaved extends AbstractSet<Locomotive>
     {
         private final Set<Locomotive> marks;
         private final Thread audit;
         private final Runnable dispatch;
-        private final java.util.concurrent.CountDownLatch legMarked = new java.util.concurrent.CountDownLatch(1);
+        private final CountDownLatch legMarked = new CountDownLatch(1);
         volatile Thread leg;
 
         @SuppressWarnings("unchecked")
         Interleaved(Layout railway, Thread audit, Runnable dispatch) throws Exception
         {
-            this.marks = (Set<Locomotive>) support.Reflect.get(Layout.class, railway, "returningHome");
+            this.marks = (Set<Locomotive>) Reflect.get(Layout.class, railway, "returningHome");
             this.audit = audit;
             this.dispatch = dispatch;
         }
@@ -696,7 +676,7 @@ public class testATrainMustStopAndCannotPassThrough
 
                 try
                 {
-                    assertTrue(this.legMarked.await(10, java.util.concurrent.TimeUnit.SECONDS), "the leg never marked");
+                    assertTrue(this.legMarked.await(10, TimeUnit.SECONDS), "the leg never marked");
                 }
                 catch (InterruptedException e)
                 {
@@ -720,7 +700,7 @@ public class testATrainMustStopAndCannotPassThrough
         }
 
         @Override
-        public java.util.Iterator<Locomotive> iterator()
+        public Iterator<Locomotive> iterator()
         {
             return this.marks.iterator();
         }
@@ -752,10 +732,10 @@ public class testATrainMustStopAndCannotPassThrough
         assertEquals(staging.auditAgainstRuntime(), 0, "the audit disagrees: " + LOGGED);
 
         // The other door still refuses, so the audit's agreement is not the rule having gone away
-        assertFalse(support.Scenario.endsOffered(railway, train).contains("MainPlatform"), "the rule has gone from the menu's door");
+        assertFalse(Scenario.endsOffered(railway, train).contains("MainPlatform"), "the rule has gone from the menu's door");
 
         // And the planner itself reaches the far side, so the zero is about a station past the rule
-        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setPointProperty(main, "home", train.getName());
 
         Layout homed = trainAtWestEnd(build());
 
@@ -837,10 +817,10 @@ public class testATrainMustStopAndCannotPassThrough
         {
             assertTrue(railway.executeTimetable(), "the good timetable stopped: " + railway.whyTheTimetableStopped());
 
-            waitFor(() -> !railway.isRunning(), 60000, "the good timetable did not finish");
+            rests(railway, "the good timetable did not finish");
         }
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the good timetable did not get there");
+        assertEquals(standsAt(railway), "MainPlatform", "the good timetable did not get there");
 
         // One recorded straight through
         session.fold().setGlobal("timetable", timetableOf(new String[][] {{"WestEnd", middle}, {middle, "MainPlatform"}}));
@@ -855,7 +835,7 @@ public class testATrainMustStopAndCannotPassThrough
         {
             assertFalse(stale.executeTimetable(), "the run with an entry through the station reported success");
 
-            waitFor(() -> !stale.isRunning(), 60000, "the run did not stop");
+            rests(stale, "the run did not stop");
 
             assertTrue(Collections.singleton("WestEnd").containsAll(watched.squares()),
                 "the refused entry held squares: " + watched.squares());
@@ -865,7 +845,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertTrue(System.currentTimeMillis() - started < 20000, "the run waited for a rule that will not change");
 
-        assertEquals(stale.getLocomotiveLocation(train).getName(), "WestEnd", "the train moved");
+        assertEquals(standsAt(stale), "WestEnd", "the train moved");
 
         assertEquals(stale.getTimetable().size(), 1, "the entry was dropped");
     }
@@ -903,7 +883,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         AutonomySession reopened = new AutonomySession(scenario.getFolder());
 
-        reopened.open(pages);
+        reopened.open(scenario.getPages());
 
         assertTrue(reopened.stations().isStopOnly(approach), "the setting did not survive a save and a reopen");
 
@@ -926,7 +906,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertTrue(reopened.stations().isStopOnly(approach), "a capture from the running railway lost it");
 
         // An undo of the page puts back what was there
-        Map<String, Object> snapshot = reopened.getStore().snapshotPage(pages.get(0).getName());
+        Map<String, Object> snapshot = reopened.getStore().snapshotPage(approach.getPage());
 
         reopened.stations().setStopsAndRunsThrough(approach, true, true);
 
@@ -936,12 +916,12 @@ public class testATrainMustStopAndCannotPassThrough
             .getJSONObject("points").optJSONObject(approach.toString()).has(Point.RUN_THROUGH),
             "putting it back left a key: it is stored only when off");
 
-        reopened.getStore().restorePage(pages.get(0).getName(), snapshot);
+        reopened.getStore().restorePage(approach.getPage(), snapshot);
 
         assertTrue(reopened.stations().isStopOnly(approach), "an undo did not put it back");
 
         // A square moved takes it along
-        TileKey moved = new TileKey(pages.get(0).getName(), 3, 5);
+        TileKey moved = scenario.tile(3, 5);
 
         assertTrue(reopened.moveTile(approach, moved), "the square did not move");
 
@@ -975,7 +955,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         Layout railway = trainAtWestEnd(build());
 
-        assertTrue(support.Scenario.endsOffered(railway, train).contains("MainPlatform"),
+        assertTrue(Scenario.endsOffered(railway, train).contains("MainPlatform"),
             "a square that is no station stopped trains passing");
 
         // Both off: Nothing Can Pass, what the square is left alone
@@ -990,7 +970,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         Layout shut = trainAtWestEnd(build());
 
-        assertEquals(support.Scenario.endsOffered(shut, train), Collections.emptyList(), "a train was offered somewhere past a shut square");
+        assertEquals(Scenario.endsOffered(shut, train), Collections.emptyList(), "a train was offered somewhere past a shut square");
 
         // Only Running through: a pass-through
         session.stations().setStopsAndRunsThrough(approach, false, true);
@@ -1028,16 +1008,16 @@ public class testATrainMustStopAndCannotPassThrough
 
         Layout railway = build();
 
-        assertEquals(railway.getLocomotiveLocation(model.getLocByName(train.getName())).getName(), middle,
+        assertEquals(standsAt(railway), middle,
             "the rebuild moved the train that was standing there");
 
-        assertEquals(support.Scenario.endsOffered(railway, train), Arrays.asList("BranchPlatform", "MainPlatform"),
+        assertEquals(Scenario.endsOffered(railway, train), Arrays.asList("BranchPlatform", "MainPlatform"),
             "the train standing at the station may not leave onward");
 
         assertTrue(sentArrives(railway, "MainPlatform"),
             "the train standing there did not get away");
 
-        assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the train did not go on");
+        assertEquals(standsAt(railway), "MainPlatform", "the train did not go on");
     }
 
     /**
@@ -1055,7 +1035,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertFalse(copyArrivingFromTheWest(barred).isDestination(), "the fixture's barred copy still stops trains");
 
-        assertTrue(support.Scenario.endsOffered(barred, train).contains("MainPlatform"), "the control: a barred side stops trains passing");
+        assertTrue(Scenario.endsOffered(barred, train).contains("MainPlatform"), "the control: a barred side stops trains passing");
 
         session.stations().setPointProperty(approach, Point.RUN_THROUGH, Boolean.FALSE);
 
@@ -1063,7 +1043,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertTrue(copyArrivingFromTheWest(railway).isStopOnly(), "a barred side's copy does not carry the rule");
 
-        assertEquals(support.Scenario.endsOffered(railway, train), Collections.emptyList(), "a train passed by the barred side");
+        assertEquals(Scenario.endsOffered(railway, train), Collections.emptyList(), "a train passed by the barred side");
 
         assertEquals(railway.explainDestinations(train, true).get("MainPlatform"), sentence("Approach"),
             "Why Not Moving? does not say why");
@@ -1077,28 +1057,22 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testAMayTurnSquareIsStopOnlyOnEveryCopy() throws Exception
     {
-        session.stations().setPointFlag(approach, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
 
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
         Layout railway = build();
 
-        int copies = 0;
+        List<Point> copies = railway.getPoints().stream().filter(p -> p.getName().startsWith("Approach"))
+            .collect(Collectors.toList());
 
-        for (Point p : railway.getPoints())
-        {
-            if (!p.getName().startsWith("Approach")) continue;
+        for (Point p : copies) assertTrue(p.isStopOnly(), p.getName() + " does not carry the rule");
 
-            copies++;
-
-            assertTrue(p.isStopOnly(), p.getName() + " does not carry the rule");
-        }
-
-        assertTrue(copies > 2, "the may-turn square did not split, so this says nothing: " + copies);
+        assertTrue(copies.size() > 2, "the may-turn square did not split, so this says nothing: " + copies.size());
 
         railway.getPoint("WestEnd").setLocomotive(train);
 
-        assertFalse(support.Scenario.endsOffered(railway, train).contains("MainPlatform"), "a train passed a may-turn stop-only station");
+        assertFalse(Scenario.endsOffered(railway, train).contains("MainPlatform"), "a train passed a may-turn stop-only station");
     }
 
     /**
@@ -1112,27 +1086,27 @@ public class testATrainMustStopAndCannotPassThrough
     {
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        TileKey main = new TileKey(pages.get(0).getName(), 7, 3);
-
         session.stations().setTrainList(main, Collections.singletonList("Saved list train"));
 
         session.save();
 
-        JSONObject written = new JSONObject(new String(java.nio.file.Files.readAllBytes(
-            new java.io.File(scenario.getFolder(), "config/autonomy/configuration-Main.json").toPath()), "UTF-8"));
+        JSONObject written = configurationIn(scenario.getFolder());
+        JSONObject fixture = configurationIn(Scenario.folderFor("saved-by-3-1-0"));
 
-        JSONObject fixture = new JSONObject(new String(java.nio.file.Files.readAllBytes(
-            new java.io.File(support.Scenario.folderFor("saved-by-3-1-0"),
-                "config/autonomy/configuration-Main.json").toPath()), "UTF-8"));
-
-        assertEquals(support.SetupDump.canonical(written.getJSONObject("points")),
-            support.SetupDump.canonical(fixture.getJSONObject("points")),
+        assertEquals(SetupDump.canonical(written.getJSONObject("points")),
+            SetupDump.canonical(fixture.getJSONObject("points")),
             "this build no longer writes what the older build was tried on");
+    }
+
+    private static JSONObject configurationIn(File railway) throws Exception
+    {
+        return new JSONObject(new String(Files.readAllBytes(
+            new File(railway, "config/autonomy/configuration-Main.json").toPath()), StandardCharsets.UTF_8));
     }
 
     private static Map<TileKey, Set<TileKey>> reach()
     {
-        return org.traincontrol.automationui.BuiltReach.of(new JSONObject(session.buildConfiguration()),
+        return BuiltReach.of(new JSONObject(session.buildConfiguration()),
             session.builder(null).tilesByName()).bySquare();
     }
 
@@ -1145,9 +1119,6 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testTheEditorsReachStopsThere() throws Exception
     {
-        TileKey west = new TileKey(pages.get(0).getName(), 1, 3);
-        TileKey main = new TileKey(pages.get(0).getName(), 7, 3);
-
         assertTrue(reach().get(west).contains(main),
             "the control: the fixture's WestEnd does not reach MainPlatform with the rule off");
 

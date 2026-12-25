@@ -1,25 +1,44 @@
 package core;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.ManualReversalPrompt;
+import org.traincontrol.marklin.MarklinControlStation;
+import support.FastSimulation;
+import support.Scenario;
+import support.Settle;
+import support.SourceOf;
+import support.TrackRun;
+import support.Trees;
+import support.Trips;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
-import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.autonomy.ManualReversalPrompt;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
-import support.SourceOf;
-import support.Trees;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import static support.Settle.until;
 
 /**
  * A square the railway turns every train at is never put to the operator.
@@ -45,82 +64,76 @@ import static support.Settle.until;
  */
 public class testACompulsoryTurnIsNotAQuestion
 {
-    private static support.LayoutSandbox sandbox;
+    /** The first of the three sensors of a built line. */
+    private static final int FIRST_SENSOR = 1931;
+
+    private static Scenario scenario;
     private static MarklinControlStation model;
+
+    /** Adam's railway, frozen, and its setup as it was found. */
     private static AutonomySession session;
+    private static JSONObject pristine;
+
+    private static Locomotive train;
+
+    /** The built line of a claim (`aLine`): its setup, the folder that is kept in, and its railway. */
+    private AutonomySession line;
+    private File folder;
+    private Layout rail;
+
+    /** The lengths a claim has changed on trains that are not the test's, and what they were. */
+    private final Map<Locomotive, Integer> lengthsWere = new LinkedHashMap<>();
+
+    private static long stuckWas;
 
     @BeforeClass
     public static void setUp() throws Exception
     {
-        // OB-111: the sandbox is opened BEFORE the model is built.
-        // The frozen copy, not the railway he is operating (OB-111, and `test/layouts/live-snapshot`): where his trains
-        // stand, how long they are and which side they came in by are not what this class is about.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        // The frozen copy, not the railway he is operating: where his trains stand, how long they are and which side they
+        // came in by are not what this class is about.
+        scenario = Scenario.openSimulated("live-snapshot");
+        model = scenario.getModel();
+        session = scenario.getSession();
+        pristine = session.edits().snapshotSetup();
 
-        model = support.TestStation.simulated();
+        train = scenario.newTrain("Turned train", 2210);
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
+        stuckWas = Layout.TIMETABLE_STUCK_MS;
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDown() throws Exception
     {
-        // Fifty units on every train the snapshot has standing, put back here: `init()` opens Adam's own locomotive
-        // database, so those lengths were silent writes to his railway.
-        giveTheLengthsBack();
+        Layout.TIMETABLE_STUCK_MS = stuckWas;
 
-        if (sandbox != null) sandbox.close();
+        if (scenario != null) scenario.close();
     }
-    /**
-     * The lengths this class has changed on Adam's own locomotives, and what they were: the layout sandbox does not
-     * freeze the locomotive database, so a length set on a borrowed train outlives the run.
-     */
-    private static final java.util.Map<org.traincontrol.base.Locomotive, Integer> LENGTHS_WE_CHANGED =
-        new java.util.LinkedHashMap<>();
 
-    /**
-     * Remembers a borrowed train's length before this class writes over it.  FIRST VALUE WINS: a train measured twice
-     * in one run goes back to what it was before the FIRST change.
-     *
-     * @param loc the borrowed train
-     */
-    private static void borrowTheLengthOf(org.traincontrol.base.Locomotive loc)
+    @BeforeMethod
+    public void asItWasFound()
     {
-        if (loc == null || LENGTHS_WE_CHANGED.containsKey(loc)) return;
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
-        LENGTHS_WE_CHANGED.put(loc, loc.getTrainLength());
+        train.setSpeed(0);
+        train.setTrainLength(1);
+        train.setPreferredSpeed(30);
+
+        Layout.TIMETABLE_STUCK_MS = 8000;
     }
 
-    /**
-     * Puts every borrowed length back, each on its own so one failure does not keep the others borrowed.  A length left
-     * behind is silent: nothing on screen says a train is measured at fifty.
-     */
-    private static void giveTheLengthsBack()
+    @AfterMethod(alwaysRun = true)
+    public void theLineIsGone() throws Exception
     {
-        for (java.util.Map.Entry<org.traincontrol.base.Locomotive, Integer> was
-             : LENGTHS_WE_CHANGED.entrySet())
-        {
-            try
-            {
-                was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
-            }
-            catch (Exception cannotPutItBack)
-            {
-            }
-        }
+        if (rail != null) rail.stopLocomotives();
 
-        LENGTHS_WE_CHANGED.clear();
+        if (folder != null) Trees.delete(folder);
+
+        rail = null;
+        folder = null;
+
+        lengthsWere.forEach(Locomotive::setTrainLength);
+        lengthsWere.clear();
     }
-
 
     /**
      * One square's may-turn answer is the set's, on every square of the railway, with a square marked both may and must
@@ -136,23 +149,15 @@ public class testACompulsoryTurnIsNotAQuestion
         session.stations().setPointProperty(square, "canReverse", true);
         session.stations().setPointProperty(square, "mustReverse", true);
 
-        try
-        {
-            java.util.Set<TileKey> mayTurn = session.stations().mayTurnTiles();
+        Set<TileKey> mayTurn = session.stations().mayTurnTiles();
 
-            assertFalse(mayTurn.isEmpty(), "the railway has no may-turn square, so this compares nothing");
-            assertTrue(session.stations().reversibleTiles().contains(square), "the marked square turns no trains");
+        assertFalse(mayTurn.isEmpty(), "the railway has no may-turn square, so this compares nothing");
+        assertTrue(session.stations().reversibleTiles().contains(square), "the marked square turns no trains");
 
-            for (TileKey each : session.getGraph().getTiles().keySet())
-            {
-                assertTrue(session.stations().isMayTurn(each) == mayTurn.contains(each), "isMayTurn and mayTurnTiles disagree at "
-                    + each);
-            }
-        }
-        finally
+        for (TileKey each : session.getGraph().getTiles().keySet())
         {
-            session.stations().setPointProperty(square, "mustReverse", null);
-            session.stations().setPointProperty(square, "canReverse", null);
+            assertTrue(session.stations().isMayTurn(each) == mayTurn.contains(each), "isMayTurn and mayTurnTiles disagree at "
+                + each);
         }
     }
 
@@ -181,16 +186,9 @@ public class testACompulsoryTurnIsNotAQuestion
 
         assertNotNull(copy, "the must-turn square built to no Point at all");
 
-        // MEASURED, NOT ASSUMED: on this layout the copy does NOT carry the flag.
-        //
-        // Every named square here builds to one copy and the builder cannot split any of them, so a
-        // compulsory turn produces no turning copy and `isReversing()` stays false. That means the
-        // exact shape the defect needs - a `reversing` copy that is a MUST-turn - cannot be constructed
-        // on this railway, and the assertion below, while true, is not exercising the clause that was
-        // removed.  Said out loud rather than left as a green tick: `test-green-is-not-no-failures`.
-        //
-        // So the clause itself is checked as source, immediately after.  Between them the rule is
-        // covered both ways this layout allows.
+        // On this layout the copy does NOT carry the flag: every named square builds to one copy the builder cannot split,
+        // so the shape the defect needs - a `reversing` copy that is a MUST-turn - is not here, and the clause itself is
+        // checked as source below.
         boolean thisLayoutCanBuildTheShape = copy.isReversing();
 
         assertFalse(ManualReversalPrompt.forOperator(session, null).asksAbout(copy),
@@ -199,21 +197,11 @@ public class testACompulsoryTurnIsNotAQuestion
             + " 'keep direction' - the default button, the Escape answer and the cannot-ask answer -"
             + " drives the train forward off its reserved path.");
 
-        // AND THE CLAUSE THAT CAUSED IT IS GONE, which is the half this layout cannot show by running.
-        //
-        // `guard-knows-only-what-it-lists` cuts the other way here and is the reason this is worth
-        // writing: the behavioral assertion above knows only about squares whose copies carry no
-        // flag, and would report clean about every railway where they do - which is every railway the
-        // defect could actually hurt.
-        // The one inside forOperator, which is the policy both manual doors hand over. Found by the
-        // method it sits in rather than by position, so reordering the file does not silently move
-        // this check onto a different asksAbout.
+        // AND THE CLAUSE THAT CAUSED IT IS GONE from the policy both manual doors hand over, which this layout cannot show
+        // by running.
         String forOperator = SourceOf.declaration("public static org.traincontrol.automation.Layout.ReversalPolicy"
             + " forOperator(");
 
-        // COMMENTS STRIPPED FIRST. The first version of this check read the prose as though it were
-        // code and failed on the paragraph explaining the very defect it guards - a guard that cannot
-        // tell an explanation from an instruction is not reporting on the program at all.
         String code = SourceOf.withoutComments(SourceOf.declarationIn(forOperator, "public boolean asksAbout(Point at)"));
 
         assertFalse(code.contains("isReversing()"),
@@ -222,8 +210,6 @@ public class testACompulsoryTurnIsNotAQuestion
             + " can tell them apart, because canReverse is never emitted to parseAuto at all."
             + (thisLayoutCanBuildTheShape ? "" : " (This layout cannot build a reversing copy, so"
             + " the assertion above could not catch it.)"));
-
-        session.stations().setPointProperty(square, "mustReverse", null);
     }
 
     /**
@@ -250,8 +236,6 @@ public class testACompulsoryTurnIsNotAQuestion
         assertTrue(ManualReversalPrompt.forOperator(session, null).asksAbout(copy),
             "a square marked may-reverse is no longer put to the operator, which is Adam's ruling"
             + " undone: \"may reverse should always prompt in manual mode\"");
-
-        session.stations().setPointProperty(square, "canReverse", null);
     }
 
     /**
@@ -271,30 +255,26 @@ public class testACompulsoryTurnIsNotAQuestion
     {
         model.parseAuto(session.buildConfiguration());
 
-        org.traincontrol.automation.Layout built = model.getAutoLayout();
+        Layout built = model.getAutoLayout();
 
         // Long enough that every train on the layout is lying across whatever is behind it.
-        int trains = 0;
-
-        for (org.traincontrol.automation.Point point : built.getPoints())
+        for (Point point : built.getPoints())
         {
             if (point.getCurrentLocomotive() == null) continue;
 
-            borrowTheLengthOf(point.getCurrentLocomotive());
+            lengthsWere.put(point.getCurrentLocomotive(), point.getCurrentLocomotive().getTrainLength());
 
             point.getCurrentLocomotive().setTrainLength(50);
-
-            trains++;
         }
 
-        assertTrue(trains > 0,
+        assertFalse(lengthsWere.isEmpty(),
             "no train is standing anywhere on the sample layout, so nothing can be covered and this"
             + " asserts nothing");
 
-        java.util.Map<org.traincontrol.automation.Edge, org.traincontrol.base.Locomotive> edges =
+        Map<Edge, Locomotive> edges =
             built.edgesCoveredByStandingTrains();
 
-        java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> squares =
+        Set<TileKey> squares =
             session.tilesCoveredByStandingTrains(built);
 
         // MEASURED: on the snapshot three edges are covered by the standing trains (FR-136 1b, H0004), so the join
@@ -343,51 +323,38 @@ public class testACompulsoryTurnIsNotAQuestion
 
     private Point copyOf(Layout built, TileKey square)
     {
-        for (Point point : built.getPoints())
-        {
-            if (square.equals(session.getStationIndex().squareOf(point.getName()))) return point;
-        }
-
-        return null;
+        return built.getPoints().stream()
+            .filter(point -> square.equals(session.getStationIndex().squareOf(point.getName()))).findFirst().orElse(null);
     }
 
     // Built lines
 
     /**
-     * A line of three stations - Alpha, Beta, Gamma - set up as an operator would and built into the running layout by
+     * Builds `line`: three stations - Alpha, Beta, Gamma - set up as an operator would and built into the running layout by
      * the setup's own builder.  Alpha is a compulsory turn; Gamma is one too, or a may-turn square; Beta may be a
-     * may-turn square.  Built unpaced (`support.FastSimulation`), since each turn waited out the builder's 1 to 5 s.
-     *
-     * @param folder where the setup is kept
-     * @param tag what every name starts with
-     * @param address the first of the three sensors
-     * @param gammaMay whether the end of the line is marked "may" rather than "must"
-     * @param betaMay whether the middle station is marked "may"
-     * @return the setup
+     * may-turn square.  Built unpaced, since each turn waited out the builder's 1 to 5 s.
      */
-    private static AutonomySession aLine(File folder, String tag, int address, boolean gammaMay, boolean betaMay)
-        throws Exception
+    private void aLine(boolean gammaMay, boolean betaMay) throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("main", 7, 3, null, null);
 
-        org.traincontrol.base.Accessory.accessoryDecoderType mm2 = org.traincontrol.base.Accessory.accessoryDecoderType.MM2;
+        for (int i = 0; i < 3; i++)
+        {
+            int sensor = FIRST_SENSOR + i;
 
-        for (int i = 0; i < 3; i++) model.newFeedback(address + i, null);
+            model.newFeedback(sensor, null);
+            page.addComponent(componentType.FEEDBACK, 1 + 2 * i, 1, 0, 0, sensor, sensor, accessoryDecoderType.MM2, null);
+        }
 
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK, 1, 1, 0, 0, address, address,
-            mm2, null);
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT, 2, 1, 0, 0, 0, 0, mm2, null);
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK, 3, 1, 0, 0, address + 1,
-            address + 1, mm2, null);
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT, 4, 1, 0, 0, 0, 0, mm2, null);
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK, 5, 1, 0, 0, address + 2,
-            address + 2, mm2, null);
+        for (int x : new int[] {2, 4}) page.addComponent(componentType.STRAIGHT, x, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+
         page.setPageId("1");
 
-        AutonomySession line = new AutonomySession(folder);
+        folder = Files.createTempDirectory("tc-built-line").toFile();
 
-        line.open(java.util.Arrays.asList(page));
-        line.initialize(tag);
+        line = new AutonomySession(folder);
+        line.open(Arrays.asList(page));
+        line.initialize("built line");
 
         TileKey alpha = new TileKey("main", 1, 1);
         TileKey beta = new TileKey("main", 3, 1);
@@ -395,102 +362,101 @@ public class testACompulsoryTurnIsNotAQuestion
 
         for (TileKey t : new TileKey[] {alpha, beta, gamma}) line.stations().setStation(t, true);
 
-        line.stations().setPointName(alpha, tag + "Alpha");
-        line.stations().setPointName(beta, tag + "Beta");
-        line.stations().setPointName(gamma, tag + "Gamma");
+        line.stations().setPointName(alpha, "Alpha");
+        line.stations().setPointName(beta, "Beta");
+        line.stations().setPointName(gamma, "Gamma");
 
-        line.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        line.stations().setPointProperty(alpha, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
-        if (gammaMay)
-        {
-            line.stations().setPointFlag(gamma, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-            line.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
-        }
-        else
-        {
-            line.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        }
+        if (gammaMay) markMay(gamma);
+        else line.stations().setPointProperty(gamma, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
-        if (betaMay)
-        {
-            line.stations().setPointFlag(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-            line.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
-        }
+        if (betaMay) markMay(beta);
 
+        buildTheLine();
+
+        FastSimulation.unpace(rail);
+
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        rail.setSimulate(false);
+    }
+
+    private void markMay(TileKey square)
+    {
+        line.stations().setPointFlag(square, AutonomyBuilder.CAN_REVERSE, true);
+        line.stations().setPointProperty(square, AutonomyBuilder.MUST_REVERSE, null);
+    }
+
+    private void buildTheLine()
+    {
         line.rebuild();
 
         model.parseAuto(line.buildConfiguration());
 
-        assertNotNull(model.getAutoLayout(), "precondition: the line did not build");
+        rail = model.getAutoLayout();
 
-        support.FastSimulation.unpace(model.getAutoLayout());
-        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
-        model.getAutoLayout().setSimulate(false);
-
-        return line;
+        assertNotNull(rail, "precondition: the line did not build");
     }
 
-    /** The edge into this copy from a copy whose name starts so, or null. */
-    private static org.traincontrol.automation.Edge into(Layout rail, Point end, String from)
+    /** The edge from a copy of one station onto a copy of another, one that turns trains or one that does not. */
+    private Edge into(String station, boolean turning, String from)
     {
-        for (org.traincontrol.automation.Edge edge : rail.getEdges())
-        {
-            if (edge.getEnd() == end && edge.getStart().getName().startsWith(from)) return edge;
-        }
-
-        return null;
+        return rail.getEdges().stream().filter(edge -> edge.getEnd().getName().startsWith(station)
+            && turns(edge.getEnd()) == turning && edge.getStart().getName().startsWith(from)).findFirst()
+            .orElseThrow(() -> new AssertionError("precondition: no edge from " + from + " onto a "
+                + (turning ? "turning" : "plain") + " copy of " + station));
     }
 
-    /** The copy whose name starts so, of the kind asked for (turning or not), that an edge from a copy of that name reaches. */
-    private static org.traincontrol.automation.Edge intoA(Layout rail, String to, boolean turning, String from)
+    private static boolean turns(Point copy)
     {
-        for (org.traincontrol.automation.Edge edge : rail.getEdges())
-        {
-            Point end = edge.getEnd();
-
-            if (!end.getName().startsWith(to) || (end.isTerminus() || end.isReversing()) != turning) continue;
-
-            if (edge.getStart().getName().startsWith(from)) return edge;
-        }
-
-        return null;
+        return copy.isTerminus() || copy.isReversing();
     }
 
-    /** Where a train stands on the running layout: the Point that holds it. */
-    private static Point standing(Layout rail, org.traincontrol.base.Locomotive x)
+    private Edge backToAlpha(Point from)
     {
-        for (Point p : rail.getPoints())
-        {
-            if (p.getCurrentLocomotive() == x) return p;
-        }
-
-        return null;
+        return rail.getEdges().stream().filter(edge -> edge.getStart() == from && edge.getEnd().getName().startsWith("Alpha"))
+            .findFirst().orElseThrow(() -> new AssertionError("precondition: " + from + " has no way back to Alpha"));
     }
 
-    /** Sends a train by hand through the hand door's own entry to the railway, and plays its arrival sensor. */
-    private static void sendByHand(Layout rail, org.traincontrol.base.Locomotive x, List<org.traincontrol.automation.Edge> path,
-        Layout.ReversalPolicy answer) throws Exception
+    /** The other copies of a point's square. */
+    private List<Point> otherCopiesOf(Point copy)
     {
-        Point end = path.get(path.size() - 1).getEnd();
+        return rail.getPoints().stream().filter(p -> p != copy && p.isSamePlaceAs(copy)).collect(Collectors.toList());
+    }
 
-        arriveAt(setOffByHand(rail, x, path, answer, "built-line-claim"), end);
+    /** The copy the train stands on. */
+    private Point standing()
+    {
+        return rail.getLocomotiveLocation(train);
+    }
+
+    /** Sends the train by hand through the hand door's own entry to the railway, and plays its arrival sensor. */
+    private void sendByHand(Edge way, Layout.ReversalPolicy answer) throws Exception
+    {
+        arriveAt(setOffByHand(way, answer), way.getEnd());
     }
 
     /** Starts a hand send on a thread of its own and waits for the train to set off; the thread. */
-    private static Thread setOffByHand(Layout rail, org.traincontrol.base.Locomotive x,
-        List<org.traincontrol.automation.Edge> path, Layout.ReversalPolicy answer, String name) throws Exception
+    private Thread setOffByHand(Edge way, Layout.ReversalPolicy answer)
     {
-        Thread journey = new Thread(() -> rail.journeys().executePathByHand(path, x, 30, answer, -1), name);
+        Thread journey = onAThreadOfItsOwn(() -> rail.journeys().executePathByHand(Arrays.asList(way), train, 30, answer, -1));
 
-        journey.setDaemon(true);
-        journey.start();
-
-        assertTrue(waitUntilSetOff(rail, x), "precondition: the hand send did not start: " + Layout.getLastError());
+        assertTrue(setsOff(), "precondition: the hand send did not start: " + Layout.getLastError());
 
         return journey;
     }
 
-    /** Plays the arrival sensor of a hand send's end and waits for the send to finish. */
+    private static Thread onAThreadOfItsOwn(Runnable run)
+    {
+        Thread thread = new Thread(run, "built-line-claim");
+
+        thread.setDaemon(true);
+        thread.start();
+
+        return thread;
+    }
+
+    /** Plays the arrival sensor of a send's end and waits for the send to finish. */
     private static void arriveAt(Thread journey, Point end) throws Exception
     {
         model.setFeedbackState(end.getS88(), true);
@@ -499,150 +465,58 @@ public class testACompulsoryTurnIsNotAQuestion
 
         model.setFeedbackState(end.getS88(), false);
 
-        assertFalse(journey.isAlive(), "precondition: the hand send did not end");
+        assertFalse(journey.isAlive(), "precondition: the send did not end");
     }
 
-    /** Waits until the train is moving as one of the railway's active trains. */
-    private static boolean waitUntilSetOff(Layout rail, org.traincontrol.base.Locomotive x) throws InterruptedException
+    /** Whether the train comes to move as one of the railway's active trains. */
+    private boolean setsOff()
     {
-        return until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000);
+        return Settle.until(() -> train.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(train), 10000);
     }
 
-    /** Waits until the train is no longer one of the railway's active trains. */
-    private static boolean waitUntilDone(Layout rail, org.traincontrol.base.Locomotive x) throws InterruptedException
+    /** Plays this sensor for a train under way, and says whether its trip ends. */
+    private boolean endsAt(Point end)
     {
-        return until(() -> !rail.getActiveLocomotives().containsKey(x), 15000);
-    }
+        model.setFeedbackState(end.getS88(), true);
 
-    /** Runs the railway's timetable on a daemon thread of its own; the thread. */
-    private static Thread startTheTimetable(Layout rail, String name)
-    {
-        Thread runner = new Thread(rail::executeTimetable, name);
+        boolean ended = Settle.until(() -> !rail.getActiveLocomotives().containsKey(train), 15000);
 
-        runner.setDaemon(true);
-        runner.start();
+        model.setFeedbackState(end.getS88(), false);
 
-        return runner;
+        return ended;
     }
 
     /** An entry of the running timetable: the train sets off, its end sensor is played, the entry ends. */
-    private static void anEntryRuns(Layout rail, org.traincontrol.base.Locomotive x, Point end, String which)
-        throws Exception
+    private void anEntryRuns(Point end, String which)
     {
-        assertTrue(waitUntilSetOff(rail, x), "precondition: the " + which + " did not start: " + Layout.getLastError());
+        assertTrue(setsOff(), "precondition: the " + which + " did not start: " + Layout.getLastError());
 
-        model.setFeedbackState(end.getS88(), true);
-
-        assertTrue(waitUntilDone(rail, x), "precondition: the " + which + " did not end");
-
-        model.setFeedbackState(end.getS88(), false);
+        assertTrue(endsAt(end), "precondition: the " + which + " did not end");
     }
 
-    /** The edge from Alpha onto Beta's turning copy, asserted to exist; lines are named by their tag. */
-    private static org.traincontrol.automation.Edge intoBetasTurningCopy(Layout rail, String tag)
+    /** Makes the timetable this one entry. */
+    private TimetablePath theTimetableIs(Edge way)
     {
-        org.traincontrol.automation.Edge in = intoA(rail, tag + "Beta", true, tag + "Alpha");
+        TimetablePath entry = new TimetablePath(train, Arrays.asList(way), 0);
 
-        assertNotNull(in, "precondition: no edge from Alpha onto Beta's turning copy");
+        rail.setTimetable(Arrays.asList(entry));
 
-        return in;
-    }
-
-    /** The last edge from this Point onto a copy of the line's Alpha, or null. */
-    private static org.traincontrol.automation.Edge backToAlpha(Layout rail, Point from, String tag)
-    {
-        org.traincontrol.automation.Edge back = null;
-
-        for (org.traincontrol.automation.Edge edge : rail.getEdges())
-        {
-            if (edge.getStart() == from && edge.getEnd().getName().startsWith(tag + "Alpha")) back = edge;
-        }
-
-        return back;
-    }
-
-    /** The operator's answer at the destination, as the door hands it over once asked. */
-    private static Layout.ReversalPolicy answered(final boolean turn, final Point end, final Layout.ReversalPolicy asking)
-    {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(org.traincontrol.base.Locomotive train, Point at)
-            {
-                return turn && at == end;
-            }
-
-            @Override
-            public boolean asksAbout(Point at)
-            {
-                return at == end && asking.asksAbout(at);
-            }
-        };
+        return entry;
     }
 
     /** What the window does with the railway's record of a turn once the railway is idle (`writeTheTurns`). */
-    private static void theIdleDrain(Layout rail, AutonomySession line)
+    private void theIdleDrain()
     {
-        java.util.Map<String, String> turned = rail.journeys().takeReversalsOnArrival();
+        Map<String, String> turned = rail.journeys().takeReversalsOnArrival();
 
         try
         {
-            for (java.util.Iterator<java.util.Map.Entry<String, String>> pending = turned.entrySet().iterator();
-                pending.hasNext();)
-            {
-                java.util.Map.Entry<String, String> t = pending.next();
-
-                if (line.trains().faceTheWayItCameIn(t.getKey(), rail.getPoint(t.getValue()), rail) != null) pending.remove();
-            }
+            turned.entrySet().removeIf(t -> line.trains().faceTheWayItCameIn(t.getKey(), rail.getPoint(t.getValue()), rail) != null);
         }
         finally
         {
             rail.journeys().restoreReversalsOnArrival(turned);
         }
-    }
-
-    /** Runs a claim on a built line in a folder of its own, putting the class's railway and the train back after. */
-    private static void onALine(String tag, org.traincontrol.base.Locomotive x, ThrowingClaim claim) throws Exception
-    {
-        File folder = java.nio.file.Files.createTempDirectory("tc-built-line-" + tag).toFile();
-
-        final int speedWas = x.getPreferredSpeed();
-
-        // A TRAIN THAT CAN REVERSE, whatever the locomotive database says of this one: one that cannot is not turned at a
-        // square it can drive through, and the claims below are about trains that are
-        final boolean reversibleWas = x.isReversible();
-
-        borrowTheLengthOf(x);
-
-        try
-        {
-            x.setSpeed(0);
-            x.setTrainLength(1);
-            x.setPreferredSpeed(30);
-            x.setReversible(true);
-
-            claim.run(folder);
-        }
-        finally
-        {
-            Layout rail = model.getAutoLayout();
-
-            if (rail != null) rail.stopLocomotives();
-
-            x.setSpeed(0);
-            x.setPreferredSpeed(speedWas);
-            x.setReversible(reversibleWas);
-
-            model.parseAuto(session.buildConfiguration());
-
-            Trees.delete(folder);
-        }
-    }
-
-    /** A claim run on a built line. */
-    private interface ThrowingClaim
-    {
-        void run(File folder) throws Exception;
     }
 
     /**
@@ -654,43 +528,34 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testTheEndOfALineMarkedMayTurnsATrainNobodyIsAskedAbout() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(true, false);
 
-        onALine("EOLM", x, folder ->
-        {
-            AutonomySession line = aLine(folder, "EOLM", 1931, true, false);
+        Point gamma = rail.getPoint("Gamma");
 
-            Layout rail = model.getAutoLayout();
+        assertNotNull(gamma, "precondition: the end of the line built to no Point of its own name");
 
-            Point gamma = rail.getPoint("EOLMGamma");
+        assertTrue(gamma.isTerminus() && gamma.getBlock() == null, "precondition: the build no longer makes the end of"
+            + " a line marked may one turning copy with no block - the shape RSA50-A1 is about");
 
-            assertNotNull(gamma, "precondition: the end of the line built to no Point of its own name");
+        Layout.ReversalPolicy asking = ManualReversalPrompt.forOperator(line, null);
 
-            assertTrue(gamma.isTerminus() && gamma.getBlock() == null, "precondition: the build no longer makes the end of"
-                + " a line marked may one turning copy with no block - the shape RSA50-A1 is about");
+        assertTrue(asking.asksAbout(gamma), "precondition: the setup no longer counts the end of the line as a square"
+            + " the operator has a say over");
 
-            Layout.ReversalPolicy asking = ManualReversalPrompt.forOperator(line, null);
+        Edge way = into("Gamma", true, "Beta");
 
-            assertTrue(asking.asksAbout(gamma), "precondition: the setup no longer counts the end of the line as a square"
-                + " the operator has a say over");
+        assertTrue(ManualReversalPrompt.destinationAskedAbout(asking, rail, Arrays.asList(way)) == null, "the operator is asked"
+            + " whether to keep the direction at the end of a line, where keeping it leaves the train facing the end"
+            + " and its next journey driving it there (RSA50-A1)");
 
-            List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(into(rail, gamma, "EOLMBeta"));
+        way.getStart().setLocomotive(train);
 
-            assertNotNull(path.get(0), "precondition: no edge from Beta to the end of the line");
+        boolean forward = train.goingForward();
 
-            assertTrue(ManualReversalPrompt.destinationAskedAbout(asking, rail, path) == null, "the operator is asked"
-                + " whether to keep the direction at the end of a line, where keeping it leaves the train facing the end"
-                + " and its next journey driving it there (RSA50-A1)");
+        sendByHand(way, Trips.answering(false, gamma));
 
-            path.get(0).getStart().setLocomotive(x);
-
-            boolean forward = x.goingForward();
-
-            sendByHand(rail, x, path, answered(false, gamma, asking));
-
-            assertTrue(x.goingForward() != forward, "a train sent by hand to the end of a line marked may, kept, was not"
-                + " turned: it stands facing the end of the line while its next journey is routed back (RSA50-A1)");
-        });
+        assertTrue(train.goingForward() != forward, "a train sent by hand to the end of a line marked may, kept, was not"
+            + " turned: it stands facing the end of the line while its next journey is routed back (RSA50-A1)");
     }
 
     /**
@@ -703,46 +568,22 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testAKeepRecordedWhereTheRailwayTurnsEveryTrainPlaysBackTurned() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(true, false);
 
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        Edge way = into("Gamma", true, "Beta");
 
-        onALine("EOLT", x, folder ->
-        {
-            aLine(folder, "EOLT", 1934, true, false);
+        theTimetableIs(way).setTurnAtTheEnd(false);
 
-            Layout rail = model.getAutoLayout();
+        way.getStart().setLocomotive(train);
 
-            Point gamma = rail.getPoint("EOLTGamma");
+        boolean forward = train.goingForward();
 
-            List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(into(rail, gamma, "EOLTBeta"));
+        onAThreadOfItsOwn(rail::executeTimetable);
 
-            org.traincontrol.automation.TimetablePath entry = new org.traincontrol.automation.TimetablePath(x, path, 0);
+        anEntryRuns(way.getEnd(), "entry");
 
-            entry.setTurnAtTheEnd(false);
-
-            rail.setTimetable(java.util.Arrays.asList(entry));
-
-            path.get(0).getStart().setLocomotive(x);
-
-            boolean forward = x.goingForward();
-
-            Layout.TIMETABLE_STUCK_MS = 8000;
-
-            try
-            {
-                startTheTimetable(rail, "recorded-keep-playback");
-
-                anEntryRuns(rail, x, gamma, "entry");
-
-                assertTrue(x.goingForward() != forward, "a timetable entry recorded with keep was played back keeping the"
-                    + " train facing the end of a line - a turn every train must make (RSA50-A2)");
-            }
-            finally
-            {
-                Layout.TIMETABLE_STUCK_MS = stuckWas;
-            }
-        });
+        assertTrue(train.goingForward() != forward, "a timetable entry recorded with keep was played back keeping the"
+            + " train facing the end of a line - a turn every train must make (RSA50-A2)");
     }
 
     /**
@@ -756,57 +597,43 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testATrainTurnedAtAPlainCopyIsStoodFacingItsWayAtOnce() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        onALine("TPC", x, folder ->
-        {
-            AutonomySession line = aLine(folder, "TPC", 1937, false, true);
+        Edge in = into("Beta", false, "Alpha");
+        Point plain = in.getEnd();
 
-            Layout rail = model.getAutoLayout();
+        assertTrue(plain.getCopyFacing() != null, "precondition: Beta's copies do not record which way each faces");
 
-            org.traincontrol.automation.Edge e = intoA(rail, "TPCBeta", false, "TPCAlpha");
+        in.getStart().setLocomotive(train);
 
-            assertNotNull(e, "precondition: no edge from Alpha onto a plain copy of Beta");
+        Thread journey = setOffByHand(in, Trips.answering(true, plain));
 
-            Point plain = e.getEnd();
+        // ON ITS WAY, the copy it will stand on - which the caption's arrow and the icon read - faces the way it will
+        // face once turned
+        Point will = rail.standingTrains().copyItWillStandOn(train);
 
-            assertTrue(plain.getCopyFacing() != null, "precondition: Beta's copies do not record which way each faces");
+        assertTrue(will != null && in.getEntrySide().equals(will.getCopyFacing()), "on its way to be turned at a plain"
+            + " copy, the train is said to be going to stand on " + will + ", facing its old heading - the caption's"
+            + " arrow and the icon show the way it will not face (RSA50-A3)");
 
-            Layout.ReversalPolicy asking = ManualReversalPrompt.forOperator(line, null);
+        arriveAt(journey, plain);
 
-            e.getStart().setLocomotive(x);
+        Point on = standing();
 
-            final List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(e);
+        assertNotNull(on, "precondition: the train stands nowhere after its arrival");
 
-            Thread journey = setOffByHand(rail, x, path, answered(true, plain, asking), "turned-at-a-plain-copy");
+        assertTrue(in.getEntrySide().equals(on.getCopyFacing()), "a train turned at a plain copy still stands on a copy"
+            + " facing its old heading (" + on.getName() + ", facing " + on.getCopyFacing() + ") until the railway is"
+            + " idle - its next hand send is routed ahead while its decoder drives it back (RSA50-A3)");
 
-            // ON ITS WAY, the copy it will stand on - which the caption's arrow and the icon read - faces the way it will
-            // face once turned
-            Point will = rail.standingTrains().copyItWillStandOn(x);
+        theIdleDrain();
 
-            assertTrue(will != null && e.getEntrySide().equals(will.getCopyFacing()), "on its way to be turned at a plain"
-                + " copy, the train is said to be going to stand on " + will + ", facing its old heading - the caption's"
-                + " arrow and the icon show the way it will not face (RSA50-A3)");
+        assertTrue(standing() == on, "the window's idle drain moved the turned train again, onto "
+            + standing() + ": the arrival did not stand it where the drain would (RSA50-A3, RSA50-B1)");
 
-            arriveAt(journey, plain);
-
-            Point on = standing(rail, x);
-
-            assertNotNull(on, "precondition: the train stands nowhere after its arrival");
-
-            assertTrue(e.getEntrySide().equals(on.getCopyFacing()), "a train turned at a plain copy still stands on a copy"
-                + " facing its old heading (" + on.getName() + ", facing " + on.getCopyFacing() + ") until the railway is"
-                + " idle - its next hand send is routed ahead while its decoder drives it back (RSA50-A3)");
-
-            theIdleDrain(rail, line);
-
-            assertTrue(standing(rail, x) == on, "the window's idle drain moved the turned train again, onto "
-                + standing(rail, x) + ": the arrival did not stand it where the drain would (RSA50-A3, RSA50-B1)");
-
-            // AND THE DRAIN STILL WRITES THE TURN into the setup, from the record the arrival pointed at the copy
-            assertTrue(e.getEntrySide().equals(String.valueOf(line.trains().getFacing(new TileKey("main", 3, 1)))), "the window's"
-                + " idle drain wrote no turn into the setup: its record still names the copy the train has left");
-        });
+        // AND THE DRAIN STILL WRITES THE TURN into the setup, from the record the arrival pointed at the copy
+        assertTrue(in.getEntrySide().equals(String.valueOf(line.trains().getFacing(new TileKey("main", 3, 1)))), "the window's"
+            + " idle drain wrote no turn into the setup: its record still names the copy the train has left");
     }
 
     /**
@@ -821,88 +648,51 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testATimetableRecordedWithATurnPlaysBack() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        Edge first = into("Beta", true, "Alpha");
+        Point start = first.getStart();
 
-        onALine("RWT", x, folder ->
+        start.setLocomotive(train);
+
+        boolean forward = train.goingForward();
+
+        // RECORDED: turned at Beta, the window's drain between the sends as at any idle moment, and back to Alpha
+        rail.setTimetableCapture(true);
+
+        sendByHand(first, Trips.answering(true, first.getEnd()));
+
+        theIdleDrain();
+
+        Edge second = backToAlpha(standing());
+
+        sendByHand(second, ManualReversalPrompt.KEEP_DIRECTION);
+
+        rail.setTimetableCapture(false);
+
+        assertTrue(rail.getTimetable().size() == 2, "precondition: the two sends were not recorded: " + rail.getTimetable());
+
+        // PLAYED BACK from where the recording began, facing as it did
+        train.setSpeed(0);
+
+        start.setLocomotive(train);
+
+        if (train.goingForward() != forward) train.switchDirection();
+
+        for (TimetablePath entry : rail.getTimetable())
         {
-            AutonomySession line = aLine(folder, "RWT", 1940, false, true);
+            entry.setSecondsToNext(0);
+            entry.setExecutionTime(0);
+        }
 
-            Layout rail = model.getAutoLayout();
+        onAThreadOfItsOwn(rail::executeTimetable);
 
-            org.traincontrol.automation.Edge first = intoA(rail, "RWTBeta", true, "RWTAlpha");
+        anEntryRuns(first.getEnd(), "first entry");
 
-            assertNotNull(first, "precondition: no edge from Alpha onto the turning copy of Beta");
+        assertTrue(setsOff(), "the second entry, recorded from the copy the turned train was stood on, never started - playback is"
+            + " never idle, and the train was still on the copy it turned on (RSA50-B1): " + Layout.getLastError());
 
-            Layout.ReversalPolicy asking = ManualReversalPrompt.forOperator(line, null);
-
-            Point start = first.getStart();
-
-            start.setLocomotive(x);
-
-            boolean forward = x.goingForward();
-
-            // RECORDED: turned at Beta, the window's drain between the sends as at any idle moment, and back to Alpha
-            rail.setTimetableCapture(true);
-
-            sendByHand(rail, x, java.util.Arrays.asList(first), answered(true, first.getEnd(), asking));
-
-            theIdleDrain(rail, line);
-
-            Point turnedOn = standing(rail, x);
-
-            org.traincontrol.automation.Edge second = backToAlpha(rail, turnedOn, "RWT");
-
-            assertNotNull(second, "precondition: the turned train, on " + turnedOn + ", has no way back to Alpha");
-
-            sendByHand(rail, x, java.util.Arrays.asList(second), ManualReversalPrompt.KEEP_DIRECTION);
-
-            rail.setTimetableCapture(false);
-
-            assertTrue(rail.getTimetable().size() == 2, "precondition: the two sends were not recorded: "
-                + rail.getTimetable());
-
-            // PLAYED BACK from where the recording began, facing as it did
-            x.setSpeed(0);
-
-            start.setLocomotive(x);
-
-            if (x.goingForward() != forward) x.switchDirection();
-
-            for (org.traincontrol.automation.TimetablePath entry : rail.getTimetable())
-            {
-                entry.setSecondsToNext(0);
-                entry.setExecutionTime(0);
-            }
-
-            final Point alpha = second.getEnd();
-            final Point beta = first.getEnd();
-
-            Layout.TIMETABLE_STUCK_MS = 8000;
-
-            try
-            {
-                startTheTimetable(rail, "recorded-turn-playback");
-
-                anEntryRuns(rail, x, beta, "first entry");
-
-                assertTrue(waitUntilSetOff(rail, x),
-                    "the second entry, recorded from the copy the turned train was stood on, never started - playback is"
-                    + " never idle, and the train was still on the copy it turned on (RSA50-B1): "
-                    + Layout.getLastError());
-
-                model.setFeedbackState(alpha.getS88(), true);
-
-                assertTrue(waitUntilDone(rail, x), "the second entry did not arrive");
-
-                model.setFeedbackState(alpha.getS88(), false);
-            }
-            finally
-            {
-                Layout.TIMETABLE_STUCK_MS = stuckWas;
-            }
-        });
+        assertTrue(endsAt(second.getEnd()), "the second entry did not arrive");
     }
 
     /**
@@ -918,47 +708,34 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testATrainAPlanTurnsStaysWhereItsNextLegStarts() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        onALine("PTS", x, folder ->
-        {
-            AutonomySession line = aLine(folder, "PTS", 1943, false, true);
+        Edge in = into("Beta", true, "Alpha");
+        Point turning = in.getEnd();
 
-            Layout rail = model.getAutoLayout();
+        in.getStart().setLocomotive(train);
 
-            org.traincontrol.automation.Edge in = intoA(rail, "PTSBeta", true, "PTSAlpha");
+        // THE PLAN'S LEG, with the policy every plan hands in
+        sendByHand(in, Layout.ALWAYS_REVERSE);
 
-            assertNotNull(in, "precondition: no edge from Alpha onto the turning copy of Beta");
+        assertTrue(standing() == turning, "a train a plan turned at a may-turn station's turning copy was moved"
+            + " onto " + standing() + " - the plan's next leg starts from the turning copy, and is refused (RSA51-B1)");
 
-            final Point turning = in.getEnd();
+        // The idle drain leaves it there: moving it onto the other side's plain copy would leave the next entry of
+        // a timetable recorded from the turning copy unable to start.
+        theIdleDrain();
 
-            in.getStart().setLocomotive(x);
+        assertTrue(standing() == turning, "the window's idle drain moved a train a plan turned off the"
+            + " turning copy, which already faces the way it came in, onto " + standing() + " - where the"
+            + " plan's next leg, or the timetable's next entry, does not start (RSA52-B1)");
 
-            // THE PLAN'S LEG, with the policy every plan hands in
-            sendByHand(rail, x, java.util.Arrays.asList(in), Layout.ALWAYS_REVERSE);
+        // AND THAT NEXT LEG STARTS: from the turning copy, back the way it came
+        Edge back = backToAlpha(turning);
 
-            assertTrue(standing(rail, x) == turning, "a train a plan turned at a may-turn station's turning copy was moved"
-                + " onto " + standing(rail, x) + " - the plan's next leg starts from the turning copy, and is refused"
-                + " (RSA51-B1)");
+        sendByHand(back, Layout.ALWAYS_REVERSE);
 
-            // The idle drain leaves it there: moving it onto the other side's plain copy would leave the next entry of
-            // a timetable recorded from the turning copy unable to start.
-            theIdleDrain(rail, line);
-
-            assertTrue(standing(rail, x) == turning, "the window's idle drain moved a train a plan turned off the"
-                + " turning copy, which already faces the way it came in, onto " + standing(rail, x) + " - where the"
-                + " plan's next leg, or the timetable's next entry, does not start (RSA52-B1)");
-
-            // AND THAT NEXT LEG STARTS: from the turning copy, back the way it came
-            org.traincontrol.automation.Edge back = backToAlpha(rail, turning, "PTS");
-
-            assertNotNull(back, "precondition: the turning copy has no way back to Alpha");
-
-            sendByHand(rail, x, java.util.Arrays.asList(back), Layout.ALWAYS_REVERSE);
-
-            assertTrue(back.getEnd().getCurrentLocomotive() == x || standing(rail, x).isSamePlaceAs(back.getEnd()),
-                "the plan's next leg from the turning copy did not take the train back to Alpha");
-        });
+        assertTrue(standing().isSamePlaceAs(back.getEnd()),
+            "the plan's next leg from the turning copy did not take the train back to Alpha");
     }
 
     /**
@@ -971,57 +748,26 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testARecordedTurnIsNotMadeWhereTheStationNoLongerTurnsTrains() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        // BETA AN ORDINARY STATION NOW - the recording below was made while it was marked "may"
+        aLine(false, false);
 
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        Edge in = into("Beta", false, "Alpha");
 
-        onALine("NLT", x, folder ->
-        {
-            // BETA AN ORDINARY STATION NOW - the recording below was made while it was marked "may"
-            aLine(folder, "NLT", 1946, false, false);
+        assertFalse(otherCopiesOf(in.getEnd()).stream().anyMatch(copy -> turns(copy)),
+            "precondition: Beta still has a copy that turns trains");
 
-            Layout rail = model.getAutoLayout();
+        theTimetableIs(in).setTurnAtTheEnd(true);
 
-            org.traincontrol.automation.Edge in = intoA(rail, "NLTBeta", false, "NLTAlpha");
+        in.getStart().setLocomotive(train);
 
-            assertNotNull(in, "precondition: no edge from Alpha onto Beta");
+        boolean forward = train.goingForward();
 
-            boolean turning = false;
+        onAThreadOfItsOwn(rail::executeTimetable);
 
-            for (Point p : rail.getPoints())
-            {
-                turning |= p.isSamePlaceAs(in.getEnd()) && (p.isTerminus() || p.isReversing());
-            }
+        anEntryRuns(in.getEnd(), "entry");
 
-            assertFalse(turning, "precondition: Beta still has a copy that turns trains");
-
-            org.traincontrol.automation.TimetablePath entry = new org.traincontrol.automation.TimetablePath(x,
-                java.util.Arrays.asList(in), 0);
-
-            entry.setTurnAtTheEnd(true);
-
-            rail.setTimetable(java.util.Arrays.asList(entry));
-
-            in.getStart().setLocomotive(x);
-
-            boolean forward = x.goingForward();
-
-            Layout.TIMETABLE_STUCK_MS = 8000;
-
-            try
-            {
-                startTheTimetable(rail, "recorded-turn-no-longer-allowed");
-
-                anEntryRuns(rail, x, in.getEnd(), "entry");
-
-                assertTrue(x.goingForward() == forward, "a turn recorded at a station that no longer lets trains turn"
-                    + " was played back - a turn no door could make now (RSA52-C1)");
-            }
-            finally
-            {
-                Layout.TIMETABLE_STUCK_MS = stuckWas;
-            }
-        });
+        assertTrue(train.goingForward() == forward, "a turn recorded at a station that no longer lets trains turn"
+            + " was played back - a turn no door could make now (RSA52-C1)");
     }
 
     /**
@@ -1033,55 +779,36 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testATrainTurnedByHandOnATurningCopyStaysOnIt() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        onALine("THT", x, folder ->
-        {
-            AutonomySession line = aLine(folder, "THT", 1949, false, true);
+        Edge in = into("Beta", true, "Alpha");
+        Point turning = in.getEnd();
 
-            Layout rail = model.getAutoLayout();
+        assertTrue(in.getEntrySide().equals(turning.getCopyFacing()) && turning.isDestination(), "precondition: Beta's"
+            + " turning copy does not face the way a train comes in by, or is not a station");
 
-            org.traincontrol.automation.Edge e = intoBetasTurningCopy(rail, "THT");
+        assertTrue(otherCopiesOf(turning).stream().anyMatch(p -> p.isDestination() && !turns(p)
+            && in.getEntrySide().equals(p.getCopyFacing())),
+            "precondition: Beta has no plain copy facing the same way for the train to be moved onto");
 
-            final Point turning = e.getEnd();
+        in.getStart().setLocomotive(train);
 
-            assertTrue(e.getEntrySide().equals(turning.getCopyFacing()) && turning.isDestination(), "precondition: Beta's"
-                + " turning copy does not face the way a train comes in by, or is not a station");
+        Thread journey = setOffByHand(in, Trips.answering(true, turning));
 
-            boolean another = false;
+        Point will = rail.standingTrains().copyItWillStandOn(train);
 
-            for (Point p : rail.getPoints())
-            {
-                another |= p != turning && p.isSamePlaceAs(turning) && p.isDestination() && !p.isTerminus()
-                    && !p.isReversing() && e.getEntrySide().equals(p.getCopyFacing());
-            }
+        assertTrue(will == turning, "on its way to be turned on Beta's turning copy, the train is said to be going to"
+            + " stand on " + will + " - not the copy it arrives on, which already faces its new way (RSA52-B1)");
 
-            assertTrue(another, "precondition: Beta has no plain copy facing the same way for the train to be moved onto");
+        arriveAt(journey, turning);
 
-            Layout.ReversalPolicy asking = ManualReversalPrompt.forOperator(line, null);
+        assertTrue(standing() == turning, "a train turned by hand on Beta's turning copy, which already faces"
+            + " the way it came in, was moved onto " + standing() + " - a plan's turn there leaves the train"
+            + " where it is (RSA52-B1)");
 
-            e.getStart().setLocomotive(x);
+        theIdleDrain();
 
-            final List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(e);
-
-            Thread journey = setOffByHand(rail, x, path, answered(true, turning, asking), "turned-on-a-turning-copy");
-
-            Point will = rail.standingTrains().copyItWillStandOn(x);
-
-            assertTrue(will == turning, "on its way to be turned on Beta's turning copy, the train is said to be going to"
-                + " stand on " + will + " - not the copy it arrives on, which already faces its new way (RSA52-B1)");
-
-            arriveAt(journey, turning);
-
-            assertTrue(standing(rail, x) == turning, "a train turned by hand on Beta's turning copy, which already faces"
-                + " the way it came in, was moved onto " + standing(rail, x) + " - a plan's turn there leaves the train"
-                + " where it is (RSA52-B1)");
-
-            theIdleDrain(rail, line);
-
-            assertTrue(standing(rail, x) == turning, "the window's idle drain moved the turned train again, onto "
-                + standing(rail, x));
-        });
+        assertTrue(standing() == turning, "the window's idle drain moved the turned train again, onto " + standing());
     }
 
     /**
@@ -1094,90 +821,51 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testAnEntryFromATurningCopyRunsAfterTheExitAndTheStart() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        // AT REST ON THE TURNING COPY, as a turn there leaves a train, with an entry recorded from it
+        Point turning = into("Beta", true, "Alpha").getEnd();
 
-        onALine("XAS", x, folder ->
-        {
-            AutonomySession line = aLine(folder, "XAS", 1952, false, true);
+        turning.setLocomotive(train);
 
-            Layout rail = model.getAutoLayout();
+        theTimetableIs(backToAlpha(turning));
 
-            org.traincontrol.automation.Edge in = intoBetasTurningCopy(rail, "XAS");
+        // THE EXIT AND THE NEXT START: the setup captures the railway, and the railway is built again from the setup
+        Layout before = rail;
 
-            final Point turning = in.getEnd();
+        line.fold().captureFromLayout(rail.toJSON());
 
-            org.traincontrol.automation.Edge back = backToAlpha(rail, turning, "XAS");
+        buildTheLine();
 
-            assertNotNull(back, "precondition: no edge from Beta's turning copy back to Alpha");
+        assertTrue(rail != before, "precondition: the railway was not built again");
 
-            // AT REST ON THE TURNING COPY, as a turn there leaves a train, with an entry recorded from it
-            turning.setLocomotive(x);
+        rail.setSimulate(false);
 
-            rail.setTimetable(java.util.Arrays.asList(new org.traincontrol.automation.TimetablePath(x,
-                java.util.Arrays.asList(back), 0)));
+        assertTrue(rail.getTimetable().size() == 1, "precondition: the timetable did not come back with the setup: "
+            + rail.getTimetable());
 
-            // THE EXIT AND THE NEXT START: the setup captures the railway, and the railway is built again from the setup
-            line.fold().captureFromLayout(rail.toJSON());
+        TimetablePath entry = rail.getTimetable().get(0);
 
-            line.rebuild();
+        Point on = standing();
 
-            model.parseAuto(line.buildConfiguration());
+        assertTrue(on != null && on != entry.getStart() && on.isSamePlaceAs(entry.getStart()), "precondition: the"
+            + " start stood the train on " + on + ", not on another copy of " + entry.getStart() + "'s square - this"
+            + " does not pose RSA53-B1");
 
-            final Layout again = model.getAutoLayout();
+        assertTrue(rail.timetable().aTrainNotAtItsStart() == null, "Execute Timetable says the train must be moved to "
+            + entry.getStart() + " while it stands on that square facing that way, on " + on + " (RSA53-B1)");
 
-            assertTrue(again != null && again != rail, "precondition: the railway was not built again");
-            again.setSimulate(false);
+        FutureTask<Boolean> run = new FutureTask<>(rail::executeTimetable);
 
-            assertTrue(again.getTimetable().size() == 1, "precondition: the timetable did not come back with the setup: "
-                + again.getTimetable());
+        onAThreadOfItsOwn(run);
 
-            final org.traincontrol.automation.TimetablePath entry = again.getTimetable().get(0);
+        assertTrue(setsOff(), "the entry from Beta's turning copy did not set off after the exit and the start, with the train on "
+            + on + " facing its way: " + Layout.getLastError() + " (RSA53-B1)");
 
-            Point on = standing(again, x);
+        assertTrue(endsAt(entry.getPath().get(entry.getPath().size() - 1).getEnd()), "precondition: the entry did not end");
 
-            assertTrue(on != null && on != entry.getStart() && on.isSamePlaceAs(entry.getStart()), "precondition: the"
-                + " start stood the train on " + on + ", not on another copy of " + entry.getStart() + "'s square - this"
-                + " does not pose RSA53-B1");
-
-            org.traincontrol.automation.TimetablePath notThere = again.timetable().aTrainNotAtItsStart();
-
-            assertTrue(notThere == null, "Execute Timetable says the train must be moved to " + entry.getStart()
-                + " while it stands on that square facing that way, on " + on + " (RSA53-B1)");
-
-            Layout.TIMETABLE_STUCK_MS = 8000;
-
-            try
-            {
-                final boolean[] ran = new boolean[1];
-
-                Thread runner = new Thread(() -> ran[0] = again.executeTimetable(), "an-entry-after-the-exit-and-the-start");
-
-                runner.setDaemon(true);
-                runner.start();
-
-                assertTrue(waitUntilSetOff(again, x),
-                    "the entry from Beta's turning copy did not set off after the exit and the start, with the train on "
-                    + on + " facing its way: " + Layout.getLastError() + " (RSA53-B1)");
-
-                Point alpha = entry.getPath().get(entry.getPath().size() - 1).getEnd();
-
-                model.setFeedbackState(alpha.getS88(), true);
-
-                assertTrue(waitUntilDone(again, x), "precondition: the entry did not end");
-
-                model.setFeedbackState(alpha.getS88(), false);
-
-                runner.join(15000);
-
-                assertTrue(ran[0], "the timetable did not run whole after the exit and the start: " + Layout.getLastError());
-            }
-            finally
-            {
-                Layout.TIMETABLE_STUCK_MS = stuckWas;
-            }
-        });
+        assertTrue(run.get(15, TimeUnit.SECONDS), "the timetable did not run whole after the exit and the start: "
+            + Layout.getLastError());
     }
 
     /**
@@ -1190,67 +878,47 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testATrainFacingTheOtherWayIsNotAtItsEntrysStart() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        onALine("XOW", x, folder ->
+        Point turning = into("Beta", true, "Alpha").getEnd();
+        Edge back = backToAlpha(turning);
+
+        Point other = null;
+        Point same = null;
+
+        for (Point p : otherCopiesOf(turning))
         {
-            aLine(folder, "XOW", 1955, false, true);
+            if (turning.getCopyFacing().equals(p.getCopyFacing())) same = p;
+            else if (p.getCopyFacing() != null) other = p;
+        }
 
-            Layout rail = model.getAutoLayout();
+        assertNotNull(other, "precondition: Beta has no copy facing the other way");
 
-            org.traincontrol.automation.Edge in = intoBetasTurningCopy(rail, "XOW");
+        other.setLocomotive(train);
 
-            final Point turning = in.getEnd();
+        theTimetableIs(back);
 
-            org.traincontrol.automation.Edge back = backToAlpha(rail, turning, "XOW");
+        List<Edge> recorded = Arrays.asList(back);
 
-            assertNotNull(back, "precondition: no edge from Beta's turning copy back to Alpha");
+        assertTrue(rail.journeys().pathFromWhereItStands(recorded, train) == null, "a train on " + other + ", facing "
+            + other.getCopyFacing() + ", was counted as at the start " + turning + ", facing "
+            + turning.getCopyFacing() + " - the entry would run it off the way its decoder does not drive");
 
-            Point other = null;
+        assertTrue(rail.timetable().aTrainNotAtItsStart() != null, "Execute Timetable does"
+            + " not ask for a train facing the other way on its entry's start square to be moved");
 
-            for (Point p : rail.getPoints())
-            {
-                if (p != turning && p.isSamePlaceAs(turning) && p.getCopyFacing() != null
-                    && !p.getCopyFacing().equals(turning.getCopyFacing())) other = p;
-            }
+        // AND NOT WHERE ANOTHER TRAIN HOLDS THE START COPY: stood there, that train would be swept off it
+        assertNotNull(same, "precondition: Beta has no other copy facing the start copy's way");
 
-            assertNotNull(other, "precondition: Beta has no copy facing the other way");
+        Locomotive holding = model.getLocByName(model.getLocList().stream().filter(name -> !name.equals(train.getName()))
+            .findFirst().orElseThrow(() -> new AssertionError("precondition: no second train in the database")));
 
-            other.setLocomotive(x);
+        same.setLocomotive(train);
 
-            rail.setTimetable(java.util.Arrays.asList(new org.traincontrol.automation.TimetablePath(x,
-                java.util.Arrays.asList(back), 0)));
+        turning.setLocomotive(holding);
 
-            final List<org.traincontrol.automation.Edge> recorded = java.util.Arrays.asList(back);
-
-            assertTrue(rail.journeys().pathFromWhereItStands(recorded, x) == null, "a train on " + other + ", facing "
-                + other.getCopyFacing() + ", was counted as at the start " + turning + ", facing "
-                + turning.getCopyFacing() + " - the entry would run it off the way its decoder does not drive");
-
-            assertTrue(rail.timetable().aTrainNotAtItsStart() != null, "Execute Timetable does"
-                + " not ask for a train facing the other way on its entry's start square to be moved");
-
-            // AND NOT WHERE ANOTHER TRAIN HOLDS THE START COPY: stood there, that train would be swept off it
-            Point same = null;
-
-            for (Point p : rail.getPoints())
-            {
-                if (p != turning && p.isSamePlaceAs(turning) && turning.getCopyFacing().equals(p.getCopyFacing())) same = p;
-            }
-
-            assertNotNull(same, "precondition: Beta has no other copy facing the start copy's way");
-
-            final org.traincontrol.base.Locomotive y = model.getLocByName(model.getLocList().get(1));
-
-            assertTrue(y != null && y != x, "precondition: no second train in the database");
-
-            same.setLocomotive(x);
-
-            turning.setLocomotive(y);
-
-            assertTrue(rail.journeys().pathFromWhereItStands(recorded, x) == null, "a train on " + same + " was counted as at the"
-                + " start " + turning + " while " + y.getName() + " holds it");
-        });
+        assertTrue(rail.journeys().pathFromWhereItStands(recorded, train) == null, "a train on " + same + " was counted as at the"
+            + " start " + turning + " while " + holding.getName() + " holds it");
     }
 
     /**
@@ -1263,102 +931,60 @@ public class testACompulsoryTurnIsNotAQuestion
     @Test
     public void testAnEntryFromATurningCopyLeavesATrainFromTheOtherSideItsTail() throws Exception
     {
-        final org.traincontrol.base.Locomotive x = model.getLocByName(model.getLocList().get(0));
+        aLine(false, true);
 
-        final Integer lengthWas = x.getTrainLength();
+        // MEASURED TRACK, so a standing train's tail claims what it lies over: the walk stops at track of no length
+        for (Edge edge : rail.getEdges()) edge.setLength(3);
 
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        train.setTrainLength(2);
 
-        onALine("XTL", x, folder ->
-        {
-            aLine(folder, "XTL", 1958, false, true);
+        // FROM THE FAR SIDE: Gamma onto Beta's plain copy, which faces the way the turning copy of Alpha's arrival does
+        Edge fromGamma = into("Beta", false, "Gamma");
+        Point plain = fromGamma.getEnd();
+        Point turning = into("Beta", true, "Alpha").getEnd();
+        Edge back = backToAlpha(turning);
 
-            Layout rail = model.getAutoLayout();
+        assertTrue(plain.getCopyFacing() != null && plain.getCopyFacing().equals(turning.getCopyFacing()),
+            "precondition: " + plain + " does not face the way " + turning + " does");
 
-            // MEASURED TRACK, so a standing train's tail claims what it lies over: the walk stops at track of no length
-            for (org.traincontrol.automation.Edge edge : rail.getEdges()) edge.setLength(3);
+        fromGamma.getStart().setLocomotive(train);
 
-            // FROM THE FAR SIDE: Gamma onto Beta's plain copy, which faces the way the turning copy of Alpha's arrival does
-            org.traincontrol.automation.Edge fromGamma = intoA(rail, "XTLBeta", false, "XTLGamma");
+        Thread journey = TrackRun.start(rail, Arrays.asList(fromGamma), train, "from-the-far-side");
 
-            assertNotNull(fromGamma, "precondition: no edge from Gamma onto a plain copy of Beta");
+        assertTrue(setsOff(), "precondition: the train did not set off from Gamma: " + Layout.getLastError());
 
-            final Point plain = fromGamma.getEnd();
+        arriveAt(journey, plain);
 
-            org.traincontrol.automation.Edge in = intoBetasTurningCopy(rail, "XTL");
+        assertTrue(standing() == plain, "precondition: the train from Gamma stands on " + standing() + ", not on " + plain);
 
-            final Point turning = in.getEnd();
+        assertTrue(claimsItsTrack(), "precondition: the train claims none of the track it stands over before any entry");
 
-            assertTrue(plain.getCopyFacing() != null && plain.getCopyFacing().equals(turning.getCopyFacing()),
-                "precondition: " + plain + " does not face the way " + turning + " does");
+        theTimetableIs(back);
 
-            org.traincontrol.automation.Edge back = backToAlpha(rail, turning, "XTL");
+        // THE ENTRY'S WAY NOT CLEAR, so it is refused, and retried until the run gives up
+        model.setFeedbackState(back.getEnd().getS88(), true);
 
-            assertNotNull(back, "precondition: no edge from Beta's turning copy back to Alpha");
+        Layout.TIMETABLE_STUCK_MS = 4000;
 
-            final Point alpha = back.getEnd();
+        Thread runner = onAThreadOfItsOwn(rail::executeTimetable);
 
-            x.setTrainLength(2);
+        Thread.sleep(1500);
 
-            try
-            {
-                fromGamma.getStart().setLocomotive(x);
+        assertTrue(claimsItsTrack(), "while the entry from " + turning
+            + " waited for its way, the train from the far side - now on " + standing() + " - claimed"
+            + " none of the track it lies over, and a second train could be routed onto it (RSA54-A1)");
 
-                final List<org.traincontrol.automation.Edge> drive = java.util.Arrays.asList(fromGamma);
+        runner.join(20000);
 
-                Thread journey = new Thread(() -> rail.executePath(drive, x, 30, null), "from-the-far-side");
+        assertFalse(runner.isAlive(), "precondition: the run did not give up");
 
-                journey.setDaemon(true);
-                journey.start();
+        assertTrue(standing() == plain && claimsItsTrack(), "after the run gave up the train stands on " + standing()
+            + " and claims " + (claimsItsTrack() ? "its track" : "none of its track")
+            + " - not where it came in, with its tail behind it (RSA54-A1)");
+    }
 
-                assertTrue(waitUntilSetOff(rail, x),
-                    "precondition: the train did not set off from Gamma: " + Layout.getLastError());
-
-                model.setFeedbackState(plain.getS88(), true);
-
-                journey.join(20000);
-
-                model.setFeedbackState(plain.getS88(), false);
-
-                assertTrue(standing(rail, x) == plain, "precondition: the train from Gamma stands on " + standing(rail, x)
-                    + ", not on " + plain);
-
-                assertTrue(rail.edgesCoveredByStandingTrains().containsValue(x), "precondition: the train claims none of"
-                    + " the track it stands over before any entry");
-
-                rail.setTimetable(java.util.Arrays.asList(new org.traincontrol.automation.TimetablePath(x,
-                    java.util.Arrays.asList(back), 0)));
-
-                // THE ENTRY'S WAY NOT CLEAR, so it is refused, and retried until the run gives up
-                model.setFeedbackState(alpha.getS88(), true);
-
-                Layout.TIMETABLE_STUCK_MS = 4000;
-
-                Thread runner = startTheTimetable(rail, "an-entry-from-the-turning-copy");
-
-                Thread.sleep(1500);
-
-                assertTrue(rail.edgesCoveredByStandingTrains().containsValue(x), "while the entry from " + turning
-                    + " waited for its way, the train from the far side - now on " + standing(rail, x) + " - claimed"
-                    + " none of the track it lies over, and a second train could be routed onto it (RSA54-A1)");
-
-                runner.join(20000);
-
-                assertFalse(runner.isAlive(), "precondition: the run did not give up");
-
-                assertTrue(standing(rail, x) == plain && rail.edgesCoveredByStandingTrains().containsValue(x), "after the"
-                    + " run gave up the train stands on " + standing(rail, x) + " and claims "
-                    + (rail.edgesCoveredByStandingTrains().containsValue(x) ? "its track" : "none of its track")
-                    + " - not where it came in, with its tail behind it (RSA54-A1)");
-            }
-            finally
-            {
-                model.setFeedbackState(alpha.getS88(), false);
-
-                x.setTrainLength(lengthWas);
-
-                Layout.TIMETABLE_STUCK_MS = stuckWas;
-            }
-        });
+    private boolean claimsItsTrack()
+    {
+        return rail.edgesCoveredByStandingTrains().containsValue(train);
     }
 }

@@ -2,20 +2,22 @@ package core;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import static support.AutoGraphs.twoWay;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -23,15 +25,25 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.DiagramMonitor;
 import org.traincontrol.automationui.GraphReducer.ReducedEdge;
+import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.Components;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.TestStation;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertTrue;
+import static support.AutoGraphs.twoWay;
 
 /**
  * A paused train stays paused, and is kept out of Autonomy and Return Home (FR-117).
@@ -43,7 +55,7 @@ import org.traincontrol.util.I18n;
  */
 public class testAPausedTrainStaysPaused
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     /** Clear of the other suites' feedback ranges. */
@@ -59,7 +71,10 @@ public class testAPausedTrainStaysPaused
     /** What the model logged, as the log window shows it. */
     private static final List<String> logged = Collections.synchronizedList(new ArrayList<String>());
 
-    private static final Handler listening = support.LogTap.messagesInto(logged);
+    private static final Handler listening = LogTap.messagesInto(logged);
+
+    /** His setup as it was found, which each claim about the setup starts from. */
+    private static JSONObject hisSetup;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -69,9 +84,9 @@ public class testAPausedTrainStaysPaused
         if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
 
         // HIS FROZEN RAILWAY, for the setup's claim; the ring's claims load their own configuration over it
-        sandbox = support.LayoutSandbox.open(frozen);
+        sandbox = LayoutSandbox.open(frozen);
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
         model.newMM2Locomotive(ALPHA, 2404);
@@ -79,6 +94,8 @@ public class testAPausedTrainStaysPaused
         model.newMM2Locomotive(SETUP_TRAIN, 2406);
 
         Logger.getLogger(MarklinControlStation.class.getName()).addHandler(listening);
+
+        hisSetup = openSetup().edits().snapshotSetup();
     }
 
     @AfterClass(alwaysRun = true)
@@ -90,16 +107,7 @@ public class testAPausedTrainStaysPaused
         {
             if (model != null)
             {
-                for (String name : new String[] {ALPHA, BRAVO, SETUP_TRAIN})
-                {
-                    try
-                    {
-                        model.deleteLoc(name);
-                    }
-                    catch (Exception alreadyGone)
-                    {
-                    }
-                }
+                for (String name : new String[] {ALPHA, BRAVO, SETUP_TRAIN}) model.deleteLoc(name);
 
                 model.stop();
             }
@@ -132,49 +140,29 @@ public class testAPausedTrainStaysPaused
     public void testThePauseIsReadWithoutTheLocomotivesMonitor() throws Exception
     {
         final MarklinLocomotive train = model.getLocByName(ALPHA);
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.ExecutorService asking = java.util.concurrent.Executors.newSingleThreadExecutor();
+        final ExecutorService asking = Executors.newSingleThreadExecutor();
 
-        // A command stuck in its write, holding the locomotive's monitor
-        Thread stuck = new Thread(() ->
+        // As a command stuck in its write holds it
+        Components.withTheMonitorHeld(train, () ->
         {
-            synchronized (train)
+            try
             {
-                held.countDown();
+                asking.submit(() -> train.setAutonomyPaused(true)).get(2, TimeUnit.SECONDS);
 
-                try
-                {
-                    release.await();
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                assertTrue(asking.submit(train::isAutonomyPaused).get(2, TimeUnit.SECONDS),
+                    "the pause just set did not read back");
+
+                return null;
+            }
+            catch (TimeoutException e)
+            {
+                throw new AssertionError("the pause waited for the locomotive's monitor, which a stuck command holds", e);
+            }
+            finally
+            {
+                asking.shutdownNow();
             }
         });
-
-        stuck.start();
-
-        try
-        {
-            assertTrue(held.await(10, java.util.concurrent.TimeUnit.SECONDS), "precondition: the monitor was not held");
-
-            asking.submit(() -> train.setAutonomyPaused(true)).get(2, java.util.concurrent.TimeUnit.SECONDS);
-
-            assertTrue(asking.submit(train::isAutonomyPaused).get(2, java.util.concurrent.TimeUnit.SECONDS),
-                "the pause just set did not read back");
-        }
-        catch (java.util.concurrent.TimeoutException e)
-        {
-            throw new AssertionError("the pause waited for the locomotive's monitor, which a stuck command holds", e);
-        }
-        finally
-        {
-            release.countDown();
-            asking.shutdownNow();
-            stuck.join(10000);
-        }
     }
 
     /**
@@ -226,7 +214,7 @@ public class testAPausedTrainStaysPaused
     {
         JSONObject both = new JSONObject(ring(ALPHA, BRAVO));
 
-        both.put(PAUSED, new JSONArray(java.util.Arrays.asList(BRAVO, ALPHA)));
+        both.put(PAUSED, new JSONArray(Arrays.asList(BRAVO, ALPHA)));
 
         logged.clear();
 
@@ -241,12 +229,8 @@ public class testAPausedTrainStaysPaused
 
         load(ring(ALPHA, BRAVO));
 
-        String said = I18n.f("autolayout.infoPausedLocomotives", "#").split("#", -1)[0];
-
-        for (String line : new ArrayList<>(logged))
-        {
-            assertFalse(line.trim().startsWith(said.trim()), "a configuration pausing nobody logged \"" + line + "\"");
-        }
+        assertEquals(loggedStarting(I18n.f("autolayout.infoPausedLocomotives", "#")), Collections.emptyList(),
+            "a configuration pausing nobody logged a line about pauses");
     }
 
     /**
@@ -277,10 +261,7 @@ public class testAPausedTrainStaysPaused
         assertTrue(anyLogged(I18n.f("autolayout.infoReturnToHomePaused", ALPHA)), "Return Home left the paused " + ALPHA
             + " where it stands and the log does not say so: " + logged);
 
-        for (HomeStaging.Move move : plan.getMoves())
-        {
-            assertFalse(move.getLocomotive().equals(alpha), "Return Home plans the paused " + ALPHA + ": " + move);
-        }
+        assertNull(moveOf(plan, alpha), "Return Home plans the paused " + ALPHA);
 
         for (HomeStaging.Move move : plan.getMoves())
         {
@@ -323,24 +304,20 @@ public class testAPausedTrainStaysPaused
 
         HomeStaging.Plan plan = layout.planReturnToHome();
 
-        for (HomeStaging.Move move : plan.getMoves())
-        {
-            assertFalse(move.getLocomotive().equals(alpha), "Return Home moves the paused " + ALPHA + " off "
-                + BRAVO + "'s home: " + move + " (" + plan.getOutcome() + ")");
-        }
+        assertNull(moveOf(plan, alpha), "Return Home moves the paused " + ALPHA + " off " + BRAVO + "'s home ("
+            + plan.getOutcome() + ")");
 
         // CONTROL
         alpha.setAutonomyPaused(false);
 
-        boolean moved = false;
-
-        for (HomeStaging.Move move : layout.planReturnToHome().getMoves())
-        {
-            if (move.getLocomotive().equals(alpha)) moved = true;
-        }
-
-        assertTrue(moved, "precondition: set going, " + ALPHA + " is not moved out of " + BRAVO + "'s way either, so"
+        assertNotNull(moveOf(layout.planReturnToHome(), alpha), "precondition: set going, " + ALPHA + " is not moved out of " + BRAVO + "'s way either, so"
             + " this claim cannot tell a paused train from any other");
+    }
+
+    /** The plan's first move of this train, or null. */
+    private static HomeStaging.Move moveOf(HomeStaging.Plan plan, MarklinLocomotive train)
+    {
+        return plan.getMoves().stream().filter(move -> move.getLocomotive().equals(train)).findFirst().orElse(null);
     }
 
     /**
@@ -360,14 +337,16 @@ public class testAPausedTrainStaysPaused
         tiles.put("PT C", new TileKey("FR-117", 2, 0));
         tiles.put("PT D", new TileKey("FR-117", 3, 0));
 
-        final List<Map<TileKey, TileOverlay>> pictures = new ArrayList<>();
+        AtomicInteger pictures = new AtomicInteger();
 
         DiagramMonitor monitor = new DiagramMonitor(() -> layout, new LinkedHashMap<String, ReducedEdge>(), tiles,
-            overlays -> pictures.add(new LinkedHashMap<>(overlays)));
+            overlays -> pictures.incrementAndGet());
 
         monitor.refresh();
 
-        TileOverlay atA = monitor.getPublished().get(tiles.get("PT A"));
+        Supplier<TileOverlay> onA = () -> monitor.getPublished().get(tiles.get("PT A"));
+
+        TileOverlay atA = onA.get();
 
         assertTrue(atA != null && atA.isParked(), "precondition: " + ALPHA + " is not drawn standing on PT A: " + atA);
 
@@ -375,15 +354,14 @@ public class testAPausedTrainStaysPaused
 
         model.getLocByName(ALPHA).setAutonomyPaused(true);
 
-        int before = pictures.size();
+        int before = pictures.get();
 
         monitor.refresh();
 
-        assertEquals(pictures.size(), before + 1, "pausing " + ALPHA + " drew nothing new: the picture was taken to be"
+        assertEquals(pictures.get(), before + 1, "pausing " + ALPHA + " drew nothing new: the picture was taken to be"
             + " the same one");
 
-        assertTrue(monitor.getPublished().get(tiles.get("PT A")).isPaused(), "the paused " + ALPHA + " is not drawn"
-            + " paused: " + monitor.getPublished().get(tiles.get("PT A")));
+        assertTrue(onA.get().isPaused(), "the paused " + ALPHA + " is not drawn paused: " + onA.get());
 
         assertFalse(monitor.getPublished().get(tiles.get("PT B")).isPaused(), BRAVO + ", not paused, is drawn paused");
     }
@@ -399,24 +377,14 @@ public class testAPausedTrainStaysPaused
     public void testTheSetupKeepsThePauseAndTheRailwayReadsIt() throws Exception
     {
         MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
-
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
-
-        String configuration = session.getStore().getActiveConfiguration();
-
-        assertNotNull(configuration, "precondition: his railway has no active configuration");
+        HisSetup setup = new HisSetup();
+        AutonomySession session = setup.session;
 
         session.fold().setActive(train, false);
 
         assertTrue(train.isAutonomyPaused(), "the setup's door did not pause the train");
 
-        assertEquals(new ArrayList<>(session.fold().getPausedLocomotives()), Collections.singletonList(SETUP_TRAIN), "the"
+        assertEquals(setup.paused(), Collections.singletonList(SETUP_TRAIN), "the"
             + " setup does not list the train it paused");
 
         // BUILT: the railway reads it, with the train told otherwise first
@@ -431,44 +399,36 @@ public class testAPausedTrainStaysPaused
 
         assertTrue(train.isAutonomyPaused(), "the railway built from the setup has the paused train running");
 
-        AutonomySession again = new AutonomySession(sandbox.getFolder());
-
-        again.open(pages);
-
-        assertTrue(again.fold().getPausedLocomotives().contains(SETUP_TRAIN), "the pause was not saved: the setup read back"
-            + " from its folder lists " + again.fold().getPausedLocomotives());
+        assertEquals(new ArrayList<>(openSetup().fold().getPausedLocomotives()), Collections.singletonList(SETUP_TRAIN),
+            "the pause was not saved: the setup read back from its folder does not list it");
 
         session.fold().setActive(train, true);
 
         assertFalse(train.isAutonomyPaused(), "the setup's door did not set the train going again");
 
-        assertTrue(session.fold().getPausedLocomotives().isEmpty(), "the setup still lists " + session.fold().getPausedLocomotives());
+        assertTrue(setup.paused().isEmpty(), "the setup still lists " + setup.paused());
 
         assertFalse(new JSONObject(session.buildConfiguration()).has(PAUSED), "a setup with nobody paused still builds"
             + " the list");
 
         // THE FOLD: paused on the railway, as the Auto tab's button does, and taken into the setup
-        model.parseAuto(session.buildConfiguration());
-
-        Layout running = model.getAutoLayout();
-
-        JSONObject asBuilt = RailwayFold.globalsOf(new JSONObject(running.toJSON()));
+        setup.build();
 
         train.setAutonomyPaused(true);
 
-        session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+        setup.foldTheSettings();
 
-        assertTrue(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "a train paused on the railway is not in the"
-            + " setup after the fold: " + session.fold().getPausedLocomotives());
+        assertTrue(setup.pauses(SETUP_TRAIN), "a train paused on the railway is not in the"
+            + " setup after the fold: " + setup.paused());
 
         // AND SET GOING ON THE RAILWAY, taken out by the fold
-        asBuilt = RailwayFold.globalsOf(new JSONObject(running.toJSON()));
+        setup.recordHowItIsBuilt();
 
         train.setAutonomyPaused(false);
 
-        session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+        setup.foldTheSettings();
 
-        assertFalse(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "a train set going on the railway is still"
+        assertFalse(setup.pauses(SETUP_TRAIN), "a train set going on the railway is still"
             + " paused in the setup after the fold");
     }
 
@@ -482,37 +442,17 @@ public class testAPausedTrainStaysPaused
     public void testAFoldBringsTheRecordOfHowTheRailwayWasBuiltUpToDate() throws Exception
     {
         MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
-
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
-
-        String configuration = session.getStore().getActiveConfiguration();
-
-        assertNotNull(configuration, "precondition: his railway has no active configuration");
-
-        train.setAutonomyPaused(false);
-
-        session.fold().setLocomotivesPaused(Collections.<String>emptyList(), false);
-
-        model.parseAuto(session.buildConfiguration());
-
-        Layout running = model.getAutoLayout();
-
-        JSONObject asBuilt = RailwayFold.globalsOf(new JSONObject(running.toJSON()));
+        HisSetup setup = new HisSetup();
+        JSONObject asBuilt = setup.asBuilt;
 
         assertFalse(asBuilt.has(PAUSED), "precondition: the railway was built with somebody paused");
 
         // THE SETTINGS FOLD: a pause made on the railway is taken into the setup, and into the record
         train.setAutonomyPaused(true);
 
-        session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+        setup.foldTheSettings();
 
-        assertTrue(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the fold did not take the pause into"
+        assertTrue(setup.pauses(SETUP_TRAIN), "precondition: the fold did not take the pause into"
             + " the setup");
 
         assertEquals(names(asBuilt.optJSONArray(PAUSED)), Collections.singletonList(SETUP_TRAIN), "the fold took the pause"
@@ -521,9 +461,9 @@ public class testAPausedTrainStaysPaused
         // SET GOING: the railway's list is empty again, as when it was built, and the fold must take that into the setup
         train.setAutonomyPaused(false);
 
-        session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+        setup.foldTheSettings();
 
-        assertFalse(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "a train paused and then set going on the railway"
+        assertFalse(setup.pauses(SETUP_TRAIN), "a train paused and then set going on the railway"
             + " is paused in the setup after the second fold");
 
         assertFalse(asBuilt.has(PAUSED), "the record still lists a pause the railway has stopped writing");
@@ -531,24 +471,24 @@ public class testAPausedTrainStaysPaused
         // THE WHOLE FOLD: the record is the railway's settings as they stand
         train.setAutonomyPaused(true);
 
-        session.fold().captureFromLayout(running.toJSON(), configuration, asBuilt);
+        setup.foldEverything();
 
-        assertTrue(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the whole fold did not take the"
+        assertTrue(setup.pauses(SETUP_TRAIN), "precondition: the whole fold did not take the"
             + " pause into the setup");
 
-        assertTrue(asBuilt.similar(RailwayFold.globalsOf(new JSONObject(running.toJSON()))), "the whole fold wrote the"
+        assertTrue(asBuilt.similar(RailwayFold.globalsOf(new JSONObject(setup.running.toJSON()))), "the whole fold wrote the"
             + " railway's settings into the setup and left the record of how it was built as it was: " + asBuilt);
 
         // AND THE RECORD SHARES NOTHING WITH THE SETUP'S SETTINGS: changing one leaves the other
         asBuilt.getJSONArray(PAUSED).put("Not A Train");
 
-        assertFalse(session.fold().getPausedLocomotives().contains("Not A Train"), "the record and the setup's list are one array");
+        assertFalse(setup.pauses("Not A Train"), "the record and the setup's list are one array");
 
         train.setAutonomyPaused(false);
 
-        session.fold().captureFromLayout(running.toJSON(), configuration, asBuilt);
+        setup.foldEverything();
 
-        assertFalse(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the whole fold did not take the"
+        assertFalse(setup.pauses(SETUP_TRAIN), "precondition: the whole fold did not take the"
             + " train's going into the setup");
     }
 
@@ -561,31 +501,8 @@ public class testAPausedTrainStaysPaused
     @Test
     public void testAnEditSessionsRestoreKeepsWhatTheRailwayChangedAlone() throws Exception
     {
-        MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
-
-        MarklinLocomotive other = model.getLocByName(ALPHA);
-
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
-
-        String configuration = session.getStore().getActiveConfiguration();
-
-        assertNotNull(configuration, "precondition: his railway has no active configuration");
-
-        train.setAutonomyPaused(false);
-
-        session.fold().setLocomotivesPaused(Collections.<String>emptyList(), false);
-
-        model.parseAuto(session.buildConfiguration());
-
-        Layout running = model.getAutoLayout();
-
-        JSONObject asBuilt = RailwayFold.globalsOf(new JSONObject(running.toJSON()));
+        HisSetup setup = new HisSetup();
+        AutonomySession session = setup.session;
 
         JSONObject opened = session.edits().snapshotSetup();
 
@@ -594,32 +511,27 @@ public class testAPausedTrainStaysPaused
             session.edits().beginEditSession();
 
             // THE RAILWAY ALONE: paused, and folded into the setup
-            train.setAutonomyPaused(true);
+            model.getLocByName(SETUP_TRAIN).setAutonomyPaused(true);
 
-            session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+            setup.foldTheSettings();
 
-            assertTrue(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the fold did not take the pause");
+            assertTrue(setup.pauses(SETUP_TRAIN), "precondition: the fold did not take the pause");
 
             // AN EDIT OF THE SETUP'S OWN
             session.fold().setLocomotivesPaused(Collections.singletonList(ALPHA), true);
 
-            assertTrue(session.fold().getPausedLocomotives().contains(ALPHA), "precondition: the edit was not made");
+            assertTrue(setup.pauses(ALPHA), "precondition: the edit was not made");
 
             session.edits().restoreSetup(opened);
 
-            assertTrue(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "Cancel took back a pause the railway made alone"
+            assertTrue(setup.pauses(SETUP_TRAIN), "Cancel took back a pause the railway made alone"
                 + " while the edit session was open");
 
-            assertFalse(session.fold().getPausedLocomotives().contains(ALPHA), "Cancel kept an edit of the setup's own: "
-                + session.fold().getPausedLocomotives());
+            assertFalse(setup.pauses(ALPHA), "Cancel kept an edit of the setup's own: " + setup.paused());
         }
         finally
         {
             session.edits().endEditSession();
-
-            train.setAutonomyPaused(false);
-
-            other.setAutonomyPaused(false);
         }
 
         // OUTSIDE AN EDIT SESSION a restore is the snapshot, whatever was folded before it
@@ -627,46 +539,80 @@ public class testAPausedTrainStaysPaused
 
         session.edits().restoreSetup(opened);
 
-        assertFalse(session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "a restore outside an edit session kept what the"
-            + " snapshot did not have: " + session.fold().getPausedLocomotives());
+        assertFalse(setup.pauses(SETUP_TRAIN), "a restore outside an edit session kept what the"
+            + " snapshot did not have: " + setup.paused());
     }
 
-    /** The setup, its railway built with nobody paused, and the record of how it was built - the fixture of the folds below. */
-    private static final class Folded
+    /** A session over the folder of the sandbox, read back from it. */
+    private static AutonomySession openSetup() throws Exception
     {
-        AutonomySession session;
-        String configuration;
+        AutonomySession session = new AutonomySession(sandbox.getFolder());
+
+        session.open(LayoutSandbox.wiredPages(model));
+
+        return session;
+    }
+
+    /** His setup as it was found, with nobody paused, its railway built, and the record of how that was built. */
+    private static final class HisSetup
+    {
+        final AutonomySession session;
+        final String configuration;
         Layout running;
         JSONObject asBuilt;
-    }
 
-    private static Folded builtWithNobodyPaused() throws Exception
-    {
-        List<LayoutDiagram> pages = new ArrayList<>();
+        HisSetup() throws Exception
+        {
+            session = openSetup();
 
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
+            session.edits().restoreSetup(new JSONObject(hisSetup.toString()));
 
-        Folded f = new Folded();
+            configuration = session.getStore().getActiveConfiguration();
 
-        f.session = new AutonomySession(sandbox.getFolder());
+            assertNotNull(configuration, "precondition: his railway has no active configuration");
 
-        f.session.open(pages);
+            for (Locomotive each : model.getLocomotives()) each.setAutonomyPaused(false);
 
-        f.configuration = f.session.getStore().getActiveConfiguration();
+            session.fold().setLocomotivesPaused(paused(), false);
 
-        assertNotNull(f.configuration, "precondition: his railway has no active configuration");
+            build();
+        }
 
-        for (org.traincontrol.base.Locomotive each : model.getLocomotives()) each.setAutonomyPaused(false);
+        void build() throws Exception
+        {
+            model.parseAuto(session.buildConfiguration());
 
-        f.session.fold().setLocomotivesPaused(new ArrayList<>(f.session.fold().getPausedLocomotives()), false);
+            running = model.getAutoLayout();
 
-        model.parseAuto(f.session.buildConfiguration());
+            recordHowItIsBuilt();
+        }
 
-        f.running = model.getAutoLayout();
+        void recordHowItIsBuilt() throws Exception
+        {
+            asBuilt = RailwayFold.globalsOf(new JSONObject(running.toJSON()));
+        }
 
-        f.asBuilt = RailwayFold.globalsOf(new JSONObject(f.running.toJSON()));
+        /** Takes the railway's settings into the setup, and into the record. */
+        void foldTheSettings() throws Exception
+        {
+            session.fold().captureTheRailwaysSettings(running.toJSON(), configuration, asBuilt);
+        }
 
-        return f;
+        /** The same with where the trains stand. */
+        void foldEverything() throws Exception
+        {
+            session.fold().captureFromLayout(running.toJSON(), configuration, asBuilt);
+        }
+
+        List<String> paused()
+        {
+            return new ArrayList<>(session.fold().getPausedLocomotives());
+        }
+
+        boolean pauses(String name)
+        {
+            return paused().contains(name);
+        }
     }
 
     /**
@@ -679,40 +625,31 @@ public class testAPausedTrainStaysPaused
     @Test
     public void testAFoldTakesThePausedListByTrain() throws Exception
     {
-        Folded f = builtWithNobodyPaused();
+        HisSetup setup = new HisSetup();
 
         MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
 
         // THE SETUP LISTS A NAME the railway and the record do not have
-        f.session.fold().setLocomotivesPaused(Collections.singletonList("Zz Ghost Train"), true);
+        setup.session.fold().setLocomotivesPaused(Collections.singletonList("Zz Ghost Train"), true);
 
-        assertFalse(f.asBuilt.has(PAUSED), "precondition: the record has a list of the paused");
+        assertFalse(setup.asBuilt.has(PAUSED), "precondition: the record has a list of the paused");
 
         train.setAutonomyPaused(true);
 
-        try
-        {
-            f.session.fold().captureTheRailwaysSettings(f.running.toJSON(), f.configuration, f.asBuilt);
+        setup.foldTheSettings();
 
-            assertEquals(new ArrayList<>(f.session.fold().getPausedLocomotives()), java.util.Arrays.asList(SETUP_TRAIN, "Zz Ghost Train"),
-                "the fold replaced the setup's list of the paused with the railway's");
+        assertEquals(setup.paused(), Arrays.asList(SETUP_TRAIN, "Zz Ghost Train"),
+            "the fold replaced the setup's list of the paused with the railway's");
 
-            // A TRAIN THE RAILWAY LOSES is taken off, and the rest stays
-            train.setAutonomyPaused(false);
+        // A TRAIN THE RAILWAY LOSES is taken off, and the rest stays
+        train.setAutonomyPaused(false);
 
-            f.session.fold().captureTheRailwaysSettings(f.running.toJSON(), f.configuration, f.asBuilt);
+        setup.foldTheSettings();
 
-            assertEquals(new ArrayList<>(f.session.fold().getPausedLocomotives()), Collections.singletonList("Zz Ghost Train"),
-                "the fold did not take off the train the railway lost, or took off one it did not");
+        assertEquals(setup.paused(), Collections.singletonList("Zz Ghost Train"),
+            "the fold did not take off the train the railway lost, or took off one it did not");
 
-            assertFalse(f.asBuilt.has(PAUSED), "the record still lists a train the railway has set going");
-        }
-        finally
-        {
-            train.setAutonomyPaused(false);
-
-            f.session.fold().setLocomotivesPaused(Collections.singletonList("Zz Ghost Train"), false);
-        }
+        assertFalse(setup.asBuilt.has(PAUSED), "the record still lists a train the railway has set going");
     }
 
     /**
@@ -724,47 +661,40 @@ public class testAPausedTrainStaysPaused
     @Test
     public void testAnEditSessionsRestoreKeepsACardsUnpause() throws Exception
     {
-        Folded f = builtWithNobodyPaused();
+        HisSetup setup = new HisSetup();
+        AutonomySession session = setup.session;
 
         MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
 
         // BUILT PAUSED
-        f.session.fold().setActive(train, false);
+        session.fold().setActive(train, false);
 
-        model.parseAuto(f.session.buildConfiguration());
+        setup.build();
 
-        f.running = model.getAutoLayout();
+        assertTrue(setup.asBuilt.has(PAUSED), "precondition: the railway was not built paused: " + setup.asBuilt);
 
-        f.asBuilt = RailwayFold.globalsOf(new JSONObject(f.running.toJSON()));
-
-        assertTrue(f.asBuilt.has(PAUSED), "precondition: the railway was not built paused: " + f.asBuilt);
-
-        JSONObject opened = f.session.edits().snapshotSetup();
+        JSONObject opened = session.edits().snapshotSetup();
 
         try
         {
-            f.session.edits().beginEditSession();
+            session.edits().beginEditSession();
 
             // A CARD SETS THE TRAIN GOING, folded
             train.setAutonomyPaused(false);
 
-            f.session.fold().captureTheRailwaysSettings(f.running.toJSON(), f.configuration, f.asBuilt);
+            setup.foldTheSettings();
 
-            assertFalse(f.session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the fold did not take the train"
+            assertFalse(setup.pauses(SETUP_TRAIN), "precondition: the fold did not take the train"
                 + " off the setup's list");
 
-            f.session.edits().restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
-            assertFalse(f.session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "Cancel paused again a train a card set going"
+            assertFalse(setup.pauses(SETUP_TRAIN), "Cancel paused again a train a card set going"
                 + " while the edit session was open");
         }
         finally
         {
-            f.session.edits().endEditSession();
-
-            train.setAutonomyPaused(false);
-
-            f.session.fold().setLocomotivesPaused(Collections.singletonList(SETUP_TRAIN), false);
+            session.edits().endEditSession();
         }
     }
 
@@ -778,53 +708,44 @@ public class testAPausedTrainStaysPaused
     @Test
     public void testAFoldWithNoRecordTakesEverySettingAndCancelKeepsIt() throws Exception
     {
-        Folded f = builtWithNobodyPaused();
+        HisSetup setup = new HisSetup();
+        AutonomySession session = setup.session;
 
-        MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
+        session.fold().setLocomotivesPaused(Collections.singletonList("Zz Ghost Train"), true);
 
-        f.session.fold().setLocomotivesPaused(Collections.singletonList("Zz Ghost Train"), true);
+        JSONObject opened = session.edits().snapshotSetup();
 
-        JSONObject opened = f.session.edits().snapshotSetup();
+        int delay = setup.running.getMinDelay();
 
-        int delay = f.running.getMinDelay();
-
-        int moved = delay + 1 <= f.running.getMaxDelay() ? delay + 1 : Math.max(0, delay - 1);
+        int moved = delay + 1 <= setup.running.getMaxDelay() ? delay + 1 : Math.max(0, delay - 1);
 
         try
         {
-            f.session.edits().beginEditSession();
+            session.edits().beginEditSession();
 
-            train.setAutonomyPaused(true);
+            model.getLocByName(SETUP_TRAIN).setAutonomyPaused(true);
 
-            f.running.setMinDelay(moved);
+            setup.running.setMinDelay(moved);
 
-            f.session.fold().captureTheRailwaysSettings(f.running.toJSON(), f.configuration, null);
+            session.fold().captureTheRailwaysSettings(setup.running.toJSON(), setup.configuration, null);
 
-            assertEquals(new ArrayList<>(f.session.fold().getPausedLocomotives()), Collections.singletonList(SETUP_TRAIN), "a fold with"
+            assertEquals(setup.paused(), Collections.singletonList(SETUP_TRAIN), "a fold with"
                 + " no record did not make the setup's list the railway's");
 
-            assertEquals(String.valueOf(f.session.fold().getGlobal("minDelay")), String.valueOf(moved), "a fold with no record did not"
+            assertEquals(String.valueOf(session.fold().getGlobal("minDelay")), String.valueOf(moved), "a fold with no record did not"
                 + " take the setting the railway moved");
 
-            f.session.edits().restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
-            assertTrue(f.session.fold().getPausedLocomotives().contains(SETUP_TRAIN), "Cancel took back the pause a fold with no"
+            assertTrue(setup.pauses(SETUP_TRAIN), "Cancel took back the pause a fold with no"
                 + " record took from the railway");
 
-            assertEquals(String.valueOf(f.session.fold().getGlobal("minDelay")), String.valueOf(moved), "Cancel took back the setting"
+            assertEquals(String.valueOf(session.fold().getGlobal("minDelay")), String.valueOf(moved), "Cancel took back the setting"
                 + " a fold with no record took from the railway");
         }
         finally
         {
-            f.session.edits().endEditSession();
-
-            train.setAutonomyPaused(false);
-
-            f.session.fold().setLocomotivesPaused(java.util.Arrays.asList(SETUP_TRAIN, "Zz Ghost Train"), false);
-
-            f.running.setMinDelay(delay);
-
-            f.session.fold().setGlobal("minDelay", delay);
+            session.edits().endEditSession();
         }
     }
 
@@ -865,14 +786,7 @@ public class testAPausedTrainStaysPaused
 
         load(config.toString());
 
-        String said = I18n.f("autolayout.infoSetMaxTrainLength", 3, "#").split("#", -1)[0].trim();
-
-        List<String> lines = new ArrayList<>();
-
-        for (String line : new ArrayList<>(logged))
-        {
-            if (line.trim().startsWith(said)) lines.add(line.trim());
-        }
+        List<String> lines = loggedStarting(I18n.f("autolayout.infoSetMaxTrainLength", 3, "#"));
 
         assertEquals(lines, Collections.singletonList(I18n.f("autolayout.infoSetMaxTrainLength", 3, "Yard").trim()),
             "the maximum of Yard's two copies was not said once, by the station's name: " + lines);
@@ -896,21 +810,22 @@ public class testAPausedTrainStaysPaused
     /** Whether the model logged this line, its leading spaces aside. */
     private static boolean anyLogged(String line)
     {
-        for (String each : new ArrayList<>(logged))
-        {
-            if (each.trim().equals(line.trim())) return true;
-        }
+        return loggedStarting(line).contains(line.trim());
+    }
 
-        return false;
+    /** The lines the model logged that start as this one does before its "#", their leading spaces aside. */
+    private static List<String> loggedStarting(String sentence)
+    {
+        String start = sentence.split("#", -1)[0].trim();
+
+        return new ArrayList<>(logged).stream().map(String::trim).filter(line -> line.startsWith(start))
+            .collect(Collectors.toList());
     }
 
     /** The names in a list from a file, or an empty list where there is none. */
     private static List<String> names(JSONArray list)
     {
-        List<String> out = new ArrayList<>();
-
-        for (int i = 0; list != null && i < list.length(); i++) out.add(String.valueOf(list.get(i)));
-
-        return out;
+        return list == null ? new ArrayList<>()
+            : list.toList().stream().map(String::valueOf).collect(Collectors.toList());
     }
 }

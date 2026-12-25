@@ -1,9 +1,10 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -13,6 +14,11 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.LayoutSandbox;
+import support.Reflect;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * A Return Home plan never sends a train over a tail an earlier move of the same plan left behind (OB-228): the planner
@@ -23,7 +29,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  */
 public class testReturnHomeKeepsClearOfTheTailsItLeaves
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Locomotive trainA;
     private static Locomotive trainB;
@@ -36,8 +42,8 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     public static void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
-        model = support.TestStation.simulated();
+        sandbox = LayoutSandbox.open();
+        model = TestStation.simulated();
 
         assertTrue(model.getLocList().size() >= 3, "precondition: fewer than three locomotives to plan with");
 
@@ -73,8 +79,8 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
         trainA.setTrainLength(3);
         trainB.setTrainLength(1);
 
-        assertTrue(layout.moveLocomotive(trainA.getName(), "RT_Y", false), "could not stand train A at RT_Y");
-        assertTrue(layout.moveLocomotive(trainB.getName(), "RT_X", false), "could not stand train B at RT_X");
+        stand(layout, trainA, "train A", "RT_Y");
+        stand(layout, trainB, "train B", "RT_X");
 
         layout.setHomeLocomotive("RT_A", trainA.getName());
         layout.setHomeLocomotive("RT_H", trainB.getName());
@@ -101,44 +107,7 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     @Test
     public void testAnOrderThatOnlyWorksOneWayRoundIsFound() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.setDefaultLocSpeed(30);
-
-        String[] names = { "RH_SY", "RH_SX", "RH_SZ", "RH_P", "RH_L1", "RH_L2", "RH_L3", "RH_HX", "RH_HY", "RH_HZ" };
-        boolean[] stations = { true, true, true, false, false, false, false, true, true, true };
-
-        for (int i = 0; i < names.length; i++)
-        {
-            layout.createPoint(names[i], stations[i], model.newFeedback(2460 + i, null).getName());
-        }
-
-        String[][] rails = { { "RH_SZ", "RH_SX" }, { "RH_SX", "RH_SY" }, { "RH_SY", "RH_P" }, { "RH_P", "RH_HX" },
-            { "RH_P", "RH_HY" }, { "RH_P", "RH_HZ" }, { "RH_SX", "RH_L1" }, { "RH_L1", "RH_L2" }, { "RH_L2", "RH_L3" },
-            { "RH_L3", "RH_HX" } };
-
-        for (String[] rail : rails)
-        {
-            layout.createEdge(rail[0], rail[1]);
-            layout.getEdge(rail[0], rail[1]).setLength(1);
-        }
-
-        for (String home : new String[] { "RH_HX", "RH_HY", "RH_HZ" })
-        {
-            for (Edge in : layout.getIncomingEdges(layout.getPoint(home))) in.setEntrySide("W");
-        }
-
-        trainA.setTrainLength(3);
-        trainB.setTrainLength(1);
-        trainC.setTrainLength(1);
-
-        assertTrue(layout.moveLocomotive(trainA.getName(), "RH_SX", false), "could not stand X at RH_SX");
-        assertTrue(layout.moveLocomotive(trainB.getName(), "RH_SY", false), "could not stand Y at RH_SY");
-        assertTrue(layout.moveLocomotive(trainC.getName(), "RH_SZ", false), "could not stand Z at RH_SZ");
-
-        layout.setHomeLocomotive("RH_HX", trainA.getName());
-        layout.setHomeLocomotive("RH_HY", trainB.getName());
-        layout.setHomeLocomotive("RH_HZ", trainC.getName());
+        Layout layout = threeTrainsAndOneOrder(2460, "RH", "RH_SX", "RH_SY");
 
         HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
@@ -149,10 +118,7 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
 
         List<String> run = replay(layout, plan);
 
-        assertTrue(trainA.equals(layout.getPoint("RH_HX").getCurrentLocomotive())
-            && trainB.equals(layout.getPoint("RH_HY").getCurrentLocomotive())
-            && trainC.equals(layout.getPoint("RH_HZ").getCurrentLocomotive()),
-            "replaying the plan did not bring all three home: " + run);
+        assertAllThreeHome(layout, "RH", run);
     }
 
     /**
@@ -166,68 +132,18 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
         // claim needs Y met before X so that the greedy pass boxes itself in. The names are chosen for that (String
         // hash, 128 buckets for these seventy points); the "precondition" below says so if a change lets the greedy
         // pass succeed.
-        Layout layout = new Layout(model);
-
-        layout.setDefaultLocSpeed(30);
-
-        String[] names = { "RS_SYA", "RS_SXA", "RS_SZ", "RS_P", "RS_L1", "RS_L2", "RS_L3", "RS_HX", "RS_HY", "RS_HZ" };
-        boolean[] stations = { true, true, true, false, false, false, false, true, true, true };
-
-        for (int i = 0; i < names.length; i++)
-        {
-            layout.createPoint(names[i], stations[i], model.newFeedback(2500 + i, null).getName());
-        }
-
-        String[][] rails = { { "RS_SZ", "RS_SXA" }, { "RS_SXA", "RS_SYA" }, { "RS_SYA", "RS_P" }, { "RS_P", "RS_HX" },
-            { "RS_P", "RS_HY" }, { "RS_P", "RS_HZ" }, { "RS_SXA", "RS_L1" }, { "RS_L1", "RS_L2" }, { "RS_L2", "RS_L3" },
-            { "RS_L3", "RS_HX" } };
-
-        for (String[] rail : rails)
-        {
-            layout.createEdge(rail[0], rail[1]);
-            layout.getEdge(rail[0], rail[1]).setLength(1);
-        }
+        Layout layout = threeTrainsAndOneOrder(2500, "RS", "RS_SXA", "RS_SYA");
 
         // The sidings: a line of stations off SZ, none of them anybody's home.
-        int sidings = 60;
+        String[] sidings = new String[60];
 
-        for (int i = 0; i < sidings; i++)
-        {
-            layout.createPoint(String.format("RS_Q%02d", i), true, model.newFeedback(2520 + i, null).getName());
-        }
+        for (int i = 0; i < sidings.length; i++) sidings[i] = String.format("RS_Q%02d", i);
 
-        layout.createEdge("RS_SZ", "RS_Q00");
-        layout.getEdge("RS_SZ", "RS_Q00").setLength(1);
+        TrackPlan line = TrackPlan.on(layout, model, 2520).stations(sidings).rail("RS_SZ", sidings[0], 1);
 
-        for (int i = 0; i + 1 < sidings; i++)
-        {
-            String from = String.format("RS_Q%02d", i);
-            String to = String.format("RS_Q%02d", i + 1);
+        for (int i = 1; i < sidings.length; i++) line.rail(sidings[i - 1], sidings[i], 1);
 
-            layout.createEdge(from, to);
-            layout.getEdge(from, to).setLength(1);
-        }
-
-        for (String home : new String[] { "RS_HX", "RS_HY", "RS_HZ" })
-        {
-            for (Edge in : layout.getIncomingEdges(layout.getPoint(home))) in.setEntrySide("W");
-        }
-
-        trainA.setTrainLength(3);
-        trainB.setTrainLength(1);
-        trainC.setTrainLength(1);
-
-        assertTrue(layout.moveLocomotive(trainA.getName(), "RS_SXA", false), "could not stand X at RS_SX");
-        assertTrue(layout.moveLocomotive(trainB.getName(), "RS_SYA", false), "could not stand Y at RS_SY");
-        assertTrue(layout.moveLocomotive(trainC.getName(), "RS_SZ", false), "could not stand Z at RS_SZ");
-
-        layout.setHomeLocomotive("RS_HX", trainA.getName());
-        layout.setHomeLocomotive("RS_HY", trainB.getName());
-        layout.setHomeLocomotive("RS_HZ", trainC.getName());
-
-        HomeStaging staging = HomeStaging.snapshot(layout);
-
-        HomeStaging.Plan plan = staging.plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
         // NOT VACUOUS: the greedy pass meets Y first and sends it home, so a plan moving X first came from a search.
         assertTrue(plan.getMoves().isEmpty() || plan.getMoves().get(0).getLocomotive().equals(trainA),
@@ -239,10 +155,7 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
 
         List<String> run = replay(layout, plan);
 
-        assertTrue(trainA.equals(layout.getPoint("RS_HX").getCurrentLocomotive())
-            && trainB.equals(layout.getPoint("RS_HY").getCurrentLocomotive())
-            && trainC.equals(layout.getPoint("RS_HZ").getCurrentLocomotive()),
-            "replaying the plan did not bring all three home: " + run);
+        assertAllThreeHome(layout, "RS", run);
     }
 
     /**
@@ -346,48 +259,102 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
 
         trainB.setTrainLength(3);
 
-        List<Edge> road = java.util.Arrays.asList(layout.getEdge("RT_Y", "RT_T"), layout.getEdge("RT_T", "RT_P"),
-            layout.getEdge("RT_P", "RT_A"));
+        List<Edge> road = TrackPlan.path(layout, "RT_Y", "RT_T", "RT_P", "RT_A");
         Edge underTheTail = layout.getEdge("RT_P", "RT_A");
 
         HomeStaging staging = HomeStaging.snapshot(layout);
 
-        ((Map<Locomotive, List<Edge>>) support.Reflect.get(HomeStaging.class, staging, "movedAlong")).put(trainB, road);
+        ((Map<Locomotive, List<Edge>>) Reflect.get(HomeStaging.class, staging, "movedAlong")).put(trainB, road);
 
-        java.lang.reflect.Method tailKey = support.Reflect.method(HomeStaging.class, "tailKey", Map.class, Map.class);
-        java.lang.reflect.Method passes = support.Reflect.method(HomeStaging.class, "passesTheTailsOfTrainsItHasMoved",
-            Edge.class, Locomotive.class, Map.class);
+        Map<Point, Locomotive> there = Collections.singletonMap(layout.getPoint("RT_A"), trainB);
+        Map<Point, Locomotive> gone = Collections.singletonMap(layout.getPoint("RT_H"), trainB);
+        Map<Locomotive, List<Edge>> routes = Collections.singletonMap(trainB, road);
 
-        Map<Point, Locomotive> there = java.util.Collections.singletonMap(layout.getPoint("RT_A"), trainB);
-        Map<Point, Locomotive> gone = java.util.Collections.singletonMap(layout.getPoint("RT_H"), trainB);
-        Map<Locomotive, List<Edge>> routes = java.util.Collections.singletonMap(trainB, road);
-
-        assertTrue(((String) tailKey.invoke(staging, there, routes)).contains("#" + trainB.getName() + ":"),
+        assertTrue(tailKey(staging, there, routes).contains("#" + trainB.getName() + ":"),
             "control: B standing at its road's end left no tail in the key, so nothing below shows a tail dropped");
-        assertFalse((Boolean) passes.invoke(staging, underTheTail, trainA, there),
+        assertFalse(passes(staging, underTheTail, trainA, there),
             "control: B standing at its road's end does not close the edge its tail lies across");
 
-        assertFalse(((String) tailKey.invoke(staging, gone, routes)).contains("#"),
+        assertFalse(tailKey(staging, gone, routes).contains("#"),
             "a tail B left at RT_A is in the key though B has moved on to RT_H, so one arrangement keys two ways");
-        assertTrue((Boolean) passes.invoke(staging, underTheTail, trainA, gone),
+        assertTrue(passes(staging, underTheTail, trainA, gone),
             "the tail B left at RT_A still closes P -> A though B has moved on to RT_H");
     }
 
+    /** `HomeStaging.tailKey`, asked directly. */
+    private static String tailKey(HomeStaging staging, Map<Point, Locomotive> standing, Map<Locomotive, List<Edge>> routes)
+    {
+        return Reflect.call(HomeStaging.class, staging, "tailKey", standing, routes);
+    }
+
+    /** `HomeStaging.passesTheTailsOfTrainsItHasMoved`, asked directly. */
+    private static boolean passes(HomeStaging staging, Edge edge, Locomotive mover, Map<Point, Locomotive> standing)
+    {
+        return Reflect.<Boolean>call(HomeStaging.class, staging, "passesTheTailsOfTrainsItHasMoved", edge, mover, standing);
+    }
+
+    private static void stand(Layout layout, Locomotive train, String who, String where)
+    {
+        assertTrue(layout.moveLocomotive(train.getName(), where, false), "could not stand " + who + " at " + where);
+    }
+
+    /** Records the road a train standing at its end came along and the side it came in by, as a run leaves a train. */
+    private static void cameAlong(Layout layout, List<Edge> road)
+    {
+        Edge last = road.get(road.size() - 1);
+        Point end = last.getEnd();
+
+        end.setArrivedFrom(layout.standingTrains().entrySideOf(last, end));
+        end.setArrivedAlong(road);
+    }
+
     /**
-     * Stands A at its home with its tail behind it, stands B, homes both, and plans; A is placed as a run leaves a
-     * train (moved, the side it came in by and the road it came along recorded), so its tail is the one the runtime
-     * walks.
+     * SZ -> SX -> SY -> P, and off P a home each for X, Y and Z; X has a second, longer way home, SX -> L1 -> L2 -> L3.
+     * X, three units long, stands at SX, Y at SY and Z at SZ, so only the order X, Y, Z brings all three home.
+     */
+    private static Layout threeTrainsAndOneOrder(int s88, String tag, String sx, String sy) throws Exception
+    {
+        String sz = tag + "_SZ", p = tag + "_P", l1 = tag + "_L1", l2 = tag + "_L2", l3 = tag + "_L3";
+        String hx = tag + "_HX", hy = tag + "_HY", hz = tag + "_HZ";
+
+        Layout layout = TrackPlan.on(model, s88).stations(sy, sx, sz).plain(p, l1, l2, l3).stations(hx, hy, hz)
+            .rail(sz, sx, 1).rail(sx, sy, 1).rail(sy, p, 1)
+            .rail(p, hx, 1, "W").rail(p, hy, 1, "W").rail(p, hz, 1, "W")
+            .rail(sx, l1, 1).rail(l1, l2, 1).rail(l2, l3, 1).rail(l3, hx, 1, "W").layout();
+
+        trainA.setTrainLength(3);
+        trainB.setTrainLength(1);
+        trainC.setTrainLength(1);
+
+        stand(layout, trainA, "X", sx);
+        stand(layout, trainB, "Y", sy);
+        stand(layout, trainC, "Z", sz);
+
+        layout.setHomeLocomotive(hx, trainA.getName());
+        layout.setHomeLocomotive(hy, trainB.getName());
+        layout.setHomeLocomotive(hz, trainC.getName());
+
+        return layout;
+    }
+
+    private static void assertAllThreeHome(Layout layout, String tag, List<String> run)
+    {
+        assertTrue(trainA.equals(layout.getPoint(tag + "_HX").getCurrentLocomotive())
+            && trainB.equals(layout.getPoint(tag + "_HY").getCurrentLocomotive())
+            && trainC.equals(layout.getPoint(tag + "_HZ").getCurrentLocomotive()),
+            "replaying the plan did not bring all three home: " + run);
+    }
+
+    /**
+     * Stands A at its home with its tail behind it, stands B, homes both, and plans; A is left as a run leaves a train,
+     * so its tail is the one the runtime walks.
      */
     private static HomeStaging.Plan planWithATrainAlreadyHome(Layout layout) throws Exception
     {
-        assertTrue(layout.moveLocomotive(trainA.getName(), "RS_HA", false), "could not stand train A at RS_HA");
-        assertTrue(layout.moveLocomotive(trainB.getName(), "RS_X", false), "could not stand train B at RS_X");
+        stand(layout, trainA, "train A", "RS_HA");
+        stand(layout, trainB, "train B", "RS_X");
 
-        Edge intoHome = layout.getEdge("RS_T", "RS_HA");
-        Point home = layout.getPoint("RS_HA");
-
-        home.setArrivedFrom(layout.standingTrains().entrySideOf(intoHome, home));
-        home.setArrivedAlong(java.util.Collections.singletonList(intoHome));
+        cameAlong(layout, TrackPlan.path(layout, "RS_T", "RS_HA"));
 
         layout.setHomeLocomotive("RS_HA", trainA.getName());
         layout.setHomeLocomotive("RS_Y", trainB.getName());
@@ -398,8 +365,8 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     /** Stands A and B where the fixture wants them, homes them, and plans. */
     private static HomeStaging.Plan planWithBothTrains(Layout layout) throws Exception
     {
-        assertTrue(layout.moveLocomotive(trainA.getName(), "RS_Y", false), "could not stand train A at RS_Y");
-        assertTrue(layout.moveLocomotive(trainB.getName(), "RS_X", false), "could not stand train B at RS_X");
+        stand(layout, trainA, "train A", "RS_Y");
+        stand(layout, trainB, "train B", "RS_X");
 
         layout.setHomeLocomotive("RS_HA", trainA.getName());
         layout.setHomeLocomotive("RS_Y", trainB.getName());
@@ -417,36 +384,14 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     private static Layout twoRoadsOverOneBridge(int s88, boolean locked, String aPlace, String bPlace)
         throws Exception
     {
-        Layout built = new Layout(model);
-
-        built.setDefaultLocSpeed(30);
-
-        String[] names = { "RS_Y", "RS_T", "RS_HA", "RS_X", "RS_P" };
-
         // RS_T and RS_P are junctions, so neither train can be parked on one and wait the other out, which would give
         // the search an order that never puts a tail on the bridge.
-        boolean[] stations = { true, false, true, true, false };
-
-        for (int i = 0; i < names.length; i++)
-        {
-            built.createPoint(names[i], stations[i], model.newFeedback(s88 + i, null).getName());
-        }
-
-        String[][] rails = { { "RS_Y", "RS_T" }, { "RS_T", "RS_HA" }, { "RS_X", "RS_P" }, { "RS_P", "RS_Y" } };
-
-        int[] lengths = { 1, 2, 1, 1 };
-
-        for (int i = 0; i < rails.length; i++)
-        {
-            built.createEdge(rails[i][0], rails[i][1]);
-            built.getEdge(rails[i][0], rails[i][1]).setLength(lengths[i]);
-        }
+        Layout built = TrackPlan.on(model, s88).stations("RS_Y").plain("RS_T").stations("RS_HA", "RS_X").plain("RS_P")
+            .rail("RS_Y", "RS_T", 1).rail("RS_T", "RS_HA", 2, "W").rail("RS_X", "RS_P", 1).rail("RS_P", "RS_Y", 1, "W")
+            .layout();
 
         Edge tailLiesHere = built.getEdge("RS_T", "RS_HA");
         Edge bMustPass = built.getEdge("RS_P", "RS_Y");
-
-        tailLiesHere.setEntrySide("W");
-        bMustPass.setEntrySide("W");
 
         if (locked)
         {
@@ -458,12 +403,12 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
         // walk spends it, and nothing further back is ever claimed.
         if (aPlace != null)
         {
-            tailLiesHere.setPlaces(java.util.Arrays.asList(aPlace, "RS_berth"), java.util.Arrays.asList(2, 1));
+            tailLiesHere.setPlaces(Arrays.asList(aPlace, "RS_berth"), Arrays.asList(2, 1));
         }
 
         if (bPlace != null)
         {
-            bMustPass.setPlaces(java.util.Arrays.asList(bPlace, "RS_home"), java.util.Arrays.asList(1, 1));
+            bMustPass.setPlaces(Arrays.asList(bPlace, "RS_home"), Arrays.asList(1, 1));
         }
 
         return built;
@@ -494,18 +439,14 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
                 }
             }
 
-            // Driven onto the layout as a run leaves a train: moved, the side it came in by, and the road it came
-            // along.
-            Point end = move.getEnd();
-            Edge last = move.getPath().get(move.getPath().size() - 1);
+            String leg = move.getLocomotive().getName() + " -> " + move.getEnd().getName();
 
-            assertTrue(layout.moveLocomotive(move.getLocomotive().getName(), end.getName(), false),
-                "could not replay " + move.getLocomotive().getName() + " -> " + end.getName());
+            assertTrue(layout.moveLocomotive(move.getLocomotive().getName(), move.getEnd().getName(), false),
+                "could not replay " + leg);
 
-            end.setArrivedFrom(layout.standingTrains().entrySideOf(last, end));
-            end.setArrivedAlong(move.getPath());
+            cameAlong(layout, move.getPath());
 
-            run.add(move.getLocomotive().getName() + " -> " + end.getName());
+            run.add(leg);
         }
 
         return run;
@@ -514,32 +455,8 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     /** Y -> T and X -> T; T -> P; P -> A (the platform, entered from the west) and P -> H. Every edge measured. */
     private static Layout twoRoutesSharingARun(int s88) throws Exception
     {
-        Layout built = new Layout(model);
-
-        built.setDefaultLocSpeed(30);
-
-        String[] names = { "RT_Y", "RT_X", "RT_T", "RT_P", "RT_A", "RT_H" };
-        boolean[] stations = { true, true, true, false, true, true };
-
-        for (int i = 0; i < names.length; i++)
-        {
-            built.createPoint(names[i], stations[i], model.newFeedback(s88 + i, null).getName());
-        }
-
-        String[][] rails = { { "RT_Y", "RT_T" }, { "RT_X", "RT_T" }, { "RT_T", "RT_P" }, { "RT_P", "RT_A" },
-            { "RT_P", "RT_H" } };
-
-        int[] lengths = { 1, 1, 1, 2, 1 };
-
-        for (int i = 0; i < rails.length; i++)
-        {
-            built.createEdge(rails[i][0], rails[i][1]);
-            built.getEdge(rails[i][0], rails[i][1]).setLength(lengths[i]);
-        }
-
-        built.getEdge("RT_P", "RT_A").setEntrySide("W");
-        built.getEdge("RT_P", "RT_H").setEntrySide("W");
-
-        return built;
+        return TrackPlan.on(model, s88).stations("RT_Y", "RT_X", "RT_T").plain("RT_P").stations("RT_A", "RT_H")
+            .rail("RT_Y", "RT_T", 1).rail("RT_X", "RT_T", 1).rail("RT_T", "RT_P", 1)
+            .rail("RT_P", "RT_A", 2, "W").rail("RT_P", "RT_H", 1, "W").layout();
     }
 }
