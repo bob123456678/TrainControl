@@ -696,7 +696,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                 Synced synced;
 
-                assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
+                // Windows refuses while anything reads in it
+                assertTrue(Components.waitFor(() -> layout.renameTo(away), 10000), "precondition: the folder could not be taken away");
 
                 try
                 {
@@ -713,7 +714,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 }
                 finally
                 {
-                    if (away.isDirectory()) away.renameTo(layout);
+                    Components.waitFor(() -> !away.isDirectory() || away.renameTo(layout), 10000);
                 }
 
                 Answering.Question refusal = synced.said(line);
