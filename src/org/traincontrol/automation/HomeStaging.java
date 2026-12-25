@@ -104,6 +104,10 @@ public final class HomeStaging
     /** A train's body at a square, by the square, the train and the road the plan moved it along (OB-294). */
     private final Map<List<Object>, TrainFit.Body> bodies = new HashMap<>();
 
+    /** The last refusal by the train's own cars, and whether the search passes them, to tell if they alone hold it (OB-771). */
+    private String heldByItsCars;
+    private boolean passesItsCars;
+
     /** What the greedy pass left in `movedAlong`, for A* to start from. */
     private Map<Locomotive, List<Edge>> greedyMovedAlong = new HashMap<>();
 
@@ -489,8 +493,11 @@ public final class HomeStaging
             if (this.hasAFirstMove(l, from, false)) continue;
 
             unreachable.add(l);
-
-            reason(reasons, l, I18n.f("autolayout.whyHomeCannotLeave", Layout.placeNameOf(from)));
+            this.passesItsCars = true;
+            boolean itsCars = this.hasAFirstMove(l, from, false);
+            this.passesItsCars = false;
+            reason(reasons, l, itsCars ? this.heldByItsCars
+                : I18n.f("autolayout.whyHomeCannotLeave", Layout.placeNameOf(from)));
         }
 
         // Goals that conflict, which no arrangement can satisfy: two homes on one detection section.  Provable
@@ -1015,7 +1022,12 @@ public final class HomeStaging
                 if (walksItsBody) this.spent += places;
 
                 // And not round a loop into its own tail (OB-294), as `Layout.isPathClear` asks; prefix-closed.
-                if (TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody) != null) continue;
+                String ownTail = this.passesItsCars ? null : TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody);
+                if (ownTail != null)
+                {
+                    this.heldByItsCars = ownTail;
+                    continue;
+                }
 
                 // Room is asked before the arrival is recorded: `alreadyReached` is a DOMINANCE test, so a short
                 // arrival recorded first would drop a longer one unmeasured.  Asked only where the runtime asks

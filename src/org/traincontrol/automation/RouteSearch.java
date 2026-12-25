@@ -536,22 +536,9 @@ public final class RouteSearch
                 lyingAcross.getName(), Layout.placeNameOf(e)));
         }
 
-        // A train too long for the track it would stand on, at every destination and in every tier (MT-262).
-        // measuredRoomAtTheEndOf is the one walk, shared with the staging planner.
-        String tooLong = TrainFit.whyTooLongForThisRoute(path, loc);
+        String cannotFit = whyItCannotFit(path, loc, pass);
 
-        if (tooLong != null) return refuse(loc, path, logFailures, tooLong);
-
-        // And a parking berth may not block a road (Adam's ruling); whyABerthCannotHoldIt is pure, so the planner asks
-        // it too.
-        String foulsARoad = TrainFit.whyABerthCannotHoldIt(path, loc);
-
-        if (foulsARoad != null) return refuse(loc, path, logFailures, foulsARoad);
-
-        // And not round a loop into its own tail (OB-294): the checks above pass a train's own tail.
-        String ownTail = pass.whyItWouldMeetItsOwnTail(path);
-
-        if (ownTail != null) return refuse(loc, path, logFailures, ownTail);
+        if (cannotFit != null) return refuse(loc, path, logFailures, cannotFit);
 
         // A square held back while another has a train standing on it (FR-001, OB-295), for every square the route
         // arrives at; the route half is lock edges.  Two restrictions set against each other hold both trains until one
@@ -911,6 +898,14 @@ public final class RouteSearch
         // The train stands on its own square, so no copy of that is an end, as getPossiblePaths finds it occupied
         return routesFrom(start, false, ends.and(end -> !end.isSamePlaceAs(start)), this::isClearByStandingRules,
             wanted, Layout.placeNameOf(start));
+    }
+
+    /** Why this train fits no such path whatever others do, or null: its length (MT-262), a road its cars block, its own tail (OB-294). */
+    String whyItCannotFit(List<Edge> path, Locomotive loc, OnePass pass)
+    {
+        String why = TrainFit.whyTooLongForThisRoute(path, loc);
+        if (why == null) why = TrainFit.whyABerthCannotHoldIt(path, loc);
+        return why != null ? why : pass.whyItWouldMeetItsOwnTail(path);
     }
 
     /**

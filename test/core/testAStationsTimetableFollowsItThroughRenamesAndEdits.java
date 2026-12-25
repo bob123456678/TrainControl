@@ -1290,27 +1290,13 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     @Test
     public void testAFoldFindsAMovedNamesCopyByTheRailwaysFacing() throws Exception
     {
-        LayoutDiagram page = new LayoutDiagram("main", 9, 9, null, null);
-
         TileKey[] stations = {new TileKey("main", 1, 3), new TileKey("main", 3, 2), new TileKey("main", 3, 4),
             new TileKey("main", 5, 3), new TileKey("main", 8, 6), new TileKey("main", 6, 5), new TileKey("main", 3, 3),
             new TileKey("main", 6, 6)};
 
         // A DOUBLE CURVE, west to north and east to south (its contact's curve, OB-609), and a curved station, north to east
-        String[] tiles = {"FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK 3 2 1", "FEEDBACK 3 4 1",
-            "STRAIGHT 4 3 0", "FEEDBACK 5 3 0", "FEEDBACK 8 6 0", "STRAIGHT 7 6 0", "FEEDBACK_CURVE 6 6 1", "FEEDBACK 6 5 1"};
-
-        for (int i = 0; i < tiles.length; i++)
-        {
-            String[] tile = tiles[i].split(" ");
-
-            int address = "STRAIGHT".equals(tile[0]) ? 0 : 70 + i;
-
-            page.addComponent(componentType.valueOf(tile[0]), Integer.parseInt(tile[1]), Integer.parseInt(tile[2]),
-                Integer.parseInt(tile[3]), 0, address, address, accessoryDecoderType.MM2, null);
-        }
-
-        page.setPageId("1");
+        LayoutDiagram page = pageOf("FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK 3 2 1", "FEEDBACK 3 4 1",
+            "STRAIGHT 4 3 0", "FEEDBACK 5 3 0", "FEEDBACK 8 6 0", "STRAIGHT 7 6 0", "FEEDBACK_CURVE 6 6 1", "FEEDBACK 6 5 1");
 
         session.open(Arrays.asList(page));
         session.initialize("facing");
@@ -1364,6 +1350,70 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         assertEquals(session.stations().facingsFor(doubleCurve).get(taken), org.traincontrol.automationui.TilePorts.Side.S, "the leg"
             + " ends on " + taken + ", not the copy of the square that faces the way the railway's Point did: "
             + session.stations().facingsFor(doubleCurve));
+    }
+
+    /**
+     * A journey 3.1.7 saved along an s88 double curve's other curve, a Point then and none now, goes along the one rail there,
+     * in the timetable and as the road a standing train came along; past two such curves too (OB-770).
+     *
+     * MUTATION: in `SessionEdits.joinAlongTheOtherCurve` join two legs only, or no road, and this fails.
+     */
+    @Test
+    public void testAJourneyAlongADoubleCurvesOtherCurveIsKept() throws Exception
+    {
+        // Track on each contact curve too, or its sensor is no Point at all
+        LayoutDiagram page = pageOf("FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK_DOUBLE_CURVE 3 2 2",
+            "FEEDBACK 4 2 0", "STRAIGHT 5 2 0", "FEEDBACK_DOUBLE_CURVE 6 2 1", "STRAIGHT 6 3 1", "FEEDBACK 6 4 1", "STRAIGHT 4 3 0",
+            "STRAIGHT 3 1 1", "STRAIGHT 7 2 0");
+        session.open(Arrays.asList(page));
+        session.initialize("curves");
+
+        String[] named = {"West 1 3", "Low 3 3", "High 3 2", "Mid 4 2", "Far 6 2", "End 6 4"};
+        for (int i = 0; i < named.length; i++)
+        {
+            String[] each = named[i].split(" ");
+            TileKey at = onMain(Integer.parseInt(each[1]), Integer.parseInt(each[2]));
+            session.stations().setPointName(at, each[0]);
+            if (i % 5 == 0 || i == 3) session.stations().setStation(at, true);
+            if (i % 5 == 0) session.stations().setPointFlag(at, AutonomyBuilder.CAN_REVERSE, true);
+        }
+
+        // As 3.1.7 wrote them
+        String[] way = {"West", "Low (eastbound)", "High (northbound)", "Mid (eastbound)", "Far (eastbound)", "End"};
+        org.json.JSONArray path = new org.json.JSONArray(), road = new org.json.JSONArray();
+        for (int i = 0; i + 1 < way.length; i++)
+        {
+            path.put(new org.json.JSONObject().put("start", way[i]).put("end", way[i + 1]));
+            road.put(new org.json.JSONArray(Arrays.asList(way[i], way[i + 1])));
+        }
+        session.fold().setGlobal("timetable", new org.json.JSONArray().put(new org.json.JSONObject().put("loc", "X").put("path", path)));
+        session.trains().placeLocomotive(onMain(6, 4), "X");
+        session.trains().setArrivedAlong(onMain(6, 4), road.toString());
+        session.rebuild();
+
+        assertTheTimetableIsLoadable(session, "the upgrade", 1);
+        assertEquals(legsOfTheTimetable(session), Arrays.asList("West -> Mid (eastbound)"));
+        assertEquals(String.valueOf(session.trains().getArrivedAlong(onMain(6, 4))), "[[\"West\",\"Mid (eastbound)\"],[\"Mid (eastbound)\",\"End\"]]");
+    }
+
+    /** The page `main` of these squares ("type x y orientation"), each sensor with an address of its own. */
+    private static LayoutDiagram pageOf(String... tiles) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 9, 9, null, null);
+
+        for (int i = 0; i < tiles.length; i++)
+        {
+            String[] tile = tiles[i].split(" ");
+
+            int address = "STRAIGHT".equals(tile[0]) ? 0 : 70 + i;
+
+            page.addComponent(componentType.valueOf(tile[0]), Integer.parseInt(tile[1]), Integer.parseInt(tile[2]),
+                Integer.parseInt(tile[3]), 0, address, address, accessoryDecoderType.MM2, null);
+        }
+
+        page.setPageId("1");
+
+        return page;
     }
 
     /** The leg of one entry of the configuration's stored timetable. */
