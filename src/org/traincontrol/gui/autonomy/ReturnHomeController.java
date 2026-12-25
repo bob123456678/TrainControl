@@ -584,9 +584,9 @@ public final class ReturnHomeController extends SettledQuestion
     private void tip(String why)
     {
         this.reason = why;
-        // HTML breaks no line inside a word, so data quoted without a space gets places to break, which show nothing
+        // HTML breaks no line inside a word, so long data quoted without a space gets some
         this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null
-            ? why.replaceAll("\\S{40}(?=\\S)", "$0\u200B") : I18n.t("ui.main.tooltip.returnHome")));
+            ? why.replaceAll("\\S{40}(?=\\S)", "$0 ") : I18n.t("ui.main.tooltip.returnHome")));
     }
 
     /**

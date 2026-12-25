@@ -369,7 +369,7 @@ public class Edge
         return id != null && this.answeredPlaces.contains(id);
     }
 
-    /** The places of permanent turnouts, where no route sets anything (OB-760).  Not exported. */
+    /** The places of permanent turnouts, where no route sets anything (OB-760). */
     final java.util.Set<String> neverSet = new java.util.HashSet<>();
 
     /**
@@ -681,6 +681,7 @@ public class Edge
                 place.put("length", this.placeLengths.get(i));
 
                 if (this.answeredPlaces.contains(this.placeIds.get(i))) place.put("answered", true);
+                if (this.neverSet.contains(this.placeIds.get(i))) place.put("neverSet", true);
 
                 // And what Mass Assign asks for there (OB-297), for the same reason: an export is a configuration.
                 if (this.piecesToMeasure.containsKey(this.placeIds.get(i)))

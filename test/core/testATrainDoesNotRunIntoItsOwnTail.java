@@ -863,8 +863,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * Nor at a permanent turnout on its own: a train that drives on comes back over it by its other leg.  The switch behind
      * it in the same railway keeps its cars' leg (OB-760).
      *
-     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, and this
-     * fails.
+     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, or in
+     * `Edge.toJSON` leave out `neverSet`, and this fails.
      */
     @Test
     public void testATrainComesBackOverAPermanentTurnout() throws Exception
@@ -874,8 +874,12 @@ public class testATrainDoesNotRunIntoItsOwnTail
             + "STRAIGHT 6 6 0, B 5 6, STRAIGHT 4 6 0, CURVE 3 6 1, CUSTOM_PERM_RIGHT 3 5 3, W 2 5, CURVE 1 5 1, "
             + "CURVE 1 4 0");
 
-        for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
-        for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+        // And as a program saves and loads it
+        for (int again = 0; again < 2; again++, ring = running(ring.toJSON()))
+        {
+            for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
+            for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+        }
     }
 
     /**
@@ -912,16 +916,22 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
             drawn.directions().allowEveryPath();
             support.TileLengths.measureEveryTileAs(drawn, 1);
-            Layout built = Layout.fromJSON(drawn.buildConfiguration(), model);
-            assertTrue(built.isValid(), "precondition: the drawn railway does not build");
-            built.runs().makeCurrent();
-            built.setSimulate(true);
-            return built;
+            return running(drawn.buildConfiguration());
         }
         finally
         {
             support.Trees.delete(folder);
         }
+    }
+
+    /** The railway of this configuration, simulated and the current one. */
+    private static Layout running(String configuration) throws Exception
+    {
+        Layout built = Layout.fromJSON(configuration, model);
+        assertTrue(built.isValid(), "precondition: the drawn railway does not build");
+        built.runs().makeCurrent();
+        built.setSimulate(true);
+        return built;
     }
 
     /**

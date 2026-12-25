@@ -288,7 +288,8 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testManyErrorsAreAMessageThatFitsTheScreen() throws Exception
     {
-        String data = String.join("", java.util.Collections.nCopies(400, "{\"a\":1},"));
+        String data = String.join("", java.util.Collections.nCopies(400, "{\"a\":1},"))
+            + String.join("", java.util.Collections.nCopies(400, "a_b/9"));
 
         for (int i = 1; i <= 50; i++) model.getAutoLayout().invalidate("Point " + i + " " + data + " wrong " + i);
 
