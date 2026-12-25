@@ -1,24 +1,30 @@
 package ui;
 
+import java.awt.FontMetrics;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
-import javax.swing.SwingUtilities;
+import java.util.Comparator;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.text.View;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
-import org.testng.SkipException;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.testng.SkipException;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
+import support.Components;
 import support.Diagrams;
-import support.Reflect;
+import support.Questions;
+import support.StationDoors;
 
 /**
  * The Exit and Entry Guard Signal windows put their sentence on two lines rather than one wide one (MT-479): "the
@@ -43,7 +49,7 @@ public class testTheGuardWindowIsNotTooWide
     @BeforeMethod
     public void setUp() throws IOException
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the guard window needs a display");
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the guard window needs a display");
 
         folder = Files.createTempDirectory("tc-guard-window").toFile();
         session = new AutonomySession(folder);
@@ -67,11 +73,11 @@ public class testTheGuardWindowIsNotTooWide
     @AfterMethod(alwaysRun = true)
     public void tearDown() throws Exception
     {
-        closeTheWindows();
+        Questions.closeAll();
 
         if (folder != null)
         {
-            java.nio.file.Files.walk(folder.toPath()).sorted(java.util.Comparator.reverseOrder())
+            Files.walk(folder.toPath()).sorted(Comparator.reverseOrder())
                 .forEach(p -> p.toFile().delete());
         }
     }
@@ -80,7 +86,7 @@ public class testTheGuardWindowIsNotTooWide
     @Test
     public void testTheEntryGuardWindowSplitsItsSentence() throws Exception
     {
-        Measured window = open("ENTRY", "autosetup.ui.menuPairEntrySignal");
+        Measured window = open(true);
 
         assertTrue(window.width < window.sentenceOnOneLine, "the Entry Guard Signal window is " + window.width + " pixels"
             + " wide and its sentence is " + window.sentenceOnOneLine + " on one line - the window is as wide as the"
@@ -91,17 +97,16 @@ public class testTheGuardWindowIsNotTooWide
     @Test
     public void testNeitherWindowIsWiderThanItsButtons() throws Exception
     {
-        for (String[] guard : new String[][] { { "EXIT", "autosetup.ui.menuPairSignal" },
-            { "ENTRY", "autosetup.ui.menuPairEntrySignal" } })
+        for (boolean entry : new boolean[] {false, true})
         {
-            Measured window = open(guard[0], guard[1]);
+            Measured window = open(entry);
 
-            assertTrue(window.width <= window.buttons + 60, "the " + I18n.t(guard[1]) + " window is " + window.width
+            assertTrue(window.width <= window.buttons + 60, "the " + title(entry) + " window is " + window.width
                 + " pixels wide for " + window.buttons + " of buttons.  Adam, MT-948: \"make the 'exit guard signal' and"
                 + " 'entry guard signal' windows narrower\"");
             assertTrue(window.sentenceHeight > window.lineHeight, "precondition: the sentence does not wrap");
 
-            closeTheWindows();
+            Questions.closeAll();
         }
     }
 
@@ -115,69 +120,26 @@ public class testTheGuardWindowIsNotTooWide
         int buttons;
     }
 
-    /** Opens one guard's window through `askAboutSignals`, which the menu item calls, and measures it. */
-    private Measured open(String guard, String titleKey) throws Exception
+    private static String title(boolean entry)
     {
-        final AutonomyEditorPanel[] panel = new AutonomyEditorPanel[1];
+        return I18n.t(entry ? "autosetup.ui.menuPairEntrySignal" : "autosetup.ui.menuPairSignal");
+    }
 
-        SwingUtilities.invokeAndWait(() -> panel[0] = support.StationDoors.inAWindow(session, "main"));
+    /** Opens one guard's window as the square's menu item does, and measures it. */
+    private Measured open(boolean entry)
+    {
+        StationDoors.askAboutSignals(StationDoors.inAWindow(session, "main"), entry, STATION);
 
-        Class<?> kind = null;
-
-        for (Class<?> inner : AutonomyEditorPanel.class.getDeclaredClasses())
-        {
-            if (inner.isEnum() && inner.getSimpleName().equals("Guard")) kind = inner;
-        }
-
-        assertNotNull(kind, "precondition: the panel has no Guard kind");
-
-        Object which = null;
-
-        for (Object constant : kind.getEnumConstants())
-        {
-            if (((Enum<?>) constant).name().equals(guard)) which = constant;
-        }
-
-        final Object chosen = which;
-
-        final java.lang.reflect.Field pairing = Reflect.field(AutonomyEditorPanel.class, "signalPairing");
-        final java.lang.reflect.Method ask = Reflect.method(pairing.getType(), "askAboutSignals", kind, TileKey.class);
-
-        SwingUtilities.invokeLater(() ->
-        {
-            try { ask.invoke(pairing.get(panel[0]), chosen, STATION); }
-            catch (Exception e) { throw new RuntimeException(e); }
-        });
-
-        final String title = I18n.t(titleKey);
-
-        javax.swing.JDialog dialog = null;
-
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (dialog == null && System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle())) dialog = (javax.swing.JDialog) window;
-            }
-
-            if (dialog == null) Thread.sleep(50);
-        }
-
-        if (dialog == null) fail("no " + title + " window opened");
-
-        final javax.swing.JDialog open = dialog;
+        final JDialog open = Questions.awaitTitled(title(entry), null, "no " + title(entry) + " window opened");
         final Measured measured = new Measured();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            javax.swing.JLabel heading = firstLabel(open.getContentPane());
+            JLabel heading = Components.inside(open.getContentPane(), JLabel.class);
 
             assertNotNull(heading, "precondition: the window has no heading");
 
-            java.awt.FontMetrics metrics = heading.getFontMetrics(heading.getFont());
+            FontMetrics metrics = heading.getFontMetrics(heading.getFont());
 
             String shown = heading.getText().replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&amp;", "&").trim();
@@ -186,45 +148,14 @@ public class testTheGuardWindowIsNotTooWide
             measured.sentenceOnOneLine = metrics.stringWidth(shown);
             // The sentence as laid out at the width it wraps to - not the label's preferred height, which is kept at the
             // taller of the window's two sentences.
-            javax.swing.text.View view = (javax.swing.text.View) heading.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey);
+            View view = (View) heading.getClientProperty(BasicHTML.propertyKey);
 
             measured.sentenceHeight = view == null ? heading.getPreferredSize().height
-                : (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS));
+                : (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
             measured.lineHeight = metrics.getHeight();
-            measured.buttons = support.Components.withText(open, I18n.t("autosetup.ui.optionSignalsDone")).getParent().getPreferredSize().width;
+            measured.buttons = Components.withText(open, I18n.t("autosetup.ui.optionSignalsDone")).getParent().getPreferredSize().width;
         });
 
         return measured;
-    }
-
-    private static javax.swing.JLabel firstLabel(java.awt.Container container)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.JLabel) return (javax.swing.JLabel) child;
-
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.JLabel found = firstLabel((java.awt.Container) child);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static void closeTheWindows() throws Exception
-    {
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()) window.dispose();
-            }
-        });
-
-        // The window's own loop returns once it is gone, and the panel's clean-up after it runs on the event thread.
-        SwingUtilities.invokeAndWait(() -> { });
     }
 }

@@ -32,9 +32,9 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.LayoutSandbox;
 import support.LogTap;
-import support.PageWindowTest;
 import support.Reflect;
 import support.TestStation;
 import support.Trees;
@@ -208,11 +208,11 @@ public class testANewLayoutNeverReplacesOne
     public void testAnyOtherFolderGetsTheSample(File folder, File around) throws Exception
     {
         File watched = around == null ? folder : around;
-        Map<String, String> was = watched.exists() ? PageWindowTest.fingerprint(watched) : Collections.emptyMap();
+        Map<String, String> was = watched.exists() ? DiskState.fingerprint(watched) : Collections.emptyMap();
 
         assertEquals(attended(() -> press(CREATE, folder, 1)).size(), 1, "more than the folder was asked about");
         isOpen(folder, SAMPLE_PAGES);
-        assertTrue(PageWindowTest.fingerprint(watched).entrySet().containsAll(was.entrySet()), "a file already there changed");
+        assertTrue(DiskState.fingerprint(watched).entrySet().containsAll(was.entrySet()), "a file already there changed");
     }
 
     /**
@@ -257,7 +257,7 @@ public class testANewLayoutNeverReplacesOne
 
             assertEquals(attended(() -> firstLaunchIn(found)), new ArrayList<String>(), "a first launch said something");
             isOpen(found, pages);
-            assertEquals(PageWindowTest.fingerprint(found), PageWindowTest.fingerprint(opened), "with a setup: " + setup);
+            assertEquals(DiskState.fingerprint(found), DiskState.fingerprint(opened), "with a setup: " + setup);
         }
 
         File missing = new File(root, "first launch");
@@ -388,13 +388,13 @@ public class testANewLayoutNeverReplacesOne
     private void nothingChanges(File folder, Callable<?> work) throws Exception
     {
         String was = testRecentLayouts.everythingAbout(ui);
-        Map<String, String> files = PageWindowTest.fingerprint(folder), open = PageWindowTest.fingerprint(sandbox.getFolder());
+        Map<String, String> files = DiskState.fingerprint(folder), open = DiskState.fingerprint(sandbox.getFolder());
 
         work.call();
 
         assertEquals(testRecentLayouts.everythingAbout(ui), was, "the window changed");
-        assertEquals(PageWindowTest.fingerprint(folder), files, "the folder changed");
-        assertEquals(PageWindowTest.fingerprint(sandbox.getFolder()), open, "the layout open changed");
+        assertEquals(DiskState.fingerprint(folder), files, "the folder changed");
+        assertEquals(DiskState.fingerprint(sandbox.getFolder()), open, "the layout open changed");
     }
 
     private void isOpen(File folder, List<String> pages)

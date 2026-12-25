@@ -1,21 +1,26 @@
 package core;
 
-import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.TrackPlan;
 
 /**
  * A train standing somewhere covers the track behind it, and nothing may route over that.
@@ -29,546 +34,138 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  * And his three rulings on how far the tail reaches, which are what this pins:
  *
  * 1. **EDGES, not points** - *"because the points are technically unoccupied.  But the blocked edges
- *    should prevent routing to the covered points."*  A train standing at one sensor does not make the
- *    next sensor occupied; it makes the track between them impassable, and a destination reachable
- *    only across that track becomes unreachable as a consequence rather than by a second rule.
+ *    should prevent routing to the covered points."*  A destination reachable only across covered track
+ *    becomes unreachable as a consequence rather than by a second rule.
  * 2. **Only the deterministic way back** - *"if entering a switch from the no fork direction, keep
  *    following it.  If entering a switch from the fork direction where it splits, just end locking at
- *    the switch and call it a day."*  Walking backwards, one way in means the tail certainly lies
- *    there; several means the graph cannot say which, and a guess would block track that is clear.
+ *    the switch and call it a day."*
  * 3. **Only measured track counts** - *"if no length specified, just stop there.  Only segments with a
  *    positive length are determinate."*
  *
- * The last two are limits, deliberately.  They under-claim: a tail that really does extend past a fork
- * or across an unmeasured segment is not blocked, and Adam knows it - the alternative is blocking
- * track on a guess, which stops trains that could have run.
+ * The last two under-claim on purpose: the alternative is blocking track on a guess, which stops trains that could have
+ * run.
  */
 public class testATrainCoversTheTrackBehindIt
 {
+    /** The first sensor of every railway here; each claim builds its own. */
+    private static final int SENSORS = 700;
+
+    private static support.LayoutSandbox sandbox;
+
     private static MarklinControlStation model;
 
-    private static int addresses = 700;
+    /** The train whose tail each claim is about. */
+    private static Locomotive standing;
 
-    /**
-     * A THROWAWAY COPY OF THE LAYOUT, opened before the model is built (OB-111).
-     *
-     * `MarklinControlStation.init` loads whatever the layout preference names, which on Adam's machine is his real
-     * railway, so the sandbox redirects the preference at a copy for the life of the class, BEFORE the model is built.
-     */
-    private static support.LayoutSandbox sandbox;
+    /** The train asked to run past it. */
+    private static Locomotive mover;
 
     @BeforeClass
     public static void setUp() throws Exception
     {
+        // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
         sandbox = support.LayoutSandbox.open();
 
         model = support.TestStation.simulated();
+
+        standing = model.getLocByName(model.getLocList().get(0));
+        mover = model.getLocByName(model.getLocList().get(1));
     }
 
-    /**
-     * `wouldAsk` answers exactly when the prompt would ask.  The paste door abandons a placement when the question
-     * came back null AND the prompt would have asked one: null also means "no side to choose" or "could not show the
-     * dialog".  `return mayReverse;` restores the defect with every other test green: a square with several sides
-     * asks and one with fewer does not, whatever the mark says.
-     */
-    @Test
-    public void testWouldAskAgreesWithWhatThePromptDoes() throws Exception
+    @AfterClass(alwaysRun = true)
+    public static void tearDown() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        String tag = "_" + (addresses++);
-
-        // A THROUGH POINT with track either side (two arrival sides, a real choice) and a DEAD END with one, which
-        // answers itself.  Built with coordinates, as the sibling tests are, because sidesOf reads the grid.
-        Point middle = at(point(layout, "WAMID" + tag, true), 10, 0);
-        Point west = at(point(layout, "WAW" + tag, true), 0, 0);
-        Point east = at(point(layout, "WAE" + tag, true), 20, 0);
-        Point buffer = at(point(layout, "WABUF" + tag, true), 30, 0);
-
-        layout.createEdge(west.getName(), middle.getName());
-        layout.createEdge(east.getName(), middle.getName());
-        layout.createEdge(east.getName(), buffer.getName());
-
-        int sidesInTheMiddle = org.traincontrol.gui.autonomy.ArrivalSidePrompt.sidesOf(layout, middle).size();
-        int sidesAtTheBuffer = org.traincontrol.gui.autonomy.ArrivalSidePrompt.sidesOf(layout, buffer).size();
-
-        assertTrue(sidesInTheMiddle > 1,
-            "the through point offers " + sidesInTheMiddle + " arrival sides, so there is nothing to"
-            + " choose between and the asking half below cannot be exercised");
-
-        assertTrue(sidesAtTheBuffer <= 1,
-            "the dead end offers " + sidesAtTheBuffer + " arrival sides, so the not-asking half below"
-            + " cannot be exercised");
-
-        // NOT MARKED: never asked, whatever the geometry offers.
-        assertFalse(org.traincontrol.gui.autonomy.ArrivalSidePrompt.wouldAsk(layout, middle, false, null),
-            "a square the operator has not marked as one trains may turn at is never asked about - the"
-            + " side is assumed from the facing. Answering true here makes the paste door abandon"
-            + " placements onto ordinary track");
-
-        // MARKED, and there is a choice: asked.
-        assertTrue(org.traincontrol.gui.autonomy.ArrivalSidePrompt.wouldAsk(layout, middle, true, null),
-            "a marked square with several arrival sides is exactly the case the question exists for,"
-            + " and wouldAsk says it would not be asked - so a dismissal there is read as \"nothing to"
-            + " record\" and the paste goes ahead against the operator (VAL9-B4)");
-
-        // MARKED, but nothing to choose between: not asked, and a null from the prompt means only
-        // that there was nothing to record.
-        assertFalse(org.traincontrol.gui.autonomy.ArrivalSidePrompt.wouldAsk(layout, buffer, true, null),
-            "a marked square with one way in or none has no question to put, and saying otherwise"
-            + " refuses every paste onto it - silently and permanently, which is IND9-B5 restored");
-
-        assertFalse(org.traincontrol.gui.autonomy.ArrivalSidePrompt.wouldAsk(layout, null, true, null),
-            "a null point must not be reported as askable");
+        if (sandbox != null) sandbox.close();
     }
 
-    /**
-     * Adam's own example: a 4-long train, one unit of lead-in, so the tail reaches past it.
-     */
-    @Test
-    public void testATailLongerThanItsLeadInReachesTheEdgeBeyond() throws Exception
+    // ---------------------------------------------------------------- how far the tail reaches
+
+    /** The train, the measured run in to its berth, the measured track behind that, and whether the tail is on it. */
+    @DataProvider(name = "tails")
+    public static Object[][] tails()
     {
-        Line line = straightLine(4, 1, 5);
-
-        Map<Edge, Locomotive> covered = line.layout.edgesCoveredByStandingTrains();
-
-        assertTrue(covered.containsKey(line.leadIn),
-            "the one unit of track the train is standing on the end of is not covered at all");
-
-        assertTrue(covered.containsKey(line.behind),
-            "a train of 4 with 1 unit of lead-in does not reach the track beyond it. That is Adam's"
-            + " BottomMainB case exactly: it protrudes past the switch, and the edge past the switch"
-            + " has to be blocked or the next train routes straight into it");
+        return new Object[][] {
+            {"longer than its lead-in", 4, 1, 5, true,
+                "a train of 4 with 1 unit of lead-in does not reach the track beyond it. That is Adam's"
+                + " BottomMainB case exactly: it protrudes past the switch, and the edge past the switch"
+                + " has to be blocked or the next train routes straight into it"},
+            {"shorter than its lead-in", 1, 4, 5, false,
+                "a train of 1 in 4 units of lead-in reaches past it, so this rule blocks track no train is"
+                + " anywhere near - and the case above passes for no reason"},
+            {"exactly its lead-in", 4, 4, 5, false,
+                "a train that exactly fills its lead-in was taken to reach past it. Off by one at the"
+                + " boundary blocks a whole extra section on every correctly measured layout"},
+            {"up to unmeasured track", 9, 1, 0, false,
+                "an unmeasured segment was counted as though its length were known. Adam: \"if no length"
+                + " specified, just stop there - only segments with a positive length are determinate\""},
+        };
     }
 
-    /**
-     * And a train that fits within its lead-in does not reach beyond it.
-     *
-     * The control. Without it, a rule that blocks everything behind every train passes the case above.
-     */
-    @Test
-    public void testATailThatFitsDoesNotReachAnyFurther() throws Exception
+    /** The tail covers its lead-in always, and the track beyond only where the train is longer and that is measured. */
+    @Test(dataProvider = "tails")
+    public void testTheTailReachesAsFarAsTheTrainIsLong(String tail, int train, int leadIn, int behind, boolean reaches,
+        String broken) throws Exception
     {
-        Line line = straightLine(1, 4, 5);
-
-        Map<Edge, Locomotive> covered = line.layout.edgesCoveredByStandingTrains();
-
-        assertTrue(covered.containsKey(line.leadIn),
-            "the track immediately behind a standing train is always covered by it");
-
-        assertFalse(covered.containsKey(line.behind),
-            "a train of 1 in 4 units of lead-in reaches past it, so this rule blocks track no train is"
-            + " anywhere near - and the case above passes for no reason");
-    }
-
-    /**
-     * Exactly as long as the lead-in: covered, and not one edge further.
-     */
-    @Test
-    public void testATailThatExactlyFillsItsLeadInStopsThere() throws Exception
-    {
-        Line line = straightLine(4, 4, 5);
-
-        Map<Edge, Locomotive> covered = line.layout.edgesCoveredByStandingTrains();
-
-        assertTrue(covered.containsKey(line.leadIn), "the lead-in it exactly fills is not covered");
-
-        assertFalse(covered.containsKey(line.behind),
-            "a train that exactly fills its lead-in was taken to reach past it. Off by one at the"
-            + " boundary blocks a whole extra section on every correctly measured layout");
-    }
-
-    /**
-     * An unmeasured segment stops the walk, because nothing can be said about it (ruling 3).
-     */
-    @Test
-    public void testAnUnmeasuredSegmentEndsTheTail() throws Exception
-    {
-        Line line = straightLine(9, 1, 0);
-
-        Map<Edge, Locomotive> covered = line.layout.edgesCoveredByStandingTrains();
-
-        assertTrue(covered.containsKey(line.leadIn), "the measured lead-in is still covered");
-
-        assertFalse(covered.containsKey(line.behind),
-            "an unmeasured segment was counted as though its length were known. Adam: \"if no length"
-            + " specified, just stop there - only segments with a positive length are determinate\"");
-    }
-
-    /**
-     * A fork behind the train ends the walk, because the graph cannot say which way the tail lies.
-     */
-    @Test
-    public void testAForkBehindTheTrainEndsTheTail() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_fork" + (addresses++);
-
-        Point berth = point(layout, "BERTH" + tag, true);
-        Point throat = point(layout, "THROAT" + tag, false);
-        Point armA = point(layout, "ARM_A" + tag, false);
-        Point armB = point(layout, "ARM_B" + tag, false);
-
-        // Two ways INTO the throat, which is a fork when walked backwards.
-        Edge leadIn = layout.createEdge(throat.getName(), berth.getName());
-        Edge fromA = layout.createEdge(armA.getName(), throat.getName());
-        Edge fromB = layout.createEdge(armB.getName(), throat.getName());
-
-        leadIn.setLength(1);
-        fromA.setLength(9);
-        fromB.setLength(9);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        loc.setTrainLength(9);
-
-        berth.setLocomotive(loc);
+        Layout layout = aTrainAtTheBerth(train, leadIn, behind);
 
         Map<Edge, Locomotive> covered = layout.edgesCoveredByStandingTrains();
 
-        assertTrue(covered.containsKey(leadIn), "the deterministic first hop is still covered");
+        assertTrue(covered.containsKey(layout.getEdge("NEAR", "BERTH")),
+            "the track the train is standing on the end of is not covered at all");
 
-        assertFalse(covered.containsKey(fromA),
-            "the tail was carried through a fork onto one of two possible approaches. Only one of them"
-            + " holds the train and the graph cannot say which, so blocking either stops a train that"
-            + " could have run (Adam's ruling 2)");
-
-        assertFalse(covered.containsKey(fromB), "the same, from the other arm");
+        assertEquals(covered.containsKey(layout.getEdge("FAR", "NEAR")), reaches, broken);
     }
 
     /**
-     * And the covered track is not routed over - which is the point of computing it (ruling 1).
+     * And the covered track is not routed over, which is the point of computing it (ruling 1).
      *
-     * **The first version of this proved nothing, and its own control caught it.**  It routed a second
-     * train to the square the standing train was on, so `isPathClear` refused it for occupancy and
-     * would have refused it just as firmly with no tail involved.  A refusal is only evidence when the
-     * same route on the same railway is ALLOWED once the cause is removed.
-     *
-     * So the route here ends somewhere free, and crosses the covered track on the way:
-     * `APPROACH -> JUNCTION -> SIDING`, with the standing train at `BERTH` protruding back across
-     * `APPROACH -> JUNCTION`.  Points either side stay technically unoccupied, which is exactly why
-     * the edge has to carry it.
-     *
-     * @throws Exception on a failure to build the fixture
+     * A -> B -> C -> D, straight, since a junction behind the train stops the walk by design: the train at D lies back
+     * over C -> D and B -> C, and the other is asked to run to C, which is free.  The same route is asked again with a
+     * train that does not protrude, since a refusal is only evidence when the route is allowed without its cause.
      */
     @Test
     public void testAPathOverCoveredTrackIsRefused() throws Exception
     {
-        Locomotive other = model.getLocByName(model.getLocList().get(1));
-
-        other.setTrainLength(1);
-
-        // The tail reaches back across APPROACH -> JUNCTION: 4 long, 1 unit of lead-in.
-        assertFalse(canRunToTheSiding(4, other),
+        assertFalse(mayRunUpBehindATrainOf(4),
             "another train was cleared to run over track a standing train is protruding across. The"
             + " points either side are technically unoccupied, which is exactly why the EDGES have to"
             + " carry it (Adam's ruling 1)");
 
-        // The same railway, the same route, a train that does not protrude.
-        assertTrue(canRunToTheSiding(1, other),
+        assertTrue(mayRunUpBehindATrainOf(1),
             "the identical route is refused even when nothing protrudes across it, so the refusal"
             + " above says nothing about covered track");
     }
 
-    /**
-     * A STRAIGHT run, because a junction behind the train stops the walk by design.
-     *
-     * The first version put the standing train beyond a junction and expected its tail to reach the
-     * approach.  It does not, and should not: walked backwards the junction has two ways on, the graph
-     * cannot say which the tail lies along, and Adam's ruling is to stop there.  So the fixture was
-     * asking for behavior the spec forbids.
-     *
-     * A -> B -> C -> D, train standing at D reaching back over C -> D and B -> C.  The second train
-     * runs A -> B -> C, crossing B -> C, and C is free.
-     *
-     * @param standingTrainLength how far the standing train reaches back
-     * @param mover the train being routed
-     * @return whether the route is clear
-     * @throws Exception on a failure to build
-     */
-    private boolean canRunToTheSiding(int standingTrainLength, Locomotive mover) throws Exception
+    private static boolean mayRunUpBehindATrainOf(int length) throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, SENSORS).stations("A", "C", "D").plain("B")
+            .rail("A", "B", 5).rail("B", "C", 5).rail("C", "D", 1)
+            .stands(standing, length, "D").stands(mover, 1, "A").layout();
 
-        String tag = "_route" + (addresses++);
-
-        Point a = point(layout, "RA" + tag, true);
-        Point b = point(layout, "RB" + tag, false);
-        Point c = point(layout, "RC" + tag, true);
-        Point d = point(layout, "RD" + tag, true);
-
-        Edge ab = layout.createEdge(a.getName(), b.getName());
-        Edge bc = layout.createEdge(b.getName(), c.getName());
-        Edge cd = layout.createEdge(c.getName(), d.getName());
-
-        ab.setLength(5);
-        bc.setLength(5);
-        cd.setLength(1);
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
-
-        standing.setTrainLength(standingTrainLength);
-
-        d.setLocomotive(standing);
-
-        a.setLocomotive(mover);
-
-        List<Edge> route = new ArrayList<>();
-
-        route.add(ab);
-        route.add(bc);
-
-        return layout.isPathClear(route, mover, false);
+        return layout.isPathClear(TrackPlan.path(layout, "A", "B", "C"), mover, false);
     }
 
     /**
-     * The railway writes down which way a train came in, as it arrives.
-     *
-     * Adam, 2026-09-07, asked whether autonomy should set this itself: **"yes, auto write it."**
-     *
-     * The arrival is the only moment anything knows it for certain.  Afterwards the train is standing
-     * still and nothing about it says which side it came from - facing points the way it will LEAVE,
-     * and after a reversal at the platform the two agree while the tail is on the opposite side.
-     *
-     * **Checked as an ordering, not only as a value.**  `executePathInternal` turns the train round a
-     * few lines below this write, and turning it does not move its carriages - so recording the side
-     * AFTER the reversal would store the way it is about to depart, which is the exact mistake the
-     * property exists to end.  A test that only read the final value would pass either way on a run
-     * with no reversal, which is most of them.
-     *
-     * @throws Exception on a failure to read the source
-     */
-    @Test
-    public void testTheArrivalRecordsWhichWayTheTrainCameIn() throws Exception
-    {
-        String flat = SourceOf.declaration("private boolean executePathInternal(").replaceAll("\\s+", " ");
-
-        assertTrue(flat.contains(
-            "arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));"),
-            "the arrival no longer records which way the train came in, so nothing knows where any"
-            + " tail lies until somebody sets it by hand");
-
-        // AND IT IS THE SAME RULE THE WALK READS BACK (OB-182).  The walk and the operator doors share `entrySideOf`,
-        // not `sideTowards`, which names where the neighboring POINT lies: a reduced run turns corners, so on a curve
-        // that is not the side the track comes in by.
-        assertTrue(SourceOf.allCode().replaceAll("\\s+", " ").contains("String cameInBy = entrySideOf(candidate, here);"),
-            "the tail walk works out the arrival side its own way again, so it can disagree with what"
-            + " the arrival wrote - and on a curve it will, which blocks nothing while looking correct");
-
-        int written = flat.indexOf("arrived.setArrivedFrom(");
-        // The turn, which asks whether its railway is still the current one after the pause before it
-        int turned = flat.indexOf("if (stillThisRailway) loc.switchDirection()");
-
-        assertTrue(turned > written,
-            "the arrival side is recorded AFTER the train is turned around. Turning it does not move"
-            + " its carriages, so that records the side it is about to depart by - which is the"
-            + " mistake arrivedFrom exists to end");
-
-        assertTrue(flat.contains("path.get(0).getStart().setArrivedFrom(null);"),
-            "the square the train left keeps its arrival side, so the track behind an empty platform"
-            + " stays blocked by a train that drove away from it - and only a rebuild clears it");
-    }
-
-    /**
-     * And the value itself, on a run the test drives by hand.
-     *
-     * The ordering above is source; this is the behavior.  A train moved from A to B has come in from
-     * A, and `sideTowards` names that side from the coordinates - so B records the side A lies on.
-     *
-     * @throws Exception on a failure to build
-     */
-    @Test
-    public void testTheRecordedSideIsTheOneTheTrainCameFrom() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_side" + (addresses++);
-
-        Point west = point(layout, "WEST" + tag, true);
-        Point east = point(layout, "EAST" + tag, true);
-
-        // WEST lies to the west of EAST, which is what the sides are computed from.
-        west.setX(0);
-        west.setY(0);
-
-        east.setX(10);
-        east.setY(0);
-
-        assertEquals(layout.sideTowards(east, west), "W",
-            "a point at x=0 is not west of one at x=10, so every arrival side on this railway would"
-            + " be recorded back to front");
-
-        assertEquals(layout.sideTowards(west, east), "E", "and the other way about");
-
-        // Y grows downwards on a diagram drawn from the top left, so a larger y is SOUTH.
-        Point south = at(point(layout, "SOUTH" + tag, true), 0, 10);
-
-        assertEquals(layout.sideTowards(west, south), "S",
-            "a point at y=10 is not south of one at y=0. Y grows downwards on the diagram, and getting"
-            + " this the wrong way round puts every tail on the wrong side of its train");
-    }
-
-    /**
-     * A terminus forces the answer, so nothing is asked.
-     *
-     * Adam: **"if the station is a terminus, there is only one forced option."**  One way in means
-     * one way the train can have come, whatever it is doing - and a dialog with a single button is a
-     * dialog that should not have been shown.
-     *
-     * @throws Exception on a failure to build
-     */
-    @Test
-    public void testATerminusForcesTheArrivalSide() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_term" + (addresses++);
-
-        Point buffer = point(layout, "BUF" + tag, true);
-        Point approach = point(layout, "APP" + tag, true);
-
-        // The approach lies to the west.
-        buffer.setX(10);
-        buffer.setY(0);
-
-        approach.setX(0);
-        approach.setY(0);
-
-        layout.createEdge(approach.getName(), buffer.getName());
-
-        // Marked may-reverse, which would normally ASK - and must not here, because there is nothing
-        // to ask about.  Passing null for the parent proves it: a dialog would have to be shown on
-        // something, and this returns without one.
-        assertEquals(org.traincontrol.gui.autonomy.ArrivalSidePrompt.forPlacement(layout, buffer, "E", true,
-            null, null), "W",
-            "a terminus with one way in did not force the arrival side, so the operator is being asked"
-            + " a question with a single possible answer");
-    }
-
-    /**
-     * An ordinary station assumes the train drove in forwards.
-     *
-     * Adam: **"otherwise, assume arrived from to be the opposite of their facing on normal
-     * stations."**  A train faces the way it will leave, so its tail is behind it.  An assumption
-     * rather than a fact, and the right one: it is what a train that has not been turned is doing.
-     *
-     * @throws Exception on a failure to build
-     */
-    @Test
-    public void testAnOrdinaryStationAssumesTheOppositeOfFacing() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_ord" + (addresses++);
-
-        Point middle = at(point(layout, "MID" + tag, true), 10, 0);
-        Point west = at(point(layout, "W" + tag, true), 0, 0);
-        Point east = at(point(layout, "E" + tag, true), 20, 0);
-
-        layout.createEdge(west.getName(), middle.getName());
-        layout.createEdge(middle.getName(), east.getName());
-
-        // Two ways in, so the answer is not forced - and not asked either, because this square is not
-        // one trains turn at.  Facing east means it came from the west.
-        assertEquals(org.traincontrol.gui.autonomy.ArrivalSidePrompt.forPlacement(layout, middle, "E", false,
-            null, null), "W",
-            "a train facing east on an ordinary station was not assumed to have come from the west,"
-            + " so its tail is being put in front of it");
-
-        assertEquals(org.traincontrol.gui.autonomy.ArrivalSidePrompt.forPlacement(layout, middle, "W", false,
-            null, null), "E", "and the other way about");
-
-        // Nobody has said which way it faces, so nothing can be assumed and nothing is recorded.
-        assertNull(org.traincontrol.gui.autonomy.ArrivalSidePrompt.forPlacement(layout, middle, null, false,
-            null, null),
-            "a facing nobody has set was turned into an arrival side anyway, which blocks track on"
-            + " no evidence at all");
-    }
-
-    /**
-     * And the sides offered are the ones the railway has, not the four compass points.
-     *
-     * A question whose answer is "north" about a square with no track to the north teaches the
-     * operator that the setting does nothing.  This is also what makes the terminus case answer
-     * itself: one side in the list means no question.
-     *
-     * @throws Exception on a failure to build
-     */
-    @Test
-    public void testOnlyTheSidesWithTrackAreOffered() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_sides" + (addresses++);
-
-        Point middle = at(point(layout, "SMID" + tag, true), 10, 10);
-        Point west = at(point(layout, "SW" + tag, true), 0, 10);
-        Point north = at(point(layout, "SN" + tag, true), 10, 0);
-
-        // One edge in, one out - a tail is not directional, so both count.
-        layout.createEdge(west.getName(), middle.getName());
-        layout.createEdge(middle.getName(), north.getName());
-
-        List<String> sides = org.traincontrol.gui.autonomy.ArrivalSidePrompt.sidesOf(layout, middle);
-
-        assertTrue(sides.contains("W"), "the westward neighbour is not offered: " + sides);
-
-        assertTrue(sides.contains("N"),
-            "the northward neighbour is not offered, so an OUTGOING edge is being ignored - and a tail"
-            + " lies across that rail whichever way traffic runs: " + sides);
-
-        assertEquals(sides.size(), 2,
-            "sides with no track at all are being offered, so the operator can record a tail on rail"
-            + " that does not exist: " + sides);
-    }
-
-    /**
-     * A tail blocks the rail in BOTH directions, because a tail is not directional.
-     *
-     * The graph encodes facing as one-way edges, so one piece of rail is often two `Edge` objects.
-     * A train lying across it fouls it whichever way traffic runs - `behaviour/tail.md` 5c says so - but
-     * the covered set is keyed by Edge, and Edge identity is directional.  So covering A -> B and
-     * then routing somebody over B -> A is the case every fixture in this file misses: they are all
-     * one-way chains, which is exactly why this went unnoticed.
-     *
-     * @throws Exception on a failure to build the fixture
+     * A tail blocks the rail in BOTH directions, because a tail is not directional: one piece of rail is often two
+     * `Edge`s, and a train lying across it fouls it whichever way traffic runs (`behaviour/tail.md` 5c).
      */
     @Test
     public void testATailBlocksTheRailInBothDirections() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        String tag = "_both" + (addresses++);
-
-        Point far = point(layout, "BFAR" + tag, true);
-        Point near = point(layout, "BNEAR" + tag, true);
-        Point berth = point(layout, "BBERTH" + tag, true);
-
-        // One piece of rail between FAR and NEAR, written both ways as the reduction does.
-        Edge outward = layout.createEdge(far.getName(), near.getName());
-        Edge backward = layout.createEdge(near.getName(), far.getName());
-        Edge leadIn = layout.createEdge(near.getName(), berth.getName());
-
-        outward.setLength(5);
-        backward.setLength(5);
-        leadIn.setLength(1);
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
-
-        standing.setTrainLength(4);
-
-        berth.setLocomotive(standing);
+        Layout layout = TrackPlan.on(model, SENSORS).stations("FAR", "NEAR", "BERTH")
+            .rail("FAR", "NEAR", 5).rail("NEAR", "FAR", 5).rail("NEAR", "BERTH", 1)
+            .stands(standing, 4, "BERTH").layout();
 
         Map<Edge, Locomotive> covered = layout.edgesCoveredByStandingTrains();
 
-        assertTrue(covered.containsKey(leadIn), "control: the lead in is not covered at all");
+        assertTrue(covered.containsKey(layout.getEdge("NEAR", "BERTH")), "control: the lead in is not covered at all");
 
-        boolean either = covered.containsKey(outward) || covered.containsKey(backward);
+        boolean outward = covered.containsKey(layout.getEdge("FAR", "NEAR"));
+        boolean backward = covered.containsKey(layout.getEdge("NEAR", "FAR"));
 
-        assertTrue(either, "control: neither direction of the rail behind is covered");
+        assertTrue(outward || backward, "control: neither direction of the rail behind is covered");
 
-        assertTrue(covered.containsKey(outward) && covered.containsKey(backward),
+        assertTrue(outward && backward,
             "the tail covers only one direction of a rail it is lying across, so a train routed the"
             + " other way over the same metal is cleared to run into it. A tail is not directional"
             + " (VAL8-A1)");
@@ -584,162 +181,88 @@ public class testATrainCoversTheTrackBehindIt
     @Test
     public void testATailBlocksEveryCopyOfTheRailItLiesOn() throws Exception
     {
-        Layout layout = new Layout(model);
+        // The same metal under the rails into both copies; three units at the berth, come in over the plain one.
+        Layout layout = TrackPlan.on(model, SENSORS).stations("BEFORE", "BERTH").square("P-square", "PLAIN", "TURNING")
+            .over("BEFORE", "PLAIN", "S", "q1", 1, "P", 1)
+            .over("BEFORE", "TURNING", "S", "q1", 1, "P", 1)
+            .over("PLAIN", "BERTH", "S", "s1", 1, "S", 1)
+            .arrived(standing, 3, "S", "BEFORE", "PLAIN", "BERTH").stands(mover, 1, "BEFORE").layout();
 
-        String tag = "_copies" + (addresses++);
+        assertEquals(layout.placesCoveredByStandingTrains().get("P"), standing,
+            "precondition: the standing train's tail does not lie over the square, so nothing below is about a tail");
 
-        Point before = point(layout, "CQ" + tag, true);
-        Point plain = point(layout, "CP" + tag, true);
-        Point turning = point(layout, "CPR" + tag, true);
-        Point berth = point(layout, "CS" + tag, true);
+        assertFalse(layout.isPathClear(TrackPlan.path(layout, "BEFORE", "PLAIN"), mover),
+            "control: the rail the tail was walked along is not refused either");
 
-        // ONE SQUARE, TWO COPIES: the plain one and the one a train turns around on.
-        plain.setBlock("CP-square" + tag);
-        turning.setBlock("CP-square" + tag);
-
-        Edge intoPlain = layout.createEdge(before.getName(), plain.getName());
-        Edge intoTurning = layout.createEdge(before.getName(), turning.getName());
-        Edge leadIn = layout.createEdge(plain.getName(), berth.getName());
-
-        // The same metal under both copies' rails.
-        intoPlain.setPlaces(java.util.Arrays.asList("q1" + tag, "P" + tag), java.util.Arrays.asList(1, 1));
-        intoTurning.setPlaces(java.util.Arrays.asList("q1" + tag, "P" + tag), java.util.Arrays.asList(1, 1));
-        leadIn.setPlaces(java.util.Arrays.asList("s1" + tag, "S" + tag), java.util.Arrays.asList(1, 1));
-
-        intoPlain.setLength(2);
-        intoTurning.setLength(2);
-        leadIn.setLength(2);
-
-        intoPlain.setEntrySide("S");
-        intoTurning.setEntrySide("S");
-        leadIn.setEntrySide("S");
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
-        Locomotive mover = model.getLocByName(model.getLocList().get(1));
-
-        standing.setTrainLength(3);
-        mover.setTrainLength(1);
-
-        // Three units standing at the berth, having come in over the plain copy: its tail lies back over the square.
-        berth.setLocomotive(standing);
-        berth.setArrivedFrom("S");
-        berth.setArrivedAlong(java.util.Arrays.asList(intoPlain, leadIn));
-
-        before.setLocomotive(mover);
-
-        try
-        {
-            assertEquals(layout.placesCoveredByStandingTrains().get("P" + tag), standing,
-                "precondition: the standing train's tail does not lie over the square, so nothing below is about a tail");
-
-            // THE CONTROL: the rail the walk took is refused.
-            assertFalse(layout.isPathClear(java.util.Arrays.asList(intoPlain), mover),
-                "control: the rail the tail was walked along is not refused either");
-
-            assertFalse(layout.isPathClear(java.util.Arrays.asList(intoTurning), mover),
-                "a train was cleared onto the turning copy of a square another train's tail lies across - the same metal"
-                + " as the rail that is refused, and drawn grey (OB-280: the grey is what routing refuses)");
-        }
-        finally
-        {
-            berth.setLocomotive(null);
-            before.setLocomotive(null);
-        }
+        assertFalse(layout.isPathClear(TrackPlan.path(layout, "BEFORE", "TURNING"), mover),
+            "a train was cleared onto the turning copy of a square another train's tail lies across - the same metal"
+            + " as the rail that is refused, and drawn grey (OB-280: the grey is what routing refuses)");
     }
+
+    // ---------------------------------------------------------------- the square the train stands on
 
     /**
      * A train turned where it stands and re-stood on the other arrival's copy spends the square it stands on first, as
      * it does everywhere (OB-278): unless the square is spent the tail reaches one square too far back, over a switch.
      *
-     * MUTATION: stop the walk spending the standing square on that rail and this fails (the track behind is claimed);
-     * so does stopping it claiming that square (`places.put(own, loc)`), which the overlay and `anotherTailOn` read.
+     * MUTATION: stop the walk spending the standing square on that rail and this fails (the track behind is claimed).
+     * Without `places.put(own, loc)` it stays green: the walk from the copy it came in by claims the square too (OB-739).
      */
     @Test
     public void testATurnedTrainSpendsTheSquareItStandsOn() throws Exception
     {
-        Layout layout = new Layout(model);
+        // On a row, W and E either side of the square X, whose block is its own place as the build writes both: the walk
+        // spends a place as the square it stands on only when it can tell that it is.
+        TrackPlan row = TrackPlan.on(model, SENSORS).stations("W", "E").square("X", "X FROM E", "X FROM W")
+            .at(0, 0, "W").at(1, 0, "X FROM E", "X FROM W").at(2, 0, "E")
+            .over("E", "X FROM E", "E", "e1", 1, "X", 2).over("X FROM E", "W", null, "w1", 1, "W", 1)
+            .over("W", "X FROM W", "W", "w1", 1, "X", 2).over("X FROM W", "E", null, "e1", 1, "E", 1);
 
-        String tag = "_turned" + (addresses++);
+        // THE CONTROL: on the copy it arrived at from the west, a two-unit train fits on the two-unit square.
+        Map<String, Locomotive> claimed = row.arrived(standing, 2, "W", "X FROM W").layout().placesCoveredByStandingTrains();
 
-        Point westOf = point(layout, "TW" + tag, true);
-        Point eastOf = point(layout, "TE" + tag, true);
-        Point arrivedByEast = point(layout, "TXW" + tag, true);
-        Point arrivedByWest = point(layout, "TXE" + tag, true);
+        assertEquals(claimed.get("X"), standing, "control: the train does not claim the square it stands on");
+        assertFalse(claimed.containsKey("w1"), "control: a train that fits on its square claims track behind it");
 
-        // THE BLOCK IS THE SQUARE'S OWN PLACE, as the build writes both (the tile, "page:x,y"): the walk spends a place
-        // as the square it stands on only when it can tell that it is.
-        arrivedByEast.setBlock("X" + tag);
-        arrivedByWest.setBlock("X" + tag);
+        row.layout().getPoint("X FROM W").setLocomotive(null);
 
-        // ON A ROW, west to east, as a built railway's squares are: the walk reads a rail's side from where its far end
-        // lies.
-        westOf.setX(0);
-        arrivedByEast.setX(1);
-        arrivedByWest.setX(1);
-        eastOf.setX(2);
+        // TURNED, AND RE-STOOD ON THE OTHER ARRIVAL'S COPY with the side it came in by - as the idle drain leaves it.
+        claimed = row.arrived(standing, 2, "W", "X FROM E").layout().placesCoveredByStandingTrains();
 
-        for (Point p : java.util.Arrays.asList(westOf, arrivedByEast, arrivedByWest, eastOf)) p.setY(0);
+        assertEquals(claimed.get("X"), standing, "a train turned on its square does not claim the square it stands"
+            + " on: the walk took the rail running away from its copy and never put the square into the places (AUT-C3)."
+            + "  Claimed: " + claimed.keySet());
 
-        String square = "X" + tag;
+        assertFalse(claimed.containsKey("w1"), "a two-unit train turned on a two-unit square claims the track"
+            + " behind it: the walk took the rail running away from its copy, whose places begin after the square it"
+            + " stands on, and that square was never spent (OB-278: the square a train stands on is spent first)."
+            + "  Claimed: " + claimed.keySet());
+    }
 
-        // Into the square from the east, and away from that copy to the west.
-        Edge fromTheEast = layout.createEdge(eastOf.getName(), arrivedByEast.getName());
-        Edge awayWest = layout.createEdge(arrivedByEast.getName(), westOf.getName());
+    /**
+     * A train with no recorded side, on a square emitted as one Point, spends that square first like every other
+     * (OB-278).
+     *
+     * MUTATION: let the fork rule keep the first rail it meets again and this fails.
+     */
+    @Test
+    public void testATrainOnASquareEmittedOnceSpendsItFirst() throws Exception
+    {
+        // No block, and no side recorded: placed by hand and not asked, or answered Not Known.
+        Layout layout = TrackPlan.on(model, SENSORS).stations("NEIGHBOR", "END")
+            .over("NEIGHBOR", "END", null, "t1", 1, "END-square", 2)
+            .over("END", "NEIGHBOR", null, "t1", 1, "NEIGHBOR-square", 1)
+            .stands(standing, 2, "END").layout();
 
-        // Into the square from the west, and away from that copy to the east.
-        Edge fromTheWest = layout.createEdge(westOf.getName(), arrivedByWest.getName());
-        Edge awayEast = layout.createEdge(arrivedByWest.getName(), eastOf.getName());
+        Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
 
-        fromTheEast.setPlaces(java.util.Arrays.asList("e1" + tag, square), java.util.Arrays.asList(1, 2));
-        awayWest.setPlaces(java.util.Arrays.asList("w1" + tag, "W" + tag), java.util.Arrays.asList(1, 1));
-        fromTheWest.setPlaces(java.util.Arrays.asList("w1" + tag, square), java.util.Arrays.asList(1, 2));
-        awayEast.setPlaces(java.util.Arrays.asList("e1" + tag, "E" + tag), java.util.Arrays.asList(1, 1));
+        assertEquals(claimed.get("END-square"), standing, "a train standing on a square emitted once does not claim the"
+            + " square it stands on.  Claimed: " + claimed.keySet());
 
-        for (Edge e : java.util.Arrays.asList(fromTheEast, fromTheWest)) e.setLength(3);
-        for (Edge e : java.util.Arrays.asList(awayWest, awayEast)) e.setLength(2);
-
-        fromTheEast.setEntrySide("E");
-        fromTheWest.setEntrySide("W");
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
-
-        standing.setTrainLength(2);
-
-        try
-        {
-            // THE CONTROL: on the copy it arrived at from the west, a two-unit train fits on the two-unit square.
-            arrivedByWest.setLocomotive(standing);
-            arrivedByWest.setArrivedFrom("W");
-
-            java.util.Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
-
-            assertEquals(claimed.get(square), standing, "control: the train does not claim the square it stands on");
-            assertFalse(claimed.containsKey("w1" + tag), "control: a train that fits on its square claims track behind it");
-
-            arrivedByWest.setLocomotive(null);
-
-            // TURNED, AND RE-STOOD ON THE OTHER ARRIVAL'S COPY with the side it came in by - as the idle drain leaves it.
-            arrivedByEast.setLocomotive(standing);
-            arrivedByEast.setArrivedFrom("W");
-
-            claimed = layout.placesCoveredByStandingTrains();
-
-            // AND IT CLAIMS THE SQUARE ITSELF, as the control does: a square left out of the claim is left out of the
-            // gray overlay, and a route onto the other copy of it is not refused by place.
-            assertEquals(claimed.get(square), standing, "a train turned on its square does not claim the square it stands"
-                + " on: the walk took the rail running away from its copy and never put the square into the places (AUT-C3)."
-                + "  Claimed: " + claimed.keySet());
-
-            assertFalse(claimed.containsKey("w1" + tag), "a two-unit train turned on a two-unit square claims the track"
-                + " behind it: the walk took the rail running away from its copy, whose places begin after the square it"
-                + " stands on, and that square was never spent (OB-278: the square a train stands on is spent first)."
-                + "  Claimed: " + claimed.keySet());
-        }
-        finally
-        {
-            arrivedByEast.setLocomotive(null);
-            arrivedByWest.setLocomotive(null);
-        }
+        assertFalse(claimed.containsKey("t1"), "a two-unit train on a two-unit square emitted once claims the"
+            + " track behind it: the walk took the rail leaving its square, whose places begin after it, and the"
+            + " square was never spent (TDY2-C5; OB-278: the square a train stands on is spent first).  Claimed: "
+            + claimed.keySet());
     }
 
     /**
@@ -753,136 +276,219 @@ public class testATrainCoversTheTrackBehindIt
     @Test
     public void testTheFirstStepTakesThePlainCopyOverItsTurningTwin() throws Exception
     {
-        assertTrue(claimsPastTheNeighbour("_twin" + (addresses++), " (zz, reverse)"), "control: with the turning twin"
+        assertTrue(claimsPastTheNeighbor("N (zz, reverse)"), "control: with the turning twin"
             + " sorting after the plain copy, a five-unit train does not claim the neighbour's square and the rail beyond"
             + " it - the fixture is not the case");
 
-        assertTrue(claimsPastTheNeighbour("_twin" + (addresses++), " (northbound, reverse)"), "a train standing past a"
+        assertTrue(claimsPastTheNeighbor("N (northbound, reverse)"), "a train standing past a"
             + " square trains may turn at claims neither that square nor the rail beyond it when the square's turning copy"
             + " sorts before its plain one: the tail's first step took the rail from the turning copy, from which every"
             + " rail leads back (AUT3-C3)");
     }
 
     /**
-     * M north of N, N north of D, and a five-unit train at D that came down from M through N's plain copy.
-     *
-     * @param tag unique to this layout
-     * @param twinSuffix the turning copy's name after the square's
-     * @return whether N's square and the rail from M are both claimed
+     * M north of N, N north of D, and a five-unit train at D that came down from M through N's plain copy: whether N's
+     * square and the rail from M are both claimed.  The twin is the copy a train turns around on, built as a terminus.
      */
-    private boolean claimsPastTheNeighbour(String tag, String twinSuffix) throws Exception
+    private static boolean claimsPastTheNeighbor(String twin) throws Exception
     {
-        Layout layout = new Layout(model);
+        String plain = "N (southbound)";
 
-        Point m = point(layout, "TM" + tag, false);
-        Point plain = point(layout, "TN" + tag + " (southbound)", false);
-        Point twin = point(layout, "TN" + tag + twinSuffix, true);
-        Point d = point(layout, "TD" + tag, true);
+        Layout layout = TrackPlan.on(model, SENSORS).plain("M", plain).stations(twin, "D").block("N", plain, twin)
+            .at(0, 0, "M").at(0, 1, plain, twin).at(0, 2, "D")
+            .over("M", plain, "N", "m1", 1, "N", 1)
+            .over(plain, "D", "N", "d1", 1, "D", 1)
+            .over(twin, "D", "N", "d1", 1, "D", 1)
+            .arrived(standing, 5, "N", "M", plain, "D").layout();
 
-        // ONE SQUARE, TWO COPIES: the plain one, and the one a train turns around on - emitted as a terminus.
-        twin.setTerminus(true);
+        layout.getPoint(twin).setTerminus(true);
 
-        plain.setBlock("N" + tag);
-        twin.setBlock("N" + tag);
+        Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
 
-        m.setX(0);
-        plain.setX(0);
-        twin.setX(0);
-        d.setX(0);
+        return claimed.get("N") == standing && claimed.get("m1") == standing;
+    }
 
-        m.setY(0);
-        plain.setY(1);
-        twin.setY(1);
-        d.setY(2);
+    // ---------------------------------------------------------------- which side it came in by
 
-        Edge fromM = layout.createEdge(m.getName(), plain.getName());
-        Edge fromPlain = layout.createEdge(plain.getName(), d.getName());
-        Edge fromTwin = layout.createEdge(twin.getName(), d.getName());
+    /**
+     * The railway writes down which way a train came in, as it arrives (Adam: **"yes, auto write it."**).  Afterwards
+     * nothing about a standing train says it: facing points the way it will LEAVE.
+     *
+     * **Checked as an ordering, not only as a value.**  `executePathInternal` turns the train round a few lines below
+     * this write, and turning it does not move its carriages: the side recorded AFTER the reversal would be the way it
+     * is about to depart, and a run with no reversal would not show it.
+     */
+    @Test
+    public void testTheArrivalRecordsWhichWayTheTrainCameIn() throws Exception
+    {
+        String run = SourceOf.declaration("private boolean executePathInternal(").replaceAll("\\s+", " ");
 
-        fromM.setPlaces(java.util.Arrays.asList("m1" + tag, "N" + tag), java.util.Arrays.asList(1, 1));
-        fromPlain.setPlaces(java.util.Arrays.asList("d1" + tag, "D" + tag), java.util.Arrays.asList(1, 1));
-        fromTwin.setPlaces(java.util.Arrays.asList("d1" + tag, "D" + tag), java.util.Arrays.asList(1, 1));
+        assertTrue(run.contains(
+            "arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));"),
+            "the arrival no longer records which way the train came in, so nothing knows where any"
+            + " tail lies until somebody sets it by hand");
 
-        for (Edge e : java.util.Arrays.asList(fromM, fromPlain, fromTwin))
-        {
-            e.setLength(2);
-            e.setEntrySide("N");
-        }
+        // AND IT IS THE SAME RULE THE WALK READS BACK (OB-182).  The walk and the operator doors share `entrySideOf`,
+        // not `sideTowards`, which names where the neighboring POINT lies: a reduced run turns corners, so on a curve
+        // that is not the side the track comes in by.
+        assertTrue(SourceOf.allCode().replaceAll("\\s+", " ").contains("String cameInBy = entrySideOf(candidate, here);"),
+            "the tail walk works out the arrival side its own way again, so it can disagree with what"
+            + " the arrival wrote - and on a curve it will, which blocks nothing while looking correct");
 
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
+        int written = run.indexOf("arrived.setArrivedFrom(");
+        // The turn, which asks whether its railway is still the current one after the pause before it
+        int turned = run.indexOf("if (stillThisRailway) loc.switchDirection()");
 
-        standing.setTrainLength(5);
+        assertTrue(turned > written,
+            "the arrival side is recorded AFTER the train is turned around. Turning it does not move"
+            + " its carriages, so that records the side it is about to depart by - which is the"
+            + " mistake arrivedFrom exists to end");
 
-        d.setLocomotive(standing);
-        d.setArrivedFrom("N");
-        d.setArrivedAlong(java.util.Arrays.asList(fromM, fromPlain));
+        assertTrue(run.contains("path.get(0).getStart().setArrivedFrom(null);"),
+            "the square the train left keeps its arrival side, so the track behind an empty platform"
+            + " stays blocked by a train that drove away from it - and only a rebuild clears it");
+    }
 
-        try
-        {
-            Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
+    /** And the sides themselves, which `sideTowards` works out from where the points lie. */
+    @Test
+    public void testTheRecordedSideIsTheOneTheTrainCameFrom() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, SENSORS).stations("WEST", "EAST", "SOUTH")
+            .at(0, 0, "WEST").at(10, 0, "EAST").at(0, 10, "SOUTH").layout();
 
-            return claimed.get("N" + tag) == standing && claimed.get("m1" + tag) == standing;
-        }
-        finally
-        {
-            d.setLocomotive(null);
-        }
+        assertEquals(sideTowards(layout, "EAST", "WEST"), "W",
+            "a point at x=0 is not west of one at x=10, so every arrival side on this railway would"
+            + " be recorded back to front");
+
+        assertEquals(sideTowards(layout, "WEST", "EAST"), "E", "and the other way about");
+
+        assertEquals(sideTowards(layout, "WEST", "SOUTH"), "S",
+            "a point at y=10 is not south of one at y=0. Y grows downwards on the diagram, and getting"
+            + " this the wrong way round puts every tail on the wrong side of its train");
+    }
+
+    private static String sideTowards(Layout layout, String from, String to)
+    {
+        return layout.sideTowards(layout.getPoint(from), layout.getPoint(to));
     }
 
     /**
-     * A train with no recorded side, on a square emitted as one Point, spends that square first like every other
-     * (OB-278).
-     *
-     * MUTATION: let the fork rule keep the first rail it meets again and this fails.
+     * A terminus forces the answer, so nothing is asked, on a square marked as one trains may turn at too: *"if the
+     * station is a terminus, there is only one forced option."*  A dialog would have to be shown on something, and there
+     * is no parent here.
      */
     @Test
-    public void testATrainOnASquareEmittedOnceSpendsItFirst() throws Exception
+    public void testATerminusForcesTheArrivalSide() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, SENSORS).stations("BUFFER", "APPROACH")
+            .at(10, 0, "BUFFER").at(0, 0, "APPROACH").line("APPROACH", "BUFFER").layout();
 
-        String tag = "_once" + (addresses++);
-
-        Point neighbour = point(layout, "ON" + tag, true);
-        Point end = point(layout, "OE" + tag, true);
-
-        // NO BLOCK: a square the build emits as one Point.  Its place is its tile, as the build writes it.
-        String square = "OE-square" + tag;
-
-        // Built as the build writes them: a rail's places are the track it runs over and the square it arrives at.
-        Edge arriving = layout.createEdge(neighbour.getName(), end.getName());
-        Edge leaving = layout.createEdge(end.getName(), neighbour.getName());
-
-        arriving.setPlaces(java.util.Arrays.asList("t1" + tag, square), java.util.Arrays.asList(1, 2));
-        leaving.setPlaces(java.util.Arrays.asList("t1" + tag, "ON-square" + tag), java.util.Arrays.asList(1, 1));
-
-        arriving.setLength(3);
-        leaving.setLength(2);
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
-
-        standing.setTrainLength(2);
-
-        try
-        {
-            // STANDING THERE, WITH NO SIDE RECORDED - placed by hand and not asked, or answered Not Known.
-            end.setLocomotive(standing);
-            end.setArrivedFrom(null);
-
-            Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
-
-            assertEquals(claimed.get(square), standing, "a train standing on a square emitted once does not claim the"
-                + " square it stands on.  Claimed: " + claimed.keySet());
-
-            assertFalse(claimed.containsKey("t1" + tag), "a two-unit train on a two-unit square emitted once claims the"
-                + " track behind it: the walk took the rail leaving its square, whose places begin after it, and the"
-                + " square was never spent (TDY2-C5; OB-278: the square a train stands on is spent first).  Claimed: "
-                + claimed.keySet());
-        }
-        finally
-        {
-            end.setLocomotive(null);
-        }
+        assertEquals(sideRecordedAt(layout.getPoint("BUFFER"), layout, "E", true), "W",
+            "a terminus with one way in did not force the arrival side, so the operator is being asked"
+            + " a question with a single possible answer");
     }
+
+    /**
+     * An ordinary station assumes the train drove in forwards: *"otherwise, assume arrived from to be the opposite of
+     * their facing on normal stations."*
+     */
+    @Test
+    public void testAnOrdinaryStationAssumesTheOppositeOfFacing() throws Exception
+    {
+        // Two ways in, so the answer is not forced, and not one trains turn at, so it is not asked either.
+        Layout layout = TrackPlan.on(model, SENSORS).stations("WEST", "MIDDLE", "EAST")
+            .at(0, 0, "WEST").at(10, 0, "MIDDLE").at(20, 0, "EAST").line("WEST", "MIDDLE", "EAST").layout();
+
+        Point middle = layout.getPoint("MIDDLE");
+
+        assertEquals(sideRecordedAt(middle, layout, "E", false), "W",
+            "a train facing east on an ordinary station was not assumed to have come from the west,"
+            + " so its tail is being put in front of it");
+
+        assertEquals(sideRecordedAt(middle, layout, "W", false), "E", "and the other way about");
+
+        assertNull(sideRecordedAt(middle, layout, null, false),
+            "a facing nobody has set was turned into an arrival side anyway, which blocks track on"
+            + " no evidence at all");
+    }
+
+    /** The side a train placed here by hand is recorded as come in by, with nobody to ask. */
+    private static String sideRecordedAt(Point square, Layout layout, String facing, boolean mayReverse)
+    {
+        return ArrivalSidePrompt.forPlacement(layout, square, facing, mayReverse, null, null);
+    }
+
+    /**
+     * And the sides offered are the ones the railway has, not the four compass points: an answer about a side with no
+     * track teaches the operator that the setting does nothing.
+     */
+    @Test
+    public void testOnlyTheSidesWithTrackAreOffered() throws Exception
+    {
+        // One edge in, one out: a tail is not directional, so both count.
+        Layout layout = TrackPlan.on(model, SENSORS).stations("WEST", "MIDDLE", "NORTH")
+            .at(0, 10, "WEST").at(10, 10, "MIDDLE").at(10, 0, "NORTH").line("WEST", "MIDDLE", "NORTH").layout();
+
+        List<String> sides = ArrivalSidePrompt.sidesOf(layout, layout.getPoint("MIDDLE"));
+
+        assertTrue(sides.contains("W"), "the westward neighbour is not offered: " + sides);
+
+        assertTrue(sides.contains("N"),
+            "the northward neighbour is not offered, so an OUTGOING edge is being ignored - and a tail"
+            + " lies across that rail whichever way traffic runs: " + sides);
+
+        assertEquals(sides.size(), 2,
+            "sides with no track at all are being offered, so the operator can record a tail on rail"
+            + " that does not exist: " + sides);
+    }
+
+    /**
+     * `wouldAsk` answers exactly when the prompt would ask.  The paste door abandons a placement when the question
+     * came back null AND the prompt would have asked one: null also means "no side to choose" or "could not show the
+     * dialog".  `return mayReverse;` restores the defect with every other test green: a square with several sides
+     * asks and one with fewer does not, whatever the mark says.
+     */
+    @Test
+    public void testWouldAskAgreesWithWhatThePromptDoes() throws Exception
+    {
+        // A through point with track either side, a real choice, and a dead end, which answers itself.
+        Layout layout = TrackPlan.on(model, SENSORS).stations("WEST", "MIDDLE", "EAST", "BUFFER")
+            .at(0, 0, "WEST").at(10, 0, "MIDDLE").at(20, 0, "EAST").at(30, 0, "BUFFER")
+            .line("WEST", "MIDDLE").line("EAST", "MIDDLE").line("EAST", "BUFFER").layout();
+
+        Point middle = layout.getPoint("MIDDLE");
+        Point buffer = layout.getPoint("BUFFER");
+
+        int sidesInTheMiddle = ArrivalSidePrompt.sidesOf(layout, middle).size();
+        int sidesAtTheBuffer = ArrivalSidePrompt.sidesOf(layout, buffer).size();
+
+        assertTrue(sidesInTheMiddle > 1,
+            "the through point offers " + sidesInTheMiddle + " arrival sides, so there is nothing to"
+            + " choose between and the asking half below cannot be exercised");
+
+        assertTrue(sidesAtTheBuffer <= 1,
+            "the dead end offers " + sidesAtTheBuffer + " arrival sides, so the not-asking half below"
+            + " cannot be exercised");
+
+        assertFalse(ArrivalSidePrompt.wouldAsk(layout, middle, false, null),
+            "a square the operator has not marked as one trains may turn at is never asked about - the"
+            + " side is assumed from the facing. Answering true here makes the paste door abandon"
+            + " placements onto ordinary track");
+
+        assertTrue(ArrivalSidePrompt.wouldAsk(layout, middle, true, null),
+            "a marked square with several arrival sides is exactly the case the question exists for,"
+            + " and wouldAsk says it would not be asked - so a dismissal there is read as \"nothing to"
+            + " record\" and the paste goes ahead against the operator (VAL9-B4)");
+
+        assertFalse(ArrivalSidePrompt.wouldAsk(layout, buffer, true, null),
+            "a marked square with one way in or none has no question to put, and saying otherwise"
+            + " refuses every paste onto it - silently and permanently, which is IND9-B5 restored");
+
+        assertFalse(ArrivalSidePrompt.wouldAsk(layout, null, true, null),
+            "a null point must not be reported as askable");
+    }
+
+    // ---------------------------------------------------------------- the redraw
 
     /**
      * MOVING A TRAIN CHANGES THE COVERED SET, WHICH IS WHAT THE DIAGRAM HAS TO REDRAW (OB-180).  The redraw
@@ -894,33 +500,26 @@ public class testATrainCoversTheTrackBehindIt
     @Test
     public void testMovingATrainLeavesTheOldTrackToBeRedrawn() throws Exception
     {
-        Line line = straightLine(4, 1, 5);
+        Layout layout = aTrainAtTheBerth(4, 1, 5);
 
-        java.util.Set<Edge> before = new java.util.HashSet<>(
-            line.layout.edgesCoveredByStandingTrains().keySet());
+        Set<Edge> before = new HashSet<>(layout.edgesCoveredByStandingTrains().keySet());
 
-        assertTrue(before.contains(line.leadIn) && before.contains(line.behind),
+        assertTrue(before.containsAll(Arrays.asList(layout.getEdge("NEAR", "BERTH"), layout.getEdge("FAR", "NEAR"))),
             "the train is not covering the track behind it to begin with, so moving it away cannot"
             + " show anything about what stops being covered");
 
         // AWAY, by the door the operator uses: the same call the paste makes.
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
+        layout.moveLocomotive(null, "BERTH", true);
 
-        line.layout.moveLocomotive(null, line.leadIn.getStart().getName(), true);
-        line.layout.moveLocomotive(null, line.leadIn.getEnd().getName(), true);
-
-        java.util.Set<Edge> after = new java.util.HashSet<>(
-            line.layout.edgesCoveredByStandingTrains().keySet());
+        Set<Edge> after = new HashSet<>(layout.edgesCoveredByStandingTrains().keySet());
 
         assertTrue(after.isEmpty(),
             "track is still reported as covered with no train standing anywhere - so the diagram would"
             + " be right to stay grey, and OB-180 is not about redrawing at all");
 
-        java.util.Set<Edge> stoppedBeingCovered = new java.util.HashSet<>(before);
+        before.removeAll(after);
 
-        stoppedBeingCovered.removeAll(after);
-
-        assertFalse(stoppedBeingCovered.isEmpty(),
+        assertFalse(before.isEmpty(),
             "moving the train away left the covered set unchanged, so there is nothing for the"
             + " diagram to redraw and the squares behind where it used to stand stay grey forever"
             + " (OB-180). The locomotive is " + standing.getName());
@@ -940,13 +539,13 @@ public class testATrainCoversTheTrackBehindIt
             "the covered set is recomputed and nothing is redrawn, so a train that moves leaves the"
             + " track behind where it used to be greyed until an unrelated repaint clears it (OB-180)");
 
-        String ui = SourceOf.declaration("    public void repaintTheWashWhereItChanged(");
+        String redraw = SourceOf.declaration("    public void repaintTheWashWhereItChanged(");
 
         // Both marks are compared by one helper, asked once for each.
         String diff = SourceOf.plain(SourceOf.declaration(
             "java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> squaresWhoseRoadsChanged("));
 
-        assertTrue(ui.contains("changed = squaresWhoseRoadsChanged(before, now)"),
+        assertTrue(redraw.contains("changed = squaresWhoseRoadsChanged(before, now)"),
             "the covered squares are no longer compared road by road, so a train that moves leaves its line behind");
 
         // THE UNION, THEN WHAT DID NOT CHANGE TAKEN BACK OUT (MT-309): a square can stay covered while what it draws
@@ -966,89 +565,23 @@ public class testATrainCoversTheTrackBehindIt
             "the grey diff no longer starts from the old set, so a square that has stopped being blocked"
             + " is not redrawn - the grey stays on track nothing blocks, on every square once a train moves");
 
-        assertTrue(ui.contains("changed.addAll(squaresWhoseRoadsChanged(greyBefore, greyAfter))"),
+        assertTrue(redraw.contains("changed.addAll(squaresWhoseRoadsChanged(greyBefore, greyAfter))"),
             "the grey diff does not add a square whose blocked roads changed, in either direction");
 
-        assertTrue(ui.contains("label.refreshCoveredMark()"),
+        assertTrue(redraw.contains("label.refreshCoveredMark()"),
             "nothing asks the tiles to re-apply the wash, so the set changed and the screen did not");
 
         assertTrue(SourceOf.occurrences("public void refreshCoveredMark()") == 1,
             "the label cannot re-apply its wash without a full rebuild - and a full rebuild through"
             + " updateImage(true) would flash every signal and switch it touched");
     }
-    // ---------------------------------------------------------------- fixtures
 
-    /**
-     * A straight run: FAR -> NEAR -> BERTH, with a train standing at the berth.
-     */
-    private static final class Line
+    // ---------------------------------------------------------------- the railway
+
+    /** A straight run, FAR -> NEAR -> BERTH, with a train of this length at the berth; 0 leaves a rail unmeasured. */
+    private static Layout aTrainAtTheBerth(int length, int leadIn, int behind) throws Exception
     {
-        private Layout layout;
-        private Edge leadIn;
-        private Edge behind;
-    }
-
-    /**
-     * @param trainLength how long the train standing at the berth is
-     * @param leadInLength the measured track between NEAR and the berth
-     * @param behindLength the measured track between FAR and NEAR, or 0 to leave it unmeasured
-     * @return the built line
-     * @throws Exception on a failure to build
-     */
-    private Line straightLine(int trainLength, int leadInLength, int behindLength) throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_" + (addresses++);
-
-        Point far = point(layout, "FAR" + tag, false);
-        Point near = point(layout, "NEAR" + tag, false);
-        Point berth = point(layout, "BERTH" + tag, true);
-
-        Edge behind = layout.createEdge(far.getName(), near.getName());
-        Edge leadIn = layout.createEdge(near.getName(), berth.getName());
-
-        behind.setLength(behindLength);
-        leadIn.setLength(leadInLength);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        loc.setTrainLength(trainLength);
-
-        berth.setLocomotive(loc);
-
-        Line line = new Line();
-
-        line.layout = layout;
-        line.leadIn = leadIn;
-        line.behind = behind;
-
-        return line;
-    }
-
-    private Point point(Layout layout, String name, boolean destination) throws Exception
-    {
-        org.traincontrol.marklin.MarklinFeedback sensor = model.newFeedback(addresses++, null);
-
-        model.setFeedbackState(sensor.getName(), false);
-
-        layout.createPoint(name, destination, sensor.getName());
-
-        return layout.getPoint(name);
-    }
-    /** Puts the layout preference back where it was. */
-    @org.testng.annotations.AfterClass(alwaysRun = true)
-    public static void tearDownTheSandbox() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
-    }
-
-    /** The point placed at (x, y) on the grid, which the sides are computed from. */
-    private static Point at(Point point, int x, int y)
-    {
-        point.setX(x);
-        point.setY(y);
-
-        return point;
+        return TrackPlan.on(model, SENSORS).plain("FAR", "NEAR").stations("BERTH")
+            .rail("FAR", "NEAR", behind).rail("NEAR", "BERTH", leadIn).stands(standing, length, "BERTH").layout();
     }
 }

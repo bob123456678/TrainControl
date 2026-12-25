@@ -1,12 +1,51 @@
 package ui;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JToolTip;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -19,20 +58,45 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.gui.autonomy.AutonomySettingsTab;
+import org.traincontrol.gui.autonomy.ReturnHomeController;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Display;
+import support.EditorWindow;
+import support.FrozenEditor;
 import support.Keys;
+import support.LanguageFit;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.MainWindow;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
+import support.RouteListDoors;
 import support.Settle;
+import support.StationDoors;
 import support.Teardown;
 
 /**
@@ -49,11 +113,11 @@ import support.Teardown;
  */
 public class testStartingAutonomyFromTheWindow
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
-    private static org.json.JSONObject asOpened;
+    private static JSONObject asOpened;
 
     /** The route a claim arms, deleted after it. */
     private static final String ARMED = "FR-136 armed route";
@@ -61,9 +125,9 @@ public class testStartingAutonomyFromTheWindow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        Display.needed("the window needs a display");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
+        FrozenEditor frozen = FrozenEditor.window("live-snapshot");
 
         sandbox = frozen.sandbox;
         model = frozen.model;
@@ -98,14 +162,12 @@ public class testStartingAutonomyFromTheWindow
     {
         if (asOpened == null) throw new SkipException("the class did not set up");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.edits().restoreSetup(asOpened);
 
-            ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(
+            ui.rebuildRunningLayoutFromSetup(false, new LinkedHashSet<>(
                 session.trains().placementsAutonomyWillWrite().values()));
-
-            return null;
         });
 
         Components.settle();
@@ -137,12 +199,12 @@ public class testStartingAutonomyFromTheWindow
     {
         arm();
 
-        List<String> asked = press(start(), message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1])), 1);
+        List<String> asked = press(start(), pressing("ui.no"), 1);
 
-        assertEquals(asked, java.util.Collections.singletonList(I18n.t("route.ui.confirmConditionalRoutesActiveProceed")),
+        assertEquals(asked, Collections.singletonList(I18n.t("route.ui.confirmConditionalRoutesActiveProceed")),
             "Start did not ask about the armed route, or asked more");
 
-        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again after No");
+        assertStartIsOfferedAgain(" after No");
 
         assertFalse(model.getAutoLayout().isAutoRunning(), "autonomy started after No");
 
@@ -160,7 +222,7 @@ public class testStartingAutonomyFromTheWindow
     {
         arm();
 
-        press(start(), message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0])), 1);
+        press(start(), pressing("ui.yes"), 1);
 
         Layout layout = model.getAutoLayout();
 
@@ -183,11 +245,11 @@ public class testStartingAutonomyFromTheWindow
     {
         model.getAutoLayout().getLocomotivesToRun().clear();
 
-        List<String> asked = press(start(), message -> null, 1);
+        List<String> asked = press(start(), 1);
 
-        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+        assertStartIsOfferedAgain("");
 
-        assertEquals(said(asked), java.util.Collections.singletonList(I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph")),
+        assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph")),
             "Start with no train to run did not say so, or said more");
 
         assertFalse(model.getAutoLayout().isAutoRunning(), "autonomy started with no train to run");
@@ -201,14 +263,14 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStartWithAnEmptyDatabaseSaysToAddLocomotives() throws Exception
     {
-        support.AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        Railway.withOnlyTheseLocomotives(model, Collections.<String>emptyList(), () ->
         {
             model.getAutoLayout().getLocomotivesToRun().clear();
 
-            assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(
+            assertEquals(press(start(), 1), Collections.singletonList(
                 I18n.t("error.noLocs")), "Start with an empty database did not say so, or said more");
 
-            assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+            assertStartIsOfferedAgain("");
         });
     }
 
@@ -222,11 +284,11 @@ public class testStartingAutonomyFromTheWindow
     {
         model.getAutoLayout().invalidate();
 
-        List<String> asked = press(start(), message -> null, 1);
+        List<String> asked = press(start(), 1);
 
-        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+        assertStartIsOfferedAgain("");
 
-        assertEquals(said(asked), java.util.Collections.singletonList(
+        assertEquals(asked, Collections.singletonList(
             I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", I18n.t("autolayout.noReasonRecorded"))), "Start on"
             + " an invalid railway did not say so, or said more");
 
@@ -253,12 +315,10 @@ public class testStartingAutonomyFromTheWindow
     @Test(dataProvider = "refusedSettings")
     public void testARefusedSetupSaysWhichValueIsWrong(String setting, Object value, String reason) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.fold().setGlobal(setting, value);
             ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), false, false);
-
-            return null;
         });
         Components.settle();
 
@@ -267,20 +327,20 @@ public class testStartingAutonomyFromTheWindow
         String why = I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
             I18n.t(reason).replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
 
-        assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(why),
+        assertEquals(press(start(), 1), Collections.singletonList(why),
             "Start over a refused " + setting + " did not say so, or said more");
-        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+        assertStartIsOfferedAgain("");
 
-        JButton execute = field("executeTimetable");
-        assertEquals(said(press(execute, message -> null, 1)), java.util.Collections.singletonList(why),
+        final AbstractButton execute = MainWindow.part(ui, "executeTimetable");
+
+        assertEquals(press(execute, 1), Collections.singletonList(why),
             "Execute Timetable over a refused " + setting + " did not say so, or said more");
-        assertTrue(Settle.until(() -> execute.isEnabled(), 30000), "Execute Timetable is not offered again");
+        assertTrue(Settle.until(execute::isEnabled, 30000), "Execute Timetable is not offered again");
 
-        assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
-            "precondition: the Return Home triage did not settle");
+        awaitTheTriage();
         Components.settle();
 
-        List<String> log = logged(() -> control(KeyEvent.VK_H, message -> null));
+        List<String> log = logged(() -> control(KeyEvent.VK_H));
         assertTrue(log.contains(why), "Control+H over a refused " + setting + " did not say so: " + log);
     }
 
@@ -294,12 +354,12 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testManyErrorsAreAMessageThatFitsTheScreen() throws Exception
     {
-        String data = String.join("", java.util.Collections.nCopies(400, "{\"a\":1},"))
-            + String.join("", java.util.Collections.nCopies(400, "a_b/9"));
+        String data = String.join("", Collections.nCopies(400, "{\"a\":1},"))
+            + String.join("", Collections.nCopies(400, "a_b/9"));
 
         for (int i = 1; i <= 50; i++) model.getAutoLayout().invalidate("Point " + i + " " + data + " wrong " + i);
 
-        java.awt.Dimension[] size = new java.awt.Dimension[1];
+        Dimension[] size = new Dimension[1];
         List<String> asked;
 
         try (Answering answering = Answering.start(message -> null).looking(dialog -> size[0] = dialog.getSize()))
@@ -312,9 +372,9 @@ public class testStartingAutonomyFromTheWindow
 
         int tooltip = Components.onTheEventThread(() ->
         {
-            Reflect.method(home().getClass(), "refreshReturnHomeButton").invoke(home());
-            javax.swing.JToolTip tip = ((JButton) field("returnHomeButton")).createToolTip();
-            tip.setTipText(((JButton) field("returnHomeButton")).getToolTipText());
+            home().refreshReturnHomeButton();
+            JToolTip tip = returnHome().createToolTip();
+            tip.setTipText(returnHome().getToolTipText());
             return tip.getPreferredSize().width;
         });
 
@@ -337,24 +397,21 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testReturnHomeOnARailwayMadeInvalidAtRestSaysWhy() throws Exception
     {
-        final JButton button = field("returnHomeButton");
-        final Object home = home();
+        final JButton button = returnHome();
 
         offerReturnHome();
         model.getAutoLayout().invalidate("a program said so");
 
-        assertEquals(said(press(button, message -> null, 1)), java.util.Collections.singletonList(
+        assertEquals(press(button, 1), Collections.singletonList(
             I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", "a program said so")), "Return Home, pressed");
         assertFalse(button.isEnabled(), "Return Home is still offered");
 
         atRest();
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            Reflect.set(home.getClass(), home, "returnHomeTriage", null);
+            Reflect.set(ReturnHomeController.class, home(), "returnHomeTriage", null);
             model.getAutoLayout().invalidate("a program said so");
-            Reflect.method(home.getClass(), "paintReturnHomeFromTheAnswer", Layout.class).invoke(home, model.getAutoLayout());
-
-            return null;
+            Reflect.call(ReturnHomeController.class, home(), "paintReturnHomeFromTheAnswer", model.getAutoLayout());
         });
 
         assertFalse(button.isEnabled(), "an answer from before offers Return Home again");
@@ -370,9 +427,9 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testGracefulStopLetsTheRunComeToRest() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
+        Layout layout = startTheRun();
 
-        press(gracefulStop(), message -> null);
+        press(gracefulStop());
 
         assertTrue(Reflect.run(ui).stopRequested(), "Graceful Stop's press is not on the run's state");
 
@@ -388,7 +445,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testARunAProgramStopsGivesTheRunButtonsBack() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
+        Layout layout = startTheRun();
 
         layout.stopEveryTrainWhereItIs();
 
@@ -407,26 +464,19 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testAProgramsRunJustAfterItsStopHoldsTheRunButtonsTillItEnds() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
-        final CountDownLatch release = new CountDownLatch(1);
+        Layout layout = startTheRun();
 
-        // The event thread held, so Start's end lands after the program's run has claimed the railway
-        holdTheEventThread(release);
-
-        try
+        // Start's end lands after the program's run has claimed the railway
+        withTheEventThreadHeld(() ->
         {
             stopsStartsRun(layout);
             layout.runLocomotives();
             assertTrue(layout.isAutoRunning(), "precondition: the program's run did not start");
-        }
-        finally
-        {
-            release.countDown();
-        }
+        });
 
         Components.settle();
-        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
-            gracefulStop().isEnabled())), java.util.Arrays.asList(false, true), "Start's end gave the run buttons back"
+        assertEquals(Components.onTheEventThread(() -> Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), Arrays.asList(false, true), "Start's end gave the run buttons back"
             + " over the program's run (Start, Graceful Stop)");
 
         try
@@ -450,35 +500,28 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testAProgramsReturnHomeThatRunsNothingJustAfterItsStopEndsAtRest() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
-        final CountDownLatch release = new CountDownLatch(1);
+        Layout layout = startTheRun();
         final Edge rail = layout.getEdges().stream().filter(edge -> edge.getEnd() != null && edge.getEnd()
             .isDestination() && edge.getEnd().isActive()).findFirst().orElse(null);
         final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
-        final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
-        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        final java.util.logging.Handler failing = support.LogTap.failingAt(key.substring(0, key.indexOf("{0}")), failed);
+        final AtomicBoolean failed = new AtomicBoolean();
+        final Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
+        final Handler failing = LogTap.failingAt(key.substring(0, key.indexOf("{0}")), failed);
 
         assertNotNull(rail, "precondition: no rail of his railway reaches a station");
-
-        // The event thread held, so Start's end is asked while Return Home plans
-        holdTheEventThread(release);
 
         logger.addHandler(failing);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            try
+            // Start's end is asked while Return Home plans
+            withTheEventThreadHeld(() ->
             {
                 stopsStartsRun(layout);
                 rail.setLength(0);
                 layout.setAtomicRoutes(false);
                 ui.requestReturnToHome();
-            }
-            finally
-            {
-                release.countDown();
-            }
+            });
 
             assertTrue(Settle.until(failed::get, 60000), "precondition: Return Home's gate did not fail: "
                 + answering.asked());
@@ -497,39 +540,50 @@ public class testStartingAutonomyFromTheWindow
     private static void assertTheRunButtonsComeBack(String when)
     {
         Settle.until(() -> start().isEnabled() && !gracefulStop().isEnabled(), 10000);
-        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
-            gracefulStop().isEnabled())), java.util.Arrays.asList(true, false), "the run buttons " + when + " (Start,"
+        assertEquals(Components.onTheEventThread(() -> Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), Arrays.asList(true, false), "the run buttons " + when + " (Start,"
             + " Graceful Stop)");
     }
 
     /** Graceful Stop if it is still offered, then the railway at rest with nothing held. */
     private static void restsAfter(Layout layout, String how) throws Exception
     {
-        if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop(), message -> null);
+        if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop());
         assertRestsWithNothingHeld(layout, how);
     }
 
-    /** Holds the event thread until `release`, so what is posted meanwhile runs after it. */
-    private static void holdTheEventThread(CountDownLatch release)
+    /** Runs this with the event thread held, so what is posted meanwhile runs after it. */
+    private static void withTheEventThreadHeld(Components.Action doing) throws Exception
     {
-        javax.swing.SwingUtilities.invokeLater(() ->
+        final CountDownLatch release = new CountDownLatch(1);
+
+        SwingUtilities.invokeLater(() ->
         {
             try
             {
-                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                release.await(30, TimeUnit.SECONDS);
             }
             catch (InterruptedException e)
             {
                 Thread.currentThread().interrupt();
             }
         });
+
+        try
+        {
+            doing.run();
+        }
+        finally
+        {
+            release.countDown();
+        }
     }
 
     /** A program's stop of Start's run, waited for until Start's thread no longer waits for the run. */
     private static void stopsStartsRun(Layout layout)
     {
         layout.stopEveryTrainWhereItIs();
-        assertTrue(Settle.until(() -> !layout.isRunning() && noRunIsWaitedOut(), 20000),
+        assertTrue(Settle.until(() -> !layout.isRunning() && Settle.noThreadIn("waitWhileItRuns"), 20000),
             "precondition: Start's run did not end");
     }
 
@@ -542,12 +596,12 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStopUsingAutonomyDuringStartsRunOffersNoStart() throws Exception
     {
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
         try
         {
             stopUsingAutonomy();
-            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Start's run did not end");
+            assertTrue(Settle.until(() -> Settle.noThreadIn("waitWhileItRuns"), 20000), "precondition: Start's run did not end");
             Components.settle();
 
             assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
@@ -555,20 +609,8 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
-            session = ui.getAutonomySession();
+            putTheSetupBack();
         }
-    }
-
-    /**
-     * The track diagram's right-click menu starts the run, and its Gracefully Stop Autonomy brings it to rest.
-     *
-     * MUTATION: have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.
-     */
-    @Test
-    public void testTheDiagramsMenuStartsAndStopsTheRun() throws Exception
-    {
-        runAndStopFromTheDiagram();
     }
 
     /**
@@ -576,7 +618,8 @@ public class testStartingAutonomyFromTheWindow
      * rest in every group, not half of it (OB-449): Start live, the train's Remove and Autonomy Setup.
      *
      * MUTATION: leave Graceful Stop offered once pressed (drop `this.gracefulStop.setEnabled(false)` in
-     * `gracefulStopActionPerformed`), and the menu keeps Start live but loses Remove and Autonomy Setup.
+     * `gracefulStopActionPerformed`), and the menu keeps Start live but loses Remove and Autonomy Setup;
+     * or have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.
      */
     @Test
     public void testAfterAGracefulStopTheDiagramsMenuIsAtRest() throws Exception
@@ -596,14 +639,14 @@ public class testStartingAutonomyFromTheWindow
 
         assertNotNull(standing, "precondition: no train stands at a station after the run");
 
-        java.util.List<String> live = new ArrayList<>();
+        List<String> live = new ArrayList<>();
 
         for (AbstractButton item : Components.all(diagramItem(standing, I18n.t("autosetup.ui.menuStationSettings"))
             .getParent(), AbstractButton.class, b -> b.isEnabled())) live.add(item.getText());
 
         String remove = I18n.f("layout.ui.menuRemoveLocomotive", "#").split("#")[0];
 
-        assertTrue(live.containsAll(java.util.Arrays.asList(I18n.t("autosetup.ui.menuAutonomySetup"),
+        assertTrue(live.containsAll(Arrays.asList(I18n.t("autosetup.ui.menuAutonomySetup"),
             I18n.t("autolayout.ui.menuSimulateAutonomy"))) && live.stream().anyMatch(text -> text.startsWith(remove)),
             "after the trains came in, the menu on " + standing + " is not the menu at rest: " + live);
     }
@@ -621,15 +664,15 @@ public class testStartingAutonomyFromTheWindow
     {
         assertEquals(forceEnd(), null, "Force End Autonomy is offered with no run on");
 
-        Layout layout = startTheRun(() -> press(start(), message -> null));
+        Layout layout = startTheRun();
 
-        javax.swing.JMenuItem item = forceEnd();
+        JMenuItem item = forceEnd();
 
         assertNotNull(item, "Force End Autonomy is not offered while the run is on");
 
-        assertEquals(item.getForeground(), java.awt.Color.RED, "Force End Autonomy is not the other red items' red");
+        assertEquals(item.getForeground(), Color.RED, "Force End Autonomy is not the other red items' red");
 
-        press(gracefulStop(), message -> null);
+        press(gracefulStop());
 
         assertRestsWithNothingHeld(layout, "Graceful Stop");
 
@@ -646,9 +689,9 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndIsLiveWhileThePowerIsOn() throws Exception
     {
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
-        javax.swing.JMenuItem item = forceEnd();
+        JMenuItem item = forceEnd();
 
         assertTrue(item.isEnabled(), "Force End Autonomy is grayed with the track power on");
 
@@ -676,7 +719,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndIsLiveOnceThePowerOffButtonIsPressed() throws Exception
     {
-        forceEndThroughThePowerOffButton(() -> startTheRun(() -> press(start(), message -> null)), () -> null);
+        forceEndThroughThePowerOffButton(() -> startTheRun(), () -> { });
     }
 
     /**
@@ -689,14 +732,11 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndDuringATimetableResumesAtTheEntryNotYetSent() throws Exception
     {
-        Layout layout = model.getAutoLayout();
-        List<org.traincontrol.automation.TimetablePath> was = new ArrayList<>(layout.getTimetable());
-
-        try
+        keepingTheTimetable(() ->
         {
             forceEndThroughThePowerOffButton(() -> executeATimetable(), () ->
             {
-                Components.press(field("OnButton"));
+                Components.press(MainWindow.part(ui, "OnButton"));
 
                 assertTrue(Settle.until(() -> model.getPowerState(), 10000), "ON did not turn the power back on");
 
@@ -705,22 +745,15 @@ public class testStartingAutonomyFromTheWindow
                 {
                     asked.addAll(executeTimetable());
 
-                    return Settle.until(() -> layout.getTimetable().get(1).isExecuted(), 30000);
+                    Settle.until(() -> model.getAutoLayout().getTimetable().get(1).isExecuted(), 30000);
                 });
 
                 assertTrue(log.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 2)), "Execute Timetable did"
                     + " not resume at the entry the forced end left unsent: " + log);
 
                 assertEquals(asked, new ArrayList<String>(), "Execute Timetable asked after the forced end");
-
-                return null;
             });
-        }
-        finally
-        {
-            Settle.gracefully(layout, Settle.PATIENCE_MS);
-            layout.setTimetable(was);
-        }
+        });
     }
 
     /**
@@ -732,7 +765,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndWithThePowerOnStopsTheTrainsThenThePowerAndEndsTheRun() throws Exception
     {
-        forceEndWithThePowerOn(() -> startTheRun(() -> press(start(), message -> null)));
+        forceEndWithThePowerOn(() -> startTheRun());
     }
 
     /**
@@ -743,18 +776,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndDuringATimetableWithThePowerOnStopsTheTrainsThenThePowerAndEndsTheRun() throws Exception
     {
-        Layout layout = model.getAutoLayout();
-        List<org.traincontrol.automation.TimetablePath> was = new ArrayList<>(layout.getTimetable());
-
-        try
-        {
-            forceEndWithThePowerOn(() -> executeATimetable());
-        }
-        finally
-        {
-            Settle.gracefully(layout, Settle.PATIENCE_MS);
-            layout.setTimetable(was);
-        }
+        keepingTheTimetable(() -> forceEndWithThePowerOn(() -> executeATimetable()));
     }
 
     /**
@@ -770,9 +792,9 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            List<String> asked = forceEndAnswering(message -> Answering.press(I18n.t("ui.cancel")), 1);
+            List<String> asked = forceEndAnswering(pressing("ui.cancel"), 1);
 
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
                 "Force End Autonomy with the power on did not ask once");
 
             Components.settle();
@@ -814,8 +836,6 @@ public class testStartingAutonomyFromTheWindow
             }, () ->
             {
                 assertEquals(sent.get(0), new ArrayList<Integer>(), "OK with the power off sent a system command");
-
-                return null;
             });
         }
         finally
@@ -828,17 +848,17 @@ public class testStartingAutonomyFromTheWindow
      * Runs `run` with the echo on, then Force End Autonomy with the power on answered OK: asserts the one question, Stop
      * All sent before the power off, the power off, the run ended and at rest.  Puts the echo and the power back.
      */
-    private static void forceEndWithThePowerOn(java.util.concurrent.Callable<?> run) throws Exception
+    private static void forceEndWithThePowerOn(Components.Action run) throws Exception
     {
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
         try
         {
-            run.call();
+            run.run();
 
             assertTrue(model.getPowerState(), "precondition: the power is off");
 
-            javax.swing.JMenuItem item = forceEnd();
+            JMenuItem item = forceEnd();
 
             assertTrue(item != null && item.isEnabled(), "Force End Autonomy is not live with the power on: "
                 + (item == null ? "absent" : item.getToolTipText()));
@@ -847,13 +867,13 @@ public class testStartingAutonomyFromTheWindow
             List<String> asked = new ArrayList<>();
             List<String> log = logged(() ->
             {
-                asked.addAll(forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1));
+                asked.addAll(forceEndAnswering(pressing("ui.ok"), 1));
 
                 // The end is posted by a worker once the power is off
-                return Settle.until(() -> !model.getPowerState() && !ui.isAutonomyBusy(), Settle.PATIENCE_MS);
+                Settle.until(() -> !model.getPowerState() && !ui.isAutonomyBusy(), Settle.PATIENCE_MS);
             });
 
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
                 "Force End Autonomy with the power on did not ask once");
 
             assertStopAllThenThePowerOffEndedTheRun(sent, log, "Force End Autonomy with the power on");
@@ -869,9 +889,9 @@ public class testStartingAutonomyFromTheWindow
     /** Stop All sent before the power off, the power off, the forced end logged and the run at rest after `how`. */
     private static void assertStopAllThenThePowerOffEndedTheRun(List<Integer> sent, List<String> log, String how)
     {
-        int halt = sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT);
+        int halt = sent.indexOf(CS2Message.CMD_SYSSUB_HALT);
 
-        assertTrue(halt >= 0 && sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP) > halt,
+        assertTrue(halt >= 0 && sent.indexOf(CS2Message.CMD_SYSSUB_STOP) > halt,
             "Stop All was not sent before the power off: " + sent);
 
         assertFalse(model.getPowerState(), "the power is still on");
@@ -884,7 +904,7 @@ public class testStartingAutonomyFromTheWindow
     /** The sub command of each system command sent from now on, in order, until the observer is cleared. */
     private static List<Integer> sentSystemCommands()
     {
-        List<Integer> sent = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<Integer> sent = Collections.synchronizedList(new ArrayList<>());
 
         model.setSentMessageObserver(m ->
         {
@@ -898,32 +918,32 @@ public class testStartingAutonomyFromTheWindow
      * Starts a run with the echo on, presses Power OFF, then Force End Autonomy answered OK, and runs `after` once the
      * run rests; puts the echo and the power back.
      */
-    private static void forceEndThroughThePowerOffButton(java.util.concurrent.Callable<?> run,
-        java.util.concurrent.Callable<?> after) throws Exception
+    private static void forceEndThroughThePowerOffButton(Components.Action run,
+        Components.Action after) throws Exception
     {
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
         try
         {
-            run.call();
+            run.run();
 
-            Components.press(field("PowerOff"));
+            Components.press(MainWindow.part(ui, "PowerOff"));
 
             assertTrue(Settle.until(() -> !model.getPowerState(), 10000), "Power OFF did not turn the power off");
 
-            javax.swing.JMenuItem item = forceEnd();
+            JMenuItem item = forceEnd();
 
             assertTrue(item != null && item.isEnabled(), "Force End Autonomy is not live with the power off: "
                 + (item == null ? "absent" : item.getToolTipText()));
 
-            List<String> log = logged(() -> forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1));
+            List<String> log = logged(() -> forceEndAnswering(pressing("ui.ok"), 1));
 
             assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
                 + log);
 
             assertRestsWithNothingHeld(model.getAutoLayout(), "Force End Autonomy");
 
-            after.call();
+            after.run();
         }
         finally
         {
@@ -932,14 +952,31 @@ public class testStartingAutonomyFromTheWindow
         }
     }
 
+    /** Runs a claim that gives the railway a timetable of its own, ends its run and puts the old timetable back. */
+    private static void keepingTheTimetable(Components.Action claim) throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+        List<TimetablePath> was = new ArrayList<>(layout.getTimetable());
+
+        try
+        {
+            claim.run();
+        }
+        finally
+        {
+            Settle.gracefully(layout, Settle.PATIENCE_MS);
+            layout.setTimetable(was);
+        }
+    }
+
     /**
      * A timetable of two standing trains, each to a free station, the second held back a minute; Execute Timetable, and
      * returns once the first has arrived, the run waiting for the second.
      */
-    private static Object executeATimetable() throws Exception
+    private static void executeATimetable() throws Exception
     {
         Layout layout = model.getAutoLayout();
-        List<org.traincontrol.automation.TimetablePath> entries = new ArrayList<>();
+        List<TimetablePath> entries = new ArrayList<>();
 
         for (Point from : layout.getPoints())
         {
@@ -952,7 +989,7 @@ public class testStartingAutonomyFromTheWindow
 
                 if (way == null || way.isEmpty()) continue;
 
-                entries.add(new org.traincontrol.automation.TimetablePath(from.getCurrentLocomotive(), way, 0));
+                entries.add(new TimetablePath(from.getCurrentLocomotive(), way, 0));
                 break;
             }
 
@@ -971,15 +1008,13 @@ public class testStartingAutonomyFromTheWindow
 
         assertTrue(ui.isAutonomyBusy() && !entries.get(1).isExecuted(), "precondition: the run is not waiting for the"
             + " second entry");
-
-        return null;
     }
 
     /** Presses Execute Timetable, Yes to the armed-routes warning, and returns any other question asked. */
     private static List<String> executeTimetable() throws Exception
     {
         String routes = I18n.t("route.ui.confirmConditionalRoutesActiveProceed");
-        List<String> asked = press(field("executeTimetable"), message -> message.equals(routes)
+        List<String> asked = press(MainWindow.part(ui, "executeTimetable"), message -> message.equals(routes)
             ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0));
 
         asked.remove(routes);
@@ -995,15 +1030,15 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndCanceledChangesNothing() throws Exception
     {
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        Map<Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
 
         try
         {
             List<String> asked = new ArrayList<>();
             List<String> log = logged(() -> asked.addAll(forceEndAnswering(
-                message -> Answering.press(I18n.t("ui.cancel")), 1)));
+                pressing("ui.cancel"), 1)));
 
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
                 "Force End Autonomy did not ask first");
 
             assertTrue(model.getAutoLayout().isAutoRunning() && underWay.equals(model.getAutoLayout()
@@ -1029,18 +1064,16 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndRecordsEachMovingTrainAtItsNextStation() throws Exception
     {
-        forceEndAHeldRun(message -> Answering.press(I18n.t("ui.ok")), () ->
+        forceEndAHeldRun(pressing("ui.ok"), () ->
         {
             power(true);
 
-            Layout layout = startTheRun(() -> press(start(), message -> null));
-            org.traincontrol.base.Locomotive train = layout.getActiveLocomotives().keySet().iterator().next();
+            Layout layout = startTheRun();
+            Locomotive train = layout.getActiveLocomotives().keySet().iterator().next();
 
             assertFalse(Settle.until(() -> !layout.getActiveLocomotives().containsKey(train)
                 || layout.getReachedMilestones(train) == null || layout.getReachedMilestones(train).size() > 1, 3000),
                 "the new run's " + train.getName() + " passed a sensor nothing answered");
-
-            return null;
         });
     }
 
@@ -1077,7 +1110,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testEndTheRunNowWithThePowerOnOnlySaysWhy() throws Exception
     {
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        Map<Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
         Layout layout = model.getAutoLayout();
 
         try
@@ -1087,8 +1120,6 @@ public class testStartingAutonomyFromTheWindow
             List<String> log = logged(() ->
             {
                 layout.runs().endTheRunNow();
-
-                return null;
             });
 
             assertTrue(log.contains(I18n.t("autolayout.log.runNotEndedPowerOn")) && !log.contains(I18n.t(
@@ -1115,15 +1146,10 @@ public class testStartingAutonomyFromTheWindow
     {
         forceEndAHeldRun(message ->
         {
-            Components.onTheEventThread(() ->
-            {
-                gracefulStop().doClick();
-
-                return null;
-            });
+            Components.run(() -> gracefulStop().doClick());
 
             return Answering.press(I18n.t("ui.ok"));
-        }, () -> null);
+        }, () -> { });
     }
 
     /**
@@ -1136,7 +1162,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndAfterTheRunEndedLeavesItAlone() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
+        Layout layout = startTheRun();
 
         power(false);
 
@@ -1192,10 +1218,9 @@ public class testStartingAutonomyFromTheWindow
             {
                 asked.addAll(powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.ok")),
                     () -> !model.getPowerState() && !ui.isAutonomyBusy()));
-                return null;
             });
 
-            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
+            assertEquals(asked, Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
                 I18n.t("autosetup.ui.confirmForceEndPowerOn")), "OK with the power back on did not ask the power-on question");
 
             assertStopAllThenThePowerOffEndedTheRun(sent, log, "Force End Autonomy with the power back on");
@@ -1223,10 +1248,10 @@ public class testStartingAutonomyFromTheWindow
         {
             List<String> asked = powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.cancel")), () -> true);
 
-            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
+            assertEquals(asked, Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
                 I18n.t("autosetup.ui.confirmForceEndPowerOn")), "OK with the power back on did not ask the power-on question");
-            assertFalse(sent.contains(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT)
-                || sent.contains(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP),
+            assertFalse(sent.contains(CS2Message.CMD_SYSSUB_HALT)
+                || sent.contains(CS2Message.CMD_SYSSUB_STOP),
                 "Cancel at the power-on question sent Stop All or the power off: " + sent);
             assertTrue(model.getPowerState(), "Cancel at the power-on question turned the power off");
             assertTrue(ui.isAutonomyBusy(), "Cancel at the power-on question ended the run");
@@ -1244,7 +1269,7 @@ public class testStartingAutonomyFromTheWindow
      * and no question is open.
      */
     private static List<String> powerOnAtThePlainQuestion(Answering.Answer then,
-        java.util.function.BooleanSupplier done) throws Exception
+        BooleanSupplier done) throws Exception
     {
         try (Answering answering = Answering.start(message ->
         {
@@ -1266,8 +1291,8 @@ public class testStartingAutonomyFromTheWindow
             Components.press(forceEnd());
             Settle.until(() -> answering.asked().size() > 2 || answering.asked().size() == 2 && done.getAsBoolean(),
                 Settle.PATIENCE_MS);
-            Settle.until(() -> java.util.Arrays.stream(java.awt.Window.getWindows()).noneMatch(window ->
-                window instanceof javax.swing.JDialog && window.isShowing()), Settle.PATIENCE_MS);
+            Settle.until(() -> Arrays.stream(Window.getWindows()).noneMatch(window ->
+                window instanceof JDialog && window.isShowing()), Settle.PATIENCE_MS);
             Components.settle();
             return new ArrayList<>(answering.asked());
         }
@@ -1292,7 +1317,7 @@ public class testStartingAutonomyFromTheWindow
 
             List<String> asked = forceEndAnswering(message -> Answering.pressAt(0), 2);
 
-            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEndPowerOn"),
+            assertEquals(asked, Arrays.asList(I18n.t("autosetup.ui.confirmForceEndPowerOn"),
                 I18n.t("autosetup.ui.errorForceEndPowerStayedOn")), "a lost power off did not say so");
 
             assertTrue(model.getPowerState() && model.getAutoLayout().isAutoRunning(),
@@ -1354,10 +1379,9 @@ public class testStartingAutonomyFromTheWindow
     {
         throughAPageWindow(page -> theNextRunShowsIn(page, "open while the pages were read again", between ->
         {
-            final java.util.concurrent.atomic.AtomicInteger underWay =
-                (java.util.concurrent.atomic.AtomicInteger) Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
+            final AtomicInteger underWay = MainWindow.part(ui, "refreshesUnderWay");
 
-            javax.swing.SwingUtilities.invokeAndWait(ui::layoutEditingCompleteFromTheEditor);
+            Components.run(() -> ui.layoutEditingCompleteFromTheEditor());
 
             assertTrue(Components.waitFor(() -> underWay.get() == 0, 30000), "precondition: the pages were not read again");
 
@@ -1378,12 +1402,12 @@ public class testStartingAutonomyFromTheWindow
     {
         throughAPageWindow(page -> theNextRunShowsIn(page, "open through a follow the editor held back", between ->
         {
-            final java.awt.Window editor = openTheAutonomyEditor();
+            final LayoutEditor editor = openTheAutonomyEditor();
             final Object before = sessionNow();
 
             aPageChangedOnDisk();
 
-            press(Components.withText(editor, I18n.t("layout.ui.saveChanges")), message -> null);
+            press(Components.withText(editor, I18n.t("layout.ui.saveChanges")));
 
             assertTrue(Settle.until(() -> !editor.isDisplayable(), 30000), "precondition: Save left the editor open");
 
@@ -1421,7 +1445,7 @@ public class testStartingAutonomyFromTheWindow
 
     private interface InAPageWindow
     {
-        void run(org.traincontrol.gui.layout.LayoutPopupWindow page) throws Exception;
+        void run(LayoutPopupWindow page) throws Exception;
     }
 
     /**
@@ -1430,13 +1454,13 @@ public class testStartingAutonomyFromTheWindow
      */
     private static void throughAPageWindow(InAPageWindow claim) throws Exception
     {
-        org.traincontrol.gui.layout.LayoutPopupWindow page = null;
+        LayoutPopupWindow page = null;
 
         try
         {
-            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final LayoutPopupWindow opened = page = PageWindow.open(ui);
 
-            startTheRun(() -> press(start(), message -> null));
+            startTheRun();
 
             assertTrue(Settle.until(() -> squaresShowing(opened, true) > 0, 30000), "precondition: the page window shows"
                 + " no train's path during the run");
@@ -1445,26 +1469,23 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.AskingWindows.closeThePage(page);
+            PageWindow.close(page);
 
-            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
-
-            // A reset makes the window a new session, which the other claims edit
-            session = ui.getAutonomySession();
+            putTheSetupBack();
         }
     }
 
     /** Lets the run rest, does `between`, and asserts the page window shows the next run's path. */
-    private static void theNextRunShowsIn(org.traincontrol.gui.layout.LayoutPopupWindow page, String how, InAPageWindow between)
+    private static void theNextRunShowsIn(LayoutPopupWindow page, String how, InAPageWindow between)
         throws Exception
     {
-        press(gracefulStop(), message -> null);
+        press(gracefulStop());
 
         assertTrue(Settle.idle(model.getAutoLayout(), Settle.PATIENCE_MS), "precondition: the first run did not rest");
 
         between.run(page);
 
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
         // Every square the registry published a path for, and only those
         assertTrue(Settle.until(() -> squaresShowing(page, true) > 0 && squaresShowing(page, true) == pathPublishedIn(page),
@@ -1474,25 +1495,16 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /** The autonomy editor, opened on the main page as the Autonomy menu opens it. */
-    private static java.awt.Window openTheAutonomyEditor() throws Exception
+    private static LayoutEditor openTheAutonomyEditor() throws Exception
     {
-        javax.swing.SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage("1 - Main"));
+        SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage("1 - Main"));
 
-        final java.awt.Window[] open = new java.awt.Window[1];
-
-        assertTrue(Components.waitFor(() ->
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window.isShowing() && window instanceof org.traincontrol.gui.layouteditor.LayoutEditor) open[0] = window;
-            }
-
-            return open[0] != null;
-        }, 60000), "precondition: the autonomy editor did not open");
+        assertTrue(Components.waitFor(() -> EditorWindow.editorOn("1 - Main") != null
+            && EditorWindow.editorOn("1 - Main").isShowing(), 60000), "precondition: the autonomy editor did not open");
 
         Components.settle();
 
-        return open[0];
+        return EditorWindow.editorOn("1 - Main");
     }
 
     /**
@@ -1502,33 +1514,33 @@ public class testStartingAutonomyFromTheWindow
      */
     private static void aPageChangedOnDisk() throws Exception
     {
-        final java.nio.file.Path file = sandbox.getFolder().toPath().resolve("config/gleisbilder/1 - Main.cs2");
-        final byte[] asItWas = java.nio.file.Files.readAllBytes(file);
-        final String text = new String(asItWas, java.nio.charset.StandardCharsets.ISO_8859_1);
+        final Path file = sandbox.getFolder().toPath().resolve("config/gleisbilder/1 - Main.cs2");
+        final byte[] asItWas = Files.readAllBytes(file);
+        final String text = new String(asItWas, StandardCharsets.ISO_8859_1);
         final Object before = sessionNow();
 
         assertTrue(text.contains(".text=Inner Loop"), "precondition: the page has no label Inner Loop");
 
         try
         {
-            java.nio.file.Files.write(file, text.replace(".text=Inner Loop", ".text=Inner Loop " + System.nanoTime())
-                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            Files.write(file, text.replace(".text=Inner Loop", ".text=Inner Loop " + System.nanoTime())
+                .getBytes(StandardCharsets.ISO_8859_1));
 
-            final org.traincontrol.base.LayoutDiagram shown = Components.onTheEventThread(() -> ui.shownDiagram());
+            final LayoutDiagram shown = Components.onTheEventThread(() -> ui.shownDiagram());
 
             model.refreshLayouts();
 
             // As a sync ends: the windows drawn again at once, the follow posted
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(shown));
+            Components.run(() -> ui.redrawRouteSquaresOrRebuild(shown));
 
             Settle.theDiagram(ui);
         }
         finally
         {
-            java.nio.file.Files.write(file, asItWas);
+            Files.write(file, asItWas);
         }
 
-        assertTrue((Boolean) Reflect.get(TrainControlUI.class, ui, "pagesToFollow"),
+        assertTrue(MainWindow.<Boolean>part(ui, "pagesToFollow"),
             "precondition: the editor did not hold the follow back");
 
         assertTrue(sessionNow() == before, "precondition: the follow reset the session under the editor");
@@ -1561,15 +1573,15 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStopUsingAutonomyDuringAGracefulStopOffersNoStart() throws Exception
     {
-        final Layout layout = startTheRun(() -> press(start(), message -> null));
+        final Layout layout = startTheRun();
 
         try
         {
-            press(gracefulStop(), message -> null);
+            press(gracefulStop());
             assertTrue(layout.isRunning(), "precondition: the trains came to rest before Stop Using Autonomy");
 
             stopUsingAutonomy();
-            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Graceful Stop's worker did not"
+            assertTrue(Settle.until(() -> Settle.noThreadIn("waitWhileItRuns"), 20000), "precondition: Graceful Stop's worker did not"
                 + " end");
             Components.settle();
 
@@ -1578,25 +1590,16 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
-            session = ui.getAutonomySession();
+            putTheSetupBack();
         }
-    }
-
-    /** Whether no thread waits out a run: Start's and Graceful Stop's workers have given their buttons back. */
-    private static boolean noRunIsWaitedOut()
-    {
-        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> java.util.Arrays.stream(trace)
-            .anyMatch(f -> f.getMethodName().equals("waitWhileItRuns")));
     }
 
     /** Stop Using Autonomy, as the Autonomy menu's item does it, answering Yes to stopping the trains. */
     private static void stopUsingAutonomy() throws Exception
     {
-        try (Answering answering = Answering.start(message ->
-            Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
+        try (Answering answering = Answering.start(pressing("ui.yes")))
         {
-            javax.swing.SwingUtilities.invokeLater(() -> ui.autonomyLifecycle().unloadAutonomy());
+            SwingUtilities.invokeLater(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertTrue(Settle.until(() -> ui.getActiveDiagramConfiguration() == null, 30000), "precondition: Stop Using"
                 + " Autonomy left a setup loaded: " + answering.asked());
@@ -1605,12 +1608,20 @@ public class testStartingAutonomyFromTheWindow
         }
     }
 
+    /** The setup loaded again if a claim left none, and the window's session, new after a reset, for the other claims. */
+    private static void putTheSetupBack() throws Exception
+    {
+        if (ui.getActiveDiagramConfiguration() == null) loadAgain();
+
+        session = ui.getAutonomySession();
+    }
+
     /** Loads the setup the class opened with, as choosing it in the Autonomy menu does, simulated. */
     private static void loadAgain() throws Exception
     {
         final String name = session.getStore().getActiveConfiguration();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(name, false));
+        Components.run(() -> ui.getAutonomyViewerPanel().load(name, false));
 
         assertTrue(Settle.until(() -> name.equals(ui.getActiveDiagramConfiguration()), 30000), "precondition: " + name
             + " did not load");
@@ -1621,30 +1632,30 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /** How many of a window's squares show a path ahead (`ahead`), or anything of a run at all. */
-    private static int squaresShowing(java.awt.Window window, boolean ahead)
+    private static int squaresShowing(Window window, boolean ahead)
     {
         return squaresWhere(window, (key, shown) -> shown != null && (!ahead || ahead(shown)));
     }
 
     /** How many of a window's squares the registry last published a path ahead for. */
-    private static int pathPublishedIn(java.awt.Window window)
+    private static int pathPublishedIn(Window window)
     {
         return squaresWhere(window, (key, shown) -> key != null && ahead(ui.getDiagramTileRegistry().overlayAt(key)));
     }
 
     /** How many of a window's squares pass `which`, given each one's square and what it shows. */
-    private static int squaresWhere(java.awt.Window window,
-        java.util.function.BiPredicate<TileKey, org.traincontrol.automationui.TileOverlay> which)
+    private static int squaresWhere(Window window,
+        BiPredicate<TileKey, TileOverlay> which)
     {
         return Components.onTheEventThread(() ->
         {
             int count = 0;
 
-            for (org.traincontrol.gui.layout.LayoutLabel square
-                : Components.all(window, org.traincontrol.gui.layout.LayoutLabel.class, label -> true))
+            for (LayoutLabel square
+                : Components.all(window, LayoutLabel.class, label -> true))
             {
-                if (which.test((TileKey) Reflect.get(org.traincontrol.gui.layout.LayoutLabel.class, square, "square"),
-                    (org.traincontrol.automationui.TileOverlay) Reflect.get(org.traincontrol.gui.layout.LayoutLabel.class, square,
+                if (which.test((TileKey) Reflect.get(LayoutLabel.class, square, "square"),
+                    (TileOverlay) Reflect.get(LayoutLabel.class, square,
                     "autonomyOverlay"))) count++;
             }
 
@@ -1652,10 +1663,10 @@ public class testStartingAutonomyFromTheWindow
         });
     }
 
-    private static boolean ahead(org.traincontrol.automationui.TileOverlay overlay)
+    private static boolean ahead(TileOverlay overlay)
     {
         return overlay != null && overlay.getSegments().stream().anyMatch(each ->
-            each.getState() == org.traincontrol.automationui.TileOverlay.State.ACTIVE);
+            each.getState() == TileOverlay.State.ACTIVE);
     }
 
     /** The captions on screen drawn as a destination (a caption with no text draws nothing), with their windows. */
@@ -1665,13 +1676,13 @@ public class testStartingAutonomyFromTheWindow
         {
             List<String> out = new ArrayList<>();
 
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
                 if (!window.isShowing()) continue;
 
-                for (javax.swing.JLabel caption : Components.all(window, javax.swing.JLabel.class, label ->
+                for (JLabel caption : Components.all(window, JLabel.class, label ->
                     label.isShowing() && label.getText() != null && !label.getText().isEmpty()
-                    && org.traincontrol.gui.layout.StationCaption.isDestination(label.getBackground())))
+                    && StationCaption.isDestination(label.getBackground())))
                 {
                     out.add(caption.getText() + " in " + window.getClass().getSimpleName());
                 }
@@ -1691,7 +1702,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGStartsTheRun() throws Exception
     {
-        startTheRun(() -> control(KeyEvent.VK_G, message -> null));
+        startTheRun(() -> control(KeyEvent.VK_G));
     }
 
     /**
@@ -1703,9 +1714,9 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlQLetsTheRunComeToRest() throws Exception
     {
-        Layout layout = startTheRun(() -> press(start(), message -> null));
+        Layout layout = startTheRun();
 
-        control(KeyEvent.VK_Q, message -> null);
+        control(KeyEvent.VK_Q);
 
         assertRestsWithNothingHeld(layout, "Control+Q");
     }
@@ -1720,20 +1731,20 @@ public class testStartingAutonomyFromTheWindow
     public void testControlQAsStartIsPressedStartsNothing() throws Exception
     {
         final Layout layout = model.getAutoLayout();
-        final Object claims = Reflect.get(Layout.class, layout, "claims");
-        final java.awt.Component keys = field("KeyboardTab");
+        final Object claims = claimsOn(layout);
+        final Component keys = keyboard();
 
         try (Answering answering = Answering.start(message -> null))
         {
             Components.onTheEventThread(() ->
             {
                 start().doClick(0);
-                for (java.awt.event.KeyListener each : keys.getKeyListeners()) each.keyPressed(controlAnd(keys, KeyEvent.VK_Q));
+                for (KeyListener each : keys.getKeyListeners()) each.keyPressed(controlAnd(keys, KeyEvent.VK_Q));
                 return start().isEnabled();
             });
             Settle.until(() -> start().isEnabled() || layout.isAutoRunning(), 15000);
             Components.settle();
-            assertEquals(Reflect.get(Layout.class, layout, "claims"), claims, "Start claimed a run after Control+Q: "
+            assertEquals(claimsOn(layout), claims, "Start claimed a run after Control+Q: "
                 + answering.asked());
         }
         assertRestsWithNothingHeld(layout, "Control+Q just after Start");
@@ -1748,18 +1759,18 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGWithThePowerOffSaysWhyOnScreen() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         try
         {
-            assertEquals(control(KeyEvent.VK_G, message -> null), java.util.Collections.singletonList(
+            assertEquals(control(KeyEvent.VK_G), Collections.singletonList(
                 I18n.t("autolayout.ui.powerOnToStart")), "Control+G with the power off did not say why on screen, once");
 
             assertFalse(model.getAutoLayout().isAutoRunning(), "Control+G started the run with the power off");
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
         }
     }
 
@@ -1784,21 +1795,19 @@ public class testStartingAutonomyFromTheWindow
 
         assertNotNull(station, "precondition: no named station");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.getStore().setPointName(station, "");
             session.rebuild();
-
-            return null;
         });
 
         Components.settle();
 
         assertTrue(Components.onTheEventThread(() -> ui.autonomyHasErrors()), "precondition: the setup has no error");
 
-        String why = Components.onTheEventThread(() -> Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
+        String why = Components.onTheEventThread(() -> MainWindow.<String>call(ui, "whyAutonomyWillNotStart"));
 
-        assertEquals(control(KeyEvent.VK_G, message -> null), java.util.Collections.singletonList(why),
+        assertEquals(control(KeyEvent.VK_G), Collections.singletonList(why),
             "Control+G over a setup with errors did not say why on screen, once");
         assertFalse(model.getAutoLayout().isAutoRunning(), "Control+G started the run over a setup with errors");
     }
@@ -1812,29 +1821,27 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGHeldSaysWhyOnce() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         try
         {
             offerReturnHome();
 
-            final java.awt.Component keyboard = field("KeyboardTab");
-
-            final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
+            final AtomicBoolean repeated = new AtomicBoolean();
 
             List<String> asked = control(KeyEvent.VK_G, message ->
             {
-                if (repeated.compareAndSet(false, true)) repeat(keyboard, KeyEvent.VK_G, KeyEvent.VK_H);
+                if (repeated.compareAndSet(false, true)) repeat(keyboard(), KeyEvent.VK_G, KeyEvent.VK_H);
 
                 return null;
             });
 
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
                 "Control+G held said more over its own message");
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
         }
     }
 
@@ -1847,24 +1854,22 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGOnAPageWindowSaysWhyOverItOnce() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
-        org.traincontrol.gui.layout.LayoutPopupWindow page = null;
+        LayoutPopupWindow page = null;
 
         try
         {
-            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final LayoutPopupWindow opened = page = PageWindow.open(ui);
 
-            final java.awt.Component keyboard = field("KeyboardTab");
-
-            final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
+            final AtomicBoolean repeated = new AtomicBoolean();
 
             try (Answering answering = Answering.start(message ->
             {
                 if (repeated.compareAndSet(false, true))
                 {
                     repeat(opened, KeyEvent.VK_G, KeyEvent.VK_H);
-                    repeat(keyboard, KeyEvent.VK_G);
+                    repeat(keyboard(), KeyEvent.VK_G);
                 }
 
                 return null;
@@ -1876,17 +1881,17 @@ public class testStartingAutonomyFromTheWindow
 
                 Components.settle();
 
-                assertEquals(answering.asked(), java.util.Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
+                assertEquals(answering.asked(), Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
                     "Control+G on a page window did not say why once");
 
-                support.AskingWindows.assertSaid(answering.questions().get(0), opened, I18n.t("autolayout.ui.powerOnToStart"));
+                Questions.assertSaid(answering.questions().get(0), opened, I18n.t("autolayout.ui.powerOnToStart"));
             }
         }
         finally
         {
-            support.AskingWindows.closeThePage(page);
+            PageWindow.close(page);
 
-            support.SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
         }
     }
 
@@ -1899,20 +1904,20 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlHWithThePowerOffSaysWhyOnScreen() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         try
         {
             List<Boolean> grayed = offerReturnHome();
 
-            assertEquals(control(KeyEvent.VK_H, message -> null), java.util.Collections.singletonList(
+            assertEquals(control(KeyEvent.VK_H), Collections.singletonList(
                 I18n.t("autolayout.ui.powerOnToStart")), "Control+H with the power off did not say why on screen, once");
 
             assertEquals(grayed, new ArrayList<Boolean>(), "Control+H with the power off set off for home");
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
         }
     }
 
@@ -1925,16 +1930,13 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGWhileTrainsAreBusyOnlySaysSo() throws Exception
     {
-        Reflect.RunField planning = Reflect.runField("stagingFlowActive");
-
-        java.util.concurrent.atomic.AtomicInteger sending = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
-            Layout.class, model.getAutoLayout(), "locomotiveThreads");
+        AtomicInteger sending = (AtomicInteger) Reflect.get(Layout.class, model.getAutoLayout(), "locomotiveThreads");
 
         for (String busy : new String[] {"Return Home planning", "a hand send", "a run"})
         {
-            if (busy.startsWith("Return")) planning.set(ui, true);
+            if (busy.startsWith("Return")) Reflect.setRun(ui, "stagingFlowActive", true);
             else if (busy.startsWith("a hand")) sending.incrementAndGet();
-            else startTheRun(() -> press(start(), message -> null));
+            else startTheRun();
 
             boolean offered = start().isEnabled();
 
@@ -1943,7 +1945,7 @@ public class testStartingAutonomyFromTheWindow
 
             try (Answering answering = Answering.start(message -> null))
             {
-                List<String> said = logged(() -> { control(KeyEvent.VK_G); return null; });
+                List<String> said = logged(() -> pressControlAnd(KeyEvent.VK_G));
 
                 // Start's worker says its refusals a moment later
                 answering.awaitAsked(1, 3000);
@@ -1956,7 +1958,7 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                if (busy.startsWith("Return")) planning.set(ui, false);
+                if (busy.startsWith("Return")) Reflect.setRun(ui, "stagingFlowActive", false);
                 else if (busy.startsWith("a hand")) sending.decrementAndGet();
             }
         }
@@ -1977,17 +1979,11 @@ public class testStartingAutonomyFromTheWindow
 
         Components.settle();
 
-        final String home = (String) Reflect.method(home().getClass(), "describeStagingOutcome",
-            org.traincontrol.automation.HomeStaging.Outcome.class, List.class).invoke(home(),
-            org.traincontrol.automation.HomeStaging.Outcome.ALREADY_HOME, null);
+        final String home = whyNotHome(HomeStaging.Outcome.ALREADY_HOME);
 
-        Components.onTheEventThread(() ->
-        {
-            ((AutonomyLifecycle.Main) ui).disableReturnHome(home);
-            return null;
-        });
+        Components.run(() -> ((AutonomyLifecycle.Main) ui).disableReturnHome(home));
 
-        final JButton button = field("returnHomeButton");
+        final JButton button = returnHome();
 
         assertFalse(button.isEnabled(), "Return Home refused left the button offered");
 
@@ -1996,7 +1992,7 @@ public class testStartingAutonomyFromTheWindow
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H, message -> null)));
+        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H, not offered, asked something");
 
@@ -2015,15 +2011,15 @@ public class testStartingAutonomyFromTheWindow
         List<Boolean> grayed = offerReturnHome();
 
         assertEquals(control(KeyEvent.VK_H,
-            message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]))),
-            java.util.Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
+            pressing("ui.no")),
+            Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
             "Control+H did not ask first, or asked more");
 
         assertEquals(grayed, new ArrayList<Boolean>(), "Control+H answered No set off for home");
 
         try (Answering answering = Answering.start(message -> null))
         {
-            control(KeyEvent.VK_H);
+            pressControlAnd(KeyEvent.VK_H);
 
             assertEquals(answering.asked().get(0), I18n.t("autolayout.ui.confirmReturnToHome"),
                 "Control+H did not ask first");
@@ -2048,21 +2044,18 @@ public class testStartingAutonomyFromTheWindow
     {
         offerReturnHome();
 
-        final java.awt.Component keyboard = field("KeyboardTab");
-
-        final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean repeated = new AtomicBoolean();
 
         List<String> asked = control(KeyEvent.VK_H, message ->
         {
             // The repeat, delivered while the question is up and before it is answered
-            if (repeated.compareAndSet(false, true)) javax.swing.SwingUtilities.invokeLater(() -> keyboard.dispatchEvent(
-                new KeyEvent(keyboard, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK,
-                    KeyEvent.VK_H, 'H')));
+            if (repeated.compareAndSet(false, true)) SwingUtilities.invokeLater(() ->
+                keyboard().dispatchEvent(controlAnd(keyboard(), KeyEvent.VK_H)));
 
-            return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]));
+            return Answering.press(Questions.NO);
         });
 
-        assertEquals(asked, java.util.Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
+        assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
             "Control+H held asked again over its own question");
     }
 
@@ -2074,11 +2067,11 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlHDuringARunOnlySaysSo() throws Exception
     {
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H, message -> null)));
+        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H during the run asked something");
 
@@ -2094,7 +2087,7 @@ public class testStartingAutonomyFromTheWindow
     public void testTheRunButtonsTooltipsNameTheirKeys() throws Exception
     {
         assertTrue(Components.onTheEventThread(start()::getToolTipText).endsWith("(Ctrl+G)."), "Start's tooltip has no key");
-        assertTrue(Components.onTheEventThread(((JButton) field("gracefulStop"))::getToolTipText).endsWith("(Ctrl+Q)."),
+        assertTrue(Components.onTheEventThread(gracefulStop()::getToolTipText).endsWith("(Ctrl+Q)."),
             "Graceful Stop's tooltip has no key");
     }
 
@@ -2114,28 +2107,34 @@ public class testStartingAutonomyFromTheWindow
 
         for (String[] row : rows) assertKey(diagramItem(square, I18n.t(row[0])), row[1]);
 
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
         assertKey(diagramItem(square, I18n.t("autolayout.ui.menuStopAutonomyGracefully")), "stop autonomy gracefully");
     }
 
     private static void assertKey(AbstractButton item, String row)
     {
-        javax.swing.KeyStroke keys = TrainControlUI.KeyShortcuts.named(row).stroke();
+        KeyStroke keys = TrainControlUI.KeyShortcuts.named(row).stroke();
 
-        assertEquals(((javax.swing.JMenuItem) item).getAccelerator(), keys, item.getText() + " does not show " + row);
+        assertEquals(((JMenuItem) item).getAccelerator(), keys, item.getText() + " does not show " + row);
 
-        assertEquals(item.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).get(keys), "none",
+        assertEquals(item.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(keys), "none",
             item.getText() + " acts on its key itself");
     }
 
+    /** Presses Control and a key on the window, closing whatever it asks, and gives what it asked. */
+    private static List<String> control(int key) throws Exception
+    {
+        return control(key, message -> null);
+    }
+
     /** Presses Control and a key on the window, answering by the rule, and gives what it asked. */
-    private static List<String> control(int key, java.util.function.Function<String, Answering.Answer> rule)
+    private static List<String> control(int key, Function<String, Answering.Answer> rule)
         throws Exception
     {
         try (Answering answering = Answering.start(rule))
         {
-            control(key);
+            pressControlAnd(key);
 
             Components.settle();
 
@@ -2144,18 +2143,16 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /** The press itself, with the window on screen: the focus manager drops a key for a window that is not showing. */
-    private static void control(int key) throws Exception
+    private static void pressControlAnd(int key) throws Exception
     {
         onScreen(() ->
         {
-            Keys.press(field("KeyboardTab"), key, InputEvent.CTRL_DOWN_MASK);
-
-            return null;
+            Keys.press(keyboard(), key, InputEvent.CTRL_DOWN_MASK);
         });
     }
 
     /** Control and this key pressed on a component. */
-    private static KeyEvent controlAnd(java.awt.Component on, int key)
+    private static KeyEvent controlAnd(Component on, int key)
     {
         return new KeyEvent(on, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK, key, (char) key);
     }
@@ -2164,42 +2161,46 @@ public class testStartingAutonomyFromTheWindow
      * Control and these keys as a held key's repeats reach the component's own listeners, posted, so a repeat sent while
      * a message is up lands before it is answered: past the modal message, which keeps one posted through the queue.
      */
-    private static void repeat(java.awt.Component on, int... keys)
+    private static void repeat(Component on, int... keys)
     {
-        javax.swing.SwingUtilities.invokeLater(() ->
+        SwingUtilities.invokeLater(() ->
         {
-            for (int key : keys) for (java.awt.event.KeyListener each : on.getKeyListeners()) each.keyPressed(controlAnd(on, key));
+            for (int key : keys) for (KeyListener each : on.getKeyListeners()) each.keyPressed(controlAnd(on, key));
         });
     }
 
     /** The window's Return Home controller, which words its outcomes. */
-    private static Object home() throws Exception
+    private static ReturnHomeController home()
     {
-        return Reflect.get(TrainControlUI.class, ui, "returnHomeController");
+        return MainWindow.part(ui, "returnHomeController");
+    }
+
+    /** What the program says of a trip home that comes to this. */
+    private static String whyNotHome(HomeStaging.Outcome outcome)
+    {
+        return Reflect.call(ReturnHomeController.class, home(), "describeStagingOutcome", outcome, null);
     }
 
     /** The sentence for trains running, as Return Home's button says it. */
-    private static String running() throws Exception
+    private static String running()
     {
-        return (String) Reflect.method(home().getClass(), "describeStagingOutcome",
-            org.traincontrol.automation.HomeStaging.Outcome.class, List.class).invoke(home(),
-            org.traincontrol.automation.HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null);
+        return whyNotHome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING);
     }
 
     /** What the window logs while this runs. */
-    private static List<String> logged(java.util.concurrent.Callable<?> doThis) throws Exception
+    private static List<String> logged(Components.Action doThis) throws Exception
     {
-        List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<String> said = Collections.synchronizedList(new ArrayList<>());
 
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        Handler tap = LogTap.messagesInto(said);
 
-        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        Logger at = Logger.getLogger(MarklinControlStation.class.getName());
 
         at.addHandler(tap);
 
         try
         {
-            doThis.call();
+            doThis.run();
         }
         finally
         {
@@ -2215,20 +2216,17 @@ public class testStartingAutonomyFromTheWindow
      */
     private static List<Boolean> offerReturnHome() throws Exception
     {
-        assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
-            "precondition: the Return Home triage did not settle");
+        awaitTheTriage();
 
-        final JButton button = field("returnHomeButton");
+        final JButton button = returnHome();
 
-        final List<Boolean> grayed = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Boolean> grayed = Collections.synchronizedList(new ArrayList<>());
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             button.setEnabled(true);
 
             button.addPropertyChangeListener("enabled", e -> { if (Boolean.FALSE.equals(e.getNewValue())) grayed.add(true); });
-
-            return null;
         });
 
         return grayed;
@@ -2245,7 +2243,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStartHoldsToTheRouteListOverTheHandSwitches() throws Exception
     {
-        onScreen(true);
+        startHoldsToTheRouteList(true);
     }
 
     /**
@@ -2257,7 +2255,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStartLeavesTheHandSwitchesWithToggleUnticked() throws Exception
     {
-        onScreen(false);
+        startHoldsToTheRouteList(false);
     }
 
     /**
@@ -2270,8 +2268,8 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStartEndsAtTheDiagramsRightEdge() throws Exception
     {
-        java.awt.Component diagram = field("LayoutArea");
-        java.awt.Dimension was = Components.onTheEventThread(ui::getSize);
+        Component diagram = MainWindow.part(ui, "LayoutArea");
+        Dimension was = Components.onTheEventThread(ui::getSize);
 
         onScreen(() ->
         {
@@ -2284,16 +2282,16 @@ public class testStartingAutonomyFromTheWindow
 
             try
             {
-                java.util.Map<String, List<String>> misfits = support.LanguageFit.everyLanguage(language ->
+                Map<String, List<String>> misfits = LanguageFit.everyLanguage(language ->
                     Components.onTheEventThread(() ->
                     {
                         relabel();
                         ui.setSize(ui.getMinimumSize());
                         ui.validate();
 
-                        javax.swing.JPanel strip = field("autonomyOverlayToggle");
-                        java.awt.Component box = strip.getComponent(0);
-                        java.awt.Rectangle button = javax.swing.SwingUtilities.convertRectangle(copy.getParent(), copy.getBounds(), strip);
+                        JPanel strip = MainWindow.part(ui, "autonomyOverlayToggle");
+                        Component box = strip.getComponent(0);
+                        Rectangle button = SwingUtilities.convertRectangle(copy.getParent(), copy.getBounds(), strip);
                         List<String> out = new ArrayList<>();
 
                         System.out.println("FR-267 " + language + " Start at the narrowest window: \"" + copy.getText()
@@ -2301,7 +2299,7 @@ public class testStartingAutonomyFromTheWindow
                             + (box.getX() + box.getPreferredSize().width) + ", strip " + strip.getWidth());
 
                         if (!I18n.t("ui.main.simulateAutonomy").equals(copy.getText())) out.add(language + ": " + copy.getText());
-                        if (button.width < copy.getPreferredSize().width - support.LanguageFit.SLACK
+                        if (button.width < copy.getPreferredSize().width - LanguageFit.SLACK
                             || button.x < box.getX() + box.getPreferredSize().width)
                         {
                             out.add(language + ": Start " + button + " does not fit beside " + box.getBounds());
@@ -2314,16 +2312,13 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     relabel();
                     ui.setSize(was);
                     ui.validate();
-                    return null;
                 });
             }
-
-            return null;
         });
     }
 
@@ -2337,19 +2332,17 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testTheSimulateBoxIsGrayedAndFollowsTheSimulation() throws Exception
     {
-        javax.swing.JCheckBox box = field("simulate");
-        Object tab = field("autonomySettingsTab");
-        java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
-        java.util.concurrent.Callable<String> shown = () -> Components.onTheEventThread(() ->
+        JCheckBox box = MainWindow.part(ui, "simulate");
+        Callable<String> shown = () -> Components.onTheEventThread(() ->
         {
-            load.invoke(tab);
+            Reflect.call(AutonomySettingsTab.class, ui.autonomySettingsTab(), "loadAutoLayoutSettings");
             ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains();
             return "ticked " + box.isSelected() + ", enabled " + box.isEnabled();
         });
 
         assertEquals(shown.call(), "ticked true, enabled false", "the box in a simulation");
 
-        Reflect.set(MarklinControlStation.class, model, "simulation", false);
+        theStationSimulates(false);
 
         try
         {
@@ -2357,15 +2350,20 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            Reflect.set(MarklinControlStation.class, model, "simulation", true);
+            theStationSimulates(true);
             shown.call();
         }
     }
 
     /** Labels Start as the window does once it knows the mode. */
-    private static Object relabel() throws ReflectiveOperationException
+    private static void relabel()
     {
-        return Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
+        MainWindow.call(ui, "labelTheStart");
+    }
+
+    private static void theStationSimulates(boolean on) throws Exception
+    {
+        Reflect.set(MarklinControlStation.class, model, "simulation", on);
     }
 
     /**
@@ -2379,25 +2377,25 @@ public class testStartingAutonomyFromTheWindow
     public void testStartSaysSimulateInASimulation() throws Exception
     {
         TileKey square = aStationWithATrain();
-        JButton start = field("startAutonomy");
+        JButton start = start();
 
         assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.simulateAutonomy"), "Start in a simulation");
-        assertNotNull(Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy")),
+        assertNotNull(Components.withText(MainWindow.part(ui, "autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy")),
             "the strip's Start in a simulation");
         assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy")));
 
-        Reflect.set(MarklinControlStation.class, model, "simulation", false);
+        theStationSimulates(false);
 
         try
         {
-            Components.onTheEventThread(() -> relabel());
+            Components.run(() -> relabel());
             assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.startAutonomy"), "Start out of one");
             assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuStartAutonomy")));
         }
         finally
         {
-            Reflect.set(MarklinControlStation.class, model, "simulation", true);
-            Components.onTheEventThread(() -> relabel());
+            theStationSimulates(true);
+            Components.run(() -> relabel());
         }
     }
 
@@ -2411,13 +2409,13 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testTheOverlayBoxStartsAtTheDiagramsLeftEdge() throws Exception
     {
-        java.awt.Component diagram = field("LayoutArea");
+        Component diagram = MainWindow.part(ui, "LayoutArea");
 
         onScreen(() ->
         {
             AbstractButton box = onTheStrip("autosetup.ui.chkShowAutonomy");
 
-            java.awt.Dimension was = Components.onTheEventThread(() -> ui.getSize());
+            Dimension was = Components.onTheEventThread(() -> ui.getSize());
 
             try
             {
@@ -2437,28 +2435,22 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     ui.setSize(was);
                     ui.validate();
-
-                    return null;
                 });
             }
-
-            return null;
         });
     }
 
     /** The strip's button saying this key's text, the track diagram's tab shown and the button on screen. */
     private static AbstractButton onTheStrip(String key) throws Exception
     {
-        AbstractButton button = Components.onTheEventThread(() ->
-        {
-            ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
+        Components.select(MainWindow.<Component>part(ui, "layoutPanel"));
 
-            return Components.withText(field("autonomyOverlayToggle"), I18n.t(key));
-        });
+        AbstractButton button = Components.onTheEventThread(() -> Components.withText(
+            MainWindow.part(ui, "autonomyOverlayToggle"), I18n.t(key)));
 
         assertNotNull(button, "precondition: the strip above the diagram has no " + I18n.t(key));
         assertTrue(Settle.until(button::isShowing, 30000), "precondition: the strip's " + I18n.t(key)
@@ -2471,43 +2463,43 @@ public class testStartingAutonomyFromTheWindow
      * MT-1001's check with Start as the run's door, the window shown for it: the route list's right-click menu only
      * opens on a window on screen.
      */
-    private static void onScreen(boolean toggled) throws Exception
+    private static void startHoldsToTheRouteList(boolean toggled) throws Exception
     {
         onScreen(() ->
         {
-            support.RouteListDoors.HandSwitched.runAndRead(ui, toggled, "Start", () -> startAnsweredYes());
-
-            return null;
+            RouteListDoors.HandSwitched.runAndRead(ui, toggled, "Start", () ->
+            {
+                startAnsweredYes();
+                return null;
+            });
         });
     }
 
-    /** Runs the work with the window on screen, hidden again after: this class's window is otherwise never shown. */
-    private static void onScreen(java.util.concurrent.Callable<?> work) throws Exception
+    /** Runs the work with the window on screen; until then this class's window is hidden. */
+    private static void onScreen(Components.Action work) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.setVisible(true);
-
-            return null;
-        });
+        Components.run(() -> ui.setVisible(true));
 
         // Left up, as the app's window is: a later question over a hidden window would hang off a closed one
-        work.call();
+        work.run();
     }
 
     /** Presses Start, answers its question Yes, and waits for the run; `stopAndTidy` stops it. */
-    private static Object startAnsweredYes()
+    private static void startAnsweredYes()
     {
-        try (Answering answering = Answering.start(message ->
-            Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
+        try (Answering answering = Answering.start(pressing("ui.yes")))
         {
             Components.press(start());
 
             assertTrue(Settle.until(() -> model.getAutoLayout().isAutoRunning(), 30000), "autonomy did not start: "
                 + answering.asked());
         }
+    }
 
-        return null;
+    /** The answer that presses this button of any question. */
+    private static Function<String, Answering.Answer> pressing(String button)
+    {
+        return message -> Answering.press(I18n.t(button));
     }
 
     private interface Pressing
@@ -2520,10 +2512,9 @@ public class testStartingAutonomyFromTheWindow
     {
         final TileKey square = aStationWithATrain();
 
-        Layout layout = startTheRun(() -> press(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy")),
-            message -> null));
+        Layout layout = startTheRun(() -> press(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy"))));
 
-        press(diagramItem(square, I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null);
+        press(diagramItem(square, I18n.t("autolayout.ui.menuStopAutonomyGracefully")));
 
         assertRestsWithNothingHeld(layout, "the diagram's Gracefully Stop Autonomy");
 
@@ -2531,6 +2522,12 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /** Starts the run through a door, and waits until autonomy runs with a train under way. */
+    private static Layout startTheRun() throws Exception
+    {
+        return startTheRun(() -> press(start()));
+    }
+
+    /** The same, started another way. */
     private static Layout startTheRun(Pressing door) throws Exception
     {
         Layout layout = model.getAutoLayout();
@@ -2543,6 +2540,11 @@ public class testStartingAutonomyFromTheWindow
             "autonomy started and no train set off: " + asked);
 
         return layout;
+    }
+
+    private static void assertStartIsOfferedAgain(String when)
+    {
+        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again" + when);
     }
 
     private static void assertRestsWithNothingHeld(Layout layout, String how)
@@ -2561,26 +2563,25 @@ public class testStartingAutonomyFromTheWindow
 
         assertEquals(held, new ArrayList<String>(), "track is still held after " + how);
 
-        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again after " + how);
+        assertStartIsOfferedAgain(" after " + how);
     }
 
     /** The Autonomy menu's Force End Autonomy, the menu opened as a click opens it, or null; it must be the last item. */
-    private static javax.swing.JMenuItem forceEnd()
+    private static JMenuItem forceEnd()
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.JMenu autonomy = (javax.swing.JMenu) Components.withText(ui.getJMenuBar(),
-                I18n.t("autosetup.ui.menuAutonomy"));
+            JMenu autonomy = MainWindow.menu(ui, "autosetup.ui.menuAutonomy");
 
             autonomy.setSelected(true);
             autonomy.setSelected(false);
 
-            java.awt.Component[] items = autonomy.getMenuComponents();
+            Component[] items = autonomy.getMenuComponents();
             AbstractButton item = Components.withText(autonomy.getPopupMenu(), I18n.t("autosetup.ui.menuForceEndAutonomy"));
 
             if (item != null) assertTrue(item == items[items.length - 1], "Force End Autonomy is not the menu's last item");
 
-            return (javax.swing.JMenuItem) item;
+            return (JMenuItem) item;
         });
     }
 
@@ -2588,14 +2589,14 @@ public class testStartingAutonomyFromTheWindow
      * Presses Force End Autonomy, answering each question by `rule`, and returns what was asked once the last question
      * has closed and the event thread has done what its answer started: `press` returns once a question is asked.
      */
-    private static List<String> forceEndAnswering(java.util.function.Function<String, Answering.Answer> rule,
+    private static List<String> forceEndAnswering(Function<String, Answering.Answer> rule,
         int questions) throws Exception
     {
         List<String> asked = press(forceEnd(), rule, questions);
 
-        assertTrue(Settle.until(() -> java.util.Arrays.stream(java.awt.Window.getWindows()).noneMatch(window ->
-            window instanceof javax.swing.JDialog && window.isShowing() && Components.all(window,
-            javax.swing.JOptionPane.class, null).size() > 0), Settle.PATIENCE_MS), "a question is still open: " + asked);
+        assertTrue(Settle.until(() -> Arrays.stream(Window.getWindows()).noneMatch(window ->
+            window instanceof JDialog && window.isShowing() && Components.all(window,
+            JOptionPane.class, null).size() > 0), Settle.PATIENCE_MS), "a question is still open: " + asked);
 
         Components.settle();
 
@@ -2606,14 +2607,15 @@ public class testStartingAutonomyFromTheWindow
      * A run whose trains wait for sensors nothing answers, then the power off: trains held part way, as a hand on the
      * track leaves them.  Returns each train under way with its route.
      */
-    private static java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> aRunHeldWithThePowerOff() throws Exception
+    private static Map<Locomotive, List<Edge>> aRunHeldWithThePowerOff() throws Exception
     {
         final Layout layout = aRunHeld();
 
-        powerOffOnceNoRouteIsBeingSet(layout);
+        power(false);
+        awaitNoRouteBeingSet(layout);
 
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
-            new java.util.HashMap<>(layout.getActiveLocomotives());
+        Map<Locomotive, List<Edge>> underWay =
+            new HashMap<>(layout.getActiveLocomotives());
 
         assertFalse(underWay.isEmpty(), "precondition: no train is held under way");
 
@@ -2629,39 +2631,37 @@ public class testStartingAutonomyFromTheWindow
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
         layout.setSimulate(false);
 
-        startTheRun(() -> press(start(), message -> null));
+        startTheRun();
 
         // Set off with the power on, or a forced end leaves it where it stood; one sent as the power goes off may not
         assertTrue(Settle.until(() -> layout.getActiveLocomotives().keySet().stream().allMatch(train ->
             train.getSpeed() > 0), 30000), "precondition: a train under way did not set off");
 
         movingAtThePowerOff = layout.getActiveLocomotives().keySet().stream().filter(train -> train.getSpeed() > 0)
-            .collect(java.util.stream.Collectors.toSet());
+            .collect(Collectors.toSet());
 
         return layout;
     }
 
-    /** The power off; returns once a route being set as it went has been given back unrun. */
-    private static void powerOffOnceNoRouteIsBeingSet(Layout layout) throws Exception
+    /** Returns once a route being set as the power went off has been given back unrun. */
+    private static void awaitNoRouteBeingSet(Layout layout)
     {
-        power(false);
-
         assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
             layout.runs().isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
             "precondition: a route was still being set with the power off");
     }
 
     /** The trains a held run had moving just before the power went off. */
-    private static java.util.Set<org.traincontrol.base.Locomotive> movingAtThePowerOff;
+    private static Set<Locomotive> movingAtThePowerOff;
 
     /** Where each train not under way stands, by name. */
-    private static java.util.Map<String, String> standingTrains(java.util.Set<org.traincontrol.base.Locomotive> underWay)
+    private static Map<String, String> standingTrains(Set<Locomotive> underWay)
     {
-        java.util.Map<String, String> standing = new java.util.TreeMap<>();
+        Map<String, String> standing = new TreeMap<>();
 
         for (Point point : model.getAutoLayout().getPoints())
         {
-            org.traincontrol.base.Locomotive train = point.getCurrentLocomotive();
+            Locomotive train = point.getCurrentLocomotive();
 
             if (train != null && !underWay.contains(train))
             {
@@ -2676,11 +2676,11 @@ public class testStartingAutonomyFromTheWindow
      * Force End Autonomy over a held run, answered by `rule`: the run must end at once, each train that was moving at the
      * station it was heading to and the standing ones unmoved.  `after` runs before the held run is let go.
      */
-    private static void forceEndAHeldRun(java.util.function.Function<String, Answering.Answer> rule,
-        java.util.concurrent.Callable<?> after) throws Exception
+    private static void forceEndAHeldRun(Function<String, Answering.Answer> rule,
+        Components.Action after) throws Exception
     {
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
-        java.util.Map<String, String> standing = standingTrains(underWay.keySet());
+        Map<Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        Map<String, String> standing = standingTrains(underWay.keySet());
         Layout layout = model.getAutoLayout();
 
         try
@@ -2692,7 +2692,7 @@ public class testStartingAutonomyFromTheWindow
 
             assertFalse(movingAtThePowerOff.isEmpty(), "precondition: no train was moving as the power went off");
 
-            for (org.traincontrol.base.Locomotive train : movingAtThePowerOff)
+            for (Locomotive train : movingAtThePowerOff)
             {
                 Point at = layout.getLocomotiveLocation(train);
                 List<Edge> path = underWay.get(train);
@@ -2711,7 +2711,7 @@ public class testStartingAutonomyFromTheWindow
 
             assertEquals(forceEnd(), null, "Force End Autonomy is still offered after it ended the run");
 
-            after.call();
+            after.run();
         }
         finally
         {
@@ -2736,25 +2736,28 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            startTheRun(() -> press(start(), message -> null));
+            startTheRun();
 
-            powerOffOnceNoRouteIsBeingSet(layout);
+            power(false);
 
-            java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
-                new java.util.HashMap<>(layout.getActiveLocomotives());
-            java.util.Map<String, String> standing = standingTrains(underWay.keySet());
-
-            assertTrue(underWay.keySet().stream().allMatch(train -> train.getSpeed() == 0),
+            // Asked before the wait: on a slow computer the wait outlasts the 5 s, and the speeds go into the dead track
+            assertTrue(layout.getActiveLocomotives().keySet().stream().allMatch(train -> train.getSpeed() == 0),
                 "precondition: a train set off before the power went off");
+
+            awaitNoRouteBeingSet(layout);
+
+            Map<Locomotive, List<Edge>> underWay =
+                new HashMap<>(layout.getActiveLocomotives());
+            Map<String, String> standing = standingTrains(underWay.keySet());
 
             if (deadTrack) assertTrue(Settle.until(() -> underWay.keySet().stream().allMatch(train ->
                 train.getSpeed() > 0), 30000), "precondition: a train's speed was not written with the power off");
 
-            forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1);
+            forceEndAnswering(pressing("ui.ok"), 1);
 
             assertRestsWithNothingHeld(layout, "Force End Autonomy");
 
-            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+            for (Map.Entry<Locomotive, List<Edge>> journey : underWay.entrySet())
             {
                 Point at = layout.getLocomotiveLocation(journey.getKey());
 
@@ -2775,8 +2778,8 @@ public class testStartingAutonomyFromTheWindow
     /** The track power turned off or on as the station's echo turns it, so its epoch moves as on a real railway. */
     private static void power(boolean on) throws Exception
     {
-        Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, on);
-        support.SettingsWindow.power(ui, model, on);
+        Reflect.call(MarklinControlStation.class, model, "setPowerState", on);
+        MainWindow.power(ui, model, on);
     }
 
     /** Ends whatever a held run left waiting, and turns the power and the echoes back as they were. */
@@ -2797,33 +2800,43 @@ public class testStartingAutonomyFromTheWindow
     private static void arm() throws Exception
     {
         assertTrue(model.newRoute(ARMED, new ArrayList<>(), 0,
-            org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: no route made");
+            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: no route made");
 
-        ((org.traincontrol.marklin.MarklinRoute) model.getRoute(ARMED)).enable();
+        ((MarklinRoute) model.getRoute(ARMED)).enable();
+    }
+
+    /** How many runs this railway has been claimed for. */
+    private static Object claimsOn(Layout layout) throws Exception
+    {
+        return Reflect.get(Layout.class, layout, "claims");
     }
 
     private static JButton start()
     {
-        return field("startAutonomy");
+        return MainWindow.part(ui, "startAutonomy");
+    }
+
+    private static JButton returnHome()
+    {
+        return MainWindow.part(ui, "returnHomeButton");
+    }
+
+    /** Where the window's keys are pressed. */
+    private static Component keyboard()
+    {
+        return MainWindow.part(ui, "KeyboardTab");
+    }
+
+    /** Waits until the program knows whether there is a way home. */
+    private static void awaitTheTriage()
+    {
+        assertTrue(MainWindow.<Boolean>call(ui, "awaitReturnHomeTriage", 30000L),
+            "precondition: the Return Home triage did not settle");
     }
 
     private static JButton gracefulStop()
     {
-        return field("gracefulStop");
-    }
-
-    /** The window's component of this field name, as the type the caller asks for. */
-    @SuppressWarnings("unchecked")
-    private static <T> T field(String name)
-    {
-        try
-        {
-            return (T) Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the window has no " + name, e);
-        }
+        return MainWindow.part(ui, "gracefulStop");
     }
 
     /** A square with a train standing on it, on any page. */
@@ -2840,7 +2853,7 @@ public class testStartingAutonomyFromTheWindow
      */
     private static AbstractButton diagramItem(final TileKey square, String text) throws Exception
     {
-        javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
+        JPopupMenu menu = StationDoors.diagramMenu(ui, square);
 
         AbstractButton item = Components.withText(menu, text);
 
@@ -2854,14 +2867,25 @@ public class testStartingAutonomyFromTheWindow
      * own work, and the worker it starts, have had their say.
      */
     private static List<String> press(final AbstractButton button,
-        java.util.function.Function<String, Answering.Answer> rule) throws Exception
+        Function<String, Answering.Answer> rule) throws Exception
     {
         return press(button, rule, 0);
     }
 
+    /** The same, closing whatever it asks. */
+    private static List<String> press(AbstractButton button) throws Exception
+    {
+        return press(button, 0);
+    }
+
+    private static List<String> press(AbstractButton button, int questions) throws Exception
+    {
+        return press(button, message -> null, questions);
+    }
+
     /** The same, waiting for this many questions, which the worker posts once it has decided. */
     private static List<String> press(final AbstractButton button,
-        java.util.function.Function<String, Answering.Answer> rule, int questions) throws Exception
+        Function<String, Answering.Answer> rule, int questions) throws Exception
     {
         try (Answering answering = Answering.start(rule))
         {
@@ -2875,10 +2899,5 @@ public class testStartingAutonomyFromTheWindow
 
             return answering.asked();
         }
-    }
-
-    private static List<String> said(List<String> asked)
-    {
-        return new ArrayList<>(asked);
     }
 }

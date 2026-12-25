@@ -41,10 +41,11 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
-import support.AskingWindows;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.PageWindow;
+import support.Railway;
 import support.Reflect;
 import support.TestStation;
 import support.TrackRun;
@@ -91,14 +92,14 @@ public class testAClosedWindowAndItsStationLetGo
 
         LOG.addHandler(ours);
 
-        AskingWindows.Railway second = null;
+        Railway second = null;
 
         try
         {
             final Set<Handler> handlersBefore = new HashSet<>(Arrays.asList(LOG.getHandlers()));
             final WeakReference<TrainControlUI> first = openAndCloseTheFirst(handlersBefore, ours);
 
-            second = AskingWindows.openRailway("live-snapshot", null);
+            second = Railway.open("live-snapshot");
 
             final String marker = "OB-590 said once " + System.nanoTime();
 
@@ -146,8 +147,8 @@ public class testAClosedWindowAndItsStationLetGo
     @Test
     public void testAPictureAskedOfAClosedWindowReachesTheNext() throws Exception
     {
-        AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
-        AskingWindows.Railway second = null;
+        Railway first = Railway.open("live-snapshot");
+        Railway second = null;
 
         try
         {
@@ -163,7 +164,7 @@ public class testAClosedWindowAndItsStationLetGo
             first.sandbox.close();
             first = null;
 
-            second = AskingWindows.openRailway("live-snapshot", null);
+            second = Railway.open("live-snapshot");
 
             try
             {
@@ -256,12 +257,7 @@ public class testAClosedWindowAndItsStationLetGo
 
             final WeakReference<TrainControlUI> closed = new WeakReference<>(window[0]);
 
-            Components.onTheEventThread(() ->
-            {
-                window[0].dispose();
-
-                return null;
-            });
+            Components.run(() -> window[0].dispose());
 
             window[0] = null;
             station.shutdown();
@@ -304,7 +300,7 @@ public class testAClosedWindowAndItsStationLetGo
     public void testAWindowClosedWithATrainUnderWayIsLetGo() throws Exception
     {
         final WeakReference<TrainControlUI> first = closeWithATrainUnderWay();
-        final AskingWindows.Railway second = AskingWindows.openRailway("live-snapshot", null);
+        final Railway second = Railway.open("live-snapshot");
 
         try
         {
@@ -331,7 +327,7 @@ public class testAClosedWindowAndItsStationLetGo
     @Test(timeOut = 200000)
     public void testAClosedEditorIsLetGo() throws Exception
     {
-        final AskingWindows.Railway railway = AskingWindows.openRailway("live-snapshot", null);
+        final Railway railway = Railway.open("live-snapshot");
         final String page = "1 - Main";
 
         try
@@ -379,7 +375,7 @@ public class testAClosedWindowAndItsStationLetGo
     @Test(timeOut = 200000)
     public void testAPageWindowClosedWithXIsLetGo() throws Exception
     {
-        final AskingWindows.Railway railway = AskingWindows.openRailway("live-snapshot", null);
+        final Railway railway = Railway.open("live-snapshot");
         final String page = "1 - Main";
         final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
         final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, false);
@@ -435,7 +431,7 @@ public class testAClosedWindowAndItsStationLetGo
     @Test(timeOut = 200000)
     public void testAPageWindowFollowsWhatChangedWhileItOpened() throws Exception
     {
-        final AskingWindows.Railway railway = AskingWindows.openRailway("live-snapshot", null);
+        final Railway railway = Railway.open("live-snapshot");
         final org.traincontrol.base.LayoutDiagram page = railway.model.getLayout("1 - Main");
         final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> pages =
             (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
@@ -496,7 +492,7 @@ public class testAClosedWindowAndItsStationLetGo
                 Reflect.call(TrainControlUI.class, railway.ui, "showLayoutPopup", "failing", 30);
             });
 
-            final LayoutPopupWindow window = AskingWindows.theNewPageWindow(before, "no page window opened");
+            final LayoutPopupWindow window = PageWindow.opened(before, "no page window opened");
 
             Components.settle();
             support.FaultWatch.takeExpected("threw java.lang.IllegalStateException: cannot be drawn");
@@ -547,7 +543,7 @@ public class testAClosedWindowAndItsStationLetGo
 
         SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "showLayoutPopup", page, size));
 
-        return AskingWindows.theNewPageWindow(before, "no page window opened");
+        return PageWindow.opened(before, "no page window opened");
     }
 
     /** Opens a page window, does this in it and closes it with X; null: a redraw is asked for in the event it closes. */
@@ -577,7 +573,7 @@ public class testAClosedWindowAndItsStationLetGo
         window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
     }
 
-    private static boolean theRegistryHoldsOpenWindowsAlone(AskingWindows.Railway railway, String page)
+    private static boolean theRegistryHoldsOpenWindowsAlone(Railway railway, String page)
     {
         return railway.model.getLayout(page).getAll().stream().flatMap(each -> railway.ui.getDiagramTileRegistry()
             .labelsFor(new TileKey(page, each.getX(), each.getY())).stream()).allMatch(LayoutLabel::isParentVisible);
@@ -604,11 +600,11 @@ public class testAClosedWindowAndItsStationLetGo
         if (then != null)
         {
             SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor, "leaveFor", then, false));
-            assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(then) == editor, PATIENCE_MS), "no page change");
+            assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(then) == editor, PATIENCE_MS), "no page change");
             Components.settle();
         }
 
-        support.WindowRailway.closeEditor(ui, editor);
+        support.EditorWindow.closeAnsweringYes(ui, editor);
         Components.settle();
 
         return new WeakReference<>(editor);
@@ -617,10 +613,10 @@ public class testAClosedWindowAndItsStationLetGo
     private static LayoutEditor openAnEditor(TrainControlUI ui, String page, boolean autonomy) throws Exception
     {
         SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null, PATIENCE_MS), "no editor opened");
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(page) != null, PATIENCE_MS), "no editor opened");
         Components.settle();
 
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     private static void followsASensor(java.awt.Window window) throws Exception
@@ -650,7 +646,7 @@ public class testAClosedWindowAndItsStationLetGo
     /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */
     private static WeakReference<TrainControlUI> closeWithATrainUnderWay() throws Exception
     {
-        final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        final Railway first = Railway.open("live-snapshot");
         final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
         try
@@ -687,7 +683,7 @@ public class testAClosedWindowAndItsStationLetGo
     private WeakReference<TrainControlUI> openAndCloseTheFirst(Set<Handler> handlersBefore, Handler ours) throws Exception
     {
         final Set<Thread> threadsBefore = Thread.getAllStackTraces().keySet();
-        final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        final Railway first = Railway.open("live-snapshot");
 
         try
         {
@@ -713,12 +709,7 @@ public class testAClosedWindowAndItsStationLetGo
             closeTheWindow(first);
 
             // A program that keeps the station may load a setup into the closed window
-            Components.onTheEventThread(() ->
-            {
-                first.ui.autonomyLoadedFromDiagram(first.ui.getActiveDiagramConfiguration(), true);
-
-                return null;
-            });
+            Components.run(() -> first.ui.autonomyLoadedFromDiagram(first.ui.getActiveDiagramConfiguration(), true));
 
             first.model.shutdown();
         }
@@ -781,7 +772,7 @@ public class testAClosedWindowAndItsStationLetGo
     }
 
     /** Closes the window and its station as a program does, then the sandbox. */
-    private static void close(AskingWindows.Railway railway) throws Exception
+    private static void close(Railway railway) throws Exception
     {
         try
         {
@@ -795,14 +786,9 @@ public class testAClosedWindowAndItsStationLetGo
         }
     }
 
-    private static void closeTheWindow(AskingWindows.Railway railway) throws Exception
+    private static void closeTheWindow(Railway railway) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            railway.ui.dispose();
-
-            return null;
-        });
+        Components.run(() -> railway.ui.dispose());
     }
 
     /** Sends the console to `printed` as well, for the stations started from now on; returns the console to put back. */

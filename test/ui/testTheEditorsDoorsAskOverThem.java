@@ -23,9 +23,11 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Menus;
 import support.Mouse;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -44,7 +46,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     @Override
@@ -95,7 +97,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
                 JPopupMenu menu = Mouse.rightClick(tile, PATIENCE_MS);
 
                 assertNotNull(menu, "the square's menu did not open");
-                Mouse.choose(AskingWindows.itemOf(menu, I18n.t("layout.ui.openInRouteEditor")));
+                Mouse.choose(Menus.item(menu, I18n.t("layout.ui.openInRouteEditor")));
                 assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(I18n.f("route.ui.dialogEditRouteWithId",
                     called, model.getRouteId(called))) == 1, PATIENCE_MS), "Open in Route Editor opened no editor on " + called);
                 assertEquals(answering.asked().toString(), "[]", "Open in Route Editor said something over the track editor");
@@ -156,7 +158,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
         commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
         assertTrue(model.newRoute(ROUTE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
             "precondition: the route was not added");
-        Components.onTheEventThread(() -> { ui.routeListPanel().refreshRouteList(); return null; });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
         Components.settle();
 
         int id = model.getRouteId(ROUTE);
@@ -169,11 +171,10 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
                 String renamed = ROUTE + (save ? " saved" : " canceled");
 
                 openTheEditor(true);
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
                     setup.stations().setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength", 7);
-                    return null;
                 });
 
                 RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, called);
@@ -261,11 +262,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             RouteEditorWindow frame = anEditorOnANewRoute("OB-577 doomed", doomed);
             String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
-            Components.onTheEventThread(() ->
-            {
-                model.deleteRoute("OB-577 doomed");
-                return null;
-            });
+            Components.run(() -> model.deleteRoute("OB-577 doomed"));
             renumber(name, doomed);
 
             String asked = savedAnsweringYes(frame);
@@ -297,11 +294,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             RouteEditorWindow frame = anEditorOnANewRoute("OB-577 X", aFreeLocalRouteId());
 
             renumber(name, aFreeLocalRouteId());
-            Components.onTheEventThread(() ->
-            {
-                model.deleteRoute("OB-577 X");
-                return null;
-            });
+            Components.run(() -> model.deleteRoute("OB-577 X"));
             aListedRoute("OB-577 X", aFreeLocalRouteId() + 7, 45);
 
             String was = RouteEditing.commandsOf(model.getRoute("OB-577 X"));
@@ -594,7 +587,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
 
         IOException why = LayoutDiagram.getUnreadableIndex();
 
-        AskingWindows.assertSaid(said, over, said.message.equals(notLocal) ? notLocal
+        Questions.assertSaid(said, over, said.message.equals(notLocal) ? notLocal
             : I18n.f("layout.ui.errorSavingLayoutWithMessage", why.getMessage()));
     }
 

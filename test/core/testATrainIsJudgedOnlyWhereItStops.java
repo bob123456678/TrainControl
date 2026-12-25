@@ -1,11 +1,7 @@
 package core;
 
-import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Set;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -14,10 +10,8 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automation.TrainFit;
+import org.traincontrol.base.Locomotive;
 
 /**
  * A train is judged for room where it stops, and not at a square it only passes (MT-333): one measured unit past the
@@ -34,54 +28,31 @@ import org.traincontrol.automation.TrainFit;
  */
 public class testATrainIsJudgedOnlyWhereItStops
 {
+    /** How long the train is unless a claim says otherwise. */
+    private static final int TRAIN_LENGTH = 5;
+
     private static support.Scenario scenario;
 
-    private static MarklinLocomotive train;
-
-    /** The probe train's name. */
-    private static final String TRAIN = "route length probe";
-
-    /**
-     * Its address, chosen so that a stray one left behind by a crash is identifiable: nobody else's, as addresses are
-     * not unique here.
-     */
-    private static final int ADDRESS = 63;
-
-    /** How long the train is in every test here, so the numbers below can be read against one. */
-    private static final int TRAIN_LENGTH = 5;
+    private static Locomotive train;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
         scenario = support.Scenario.open("single-switch");
 
-        scenario.getModel().stop();
+        train = scenario.newTrain("route length probe", 63);
 
-        train = scenario.getModel().newMM2Locomotive(TRAIN, ADDRESS);
-
-        assertNotNull(train, "the class could not create its own train, so every claim below would be"
-            + " about whatever the fixture happened to contain");
-
-        train.setTrainLength(TRAIN_LENGTH);
+        // One unit just past the switch at 5,3 going west, at 4,3, before Approach at 3,3; and a roomy berth beyond it,
+        // as the square a rail ends on counts towards its length.
+        scenario.getSession().lengths().setTileLength(scenario.tile(4, 3), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile(2, 3), 10);
+        scenario.getSession().lengths().setTileLength(scenario.tile(1, 3), 10);
     }
 
-    /** Takes the class's train off the database and puts the layout preference back. */
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (scenario != null)
-        {
-            try
-            {
-                scenario.getModel().deleteLoc(TRAIN);
-            }
-            catch (Exception alreadyGone)
-            {
-            }
-
-            scenario.close();
-        }
+        if (scenario != null) scenario.close();
     }
 
     /**
@@ -92,12 +63,12 @@ public class testATrainIsJudgedOnlyWhereItStops
     @Test
     public void testTheFixtureIsTightPastTheSwitchAndRoomyAtTheEnd() throws Exception
     {
-        oneUnitPastTheSwitchAndTenAtWestEnd();
+        train.setTrainLength(TRAIN_LENGTH);
 
         List<Edge> route = theRouteFromBranchPlatformToWestEnd();
 
         assertEquals(route.size(), 2,
-            "the route from BranchPlatform to WestEnd is " + names(route) + " rather than the two"
+            "the route from BranchPlatform to WestEnd is " + route + " rather than the two"
             + " edges this class was measured on, so the numbers below are read off different track");
 
         assertTrue(route.get(0).crossesASwitch(),
@@ -130,16 +101,16 @@ public class testATrainIsJudgedOnlyWhereItStops
     @Test
     public void testATightStretchTheTrainOnlyPassesDoesNotRefuseIt() throws Exception
     {
-        oneUnitPastTheSwitchAndTenAtWestEnd();
+        train.setTrainLength(TRAIN_LENGTH);
 
-        assertTrue(destinationsFrom("BranchPlatform").contains("WestEnd"),
+        assertTrue(isOfferedWestEndFromBranchPlatform(),
             "WestEnd is refused to a " + TRAIN_LENGTH + "-unit train because its route passes one measured unit"
             + " at Approach, where it does not stop.  Adam, MT-333: 'this switch blocking should only affect"
             + " berthes'");
 
-        assertNull(TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
-            "the room rule refuses the route to WestEnd: '"
-            + TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train) + "'");
+        String refused = TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train);
+
+        assertNull(refused, "the room rule refuses the route to WestEnd: '" + refused + "'");
     }
 
     /**
@@ -149,84 +120,23 @@ public class testATrainIsJudgedOnlyWhereItStops
     @Test
     public void testAShorterTrainIsStillOfferedTheSameBerth() throws Exception
     {
-        oneUnitPastTheSwitchAndTenAtWestEnd();
-
         train.setTrainLength(1);
 
-        try
-        {
-            assertTrue(destinationsFrom("BranchPlatform").contains("WestEnd"),
-                "a one-unit train is refused a route across one measured unit, so the rule is not"
-                + " comparing the train against the room - it is refusing the square");
+        assertTrue(isOfferedWestEndFromBranchPlatform(),
+            "a one-unit train is refused a route across one measured unit, so the rule is not"
+            + " comparing the train against the room - it is refusing the square");
 
-            assertNull(TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
-                "the rule refuses a train that exactly fits every stretch on its route, so the"
-                + " comparison is >= where Adam's is >");
-        }
-        finally
-        {
-            train.setTrainLength(TRAIN_LENGTH);
-        }
+        assertNull(TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
+            "the rule refuses a train that exactly fits every stretch on its route, so the"
+            + " comparison is >= where Adam's is >");
     }
 
-    /**
-     * One unit between the switch and Approach, ten at the WestEnd end; the END of an edge counts towards its length.
-     */
-    private void oneUnitPastTheSwitchAndTenAtWestEnd()
-    {
-        clearEveryLength();
-
-        // Just past the switch at (5,3), going west: (4,3) is the stretch, (3,3) is Approach itself.
-        scenario.getSession().lengths().setTileLength(scenario.tile(4, 3), 1);
-
-        // And a roomy berth beyond it: (2,3) plus the end square (1,3).
-        scenario.getSession().lengths().setTileLength(scenario.tile(2, 3), 10);
-        scenario.getSession().lengths().setTileLength(scenario.tile(1, 3), 10);
-    }
-
-    /** Every square back to unmeasured, so no test inherits another's numbers. */
-    private void clearEveryLength()
-    {
-        for (TileKey tile : everyTile()) scenario.getSession().lengths().setTileLength(tile, 0);
-    }
-
-    /**
-     * Every square this fixture is made of, collected first: `setTileLength` rebuilds the reducer, which would
-     * re-derive the graph under the iterator.
-     */
-    private Set<TileKey> everyTile()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        out.addAll(scenario.getSession().getReducer().getPoints().keySet());
-
-        for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge
-            : scenario.getSession().getReducer().getEdges())
-        {
-            for (org.traincontrol.automationui.GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-        }
-
-        return out;
-    }
-
-    /**
-     * The route the claims here are about, taken from `bfs` rather than from what the railway offers, which is the
-     * thing under test.
-     */
-    private List<Edge> theRouteFromBranchPlatformToWestEnd() throws Exception
+    /** Taken from `bfs` rather than from what the railway offers, which is the thing under test. */
+    private static List<Edge> theRouteFromBranchPlatformToWestEnd() throws Exception
     {
         Layout built = scenario.build();
 
-        Point from = built.getPoint("BranchPlatform");
-        Point to = built.getPoint("WestEnd");
-
-        assertNotNull(from, "there is no square called BranchPlatform on this railway");
-        assertNotNull(to, "there is no square called WestEnd on this railway");
-
-        List<Edge> route = built.bfs(from, to, new LinkedList<List<Edge>>());
+        List<Edge> route = built.bfs(built.getPoint("BranchPlatform"), built.getPoint("WestEnd"), null);
 
         assertNotNull(route, "there is no route at all from BranchPlatform to WestEnd, so this class"
             + " is asserting about track that does not connect");
@@ -234,51 +144,14 @@ public class testATrainIsJudgedOnlyWhereItStops
         return route;
     }
 
-    /**
-     * Puts the train on a named square and asks the railway where it may go: the names of every destination offered.
-     */
-    private Set<String> destinationsFrom(String start) throws Exception
+    /** Whether the railway offers to send the train there, standing alone at BranchPlatform. */
+    private static boolean isOfferedWestEndFromBranchPlatform() throws Exception
     {
         Layout built = scenario.build();
 
-        Point from = built.getPoint(start);
+        assertTrue(built.moveLocomotive(train.getName(), "BranchPlatform", false),
+            "precondition: the train could not be stood at BranchPlatform");
 
-        assertNotNull(from, "there is no square called \"" + start + "\" on this railway, so the claim"
-            + " that names it is asserting about nothing");
-
-        // OFF WHEREVER IT WAS FIRST: moveLocomotive fills the target without emptying the old square
-        // when the two are different Points, and a train recorded twice blocks twice the track.
-        for (Point point : built.getPoints())
-        {
-            if (train.equals(point.getCurrentLocomotive()))
-            {
-                built.moveLocomotive(null, point.getName(), true);
-            }
-        }
-
-        built.moveLocomotive(train.getName(), from.getName(), false);
-
-        Set<String> out = new LinkedHashSet<>();
-
-        List<List<Edge>> paths = built.getPossiblePaths(train, true);
-
-        if (paths == null) return out;
-
-        for (List<Edge> path : paths)
-        {
-            if (!path.isEmpty()) out.add(path.get(path.size() - 1).getEnd().getName());
-        }
-
-        return out;
-    }
-
-    /** The names of a route's squares, for a failure message. */
-    private String names(List<Edge> route)
-    {
-        StringBuilder out = new StringBuilder();
-
-        for (Edge edge : route) out.append(" ").append(edge.getName());
-
-        return out.toString();
+        return support.Scenario.endsOffered(built, train).contains("WestEnd");
     }
 }

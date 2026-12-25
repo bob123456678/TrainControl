@@ -1,14 +1,21 @@
 package ui;
 
-import org.traincontrol.util.Preference;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Image;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import javax.swing.AbstractButton;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
@@ -19,7 +26,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -27,15 +33,21 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
-import support.Components;
-import support.Mouse;
-import support.Reflect;
-import support.SettingsWindow;
+import org.traincontrol.util.Preference;
 import support.Answering;
+import support.Components;
+import support.MainWindow;
+import support.Mouse;
+import support.Questions;
+import support.SettingsFixture;
+import support.SettingsWindow;
 
 /**
  * Right-clicking a function button on the locomotive panel: the menu it opens, the dialog behind "Edit Function", and
@@ -59,43 +71,25 @@ public class testTheFunctionButtonMenu
 
     private static final long WAIT = 8000;
 
-    private static support.LayoutSandbox sandbox;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static MarklinLocomotive loc;
-    private static File folder;
 
     /** What the locomotive held before any claim, put back before each. */
     private static Locomotive.Customizations pristine;
 
-    private static String iconFolderWas;
-    private static boolean stationWasUnset;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the function buttons are on a window");
-
-        sandbox = support.LayoutSandbox.open();
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "the model has no window");
+        fixture = SettingsFixture.open();
 
         // The Reset question syncs with the station afterwards, as the application's own address: pointed at nowhere
-        stationWasUnset = support.TestStationAddress.get() == null;
+        fixture.needPictures("fmenu");
+        fixture.forget(NAME);
 
-        if (stationWasUnset) support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
-
-        // The chooser remembers the folder it was last used in, in the operator's preferences: put back after
-        iconFolderWas = TrainControlUI.getPrefs().get(Preference.LAST_USED_ICON_FOLDER.key, null);
-
-        folder = java.nio.file.Files.createTempDirectory("fmenu").toFile();
-
-        if (model.getLocByName(NAME) != null) model.deleteLoc(NAME);
-
+        model = fixture.model;
+        ui = fixture.ui;
         loc = model.newDCCLocomotive(NAME, ADDRESS);
 
         pristine = loc.captureCustomizations();
@@ -108,48 +102,15 @@ public class testTheFunctionButtonMenu
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null && model.getLocByName(NAME) != null) model.deleteLoc(NAME);
-
-            if (model != null) model.stop();
-        }
-        finally
-        {
-            if (stationWasUnset) support.TestStationAddress.set(null);
-
-            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(Preference.LAST_USED_ICON_FOLDER.key);
-            else TrainControlUI.getPrefs().put(Preference.LAST_USED_ICON_FOLDER.key, iconFolderWas);
-
-            if (folder != null)
-            {
-                File[] files = folder.listFiles();
-
-                if (files != null) for (File f : files) f.delete();
-
-                folder.delete();
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+        SettingsFixture.tearDown(fixture, NAME);
     }
 
     /** The train as it came, nothing open, and the picture on the button the one it started with. */
     @BeforeMethod
     public void lay() throws Exception
     {
-        closeEverythingOpen();
+        fixture.quiet();
+        Questions.closeAll();
 
         loc.applyCustomizations(pristine);
         loc.setDepartureFunc(null);
@@ -165,7 +126,8 @@ public class testTheFunctionButtonMenu
     @AfterMethod(alwaysRun = true)
     public void tidy() throws Exception
     {
-        closeEverythingOpen();
+        fixture.quiet();
+        Questions.closeAll();
     }
 
     // The right-click
@@ -191,7 +153,7 @@ public class testTheFunctionButtonMenu
 
         assertFalse(Components.onTheEventThread(beyond::isEnabled), "precondition: F30 is enabled on a DCC train");
 
-        for (java.awt.Component door : new java.awt.Component[] {name(), beyond})
+        for (Component door : new Component[] {name(), beyond})
         {
             SettingsWindow.closeIfOpen();
 
@@ -218,16 +180,16 @@ public class testTheFunctionButtonMenu
     {
         boolean powerWas = model.getPowerState(), f3Was = loc.getF(F);
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
-        java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
+        Component wrench = MainWindow.part(ui, "iconWrench");
 
-        java.util.List<String> menu = java.util.Arrays.asList(item("loc.ui.menuChangeLocomotive", "choose a locomotive"),
+        List<String> menu = Arrays.asList(item("loc.ui.menuChangeLocomotive", "choose a locomotive"),
             "|", item("loc.ui.menuEditLocomotive", "locomotive settings"), item("loc.ui.menuEditFunctions", null), "|",
             item("loc.ui.menuChangeIcon", null));
 
-        java.awt.Component[] doors = {(java.awt.Component) Reflect.get(TrainControlUI.class, ui, "currentKeyRow"), name(),
-            (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "locIcon"), button(F), wrench, wrench};
+        Component[] doors = {MainWindow.<Component>part(ui, "currentKeyRow"), name(),
+            MainWindow.<Component>part(ui, "locIcon"), button(F), wrench, wrench};
 
         String[] said = {"the line above the name", "the name", "the picture", "F" + F, "the wrench's left click",
             "the wrench's right click"};
@@ -242,13 +204,11 @@ public class testTheFunctionButtonMenu
                     // would ask the real pointer and hide it again
                     int button = door == 4 ? MouseEvent.BUTTON1 : MouseEvent.BUTTON3;
 
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         wrench.setVisible(true);
                         wrench.dispatchEvent(new MouseEvent(wrench, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
                             5, 5, 1, button == MouseEvent.BUTTON3, button));
-
-                        return null;
                     });
 
                     Components.waitFor(() -> Components.popupShowing() != null, WAIT);
@@ -280,22 +240,17 @@ public class testTheFunctionButtonMenu
 
             assertTrue(Components.waitFor(() -> loc.getF(F) != f3Was, WAIT), "a left click on F" + F + " did not toggle it");
 
-            JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+            JPopupMenu keyMenu = SettingsWindow.rightClickKey(MainWindow.key(ui, KeyEvent.VK_A));
 
             assertNotNull(keyMenu, "the key opened no menu");
             assertEquals(itemsOf(keyMenu).subList(0, 3), menu.subList(0, 3), "the key menu's top is not the locomotive menu's");
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                wrench.setVisible(false);
-
-                return null;
-            });
+            Components.run(() -> wrench.setVisible(false));
 
             // The power and F3 as they were, for the claims after this one
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
             loc.setF(F, f3Was);
         }
     }
@@ -313,16 +268,15 @@ public class testTheFunctionButtonMenu
     {
         boolean powerWas = model.getPowerState();
 
-        java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
-        java.awt.Component picture = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "locIcon");
+        Component wrench = MainWindow.part(ui, "iconWrench");
+        Component picture = MainWindow.part(ui, "locIcon");
 
         // Where the pointer is, said rather than moved, as the hidden desktop's pointer is nowhere near the picture
-        java.lang.reflect.Field pointer = Reflect.field(TrainControlUI.class, "pointerOnThePicture");
-        Object realPointer = pointer.get(ui);
+        BooleanSupplier realPointer = MainWindow.part(ui, "pointerOnThePicture");
 
         try
         {
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
 
             boolean[] both = {false, true};
 
@@ -330,7 +284,7 @@ public class testTheFunctionButtonMenu
             {
                 String door = fromTheWrench ? "the wrench's click" : "the picture's right-click";
 
-                pointerOnThePicture(pointer, true);
+                pointerOnThePicture(true);
                 Mouse.enter(picture);
                 Components.settle();
 
@@ -342,13 +296,13 @@ public class testTheFunctionButtonMenu
                 assertNotNull(opened, door + " opened no menu");
 
                 // The menu takes the pointer: the picture hears it leave
-                pointerOnThePicture(pointer, false);
+                pointerOnThePicture(false);
                 Mouse.exit(picture);
                 Components.settle();
 
                 assertTrue(wrench.isVisible(), "the wrench went while the menu from " + door + " was open");
 
-                pointerOnThePicture(pointer, overAtClose);
+                pointerOnThePicture(overAtClose);
                 Mouse.closeMenus();
                 Components.settle();
 
@@ -357,7 +311,7 @@ public class testTheFunctionButtonMenu
             }
 
             // FROM THE NAME the wrench stays hidden
-            pointerOnThePicture(pointer, false);
+            pointerOnThePicture(false);
             Mouse.exit(picture);
             Components.settle();
 
@@ -367,8 +321,8 @@ public class testTheFunctionButtonMenu
             Mouse.closeMenus();
 
             // WITH THE POWER ON the picture's menu does not show it (MT-591)
-            SettingsWindow.power(ui, model, true);
-            pointerOnThePicture(pointer, true);
+            MainWindow.power(ui, model, true);
+            pointerOnThePicture(true);
 
             assertNotNull(Mouse.rightClick(picture, WAIT), "with the power on the picture opened no menu");
             Components.settle();
@@ -377,23 +331,18 @@ public class testTheFunctionButtonMenu
         finally
         {
             Mouse.closeMenus();
-            pointer.set(ui, realPointer);
+            MainWindow.set(ui, "pointerOnThePicture", realPointer);
 
-            Components.onTheEventThread(() ->
-            {
-                wrench.setVisible(false);
+            Components.run(() -> wrench.setVisible(false));
 
-                return null;
-            });
-
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
         }
     }
 
     /** Says whether the pointer is over the picture, as the window asks it. */
-    private static void pointerOnThePicture(java.lang.reflect.Field pointer, boolean over) throws Exception
+    private static void pointerOnThePicture(boolean over)
     {
-        pointer.set(ui, (java.util.function.BooleanSupplier) () -> over);
+        MainWindow.set(ui, "pointerOnThePicture", (BooleanSupplier) () -> over);
     }
 
     /**
@@ -409,15 +358,15 @@ public class testTheFunctionButtonMenu
     {
         boolean cropWas = TrainControlUI.getPrefs().getBoolean(Preference.CROP_ICON.key, false);
         boolean powerWas = model.getPowerState();
-        File unreadable = new File(folder, "unreadable.png");
+        File unreadable = new File(fixture.folder, "unreadable.png");
 
-        java.nio.file.Files.write(unreadable.toPath(), "a png in name only".getBytes("UTF-8"));
+        Files.write(unreadable.toPath(), "a png in name only".getBytes("UTF-8"));
 
         try
         {
             TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, false);
 
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
 
             JMenuItem on = changeIcon();
 
@@ -426,7 +375,7 @@ public class testTheFunctionButtonMenu
 
             Mouse.closeMenus();
 
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
 
             JMenuItem off = changeIcon();
 
@@ -445,7 +394,7 @@ public class testTheFunctionButtonMenu
 
             assertTrue(stale.isEnabled(), "precondition: Change Icon... is grayed with the power off");
 
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
 
             try (Answering answering = Answering.start(message -> null).choosing(unreadable))
             {
@@ -453,7 +402,7 @@ public class testTheFunctionButtonMenu
                 Components.settle();
 
                 // A chooser it opened is on screen by now, or already read by the watcher: no wait needed
-                boolean showing = Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                boolean showing = Components.onTheEventThread(() -> Arrays.stream(Window.getWindows())
                     .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JFileChooser.class, null) != null));
 
                 assertTrue(!showing && answering.choosers().isEmpty(), "Change Icon... opened the icon chooser after the"
@@ -464,7 +413,7 @@ public class testTheFunctionButtonMenu
         {
             TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, cropWas);
 
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
 
             unreadable.delete();
         }
@@ -483,36 +432,31 @@ public class testTheFunctionButtonMenu
     @Test
     public void testTheEmptyRowShowsTheHandAndOpensTheChooser() throws Exception
     {
-        javax.swing.JLabel name = (javax.swing.JLabel) name();
-        JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
+        JLabel name = name();
+        JButton empty = MainWindow.key(ui, KeyEvent.VK_B);
 
         assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
-        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
+        assertEquals(Components.onTheEventThread(name::getCursor), HandPointer.cursor(),
             "the name shows no hand with a locomotive on it");
 
         // The empty key's own menu: Change Locomotive... alone above Copy and Paste
         JPopupMenu keyMenu = SettingsWindow.rightClickKey(empty);
 
         assertNotNull(keyMenu, "the empty key opened no menu");
-        assertEquals(itemsOf(keyMenu).subList(0, 3), java.util.Arrays.asList(item("loc.ui.menuChangeLocomotive",
+        assertEquals(itemsOf(keyMenu).subList(0, 3), Arrays.asList(item("loc.ui.menuChangeLocomotive",
             "choose a locomotive"), "|", I18n.t("loc.ui.menuCopyLocomotive")), "the empty key's menu is not picture E's");
 
         Mouse.closeMenus();
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                empty.doClick(0);
-
-                return null;
-            });
+            Components.run(() -> empty.doClick(0));
 
             String click = I18n.t("loc.ui.labelNoLocomotiveClickHere");
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> click.equals(name.getText())), WAIT),
                 "precondition: the empty key did not empty the row");
-            assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
+            assertEquals(Components.onTheEventThread(name::getCursor), HandPointer.cursor(),
                 "the empty row's name does not show the hand");
             assertNull(Components.onTheEventThread(name::getToolTipText), "the empty row's name offers a menu it has not");
 
@@ -525,17 +469,15 @@ public class testTheFunctionButtonMenu
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (ui.getLocSelector() != null) ui.getLocSelector().setVisible(false);
-
-                return null;
             });
 
             showTheTrain();
         }
 
-        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
+        assertEquals(Components.onTheEventThread(name::getCursor), HandPointer.cursor(),
             "the hand went once a locomotive showed");
         assertEquals(Components.onTheEventThread(name::getToolTipText), I18n.t("ui.main.tooltip.locName"),
             "the name's tooltip did not come back once a locomotive showed");
@@ -548,13 +490,13 @@ public class testTheFunctionButtonMenu
     }
 
     /** A menu's items in order, a divider as "|". */
-    private static java.util.List<String> itemsOf(JPopupMenu menu)
+    private static List<String> itemsOf(JPopupMenu menu)
     {
         return Components.onTheEventThread(() ->
         {
-            java.util.List<String> out = new java.util.ArrayList<>();
+            List<String> out = new java.util.ArrayList<>();
 
-            for (java.awt.Component c : menu.getComponents())
+            for (Component c : menu.getComponents())
             {
                 if (c instanceof javax.swing.JSeparator) out.add("|");
                 else if (c instanceof JMenuItem) out.add(((JMenuItem) c).getText()
@@ -579,9 +521,9 @@ public class testTheFunctionButtonMenu
         return item;
     }
 
-    private static java.awt.Component name() throws Exception
+    private static JLabel name()
     {
-        return (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "ActiveLocLabel");
+        return MainWindow.part(ui, "ActiveLocLabel");
     }
 
     private static int selectedRow()
@@ -622,12 +564,7 @@ public class testTheFunctionButtonMenu
         // Already open on another tab: switched to Functions, and the row brought in
         SettingsWindow.selectTab(0);
 
-        Components.onTheEventThread(() ->
-        {
-            table.scrollRectToVisible(table.getCellRect(0, 0, true));
-
-            return null;
-        });
+        Components.run(() -> table.scrollRectToVisible(table.getCellRect(0, 0, true)));
 
         editFunctionsFrom(button(25));
 
@@ -636,12 +573,7 @@ public class testTheFunctionButtonMenu
             "F25 is not selected and on show after the tab changed");
 
         // Scrolled to the bottom, then a function at the top
-        Components.onTheEventThread(() ->
-        {
-            table.scrollRectToVisible(table.getCellRect(high, 0, true));
-
-            return null;
-        });
+        Components.run(() -> table.scrollRectToVisible(table.getCellRect(high, 0, true)));
 
         editFunctionsFrom(button(F));
 
@@ -701,14 +633,10 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAFailureInASensorTaskReachesTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
-
         // A sensor frame with no payload: the task reads the sensor number from it and fails on the message thread.
-        model.receiveMessage(new org.traincontrol.marklin.udp.CS2Message(
-            org.traincontrol.marklin.udp.CS2Message.CMD_ACC_SENSOR, 0x7b34, true, new byte[0]));
+        model.receiveMessage(new CS2Message(CS2Message.CMD_ACC_SENSOR, 0x7b34, true, new byte[0]));
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(area::text).contains("cs2-feedback-messages"),
-            30000), "an error thrown while a sensor message was handled never reached the log window: submit keeps it "
+        assertTrue(theLogWindowSays("cs2-feedback-messages", 30000), "an error thrown while a sensor message was handled never reached the log window: submit keeps it "
             + "in a Future nobody reads, and without the thread's handler nothing is written");
     }
 
@@ -720,11 +648,9 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAnErrorInAPictureTaskReachesTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
-
         ui.getImageLoader().execute(() -> { throw new IllegalStateException("picture task boom"); });
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(area::text).contains("picture task boom"), WAIT),
+        assertTrue(theLogWindowSays("picture task boom", WAIT),
             "an error that ended a picture task never reached the log window");
     }
 
@@ -737,9 +663,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAPictureThatCannotBeLoadedIsSaidInTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
-
-        String missing = new File(folder, "no such picture.png").toURI().toString();
+        String missing = new File(fixture.folder, "no such picture.png").toURI().toString();
 
         String imageWas = loc.getImageURL();
 
@@ -749,7 +673,7 @@ public class testTheFunctionButtonMenu
         {
             ui.repaintLoc(true, null);
 
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(area::text).contains(I18n.f("loc.ui.errorImageLoad", missing)), WAIT),
+            assertTrue(theLogWindowSays(I18n.f("loc.ui.errorImageLoad", missing), WAIT),
                 "a picture that could not be loaded was not said in the log window");
         }
         finally
@@ -769,10 +693,9 @@ public class testTheFunctionButtonMenu
     @Test
     public void testATrainDeselectedWhileItsPictureLoadsLeavesNoError() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
-        final String missing = new File(folder, "deselected meanwhile.png").toURI().toString();
-        final java.util.concurrent.atomic.AtomicBoolean deselected = new java.util.concurrent.atomic.AtomicBoolean();
-        final Object shownWas = Reflect.get(TrainControlUI.class, ui, "activeLoc");
+        final String missing = new File(fixture.folder, "deselected meanwhile.png").toURI().toString();
+        final AtomicBoolean deselected = new AtomicBoolean();
+        final Locomotive shownWas = MainWindow.part(ui, "activeLoc");
 
         // Named as the class's train, so the render finds it in the model
         MarklinLocomotive train = new MarklinLocomotive(model, ADDRESS, MarklinLocomotive.decoderType.MM2, NAME)
@@ -782,15 +705,8 @@ public class testTheFunctionButtonMenu
             {
                 if (onThePictureTask() && deselected.compareAndSet(false, true))
                 {
-                    try
-                    {
-                        SwingUtilities.invokeAndWait(() -> { });
-                        Reflect.set(TrainControlUI.class, ui, "activeLoc", null);
-                    }
-                    catch (InterruptedException | ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
+                    Components.run(() -> { });
+                    MainWindow.set(ui, "activeLoc", null);
                 }
 
                 return missing;
@@ -799,12 +715,11 @@ public class testTheFunctionButtonMenu
 
         try
         {
-            Reflect.set(TrainControlUI.class, ui, "activeLoc", train);
+            MainWindow.set(ui, "activeLoc", train);
             ui.repaintLoc(true, null);
 
             // The window keeps only its latest lines, so the file's own line is looked for, not what came after a mark
-            boolean ended = Components.waitFor(() -> Components.onTheEventThread(area::text)
-                .contains(I18n.f("loc.ui.errorImageLoad", missing)), WAIT);
+            boolean ended = theLogWindowSays(I18n.f("loc.ui.errorImageLoad", missing), WAIT);
 
             assertTrue(deselected.get(), "precondition: the picture task never asked for the train's picture");
             assertTrue(ended, "a train deselected while its picture loaded ended the picture task before it loaded the"
@@ -812,9 +727,17 @@ public class testTheFunctionButtonMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "activeLoc", shownWas);
+            MainWindow.set(ui, "activeLoc", shownWas);
             ui.repaintLoc(true, null);
         }
+    }
+
+    /** Whether the log window comes to say this within `millis`. */
+    private static boolean theLogWindowSays(String text, long millis)
+    {
+        LogPanel area = MainWindow.part(ui, "logView");
+
+        return Components.waitFor(() -> Components.onTheEventThread(area::text).contains(text), millis);
     }
 
     /** Whether the caller is the active train's picture task: a window task off the event thread, not a key's. */
@@ -844,10 +767,10 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAPictureThatWillNotDecodeShowsThePlaceholder() throws Exception
     {
-        final javax.swing.JLabel shown = support.WindowField.of(ui, "locIcon");
-        File text = new File(folder, "not a picture.png");
+        final JLabel shown = MainWindow.part(ui, "locIcon");
+        File text = new File(fixture.folder, "not a picture.png");
 
-        java.nio.file.Files.write(text.toPath(), "not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        Files.write(text.toPath(), "not a picture".getBytes("US-ASCII"));
 
         String imageWas = loc.getImageURL();
 
@@ -855,7 +778,7 @@ public class testTheFunctionButtonMenu
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> shown.setIcon(null));
+            Components.run(() -> shown.setIcon(null));
             ui.repaintLoc(true, null);
 
             Components.waitFor(() -> shown.getIcon() != null, WAIT);
@@ -879,13 +802,8 @@ public class testTheFunctionButtonMenu
     {
         loc.setPreferredSpeed(0);
 
-        JPopupMenu menu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+        JMenuItem item = keyMenuItem(I18n.f("loc.ui.menuApplySavedSpeedPreset", 0));
 
-        assertNotNull(menu, "a right click on the key opened no menu");
-
-        JMenuItem item = (JMenuItem) Components.withText(menu, I18n.f("loc.ui.menuApplySavedSpeedPreset", 0));
-
-        assertNotNull(item, "the key's menu has no Apply Saved Speed Preset");
         assertFalse(Components.onTheEventThread(item::isEnabled), "Apply Saved Speed Preset is enabled with no preset saved");
         assertEquals(Components.onTheEventThread(item::getToolTipText), I18n.t("loc.ui.tooltip.noSpeedPreset"),
             "the grayed item does not say why");
@@ -900,7 +818,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAKeyMenuClosedAsItOpensOpensAgain() throws Exception
     {
-        javax.swing.JButton key = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton key = MainWindow.key(ui, KeyEvent.VK_A);
 
         assertNotNull(Mouse.closingTheFirstMenus(1, true, () -> SettingsWindow.rightClickKey(key)),
             "a key menu closed as it opened did not open again");
@@ -917,7 +835,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testACustomIconPickedOnTheTabReachesTheButton() throws Exception
     {
-        File picture = SettingsWindow.picture(folder, "green.png", Color.GREEN);
+        File picture = SettingsWindow.picture(fixture.folder, "green.png", Color.GREEN);
         String url = picture.toPath().toUri().toString();
 
         openTheTab(F);
@@ -946,7 +864,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAStandardIconGivesTheButtonItsOwnBack() throws Exception
     {
-        File picture = SettingsWindow.picture(folder, "blue.png", Color.BLUE);
+        File picture = SettingsWindow.picture(fixture.folder, "blue.png", Color.BLUE);
 
         loc.setFunctionType(F, 5, Locomotive.FUNCTION_TOGGLE);
         loc.setLocalFunctionImageURL(F, picture.toURI().toString());
@@ -982,7 +900,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testResetAsksAndThenGivesTheStationsFunctionsBack() throws Exception
     {
-        File picture = SettingsWindow.picture(folder, "yellow.png", Color.YELLOW);
+        File picture = SettingsWindow.picture(fixture.folder, "yellow.png", Color.YELLOW);
 
         openTheTab(F);
 
@@ -998,20 +916,11 @@ public class testTheFunctionButtonMenu
 
         openTheTab(F);
 
-        JButton reset = SettingsWindow.part("functions.resetAll", JButton.class);
-
-        assertTrue(Components.onTheEventThread(reset::isEnabled), "Reset is grayed on a customized train");
+        assertTrue(Components.onTheEventThread(SettingsWindow.part("functions.resetAll", JButton.class)::isEnabled), "Reset is grayed on a customized train");
 
         // NO: nothing changes
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
-        {
-            Components.press(reset);
-
-            assertTrue(answering.awaitAsked(1, WAIT), "Reset asked no question");
-            assertEquals(answering.asked(), java.util.Arrays.asList(I18n.t("loc.ui.confirmResetFunctionsToCentralStation")));
-        }
-
-        Components.settle();
+        assertEquals(SettingsWindow.resetAll(I18n.t("ui.no")),
+            Arrays.asList(I18n.t("loc.ui.confirmResetFunctionsToCentralStation")));
 
         SettingsWindow.closeIfOpen();
 
@@ -1022,16 +931,7 @@ public class testTheFunctionButtonMenu
         // YES: the train is the station's again, at Save
         openTheTab(F);
 
-        reset = SettingsWindow.part("functions.resetAll", JButton.class);
-
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
-        {
-            Components.press(reset);
-
-            assertTrue(answering.awaitAsked(1, WAIT), "Reset asked no question the second time");
-        }
-
-        Components.settle();
+        SettingsWindow.resetAll(I18n.t("ui.yes"));
 
         assertTrue(loc.isCustomFunctions(), "Yes on the Reset question reset the train before Save");
 
@@ -1051,48 +951,20 @@ public class testTheFunctionButtonMenu
     /** Makes the train the one on show, as choosing it on the keyboard does. */
     private static void showTheTrain() throws Exception
     {
-        SettingsWindow.showOnKeyA(ui, loc);
-
-        Components.onTheEventThread(() ->
-        {
-            if (ui.getActiveLoc() != loc) ui.mapLocToCurrentButton(NAME);
-
-            return null;
-        });
-
-        assertTrue(Components.waitFor(() -> ui.getActiveLoc() == loc, WAIT), "precondition: the train is not the one on show");
-
-        ui.repaintLoc(true, null);
-
-        Components.settle();
+        MainWindow.showOnKeyA(ui, loc);
 
         // Rendered once its function buttons are enabled and on screen
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> button(F).isEnabled() && button(F).isShowing()), WAIT),
             "precondition: the function buttons did not come up");
     }
 
-    /** The loaded state autonomy is in, as far as the menu and the editor ask: set by the window's own field. */
-    private static void setAutonomyLoaded(boolean loaded) throws Exception
-    {
-        Reflect.setRun(ui, "activeDiagramConfiguration", loaded ? "fmenu" : null);
-
-        assertEquals(ui.isAutonomyLoaded(), loaded, "precondition: the window's autonomy state was not set");
-    }
-
     private static JToggleButton button(int function)
     {
-        try
-        {
-            return (JToggleButton) Reflect.get(TrainControlUI.class, ui, "F" + function);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return MainWindow.part(ui, "F" + function);
     }
 
     /** Edit Functions... from the menu of a right click on this door, and the window it opens. */
-    private static void editFunctionsFrom(java.awt.Component door)
+    private static void editFunctionsFrom(Component door)
     {
         SettingsWindow.fromTheLocomotiveMenu(door, I18n.t("loc.ui.menuEditFunctions"));
 
@@ -1102,7 +974,13 @@ public class testTheFunctionButtonMenu
     /** Opens the key's menu and chooses an item of it. */
     private static void choose(String item) throws Exception
     {
-        JPopupMenu menu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+        Mouse.choose(keyMenuItem(item));
+    }
+
+    /** Opens the key's menu and finds an item in it. */
+    private static JMenuItem keyMenuItem(String item) throws Exception
+    {
+        JPopupMenu menu = SettingsWindow.rightClickKey(MainWindow.key(ui, KeyEvent.VK_A));
 
         assertNotNull(menu, "a right click on the key opened no menu");
 
@@ -1110,7 +988,7 @@ public class testTheFunctionButtonMenu
 
         assertNotNull(found, "the key's menu has no \"" + item + "\"");
 
-        Mouse.choose(found);
+        return found;
     }
 
     /** The right-click on a function's button, and the window it opens. */
@@ -1125,30 +1003,6 @@ public class testTheFunctionButtonMenu
         Components.settle();
     }
 
-
-
-
-
-    /** Whatever is open is closed, as a stray window would be by the operator. */
-    private static void closeEverythingOpen()
-    {
-        Mouse.closeMenus();
-
-        SettingsWindow.closeIfOpen();
-
-        Components.onTheEventThread(() ->
-        {
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof javax.swing.JDialog && w.isShowing()) w.dispose();
-            }
-
-            return null;
-        });
-
-        Components.settle();
-    }
-
     private static boolean saved(int function)
     {
         boolean[] preset = loc.getPreferredFunctions();
@@ -1158,22 +1012,14 @@ public class testTheFunctionButtonMenu
 
     // Pictures
 
-
     /** What the window itself loads for a function's current icon: the same picture the button shows. */
-    private static java.awt.Image currentIcon(int function)
+    private static Image currentIcon(int function)
     {
-        try
-        {
-            return Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", loc.getFunctionIconUrl(function, loc.getFunctionType(function),
-                model.isCS3() || !model.getNetworkCommState(), true), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return MainWindow.call(ui, "getLocImage", loc.getFunctionIconUrl(function, loc.getFunctionType(function),
+            model.isCS3() || !model.getNetworkCommState(), true), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
     }
 
-    private static boolean shows(JToggleButton button, java.awt.Image picture)
+    private static boolean shows(JToggleButton button, Image picture)
     {
         return Components.onTheEventThread(() ->
             button.getIcon() instanceof ImageIcon && ((ImageIcon) button.getIcon()).getImage() == picture);
@@ -1186,7 +1032,7 @@ public class testTheFunctionButtonMenu
         {
             if (!(button.getIcon() instanceof ImageIcon)) return false;
 
-            java.awt.Image image = ((ImageIcon) button.getIcon()).getImage();
+            Image image = ((ImageIcon) button.getIcon()).getImage();
 
             BufferedImage read = new BufferedImage(image.getWidth(null), image.getHeight(null), BufferedImage.TYPE_INT_ARGB);
 

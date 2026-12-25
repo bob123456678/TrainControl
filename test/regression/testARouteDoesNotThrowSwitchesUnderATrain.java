@@ -2,21 +2,26 @@ package regression;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.util.I18n;
+import support.Components;
 import support.SourceOf;
+import support.TestStation;
 
 /**
  * A route will not switch an accessory that autonomy has locked.
@@ -53,13 +58,16 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     /** The protecting signal, which nothing else in this class touches. */
     private static final int SIGNAL_ADDRESS = 86;
 
+    /** A second protecting signal, which no path holds. */
+    private static final int GUARD_UNHELD = 87;
+
     /** The protected platform's own sensor - a destination must have one. */
     private static final String S88_PLATFORM = "48404";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         // So that a command comes back as an echo and the model's own power state follows it: without this `stop()`
         // sends and nothing answers, so `getPowerState()` never changes and the oracle is dead
@@ -77,6 +85,13 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             model.clearAutoLayout();
             model.stop();
         }
+    }
+
+    /** Discards the layout the claim built, its trains and its callbacks. */
+    @AfterMethod(alwaysRun = true)
+    public void discardTheLayout()
+    {
+        model.clearAutoLayout();
     }
 
     /**
@@ -175,8 +190,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     {
         Edge ab = aTrainBesideTheTurnout("RG");
         Layout layout = model.getAutoLayout();
-        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("RG_A").getCurrentLocomotive();
+        MarklinAccessory turnout = theTurnout();
 
         // Fired from INSIDE the dispatch, the only moment the hazard exists: `activeLocomotives` (what isRunning() and
         // getActiveAccs read) is written by executePathInternal AFTER the lock succeeds.  So the route runs from the
@@ -185,56 +199,39 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         final boolean[] sawTheLock = {false};
         final boolean[] everSwitched = {false};
 
-        layout.setCallback("route probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            if (layout.getActiveAccs().contains(turnout)) sawTheLock[0] = true;
+            if (isHeld(turnout)) sawTheLock[0] = true;
 
             boolean before = turnout.isSwitched();
 
-            route(84901).execRoute(false);
+            routeSetting(84901, SWITCH_ADDRESS, true).execRoute(false);
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
+            settle();
 
             if (turnout.isSwitched() != before) everSwitched[0] = true;
-
-            return null;
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(ab);
 
-            assertTrue(sawTheLock[0],
-                "precondition: while the train was under way the path must actually own this "
-                + "accessory, or the guard has nothing to find and this test would pass for the "
-                + "wrong reason");
+        assertTrue(sawTheLock[0],
+            "precondition: while the train was under way the path must actually own this "
+            + "accessory, or the guard has nothing to find and this test would pass for the "
+            + "wrong reason");
 
-            assertFalse(everSwitched[0],
-                "a route switched an accessory on a path autonomy had locked, validated and was "
-                + "running a train over.  Nothing refused it and nothing was said");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertFalse(everSwitched[0],
+            "a route switched an accessory on a path autonomy had locked, validated and was "
+            + "running a train over.  Nothing refused it and nothing was said");
 
-        // the control
+        // the control, with no layout
+        model.clearAutoLayout();
+
         assertFalse(model.isAutonomyRunning(),
             "the control needs autonomy stopped, or it is not a control");
 
         turnout.setSwitched(false);
 
-        route(84902).execRoute(false);
+        routeSetting(84902, SWITCH_ADDRESS, true).execRoute(false);
 
         settle();
 
@@ -255,9 +252,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     public void testARouteMaySetTheSettingThePathAlreadyHolds() throws Exception
     {
         Edge ab = aTrainBesideTheTurnout("RG");
-        Layout layout = model.getAutoLayout();
-        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("RG_A").getCurrentLocomotive();
+        MarklinAccessory turnout = theTurnout();
 
         final boolean[] sawTheLock = {false};
         final String[] sameSetting = {"not asked"};
@@ -265,39 +260,26 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
         // Asked from inside the dispatch, with the path locked and the train registered - see
         // testAnAccessoryOnALockedPathIsNotSwitchedByARoute
-        layout.setCallback("same setting probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started) || sawTheLock[0] || !layout.getActiveAccs().contains(turnout)) return null;
+            if (sawTheLock[0] || !isHeld(turnout)) return;
 
             sawTheLock[0] = true;
 
-            String[] same = switchRoute(84951, false).conflictingAccessoryAndReason();
-            String[] other = switchRoute(84952, true).conflictingAccessoryAndReason();
-
-            sameSetting[0] = same == null ? null : Arrays.toString(same);
-            otherSetting[0] = other == null ? null : Arrays.toString(other);
-
-            return null;
+            sameSetting[0] = refusalOf(routeSetting(84951, SWITCH_ADDRESS, false));
+            otherSetting[0] = refusalOf(routeSetting(84952, SWITCH_ADDRESS, true));
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(ab);
 
-            assertTrue(sawTheLock[0], "precondition: while the train was under way the path must own this accessory");
+        assertTrue(sawTheLock[0], "precondition: while the train was under way the path must own this accessory");
 
-            assertNull(sameSetting[0], "a route setting the turnout STRAIGHT - the setting the locked path holds it at,"
-                + " which moves nothing - was refused: " + sameSetting[0] + ".  Adam: \"make sure the code allows switching"
-                + " to the correct (same) setting that autonomy is using\"");
+        assertNull(sameSetting[0], "a route setting the turnout STRAIGHT - the setting the locked path holds it at,"
+            + " which moves nothing - was refused: " + sameSetting[0] + ".  Adam: \"make sure the code allows switching"
+            + " to the correct (same) setting that autonomy is using\"");
 
-            assertNotNull(otherSetting[0], "the control: a route setting the turnout TURN, against the path its train is"
-                + " crossing, was not refused");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertNotNull(otherSetting[0], "the control: a route setting the turnout TURN, against the path its train is"
+            + " crossing, was not refused");
     }
 
     /**
@@ -319,70 +301,53 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         Edge ab = layout.createEdge("RG_A", "RG_B");
 
         // the guard of the platform the train leaves, which its path holds green
-        MarklinAccessory guard = model.newSwitch(SIGNAL_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory guard = accessoryAt(SIGNAL_ADDRESS);
 
         // and one no path holds, over the platform it is bound for
-        MarklinAccessory other = model.newSwitch(GUARD_UNHELD, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory other = accessoryAt(GUARD_UNHELD);
 
         ab.addConfigCommand(guard.getName(), Accessory.accessorySetting.GREEN);
 
         layout.getPoint("RG_A").setProtectingSignal(guard.getName());
         layout.getPoint("RG_B").setProtectingSignal(other.getName());
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("RG_A").setLocomotive(loc);
+        layout.getPoint("RG_A").setLocomotive(theTrain());
 
         final boolean[] asked = {false};
         final String[] held = {"not asked"};
         final String[] unheld = {"not asked"};
         final String[] showingRed = {"not asked"};
 
-        layout.setCallback("held guard probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started) || asked[0] || !layout.getActiveAccs().contains(guard)) return null;
+            if (asked[0] || !isHeld(guard)) return;
 
             asked[0] = true;
 
-            String[] a = accessoryRoute(84953, SIGNAL_ADDRESS, false).conflictingAccessoryAndReason();
-            String[] b = accessoryRoute(84954, GUARD_UNHELD, false).conflictingAccessoryAndReason();
-
-            held[0] = a == null ? null : Arrays.toString(a);
-            unheld[0] = b == null ? null : Arrays.toString(b);
+            held[0] = refusalOf(routeSetting(84953, SIGNAL_ADDRESS, false));
+            unheld[0] = refusalOf(routeSetting(84954, GUARD_UNHELD, false));
 
             // held green, but showing red
             guard.setSwitched(true);
 
-            String[] c = accessoryRoute(84955, SIGNAL_ADDRESS, false).conflictingAccessoryAndReason();
-
-            showingRed[0] = c == null ? null : Arrays.toString(c);
+            showingRed[0] = refusalOf(routeSetting(84955, SIGNAL_ADDRESS, false));
 
             guard.setSwitched(false);
-
-            return null;
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(ab);
 
-            assertTrue(asked[0], "precondition: while the train was under way the path must hold the guard");
+        assertTrue(asked[0], "precondition: while the train was under way the path must hold the guard");
 
-            assertNull(held[0], "a route setting the guard of the platform the train leaves GREEN - the setting its path"
-                + " holds it at - was refused: " + held[0] + ".  Adam: \"make sure the code allows switching to the correct"
-                + " (same) setting that autonomy is using\"");
+        assertNull(held[0], "a route setting the guard of the platform the train leaves GREEN - the setting its path"
+            + " holds it at - was refused: " + held[0] + ".  Adam: \"make sure the code allows switching to the correct"
+            + " (same) setting that autonomy is using\"");
 
-            assertNotNull(unheld[0], "the control: a route setting GREEN a guard no path holds, over the platform the"
-                + " train is bound for, was not refused");
+        assertNotNull(unheld[0], "the control: a route setting GREEN a guard no path holds, over the platform the"
+            + " train is bound for, was not refused");
 
-            assertNotNull(showingRed[0], "a route setting GREEN a guard its path holds green but that shows RED - set so to"
-                + " protect a train beside it - was not refused: green is a change there (C1-B)");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertNotNull(showingRed[0], "a route setting GREEN a guard its path holds green but that shows RED - set so to"
+            + " protect a train beside it - was not refused: green is a change there (C1-B)");
     }
 
     /**
@@ -406,13 +371,11 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         Edge mb = layout.createEdge("RT_M", "RT_B");
 
         // the terminus's exit guard, which no edge commands
-        MarklinAccessory guard = model.newSwitch(SIGNAL_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory guard = accessoryAt(SIGNAL_ADDRESS);
 
         layout.getPoint("RT_T").setProtectingSignal(guard.getName());
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("RT_T").setLocomotive(loc);
+        layout.getPoint("RT_T").setLocomotive(theTrain());
 
         // RED, as protection holds it over the train standing there
         guard.setState(Accessory.accessorySetting.RED);
@@ -422,39 +385,25 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         final String[] red = {"not asked"};
         final String[] green = {"not asked"};
 
-        layout.setCallback("leaving guard probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            // the second start: the train at RT_M, its journey still holding the terminus
-            if (!Boolean.TRUE.equals(started) || ++starts[0] != 2) return null;
+            if (++starts[0] != 2) return;
 
             showing[0] = guard.isSwitched() ? "RED" : "GREEN";
 
-            String[] a = accessoryRoute(84971, SIGNAL_ADDRESS, true).conflictingAccessoryAndReason();
-            String[] b = accessoryRoute(84972, SIGNAL_ADDRESS, false).conflictingAccessoryAndReason();
-
-            red[0] = a == null ? null : Arrays.toString(a);
-            green[0] = b == null ? null : Arrays.toString(b);
-
-            return null;
+            red[0] = refusalOf(routeSetting(84971, SIGNAL_ADDRESS, true));
+            green[0] = refusalOf(routeSetting(84972, SIGNAL_ADDRESS, false));
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(tm, mb), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(tm, mb);
 
-            assertEquals(showing[0], "GREEN", "precondition: the train leaving the terminus must find its exit guard green");
+        assertEquals(showing[0], "GREEN", "precondition: the train leaving the terminus must find its exit guard green");
 
-            assertNotNull(red[0], "a route turning RED the exit guard of the terminus a train is leaving was not refused -"
-                + " the train is held by it in front of the platform it is leaving (OB-340)");
+        assertNotNull(red[0], "a route turning RED the exit guard of the terminus a train is leaving was not refused -"
+            + " the train is held by it in front of the platform it is leaving (OB-340)");
 
-            assertNull(green[0], "a route setting GREEN the exit guard a train leaving the terminus holds green, and that"
-                + " shows green, was refused: " + green[0]);
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertNull(green[0], "a route setting GREEN the exit guard a train leaving the terminus holds green, and that"
+            + " shows green, was refused: " + green[0]);
     }
 
     /**
@@ -471,25 +420,15 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     public void testARouteAlreadyRunningDoesNotThrowTheSwitchEither() throws Exception
     {
         Edge ab = aTrainBesideTheTurnout("MF");
-        Layout layout = model.getAutoLayout();
-        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("MF_A").getCurrentLocomotive();
+        MarklinAccessory turnout = theTurnout();
 
         // Two commands: a harmless one that holds the route open, then the one that would throw the
         // turnout.  The delay on the first is the window.
-        List<RouteCommand> commands = new ArrayList<>();
-
-        RouteCommand waits = RouteCommand.RouteCommandAccessory(SWITCH_AHEAD,
-            Accessory.accessoryDecoderType.MM2, true);
+        RouteCommand waits = setting(SWITCH_AHEAD, true);
 
         waits.setDelay(2500);
 
-        commands.add(waits);
-        commands.add(RouteCommand.RouteCommandAccessory(SWITCH_ADDRESS,
-            Accessory.accessoryDecoderType.MM2, true));
-
-        MarklinRoute midFlight = new MarklinRoute(model, "RG midflight", 84931, commands, 0,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        MarklinRoute midFlight = aRoute("RG midflight", 84931, waits, setting(SWITCH_ADDRESS, true));
 
         // Started BEFORE anything is locked, so the up-front check sees a clear railway and commits -
         // which is the precondition, and the whole point.
@@ -502,42 +441,20 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         // execRoute starts a thread of its own and returns at once, so the path is locked and then held for
         // longer than the route's first delay, from inside the started callback.  The route's second command
         // then lands while the lock is definitely held, whatever a dispatch happens to take.
-        layout.setCallback("hold the path", (edges, l, started) ->
-        {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            try
-            {
-                Thread.sleep(4000);
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            return null;
-        });
+        onEachStart(() -> Thread.sleep(4000));
 
         midFlight.execRoute(false);
 
         // Let it issue its first command and enter the delay before the path is taken.
         Thread.sleep(400);
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(ab);
 
-            assertFalse(turnout.isSwitched(),
-                "a route that was already running when the dispatch began went on to throw a turnout "
-                + "the path had just configured and validated. The guard was asked once, before the "
-                + "command loop, and that loop takes seconds - so the train is routed off the path "
-                + "that was protecting it, which is the defect the up-front check was added to stop");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertFalse(turnout.isSwitched(),
+            "a route that was already running when the dispatch began went on to throw a turnout "
+            + "the path had just configured and validated. The guard was asked once, before the "
+            + "command loop, and that loop takes seconds - so the train is routed off the path "
+            + "that was protecting it, which is the defect the up-front check was added to stop");
     }
 
     /**
@@ -565,14 +482,13 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
         Edge ab = layout.createEdge("PS_A", "PS_B");
 
-        MarklinAccessory signal =
-            model.newSwitch(SIGNAL_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory signal = accessoryAt(SIGNAL_ADDRESS);
 
         signal.setState(Accessory.accessorySetting.GREEN);
 
         layout.getPoint("PS_PLATFORM").setProtectingSignal(signal.getName());
 
-        Locomotive running = model.getLocByName(model.getLocList().get(0));
+        Locomotive running = theTrain();
         Locomotive parked = model.getLocByName(model.getLocList().get(1));
 
         layout.getPoint("PS_A").setLocomotive(running);
@@ -585,13 +501,11 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         final List<String> diagnosis = new ArrayList<>();
         final List<Boolean> redActuallySet = new ArrayList<>();
 
-        layout.setCallback("aspect probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
             // true is RED / TURN, false is GREEN / STRAIGHT - see Accessory.
-            MarklinRoute toRed = signalRoute(84921, true);
-            MarklinRoute toGreen = signalRoute(84922, false);
+            MarklinRoute toRed = routeSetting(84921, SIGNAL_ADDRESS, true);
+            MarklinRoute toGreen = routeSetting(84922, SIGNAL_ADDRESS, false);
 
             redRefusals.add(toRed.conflictingAccessory());
 
@@ -605,7 +519,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             // And whether the PRECONDITION for the reason assertion held, sampled here rather than assumed down there:
             // the protecting-signal reason is only right while the signal is not among an active path's accessories,
             // and `getActiveAccs` is computed from a map the dispatch is writing to as this runs.
-            signalWasActive.add(layout.getActiveAccs().contains(signal));
+            signalWasActive.add(isHeld(signal));
 
             // What the two sides of that comparison actually were: `heldReason` and `getActiveAccs` resolve an
             // accessory differently, and this suite runs against the real locomotive database, where address 86 may be
@@ -614,7 +528,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
             said.append("active=[");
 
-            for (org.traincontrol.base.Accessory one : layout.getActiveAccs())
+            for (Accessory one : layout.getActiveAccs())
             {
                 said.append(one.getName()).append("#")
                     .append(Integer.toHexString(System.identityHashCode(one))).append(" ");
@@ -623,8 +537,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             said.append("] signal=").append(signal.getName()).append("#")
                 .append(Integer.toHexString(System.identityHashCode(signal)));
 
-            org.traincontrol.marklin.MarklinAccessory byName =
-                model.getAccessoryByName(signal.getName());
+            MarklinAccessory byName = model.getAccessoryByName(signal.getName());
 
             said.append(" byName=").append(byName == null ? "null"
                 : byName.getName() + "#" + Integer.toHexString(System.identityHashCode(byName)));
@@ -635,70 +548,48 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
             toRed.execRoute(false);
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
+            settle();
 
             redActuallySet.add(signal.isSwitched());
-
-            return null;
         });
 
-        try
+        dispatch(ab);
+
+        assertFalse(redRefusals.isEmpty(), "the probe never ran");
+
+        assertNull(redRefusals.get(0),
+            "a route was refused for setting a protecting signal RED - which is exactly what "
+            + "protection itself would command. Nothing is made less safe by it, and refusing it "
+            + "silently drops every other accessory in the route as well");
+
+        assertTrue(redActuallySet.get(0),
+            "the route was not refused but the signal did not go red either, so the assertion "
+            + "above is passing on a route that did nothing");
+
+        // The control, and the half that must not be lost: turning protection OFF is the hazard
+        // this guard was added for.
+        assertEquals(greenRefusals.get(0), signal.getName(),
+            "a route was allowed to turn a platform's protecting signal GREEN with a train "
+            + "standing at it. Nothing re-asserts it until the next occupancy change, so that is "
+            + "a green aspect inviting a hand-driven train into an occupied platform");
+
+        // And WHICH refusal it is, which is what the operator gets asked about: with one sentence for both, "which
+        // is on track a train is running over right now" would be said about a train standing still on a platform
+        // nothing is routed over.  Asserted only while the fixture says what it means to say: if the signal HAS
+        // become one of the active path's accessories, the locked-path reason is correct (the probe ran late).
+        if (Boolean.TRUE.equals(signalWasActive.get(0)))
         {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc(running), 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
-
-            assertFalse(redRefusals.isEmpty(), "the probe never ran");
-
-            assertNull(redRefusals.get(0),
-                "a route was refused for setting a protecting signal RED - which is exactly what "
-                + "protection itself would command. Nothing is made less safe by it, and refusing it "
-                + "silently drops every other accessory in the route as well");
-
-            assertTrue(redActuallySet.get(0),
-                "the route was not refused but the signal did not go red either, so the assertion "
-                + "above is passing on a route that did nothing");
-
-            // The control, and the half that must not be lost: turning protection OFF is the hazard
-            // this guard was added for.
-            assertEquals(greenRefusals.get(0), signal.getName(),
-                "a route was allowed to turn a platform's protecting signal GREEN with a train "
-                + "standing at it. Nothing re-asserts it until the next occupancy change, so that is "
-                + "a green aspect inviting a hand-driven train into an occupied platform");
-
-            // And WHICH refusal it is, which is what the operator gets asked about: with one sentence for both, "which
-            // is on track a train is running over right now" would be said about a train standing still on a platform
-            // nothing is routed over.  Asserted only while the fixture says what it means to say: if the signal HAS
-            // become one of the active path's accessories, the locked-path reason is correct (the probe ran late).
-            if (Boolean.TRUE.equals(signalWasActive.get(0)))
-            {
-                System.out.println("testASignalMayBeSetREDOverAnOccupiedPlatform: the signal was on "
-                    + "an active path when the probe ran, so the reason assertion does not apply to "
-                    + "this run. The refusal itself was still checked.");
-            }
-            else
-            {
-                assertEquals(greenReasons.get(0), "route.refusedSignalProtectingOccupiedPlatform",
-                    "the refusal came back under the LOCKED PATH reason while the signal was NOT on "
-                    + "an active path - so there is nothing for that reason to be about, and it is "
-                    + "the sentence the dialog shows the operator: \"a train is running over it\", "
-                    + "about a train standing still. What the probe saw: " + diagnosis.get(0));
-            }
+            System.out.println("testASignalMayBeSetREDOverAnOccupiedPlatform: the signal was on "
+                + "an active path when the probe ran, so the reason assertion does not apply to "
+                + "this run. The refusal itself was still checked.");
         }
-        finally
+        else
         {
-            layout.getPoint("PS_A").setLocomotive(null);
-            layout.getPoint("PS_PLATFORM").setLocomotive(null);
-
-            signal.setState(Accessory.accessorySetting.GREEN);
-
-            model.clearAutoLayout();
+            assertEquals(greenReasons.get(0), "route.refusedSignalProtectingOccupiedPlatform",
+                "the refusal came back under the LOCKED PATH reason while the signal was NOT on "
+                + "an active path - so there is nothing for that reason to be about, and it is "
+                + "the sentence the dialog shows the operator: \"a train is running over it\", "
+                + "about a train standing still. What the probe saw: " + diagnosis.get(0));
         }
     }
 
@@ -721,13 +612,13 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
         Edge toPlatform = layout.createEdge("GR_A", "GR_PLATFORM");
 
-        MarklinAccessory signal = model.newSwitch(SIGNAL_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory signal = accessoryAt(SIGNAL_ADDRESS);
 
         signal.setState(Accessory.accessorySetting.GREEN);
 
         layout.getPoint("GR_PLATFORM").setProtectingSignal(signal.getName());
 
-        final Locomotive running = model.getLocByName(model.getLocList().get(0));
+        final Locomotive running = theTrain();
 
         layout.getPoint("GR_A").setLocomotive(running);
 
@@ -735,53 +626,38 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         final List<Boolean> onlyReserved = new ArrayList<>();
         final List<Boolean> signalWasActive = new ArrayList<>();
 
-        layout.setCallback("reservation probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started) || !reasons.isEmpty()) return null;
+            if (!reasons.isEmpty()) return;
 
             // What the railway says, sampled at the moment of the refusal
             onlyReserved.add(layout.getPoint("GR_PLATFORM").getCurrentLocomotive() == running
                 && layout.standingTrains().whereTheTrainIs(running) == layout.getPoint("GR_A"));
 
-            signalWasActive.add(layout.getActiveAccs().contains(signal));
+            signalWasActive.add(isHeld(signal));
 
-            String[] why = signalRoute(84941, false).conflictingAccessoryAndReason();
+            String[] why = routeSetting(84941, SIGNAL_ADDRESS, false).conflictingAccessoryAndReason();
 
             reasons.add(why == null ? null : why[1]);
-
-            return null;
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(toPlatform), running, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(toPlatform);
 
-            assertFalse(reasons.isEmpty(), "the probe never ran");
+        assertFalse(reasons.isEmpty(), "the probe never ran");
 
-            assertTrue(onlyReserved.get(0), "precondition: when the probe ran the platform was not held by the train's"
-                + " path alone - the train was already there, or nothing held it - so this would test the wrong case");
+        assertTrue(onlyReserved.get(0), "precondition: when the probe ran the platform was not held by the train's"
+            + " path alone - the train was already there, or nothing held it - so this would test the wrong case");
 
-            assertFalse(signalWasActive.get(0), "precondition: the signal was one of the path's own accessories, where the"
-                + " locked-path reason is the right answer");
+        assertFalse(signalWasActive.get(0), "precondition: the signal was one of the path's own accessories, where the"
+            + " locked-path reason is the right answer");
 
-            assertEquals(reasons.get(0), "route.refusedSignalProtectingReservedPlatform", "a route was refused over a"
-                + " platform the train's path had only reserved, with the sentence for a train standing at it - and nobody"
-                + " is standing there yet (GSR-C2)");
+        assertEquals(reasons.get(0), "route.refusedSignalProtectingReservedPlatform", "a route was refused over a"
+            + " platform the train's path had only reserved, with the sentence for a train standing at it - and nobody"
+            + " is standing there yet (GSR-C2)");
 
-            assertNotEquals(org.traincontrol.util.I18n.f(reasons.get(0), "R", "S"),
-                org.traincontrol.util.I18n.f("route.refusedSignalProtectingOccupiedPlatform", "R", "S"),
-                "the reserved platform's sentence is the standing train's");
-        }
-        finally
-        {
-            layout.getPoint("GR_A").setLocomotive(null);
-            layout.getPoint("GR_PLATFORM").setLocomotive(null);
-
-            signal.setState(Accessory.accessorySetting.GREEN);
-
-            model.clearAutoLayout();
-        }
+        assertNotEquals(I18n.f(reasons.get(0), "R", "S"),
+            I18n.f("route.refusedSignalProtectingOccupiedPlatform", "R", "S"),
+            "the reserved platform's sentence is the standing train's");
     }
 
     /**
@@ -801,90 +677,52 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAnAccessoryBehindTheTrainIsStillSettable() throws Exception
     {
-        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
+        Edge[] legs = aTrainBeforeThreeLegs("BH");
 
-        // The setting Adam runs.
-        layout.setAtomicRoutes(true);
-
-        layout.createPoint("BH_A", false, null);
-        layout.createPoint("BH_B", false, S88_MID);
-        layout.createPoint("BH_C", false, S88_MID2);
-        layout.createPoint("BH_D", true, S88);
-
-        Edge ab = layout.createEdge("BH_A", "BH_B");
-        Edge bc = layout.createEdge("BH_B", "BH_C");
-        Edge cd = layout.createEdge("BH_C", "BH_D");
-
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        MarklinAccessory ahead =
-            model.newSwitch(SWITCH_AHEAD, Accessory.accessoryDecoderType.MM2, false);
-
-        behind.setSwitched(false);
-        ahead.setSwitched(false);
-
-        ab.addConfigCommand(behind.getName(), Accessory.accessorySetting.STRAIGHT);
-        cd.addConfigCommand(ahead.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("BH_A").setLocomotive(loc);
+        MarklinAccessory behind = accessoryAt(SWITCH_ADDRESS);
+        MarklinAccessory ahead = accessoryAt(SWITCH_AHEAD);
 
         // Accumulated per leg, never overwritten - the started callback fires once per leg, and a
         // single variable here would let the last leg speak for all of them.
         final List<Boolean> behindHeld = new ArrayList<>();
         final List<Boolean> aheadHeld = new ArrayList<>();
 
-        layout.setCallback("behind probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            behindHeld.add(layout.getActiveAccs().contains(behind));
-            aheadHeld.add(layout.getActiveAccs().contains(ahead));
-
-            return null;
+            behindHeld.add(isHeld(behind));
+            aheadHeld.add(isHeld(ahead));
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab, bc, cd), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(legs);
 
-            assertTrue(behindHeld.size() >= 3,
-                "the run reported fewer than three legs, so there was never a moment with one leg "
-                + "behind the train and one ahead - which is the only moment this test is about.  "
-                + "Got " + behindHeld.size());
+        assertTrue(behindHeld.size() >= 3,
+            "the run reported fewer than three legs, so there was never a moment with one leg "
+            + "behind the train and one ahead - which is the only moment this test is about.  "
+            + "Got " + behindHeld.size());
 
-            int last = behindHeld.size() - 1;
+        int last = behindHeld.size() - 1;
 
-            // The train has only just left: everything on the path is still in front of it.
-            assertTrue(behindHeld.get(0),
-                "precondition: when the train sets off the path must own the first turnout, or the "
-                + "guard has nothing to find and this test would pass for the wrong reason");
+        // The train has only just left: everything on the path is still in front of it.
+        assertTrue(behindHeld.get(0),
+            "precondition: when the train sets off the path must own the first turnout, or the "
+            + "guard has nothing to find and this test would pass for the wrong reason");
 
-            assertTrue(aheadHeld.get(0),
-                "precondition: when the train sets off the last turnout must be held too");
+        assertTrue(aheadHeld.get(0),
+            "precondition: when the train sets off the last turnout must be held too");
 
-            // The train has finished with the first leg, and has still to cross the last.  BOTH of
-            // these are read from the same observation, so neither a guard that is uniformly on nor
-            // one that is uniformly off can satisfy them together.
-            assertFalse(behindHeld.get(last),
-                "a turnout the train had already gone past was still refused.  With atomicRoutes on "
-                + "the lock is held for the whole run by design, so a guard that only reads the lock "
-                + "refuses every accessory on the path for the whole run - which is the regression "
-                + "Adam predicted");
+        // The train has finished with the first leg, and has still to cross the last.  BOTH of
+        // these are read from the same observation, so neither a guard that is uniformly on nor
+        // one that is uniformly off can satisfy them together.
+        assertFalse(behindHeld.get(last),
+            "a turnout the train had already gone past was still refused.  With atomicRoutes on "
+            + "the lock is held for the whole run by design, so a guard that only reads the lock "
+            + "refuses every accessory on the path for the whole run - which is the regression "
+            + "Adam predicted");
 
-            assertTrue(aheadHeld.get(last),
-                "the turnout the train had NOT yet reached stopped being protected.  That is the "
-                + "original bug back again, and it is the half that matters: this must not be a "
-                + "guard that simply lets everything through once a run is under way");
-        }
-        finally
-        {
-            layout.setAtomicRoutes(false);
-            model.clearAutoLayout();
-        }
+        assertTrue(aheadHeld.get(last),
+            "the turnout the train had NOT yet reached stopped being protected.  That is the "
+            + "original bug back again, and it is the half that matters: this must not be a "
+            + "guard that simply lets everything through once a run is under way");
     }
 
     /**
@@ -897,56 +735,35 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     public void testSomebodyCanRunTheRouteAnyway() throws Exception
     {
         Edge ab = aTrainBesideTheTurnout("OV");
-        Layout layout = model.getAutoLayout();
-        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("OV_A").getCurrentLocomotive();
+        MarklinAccessory turnout = theTurnout();
 
         final boolean[] sawConflict = {false};
         final boolean[] switchedAfter = {false};
 
-        layout.setCallback("override probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            MarklinRoute conflicting = route(84904);
+            MarklinRoute conflicting = routeSetting(84904, SWITCH_ADDRESS, true);
 
             // The question the two UI doors ask before they show the dialog.
             if (conflicting.conflictingAccessory() != null) sawConflict[0] = true;
 
             conflicting.execRouteOverridingConflicts();
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
+            settle();
 
             if (turnout.isSwitched()) switchedAfter[0] = true;
-
-            return null;
         });
 
-        try
-        {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+        dispatch(ab);
 
-            assertTrue(sawConflict[0],
-                "precondition: the route has to REPORT the conflict, or the UI would never put the "
-                + "question up and there would be nothing to override");
+        assertTrue(sawConflict[0],
+            "precondition: the route has to REPORT the conflict, or the UI would never put the "
+            + "question up and there would be nothing to override");
 
-            assertTrue(switchedAfter[0],
-                "somebody said to run the route anyway and it still did not set the accessory.  That "
-                + "takes away the recovery from a turnout that did not take its command - which is "
-                + "the case the override exists for");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertTrue(switchedAfter[0],
+            "somebody said to run the route anyway and it still did not set the accessory.  That "
+            + "takes away the recovery from a turnout that did not take its command - which is "
+            + "the case the override exists for");
     }
 
     /**
@@ -969,8 +786,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
         MarklinAccessory present = model.getAccessoryByAddressIfPresent(elsewhere, Accessory.accessoryDecoderType.MM2);
 
-        final MarklinAccessory otherSwitch = present != null ? present
-            : model.newSwitch(elsewhere, Accessory.accessoryDecoderType.MM2, false);
+        final MarklinAccessory otherSwitch = present != null ? present : accessoryAt(elsewhere);
 
         // MT-508'S ROUTE: A, B AND A STOP - no question, fired guarded.
         onARouteOverATrain((route, underTheTrain) ->
@@ -979,16 +795,9 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
             route.execRoute(false);
 
-            try
-            {
-                settle();
+            settle();
 
-                model.waitForPowerState(false, POWER_PATIENCE_MS);
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
+            powerIs(false);
 
             withAStop[0] = underTheTrain.isSwitched();
             withAStop[1] = otherSwitch.isSwitched();
@@ -1010,14 +819,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             // OK.
             route.execRouteOverridingConflicts();
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
+            settle();
 
             withoutAStop[0] = underTheTrain.isSwitched();
             withoutAStop[1] = otherSwitch.isSwitched();
@@ -1030,10 +832,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         assertTrue(withoutAStop[1], "OK did not throw switch B, elsewhere on the railway (MT-508)");
     }
 
-    /** What is done with the route, from inside the dispatch that holds switch A. */
-    private interface WithTheRoute
+    /** What is asked of a route, under way over the train that stands on its switch. */
+    private interface OverATrain
     {
-        void run(MarklinRoute route, MarklinAccessory underTheTrain);
+        void run(MarklinRoute route, MarklinAccessory underTheTrain) throws Exception;
     }
 
     /**
@@ -1041,67 +843,50 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
      * where asked, handed to `probe`.  The power is on before, and put back after.  The stop is a Route command firing
      * a stop-only route (Adam: *"if a route has emergency stop, it cannot have any other types of commands"*).
      */
-    private void onARouteOverATrain(WithTheRoute probe, int elsewhere, MarklinAccessory otherSwitch, boolean stop)
-        throws Exception
+    private void onARouteOverATrain(OverATrain probe, int elsewhere,
+        MarklinAccessory otherSwitch, boolean stop) throws Exception
     {
         final String stopRoute = "MT-508 route - the stop";
 
         if (stop && model.getRoute(stopRoute) == null)
         {
-            List<RouteCommand> alone = new ArrayList<>();
-
-            alone.add(RouteCommand.RouteCommandStop());
-
-            assertTrue(model.newRoute(new MarklinRoute(model, stopRoute, 84909, alone, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null)), "precondition: the stop route could not be"
-                + " added to the route list");
+            assertTrue(model.newRoute(aRoute(stopRoute, 84909, RouteCommand.RouteCommandStop())),
+                "precondition: the stop route could not be added to the route list");
         }
 
         Edge ab = aTrainBesideTheTurnout("OK");
-        Layout layout = model.getAutoLayout();
-        final MarklinAccessory underTheTrain = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("OK_A").getCurrentLocomotive();
+        final MarklinAccessory underTheTrain = theTurnout();
 
         otherSwitch.setSwitched(false);
 
         model.go();
 
-        assertTrue(model.waitForPowerState(true, POWER_PATIENCE_MS), "precondition: the power has to be ON, or the"
+        assertTrue(powerIs(true), "precondition: the power has to be ON, or the"
             + " route's stop has nothing to turn off");
 
-        layout.setCallback("OK probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            List<RouteCommand> commands = new ArrayList<>();
-
-            commands.add(RouteCommand.RouteCommandAccessory(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, true));
-            commands.add(RouteCommand.RouteCommandAccessory(elsewhere, Accessory.accessoryDecoderType.MM2, true));
+            List<RouteCommand> commands = new ArrayList<>(Arrays.asList(setting(SWITCH_ADDRESS, true),
+                setting(elsewhere, true)));
 
             if (stop) commands.add(RouteCommand.RouteCommandRoute(stopRoute));
 
-            probe.run(new MarklinRoute(model, "MT-508 route", 84908, commands, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), underTheTrain);
-
-            return null;
+            probe.run(aRoute("MT-508 route", 84908, commands.toArray(new RouteCommand[0])), underTheTrain);
         });
 
         try
         {
-            assertTrue(layout.executePath(Arrays.asList(ab), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+            dispatch(ab);
         }
         finally
         {
             model.go();
 
-            model.waitForPowerState(true, POWER_PATIENCE_MS);
+            powerIs(true);
 
             otherSwitch.setSwitched(false);
 
             if (model.getRoute(stopRoute) != null) model.deleteRoute(stopRoute);
-
-            model.clearAutoLayout();
         }
     }
 
@@ -1112,15 +897,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testDeletingALocomotiveCountsTheRoutesThatDriveIt() throws Exception
     {
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = theTrain();
 
-        List<RouteCommand> drives = new ArrayList<>();
-        drives.add(RouteCommand.RouteCommandAccessory(SWITCH_ADDRESS,
-            Accessory.accessoryDecoderType.MM2, true));
-        drives.add(RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 20));
-
-        MarklinRoute driving = new MarklinRoute(model, "XD drives", 84931, drives, 0,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        MarklinRoute driving = aRoute("XD drives", 84931, setting(SWITCH_ADDRESS, true),
+            RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 20));
 
         assertTrue(driving.commandsDrive(loc.getName()),
             "a route carrying a speed command for this locomotive does not report that it drives it, "
@@ -1131,16 +911,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             + "rather than routes that name this one");
 
         // A ROUTE THAT ONLY MENTIONS IT IN A CONDITION KEEPS ITS COMMANDS, so it must not be counted.
-        List<RouteCommand> accessoryOnly = new ArrayList<>();
-        accessoryOnly.add(RouteCommand.RouteCommandAccessory(SWITCH_ADDRESS,
-            Accessory.accessoryDecoderType.MM2, true));
-
-        List<RouteCommand> namedInACondition = new ArrayList<>();
-        namedInACondition.add(RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 0));
-
-        MarklinRoute conditionOnly = new MarklinRoute(model, "XD condition", 84932, accessoryOnly, 0,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
-            org.traincontrol.base.NodeExpression.fromList(namedInACondition));
+        MarklinRoute conditionOnly = new MarklinRoute(model, "XD condition", 84932,
+            Collections.singletonList(setting(SWITCH_ADDRESS, true)), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, NodeExpression.fromList(Collections.singletonList(
+                RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 0))));
 
         assertFalse(conditionOnly.commandsDrive(loc.getName()),
             "a route that names the locomotive only in a condition was counted, and its commands are "
@@ -1182,64 +956,44 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     public void testARouteWithAnEmergencyStopIsNeverHeldBack() throws Exception
     {
         Edge ab = aTrainBesideTheTurnout("ES");
-        Layout layout = model.getAutoLayout();
-        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
-        Locomotive loc = layout.getPoint("ES_A").getCurrentLocomotive();
+        MarklinAccessory turnout = theTurnout();
 
-        final String[][] askedAboutTheStop = {null};
-        final String[][] askedAboutTheOther = {null};
+        final String[] askedAboutTheStop = {null};
+        final String[] askedAboutTheOther = {null};
         final boolean[] sawTheLock = {false};
         final boolean[] powerAfter = {true};
         final boolean[] switchedAfter = {false};
 
-        layout.setCallback("emergency stop probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            if (layout.getActiveAccs().contains(turnout)) sawTheLock[0] = true;
+            if (isHeld(turnout)) sawTheLock[0] = true;
 
             // THE SCREENING QUESTION, asked of both routes at the moment the conflict is real.
-            askedAboutTheStop[0] = new String[][] {routeWithAStop(84921).conflictingAccessoryAndReason()}[0];
-            askedAboutTheOther[0] = new String[][] {route(84922).conflictingAccessoryAndReason()}[0];
+            askedAboutTheStop[0] = refusalOf(routeWithAStop(84921));
+            askedAboutTheOther[0] = refusalOf(routeSetting(84922, SWITCH_ADDRESS, true));
 
             // AND THEN RUN IT.  The power is put on first so that "the power is off" afterwards can
             // only be this route's doing.
             model.go();
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException ignored)
-            {
-            }
+            settle();
 
             routeWithAStop(84923).execRoute(false);
 
-            try
-            {
-                settle();
-            }
-            catch (InterruptedException ignored)
-            {
-            }
+            settle();
 
             powerAfter[0] = model.getPowerState();
             switchedAfter[0] = turnout.isSwitched();
-
-            return null;
         });
 
         try
         {
-            layout.executePath(Arrays.asList(ab), loc(loc), 30, null);
+            model.getAutoLayout().executePath(Arrays.asList(ab), theTrain(), 30, null);
 
             settle();
         }
         finally
         {
-            // The callback is not removed: every test in this class begins with `clearAutoLayout()`, which discards the
-            // whole Layout and its callbacks, and `setCallback(name, null)` throws (ConcurrentHashMap).
             model.go();
         }
 
@@ -1268,80 +1022,96 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
             + "is exempt from the QUESTION, not from the per-command check");
     }
 
-    /**
-     * The same one-accessory route, with an emergency stop after it (second on purpose, since a stop written first
-     * would pass an implementation that only looked at the head).
-     *
-     * @param id a route id nothing else uses
-     * @return the route, not executed
-     */
+    /** The route that throws the turnout, then an emergency stop: a stop written first would pass a check of the head. */
     private static MarklinRoute routeWithAStop(int id)
     {
-        List<RouteCommand> commands = new ArrayList<>();
+        return aRoute("ES route " + id, id, setting(SWITCH_ADDRESS, true), RouteCommand.RouteCommandStop());
+    }
 
-        commands.add(RouteCommand.RouteCommandAccessory(SWITCH_ADDRESS,
-            Accessory.accessoryDecoderType.MM2, true));
+    /** A route with one command: the accessory at the address, to TURN or RED (true) or to STRAIGHT or GREEN. */
+    private static MarklinRoute routeSetting(int id, int address, boolean on)
+    {
+        return aRoute("RG route " + id, id, setting(address, on));
+    }
 
-        commands.add(RouteCommand.RouteCommandStop());
-
-        return new MarklinRoute(model, "ES route " + id, id, commands, 0,
+    /** A route of these commands, with no sensor and no condition; not in the route list. */
+    private static MarklinRoute aRoute(String name, int id, RouteCommand... commands)
+    {
+        return new MarklinRoute(model, name, id, new ArrayList<>(Arrays.asList(commands)), 0,
             MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
     }
 
-    private static MarklinRoute route(int id)
+    private static RouteCommand setting(int address, boolean on)
     {
-        return oneCommandRoute("RG route ", id, SWITCH_ADDRESS, true);
+        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, on);
     }
 
-    /** A route of the name followed by its id, with one command: the accessory at the address, thrown or not. */
-    private static MarklinRoute oneCommandRoute(String name, int id, int address, boolean throwIt)
+    /** What the route is refused over and why, or null if it is not. */
+    private static String refusalOf(MarklinRoute route)
     {
-        List<RouteCommand> commands = new ArrayList<>();
+        String[] why = route.conflictingAccessoryAndReason();
 
-        commands.add(RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, throwIt));
-
-        return new MarklinRoute(model, name + id, id, commands, 0,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        return why == null ? null : Arrays.toString(why);
     }
 
-    /**
-     * A one-command route that sets the turnout one way.
-     *
-     * @param id a route id nothing else uses
-     * @param turn true for TURN, false for STRAIGHT - the sense RouteCommand and Accessory both use
-     * @return the route, not executed
-     */
-    private static MarklinRoute switchRoute(int id, boolean turn)
+    /** Whether a running train's path holds the accessory now. */
+    private static boolean isHeld(MarklinAccessory accessory)
     {
-        return oneCommandRoute("RG switch ", id, SWITCH_ADDRESS, turn);
+        return model.getAutoLayout().getActiveAccs().contains(accessory);
     }
 
-    /** A second protecting signal, which no path holds. */
-    private static final int GUARD_UNHELD = 87;
-
-    /**
-     * A one-command route setting an accessory by address.
-     *
-     * @param id a route id nothing else uses
-     * @param address the accessory's address
-     * @param throwIt true for TURN or RED, false for STRAIGHT or GREEN
-     * @return the route, not executed
-     */
-    private static MarklinRoute accessoryRoute(int id, int address, boolean throwIt)
+    /** The locomotive every claim dispatches. */
+    private static Locomotive theTrain()
     {
-        return oneCommandRoute("RG accessory ", id, address, throwIt);
+        return model.getLocByName(model.getLocList().get(0));
     }
 
-    /**
-     * A one-command route that sets the signal to a named aspect.
-     *
-     * @param id a route id nothing else uses
-     * @param red true for RED, false for GREEN - the sense RouteCommand and Accessory both use
-     * @return the route, not executed
-     */
-    private static MarklinRoute signalRoute(int id, boolean red)
+    private static MarklinAccessory theTurnout()
     {
-        return oneCommandRoute("RG signal ", id, SIGNAL_ADDRESS, red);
+        return model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+    }
+
+    /** The accessory at the address, made if the model has none there. */
+    private static MarklinAccessory accessoryAt(int address) throws Exception
+    {
+        return model.newSwitch(address, Accessory.accessoryDecoderType.MM2, false);
+    }
+
+    /** Runs `probe` each time the dispatched train sets off, once per leg, on the dispatch's own thread. */
+    private static void onEachStart(Components.Action probe)
+    {
+        model.getAutoLayout().setCallback("probe", (edges, train, started) ->
+        {
+            try
+            {
+                if (Boolean.TRUE.equals(started)) probe.run();
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+
+            return null;
+        });
+    }
+
+    /** Sends the train over the path from where it stands, and waits until it has arrived. */
+    private static void dispatch(Edge... path) throws Exception
+    {
+        assertTrue(model.getAutoLayout().executePath(Arrays.asList(path), theTrain(), 30, null),
+            "the dispatch did not complete, so nothing below tests anything");
+    }
+
+    /** Waits until the power is on, or off; false if it is not within POWER_PATIENCE_MS. */
+    private static boolean powerIs(boolean on) throws InterruptedException
+    {
+        return model.waitForPowerState(on, POWER_PATIENCE_MS);
+    }
+
+    /** Waits out the thread execRoute starts and does not join. */
+    private static void settle() throws InterruptedException
+    {
+        Thread.sleep(600);
     }
 
     /** The model's layout made afresh, simulated, with each sensor known to the model and free. */
@@ -1376,31 +1146,51 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
         Edge ab = layout.createEdge(name + "_A", name + "_B");
 
-        MarklinAccessory turnout = model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        holdStraight(ab, SWITCH_ADDRESS);
 
-        turnout.setSwitched(false);
-
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        layout.getPoint(name + "_A").setLocomotive(model.getLocByName(model.getLocList().get(0)));
+        layout.getPoint(name + "_A").setLocomotive(theTrain());
 
         return ab;
     }
 
-    /** The dispatched locomotive, by the name executePath wants. */
-    private static Locomotive loc(Locomotive l)
+    /**
+     * The train at `name`_A, before three legs to the platform `name`_D, on a layout with atomic routes (the setting Adam
+     * runs): the first leg holds the turnout at SWITCH_ADDRESS, the last the one at SWITCH_AHEAD, both straight.
+     */
+    private static Edge[] aTrainBeforeThreeLegs(String name) throws Exception
     {
-        return l;
+        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
+
+        layout.setAtomicRoutes(true);
+
+        layout.createPoint(name + "_A", false, null);
+        layout.createPoint(name + "_B", false, S88_MID);
+        layout.createPoint(name + "_C", false, S88_MID2);
+        layout.createPoint(name + "_D", true, S88);
+
+        Edge[] legs =
+        {
+            layout.createEdge(name + "_A", name + "_B"),
+            layout.createEdge(name + "_B", name + "_C"),
+            layout.createEdge(name + "_C", name + "_D")
+        };
+
+        holdStraight(legs[0], SWITCH_ADDRESS);
+        holdStraight(legs[2], SWITCH_AHEAD);
+
+        layout.getPoint(name + "_A").setLocomotive(theTrain());
+
+        return legs;
     }
 
-    /**
-     * Waits out the thread execRoute starts and does not join.
-     *
-     * @throws InterruptedException if the wait is interrupted
-     */
-    private static void settle() throws InterruptedException
+    /** Sets the turnout straight, and has the edge's path hold it there. */
+    private static void holdStraight(Edge edge, int address) throws Exception
     {
-        Thread.sleep(600);
+        MarklinAccessory turnout = accessoryAt(address);
+
+        turnout.setSwitched(false);
+
+        edge.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
     }
 
     /**
@@ -1417,17 +1207,9 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAMeasuredTrainKeepsItsTurnoutsRefused() throws Exception
     {
-        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
-        layout.setAtomicRoutes(true);
+        Edge[] legs = aTrainBeforeThreeLegs("ML");
 
-        layout.createPoint("ML_A", false, null);
-        layout.createPoint("ML_B", false, S88_MID);
-        layout.createPoint("ML_C", false, S88_MID2);
-        layout.createPoint("ML_D", true, S88);
-
-        Edge ab = layout.createEdge("ML_A", "ML_B");
-        Edge bc = layout.createEdge("ML_B", "ML_C");
-        Edge cd = layout.createEdge("ML_C", "ML_D");
+        Edge ab = legs[0], bc = legs[1], cd = legs[2];
 
         // Measured, measured, unmeasured - a railway with lengths on some of its track and not the
         // rest, which is the one this is about.
@@ -1435,44 +1217,29 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         bc.setLength(100);
         cd.setLength(0);
 
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory behind = accessoryAt(SWITCH_ADDRESS);
 
-        MarklinAccessory ahead =
-            model.newSwitch(SWITCH_AHEAD, Accessory.accessoryDecoderType.MM2, false);
+        MarklinAccessory ahead = accessoryAt(SWITCH_AHEAD);
 
-        behind.setSwitched(false);
-        ahead.setSwitched(false);
-
-        ab.addConfigCommand(behind.getName(), Accessory.accessorySetting.STRAIGHT);
-        cd.addConfigCommand(ahead.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = theTrain();
 
         Integer wasLength = loc.getTrainLength();
 
         // Longer than the measured distance the run can accumulate behind the first edge.
         loc.setTrainLength(250);
 
-        layout.getPoint("ML_A").setLocomotive(loc);
-
         final List<Boolean> behindHeld = new ArrayList<>();
         final List<Boolean> aheadHeld = new ArrayList<>();
 
-        layout.setCallback("measured probe", (edges, l, started) ->
+        onEachStart(() ->
         {
-            if (!Boolean.TRUE.equals(started)) return null;
-
-            behindHeld.add(layout.getActiveAccs().contains(behind));
-            aheadHeld.add(layout.getActiveAccs().contains(ahead));
-
-            return null;
+            behindHeld.add(isHeld(behind));
+            aheadHeld.add(isHeld(ahead));
         });
 
         try
         {
-            assertTrue(layout.executePath(Arrays.asList(ab, bc, cd), loc, 30, null),
-                "the dispatch did not complete, so nothing below tests anything");
+            dispatch(ab, bc, cd);
 
             assertTrue(behindHeld.size() >= 3,
                 "the run reported fewer than three legs, so there was never a moment with one leg "
@@ -1511,8 +1278,6 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         finally
         {
             loc.setTrainLength(wasLength);
-            layout.setAtomicRoutes(false);
-            model.clearAutoLayout();
         }
     }
 }

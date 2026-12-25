@@ -2,6 +2,7 @@ package regression;
 
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -12,10 +13,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
-import javax.swing.JScrollPane;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
@@ -30,6 +34,8 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.AddressLabel;
 import org.traincontrol.gui.layout.LayoutGrid;
@@ -38,20 +44,21 @@ import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Answering;
 import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
 import support.Keys;
 import support.Reflect;
-import support.RestingPointer;
 
 /**
  * The autonomy editor's and the track diagram editor's keys act on the square really under a resting pointer once the page
  * is redrawn or scrolled under it (OB-626, OB-628), and never on one the pointer has left.  On the frozen railway, the
- * pointer a `support.RestingPointer`.
+ * pointer put there by `support.EditorWindow.pointAt`.
  *
  * @author Adam
  */
 public class testTheEditorsKeysFollowARestingPointer
 {
-    private static support.FrozenEditor frozen;
+    private static FrozenEditor frozen;
     private static AutonomySession session;
 
     private static final String PAGE = "1 - Main";
@@ -63,7 +70,7 @@ public class testTheEditorsKeysFollowARestingPointer
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        frozen = support.FrozenEditor.open();
+        frozen = FrozenEditor.open();
         session = frozen.session;
     }
 
@@ -92,7 +99,7 @@ public class testTheEditorsKeysFollowARestingPointer
         // The track editor's edits are made to the railway's own page: taken back for the next claim
         while (editor != null && !editor.isAutonomyMode() && editor.canUndo()) press(KeyEvent.VK_Z, true);
 
-        support.FrozenEditor.dispose(editor);
+        FrozenEditor.dispose(editor);
         editor = null;
     }
 
@@ -185,12 +192,11 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            Reflect.call(LayoutEditor.class, editor, "refreshGrid");
+            EditorWindow.redraw(editor);
             editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, 0L, 0, KeyEvent.VK_DELETE,
                 KeyEvent.CHAR_UNDEFINED));
-            return null;
         });
 
         Components.settle();
@@ -211,13 +217,9 @@ public class testTheEditorsKeysFollowARestingPointer
         TileKey square = inView(tile -> session.getStore().isStation(tile));
         TileKey other = inView(tile -> session.getStore().isStation(tile) && !tile.equals(square));
 
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(AutonomyEditorPanel.class, panel, "chosenFinding", other);
-            return null;
-        });
+        Components.run(() -> Reflect.set(AutonomyEditorPanel.class, panel, "chosenFinding", other));
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        EditorWindow.pointAway(editor);
         redraw();
 
         assertEquals(settingsOpenedBy(KeyEvent.VK_O), other, "precondition: Control+O off the squares");
@@ -240,11 +242,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(LayoutEditor.class, editor, "size", 45);
-            return null;
-        });
+        EditorWindow.setTileSize(editor, 45);
 
         redraw();
 
@@ -252,7 +250,7 @@ public class testTheEditorsKeysFollowARestingPointer
         assertEquals(hovered(), afterAMove(), "at another tile size the editor names a square the pointer is not on");
         assertNotEquals(hovered(), square, "precondition: the size moved no square");
 
-        org.traincontrol.base.LayoutDiagram page = frozen.pageOrFail(PAGE);
+        LayoutDiagram page = frozen.pageOrFail(PAGE);
 
         page.shiftDown(0);
 
@@ -307,7 +305,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        EditorWindow.pointAway(editor);
 
         scroll();
         press(KeyEvent.VK_DELETE, false);
@@ -357,7 +355,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        EditorWindow.pointAway(editor);
 
         redraw();
 
@@ -520,12 +518,7 @@ public class testTheEditorsKeysFollowARestingPointer
             "Control+V after a scroll pasted elsewhere");
         assertEquals(drawn().get(right(blank)), before.get(first), "Control+V after a scroll pasted something else");
 
-        Components.onTheEventThread(() ->
-        {
-            Object ops = Reflect.get(LayoutEditor.class, editor, "selectionOps");
-            Reflect.call(ops.getClass(), ops, "selectAll");
-            return null;
-        });
+        EditorWindow.pickEverything(editor);
 
         int all = editor.getSelection().size();
 
@@ -534,13 +527,12 @@ public class testTheEditorsKeysFollowARestingPointer
         assertEquals(editor.getSelection().size(), all, "a scroll let go of squares Select Everything picked");
 
         // What each square wears, forgotten: drawing any outline fills it again
-        Map<?, ?> worn = (Map<?, ?>) Reflect.get(LayoutEditor.class, editor, "borderState");
+        Map<?, ?> worn = EditorWindow.outlines(editor);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             worn.clear();
             view.setViewPosition(new Point(view.getViewPosition().x + 2, view.getViewPosition().y));
-            return null;
         });
         Components.settle();
 
@@ -666,13 +658,13 @@ public class testTheEditorsKeysFollowARestingPointer
 
         TileKey text = Components.onTheEventThread(() ->
         {
-            for (org.traincontrol.base.LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
+            for (LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
             {
                 TileKey each = new TileKey(PAGE, c.getX(), c.getY());
-                LayoutLabel drawn = grid().getValueAt(c.getX(), c.getY());
+                LayoutLabel drawn = labelOf(each);
 
-                if (c.isText()) drawn.scrollRectToVisible(new java.awt.Rectangle(drawn.getSize()));
-                if (c.isText() && grid().getContainer().isAncestorOf(editor.findComponentAt(middleOf(each)))) return each;
+                if (c.isText()) drawn.scrollRectToVisible(new Rectangle(drawn.getSize()));
+                if (c.isText() && squares().isAncestorOf(editor.findComponentAt(middleOf(each)))) return each;
             }
 
             throw new AssertionError("precondition: no text in view on " + PAGE);
@@ -680,16 +672,15 @@ public class testTheEditorsKeysFollowARestingPointer
 
         LayoutLabel held = drag(text, text, 0);
 
-        assertNotNull(Reflect.get(LayoutEditor.class, editor, "captionGhost"), "precondition: the text is not held");
-        assertNotEquals(editor.findComponentAt(resting).getParent(), grid().getContainer(), "precondition: the text's"
+        assertNotNull(EditorWindow.heldText(editor), "precondition: the text is not held");
+        assertNotEquals(editor.findComponentAt(resting).getParent(), squares(), "precondition: the text's"
             + " picture is not under the pointer");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Point from = view.getViewPosition();
             view.setViewPosition(new Point(from.x + (from.x < 5 ? 5 : -5), from.y));
             assertNotEquals(view.getViewPosition(), from, "precondition: the page did not scroll");
-            return null;
         });
         Components.settle();
 
@@ -721,16 +712,15 @@ public class testTheEditorsKeysFollowARestingPointer
         {
             restOn(square);
 
-            LayoutLabel left = Components.onTheEventThread(() -> grid().getValueAt(square.getX(), square.getY()));
+            LayoutLabel left = labelOf(square);
 
-            Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+            EditorWindow.pointAway(editor);
 
             if ("a redraw".equals(how)) redraw();
             else if ("a scroll".equals(how)) scroll();
-            else Components.onTheEventThread(() ->
+            else Components.run(() ->
             {
                 editor.receiveExitEvent(new MouseEvent(left, MouseEvent.MOUSE_EXITED, 0L, 0, -5000, 0, 0, false), left);
-                return null;
             });
 
             Components.settle();
@@ -762,13 +752,13 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         openTheTrackEditor();
         showTheTexts();
-        Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+        Components.run(() -> editor.toggleAddresses());
 
         try
         {
             for (int size : new int[] {30, 60})
             {
-                Components.onTheEventThread(() -> { Reflect.set(LayoutEditor.class, editor, "size", size); return null; });
+                EditorWindow.setTileSize(editor, size);
                 redraw();
 
                 Set<TileKey> named = Components.onTheEventThread(this::namedAsAMoveDoes);
@@ -778,26 +768,25 @@ public class testTheEditorsKeysFollowARestingPointer
         }
         finally
         {
-            Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+            Components.run(() -> editor.toggleAddresses());
         }
     }
 
     /** The squares named at every fifth pixel of the page in view, each checked against a move there. */
-    private Set<TileKey> namedAsAMoveDoes() throws Exception
+    private Set<TileKey> namedAsAMoveDoes()
     {
-        java.awt.Rectangle seen = grid().getContainer().getVisibleRect();
+        Rectangle seen = squares().getVisibleRect();
         Set<TileKey> out = new HashSet<>();
 
         for (int i = 0; i < seen.width / 5 * (seen.height / 5); i++)
         {
             Point place = new Point(seen.x + i % (seen.width / 5) * 5, seen.y + i / (seen.width / 5) * 5);
 
-            RestingPointer.at(editor, javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor));
+            EditorWindow.pointAt(editor, SwingUtilities.convertPoint(squares(), place, editor));
 
             TileKey moved = hovered();
 
-            Reflect.set(LayoutEditor.class, editor, "lastHoveredX", -1);
-            Reflect.call(LayoutEditor.class, editor, "askWhereThePointerIs", false);
+            EditorWindow.askAfreshWhereThePointerIs(editor);
 
             assertEquals(hovered(), moved, "at " + place + " a redraw names another square than a move");
 
@@ -810,7 +799,7 @@ public class testTheEditorsKeysFollowARestingPointer
     /** The track diagram editor on the same page, in place of the autonomy editor. */
     private void openTheTrackEditor() throws Exception
     {
-        support.FrozenEditor.dispose(editor);
+        FrozenEditor.dispose(editor);
         panel = null;
         editor = frozen.render(frozen.pageOrFail(PAGE), false);
         Components.settle();
@@ -819,12 +808,12 @@ public class testTheEditorsKeysFollowARestingPointer
     /** Text Labels on, or no text is drawn over the squares. */
     private void showTheTexts()
     {
-        if (editor.getMarklinLayout().getEditHideText()) Components.onTheEventThread(() -> { editor.toggleText(); return null; });
+        if (editor.getMarklinLayout().getEditHideText()) Components.run(() -> editor.toggleText());
 
         Components.settle();
     }
 
-    private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
+    private LayoutDiagramComponent componentAt(TileKey square)
     {
         return editor.getMarklinLayout().getComponent(square.getX(), square.getY());
     }
@@ -844,7 +833,7 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         Map<TileKey, String> out = new HashMap<>();
 
-        for (org.traincontrol.base.LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
+        for (LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
         {
             out.put(new TileKey(PAGE, c.getX(), c.getY()), c.getType() + " " + c.getOrientation());
         }
@@ -859,30 +848,29 @@ public class testTheEditorsKeysFollowARestingPointer
         Set<TileKey> out = new HashSet<>(before.keySet());
 
         out.addAll(now.keySet());
-        out.removeIf(each -> java.util.Objects.equals(before.get(each), now.get(each)));
+        out.removeIf(each -> Objects.equals(before.get(each), now.get(each)));
 
         return out;
     }
 
     private void pick(TileKey... squares)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (TileKey each : squares) editor.getSelection().toggle(each.getX(), each.getY());
-            return null;
         });
     }
 
     /** The button pressed on one square and the pointer taken onto another, held there; the label pressed. */
-    private LayoutLabel drag(TileKey from, TileKey to, int modifiers) throws Exception
+    private LayoutLabel drag(TileKey from, TileKey to, int keys)
     {
         restOn(from);
 
-        LayoutLabel pressed = Components.onTheEventThread(() -> grid().getValueAt(from.getX(), from.getY()));
+        LayoutLabel pressed = labelOf(from);
 
-        Components.onTheEventThread(() -> { editor.beginDrag(button(pressed, MouseEvent.MOUSE_PRESSED, modifiers), pressed); return null; });
+        EditorWindow.press(editor, pressed, keys);
         restOn(to);
-        Components.onTheEventThread(() -> { editor.updateDrag(button(pressed, MouseEvent.MOUSE_DRAGGED, modifiers), pressed); return null; });
+        EditorWindow.drag(editor, pressed, keys);
         Components.settle();
 
         return pressed;
@@ -891,13 +879,8 @@ public class testTheEditorsKeysFollowARestingPointer
     /** The button let go of where the pointer rests: the release goes to the square pressed. */
     private void release(LayoutLabel pressed)
     {
-        Components.onTheEventThread(() -> { editor.endDrag(button(pressed, MouseEvent.MOUSE_RELEASED, 0), pressed); return null; });
+        EditorWindow.release(editor, pressed, 0);
         Components.settle();
-    }
-
-    private static MouseEvent button(LayoutLabel on, int id, int modifiers)
-    {
-        return new MouseEvent(on, id, 0L, modifiers | InputEvent.BUTTON1_DOWN_MASK, 3, 3, 1, false, MouseEvent.BUTTON1);
     }
 
     // ------------------------------------------------------------------------------------------------ the doors
@@ -914,7 +897,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
     private void redraw()
     {
-        Components.onTheEventThread(() -> Reflect.call(LayoutEditor.class, editor, "refreshGrid"));
+        EditorWindow.redraw(editor);
         Components.settle();
     }
 
@@ -923,15 +906,15 @@ public class testTheEditorsKeysFollowARestingPointer
     /** The window made small, so the page scrolls. */
     private void makeRoomToScroll()
     {
-        view = Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             editor.setMinimumSize(null);
             editor.setSize(700, 420);
             editor.validate();
-            return ((JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
         });
-
         Components.settle();
+
+        view = EditorWindow.view(editor);
     }
 
     /** By more than a square: down, or in the track editor, whose palette keeps the view tall, to the right. */
@@ -939,7 +922,8 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         Point from = Components.onTheEventThread(view::getViewPosition);
 
-        Components.onTheEventThread(() -> { view.setViewPosition(editor.isAutonomyMode() ? new Point(from.x, from.y + 40) : new Point(from.x + 40, from.y)); return null; });
+        Components.run(() -> view.setViewPosition(editor.isAutonomyMode() ? new Point(from.x, from.y + 40)
+            : new Point(from.x + 40, from.y)));
         Components.settle();
 
         assertNotEquals(Components.onTheEventThread(view::getViewPosition), from, "precondition: the page did not scroll");
@@ -949,7 +933,7 @@ public class testTheEditorsKeysFollowARestingPointer
     private void scrollBack()
     {
         restAt(new Point(1, 1));
-        Components.onTheEventThread(() -> { view.setViewPosition(new Point(0, 0)); return null; });
+        Components.run(() -> view.setViewPosition(new Point(0, 0)));
         Components.settle();
     }
 
@@ -958,7 +942,7 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         try (Answering answering = Answering.start(message -> null))
         {
-            javax.swing.SwingUtilities.invokeLater(door);
+            SwingUtilities.invokeLater(door);
             answering.awaitAsked(1, 5000);
             Components.settle();
 
@@ -996,7 +980,7 @@ public class testTheEditorsKeysFollowARestingPointer
     private void restAt(Point place)
     {
         resting = place;
-        Components.onTheEventThread(() -> { RestingPointer.at(editor, place); return null; });
+        Components.run(() -> EditorWindow.pointAt(editor, place));
         Components.settle();
     }
 
@@ -1005,21 +989,21 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         return Components.onTheEventThread(() ->
         {
-            for (Component c : grid().getContainer().getComponents())
+            for (Component c : squares().getComponents())
             {
                 for (int i = 0; drawn.isInstance(c) && i < c.getWidth() * c.getHeight(); i++)
                 {
                     Point place = new Point(c.getX() + i % c.getWidth(), c.getY() + i / c.getWidth());
 
                     if (!c.contains(i % c.getWidth(), i / c.getWidth())
-                        || !grid().getContainer().getVisibleRect().contains(place)) continue;
+                        || !squares().getVisibleRect().contains(place)) continue;
 
                     LayoutLabel other = drawn == AddressLabel.class ? stationNamedAt(place) : labelAt(place);
 
                     if (other == null) continue;
 
-                    resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
-                    RestingPointer.at(editor, resting);
+                    resting = SwingUtilities.convertPoint(squares(), place, editor);
+                    EditorWindow.pointAt(editor, resting);
 
                     if (hovered() != null && !hovered().equals(keyOf(other))) return hovered();
                 }
@@ -1042,22 +1026,20 @@ public class testTheEditorsKeysFollowARestingPointer
 
     // ------------------------------------------------------------------------------------------------ what is there
 
-    private LayoutGrid grid() throws ReflectiveOperationException
+    /** The panel the page's squares are drawn in now. */
+    private JPanel squares()
     {
-        return (LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
+        return EditorWindow.grid(editor).getContainer();
+    }
+
+    private LayoutLabel labelOf(TileKey square)
+    {
+        return EditorWindow.square(editor, square.getX(), square.getY());
     }
 
     private TileKey hovered()
     {
-        return Components.onTheEventThread(() ->
-        {
-            if (editor.isAutonomyMode()) return editor.hoveredSquare();
-
-            int x = (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredX");
-
-            return x < 0 || !(boolean) Reflect.get(LayoutEditor.class, editor, "pointerOnGrid") ? null
-                : new TileKey(editor.getMarklinLayout().getName(), x, (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredY"));
-        });
+        return EditorWindow.hovered(editor);
     }
 
     private TileKey keyOf(LayoutLabel label)
@@ -1066,28 +1048,20 @@ public class testTheEditorsKeysFollowARestingPointer
     }
 
     /** The square drawn at a place of the grid's panel, whatever is over it, or null. */
-    private LayoutLabel labelAt(Point place) throws ReflectiveOperationException
+    private LayoutLabel labelAt(Point place)
     {
-        for (Component c : grid().getContainer().getComponents())
-        {
-            if (c instanceof LayoutLabel && !((LayoutLabel) c).isSpacer() && c.getBounds().contains(place)) return (LayoutLabel) c;
-        }
+        for (LayoutLabel square : EditorWindow.squares(editor)) if (square.getBounds().contains(place)) return square;
 
         return null;
     }
 
     /** The square of the station whose name lies at a place of the grid's panel, or null. */
-    private LayoutLabel stationNamedAt(Point place) throws ReflectiveOperationException
+    private LayoutLabel stationNamedAt(Point place)
     {
-        for (Component c : grid().getContainer().getComponents())
-        {
-            if (c instanceof StationCaption && c.contains(place.x - c.getX(), place.y - c.getY()))
-            {
-                return (LayoutLabel) ((StationCaption) c).getClientProperty(LayoutLabel.class);
-            }
-        }
+        StationCaption name = Components.inside(squares(), StationCaption.class,
+            each -> each.contains(place.x - each.getX(), place.y - each.getY()));
 
-        return null;
+        return name == null ? null : (LayoutLabel) name.getClientProperty(LayoutLabel.class);
     }
 
     /** Where in the window a square's middle is. */
@@ -1095,9 +1069,9 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         return Components.onTheEventThread(() ->
         {
-            LayoutLabel label = grid().getValueAt(square.getX(), square.getY());
+            LayoutLabel label = labelOf(square);
 
-            return javax.swing.SwingUtilities.convertPoint(label, label.getWidth() / 2, label.getHeight() / 2, editor);
+            return SwingUtilities.convertPoint(label, label.getWidth() / 2, label.getHeight() / 2, editor);
         });
     }
 
@@ -1109,7 +1083,7 @@ public class testTheEditorsKeysFollowARestingPointer
             for (TileKey each : session.getReducer().getPoints().keySet())
             {
                 if (PAGE.equals(each.getPage()) && which.test(each)
-                    && editor.findComponentAt(middleOf(each)) == grid().getValueAt(each.getX(), each.getY())) return each;
+                    && editor.findComponentAt(middleOf(each)) == labelOf(each)) return each;
             }
 
             throw new AssertionError("precondition: no such square in view on " + PAGE);
@@ -1117,21 +1091,12 @@ public class testTheEditorsKeysFollowARestingPointer
     }
 
     /** The squares wearing the pointer's blue outline, from the editor's record of what each wears. */
-    private List<TileKey> outlined() throws ReflectiveOperationException
+    private List<TileKey> outlined()
     {
-        String blue = String.valueOf(support.ProgramConstants.colour(LayoutEditor.class, "COMPONENT_BORDER_HOVERED_COLOR").getRGB());
-        Map<?, ?> worn = (Map<?, ?>) Reflect.get(LayoutEditor.class, editor, "borderState");
+        List<TileKey> out = new ArrayList<>();
 
-        return Components.onTheEventThread(() ->
-        {
-            List<TileKey> out = new ArrayList<>();
+        for (JLabel square : EditorWindow.wearing(editor, EditorWindow.Outline.HOVERED)) out.add(keyOf((LayoutLabel) square));
 
-            for (Component c : grid().getContainer().getComponents())
-            {
-                if (String.valueOf(worn.get(c)).contains(blue)) out.add(keyOf((LayoutLabel) c));
-            }
-
-            return out;
-        });
+        return out;
     }
 }

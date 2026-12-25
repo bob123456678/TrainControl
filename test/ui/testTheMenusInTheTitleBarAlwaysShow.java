@@ -180,7 +180,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
                     String which = (clicked == tab ? "the Keyboard tab's" : "the View menu's") + " Always on Top, "
                         + (on ? "ticked" : "unticked");
 
-                    Components.onTheEventThread(() -> { clicked.doClick(0); return null; });
+                    Components.run(() -> clicked.doClick(0));
 
                     assertEquals(Components.onTheEventThread(tab::isSelected), (Boolean) on, which + ": the tab's tick");
                     assertEquals(Components.onTheEventThread(menu::isSelected), (Boolean) on, which + ": the menu's tick");
@@ -198,7 +198,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
             {
                 final TrainControlUI window = ui;
 
-                if (window != null) Components.onTheEventThread(() -> { window.setAlwaysOnTop(false); return null; });
+                if (window != null) Components.run(() -> window.setAlwaysOnTop(false));
             }
             finally
             {

@@ -1,7 +1,29 @@
 package regression;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -11,15 +33,32 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileAnnotation;
+import org.traincontrol.automationui.TileGraph.Direction;
+import org.traincontrol.automationui.TileGraph.Problem;
+import org.traincontrol.automationui.TileGraph.RouteId;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
+import org.traincontrol.util.Preference;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertNull;
+import static support.MainWindow.showsSomethingRuns;
 import support.Components;
-import support.Display;
+import support.MainWindow;
+import support.PageWindow;
+import support.Pixels;
+import support.Railway;
 import support.Reflect;
+import support.Rendered;
 import support.Settle;
 
 /**
@@ -35,7 +74,7 @@ import support.Settle;
  */
 public class testAPendingTurnSurvivesTheRebuild
 {
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -52,24 +91,10 @@ public class testAPendingTurnSurvivesTheRebuild
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the rebuild is a method on the window");
-
-        // The frozen copy, never the operator's own railway.  `Scenario.folderFor` cannot spell its way out to
-        // `cs2_sample_layout`, and the sandbox is opened BEFORE `init`, which reads the layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window, so the rebuild this class is about cannot be reached");
-
-        // `init` posts `display()` to the event thread without waiting for it.
-        Components.drain(1);
-        Components.drain(1);
-
-        session = ui.getAutonomySession();
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
+        session = railway.session();
 
         assertNotNull(session, "the snapshot holds no autonomy setup, so there is nothing to rebuild");
 
@@ -89,7 +114,7 @@ public class testAPendingTurnSurvivesTheRebuild
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public static void tearDownClass() throws Exception
     {
         try
         {
@@ -97,7 +122,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -114,25 +139,12 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            before.journeys().restoreReversalsOnArrival(
-                Collections.singletonMap(PENDING_LOC, PENDING_POINT));
-
-            // The precondition, measured: the drain declines this one and puts it back; if it could be written the
-            // final assertion would be a race.
-            ui.diagramLocGestures().reconcileFacingWhenIdle();
-
-            Components.drain(1);
-
-            Map<String, String> stillOwed = before.journeys().takeReversalsOnArrival();
-
-            assertEquals(stillOwed.get(PENDING_LOC), PENDING_POINT,
+            assertEquals(oweATurnAt(before, PENDING_POINT), PENDING_POINT,
                 "the drain consumed a turn it cannot possibly have written, so the record this test"
                 + " is about is not the one being carried and nothing below means anything");
 
-            before.journeys().restoreReversalsOnArrival(stillOwed);
-
             // THE REBUILD: the same call every setup gesture on the diagram's right-click menu makes.
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+            Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
             Components.drain(1);
 
@@ -165,16 +177,38 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            if (model.hasAutoLayout())
-            {
-                Layout now = model.getAutoLayout();
-
-                // The seeded record goes, whatever happened above; the railway's own goes back.
-                now.journeys().takeReversalsOnArrival();
-
-                now.journeys().restoreReversalsOnArrival(owed);
-            }
+            owesOnly(owed);
         }
+    }
+
+    /**
+     * Has the railway owe the setup one turn, nobody's, at this Point, and the window try to write it down: where it is
+     * still owed after that.  MEASURED, since a turn that could be written would make what follows a race.
+     */
+    private static String oweATurnAt(Layout running, String point) throws Exception
+    {
+        running.journeys().restoreReversalsOnArrival(Collections.singletonMap(PENDING_LOC, point));
+
+        ui.diagramLocGestures().reconcileFacingWhenIdle();
+
+        Components.drain(1);
+
+        Map<String, String> stillOwed = running.journeys().takeReversalsOnArrival();
+
+        running.journeys().restoreReversalsOnArrival(stillOwed);
+
+        return stillOwed.get(PENDING_LOC);
+    }
+
+    /** The seeded record goes, whatever became of it, and the railway's own turns go back. */
+    private static void owesOnly(Map<String, String> owed)
+    {
+        if (!model.hasAutoLayout()) return;
+
+        Layout now = model.getAutoLayout();
+
+        now.journeys().takeReversalsOnArrival();
+        now.journeys().restoreReversalsOnArrival(owed);
     }
 
     /**
@@ -192,7 +226,7 @@ public class testAPendingTurnSurvivesTheRebuild
             "the railway is running, and the rebuild refuses while autonomy is busy - so nothing in"
             + " this class is reaching the code it is about");
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
         Components.drain(1);
 
@@ -212,65 +246,22 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        java.awt.Component before = shownDiagram();
+        Component before = Rendered.shownPage(ui);
 
         assertNotNull(before, "precondition: the window shows no track diagram");
 
-        String page = String.valueOf(((javax.swing.JComboBox<?>) windowField("LayoutList")).getSelectedItem());
-
         // A DIRECTION ON A PIECE OF TRACK ON THE PAGE SHOWN, as an arrow click sets one, and put back
-        org.traincontrol.automationui.TileGraph.TileKey track = null;
-        org.traincontrol.automationui.TileGraph.RouteId road = null;
-
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
+        setADirectionAndPutItBack(track ->
         {
-            if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptionAt(square) != null) continue;
+            rebuild();
 
-            java.util.Map<org.traincontrol.automationui.TileGraph.RouteId, ?> roads = session.getGraph().getRoutes(square);
-
-            if (roads.size() == 1)
-            {
-                track = square;
-                road = roads.keySet().iterator().next();
-                break;
-            }
-        }
-
-        assertNotNull(track, "precondition: page " + page + " has no plain track to set a direction on");
-
-        org.traincontrol.automationui.TileGraph.Direction was = session.getGraph().getDirection(track, road);
-
-        try
-        {
-            session.directions().setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
-                ? org.traincontrol.automationui.TileGraph.Direction.BOTH : org.traincontrol.automationui.TileGraph.Direction.NONE);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
-
-            org.testng.Assert.assertSame(shownDiagram(), before, "a direction set on " + track + " rebuilt the whole track diagram, though"
-                + " no caption changed (MT-670)");
-        }
-        finally
-        {
-            session.directions().setDirection(track, road, was);
-        }
+            assertSame(Rendered.shownPage(ui), before, "a direction set on " + track + " rebuilt the whole track diagram,"
+                + " though no caption changed (MT-670)");
+        });
 
         // A STATION RENAMED: its caption's name changes, which a built grid cannot be told
-        org.traincontrol.automationui.TileGraph.TileKey station = null;
-
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
-        {
-            org.traincontrol.automationui.TileGraph.TileKey captioned = page.equals(square.getPage()) ? ui.stationCaptions().autonomyCaptionAt(square) : null;
-
-            if (captioned != null && session.getStore().getPointName(captioned) != null)
-            {
-                station = captioned;
-                break;
-            }
-        }
+        String page = shownPageName();
+        TileKey station = aNamedStationCaptioned(square -> page.equals(square.getPage()));
 
         assertNotNull(station, "precondition: page " + page + " has no named station");
 
@@ -278,25 +269,43 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.stations().setPointName(station, name + " MT670");
+            rename(station, name + " MT670");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
-
-            assertNotSame(shownDiagram(), before, "a station renamed did not rebuild the track diagram, so its caption"
+            assertNotSame(Rendered.shownPage(ui), before, "a station renamed did not rebuild the track diagram, so its caption"
                 + " cannot carry the new name (MT-670)");
         }
         finally
         {
-            session.stations().setPointName(station, name);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
+            rename(station, name);
         }
+    }
+
+    /** What a setup edit is followed by: the railway built from the setup again, and the window finished with it. */
+    private static void rebuild() throws Exception
+    {
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup(true, new LinkedHashSet<String>()));
+
+        settle();
+    }
+
+    private static void rename(TileKey station, String name) throws Exception
+    {
+        session.stations().setPointName(station, name);
+
+        rebuild();
+    }
+
+    /** The first station with a name whose caption is drawn on such a square, or null. */
+    private static TileKey aNamedStationCaptioned(Predicate<TileKey> on)
+    {
+        for (TileKey square : session.getGraph().getTiles().keySet())
+        {
+            TileKey station = on.test(square) ? ui.stationCaptions().autonomyCaptionAt(square) : null;
+
+            if (station != null && session.getStore().getPointName(station) != null) return station;
+        }
+
+        return null;
     }
 
     /**
@@ -309,42 +318,34 @@ public class testAPendingTurnSurvivesTheRebuild
     @Test
     public void testTheArrowsAreHiddenWhileAutonomyRuns() throws Exception
     {
-        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        Preferences prefs = TrainControlUI.getPrefs();
 
-        String restrictionsWere = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
-        String allowedWere = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
+        String restrictionsWere = prefs.get(Preference.RESTRICTION_ARROWS.key, null);
+        String allowedWere = prefs.get(Preference.ALLOWED_DIRECTIONS.key, null);
 
-        java.lang.reflect.Field flag = Reflect.field(Layout.class, "running");
-
-        final javax.swing.JButton graceful = (javax.swing.JButton) windowField("gracefulStop");
-
-        final java.util.concurrent.atomic.AtomicInteger hands =
-            (java.util.concurrent.atomic.AtomicInteger) windowField("handSendsUnderWay");
+        final JButton graceful = MainWindow.part(ui, "gracefulStop");
+        final AtomicInteger hands = MainWindow.part(ui, "handSendsUnderWay");
 
         final boolean gracefulWas = graceful.isEnabled();
 
+        final Layout running = model.getAutoLayout();
         boolean handSent = false;
-
-        Layout railway = model.getAutoLayout();
 
         try
         {
             // WHAT THE DIAGRAM DRAWS WITH BOTH KINDS OF ARROW TURNED OFF, which is what hidden means
-            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
-            prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, false);
+            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key, false);
+            prefs.putBoolean(Preference.ALLOWED_DIRECTIONS.key, false);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.refreshStaticAutonomyLayer());
-
-            settle();
+            theMarksRefresh();
 
             int none = arrowPixels();
 
             // BOTH ASKED FOR, so every square in use draws one
-            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
-            prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, true);
+            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key, true);
+            prefs.putBoolean(Preference.ALLOWED_DIRECTIONS.key, true);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.refreshStaticAutonomyLayer());
-
+            theMarksRefresh();
             theSpinnersRefresh();
 
             assertFalse(showsSomethingRuns(ui), "precondition: the spinner turns with nothing running");
@@ -352,7 +353,7 @@ public class testAPendingTurnSurvivesTheRebuild
             assertTrue(arrowPixels() > none, "precondition: the track diagram draws no arrows with the railway at rest");
 
             // THE RUN STARTS
-            flag.setBoolean(railway, true);
+            Reflect.set(Layout.class, running, "running", true);
 
             theSpinnersRefresh();
 
@@ -361,9 +362,9 @@ public class testAPendingTurnSurvivesTheRebuild
             assertEquals(arrowPixels(), none, "the track diagram still draws arrows while autonomy runs");
 
             // GRACEFUL STOP: the run is over, and the trains coast down, the spinner turning
-            flag.setBoolean(railway, false);
+            Reflect.set(Layout.class, running, "running", false);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> graceful.setEnabled(true));
+            Components.run(() -> graceful.setEnabled(true));
 
             theSpinnersRefresh();
 
@@ -373,7 +374,7 @@ public class testAPendingTurnSurvivesTheRebuild
                 + " coasted down and the spinner turned (MT-686)");
 
             // AND THE LAST TRAIN STOPS
-            javax.swing.SwingUtilities.invokeAndWait(() -> graceful.setEnabled(false));
+            Components.run(() -> graceful.setEnabled(false));
 
             theSpinnersRefresh();
 
@@ -401,77 +402,60 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            flag.setBoolean(railway, false);
+            Reflect.set(Layout.class, running, "running", false);
 
             if (handSent) hands.decrementAndGet();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> graceful.setEnabled(gracefulWas));
+            Components.run(() -> graceful.setEnabled(gracefulWas));
 
-            if (restrictionsWere == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
-            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restrictionsWere);
-
-            if (allowedWere == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
-            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowedWere);
+            putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
+            putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
 
             theSpinnersRefresh();
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.refreshStaticAutonomyLayer());
-
-            settle();
+            theMarksRefresh();
         }
     }
 
     /** The refresh that turns the spinner on Start or stops it, as the window makes it where what runs changes. */
     private static void theSpinnersRefresh() throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains());
+        Components.run(() -> ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains());
 
         settle();
     }
 
-    /** How many red or green pixels the track diagram's marks paint over every square it marks, each on black. */
-    private static int arrowPixels() throws Exception
+    private static void theMarksRefresh() throws Exception
     {
-        java.lang.reflect.Field last =
-            Reflect.field(org.traincontrol.gui.layout.DiagramTileRegistry.class, "lastAnnotated");
+        Components.run(ui::refreshStaticAutonomyLayer);
 
-        final java.util.Map<?, ?> marks = new java.util.HashMap<>((java.util.Map<?, ?>) last.get(ui.getDiagramTileRegistry()));
+        settle();
+    }
 
+    /** A setting of the operator's as it was before a claim changed it; null where it was not set. */
+    private static void putBack(String key, String was)
+    {
+        if (was == null) TrainControlUI.getPrefs().remove(key);
+        else TrainControlUI.getPrefs().put(key, was);
+    }
+
+    /** How many red or green pixels the track diagram's marks paint over every square it marks, each on black. */
+    private static int arrowPixels()
+    {
         int count = 0;
 
-        for (Object mark : marks.values())
+        for (TileAnnotation mark : Rendered.marks(ui).values())
         {
-            if (!(mark instanceof org.traincontrol.automationui.TileAnnotation)) continue;
+            if (mark == null) continue;
 
-            java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(30, 30,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-            java.awt.Graphics2D g = shot.createGraphics();
-
-            try
+            count += Pixels.count(Pixels.on(Color.BLACK, 30, 30, g -> mark.paint(g, 30, 30, false)), rgb ->
             {
-                g.setColor(java.awt.Color.BLACK);
-                g.fillRect(0, 0, 30, 30);
+                Color c = new Color(rgb);
 
-                ((org.traincontrol.automationui.TileAnnotation) mark).paint(g, 30, 30, false);
-            }
-            finally
-            {
-                g.dispose();
-            }
+                boolean green = c.getGreen() > 150 && c.getRed() < 120 && c.getBlue() < 140;
+                boolean red = c.getRed() > 150 && c.getGreen() < 80 && c.getBlue() < 80;
 
-            for (int x = 0; x < 30; x++)
-            {
-                for (int y = 0; y < 30; y++)
-                {
-                    java.awt.Color c = new java.awt.Color(shot.getRGB(x, y));
-
-                    boolean green = c.getGreen() > 150 && c.getRed() < 120 && c.getBlue() < 140;
-                    boolean red = c.getRed() > 150 && c.getGreen() < 80 && c.getBlue() < 80;
-
-                    if (green || red) count++;
-                }
-            }
+                return green || red;
+            });
         }
 
         return count;
@@ -488,59 +472,38 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final String first = shownPageName();
+        final Object second = anotherIn("LayoutList");
 
-        final Object first = pages.getSelectedItem();
-
-        Object other = null;
-
-        for (int i = 0; i < pages.getItemCount(); i++)
-        {
-            if (!pages.getItemAt(i).equals(first)) other = pages.getItemAt(i);
-        }
-
-        if (other == null) throw new AssertionError("the frozen railway has one page, so no other page can be cached");
-
-        final Object second = other;
+        if (second == null) throw new AssertionError("the frozen railway has one page, so no other page can be cached");
 
         try
         {
             // THE OTHER PAGE DRAWN, AND THIS ONE BROUGHT BACK, so both are in the page cache
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(second));
-            settle();
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(first));
-            settle();
+            pick("LayoutList", second);
+            pick("LayoutList", first);
 
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) windowField(
-                "layoutCache");
+            Map<String, JPanel> cache = Rendered.cachedPages(ui);
 
             assertTrue(cache.size() >= 2, "precondition: the page cache does not hold both pages: " + cache.keySet());
 
-            java.awt.Component before = shownDiagram();
-
+            Container before = Rendered.shownPage(ui);
             final int captionsBefore = captionsOf(before);
 
             assertTrue(captionsBefore > 0, "precondition: the page shown has no captions in the station map");
 
             // AN EDIT THAT KEEPS THE DIAGRAM ON SCREEN
-            setADirectionAndPutItBack(() ->
+            setADirectionAndPutItBack(track ->
             {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                    new java.util.LinkedHashSet<String>()));
+                rebuild();
 
-                settle();
+                assertSame(Rendered.shownPage(ui), before, "precondition: the edit did not keep the diagram on screen");
 
-                org.testng.Assert.assertSame(shownDiagram(), before, "precondition: the edit did not keep the diagram on screen");
+                Map<String, JPanel> after = Rendered.cachedPages(ui);
 
-                @SuppressWarnings("unchecked")
-                java.util.Map<String, javax.swing.JPanel> after = (java.util.Map<String, javax.swing.JPanel>)
-                    windowField("layoutCache");
-
-                for (javax.swing.JPanel kept : after.values())
+                for (JPanel kept : after.values())
                 {
-                    org.testng.Assert.assertSame(kept, before, "an edit that kept the diagram on screen kept another page in the page"
+                    assertSame(kept, before, "an edit that kept the diagram on screen kept another page in the page"
                         + " cache, which comes back as it was drawn before the edit (RSA38-B1): " + after.keySet());
                 }
 
@@ -551,9 +514,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(first));
-
-            settle();
+            pick("LayoutList", first);
         }
     }
 
@@ -567,24 +528,12 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> old =
-            new java.lang.ref.WeakReference<>(org.traincontrol.gui.layout.LayoutGrid.of(shownDiagram()));
+        WeakReference<LayoutGrid> old = new WeakReference<>(LayoutGrid.of(Rendered.shownPage(ui)));
 
         assertNotNull(old.get(), "precondition: the window's diagram is no grid's");
 
         // A STATION RENAMED AND PUT BACK: two rebuilds, the grid replaced
-        org.traincontrol.automationui.TileGraph.TileKey station = null;
-
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
-        {
-            org.traincontrol.automationui.TileGraph.TileKey captioned = ui.stationCaptions().autonomyCaptionAt(square);
-
-            if (captioned != null && session.getStore().getPointName(captioned) != null)
-            {
-                station = captioned;
-                break;
-            }
-        }
+        TileKey station = aNamedStationCaptioned(square -> true);
 
         assertNotNull(station, "precondition: the frozen railway has no named station");
 
@@ -592,36 +541,26 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.stations().setPointName(station, name + " C3");
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
+            rename(station, name + " C3");
         }
         finally
         {
-            session.stations().setPointName(station, name);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
+            rename(station, name);
         }
 
-        assertNotSame(org.traincontrol.gui.layout.LayoutGrid.of(shownDiagram()), old.get(), "precondition: the rename did not"
+        assertNotSame(LayoutGrid.of(Rendered.shownPage(ui)), old.get(), "precondition: the rename did not"
             + " replace the grid");
 
-        // Up to 10 s for the collector under a laned battery's load; a grid still held never clears, so the wait cannot
+        // Up to 20 s for the collector under a laned battery's load; a grid still held never clears, so the wait cannot
         // pass a leak.
-        for (int i = 0; i < 100 && old.get() != null; i++)
+        Components.waitFor(() ->
         {
             System.gc();
 
-            Thread.sleep(100);
-        }
+            return old.get() == null;
+        }, 20000);
 
-        org.testng.Assert.assertNull(old.get(), "a grid the window replaced is still held, as every one it builds would be (RSA38-C3)");
+        assertNull(old.get(), "a grid the window replaced is still held, as every one it builds would be (RSA38-C3)");
     }
 
     /**
@@ -635,44 +574,29 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         // An empty page cache first: a page already kept at the other size would come back from it below and take
         // nothing
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLayout());
+        Components.run(ui::repaintLayout);
 
         settle();
 
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
-
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> sizes = (javax.swing.JComboBox<Object>) windowField("SizeList");
-
-        final Object page = pages.getSelectedItem();
+        final JComboBox<?> sizes = MainWindow.part(ui, "SizeList");
+        final Object page = shownPageName();
         final Object size = sizes.getSelectedItem();
+        final Object away = anotherIn("LayoutList");
+        final Object bigger = anotherIn("SizeList");
 
-        Object otherPage = null;
-        Object otherSize = null;
-
-        for (int i = 0; i < pages.getItemCount(); i++) if (!pages.getItemAt(i).equals(page)) otherPage = pages.getItemAt(i);
-        for (int i = 0; i < sizes.getItemCount(); i++) if (!sizes.getItemAt(i).equals(size)) otherSize = sizes.getItemAt(i);
-
-        if (otherPage == null || otherSize == null) throw new AssertionError("the window has one page or one size");
-
-        final Object away = otherPage;
-        final Object bigger = otherSize;
+        if (away == null || bigger == null) throw new AssertionError("the window has one page or one size");
 
         try
         {
             // ANOTHER PAGE, THE OTHER SIZE, THIS PAGE AT IT, AND THIS SIZE AGAIN - this page's panel from the cache
-            for (Runnable step : java.util.Arrays.<Runnable>asList(() -> pages.setSelectedItem(away),
-                () -> sizes.setSelectedItem(bigger), () -> pages.setSelectedItem(page), () -> sizes.setSelectedItem(size)))
-            {
-                javax.swing.SwingUtilities.invokeAndWait(step);
+            pick("LayoutList", away);
+            pick("SizeList", bigger);
+            pick("LayoutList", page);
+            pick("SizeList", size);
 
-                settle();
-            }
+            Container shown = Rendered.shownPage(ui);
 
-            java.awt.Component shown = shownDiagram();
-
-            org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(shown);
+            LayoutGrid grid = LayoutGrid.of(shown);
 
             assertNotNull(grid, "precondition: the page shown is no grid's");
 
@@ -684,13 +608,8 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                sizes.setSelectedItem(size);
-                pages.setSelectedItem(page);
-            });
-
-            settle();
+            pick("SizeList", size);
+            pick("LayoutList", page);
         }
     }
 
@@ -705,39 +624,22 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
-
-        final Object page = pages.getSelectedItem();
-
-        Object out = null;
-
-        for (int i = 0; i < pages.getItemCount(); i++)
-        {
-            if (String.valueOf(pages.getItemAt(i)).startsWith("2 - ")) out = pages.getItemAt(i);
-        }
-
-        if (out == null || out.equals(page)) throw new AssertionError("the frozen railway has no page 2 to leave out");
-
-        final Object leftOut = out;
+        final String page = shownPageName();
+        final String leftOut = pageTwoToLeaveOut();
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(leftOut));
-            settle();
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(page));
-            settle();
+            pick("LayoutList", leftOut);
+            pick("LayoutList", page);
 
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) windowField(
-                "layoutCache");
+            Map<String, JPanel> cache = Rendered.cachedPages(ui);
 
             assertTrue(cache.keySet().stream().anyMatch(k -> k.startsWith(leftOut + " ")), "precondition: page "
                 + leftOut + " is not in the page cache: " + cache.keySet());
 
-            Layout railway = model.getAutoLayout();
+            Layout before = model.getAutoLayout();
 
-            session.setPageExcluded(String.valueOf(leftOut), true);
+            session.setPageExcluded(leftOut, true);
 
             // The build refuses, for the page left out: a link pointing at it is the blocking problem the load door
             // refuses on.  Without this a harmless page left out takes the unchanged-railway branch and the claim meets
@@ -745,20 +647,15 @@ public class testAPendingTurnSurvivesTheRebuild
             assertTrue(refusedForALinkToAPageLeftOut(), "precondition: leaving page " + leftOut + " out does not leave the"
                 + " setup unable to build, so there is no refused build for this claim to be about (RSA39-C3)");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
+            rebuild();
 
-            settle();
-
-            if (model.getAutoLayout() != railway)
+            if (model.getAutoLayout() != before)
             {
                 throw new AssertionError("leaving " + leftOut + " out did not stop the build here, so the door the build"
                     + " refuses is not reached");
             }
 
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> after = (java.util.Map<String, javax.swing.JPanel>) windowField(
-                "layoutCache");
+            Map<String, JPanel> after = Rendered.cachedPages(ui);
 
             assertFalse(after.keySet().stream().anyMatch(k -> k.startsWith(leftOut + " ")), "a page left out in an edit the"
                 + " build refused is still in the page cache, and comes back with the captions it had (RSA39-C3): "
@@ -766,14 +663,11 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setPageExcluded(String.valueOf(leftOut), false);
+            session.setPageExcluded(leftOut, false);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
+            rebuild();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(page));
-
-            settle();
+            pick("LayoutList", page);
         }
     }
 
@@ -786,44 +680,44 @@ public class testAPendingTurnSurvivesTheRebuild
     @Test
     public void testABuildKeepsBothCaptionsOfAStation() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey station =
-            new org.traincontrol.automationui.TileGraph.TileKey("RSA40-C1", 1, 1);
+        final TileKey station =
+            new TileKey("RSA40-C1", 1, 1);
 
-        final javax.swing.JPanel owner = new javax.swing.JPanel();
+        final JPanel owner = new JPanel();
 
-        final javax.swing.JLabel first = new javax.swing.JLabel();
-        final javax.swing.JLabel second = new javax.swing.JLabel();
-        final javax.swing.JLabel later = new javax.swing.JLabel();
+        final JLabel first = new JLabel();
+        final JLabel second = new JLabel();
+        final JLabel later = new JLabel();
 
         Object build = new Object();
 
-        first.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, build);
-        second.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, build);
-        later.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
+        first.putClientProperty(LayoutGrid.LAYOUT_STATION_BUILD, build);
+        second.putClientProperty(LayoutGrid.LAYOUT_STATION_BUILD, build);
+        later.putClientProperty(LayoutGrid.LAYOUT_STATION_BUILD, new Object());
 
         try
         {
             // ONE BUILD'S TWO CAPTIONS OF THE STATION, neither on screen yet
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 ui.addLayoutStation(station, first, owner);
                 ui.addLayoutStation(station, second, owner);
             });
 
-            assertEquals(new java.util.HashSet<>(ui.getLayoutStations(station)), new java.util.HashSet<>(
-                java.util.Arrays.asList(first, second)), "a build let go of its own caption of a station captioned twice,"
+            assertEquals(new HashSet<>(ui.getLayoutStations(station)), new HashSet<>(
+                Arrays.asList(first, second)), "a build let go of its own caption of a station captioned twice,"
                 + " which is then never written (RSA40-C1)");
 
             // AND THE NEXT BUILD'S, which takes their place
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.addLayoutStation(station, later, owner));
+            Components.run(() -> ui.addLayoutStation(station, later, owner));
 
-            assertEquals(new java.util.HashSet<>(ui.getLayoutStations(station)), new java.util.HashSet<>(
-                java.util.Arrays.asList(later)), "a later build's caption did not take the earlier build's place");
+            assertEquals(new HashSet<>(ui.getLayoutStations(station)), new HashSet<>(
+                Arrays.asList(later)), "a later build's caption did not take the earlier build's place");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.forgetLayoutStations(
-                java.util.Arrays.asList(first, second, later), null));
+            Components.run(() -> ui.forgetLayoutStations(
+                Arrays.asList(first, second, later), null));
         }
     }
 
@@ -836,21 +730,16 @@ public class testAPendingTurnSurvivesTheRebuild
     @Test
     public void testAStationCaptionedOnTwoPagesKeepsACaptionOnEach() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey station = aCaptionedStationOnTheShownPage();
+        final TileKey station = aCaptionedStationOnTheShownPage();
 
-        final javax.swing.JPanel owner = new javax.swing.JPanel();
+        final JPanel owner = new JPanel();
 
-        final org.traincontrol.gui.layout.StationCaption onPageA = new org.traincontrol.gui.layout.StationCaption();
-        final org.traincontrol.gui.layout.StationCaption onPageB = new org.traincontrol.gui.layout.StationCaption();
-
-        onPageA.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
-        onPageB.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
-        onPageA.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE, "OB-341 page A");
-        onPageB.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE, "OB-341 page B");
+        final StationCaption onPageA = aCaptionOf("OB-341 page A");
+        final StationCaption onPageB = aCaptionOf("OB-341 page B");
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 ui.addLayoutStation(station, onPageA, owner);
                 ui.addLayoutStation(station, onPageB, owner);
@@ -864,12 +753,11 @@ public class testAPendingTurnSurvivesTheRebuild
             // THE WINDOW WRITES ITS CAPTIONS
             ui.updateVisiblePoints();
 
-            Components.drain(1);
-            Components.drain(1);
+            Components.drain(2);
 
             String shown = null;
 
-            for (javax.swing.JLabel real : ui.getLayoutStations(station))
+            for (JLabel real : ui.getLayoutStations(station))
             {
                 if (real != onPageA && real != onPageB) shown = real.getText();
             }
@@ -883,9 +771,20 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.forgetLayoutStations(
-                java.util.Arrays.asList(onPageA, onPageB), null));
+            Components.run(() -> ui.forgetLayoutStations(
+                Arrays.asList(onPageA, onPageB), null));
         }
+    }
+
+    /** A caption as a build of its own on this page stamps it. */
+    private static StationCaption aCaptionOf(String page)
+    {
+        StationCaption caption = new StationCaption();
+
+        caption.putClientProperty(LayoutGrid.LAYOUT_STATION_BUILD, new Object());
+        caption.putClientProperty(LayoutGrid.LAYOUT_STATION_PAGE, page);
+
+        return caption;
     }
 
     /**
@@ -897,11 +796,11 @@ public class testAPendingTurnSurvivesTheRebuild
     @Test
     public void testTheGridStampsItsCaptionsWithTheirPage() throws Exception
     {
-        org.traincontrol.automationui.TileGraph.TileKey station = aCaptionedStationOnTheShownPage();
+        TileKey station = aCaptionedStationOnTheShownPage();
 
-        for (javax.swing.JLabel real : ui.getLayoutStations(station))
+        for (JLabel real : ui.getLayoutStations(station))
         {
-            assertEquals(real.getClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE), station.getPage(),
+            assertEquals(real.getClientProperty(LayoutGrid.LAYOUT_STATION_PAGE), station.getPage(),
                 "a caption the grid of " + station.getPage() + " registered does not carry the page it was drawn on");
         }
     }
@@ -918,40 +817,39 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        final org.traincontrol.automationui.TileGraph.TileKey[] drawnOnce = aStationDrawnOnceOnTheShownPage();
+        final TileKey station = aStationDrawnOnceOnTheShownPage();
+        final TileKey square = session.captions().drawnCaptionsFor(station).get(0);
 
-        final org.traincontrol.automationui.TileGraph.TileKey station = drawnOnce[0];
-        final org.traincontrol.automationui.TileGraph.TileKey square = drawnOnce[1];
-
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
+        final LayoutPopupWindow popup = openAMediumPopUp();
 
         try
         {
-            Components.drain(1);
-            Components.drain(1);
-
             assertTrue(labelsInPopup(station, popup) > 0, "precondition: the pop-up draws no caption of " + station);
 
             // TAKEN OFF through the editor's door, and the window told as the editor tells it
-            session.captions().setCaption(square, null);
+            caption(square, null);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
-
-            for (int i = 0; i < 20; i++) Components.drain(1);
+            Components.drain(20);
 
             assertEquals(labelsInPopup(station, popup), 0, "the pop-up still holds a caption of " + station + " that was taken"
                 + " off the setup, and goes on writing the station into it");
         }
         finally
         {
-            session.captions().setCaption(square, station);
+            caption(square, station);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
-
-            javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
+            Components.run(popup::dispose);
 
             Components.drain(1);
         }
+    }
+
+    /** Has a square show this station, or none (null), through the editor's door, and tells the window as the editor does. */
+    private static void caption(TileKey square, TileKey station) throws Exception
+    {
+        session.captions().setCaption(square, station);
+
+        Components.run(ui::autonomySetupChanged);
     }
 
     /**
@@ -966,184 +864,143 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        final org.traincontrol.automationui.TileGraph.TileKey[] drawnOnce = aStationDrawnOnceOnTheShownPage();
-
-        final org.traincontrol.automationui.TileGraph.TileKey station = drawnOnce[0];
-        final org.traincontrol.automationui.TileGraph.TileKey square = drawnOnce[1];
-
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final TileKey station = aStationDrawnOnceOnTheShownPage();
+        final TileKey square = session.captions().drawnCaptionsFor(station).get(0);
 
         // REMEMBER WINDOW LOCATION, the operator's own choice put back below: off while it opens, or it would open at the
         // size another class of a battery's lane left for the page's name, not at its page's; then on
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final Preferences prefs = TrainControlUI.getPrefs();
 
-        final String rememberWas = prefs.get(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, null);
+        final String rememberWas = prefs.get(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, null);
 
-        prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, false);
+        prefs.putBoolean(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, false);
 
-        org.traincontrol.gui.layout.LayoutPopupWindow popup = null;
+        LayoutPopupWindow popup = null;
         String kept = null;
 
         try
         {
             popup = openAMediumPopUp();
 
-            final org.traincontrol.gui.layout.LayoutPopupWindow window = popup;
+            final LayoutPopupWindow window = popup;
 
             kept = "LayoutPopupUI_" + window.getLayoutTitle() + "_" + window.getLayoutSize();
 
-            for (String suffix : new String[] {"_x", "_y", "_width", "_height", "_state"}) prefs.remove(kept + suffix);
+            forgetTheBounds(kept);
 
-            Components.drain(1);
-            Components.drain(1);
+            prefs.putBoolean(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
 
-            prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
-
-            final java.awt.Dimension[] natural = new java.awt.Dimension[1];
-            final java.awt.Dimension[] sized = new java.awt.Dimension[1];
-            final java.awt.Point[] placed = new java.awt.Point[1];
+            final Dimension natural = sizeOf(window);
 
             // THE OPERATOR SIZES IT AND MOVES IT
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                natural[0] = window.getSize();
-
-                window.setSize(Math.max(300, natural[0].width - 160), Math.max(250, natural[0].height - 120));
+                window.setSize(Math.max(300, natural.width - 160), Math.max(250, natural.height - 120));
                 window.setLocation(window.getX() + 37, window.getY() + 23);
             });
 
-            for (int i = 0; i < 10; i++) Components.drain(1);
+            Components.drain(10);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                sized[0] = window.getSize();
-                placed[0] = window.getLocation();
-            });
+            final Dimension sized = sizeOf(window);
+            final java.awt.Point placed = Components.onTheEventThread(window::getLocation);
 
-            assertTrue(sized[0].width < natural[0].width && sized[0].height < natural[0].height,
-                "precondition: the pop-up was not made smaller: " + natural[0] + " then " + sized[0]);
+            assertTrue(sized.width < natural.width && sized.height < natural.height,
+                "precondition: the pop-up was not made smaller: " + natural + " then " + sized);
 
             final String keptName = kept;
 
-            Components.waitFor(() -> prefs.getInt(keptName + "_width", -1) == sized[0].width, 5000);
+            Components.waitFor(() -> prefs.getInt(keptName + "_width", -1) == sized.width, 5000);
 
             final StringBuilder rememberedNow = new StringBuilder();
 
-            for (String suffix : new String[] {"_x", "_y", "_width", "_height", "_state"})
+            for (String suffix : BOUNDS)
                 rememberedNow.append(' ').append(suffix).append('=').append(prefs.getInt(keptName + suffix, -1));
 
-            assertEquals(prefs.getInt(kept + "_width", -1), sized[0].width,
+            assertEquals(prefs.getInt(kept + "_width", -1), sized.width,
                 "precondition: the size the operator chose is not what is remembered for the window (visible "
                 + window.isVisible() + ", remembers locations "
-                + org.traincontrol.gui.widgets.PositionAwareJFrame.remembersWindowLocations() + ", key " + kept + ", kept"
+                + PositionAwareJFrame.remembersWindowLocations() + ", key " + kept + ", kept"
                 + rememberedNow + ", popups saved " + savedPopUps(prefs) + ", window " + window.getTitle() + " "
                 + window.getBounds() + ")");
 
             // A CAPTION OF ITS PAGE TAKEN OFF, the window told as the editor tells it
-            session.captions().setCaption(square, null);
+            caption(square, null);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
+            Components.drain(20);
 
-            for (int i = 0; i < 20; i++) Components.drain(1);
+            Components.waitFor(() -> labelsInPopup(station, window) == 0, 5000);
 
-            Components.waitFor(() ->
-            {
-                try
-                {
-                    return labelsInPopup(station, window) == 0;
-                }
-                catch (Exception e)
-                {
-                    return false;
-                }
-            }, 5000);
-
-            for (int i = 0; i < 5; i++) Components.drain(1);
+            Components.drain(5);
 
             // IT WAS REDRAWN, or what follows would pass for a window nothing touched
             assertEquals(labelsInPopup(station, window), 0, "precondition: the pop-up was not redrawn, so nothing here was"
                 + " asked");
 
-            final java.awt.Dimension[] after = new java.awt.Dimension[1];
-            final java.awt.Point[] stands = new java.awt.Point[1];
+            final Dimension after = sizeOf(window);
+            final java.awt.Point stands = Components.onTheEventThread(window::getLocation);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                after[0] = window.getSize();
-                stands[0] = window.getLocation();
-            });
-
-            assertEquals(after[0], sized[0], "the pop-up the operator sized went back to " + after[0] + " when a caption of"
+            assertEquals(after, sized, "the pop-up the operator sized went back to " + after + " when a caption of"
                 + " its page changed");
 
-            assertEquals(stands[0], placed[0], "the pop-up the operator moved went to " + stands[0] + " when a caption of"
+            assertEquals(stands, placed, "the pop-up the operator moved went to " + stands + " when a caption of"
                 + " its page changed");
 
-            assertEquals(prefs.getInt(kept + "_width", -1), sized[0].width, "the width remembered for the window was written"
+            assertEquals(prefs.getInt(kept + "_width", -1), sized.width, "the width remembered for the window was written"
                 + " over with the natural size");
 
-            assertEquals(prefs.getInt(kept + "_height", -1), sized[0].height, "the height remembered for the window was written"
+            assertEquals(prefs.getInt(kept + "_height", -1), sized.height, "the height remembered for the window was written"
                 + " over with the natural size");
 
             // AN EXPLICIT PAGE CHANGE STILL SIZES IT, as it did: the page is drawn and the window fits it
-            final int shown = pages.getSelectedIndex();
+            window.goToLayoutPage(MainWindow.<JComboBox<?>>part(ui, "LayoutList").getSelectedIndex());
 
-            window.goToLayoutPage(shown);
-
-            for (int i = 0; i < 20; i++) Components.drain(1);
+            Components.drain(20);
 
             // The resize can follow the pumps on a busy machine: waited for, and judged below either way
-            support.Components.waitFor(() -> natural[0].equals(support.Components.onTheEventThread(window::getSize)), 5000);
+            Components.waitFor(() -> natural.equals(sizeOf(window)), 5000);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> after[0] = window.getSize());
-
-            assertEquals(after[0], natural[0], "a page change no longer sizes the pop-up to its page");
+            assertEquals(sizeOf(window), natural, "a page change no longer sizes the pop-up to its page");
         }
         finally
         {
-            session.captions().setCaption(square, station);
+            caption(square, station);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
+            if (popup != null) Components.run(popup::dispose);
 
-            if (popup != null)
-            {
-                final org.traincontrol.gui.layout.LayoutPopupWindow closing = popup;
+            if (kept != null) forgetTheBounds(kept);
 
-                javax.swing.SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
-            if (kept != null)
-            {
-                for (String suffix : new String[] {"_x", "_y", "_width", "_height", "_state"}) prefs.remove(kept + suffix);
-            }
-
-            if (rememberWas == null) prefs.remove(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
-            else prefs.put(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+            putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
             Components.drain(1);
         }
     }
 
-    /** How many of the station's registered caption labels sit inside this pop-up. */
-    private static int labelsInPopup(final org.traincontrol.automationui.TileGraph.TileKey station,
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup) throws Exception
+    /** What a remembered window's preferences end in. */
+    private static final String[] BOUNDS = {"_x", "_y", "_width", "_height", "_state"};
+
+    private static void forgetTheBounds(String window)
     {
-        final int[] count = new int[1];
+        for (String suffix : BOUNDS) TrainControlUI.getPrefs().remove(window + suffix);
+    }
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            for (javax.swing.JLabel label : ui.getLayoutStations(station))
-            {
-                if (javax.swing.SwingUtilities.isDescendingFrom(label, popup)) count[0]++;
-            }
-        });
+    private static Dimension sizeOf(Component window)
+    {
+        return Components.onTheEventThread(window::getSize);
+    }
 
-        return count[0];
+    /** How many of the station's registered caption labels sit inside this pop-up. */
+    private static int labelsInPopup(TileKey station, LayoutPopupWindow popup)
+    {
+        return Components.onTheEventThread(() -> labelsIn(ui.getLayoutStations(station), popup));
+    }
+
+    private static int labelsIn(Collection<JLabel> labels, Container container)
+    {
+        return (int) labels.stream().filter(label -> SwingUtilities.isDescendingFrom(label, container)).count();
     }
 
     /** The pop-up size keys now in the preferences, for a failure message. */
-    private static String savedPopUps(java.util.prefs.Preferences prefs)
+    private static String savedPopUps(Preferences prefs)
     {
         try
         {
@@ -1153,50 +1010,31 @@ public class testAPendingTurnSurvivesTheRebuild
 
             return keys.toString();
         }
-        catch (java.util.prefs.BackingStoreException e)
+        catch (BackingStoreException e)
         {
             return e.toString();
         }
     }
 
-    /** The Medium button's pop-up of the page shown, once it is up. */
-    private static org.traincontrol.gui.layout.LayoutPopupWindow openAMediumPopUp() throws Exception
+    /** The Medium button's pop-up of the page shown, once it is up and its pictures are drawn. */
+    private static LayoutPopupWindow openAMediumPopUp() throws Exception
     {
-        final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
+        LayoutPopupWindow popup = PageWindow.openMedium(ui);
 
-        java.util.Set<java.awt.Window> before = new java.util.HashSet<>(java.util.Arrays.asList(java.awt.Window.getWindows()));
+        Rendered.tilesSettled(ui);
 
-        javax.swing.SwingUtilities.invokeAndWait(medium::doClick);
+        settle();
 
-        for (long end = System.currentTimeMillis() + 15000; System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
-                {
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                    Thread.sleep(1500);
-
-                    return (org.traincontrol.gui.layout.LayoutPopupWindow) w;
-                }
-            }
-        }
-
-        org.testng.Assert.fail("the Medium button opened no pop-up window");
-
-        return null;
+        return popup;
     }
 
     /** Whether the setup's graph blocks the build because a link points at a page left out of autonomy. */
     private static boolean refusedForALinkToAPageLeftOut()
     {
-        for (org.traincontrol.automationui.TileGraph.Problem problem : session.getGraph().getProblems())
+        for (Problem problem : session.getGraph().getProblems())
         {
             if (problem.isBlocking()
-                && org.traincontrol.automationui.TileGraph.ERROR_PORTAL_EXCLUDED.equals(problem.getMessageKey()))
+                && TileGraph.ERROR_PORTAL_EXCLUDED.equals(problem.getMessageKey()))
             {
                 return true;
             }
@@ -1206,16 +1044,13 @@ public class testAPendingTurnSurvivesTheRebuild
     }
 
     /** A station on the page shown that the window draws a caption for. */
-    private static org.traincontrol.automationui.TileGraph.TileKey aCaptionedStationOnTheShownPage() throws Exception
+    private static TileKey aCaptionedStationOnTheShownPage() throws Exception
     {
         settle();
 
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        String shownPage = shownPageName();
 
-        String shownPage = String.valueOf(pages.getSelectedItem());
-
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
+        for (TileKey square : session.getGraph().getTiles().keySet())
         {
             if (shownPage.equals(square.getPage()) && session.getStore().isStation(square)
                 && !ui.getLayoutStations(square).isEmpty())
@@ -1239,29 +1074,18 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
-
-        String shownPage = String.valueOf(pages.getSelectedItem());
-
-        Object out = null;
-
-        for (int i = 0; i < pages.getItemCount(); i++)
-        {
-            if (String.valueOf(pages.getItemAt(i)).startsWith("2 - ")) out = pages.getItemAt(i);
-        }
-
-        if (out == null || String.valueOf(out).equals(shownPage)) throw new AssertionError("no page 2 to leave out");
+        String shownPage = shownPageName();
+        String out = pageTwoToLeaveOut();
 
         // A STATION ON THE PAGE SHOWN WITH A TRAIN STANDING AT IT
-        org.traincontrol.automationui.TileGraph.TileKey station = null;
+        TileKey station = null;
         String train = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
+        for (TileKey square : session.getGraph().getTiles().keySet())
         {
             if (!shownPage.equals(square.getPage()) || ui.getLayoutStations(square).isEmpty()) continue;
 
-            java.util.List<org.traincontrol.automation.Point> standing = ui.stationCaptions().getAutonomyOccupantsForTile(square);
+            List<Point> standing = ui.stationCaptions().getAutonomyOccupantsForTile(square);
 
             if (!standing.isEmpty() && session.getStore().getPointName(square) != null)
             {
@@ -1273,15 +1097,13 @@ public class testAPendingTurnSurvivesTheRebuild
 
         if (station == null) throw new AssertionError("no train stands at a captioned station on page " + shownPage);
 
-        final org.traincontrol.automationui.TileGraph.TileKey at = station;
+        final TileKey at = station;
 
         // Inactive captions hidden, so the half that hides a station autonomy cannot choose is asked too; the setting
         // is the operator's, put back below
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final String inactiveWere = TrainControlUI.getPrefs().get(Preference.INACTIVE_LABELS.key, null);
 
-        final String inactiveWere = prefs.get(org.traincontrol.util.Preference.INACTIVE_LABELS.key, null);
-
-        prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.INACTIVE_LABELS.key, false);
 
         captionsSettled();
 
@@ -1292,24 +1114,21 @@ public class testAPendingTurnSurvivesTheRebuild
 
         String name = session.getStore().getPointName(at);
 
-        Layout railway = model.getAutoLayout();
+        Layout before = model.getAutoLayout();
 
         try
         {
             // THE SETUP UNABLE TO BUILD, and the station renamed through the editor's door
-            session.setPageExcluded(String.valueOf(out), true);
+            session.setPageExcluded(out, true);
             session.stations().setPointName(at, name + " C2");
 
             // THE BUILD REFUSES, as in testARefusedRebuildStillTellsTheDiagram
             assertTrue(refusedForALinkToAPageLeftOut(), "precondition: leaving page " + out + " out does not leave the"
                 + " setup unable to build, so there is no refused build for this claim to be about (RSA40-C2)");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
+            rebuild();
 
-            settle();
-
-            if (model.getAutoLayout() != railway) throw new AssertionError("leaving " + out + " out did not stop the build");
+            if (model.getAutoLayout() != before) throw new AssertionError("leaving " + out + " out did not stop the build");
 
             captionsSettled();
 
@@ -1318,103 +1137,60 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            if (inactiveWere == null) prefs.remove(org.traincontrol.util.Preference.INACTIVE_LABELS.key);
-            else prefs.put(org.traincontrol.util.Preference.INACTIVE_LABELS.key, inactiveWere);
+            putBack(Preference.INACTIVE_LABELS.key, inactiveWere);
 
             session.stations().setPointName(at, name);
-            session.setPageExcluded(String.valueOf(out), false);
+            session.setPageExcluded(out, false);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
-                new java.util.LinkedHashSet<String>()));
-
-            settle();
+            rebuild();
         }
     }
 
     /** Asks the window which captions to hide, as a setup change does, and waits for its worker's answer to be painted. */
     private static void captionsSettled() throws Exception
     {
-        Object captions = Reflect.get(TrainControlUI.class, ui, "captionVisibility");
-        java.lang.reflect.Method ask = Reflect.method(captions.getClass(), "refreshCaptionVisibility");
+        Object captions = MainWindow.part(ui, "captionVisibility");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ask.invoke(captions);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> Reflect.call(captions.getClass(), captions, "refreshCaptionVisibility"));
 
-        java.util.concurrent.atomic.AtomicBoolean busy =
-            (java.util.concurrent.atomic.AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityInFlight");
-        java.util.concurrent.atomic.AtomicBoolean dirty =
-            (java.util.concurrent.atomic.AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityDirty");
+        AtomicBoolean busy = (AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityInFlight");
+        AtomicBoolean dirty = (AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityDirty");
 
         Settle.until(() -> !(busy.get() || dirty.get()), 30000);
 
         assertFalse(busy.get() || dirty.get(), "precondition: the window never finished working out which captions to"
             + " hide");
 
-        Components.drain(1);
-        Components.drain(1);
+        Components.drain(2);
     }
 
     /** What the visible captions of a station say, together. */
-    private static String captionText(org.traincontrol.automationui.TileGraph.TileKey station) throws Exception
+    private static String captionText(TileKey station)
     {
-        final StringBuilder said = new StringBuilder();
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        return Components.onTheEventThread(() ->
         {
-            for (javax.swing.JLabel label : ui.getLayoutStations(station))
-            {
-                if (label.isVisible()) said.append(label.getText()).append(' ');
-            }
-        });
+            StringBuilder said = new StringBuilder();
 
-        return said.toString();
+            for (JLabel label : ui.getLayoutStations(station)) if (label.isVisible()) said.append(label.getText()).append(' ');
+
+            return said.toString();
+        });
     }
 
     /** How many caption labels in the station map are on this panel. */
-    @SuppressWarnings("unchecked")
-    private static int captionsOf(java.awt.Component panel) throws Exception
+    private static int captionsOf(Container panel)
     {
-        java.util.Map<Object, java.util.Set<javax.swing.JLabel>> stations =
-            (java.util.Map<Object, java.util.Set<javax.swing.JLabel>>) windowField("layoutStations");
+        Map<Object, Set<JLabel>> stations = MainWindow.part(ui, "layoutStations");
 
-        final int[] count = new int[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            for (java.util.Set<javax.swing.JLabel> labels : stations.values())
-            {
-                for (javax.swing.JLabel label : labels)
-                {
-                    if (panel instanceof java.awt.Container
-                        && javax.swing.SwingUtilities.isDescendingFrom(label, (java.awt.Container) panel)) count[0]++;
-                }
-            }
-        });
-
-        return count[0];
+        return Components.onTheEventThread(() -> stations.values().stream().mapToInt(labels -> labelsIn(labels, panel)).sum());
     }
 
-    /** A station of the page shown that its grid draws exactly once, and the square that caption is drawn on. */
-    private static org.traincontrol.automationui.TileGraph.TileKey[] aStationDrawnOnceOnTheShownPage() throws Exception
+    /** A station of the page shown that its grid draws exactly once, on that page. */
+    private static TileKey aStationDrawnOnceOnTheShownPage()
     {
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        String shownPage = shownPageName();
 
-        String shownPage = String.valueOf(pages.getSelectedItem());
-
-        org.traincontrol.automationui.TileGraph.TileKey drawnAt = null;
-        org.traincontrol.automationui.TileGraph.TileKey found = null;
-
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
+        for (TileKey square : session.getGraph().getTiles().keySet())
         {
             if (!shownPage.equals(square.getPage()) || !session.getStore().isStation(square)
                 || ui.getLayoutStations(square).isEmpty())
@@ -1422,25 +1198,57 @@ public class testAPendingTurnSurvivesTheRebuild
                 continue;
             }
 
-            java.util.List<org.traincontrol.automationui.TileGraph.TileKey> drawn = session.captions().drawnCaptionsFor(square);
+            List<TileKey> drawn = session.captions().drawnCaptionsFor(square);
 
-            if (drawn.size() == 1 && shownPage.equals(drawn.get(0).getPage()))
-            {
-                found = square;
-                drawnAt = drawn.get(0);
-                break;
-            }
+            if (drawn.size() == 1 && shownPage.equals(drawn.get(0).getPage())) return square;
         }
 
-        if (found == null) throw new AssertionError("no station on page " + shownPage + " drawn exactly once");
-
-        return new org.traincontrol.automationui.TileGraph.TileKey[] {found, drawnAt};
+        throw new AssertionError("no station on page " + shownPage + " drawn exactly once");
     }
 
-    /** Something to run with a direction set on plain track of the page shown, put back however it ends. */
+    /** The name of the page the main window's list has picked. */
+    private static String shownPageName()
+    {
+        return String.valueOf(MainWindow.<JComboBox<?>>part(ui, "LayoutList").getSelectedItem());
+    }
+
+    /** Picks this in the window's list of pages or of sizes, and waits until it is drawn. */
+    private static void pick(String list, Object item) throws Exception
+    {
+        Components.select(MainWindow.<JComboBox<?>>part(ui, list), item);
+
+        settle();
+    }
+
+    /** What such a list offers besides what it has picked, the last of it; null for nothing. */
+    private static Object anotherIn(String list)
+    {
+        final JComboBox<?> box = MainWindow.part(ui, list);
+        Object other = null;
+
+        for (int i = 0; i < box.getItemCount(); i++)
+        {
+            if (!box.getItemAt(i).equals(box.getSelectedItem())) other = box.getItemAt(i);
+        }
+
+        return other;
+    }
+
+    /** Page 2, which a link of another page points at, so that leaving it out of autonomy stops the build. */
+    private static String pageTwoToLeaveOut()
+    {
+        for (String page : model.getLayoutList())
+        {
+            if (page.startsWith("2 - ") && !page.equals(shownPageName())) return page;
+        }
+
+        throw new AssertionError("the frozen railway has no page 2 to leave out");
+    }
+
+    /** Something to run with a direction set on this piece of plain track. */
     private interface WithADirection
     {
-        void run() throws Exception;
+        void run(TileKey track) throws Exception;
     }
 
     /**
@@ -1449,16 +1257,16 @@ public class testAPendingTurnSurvivesTheRebuild
      */
     private static void setADirectionAndPutItBack(WithADirection then) throws Exception
     {
-        String page = String.valueOf(((javax.swing.JComboBox<?>) windowField("LayoutList")).getSelectedItem());
+        String page = shownPageName();
 
-        org.traincontrol.automationui.TileGraph.TileKey track = null;
-        org.traincontrol.automationui.TileGraph.RouteId road = null;
+        TileKey track = null;
+        RouteId road = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getGraph().getTiles().keySet())
+        for (TileKey square : session.getGraph().getTiles().keySet())
         {
             if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptionAt(square) != null) continue;
 
-            java.util.Map<org.traincontrol.automationui.TileGraph.RouteId, ?> roads = session.getGraph().getRoutes(square);
+            Map<RouteId, ?> roads = session.getGraph().getRoutes(square);
 
             if (roads.size() == 1)
             {
@@ -1470,14 +1278,13 @@ public class testAPendingTurnSurvivesTheRebuild
 
         assertNotNull(track, "precondition: page " + page + " has no plain track to set a direction on");
 
-        org.traincontrol.automationui.TileGraph.Direction was = session.getGraph().getDirection(track, road);
+        Direction was = session.getGraph().getDirection(track, road);
 
         try
         {
-            session.directions().setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
-                ? org.traincontrol.automationui.TileGraph.Direction.BOTH : org.traincontrol.automationui.TileGraph.Direction.NONE);
+            session.directions().setDirection(track, road, was == Direction.NONE ? Direction.BOTH : Direction.NONE);
 
-            then.run();
+            then.run(track);
         }
         finally
         {
@@ -1485,41 +1292,10 @@ public class testAPendingTurnSurvivesTheRebuild
         }
     }
 
-    /** The panel the track diagram shows, or null. */
-    private static java.awt.Component shownDiagram() throws Exception
-    {
-        javax.swing.JPanel inner = (javax.swing.JPanel) windowField("InnerLayoutPanel");
-
-        final java.awt.Component[] shown = new java.awt.Component[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> shown[0] = inner.getComponentCount() == 1 ? inner.getComponent(0)
-            : null);
-
-        return shown[0];
-    }
-
-    /** One of the window's own fields. */
-    private static Object windowField(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     /** Lets a setup change finish on the window: the posted refresh, the grid renderer's job, and the grid it posts. */
     private static void settle() throws Exception
     {
-        java.util.concurrent.ExecutorService renderer =
-            (java.util.concurrent.ExecutorService) windowField("LayoutGridRenderer");
-
-        for (int round = 0; round < 3; round++)
-        {
-            Components.drain(1);
-            Components.drain(1);
-
-            renderer.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
-
-            Components.drain(1);
-            Components.drain(1);
-        }
+        Settle.theDiagram(ui);
     }
 
     /**
@@ -1536,14 +1312,14 @@ public class testAPendingTurnSurvivesTheRebuild
         assertNotNull(before, "there is no running layout to record a turn on");
 
         // A COPY OF A STATION WITH A NAME OF ITS OWN, nobody on it
-        org.traincontrol.automation.Point at = null;
-        org.traincontrol.automationui.TileGraph.TileKey square = null;
+        Point at = null;
+        TileKey square = null;
 
-        for (org.traincontrol.automation.Point p : before.getPoints())
+        for (Point p : before.getPoints())
         {
             if (at != null || !p.isDestination() || p.getCurrentLocomotive() != null) continue;
 
-            org.traincontrol.automationui.TileGraph.TileKey sq = session.getStationIndex().squareOf(p.getName());
+            TileKey sq = session.getStationIndex().squareOf(p.getName());
 
             if (sq != null && session.getStore().getPointName(sq) != null)
             {
@@ -1554,7 +1330,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         assertNotNull(at, "precondition: his railway has no named station free");
 
-        final org.traincontrol.automationui.TileGraph.TileKey renamedSquare = square;
+        final TileKey renamedSquare = square;
         final String oldName = session.getStore().getPointName(square);
         final String renamed = "RSA5 turn renamed";
 
@@ -1562,21 +1338,10 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            before.journeys().restoreReversalsOnArrival(Collections.singletonMap(PENDING_LOC, at.getName()));
-
-            // THE PRECONDITION, MEASURED: nobody can write it, so it is still owed at the rename
-            ui.diagramLocGestures().reconcileFacingWhenIdle();
-
-            Components.drain(1);
-
-            Map<String, String> stillOwed = before.journeys().takeReversalsOnArrival();
-
-            assertEquals(stillOwed.get(PENDING_LOC), at.getName(), "precondition: the drain consumed the turn");
-
-            before.journeys().restoreReversalsOnArrival(stillOwed);
+            assertEquals(oweATurnAt(before, at.getName()), at.getName(), "precondition: the drain consumed the turn");
 
             // THE RENAME, from the diagram's setup menu, and the rebuild it makes
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 session.stations().setPointName(renamedSquare, renamed);
 
@@ -1607,7 +1372,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 session.stations().setPointName(renamedSquare, oldName);
 
@@ -1616,14 +1381,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             Components.drain(1);
 
-            if (model.hasAutoLayout())
-            {
-                Layout now = model.getAutoLayout();
-
-                now.journeys().takeReversalsOnArrival();
-
-                now.journeys().restoreReversalsOnArrival(owed);
-            }
+            owesOnly(owed);
         }
     }
 
@@ -1643,7 +1401,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         Object supplier = Reflect.get(AutonomySession.class, made, "runningLayout");
 
-        assertTrue(supplier != null && ((java.util.function.Supplier<?>) supplier).get() == model.getAutoLayoutIfLoaded(),
+        assertTrue(supplier != null && ((Supplier<?>) supplier).get() == model.getAutoLayoutIfLoaded(),
             "the session the window made cannot see the running railway, so a direction refused over a train the run"
             + " left is judged against where the setup last had it (RSA6-A1): " + supplier);
     }

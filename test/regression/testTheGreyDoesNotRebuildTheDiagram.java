@@ -1,14 +1,15 @@
 package regression;
 
-import java.io.File;
+import java.awt.Container;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.RepaintManager;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -19,16 +20,19 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.gui.layout.StationCaption;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
+import support.CoveredMarks;
+import support.Railway;
 import support.Reflect;
+import support.Rendered;
+import support.RepaintRecorder;
+import support.TileLengths;
 
 /**
  * MT-334's shape, asked of the gray wash that came back (OB-180): the diagram is not rebuilt, and only what changed
@@ -43,25 +47,21 @@ import support.Reflect;
  * The gesture is a TRAIN LENGTH through `TrainControlUI.applyTrainLength`, in BOTH directions.
  *
  * MUTATION: make `repaintTheWashWhereItChanged` repaint every registered tile and
- * `testMeasuringTheTrainRedrawsOnlyTheSquaresThatChanged` fails.  Drop the blocked set from the comparison it makes and
- * `testUnmeasuringTheTrainTakesTheWashOffAgain` fails.  Take `blockedTrackChanged()` out of `applyTrainLength` and both
- * fail with nothing redrawn.
+ * `testMeasuringTheTrainRedrawsOnlyTheSquaresThatChanged` fails.  Take `blockedTrackChanged()` out of
+ * `applyTrainLength` and it and `testUnmeasuringTheTrainTakesTheWashOffAgain` fail with nothing redrawn.
  *
  * @author Adam
  */
 public class testTheGreyDoesNotRebuildTheDiagram
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
+    private static Railway railway;
     private static TrainControlUI ui;
     private static AutonomySession session;
     private static Layout layout;
 
     private static LayoutDiagram page;
-    private static LayoutGrid grid;
-    private static final JPanel HOST = new JPanel();
 
-    private static final int TILE = 30;
+    private static final JPanel HOST = new JPanel();
 
     private static Locomotive train;
     private static Integer trainLengthWas;
@@ -96,23 +96,9 @@ public class testTheGreyDoesNotRebuildTheDiagram
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("building a page of tiles needs a display");
-
-        // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111, `test/layouts/live-snapshot`): `cs2_sample_layout`
-        // moves as Adam runs trains on it.  `Scenario.folderFor` cannot spell its way out to his own railway.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
-
-        session = ui.getAutonomySession();
+        railway = Railway.open("live-snapshot");
+        ui = railway.ui;
+        session = railway.session();
 
         if (session == null)
         {
@@ -120,13 +106,13 @@ public class testTheGreyDoesNotRebuildTheDiagram
             return;
         }
 
-        SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, 1));
+        Components.run(() -> TileLengths.measureEveryTileAs(session, 1));
 
-        model.parseAuto(session.buildConfiguration());
+        railway.model.parseAuto(session.buildConfiguration());
 
-        layout = model.getAutoLayout();
+        layout = railway.model.getAutoLayout();
 
-        train = support.CoveredMarks.leaveOneTrainThatCovers(layout, MEASURED);
+        train = CoveredMarks.leaveOneTrainThatCovers(layout, MEASURED);
 
         if (train == null)
         {
@@ -142,9 +128,11 @@ public class testTheGreyDoesNotRebuildTheDiagram
             "the frozen railway came up with autonomy running, and this class is about the gesture"
             + " rather than about a run");
 
-        refreshCoveredTrack();
+        CoveredMarks.refresh(ui);
 
-        blocked = support.CoveredMarks.tilesOfTheCoveredEdges(session, layout);
+        Components.drain(1);
+
+        blocked = CoveredMarks.tilesOfTheCoveredEdges(session, layout);
         covered = coveredSquares();
 
         if (blocked.isEmpty())
@@ -153,7 +141,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
             return;
         }
 
-        page = model.getLayout(blocked.iterator().next().getPage());
+        page = railway.model.getLayout(blocked.iterator().next().getPage());
 
         if (page == null)
         {
@@ -161,12 +149,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
             return;
         }
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            // popup = true lays the grid out to its natural size; master = null keeps it out of editor mode, where the
-            // marks are drawn (as support.Rendered does).
-            grid = new LayoutGrid(page, TILE, HOST, null, true, ui);
-        });
+        Rendered.grid(page, Rendered.TILE, HOST, null, ui);
 
         settle();
 
@@ -179,53 +162,43 @@ public class testTheGreyDoesNotRebuildTheDiagram
             return;
         }
 
-        Counting counter = new Counting();
-
-        RepaintManager was = RepaintManager.currentManager(HOST);
-
-        try
+        try (RepaintRecorder asked = RepaintRecorder.install())
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
-
             // THE TRAIN IS UNMEASURED TO BEGIN WITH, so the gesture below is what puts the wash on (zero is how this
-            // railway says "not set", and an unmeasured train covers nothing).  Starting autonomy would change no
-            // square now that the gray is not fenced on a running railway.
-            SwingUtilities.invokeAndWait(() -> ui.applyTrainLength(train, 0));
+            // railway says "not set", and an unmeasured train covers nothing).
+            measureTheTrainAs(0);
 
-            settleMarks();
-
-            counter.clear();
+            asked.clear();
 
             // THE GESTURE, THROUGH THE DOOR: nothing here asks for a refresh.
-            SwingUtilities.invokeAndWait(() -> ui.applyTrainLength(train, MEASURED));
+            measureTheTrainAs(MEASURED);
 
-            settleMarks();
-
-            onStart = counter.seenTiles();
-
+            onStart = tilesAmong(asked.dirtied());
             tilesAfterStart = tilesOf(HOST);
 
             // AND THE OTHER HALF - the wash has to come off again.
-            counter.clear();
+            asked.clear();
 
-            SwingUtilities.invokeAndWait(() -> ui.applyTrainLength(train, 0));
+            measureTheTrainAs(0);
 
-            settleMarks();
-
-            onStop = counter.seenTiles();
-
+            onStop = tilesAmong(asked.dirtied());
             tilesAfterStop = tilesOf(HOST);
 
-            SwingUtilities.invokeAndWait(() -> ui.applyTrainLength(train, MEASURED));
-
-            settleMarks();
+            measureTheTrainAs(MEASURED);
         }
-        finally
-        {
-            final RepaintManager restore = was;
+    }
 
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(restore));
-        }
+    /**
+     * Gives the train this length through the window's own door, and WAITS for the marks it asked for without asking for
+     * them: calling the window's own recompute after the door would prove that the recompute works, which is not the claim.
+     */
+    private static void measureTheTrainAs(int length) throws Exception
+    {
+        Components.run(() -> ui.applyTrainLength(train, length));
+
+        CoveredMarks.settle(ui);
+
+        Components.drain(1);
     }
 
     @AfterClass(alwaysRun = true)
@@ -240,7 +213,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -337,64 +310,34 @@ public class testTheGreyDoesNotRebuildTheDiagram
 
         final JPanel host = new JPanel();
 
-        final LayoutGrid[] built = new LayoutGrid[1];
-
-        SwingUtilities.invokeAndWait(() -> built[0] = new LayoutGrid(page, TILE, host, tab, true, ui));
+        final LayoutGrid built = Rendered.grid(page, Rendered.TILE, host, tab, ui);
 
         settle();
 
-        List<LayoutLabel> tiles = tilesOf(host);
-
         LayoutLabel tile = null;
 
-        java.lang.reflect.Field what = Reflect.field(LayoutLabel.class, "component");
-
         // A TILE WITH A PICTURE - track, a switch, a sensor - in the diagram's own panel
-        for (LayoutLabel t : tiles)
+        for (LayoutLabel t : tilesOf(host))
         {
-            Object c = what.get(t);
-
-            if (!t.isSpacer() && c != null && !((org.traincontrol.base.LayoutDiagramComponent) c).isText()
+            if (!t.isSpacer() && t.getComponent() != null && !t.getComponent().isText()
                 && t.getParent() != null && t.getParent() != host) tile = t;
         }
 
         assertNotNull(tile, "precondition: no tile of the page with a picture sits in a panel of its own");
 
-        java.lang.reflect.Field parentField = Reflect.field(LayoutLabel.class, "parent");
-
-        assertSame(parentField.get(tile), tab, "precondition: the tile does not call the tab its parent, so this asks"
-            + " nothing");
+        assertSame(Reflect.get(LayoutLabel.class, tile, "parent"), tab, "precondition: the tile does not call the"
+            + " tab its parent, so this asks nothing");
 
         final LayoutLabel changing = tile;
 
-        final java.lang.reflect.Method setImage = Reflect.method(LayoutLabel.class, "setImageOnEDT", boolean.class);
-
-        Counting counter = new Counting();
-
-        RepaintManager was = RepaintManager.currentManager(HOST);
-
-        try
+        try (RepaintRecorder asked = RepaintRecorder.install())
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
-
-            counter.clear();
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    setImage.invoke(changing, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> Reflect.call(LayoutLabel.class, changing, "setImageOnEDT", true));
 
             // POSTED, so the work it posts is waited for
             settle();
 
-            Set<JComponent> dirty = counter.seen();
+            Set<JComponent> dirty = asked.dirtied();
 
             assertFalse(dirty.isEmpty(), "precondition: the tile's update redrew nothing at all");
 
@@ -403,11 +346,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
         }
         finally
         {
-            final RepaintManager restore = was;
-
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(restore));
-
-            SwingUtilities.invokeAndWait(() -> built[0].discard());
+            Components.run(built::discard);
         }
     }
 
@@ -423,20 +362,14 @@ public class testTheGreyDoesNotRebuildTheDiagram
     {
         assertBuilt();
 
-        Counting counter = new Counting();
-
-        RepaintManager was = RepaintManager.currentManager(HOST);
-
-        try
+        try (WhatWasAsked asked = new WhatWasAsked())
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
-
             // ONCE, so the captions say what they say now; then again, with nothing changed
             ui.updateVisiblePoints();
 
             settle();
 
-            counter.clear();
+            asked.clear();
 
             ui.updateVisiblePoints();
 
@@ -447,35 +380,29 @@ public class testTheGreyDoesNotRebuildTheDiagram
 
             for (TileKey square : everySquare())
             {
-                for (javax.swing.JLabel c : ui.getLayoutStations(square))
+                for (JLabel c : ui.getLayoutStations(square))
                 {
-                    if (c instanceof org.traincontrol.gui.layout.StationCaption) captions.add(c);
+                    if (c instanceof StationCaption) captions.add(c);
                 }
             }
 
             if (captions.isEmpty()) throw new AssertionError("no station caption is drawn on the window's page");
 
-            Set<java.awt.Container> pages = new LinkedHashSet<>();
+            Set<Container> pages = new LinkedHashSet<>();
 
             for (JComponent c : captions) if (c.getParent() != null) pages.add(c.getParent());
 
-            for (java.awt.Container laidOut : counter.invalidated())
+            for (Container laidOut : asked.laidOut())
             {
                 assertFalse(pages.contains(laidOut), "a refresh of the station captions that changed nothing laid the"
                     + " whole page out again - on every publish of the running diagram");
             }
 
-            for (JComponent c : counter.seen())
+            for (JComponent c : asked.repainted())
             {
                 assertFalse(pages.contains(c), "a refresh of the station captions that changed nothing redrew the whole"
                     + " page - on every publish of the running diagram");
             }
-        }
-        finally
-        {
-            final RepaintManager restore = was;
-
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(restore));
         }
     }
 
@@ -491,112 +418,97 @@ public class testTheGreyDoesNotRebuildTheDiagram
     {
         assertBuilt();
 
-        Counting counter = new Counting();
-
-        RepaintManager was = RepaintManager.currentManager(HOST);
-
-        try
+        try (RepaintRecorder asked = RepaintRecorder.install())
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
-
-            SwingUtilities.invokeAndWait(() -> ui.showStaticAutonomyLayer(true));
+            Components.run(() -> ui.showStaticAutonomyLayer(true));
 
             settle();
 
             // PRECONDITION: squares of the window's page wear a mark, so a clear would redraw them
-            java.lang.reflect.Field tilesField =
-                Reflect.field(org.traincontrol.gui.layout.DiagramTileRegistry.class, "tiles");
-
-            java.lang.reflect.Field markField = Reflect.field(LayoutLabel.class, "autonomyAnnotation");
-
-            int marked = 0;
-
-            for (Object labels : ((java.util.Map<?, ?>) tilesField.get(ui.getDiagramTileRegistry())).values())
-            {
-                for (Object label : (java.util.Collection<?>) labels) if (markField.get(label) != null) marked++;
-            }
+            long marked = Rendered.registered(ui).stream().filter(tile -> Rendered.annotation(tile) != null).count();
 
             if (marked == 0) throw new AssertionError("no square of the window's page wears a mark of the static layer");
 
-            counter.clear();
+            asked.clear();
 
-            SwingUtilities.invokeAndWait(() -> ui.showStaticAutonomyLayer(true));
+            Components.run(() -> ui.showStaticAutonomyLayer(true));
 
             settle();
 
-            List<JComponent> redrawn = new ArrayList<>();
-
-            for (JComponent c : counter.seen()) if (c instanceof LayoutLabel) redrawn.add(c);
+            Set<JComponent> redrawn = tilesAmong(asked.dirtied());
 
             assertTrue(redrawn.isEmpty(), "the static layer, refreshed with nothing changed, redrew " + redrawn.size()
                 + " of the " + marked + " marked squares - each cleared and set again");
         }
-        finally
-        {
-            final RepaintManager restore = was;
-
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(restore));
-        }
     }
 
-    /** A RepaintManager that records the `repaint()` calls production made, BEFORE Swing filters them (offscreen). */
-    private static final class Counting extends RepaintManager
+    /** What was asked to repaint, and to lay out again, which `RepaintRecorder` does not write down; closed, Swing's is back. */
+    private static final class WhatWasAsked extends RepaintManager implements AutoCloseable
     {
-        private final Set<JComponent> dirty = new LinkedHashSet<>();
+        private final RepaintManager was = RepaintManager.currentManager(HOST);
 
-        /** The components asked to lay out again - for the captions' claim */
-        private final Set<java.awt.Container> invalid = new LinkedHashSet<>();
+        private final Set<JComponent> repainted = new LinkedHashSet<>();
+
+        private final Set<Container> laidOut = new LinkedHashSet<>();
+
+        WhatWasAsked()
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(this));
+        }
 
         @Override
         public synchronized void addInvalidComponent(JComponent c)
         {
-            if (c != null) invalid.add(c);
+            if (c != null) laidOut.add(c);
 
             super.addInvalidComponent(c);
-        }
-
-        synchronized Set<java.awt.Container> invalidated()
-        {
-            return new LinkedHashSet<>(invalid);
         }
 
         @Override
         public synchronized void addDirtyRegion(JComponent c, int x, int y, int w, int h)
         {
-            if (c != null) dirty.add(c);
+            if (c != null) repainted.add(c);
 
             super.addDirtyRegion(c, x, y, w, h);
         }
 
         synchronized void clear()
         {
-            dirty.clear();
-            invalid.clear();
+            repainted.clear();
+            laidOut.clear();
         }
 
-        synchronized Set<JComponent> seen()
+        synchronized Set<JComponent> repainted()
         {
-            return new LinkedHashSet<>(dirty);
+            return new LinkedHashSet<>(repainted);
         }
 
-        /**
-         * The DIAGRAM SQUARES among them, which is what this class is about: `applyTrainLength` also refreshes the
-         * autonomy findings (FR-046), which dirties the strip at the top of the window, and that belongs to no square.
-         *
-         * KNOWN LIMIT: a full-page repaint asked for by repainting the CONTAINER dirties the container, not its
-         * children, and is invisible here; the identity comparison catches the rebuild.
-         */
-        synchronized Set<JComponent> seenTiles()
+        synchronized Set<Container> laidOut()
         {
-            Set<JComponent> tiles = new LinkedHashSet<>();
-
-            for (JComponent each : dirty)
-            {
-                if (each instanceof LayoutLabel) tiles.add(each);
-            }
-
-            return tiles;
+            return new LinkedHashSet<>(laidOut);
         }
+
+        @Override
+        public void close()
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(was));
+        }
+    }
+
+    /**
+     * The DIAGRAM SQUARES among these, which is what this class is about: `applyTrainLength` also refreshes the autonomy
+     * findings (FR-046), which dirties the strip at the top of the window, and that belongs to no square.
+     *
+     * KNOWN LIMIT: a full-page repaint asked for by repainting the CONTAINER dirties the container, not its children,
+     * and is invisible here; the identity comparison catches the rebuild.
+     */
+    private static Set<JComponent> tilesAmong(Set<JComponent> asked)
+    {
+        Set<JComponent> tiles = new LinkedHashSet<>(asked);
+
+        tiles.removeIf(each -> !(each instanceof LayoutLabel));
+
+        return tiles;
     }
 
     /**
@@ -604,7 +516,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
      * has no square getter, so this asks the registry the other way round; a tile that belongs to no square of the
      * graph is reported as unknown.
      */
-    private static String nameThem(java.util.Collection<JComponent> tiles)
+    private static String nameThem(Collection<JComponent> tiles)
     {
         Set<String> named = new LinkedHashSet<>();
 
@@ -723,57 +635,16 @@ public class testTheGreyDoesNotRebuildTheDiagram
         return found;
     }
 
-    private static List<LayoutLabel> tilesOf(java.awt.Container container)
+    private static List<LayoutLabel> tilesOf(Container container)
     {
-        List<LayoutLabel> out = new ArrayList<>();
-
-        collect(container, out);
-
-        return out;
+        return Components.all(container, LayoutLabel.class, null);
     }
-
-    private static void collect(java.awt.Container container, List<LayoutLabel> into)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof LayoutLabel) into.add((LayoutLabel) child);
-
-            if (child instanceof java.awt.Container) collect((java.awt.Container) child, into);
-        }
-    }
-
-    // ---------------------------------------------------------------- the railway's own answer
 
     // ---------------------------------------------------------------- the fixture
 
-    /**
-     * WAITS for the marks a gesture asked for, without asking for them: calling the window's own recompute after the
-     * door would prove that the recompute works, which is not the claim.
-     */
-    private static void settleMarks() throws Exception
-    {
-        support.CoveredMarks.settle(ui);
-
-        Components.drain(1);
-    }
-
-    private static void refreshCoveredTrack() throws Exception
-    {
-        // AND WAITED FOR (OB-192): the window works the marks out on a worker (the event thread would wait on the
-        // `Layout` monitor a dispatch holds), so asking and reading are two moments, known to `support.CoveredMarks`.
-        support.CoveredMarks.refresh(ui);
-
-        Components.drain(1);
-    }
-
     private static void settle() throws Exception
     {
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(60, java.util.concurrent.TimeUnit.SECONDS);
+        Rendered.tilesSettled(ui, 60000);
 
         Components.drain(1);
     }

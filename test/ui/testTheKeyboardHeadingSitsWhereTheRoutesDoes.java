@@ -51,12 +51,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
     /** Runs the work with the main window on screen, which hides again after. */
     private static <T> T shown(Callable<T> work) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.setVisible(true);
-
-            return null;
-        });
+        Components.run(() -> ui.setVisible(true));
 
         try
         {
@@ -66,12 +61,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.setVisible(false);
-
-                return null;
-            });
+            Components.run(() -> ui.setVisible(false));
         }
     }
 
@@ -149,12 +139,10 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
             {
                 for (int grown : new int[] {0, 300})
                 {
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         ui.setSize(was.width + grown, was.height + grown / 3);
                         ui.validate();
-
-                        return null;
                     });
 
                     Components.settle();
@@ -170,12 +158,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
             }
             finally
             {
-                Components.onTheEventThread(() ->
-                {
-                    ui.setSize(was);
-
-                    return null;
-                });
+                Components.run(() -> ui.setSize(was));
             }
 
             return null;
@@ -226,12 +209,10 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
             {
                 for (int grown : new int[] {0, 200})
                 {
-                    Components.onTheEventThread(() ->
+                    Components.run(() ->
                     {
                         ui.setSize(was.width, was.height + grown);
                         ui.validate();
-
-                        return null;
                     });
 
                     Components.settle();
@@ -252,12 +233,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
             }
             finally
             {
-                Components.onTheEventThread(() ->
-                {
-                    ui.setSize(was);
-
-                    return null;
-                });
+                Components.run(() -> ui.setSize(was));
             }
 
             return null;

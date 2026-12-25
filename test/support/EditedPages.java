@@ -169,18 +169,18 @@ public abstract class EditedPages extends PageWindowTest
 
     protected static List<LayoutEditor> editors()
     {
-        return support.EditorsOpen.editors();
+        return support.EditorWindow.editors();
     }
 
     protected static List<String> titles()
     {
-        return support.EditorsOpen.titles();
+        return support.EditorWindow.titles();
     }
 
     /** The editor that is showing this page, or null. */
     protected static LayoutEditor editorOn(String page)
     {
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     protected File pageFile(String page)

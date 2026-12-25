@@ -407,12 +407,7 @@ public class testBuildingARouteByHand
 
     private static void refresh()
     {
-        Components.onTheEventThread(() ->
-        {
-            ui().routeListPanel().refreshRouteList();
-
-            return null;
-        });
+        Components.run(() -> ui().routeListPanel().refreshRouteList());
 
         Components.settle();
     }
@@ -590,21 +585,17 @@ public class testBuildingARouteByHand
                 + " Add Command did");
 
             // Back to the top with the first row chosen, as a user looking there when the capture comes
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (commands.isEditing()) commands.getCellEditor().cancelCellEditing();
 
                 commands.changeSelection(0, COMMAND_KIND, false, false);
-
-                return null;
             });
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 frame.appendCommand(RouteCommand.RouteCommandAccessory(31, Accessory.accessoryDecoderType.MM2, true)
                     .toLine(null));
-
-                return null;
             });
             Components.settle();
 
@@ -669,12 +660,10 @@ public class testBuildingARouteByHand
 
             assertSame(support.Keys.focusOwnerOf(frame), field, "precondition: the keyboard is in the route's name");
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 frame.appendCommand(RouteCommand.RouteCommandAccessory(2, Accessory.accessoryDecoderType.MM2, false)
                     .toLine(null));
-
-                return null;
             });
             Components.settle();
 

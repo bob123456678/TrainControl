@@ -1,8 +1,6 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
@@ -12,10 +10,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Change ONE thing on a normally-running railway, and it is still there afterwards.

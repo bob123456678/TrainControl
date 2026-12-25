@@ -78,21 +78,13 @@ public class testEditorAutonomyMode
         TileKey at = new TileKey("elsewhere", 3, 4);
         List<TileKey> named = Arrays.asList(new TileKey("elsewhere", 5, 4));
 
-        Components.onTheEventThread(() ->
-        {
-            mode.panel.goToNotice(at, named);
-            return null;
-        });
+        Components.run(() -> mode.panel.goToNotice(at, named));
         assertEquals(asked, Arrays.asList("settle"),
             "a notice's jump to another page closed the editor although the user kept the unsaved work");
 
         asked.clear();
         settles = true;
-        Components.onTheEventThread(() ->
-        {
-            mode.panel.goToNotice(at, named);
-            return null;
-        });
+        Components.run(() -> mode.panel.goToNotice(at, named));
         assertEquals(asked, Arrays.asList("settle", "reopen", "open " + at + " " + named),
             "a settled notice jump did not reopen the editor on the notice's square and the squares it names");
     }
@@ -120,20 +112,12 @@ public class testEditorAutonomyMode
         EditorAutonomyMode mode = mode("");
         LayoutLabel label = new LayoutLabel(null, new JPanel(), 30, null, false);
 
-        Components.onTheEventThread(() ->
-        {
-            mode.showWhatAClickDoes(label);
-            return null;
-        });
+        Components.run(() -> mode.showWhatAClickDoes(label));
         assertNull(label.getToolTipText(), "a palette square said something on hover");
 
         square = new TileKey("main", 3, 4);
 
-        Components.onTheEventThread(() ->
-        {
-            mode.showWhatAClickDoes(label);
-            return null;
-        });
+        Components.run(() -> mode.showWhatAClickDoes(label));
         assertEquals(label.getToolTipText(), "Hill Station", "the square under the pointer did not name its station");
         assertFalse(label.isCursorSet(), "a square whose click changes nothing shows the hand");
     }

@@ -4,6 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -23,8 +27,11 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.udp.CS2Message;
 import support.Components;
+import support.LayoutSandbox;
 import support.Packets;
+import support.Reflect;
 import support.RouteMonitor;
+import support.TestStation;
 
 /**
  * What the Central Station sends reaches the model: sensors, turnouts thrown at the station, locomotives driven from
@@ -48,7 +55,7 @@ public class testWhatTheStationSendsIsHeard
     /** How long a frame takes to be acted on: the model hands each to an executor. */
     private static final long HEARD_MS = 5000;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     /** Every command the model put on the wire, as `exec` was handed it. */
@@ -57,9 +64,9 @@ public class testWhatTheStationSendsIsHeard
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         model.setSentMessageObserver(SENT::add);
     }
@@ -106,9 +113,7 @@ public class testWhatTheStationSendsIsHeard
     {
         final String sensor = Integer.toString(SENSOR);
 
-        hear(Packets.s88(SENSOR, false));
-
-        assertTrue(Components.waitFor(() -> model.isFeedbackSet(sensor), HEARD_MS), "precondition: the sensor is not known");
+        clear(SENSOR);
 
         hear(Packets.s88(SENSOR, true));
 
@@ -183,10 +188,7 @@ public class testWhatTheStationSendsIsHeard
 
         final MarklinAccessory turnout = straightTurnout(SWITCH + 1);
 
-        hear(Packets.s88(condition, false));
-
-        assertTrue(Components.waitFor(() -> model.isFeedbackSet(Integer.toString(condition)), HEARD_MS),
-            "precondition: the condition's sensor is not known");
+        clear(condition);
 
         MarklinRoute route = armedRoute("condition", sensor, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, SWITCH + 1,
             NodeExpression.fromList(new ArrayList<>(Arrays.asList(RouteCommand.RouteCommandFeedback(condition, true)))));
@@ -397,8 +399,7 @@ public class testWhatTheStationSendsIsHeard
             "precondition: a locomotive has UID " + unknown);
 
         hear(Packets.functionEcho(train, 3, false));
-        hear(Packets.speedEcho(train, 400));
-        assertTrue(Components.waitFor(() -> train.getSpeed() == 40, HEARD_MS), "precondition: the train is not running");
+        run(train, 40);
 
         // The function echo after it shows the stop for nobody was handled: one thread takes both, in order
         hear(Packets.trainStop(unknown, true));
@@ -410,8 +411,7 @@ public class testWhatTheStationSendsIsHeard
         // The stop as a request (another program's) and as the station's answer
         for (boolean response : new boolean[] {false, true})
         {
-            hear(Packets.speedEcho(train, 400));
-            assertTrue(Components.waitFor(() -> train.getSpeed() == 40, HEARD_MS), "precondition: the train is not running");
+            run(train, 40);
             hear(Packets.trainStop(train.getIntUID(), response));
 
             assertTrue(Components.waitFor(() -> train.getSpeed() == 0, HEARD_MS), "the station stopped the train (response "
@@ -420,8 +420,7 @@ public class testWhatTheStationSendsIsHeard
 
         assertEquals(SENT.size(), mark, "a stop heard from the station was sent back: " + SENT.subList(mark, SENT.size()));
 
-        hear(Packets.speedEcho(train, 400));
-        assertTrue(Components.waitFor(() -> train.getSpeed() == 40, HEARD_MS), "precondition: the train is not running");
+        run(train, 40);
         train.stop();
 
         List<CS2Message> sent = new ArrayList<>(SENT.subList(mark, SENT.size()));
@@ -444,11 +443,11 @@ public class testWhatTheStationSendsIsHeard
     public void testAFrameForALocomotiveNotInTheDatabaseChangesNothing()
     {
         // Addresses no locomotive of the fixture has in any protocol
-        java.util.function.IntPredicate free = a -> model.getLocList().stream().noneMatch(n ->
+        IntPredicate free = a -> model.getLocList().stream().noneMatch(n ->
             (model.getLocByName(n).getIntUID() & 0x3FFF) == a);
-        final int address = java.util.stream.IntStream.range(80, 255).filter(free).findFirst().getAsInt();
+        final int address = IntStream.range(80, 255).filter(free).findFirst().getAsInt();
         final MarklinLocomotive train = locomotive("MM2 at the address", address);
-        final MarklinLocomotive fence = locomotive("fence", java.util.stream.IntStream.range(address + 1, 255).filter(free)
+        final MarklinLocomotive fence = locomotive("fence", IntStream.range(address + 1, 255).filter(free)
             .findFirst().getAsInt());
 
         hear(Packets.speedEcho(train, 300));
@@ -502,15 +501,7 @@ public class testWhatTheStationSendsIsHeard
     @Test
     public void testThePingReplyOfTheStationGivesItsSerialNumber() throws Exception
     {
-        Object uidWas = support.Reflect.get(MarklinControlStation.class, model, "UID");
-        Object serialWas = support.Reflect.get(MarklinControlStation.class, model, "serialNumber");
-        Object statedWas = support.Reflect.get(MarklinControlStation.class, model, "stationSerial");
-
-        support.Reflect.set(MarklinControlStation.class, model, "UID", 0);
-        support.Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
-        support.Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
-
-        try
+        onAStationOf(0, () ->
         {
             byte[] noType = pingReply(0x43533850, 0).getRawMessage();
             noType[4] = 6;
@@ -524,13 +515,7 @@ public class testWhatTheStationSendsIsHeard
 
             hearPing(pingReply(0x43533850, 0));
             assertEquals(model.getStationSerial(), "777", "a second reply of the station's replaced the first");
-        }
-        finally
-        {
-            support.Reflect.set(MarklinControlStation.class, model, "UID", uidWas);
-            support.Reflect.set(MarklinControlStation.class, model, "serialNumber", serialWas);
-            support.Reflect.set(MarklinControlStation.class, model, "stationSerial", statedWas);
-        }
+        });
     }
 
     /** A ping reply of 8 bytes, as a device on the bus sends it: its UID, a software version and its device type. */
@@ -544,8 +529,8 @@ public class testWhatTheStationSendsIsHeard
     private static void hearPing(CS2Message reply) throws Exception
     {
         hear(reply);
-        ((java.util.concurrent.ExecutorService) support.Reflect.get(MarklinControlStation.class, model,
-            "systemMessageProcessor")).submit(() -> { }).get(HEARD_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        ((ExecutorService) Reflect.get(MarklinControlStation.class, model, "systemMessageProcessor")).submit(() -> { })
+            .get(HEARD_MS, TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -562,9 +547,7 @@ public class testWhatTheStationSendsIsHeard
 
         assertTrue(Components.waitFor(train::goingForward, HEARD_MS), "precondition: the train is not going forward");
 
-        hear(Packets.speedEcho(train, 400));
-
-        assertTrue(Components.waitFor(() -> train.getSpeed() == 40, HEARD_MS), "precondition: the train is not running");
+        run(train, 40);
 
         hear(Packets.directionEcho(train, false));
 
@@ -604,9 +587,7 @@ public class testWhatTheStationSendsIsHeard
     {
         try
         {
-            hear(Packets.powerGo());
-
-            assertTrue(model.waitForPowerState(true, HEARD_MS), "precondition: the power is not on");
+            powerOn();
 
             hear(Packets.powerStop());
 
@@ -635,15 +616,11 @@ public class testWhatTheStationSendsIsHeard
 
         try
         {
-            hear(Packets.powerGo());
-
-            assertTrue(model.waitForPowerState(true, HEARD_MS), "precondition: the power is not on");
+            powerOn();
 
             final long before = train.getRuntimeToday();
 
-            hear(Packets.speedEcho(train, 300));
-
-            assertTrue(Components.waitFor(() -> train.getSpeed() == 30, HEARD_MS), "precondition: the train is not running");
+            run(train, 30);
 
             // It runs, at the station's say-so, for this long
             Thread.sleep(300);
@@ -677,6 +654,51 @@ public class testWhatTheStationSendsIsHeard
     private static void hear(CS2Message frame)
     {
         model.receiveMessage(frame);
+    }
+
+    /** The station reports the sensor clear, so the model knows it. */
+    private static void clear(int sensor)
+    {
+        final String name = Integer.toString(sensor);
+
+        hear(Packets.s88(sensor, false));
+        assertTrue(Components.waitFor(() -> model.isFeedbackSet(name) && !model.getFeedbackState(name), HEARD_MS),
+            "precondition: sensor " + name + " is not known, or not clear");
+    }
+
+    /** The station drives the train at this speed, of 100. */
+    private static void run(MarklinLocomotive train, int speed)
+    {
+        hear(Packets.speedEcho(train, speed * 10));
+        assertTrue(Components.waitFor(() -> train.getSpeed() == speed, HEARD_MS),
+            "precondition: the train is not running");
+    }
+
+    private static void powerOn() throws Exception
+    {
+        hear(Packets.powerGo());
+        assertTrue(model.waitForPowerState(true, HEARD_MS), "precondition: the power is not on");
+    }
+
+    /** With the model hearing the station of this UID, 0 for none yet, whose serial number it has not been told. */
+    private static void onAStationOf(int uid, Components.Action claim) throws Exception
+    {
+        final String[] about = {"UID", "serialNumber", "stationSerial"};
+        final Object[] was = new Object[about.length];
+
+        for (int i = 0; i < about.length; i++) was[i] = Reflect.get(MarklinControlStation.class, model, about[i]);
+
+        try
+        {
+            Reflect.set(MarklinControlStation.class, model, "UID", uid);
+            Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
+            Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
+            claim.run();
+        }
+        finally
+        {
+            for (int i = 0; i < about.length; i++) Reflect.set(MarklinControlStation.class, model, about[i], was[i]);
+        }
     }
 
     /**
@@ -744,12 +766,9 @@ public class testWhatTheStationSendsIsHeard
     {
         MarklinLocomotive train = model.newMFXLocomotive(PREFIX + "bytes", 77);
         MarklinAccessory turnout = straightTurnout(SWITCH + 9);
-        Object station = support.Reflect.get(MarklinControlStation.class, model, "UID");
         int stationUid = 0x9A8B7C6D, uid = train.getIntUID(), acc = turnout.getUID();
 
-        support.Reflect.set(MarklinControlStation.class, model, "UID", stationUid);
-
-        try
+        onAStationOf(stationUid, () ->
         {
             List<CS2Message> sync = new ArrayList<>(Arrays.asList(old(CS2Message.CMD_LOCO_VELOCITY, uid)));
             for (int i = 0; i < train.getNumF(); i++) sync.add(old(CS2Message.CMD_LOCO_FUNCTION, uid, i));
@@ -766,11 +785,7 @@ public class testWhatTheStationSendsIsHeard
             assertSentFirst(model::stopAllLocs, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_HALT));
             assertSentFirst(model::stop, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_STOP));
             assertSentFirst(model::go, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_GO));
-        }
-        finally
-        {
-            support.Reflect.set(MarklinControlStation.class, model, "UID", station);
-        }
+        });
     }
 
     /** A command to a UID with its bytes spelled out by hand, as every sender once did. */
@@ -823,10 +838,7 @@ public class testWhatTheStationSendsIsHeard
     private static MarklinRoute armedRoute(String name, int sensor, MarklinRoute.s88Triggers trigger, int turnout,
         NodeExpression condition) throws Exception
     {
-        hear(Packets.s88(sensor, false));
-
-        assertTrue(Components.waitFor(() -> model.isFeedbackSet(Integer.toString(sensor)) && !model.getFeedbackState(
-            Integer.toString(sensor)), HEARD_MS), "precondition: the route's sensor is not known, or not clear");
+        clear(sensor);
 
         List<RouteCommand> commands = new ArrayList<>();
 

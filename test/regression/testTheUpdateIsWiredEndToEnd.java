@@ -1,21 +1,23 @@
 package regression;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.JarUpdater;
 import org.traincontrol.util.SelfUpdate;
+import support.DiskState;
+import support.ReportsStarted;
+import support.Settle;
 import support.SourceOf;
+import support.Trees;
 
 /**
  * One-click updates are wired together end to end (FR-125): `core.testTheUpdaterSwapsTheJar` hands the updater its
@@ -25,6 +27,8 @@ import support.SourceOf;
  */
 public class testTheUpdateIsWiredEndToEnd
 {
+    private static final String MAIN = "public static void main(String[] args)";
+
     private File folder;
 
     @BeforeMethod
@@ -34,15 +38,9 @@ public class testTheUpdateIsWiredEndToEnd
     }
 
     @AfterMethod(alwaysRun = true)
-    public void tearDown() throws Exception
+    public void tearDown()
     {
-        if (folder != null && folder.exists())
-        {
-            Files.walk(folder.toPath())
-                .sorted(java.util.Comparator.reverseOrder())
-                .map(Path::toFile)
-                .forEach(File::delete);
-        }
+        Trees.delete(folder);
     }
 
     /**
@@ -80,13 +78,11 @@ public class testTheUpdateIsWiredEndToEnd
         JarUpdater.Started relay = JarUpdater.startProcess(child("relay", relayed.getPath()), folder,
             new File(folder, JarUpdater.STARTED_NAME));
 
-        long until = System.currentTimeMillis() + 40000;
-
-        while (relay.isAlive() && System.currentTimeMillis() < until) Thread.sleep(50);
+        Settle.until(() -> !relay.isAlive(), 40000);
 
         assertTrue(relayed.isFile(), "precondition: the relayed probe never ran");
 
-        assertEquals(read(relayed), "STARTED_ENV=null", "the updater inherits the started marker of the run that"
+        assertEquals(DiskState.text(relayed), "STARTED_ENV=null", "the updater inherits the started marker of the run that"
             + " started TrainControl, which names a file that belongs to that run");
 
         // And an updater that never answers can be ended
@@ -96,17 +92,13 @@ public class testTheUpdateIsWiredEndToEnd
 
         try
         {
-            until = System.currentTimeMillis() + 20000;
-
-            while (!probed.isFile() && probe.isAlive() && System.currentTimeMillis() < until) Thread.sleep(50);
+            Settle.until(() -> probed.isFile() || !probe.isAlive(), 20000);
 
             assertTrue(probe.isAlive(), "precondition: the started probe is not running");
 
             probe.stop();
 
-            until = System.currentTimeMillis() + 20000;
-
-            while (probe.isAlive() && System.currentTimeMillis() < until) Thread.sleep(50);
+            Settle.until(() -> !probe.isAlive(), 20000);
 
             assertFalse(probe.isAlive(), "an updater that never said it was running could not be ended, so it could"
                 + " take the lock later and swap the jar under a TrainControl that stayed open");
@@ -163,15 +155,15 @@ public class testTheUpdateIsWiredEndToEnd
      * calls, and this fails.
      */
     @Test
-    public void testTheMarkerIsWrittenWhereTheVersionIsUp() throws Exception
+    public void testTheMarkerIsWrittenWhereTheVersionIsUp()
     {
         // `main` is the application's and the updater's and the examples': cut out of TrainControl's own file
-        String main = mainOf("public class TrainControl\n");
+        String main = SourceOf.codeOf("public class TrainControl\n", MAIN);
 
         assertFalse(main.contains("reportStarted"), "TrainControl.main reports the start before init has run, so a"
             + " version that fails in its own start-up counts as started and is kept");
 
-        String init = bodyOf("public static MarklinControlStation init(String initIP,");
+        String init = SourceOf.codeOf("public static MarklinControlStation init(String initIP,");
 
         int display = init.indexOf("screen.display(theUI,");
         int report = init.indexOf("SelfUpdate.reportStarted()", display);
@@ -181,8 +173,8 @@ public class testTheUpdateIsWiredEndToEnd
         assertFalse(init.substring(display, report).contains("});"), "the start is not reported in the same step"
             + " that shows the window");
 
-        inOrder(bodyOf("public void display(View window, Runnable shown)"), "the window shown, then the start reported",
-            ".display();", "shown.run()");
+        inOrder(SourceOf.codeOf("public void display(View window, Runnable shown)"),
+            "the window shown, then the start reported", ".display();", "shown.run()");
 
         int cancelled = init.indexOf("tellAtStartUp(I18n.t(\"ui.noIpEnteredShutdown\"))");
 
@@ -194,11 +186,11 @@ public class testTheUpdateIsWiredEndToEnd
         assertTrue(leaving.contains("SelfUpdate.reportStarted()"), "cancelling the IP address leaves without saying"
             + " the version started, so an update into it is put back for the user's own choice");
 
-        inOrder(bodyOf("public static void exitUnconnected(java.util.prefs.Preferences prefs, Runnable exit)"),
+        inOrder(SourceOf.codeOf("public static void exitUnconnected(java.util.prefs.Preferences prefs, Runnable exit)"),
             "the first sync given up", "SelfUpdate.reportStarted()", "exit.run()");
 
-        inOrder(bodyOf("private void WindowClosed(java.awt.event.WindowEvent evt)"), "the close under the start-up notice",
-            "contentBehindTheNotice != null", "SelfUpdate.reportStarted()", "System.exit(0)");
+        inOrder(SourceOf.codeOf("private void WindowClosed(java.awt.event.WindowEvent evt)"),
+            "the close under the start-up notice", "contentBehindTheNotice != null", "SelfUpdate.reportStarted()", "System.exit(0)");
     }
 
     /**
@@ -209,9 +201,9 @@ public class testTheUpdateIsWiredEndToEnd
      * refused after fifteen seconds.
      */
     @Test
-    public void testTheUpdaterSaysItRunsFirst() throws Exception
+    public void testTheUpdaterSaysItRunsFirst()
     {
-        String main = mainOf("public final class JarUpdater\n");
+        String main = SourceOf.codeOf("public final class JarUpdater\n", MAIN);
 
         inOrder(main, "the updater's main", "Request.parse(args)", "writeMarker(request.running)", "update(request");
 
@@ -228,9 +220,9 @@ public class testTheUpdateIsWiredEndToEnd
      * start, and this fails.
      */
     @Test
-    public void testTheExitStartsTheUpdaterLastOfAll() throws Exception
+    public void testTheExitStartsTheUpdaterLastOfAll()
     {
-        String exit = bodyOf("private void WindowClosed(java.awt.event.WindowEvent evt)");
+        String exit = SourceOf.codeOf("private void WindowClosed(java.awt.event.WindowEvent evt)");
 
         inOrder(exit, "the exit", "everyOpenWindowMaySettle()", "confirmExitAutonomyRunning", "model.saveState(false)",
             "this.updateFlow.updateHandOver.take()", "SelfUpdate.startUpdater(", "completeExitDiscard()", "System.exit(0)");
@@ -252,22 +244,15 @@ public class testTheUpdateIsWiredEndToEnd
      * MUTATION: take `System.exit(0)` out of the `finally` around the editor's discard, and this fails.
      */
     @Test
-    public void testTheExitEndsEvenWhenTheEditorThrows() throws Exception
+    public void testTheExitEndsEvenWhenTheEditorThrows()
     {
-        String exit = bodyOf("private void WindowClosed(java.awt.event.WindowEvent evt)");
+        String exit = SourceOf.codeOf("private void WindowClosed(java.awt.event.WindowEvent evt)");
 
         inOrder(exit, "the exit", "SelfUpdate.startUpdater(", "completeExitDiscard()", "finally", "System.exit(0)");
 
         String last = exit.substring(exit.indexOf("finally", exit.indexOf("completeExitDiscard()")));
 
-        int depth = 0;
-        int end = -1;
-
-        for (int i = last.indexOf('{'); i >= 0 && i < last.length() && end < 0; i++)
-        {
-            if (last.charAt(i) == '{') depth++;
-            if (last.charAt(i) == '}' && --depth == 0) end = i;
-        }
+        int end = SourceOf.closing(last, last.indexOf('{'));
 
         assertTrue(end > 0 && last.substring(0, end).contains("System.exit(0)"), "the exit after the editor's discard"
             + " is not in a finally, so a discard that throws leaves the update lock held");
@@ -282,26 +267,26 @@ public class testTheUpdateIsWiredEndToEnd
      * `closeNowForTheUpdate` without `whenNoModalDialog`, and this fails.
      */
     @Test
-    public void testTheUpdateLeavesThroughTheExitAsTheAutoTabAsks() throws Exception
+    public void testTheUpdateLeavesThroughTheExitAsTheAutoTabAsks()
     {
-        String close = bodyOf("private void closeForTheUpdate(");
+        String close = SourceOf.codeOf("private void closeForTheUpdate(");
 
         assertTrue(close.contains("whenNoModalDialog(") && close.contains("closeNowForTheUpdate(")
             && close.contains("aModalDialogIsShowing"), "the update's exit no longer waits for an open dialog, so"
             + " System.exit can close one with the typing in it unapplied");
 
-        inOrder(bodyOf("void closeNowForTheUpdate("), "the update's exit", "whyThisUpdateMustWait()",
+        inOrder(SourceOf.codeOf("void closeNowForTheUpdate("), "the update's exit", "whyThisUpdateMustWait()",
             "updateHandOver.exitWith(", "WindowClosed(null)");
 
-        String why = bodyOf("String whyThisUpdateMustWait()");
+        String why = SourceOf.codeOf("String whyThisUpdateMustWait()");
 
         assertTrue(why.contains("theAutoTabWaits()") && why.contains("run().isStaging()"), "the update asks less than"
             + " the Auto tab does, so a hand send between its click and its thread is not refused");
 
-        inOrder(bodyOf("private void downloadTheUpdate("), "Download & Update", "updateHandOver.begin()",
+        inOrder(SourceOf.codeOf("private void downloadTheUpdate("), "Download & Update", "updateHandOver.begin()",
             "whyThisUpdateMustWait()");
 
-        inOrder(bodyOf("private boolean installTheDownload("), "the install", "whyNotAWholeJar(", "backupData()",
+        inOrder(SourceOf.codeOf("private boolean installTheDownload("), "the install", "whyNotAWholeJar(", "backupData()",
             "closeForTheUpdate(");
     }
 
@@ -312,9 +297,9 @@ public class testTheUpdateIsWiredEndToEnd
      * MUTATION: call `writeTheBackup` from the update, or drop the `synchronized`, and this fails.
      */
     @Test
-    public void testOneBackupAtATime() throws Exception
+    public void testOneBackupAtATime()
     {
-        String backup = bodyOf("BackupAction.BackupOutcome backupData(boolean offerStationLayout)");
+        String backup = SourceOf.codeOf("BackupAction.BackupOutcome backupData(boolean offerStationLayout)");
 
         assertTrue(backup.contains("synchronized (this.oneBackupAtATime)") && backup.contains("writeTheBackup("),
             "backupData no longer holds one backup at a time");
@@ -324,14 +309,14 @@ public class testTheUpdateIsWiredEndToEnd
 
         assertEquals(writes, 2, "something other than backupData writes a backup, around its lock");
 
-        assertTrue(bodyOf("void backupDataMenuItemActionPerformed()").contains("backupData()"),
+        assertTrue(SourceOf.codeOf("void backupDataMenuItemActionPerformed()").contains("backupData()"),
             "File > Backup does not go through backupData");
     }
 
     /**
      * A command that runs `support.ReportsStarted` in a plain JVM of this test's own Java.
      */
-    private static List<String> child(String... args) throws Exception
+    private static List<String> child(String... args)
     {
         String java = new File(new File(System.getProperty("java.home"), "bin"),
             File.separatorChar == '\\' ? "java.exe" : "java").getPath();
@@ -346,8 +331,8 @@ public class testTheUpdateIsWiredEndToEnd
             classpath.append(new File(entry).getAbsolutePath());
         }
 
-        List<String> command = new java.util.ArrayList<>(Arrays.asList(java, "-cp", classpath.toString(),
-            support.ReportsStarted.class.getName()));
+        List<String> command = new ArrayList<>(Arrays.asList(java, "-cp", classpath.toString(),
+            ReportsStarted.class.getName()));
 
         command.addAll(Arrays.asList(args));
 
@@ -370,27 +355,5 @@ public class testTheUpdateIsWiredEndToEnd
 
             from = at + needle.length();
         }
-    }
-
-    /**
-     * A declaration's code, found wherever the program keeps it, without its comments and with its strings kept.
-     */
-    private static String bodyOf(String signature)
-    {
-        return SourceOf.withoutComments(SourceOf.declaration(signature));
-    }
-
-    /**
-     * The `main` of the class whose declaration starts with `classSignature`, without its comments.
-     */
-    private static String mainOf(String classSignature)
-    {
-        return SourceOf.withoutComments(SourceOf.declarationIn(SourceOf.fileDeclaring(classSignature),
-            "public static void main(String[] args)"));
-    }
-
-    private static String read(File file) throws Exception
-    {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 }

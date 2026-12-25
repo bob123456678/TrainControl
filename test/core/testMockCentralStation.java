@@ -1,27 +1,58 @@
 package core;
 
-import support.Reflect;
-import support.TestStationAddress;
-
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import java.io.File;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import static org.testng.Assert.*;
+import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.Reflect;
+import support.StandInStation;
+import support.StationRig;
+import support.TcpStation;
+import support.TestStationAddress;
 
 /**
  * A Central Station that is not there: a local HTTP server serving the same config files a real one would, so the
@@ -36,45 +67,57 @@ import org.traincontrol.marklin.file.CS2File;
  */
 public class testMockCentralStation
 {
+    /** What becomes of one file on its way from the station: a real fault is ONE config file broken. */
+    private enum Fault
+    {
+        /** Not found. */
+        MISSING,
+        /** A file that is not what it says it is. */
+        RUBBISH,
+        /** A diagram page as the station keeps one that was emptied: its header and nothing on it. */
+        EMPTIED,
+        /** The connection drops part way, at another length each time, with the whole file promised. */
+        CUT_SHORT,
+        /** The whole file, with more promised, the same every time, as a station's wrong length. */
+        WRONG_LENGTH,
+        /** The headers promise the file and none of it is sent, the same every time. */
+        HEADERS_ONLY,
+        /** Whole, in four pieces with a pause before each of the last three. */
+        SLOW,
+        /** Whole, in ISO-8859-1. */
+        LATIN_1
+    }
+
+    private static final String LOCOMOTIVES = "/lokomotive.cs2";
+    private static final String ROUTES = "/fahrstrassen.cs2";
+    private static final String ACCESSORIES = "/magnetartikel.cs2";
+    private static final String PAGE_INDEX = "/gleisbild.cs2";
+
+    /** How many bytes more than it sends a WRONG_LENGTH answer promises. */
+    private static final int OWED = 7;
+
     private static HttpServer server;
 
     /** One model for the whole class: init binds the Central Station's UDP port, so a second call in the JVM fails. */
-    private static org.traincontrol.marklin.MarklinControlStation model;
+    private static MarklinControlStation model;
 
     private static String address;
+    private static String addressWas;
 
     /** How many times the mock was asked for anything, so a test can prove a fetch happened. */
     private static final AtomicInteger requests = new AtomicInteger();
 
-    /** Set by a test to make the next fetch fail in a particular way. */
-    private static volatile int forcedStatus = 200;
+    /** How many layout pages the mock was asked for. */
+    private static final AtomicInteger pageRequests = new AtomicInteger();
 
-    private static volatile String forcedBody;
+    /** The path suffix whose file is spoilt, null for none, how, and how many more fetches of it are. */
+    private static volatile String spoiltPath;
+    private static volatile Fault fault;
+    private static final AtomicInteger spoiltFetchesLeft = new AtomicInteger();
 
-    /** A path suffix to serve rubbish for, leaving every other file intact: a real fault is ONE config file broken. */
-    private static volatile String garbledPath;
+    /** When each fetch of the spoilt file was served, in nanoseconds. */
+    private static final List<Long> spoiltFetchTimes = Collections.synchronizedList(new LinkedList<>());
 
-    /** A path suffix whose next fetch arrives broken: cut short with its length promised, or in the wrong character set. */
-    private static volatile String damagedPath;
-
-    private static volatile boolean cutShort;
-
-    /** The damaged path's body arrives whole, in four pieces with a pause before each of the last three. */
-    private static volatile boolean slow;
-
-    /** With cutShort: the body is sent whole but promises more, the same every time, as a station's wrong length. */
-    private static volatile boolean wrongLength;
-
-    /** With cutShort: the headers promise the body and none of it is sent, the same every time. */
-    private static volatile boolean headersOnly;
-
-    /** When each broken fetch of the damaged path was served, in nanoseconds. */
-    private static final List<Long> damagedFetchTimes = java.util.Collections.synchronizedList(new LinkedList<>());
-
-    /** How many more fetches of the damaged path arrive broken; the rest arrive whole. */
-    private static final AtomicInteger damagedFetchesLeft = new AtomicInteger(Integer.MAX_VALUE);
-
-    /** Each cut-off stops at a different length, as a dropped connection does. */
     private static final AtomicInteger cutsServed = new AtomicInteger();
 
     /** Serves accessory address 1 as a DCC article, so a tile built without the list (as MM2) shows. */
@@ -83,32 +126,24 @@ public class testMockCentralStation
     private static final String ADDRESS_ONE = " .id=1\n .name=1\n .typ=linksweiche\n .stellung=1\n .schaltzeit=200\n"
         + " .decoder=mehr_alt\n .dectyp=mm2";
 
-    /** How many layout pages the mock was asked for. */
-    private static final AtomicInteger pageRequests = new AtomicInteger();
-
     /** Page requests past this count are not found, as from a station failing part way through its pages. */
-    private static volatile int pagesAnswered = Integer.MAX_VALUE;
-
-    /** A page path suffix served as the page a station emptied: its header and nothing on it. */
-    private static volatile String emptiedPage;
+    private static volatile int pagesAnswered;
 
     /** Syncs read the diagrams from a copy of the fixture, as from a user's own folder, unless a test points them here. */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
-
+        sandbox = LayoutSandbox.open();
+        theStationIsWell();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-
         server.createContext("/", exchange -> serve(exchange));
         server.setExecutor(null);
         server.start();
-
         address = "127.0.0.1:" + server.getAddress().getPort();
 
-        model = org.traincontrol.marklin.MarklinControlStation.init(null, true, false, false, true);
+        model = MarklinControlStation.init(null, true, false, false, true);
         model.stop();
 
         // This database is the user's: one of its locomotives at a served decoder address under another name holds the
@@ -119,133 +154,111 @@ public class testMockCentralStation
             {
                 MarklinLocomotive here = model.getLocByName(name);
 
-                if (here != null && here.getIntUID() == served.getIntUID() && !name.equals(served.getName())) model.deleteLoc(name);
+                if (here != null && here.getIntUID() == served.getIntUID()
+                    && !name.equals(served.getName())) model.deleteLoc(name);
             }
         }
+
+        addressWas = TestStationAddress.get();
+        TestStationAddress.set(address);
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
+        if (address != null && model != null) TestStationAddress.set(addressWas);
         if (server != null) server.stop(0);
-
         if (sandbox != null) sandbox.close();
     }
 
-    /** Serves the fixture that matches the path, as a real station would. */
+    /** Every file is served again as it is on disk. */
+    @AfterMethod(alwaysRun = true)
+    public static void theStationIsWell()
+    {
+        spoiltPath = null;
+        dccAtOne = false;
+        pagesAnswered = Integer.MAX_VALUE;
+    }
+
+    /** From now on every fetch of the file with this path suffix goes wrong this way. */
+    private static void spoil(String path, Fault how)
+    {
+        spoil(path, how, Integer.MAX_VALUE);
+    }
+
+    private static void spoil(String path, Fault how, int fetches)
+    {
+        fault = how;
+        spoiltFetchesLeft.set(fetches);
+        spoiltPath = path;
+    }
+
+    /** Serves the fixture that matches the path, as a real station would, or as it is spoilt now. */
     private static void serve(HttpExchange exchange) throws IOException
     {
         requests.incrementAndGet();
 
-        if (forcedStatus != 200)
+        final String path = exchange.getRequestURI().getPath();
+        final String spoilt = spoiltPath;
+        final Fault now = spoilt != null && path.endsWith(spoilt) && spoiltFetchesLeft.getAndDecrement() > 0 ? fault : null;
+        final byte[] body = bodyOf(path, now);
+
+        if (now != null) spoiltFetchTimes.add(System.nanoTime());
+
+        if (body == null)
         {
-            exchange.sendResponseHeaders(forcedStatus, -1);
+            exchange.sendResponseHeaders(404, -1);
             exchange.close();
             return;
         }
 
-        byte[] body;
+        final int promised = now == Fault.WRONG_LENGTH ? body.length + OWED : body.length;
+        final int sent = now == Fault.HEADERS_ONLY ? 0
+            : now == Fault.CUT_SHORT ? body.length / (2 + cutsServed.getAndIncrement() % 4) : body.length;
+        final int piece = now == Fault.SLOW ? body.length / 4 + 1 : body.length;
 
-        String garbled = garbledPath;
+        exchange.sendResponseHeaders(200, promised);
 
-        if (garbled != null && exchange.getRequestURI().getPath().endsWith(garbled))
+        final OutputStream out = exchange.getResponseBody();
+
+        for (int from = 0; from < sent; from += piece)
         {
-            body = "this file is not what it says it is\nnor is this line\n".getBytes("UTF-8");
-
-            exchange.sendResponseHeaders(200, body.length);
-
-            try (OutputStream out = exchange.getResponseBody())
-            {
-                out.write(body);
-            }
-
-            return;
+            if (from > 0) pause();
+            out.write(body, from, Math.min(piece, sent - from));
+            out.flush();
         }
 
-        if (forcedBody != null)
-        {
-            body = forcedBody.getBytes("UTF-8");
-        }
-        else if (emptiedPage != null && exchange.getRequestURI().getPath().endsWith(emptiedPage))
-        {
-            pageRequests.incrementAndGet();
-            body = "[gleisbildseite]\nversion\n .major=1\n".getBytes("UTF-8");
-        }
-        else if (exchange.getRequestURI().getPath().endsWith("/geraet.vrs"))
-        {
-            body = "[geraet]\ngeraet\n .produkt=Central Station 2\n".getBytes("UTF-8");
-        }
-        else
-        {
-            File file = fixtureFor(exchange.getRequestURI().getPath());
+        // Not closed: the exception out of this handler makes the server drop the connection with the rest owed
+        if (sent < promised) throw new IOException("the mock station drops the connection half way");
 
-            if (file == null || !file.isFile())
-            {
-                exchange.sendResponseHeaders(404, -1);
-                exchange.close();
-                return;
-            }
+        out.close();
+    }
 
-            body = Files.readAllBytes(file.toPath());
-        }
+    /** The body a path is answered with, null for not found. */
+    private static byte[] bodyOf(String path, Fault now) throws IOException
+    {
+        if (path.contains("/gleisbilder/") && pageRequests.incrementAndGet() > pagesAnswered) return null;
+        if (now == Fault.MISSING) return null;
+        if (now == Fault.RUBBISH) return utf8("this file is not what it says it is\nnor is this line\n");
+        if (now == Fault.EMPTIED) return utf8("[gleisbildseite]\nversion\n .major=1\n");
+        if (path.endsWith("/geraet.vrs")) return StandInStation.CS2_DEVICE;
 
-        if (dccAtOne && exchange.getRequestURI().getPath().endsWith("/magnetartikel.cs2"))
-        {
-            String text = new String(body, "UTF-8").replace("\r", "");
+        final byte[] body = StandInStation.file(fixtureFor(path));
 
-            if (!text.contains(ADDRESS_ONE)) throw new IOException("the fixture's record for address 1 has changed");
+        if (body == null) return null;
+        if (now == Fault.LATIN_1) return new String(body, StandardCharsets.UTF_8).getBytes(StandardCharsets.ISO_8859_1);
+        if (!dccAtOne || !path.endsWith(ACCESSORIES)) return body;
 
-            body = text.replace(ADDRESS_ONE, ADDRESS_ONE.replace("dectyp=mm2", "dectyp=dcc")).getBytes("UTF-8");
-        }
+        final String text = new String(body, StandardCharsets.UTF_8).replace("\r", "");
 
-        String damaged = damagedPath;
+        if (!text.contains(ADDRESS_ONE)) throw new IOException("the fixture's record for address 1 has changed");
 
-        if (damaged != null && exchange.getRequestURI().getPath().endsWith(damaged)
-            && damagedFetchesLeft.getAndDecrement() > 0)
-        {
-            damagedFetchTimes.add(System.nanoTime());
+        return utf8(text.replace(ADDRESS_ONE, ADDRESS_ONE.replace("dectyp=mm2", "dectyp=dcc")));
+    }
 
-            if (slow)
-            {
-                exchange.sendResponseHeaders(200, body.length);
-
-                try (OutputStream out = exchange.getResponseBody())
-                {
-                    for (int piece = 0, size = body.length / 4 + 1; piece * size < body.length; piece++)
-                    {
-                        if (piece > 0) pause();
-
-                        out.write(body, piece * size, Math.min(size, body.length - piece * size));
-                        out.flush();
-                    }
-                }
-
-                return;
-            }
-
-            if (cutShort)
-            {
-                exchange.sendResponseHeaders(200, wrongLength ? body.length + 7 : body.length);
-
-                // Not closed: the exception out of this handler makes the server drop the connection with the rest owed.
-                OutputStream out = exchange.getResponseBody();
-
-                out.write(body, 0, headersOnly ? 0 : wrongLength ? body.length
-                    : body.length / (2 + cutsServed.getAndIncrement() % 4));
-                out.flush();
-
-                throw new IOException("the mock station drops the connection half way");
-            }
-
-            body = new String(body, "UTF-8").getBytes("ISO-8859-1");
-        }
-
-        exchange.sendResponseHeaders(200, body.length);
-
-        try (OutputStream out = exchange.getResponseBody())
-        {
-            out.write(body);
-        }
+    private static byte[] utf8(String text)
+    {
+        return text.getBytes(StandardCharsets.UTF_8);
     }
 
     /** A slow station's gap between two pieces of a file: long enough that a read returns before the next arrives. */
@@ -258,33 +271,37 @@ public class testMockCentralStation
         catch (InterruptedException e)
         {
             Thread.currentThread().interrupt();
-            throw new java.io.InterruptedIOException("the slow station was stopped");
+            throw new InterruptedIOException("the slow station was stopped");
         }
     }
 
     /** Which file on disk stands in for a given Central Station path. */
-    private static File fixtureFor(String path)
+    private static String fixtureFor(String path)
     {
-        if (path.endsWith("/lokomotive.cs2")) return new File("test/lokomotive.cs2");
-        if (path.endsWith("/fahrstrassen.cs2")) return new File("test/fahrstrassen.cs2");
-        if (path.endsWith("/magnetartikel.cs2")) return new File("test/magnetartikel.cs2");
-        if (path.endsWith("/gleisbild.cs2")) return new File("test/test_layout/config/gleisbild.cs2");
+        final String name = path.substring(path.lastIndexOf('/'));
 
-        int pages = path.indexOf("/gleisbilder/");
-
-        if (pages >= 0)
-        {
-            if (pageRequests.incrementAndGet() > pagesAnswered) return null;
-
-            return new File("test/test_layout/config/gleisbilder", path.substring(pages + "/gleisbilder/".length()));
-        }
-
-        return null;
+        return (Arrays.asList(LOCOMOTIVES, ROUTES, ACCESSORIES).contains(name) ? "test"
+            : path.contains("/gleisbilder/") ? "test/test_layout/config/gleisbilder" : "test/test_layout/config") + name;
     }
 
     private static CS2File mockStation()
     {
         return new CS2File(address, null);
+    }
+
+    /** A fixture read from disk, in the UTF-8 a fetch reads; the platform's own disagreed over an umlaut. */
+    private static List<Map<String, String>> fromDisk(String file) throws Exception
+    {
+        try (BufferedReader in = Files.newBufferedReader(Paths.get(file)))
+        {
+            return CS2File.parseFile(in);
+        }
+    }
+
+    /** The locomotives of the fixture read from disk: what the station's copy must read as. */
+    private static List<String> theLocomotiveFile() throws Exception
+    {
+        return describe(mockStation().parseLocomotives(fromDisk("test/lokomotive.cs2")));
     }
 
     // ---------------------------------------------------------------- parity with a local read
@@ -304,62 +321,43 @@ public class testMockCentralStation
 
         assertTrue(requests.get() > before, "nothing was actually fetched");
 
-        // UTF-8 explicitly, because that is what fetchURL uses; the platform default disagreed over an umlaut.
-        List<MarklinLocomotive> fromDisk = mockStation().parseLocomotives(
-            CS2File.parseFile(new java.io.BufferedReader(new java.io.InputStreamReader(
-                new java.io.FileInputStream("test/lokomotive.cs2"), java.nio.charset.StandardCharsets.UTF_8))));
-
-        assertEquals(describe(overHttp), describe(fromDisk),
-            "the same file served over HTTP produced different locomotives - name, address or "
-            + "decoder type");
+        assertEquals(describe(overHttp), theLocomotiveFile(),
+            "the same file served over HTTP produced different locomotives - name, address or decoder type");
 
         assertFalse(overHttp.isEmpty(), "the fixture should contain locomotives, or this proves nothing");
 
         // And the addresses are not all the same value, or comparing them would prove nothing either
-        java.util.Set<Integer> addresses = new java.util.LinkedHashSet<>();
+        Set<Integer> addresses = new LinkedHashSet<>();
 
         for (MarklinLocomotive l : overHttp) addresses.add(l.getAddress());
 
-        assertTrue(addresses.size() > 1,
-            "every fetched locomotive came back on the same address (" + addresses + "), so the "
-            + "comparison above would agree with a fetch that read none of them");
+        assertTrue(addresses.size() > 1, "every fetched locomotive came back on the same address (" + addresses
+            + "), so the comparison above would agree with a fetch that read none of them");
     }
 
-    /**
-     * And the routes - against what the file actually holds.
-     *
-     * This used to assert only that the list was non-empty and free of duplicates, under a name that
-     * said it matched the file.  A fetch that dropped or mangled half the routes passed.  It now reads
-     * the same fixture from disk and compares the names, which is what the locomotive test beside it
-     * does and what the name promised all along.
-     */
+    /** The routes fetched over the wire are the ones the file holds, by name. */
     @Test
     public void testRoutesFetchedOverHttpMatchTheFile() throws Exception
     {
-        List<MarklinRoute> overHttp = mockStation().parseRoutes();
+        List<String> overHttp = namesOf(mockStation().parseRoutes());
 
         assertFalse(overHttp.isEmpty(), "the fixture should contain routes, or this proves nothing");
-
-        List<String> got = new LinkedList<>();
-
-        for (MarklinRoute r : overHttp) got.add(r.getName());
-
-        assertEquals(got.size(), new java.util.LinkedHashSet<>(got).size(),
+        assertEquals(overHttp.size(), new LinkedHashSet<>(overHttp).size(),
             "a fetched route list should not contain duplicates");
 
-        // The same fixture read from disk, UTF-8 explicitly, the way the locomotive test above does
-        List<MarklinRoute> fromDisk = mockStation().parseRoutes(
-            CS2File.parseFile(new java.io.BufferedReader(new java.io.InputStreamReader(
-                new java.io.FileInputStream("test/fahrstrassen.cs2"),
-                java.nio.charset.StandardCharsets.UTF_8))), mockStation().getMagList(false));
+        assertEquals(overHttp, namesOf(mockStation().parseRoutes(fromDisk("test/fahrstrassen.cs2"),
+            mockStation().getMagList(false))),
+                "the routes fetched over HTTP are not the routes the file holds - a fetch that"
+            + " drops or renames routes is a Central Station sync that quietly changes what the railway does");
+    }
 
-        List<String> expected = new LinkedList<>();
+    private static List<String> namesOf(List<MarklinRoute> routes)
+    {
+        List<String> names = new LinkedList<>();
 
-        for (MarklinRoute r : fromDisk) expected.add(r.getName());
+        for (MarklinRoute r : routes) names.add(r.getName());
 
-        assertEquals(got, expected,
-            "the routes fetched over HTTP are not the routes the file holds - a fetch that drops or "
-            + "renames routes is a Central Station sync that quietly changes what the railway does");
+        return names;
     }
 
     /** And the accessories. */
@@ -381,7 +379,7 @@ public class testMockCentralStation
     @Test
     public void testAMissingFileThrowsRatherThanReturningNothing() throws Exception
     {
-        forcedStatus = 404;
+        spoil(LOCOMOTIVES, Fault.MISSING);
 
         try
         {
@@ -394,17 +392,13 @@ public class testMockCentralStation
         {
             // what we want: the caller cannot mistake this for an answer
         }
-        finally
-        {
-            forcedStatus = 200;
-        }
     }
 
     /** A station that answers with rubbish does not produce a half-built database. */
     @Test
     public void testAMalformedFileDoesNotProduceHalfADatabase() throws Exception
     {
-        forcedBody = "this is not a cs2 file at all\nnor is this\n";
+        spoil(LOCOMOTIVES, Fault.RUBBISH);
 
         try
         {
@@ -418,10 +412,6 @@ public class testMockCentralStation
         {
             // Throwing is also a correct answer - what must not happen is a plausible-looking result
         }
-        finally
-        {
-            forcedBody = null;
-        }
     }
 
     /**
@@ -431,16 +421,7 @@ public class testMockCentralStation
     @Test
     public void testARefusedConnectionIsReportedRatherThanAnswered() throws Exception
     {
-        // A port nothing is listening on.  Chosen by opening and closing a socket, so it is free and
-        // this test does not guess.
-        int dead;
-
-        try (java.net.ServerSocket socket = new java.net.ServerSocket(0))
-        {
-            dead = socket.getLocalPort();
-        }
-
-        CS2File nothingThere = new CS2File("127.0.0.1:" + dead, null);
+        CS2File nothingThere = new CS2File(nobodysAddress(), null);
 
         try
         {
@@ -453,6 +434,11 @@ public class testMockCentralStation
         {
             // what we want: the caller cannot mistake this for an answer
         }
+    }
+
+    private static String nobodysAddress() throws IOException
+    {
+        return "127.0.0.1:" + TcpStation.closedPort("127.0.0.1");
     }
 
     /**
@@ -480,7 +466,7 @@ public class testMockCentralStation
 
             if (took < CS2File.CONNECT_TIMEOUT_MS)
             {
-                throw new org.testng.SkipException("this machine rejected 192.0.2.1 in " + took
+                throw new SkipException("this machine rejected 192.0.2.1 in " + took
                     + "ms rather than letting the connection go quiet, so the connect timeout cannot "
                     + "be observed here.  The refused-connection test beside this one still holds");
             }
@@ -497,6 +483,40 @@ public class testMockCentralStation
 
     // ---------------------------------------------------------------- the whole sync, end to end
 
+    /** A sync with the mock station, which succeeds. */
+    private static void sync()
+    {
+        assertTrue(model.syncWithCS2() >= 0, "precondition: the sync with the mock station failed: "
+            + model.getLastSyncError());
+    }
+
+    /** Two trains standing on a railway of two stations, `name` A and `name` B, with the sensors from `sensor` on. */
+    private static Layout standing(String name, int sensor, MarklinLocomotive onA,
+        MarklinLocomotive onB) throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+        MarklinFeedback first = model.newFeedback(sensor, null);
+        MarklinFeedback second = model.newFeedback(sensor + 1, null);
+
+        model.setFeedbackState(first.getName(), false);
+        model.setFeedbackState(second.getName(), false);
+        layout.createPoint(name + " A", true, first.getName());
+        layout.createPoint(name + " B", true, second.getName());
+        layout.createEdge(name + " A", name + " B");
+        layout.getPoint(name + " A").setLocomotive(onA);
+        layout.getPoint(name + " B").setLocomotive(onB);
+
+        return layout;
+    }
+
+    private static void delete(List<String> locomotives)
+    {
+        for (String name : locomotives)
+        {
+            try { model.deleteLoc(name); } catch (Exception ignored) { }
+        }
+    }
+
     /**
      * A sync that gives a member of a standing multi-unit the address of another standing train takes that train off
      * the graph, as the Locomotive Settings window's Save does (OB-303).  Served BR 85 006 Gl. is at address 5; the
@@ -507,10 +527,6 @@ public class testMockCentralStation
     @Test
     public void testASyncThatGivesAMemberAStandingTrainsAddressTakesThatTrainOff() throws Exception
     {
-        String was = TestStationAddress.get();
-
-        final String served = SERVED;
-
         final Runnable putBack = theServedLocomotiveAt70();
 
         MarklinLocomotive head = model.newMM2Locomotive("SYNC head", 71);
@@ -518,51 +534,34 @@ public class testMockCentralStation
 
         try
         {
-            java.util.Map<String, Double> consist = new java.util.HashMap<>();
+            assertEquals(head.setLinkedLocomotives(consistOf(SERVED)), 1,
+                "precondition: the member could not be linked to the head");
 
-            consist.put(served, 1.0);
+            Layout layout = standing("SYNC", 8401, head, other);
 
-            assertEquals(head.setLinkedLocomotives(consist), 1, "precondition: the member could not be linked to the head");
+            sync();
 
-            org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-            org.traincontrol.marklin.MarklinFeedback first = model.newFeedback(8401, null);
-            org.traincontrol.marklin.MarklinFeedback second = model.newFeedback(8402, null);
-
-            model.setFeedbackState(first.getName(), false);
-            model.setFeedbackState(second.getName(), false);
-
-            layout.createPoint("SYNC A", true, first.getName());
-            layout.createPoint("SYNC B", true, second.getName());
-            layout.createEdge("SYNC A", "SYNC B");
-
-            layout.getPoint("SYNC A").setLocomotive(head);
-            layout.getPoint("SYNC B").setLocomotive(other);
-
-            TestStationAddress.set(address);
-
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync against the mock station failed");
-
-            assertEquals(model.getLocByName(served).getAddress(), 5, "precondition: the sync did not give " + served
+            assertEquals(model.getLocByName(SERVED).getAddress(), 5, "precondition: the sync did not give " + SERVED
                 + " the address the station serves");
-
             assertNotNull(layout.getLocomotiveLocation(head), "the sync took the multi-unit off its own station");
-
             assertNull(layout.getLocomotiveLocation(other), "the sync gave a member of the multi-unit standing on SYNC A"
                 + " the address of the train standing on SYNC B, and both still stand - autonomy would run that train as"
                 + " its own while every command to the multi-unit moves it (RLA2-B2)");
         }
         finally
         {
-            TestStationAddress.set(was);
-
             model.clearAutoLayout();
-
-            try { model.deleteLoc("SYNC other"); } catch (Exception ignored) { }
-            try { model.deleteLoc("SYNC head"); } catch (Exception ignored) { }
-
+            delete(Arrays.asList("SYNC other", "SYNC head"));
             putBack.run();
         }
+    }
+
+    private static Map<String, Double> consistOf(String member)
+    {
+        Map<String, Double> consist = new HashMap<>();
+        consist.put(member, 1.0);
+
+        return consist;
     }
 
     /**
@@ -575,35 +574,25 @@ public class testMockCentralStation
     @Test
     public void testASyncDoesNotReAddressALocomotiveWithASpeed() throws Exception
     {
-        String was = TestStationAddress.get();
-
-        final String served = SERVED;
-
         final Runnable putBack = theServedLocomotiveAt70();
 
         try
         {
-            TestStationAddress.set(address);
+            model.getLocByName(SERVED).setSpeed(40);
+            sync();
 
-            model.getLocByName(served).setSpeed(40);
-
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync against the mock station failed");
-
-            assertEquals(model.getLocByName(served).getAddress(), 70, "a sync moved a locomotive with a speed to the"
+            assertEquals(model.getLocByName(SERVED).getAddress(), 70, "a sync moved a locomotive with a speed to the"
                 + " address the station serves: the train runs on at the old address, and Stop commands the new one");
 
-            model.getLocByName(served).setSpeed(0);
+            model.getLocByName(SERVED).setSpeed(0);
+            sync();
 
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the second sync against the mock station failed");
-
-            assertEquals(model.getLocByName(served).getAddress(), 5, "the sync after the train stopped did not take the"
+            assertEquals(model.getLocByName(SERVED).getAddress(), 5, "the sync after the train stopped did not take the"
                 + " address the station serves");
         }
         finally
         {
-            TestStationAddress.set(was);
-
-            try { model.getLocByName(served).setSpeed(0); } catch (Exception ignored) { }
+            try { model.getLocByName(SERVED).setSpeed(0); } catch (Exception ignored) { }
 
             putBack.run();
         }
@@ -619,10 +608,9 @@ public class testMockCentralStation
     private static Runnable theServedLocomotiveAt70() throws Exception
     {
         MarklinLocomotive loc = model.getLocByName(SERVED);
-
         final boolean made = loc == null;
-        final int addressWas = made ? -1 : loc.getAddress();
-        final MarklinLocomotive.decoderType typeWas = made ? null : loc.getDecoderType();
+        final int addressBefore = made ? -1 : loc.getAddress();
+        final MarklinLocomotive.decoderType typeBefore = made ? null : loc.getDecoderType();
 
         if (made) model.newMM2Locomotive(SERVED, 70);
         else model.changeLocAddress(SERVED, 70, MarklinLocomotive.decoderType.MM2);
@@ -634,8 +622,9 @@ public class testMockCentralStation
             try
             {
                 model.getLocByName(SERVED).setTakenStationAddress(null);
+
                 if (made) model.deleteLoc(SERVED);
-                else model.changeLocAddress(SERVED, addressWas, typeWas);
+                else model.changeLocAddress(SERVED, addressBefore, typeBefore);
             }
             catch (Exception ignored) { }
         };
@@ -644,90 +633,71 @@ public class testMockCentralStation
     /** The Central Station multi-unit `test/lokomotive.cs2` serves, with two members (OB-303). */
     private static final String SERVED_MULTI_UNIT = "OBB 1043";
 
-    /** A served multi-unit standing on the graph, and a member of it its database copy does not have (OB-303). */
-    private static final class StandingMultiUnit
-    {
-        org.traincontrol.automation.Layout layout;
-        MarklinLocomotive multiUnit;
-        MarklinLocomotive member;
-    }
-
     /**
-     * Stands the Central Station's OBB 1043 on one point and the member its database copy lacks on another (OB-303).
+     * The served multi-unit standing on the graph, and beside it a member its database copy does not have (OB-303).
+     * Closed, the railway and the members made for it are gone.
      */
-    private static StandingMultiUnit aMultiUnitAndAMemberStanding(List<String> made) throws Exception
+    private static final class StandingMultiUnit implements AutoCloseable
     {
-        TestStationAddress.set(address);
+        final Layout layout;
+        final MarklinLocomotive multiUnit;
+        final MarklinLocomotive member;
 
-        MarklinLocomotive served = null;
+        private final List<String> made = new LinkedList<>();
 
-        for (MarklinLocomotive each : mockStation().parseLocomotives())
+        StandingMultiUnit() throws Exception
         {
-            if (SERVED_MULTI_UNIT.equals(each.getName())) served = each;
-        }
+            MarklinLocomotive served = null;
 
-        assertNotNull(served, "precondition: the mock station no longer serves " + SERVED_MULTI_UNIT);
-
-        assertTrue(model.syncWithCS2() >= 0, "precondition: the sync that brings " + SERVED_MULTI_UNIT + " in failed");
-
-        StandingMultiUnit out = new StandingMultiUnit();
-
-        out.multiUnit = model.getLocByName(SERVED_MULTI_UNIT);
-
-        assertTrue(out.multiUnit != null && out.multiUnit.getDecoderType() == MarklinLocomotive.decoderType.MULTI_UNIT
-            && java.util.Objects.equals(out.multiUnit.getUID(), served.getUID()), "precondition: this database does not"
-            + " hold " + SERVED_MULTI_UNIT + " as the multi-unit the station serves, so the sync does not set its"
-            + " members: " + out.multiUnit);
-
-        java.util.Map<String, Double> members = out.multiUnit.getModelMultiUnitLocomotiveNames();
-
-        assertTrue(members != null && members.size() == 2, "precondition: the served " + SERVED_MULTI_UNIT
-            + " does not have two members: " + members);
-
-        List<String> names = new java.util.ArrayList<>(new java.util.TreeSet<>(members.keySet()));
-
-        int free = 72;
-
-        for (String name : names)
-        {
-            if (model.getLocByName(name) == null)
+            for (MarklinLocomotive each : mockStation().parseLocomotives())
             {
-                assertNotNull(model.newMM2Locomotive(name, free++), "precondition: could not make the member " + name);
-
-                made.add(name);
+                if (SERVED_MULTI_UNIT.equals(each.getName())) served = each;
             }
+
+            assertNotNull(served, "precondition: the mock station no longer serves " + SERVED_MULTI_UNIT);
+            sync();
+
+            this.multiUnit = model.getLocByName(SERVED_MULTI_UNIT);
+
+            assertTrue(multiUnit != null && multiUnit.getDecoderType() == MarklinLocomotive.decoderType.MULTI_UNIT
+                && Objects.equals(multiUnit.getUID(), served.getUID()), "precondition: this database does not"
+                + " hold " + SERVED_MULTI_UNIT + " as the multi-unit the station serves, so the sync does not set its"
+                + " members: " + multiUnit);
+
+            Map<String, Double> members = multiUnit.getModelMultiUnitLocomotiveNames();
+
+            assertTrue(members != null && members.size() == 2, "precondition: the served " + SERVED_MULTI_UNIT
+                + " does not have two members: " + members);
+
+            List<String> names = new ArrayList<>(new TreeSet<>(members.keySet()));
+            int free = 72;
+
+            for (String name : names)
+            {
+                if (model.getLocByName(name) != null) continue;
+
+                assertNotNull(model.newMM2Locomotive(name, free++), "precondition: could not make the member " + name);
+                this.made.add(name);
+            }
+
+            // THE DATABASE'S COPY GIVEN THE FIRST MEMBER ONLY
+            multiUnit.setModelMultiUnitLocomotives(consistOf(names.get(0)));
+
+            this.member = model.getLocByName(names.get(1));
+            this.layout = standing("OB303", 8403, this.multiUnit, this.member);
+
+            assertTrue(multiUnit.isSimultaneousMultiUnitCompatible(member) && member.isSimultaneousMultiUnitCompatible(multiUnit),
+                "precondition: with one member in its copy, " + SERVED_MULTI_UNIT + " already conflicts with "
+                + member.getName()
+                + ", so a sweep would take it off whatever the sync changed");
         }
 
-        // THE DATABASE'S COPY GIVEN THE FIRST MEMBER ONLY
-        java.util.Map<String, Double> first = new java.util.HashMap<>();
-
-        first.put(names.get(0), 1.0);
-
-        out.multiUnit.setModelMultiUnitLocomotives(first);
-
-        out.member = model.getLocByName(names.get(1));
-
-        out.layout = model.getAutoLayout();
-
-        org.traincontrol.marklin.MarklinFeedback one = model.newFeedback(8403, null);
-        org.traincontrol.marklin.MarklinFeedback two = model.newFeedback(8404, null);
-
-        model.setFeedbackState(one.getName(), false);
-        model.setFeedbackState(two.getName(), false);
-
-        out.layout.createPoint("OB303 A", true, one.getName());
-        out.layout.createPoint("OB303 B", true, two.getName());
-        out.layout.createEdge("OB303 A", "OB303 B");
-
-        out.layout.getPoint("OB303 A").setLocomotive(out.multiUnit);
-        out.layout.getPoint("OB303 B").setLocomotive(out.member);
-
-        assertTrue(out.multiUnit.isSimultaneousMultiUnitCompatible(out.member)
-            && out.member.isSimultaneousMultiUnitCompatible(out.multiUnit), "precondition: with one member in its"
-            + " copy, " + SERVED_MULTI_UNIT + " already conflicts with " + out.member.getName() + ", so a sweep would"
-            + " take it off whatever the sync changed");
-
-        return out;
+        @Override
+        public void close()
+        {
+            model.clearAutoLayout();
+            delete(this.made);
+        }
     }
 
     /**
@@ -739,45 +709,25 @@ public class testMockCentralStation
     @Test
     public void testASyncThatAddsAStandingMemberTakesItOffAndRedraws() throws Exception
     {
-        String was = TestStationAddress.get();
-
-        List<String> made = new LinkedList<>();
-
-        try
+        try (StandingMultiUnit standing = new StandingMultiUnit())
         {
-            StandingMultiUnit standing = aMultiUnitAndAMemberStanding(made);
-
             final AtomicInteger redrawn = new AtomicInteger();
 
             standing.layout.setCallback("OB-303 probe", (edges, loc, flag) ->
             {
                 redrawn.incrementAndGet();
-
                 return null;
             });
 
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync against the mock station failed");
+            sync();
 
             assertNotNull(standing.layout.getLocomotiveLocation(standing.multiUnit), "the sync took the multi-unit off"
                 + " its own station");
-
             assertNull(standing.layout.getLocomotiveLocation(standing.member), "the sync gave the standing "
                 + SERVED_MULTI_UNIT + " the member standing beside it, and both still stand - autonomy would run that"
                 + " member as a train of its own while every command to the multi-unit moves it (RLA2-B2, OB-303)");
-
             assertTrue(redrawn.get() > 0, "the sync took " + standing.member.getName() + " off the graph and redrew"
                 + " nothing, so the autonomy panels go on drawing it standing (OB-303)");
-        }
-        finally
-        {
-            TestStationAddress.set(was);
-
-            model.clearAutoLayout();
-
-            for (String name : made)
-            {
-                try { model.deleteLoc(name); } catch (Exception ignored) { }
-            }
         }
     }
 
@@ -790,52 +740,32 @@ public class testMockCentralStation
     @Test
     public void testAMemberAddedDuringARunIsTakenOffByTheNextSync() throws Exception
     {
-        String was = TestStationAddress.get();
-
-        List<String> made = new LinkedList<>();
-
-        java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
-
-        StandingMultiUnit standing = null;
-
-        try
+        try (StandingMultiUnit standing = new StandingMultiUnit())
         {
-            standing = aMultiUnitAndAMemberStanding(made);
+            Reflect.set(Layout.class, standing.layout, "running", true);
 
-            running.set(standing.layout, true);
+            try
+            {
+                assertTrue(model.isAutonomyRunning(), "precondition: autonomy does not read as running");
+                sync();
 
-            assertTrue(model.isAutonomyRunning(), "precondition: autonomy does not read as running");
-
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync while autonomy ran failed");
-
-            assertEquals(standing.multiUnit.getModelMultiUnitLocomotiveNames().size(), 2, "precondition: the sync"
-                + " while autonomy ran did not take the new member in");
-
-            assertNotNull(standing.layout.getLocomotiveLocation(standing.member), "a sync while autonomy runs took a"
-                + " train off the graph, which the window's own doors do not do mid-run (RLA2-B2)");
-
-            running.set(standing.layout, false);
+                assertEquals(standing.multiUnit.getModelMultiUnitLocomotiveNames().size(), 2, "precondition: the sync"
+                    + " while autonomy ran did not take the new member in");
+                assertNotNull(standing.layout.getLocomotiveLocation(standing.member),
+                    "a sync while autonomy runs took a"
+                    + " train off the graph, which the window's own doors do not do mid-run (RLA2-B2)");
+            }
+            finally
+            {
+                Reflect.set(Layout.class, standing.layout, "running", false);
+            }
 
             assertFalse(model.isAutonomyRunning(), "precondition: autonomy still reads as running");
-
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync after the run failed");
+            sync();
 
             assertNull(standing.layout.getLocomotiveLocation(standing.member), "the member " + SERVED_MULTI_UNIT
                 + " was given while autonomy ran still stands after the first sync with the run stopped - nothing"
                 + " remembered that its sweep was held back, so it stands until the next load or Place (OB-303)");
-        }
-        finally
-        {
-            if (standing != null) running.set(standing.layout, false);
-
-            TestStationAddress.set(was);
-
-            model.clearAutoLayout();
-
-            for (String name : made)
-            {
-                try { model.deleteLoc(name); } catch (Exception ignored) { }
-            }
         }
     }
 
@@ -848,37 +778,39 @@ public class testMockCentralStation
     @Test
     public void testAFullSyncAgainstTheMockStationSucceeds() throws Exception
     {
-        String was = TestStationAddress.get();
-
         List<String> served = describe(mockStation().parseLocomotives());
 
         int taken = takeTheServedLocomotivesOut();
 
-        assertTrue(taken > 0, "precondition: the database holds none of the station's locomotives to take out");
-
-        List<String> before = heldAmongTheServed();
-
-        assertNotEquals(before, served, "precondition: the database starts out as the station's list");
+        assertNotEquals(heldAmongTheServed(), served, "precondition: the database starts out as the station's list");
 
         int requestsBefore = requests.get();
+        int result = model.syncWithCS2();
 
-        TestStationAddress.set(address);
+        assertTrue(result >= 0,
+            "a sync against a station that is answering should not report failure, got " + result);
+        assertTrue(requests.get() > requestsBefore, "the sync never asked the station for anything");
+
+        assertEquals(heldAmongTheServed(), served, "after the sync the database does not hold the station's"
+            + " locomotives as its file describes them, though " + taken + " were missing before it");
+    }
+
+    /** Runs the claim on the station's own layout, no page of it read yet, and goes back to the folder's, the station well. */
+    private static void onTheStationsLayout(Components.Action claim) throws Exception
+    {
+        final String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
         try
         {
-            int result = model.syncWithCS2();
-
-            assertTrue(result >= 0,
-                "a sync against a station that is answering should not report failure, got " + result);
-
-            assertTrue(requests.get() > requestsBefore, "the sync never asked the station for anything");
-
-            assertEquals(heldAmongTheServed(), served, "after the sync the database does not hold the station's"
-                + " locomotives as its file describes them, though " + taken + " were missing before it");
+            StationRig.layoutFolder("");
+            model.clearLayouts();
+            claim.run();
         }
         finally
         {
-            TestStationAddress.set(was);
+            theStationIsWell();
+            StationRig.layoutFolder(folder);
+            model.refreshLayouts();
         }
     }
 
@@ -890,51 +822,26 @@ public class testMockCentralStation
     @Test
     public void testASyncFetchesTheLayoutPagesOverHttp() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-
-        String was = TestStationAddress.get();
-
         List<String> named = new LinkedList<>();
 
-        for (java.util.Map<String, String> block : CS2File.parseFile(new java.io.BufferedReader(
-            new java.io.InputStreamReader(new java.io.FileInputStream("test/test_layout/config/gleisbild.cs2"),
-                java.nio.charset.StandardCharsets.UTF_8))))
+        for (Map<String, String> block : fromDisk("test/test_layout/config/gleisbild.cs2"))
         {
             if ("seite".equals(block.get("_type"))) named.add(block.get("name"));
         }
 
         assertFalse(named.isEmpty(), "precondition: the fixture's index names no pages");
 
-        try
+        onTheStationsLayout(() ->
         {
-            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
-
-            model.clearLayouts();
-
-            TestStationAddress.set(address);
-
             int before = pageRequests.get();
 
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the sync against the mock station failed");
+            sync();
 
             assertEquals(pageRequests.get() - before, named.size(),
                 "the sync did not ask the station for each page its index names");
-
-            List<String> held = model.getLayoutList();
-
-            assertEquals(new java.util.TreeSet<>(held), new java.util.TreeSet<>(named),
+            assertEquals(new TreeSet<>(model.getLayoutList()), new TreeSet<>(named),
                 "the pages fetched over HTTP are not the pages the station's index names");
-        }
-        finally
-        {
-            TestStationAddress.set(was);
-
-            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
-
-            model.refreshLayouts();
-        }
+        });
     }
 
     /**
@@ -947,16 +854,9 @@ public class testMockCentralStation
     @Test
     public void testASyncReadsTheStationsPagesAgainOnItsOwnLayout() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-        String was = TestStationAddress.get();
-
-        try
+        onTheStationsLayout(() ->
         {
-            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
-            TestStationAddress.set(address);
-            model.clearLayouts();
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
+            sync();
             assertTrue(protocolsAtAddressOne().contains("MM2"), "precondition: address 1 reads as MM2: "
                 + protocolsAtAddressOne());
 
@@ -967,14 +867,7 @@ public class testMockCentralStation
             assertTrue(pageRequests.get() > before, "the second sync did not ask the station for its pages");
             assertFalse(protocolsAtAddressOne().contains("MM2"), "after the sync the tile at address 1 still drives the"
                 + " protocol the station no longer gives it: " + protocolsAtAddressOne());
-        }
-        finally
-        {
-            dccAtOne = false;
-            TestStationAddress.set(was);
-            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
-            model.refreshLayouts();
-        }
+        });
     }
 
     /**
@@ -987,7 +880,24 @@ public class testMockCentralStation
     @Test
     public void testATruncatedLocomotiveFileIsNotTakenForTheWholeOfIt() throws Exception
     {
-        assertADamagedLocomotiveFileChangesNothing(true);
+        takeTheServedLocomotivesOut();
+
+        List<String> described = everythingHeld();
+
+        spoil(LOCOMOTIVES, Fault.CUT_SHORT);
+
+        try
+        {
+            assertEquals(model.syncWithCS2(), -1,
+                "the sync did not report failing on a locomotive file that arrived cut off half way");
+            assertNotNull(model.getLastSyncError(), "the sync names no error for the damaged file");
+            assertEquals(everythingHeld(), described, "the sync changed the locomotive database from a damaged file");
+        }
+        finally
+        {
+            theStationIsWell();
+            assertTrue(model.syncWithCS2() >= 0, "the sync that puts the locomotives back failed");
+        }
     }
 
     /**
@@ -1000,28 +910,20 @@ public class testMockCentralStation
     @Test(dataProvider = "files")
     public void testAnyFileThatEndsShortIsAnErrorNotASmallerFile(String suffix, String url) throws Exception
     {
-        damagedPath = suffix;
-
-        cutShort = true;
+        spoil(suffix, Fault.CUT_SHORT);
 
         try
         {
-            try (java.io.BufferedReader in = CS2File.fetchURL("http://" + address + url))
+            try (BufferedReader in = CS2File.fetchURL("http://" + address + url))
             {
-                String line;
-
-                while ((line = in.readLine()) != null) { }
+                while (in.readLine() != null) { }
             }
 
             fail(url + " arrived cut off half way and was read to its end as though it were whole");
         }
-        catch (java.io.IOException expected)
+        catch (IOException expected)
         {
             // what we want: the caller cannot mistake this for a smaller file
-        }
-        finally
-        {
-            damagedPath = null;
         }
     }
 
@@ -1030,8 +932,8 @@ public class testMockCentralStation
     {
         return new Object[][]
         {
-            {"/lokomotive.cs2", "/config/lokomotive.cs2"}, {"/fahrstrassen.cs2", "/config/fahrstrassen.cs2"},
-            {"/magnetartikel.cs2", "/config/magnetartikel.cs2"}, {"/gleisbild.cs2", "/config/gleisbild.cs2"},
+            {LOCOMOTIVES, "/config/lokomotive.cs2"}, {ROUTES, "/config/fahrstrassen.cs2"},
+            {ACCESSORIES, "/config/magnetartikel.cs2"}, {PAGE_INDEX, "/config/gleisbild.cs2"},
             {"Main.cs2", "/config/gleisbilder/1%20-%20Main.cs2"}
         };
     }
@@ -1045,32 +947,25 @@ public class testMockCentralStation
     @Test
     public void testAStationThatAlwaysSendsTheSameShortBodyStillSyncs() throws Exception
     {
-        String was = TestStationAddress.get();
-
         List<String> served = describe(mockStation().parseLocomotives());
 
-        assertTrue(takeTheServedLocomotivesOut() > 0, "precondition: the database holds none of the station's locomotives");
+        takeTheServedLocomotivesOut();
+        spoil(LOCOMOTIVES, Fault.WRONG_LENGTH);
 
-        damagedPath = "/lokomotive.cs2";
-        cutShort = true;
-        wrongLength = true;
+        assertTrue(model.syncWithCS2() >= 0, "a station whose file is always the same bytes short of its length could"
+            + " not be synced with: " + model.getLastSyncError());
+        assertEquals(heldAmongTheServed(), served, "the locomotives are not the file's");
+    }
 
-        TestStationAddress.set(address);
+    /** While open, what the model logs goes into the list. */
+    private static AutoCloseable listening(List<String> into)
+    {
+        final Handler tap = LogTap.messagesInto(into);
+        final Logger station = Logger.getLogger(MarklinControlStation.class.getName());
 
-        try
-        {
-            assertTrue(model.syncWithCS2() >= 0, "a station whose file is always the same bytes short of its length could"
-                + " not be synced with: " + model.getLastSyncError());
+        station.addHandler(tap);
 
-            assertEquals(heldAmongTheServed(), served, "the locomotives are not the file's");
-        }
-        finally
-        {
-            damagedPath = null;
-            wrongLength = false;
-
-            TestStationAddress.set(was);
-        }
+        return () -> station.removeHandler(tap);
     }
 
     /**
@@ -1082,36 +977,20 @@ public class testMockCentralStation
     @Test
     public void testAShortBodyReadAsSentIsInTheLog() throws Exception
     {
-        List<String> logged = java.util.Collections.synchronizedList(new LinkedList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger station = java.util.logging.Logger.getLogger(
-            org.traincontrol.marklin.MarklinControlStation.class.getName());
-
-        station.addHandler(tap);
-
-        // The model drops a line equal to the one before it, which another claim's fetch of this file may have written
-        model.log("next claim " + System.nanoTime());
-
+        List<String> logged = Collections.synchronizedList(new LinkedList<>());
         String url = "http://" + address + "/config/lokomotive.cs2";
-        int size = Files.readAllBytes(new File("test/lokomotive.cs2").toPath()).length;
+        int size = StandInStation.file("test/lokomotive.cs2").length;
 
-        damagedPath = "/lokomotive.cs2";
-        cutShort = true;
-        wrongLength = true;
-
-        try
+        try (AutoCloseable tap = listening(logged))
         {
+            // The model drops a line equal to the one before it, which another claim's fetch of this file may have written
+            model.log("next claim " + System.nanoTime());
+
+            spoil(LOCOMOTIVES, Fault.WRONG_LENGTH);
             CS2File.fetchURL(url).close();
 
-            assertTrue(logged.contains(org.traincontrol.util.I18n.f("network.stationFileReadAsSent", url,
-                String.valueOf(size), String.valueOf(size + 7))), "the log does not say the file was read as sent: "
-                + logged);
-        }
-        finally
-        {
-            station.removeHandler(tap);
-            damagedPath = null;
-            wrongLength = false;
+            assertTrue(logged.contains(I18n.f("network.stationFileReadAsSent", url, String.valueOf(size),
+                String.valueOf(size + OWED))), "the log does not say the file was read as sent: " + logged);
         }
     }
 
@@ -1124,29 +1003,18 @@ public class testMockCentralStation
     @Test
     public void testAShortBodyIsAskedForAgainAfterAPause() throws Exception
     {
-        damagedPath = "/lokomotive.cs2";
-        cutShort = true;
-        wrongLength = true;
-        damagedFetchTimes.clear();
+        spoil(LOCOMOTIVES, Fault.WRONG_LENGTH);
+        spoiltFetchTimes.clear();
 
-        try
+        CS2File.fetchURL("http://" + address + "/config/lokomotive.cs2").close();
+
+        List<Long> at = new ArrayList<>(spoiltFetchTimes);
+        assertEquals(at.size(), 3, "the short body is fetched three times in all");
+
+        for (int i = 1; i < at.size(); i++)
         {
-            CS2File.fetchURL("http://" + address + "/config/lokomotive.cs2").close();
-
-            List<Long> at = new java.util.ArrayList<>(damagedFetchTimes);
-
-            assertEquals(at.size(), 3, "the short body is fetched three times in all");
-
-            for (int i = 1; i < at.size(); i++)
-            {
-                assertTrue(at.get(i) - at.get(i - 1) >= 200_000_000L, "fetch " + (i + 1) + " came "
-                    + (at.get(i) - at.get(i - 1)) / 1_000_000 + " ms after the one before");
-            }
-        }
-        finally
-        {
-            damagedPath = null;
-            wrongLength = false;
+            assertTrue(at.get(i) - at.get(i - 1) >= 200_000_000L, "fetch " + (i + 1) + " came "
+                + (at.get(i) - at.get(i - 1)) / 1_000_000 + " ms after the one before");
         }
     }
 
@@ -1160,7 +1028,7 @@ public class testMockCentralStation
     @Test
     public void testHeadersAndNoBodyEveryTimeFailTheSync() throws Exception
     {
-        assertAnAccessoryListThatFailsToArriveBuildsNothing(true);
+        assertAnAccessoryListThatFailsToArriveBuildsNothing(Fault.HEADERS_ONLY);
     }
 
     /**
@@ -1173,19 +1041,10 @@ public class testMockCentralStation
     @Test
     public void testAFileSentSlowlyInPiecesIsReadWhole() throws Exception
     {
-        damagedPath = "/lokomotive.cs2";
-        slow = true;
+        spoil(LOCOMOTIVES, Fault.SLOW);
 
-        try
-        {
-            assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
-                "a file sent slowly in pieces is read as the file");
-        }
-        finally
-        {
-            damagedPath = null;
-            slow = false;
-        }
+        assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
+            "a file sent slowly in pieces is read as the file");
     }
 
     /**
@@ -1198,62 +1057,37 @@ public class testMockCentralStation
     @Test
     public void testAnAnswerThatIsNotALayoutKeepsThePagesInUse() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-        String was = TestStationAddress.get();
-        String page = "/gleisbilder/2 - Bottom.cs2";
+        final String page = "/gleisbilder/2 - Bottom.cs2";
 
-        try
+        onTheStationsLayout(() ->
         {
-            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
-            TestStationAddress.set(address);
-            model.clearLayouts();
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
+            sync();
             assertFalse(model.getLayout("2 - Bottom").getAll().isEmpty(), "precondition: the page has squares");
 
-            for (String[] broken : new String[][] {{"garbled", "/gleisbild.cs2"}, {"garbled", page},
-                {"cut short", "/gleisbild.cs2"}, {"cut short", page}})
+            for (Fault how : new Fault[] {Fault.RUBBISH, Fault.CUT_SHORT})
             {
-                List<String> pages = new java.util.ArrayList<>(model.getLayoutList());
-                org.traincontrol.base.LayoutDiagram inUse = model.getLayout("2 - Bottom");
-
-                if ("garbled".equals(broken[0])) garbledPath = broken[1];
-                else
+                for (String path : new String[] {PAGE_INDEX, page})
                 {
-                    damagedPath = broken[1];
-                    cutShort = true;
-                }
+                    List<String> pages = new ArrayList<>(model.getLayoutList());
+                    LayoutDiagram inUse = model.getLayout("2 - Bottom");
 
-                try
-                {
+                    spoil(path, how);
                     model.syncWithCS2();
-                }
-                finally
-                {
-                    garbledPath = null;
-                    damagedPath = null;
-                }
 
-                String answer = broken[1] + " " + broken[0];
-                assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial after " + answer);
-                assertEquals(model.getLayoutList(), pages, "the pages in use were not kept after " + answer);
-                assertSame(model.getLayout("2 - Bottom"), inUse, "the page in use was replaced after " + answer);
+                    String answer = path + " " + how;
+                    assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial after " + answer);
+                    assertEquals(model.getLayoutList(), pages, "the pages in use were not kept after " + answer);
+                    assertSame(model.getLayout("2 - Bottom"), inUse, "the page in use was replaced after " + answer);
+                }
             }
 
-            emptiedPage = page;
+            spoil(page, Fault.EMPTIED);
             model.syncWithCS2();
 
             assertFalse(model.wasLastSyncPartial(), "a page the station emptied was taken for a read that failed");
             assertTrue(model.getLayout("2 - Bottom").getAll().isEmpty(), "the page the station emptied kept its squares");
             assertFalse(model.getLayout("1 - Main").getAll().isEmpty(), "the other pages did not come through");
-        }
-        finally
-        {
-            emptiedPage = null;
-            TestStationAddress.set(was);
-            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
-            model.refreshLayouts();
-        }
+        });
     }
 
     /**
@@ -1267,48 +1101,40 @@ public class testMockCentralStation
     @Test
     public void testAReadOverPagesInUseStopsAtThePageThatFails() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-        String was = TestStationAddress.get();
-        List<String> logged = java.util.Collections.synchronizedList(new LinkedList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger station = java.util.logging.Logger.getLogger(
-            org.traincontrol.marklin.MarklinControlStation.class.getName());
+        final List<String> logged = Collections.synchronizedList(new LinkedList<>());
 
-        try
+        onTheStationsLayout(() ->
         {
-            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
-            TestStationAddress.set(address);
-            model.clearLayouts();
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
-            List<String> pages = new java.util.ArrayList<>(model.getLayoutList());
+            sync();
+
+            List<String> pages = new ArrayList<>(model.getLayoutList());
             assertTrue(pages.size() > 3, "precondition: the station has a few pages: " + pages);
-            station.addHandler(tap);
 
             int before = pageRequests.get();
             pagesAnswered = before + 1;
-            model.syncWithCS2();
+
+            try (AutoCloseable tap = listening(logged))
+            {
+                model.syncWithCS2();
+            }
 
             assertTrue(pageRequests.get() - before <= 2, "the sync asked for " + (pageRequests.get() - before - 2)
                 + " more pages after the first that failed");
             assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial");
             assertEquals(model.getLayoutList(), pages, "the pages in use were not kept");
-
-            String kept = org.traincontrol.util.I18n.t("layout.warningPageNotReadPagesKept").replaceAll(".*\\{1\\}", "");
-            String blank = org.traincontrol.util.I18n.t("layout.warningPageCouldNotBeRead").replaceAll(".*\\{1\\}", "");
-            assertTrue(logged.stream().anyMatch(line -> line.endsWith(kept)), "the log does not say the pages in use"
+            assertTrue(anyEndsAs(logged, "layout.warningPageNotReadPagesKept"), "the log does not say the pages in use"
                 + " were kept: " + logged);
-            assertFalse(logged.stream().anyMatch(line -> line.endsWith(blank)), "the log says a page is shown blank: "
+            assertFalse(anyEndsAs(logged, "layout.warningPageCouldNotBeRead"), "the log says a page is shown blank: "
                 + logged);
-        }
-        finally
-        {
-            station.removeHandler(tap);
-            pagesAnswered = Integer.MAX_VALUE;
-            TestStationAddress.set(was);
-            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
-            model.refreshLayouts();
-        }
+        });
+    }
+
+    /** Whether a line ends as the message of `key` does after its last argument. */
+    private static boolean anyEndsAs(List<String> logged, String key)
+    {
+        final String end = I18n.t(key).replaceAll(".*\\{1\\}", "");
+
+        return logged.stream().anyMatch(line -> line.endsWith(end));
     }
 
     /**
@@ -1319,20 +1145,10 @@ public class testMockCentralStation
     @Test
     public void testAFileCutOffOnceIsReadWholeOnTheRetry() throws Exception
     {
-        damagedPath = "/lokomotive.cs2";
-        cutShort = true;
-        damagedFetchesLeft.set(1);
+        spoil(LOCOMOTIVES, Fault.CUT_SHORT, 1);
 
-        try
-        {
-            assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
-                "a file whole on the second fetch is read as the file");
-        }
-        finally
-        {
-            damagedPath = null;
-            damagedFetchesLeft.set(Integer.MAX_VALUE);
-        }
+        assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
+            "a file whole on the second fetch is read as the file");
     }
 
     /**
@@ -1345,56 +1161,38 @@ public class testMockCentralStation
     @Test
     public void testAnAccessoryListThatFailsToArriveFailsTheSyncAndBuildsNothingFromIt() throws Exception
     {
-        assertAnAccessoryListThatFailsToArriveBuildsNothing(false);
+        assertAnAccessoryListThatFailsToArriveBuildsNothing(Fault.CUT_SHORT);
     }
 
     /**
-     * A first sync from the station with its accessory list cut off, or headers alone every time: it fails and builds no
-     * tile at DCC address 1 as MM2, and the next sync builds it right.
+     * A first sync from the station with its accessory list spoilt every time: it fails and builds no tile at DCC
+     * address 1 as MM2, and the next sync builds it right.
      */
-    private static void assertAnAccessoryListThatFailsToArriveBuildsNothing(boolean asHeadersOnly) throws Exception
+    private static void assertAnAccessoryListThatFailsToArriveBuildsNothing(Fault how) throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-        String was = TestStationAddress.get();
-
-        try
+        onTheStationsLayout(() ->
         {
-            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
-            TestStationAddress.set(address);
             dccAtOne = true;
-
-            model.clearLayouts();
-            assertTrue(model.syncWithCS2() >= 0, "precondition: the healthy sync failed: " + model.getLastSyncError());
+            sync();
 
             String control = protocolsAtAddressOne();
             assertTrue(!control.isEmpty() && !control.contains("MM2"), "precondition: address 1 reads as DCC: " + control);
 
             // As at a first start, with no page in use
             model.clearLayouts();
-            damagedPath = "/magnetartikel.cs2";
-            cutShort = true;
-            headersOnly = asHeadersOnly;
+
+            spoil(ACCESSORIES, how);
 
             assertEquals(model.syncWithCS2(), -1, "a sync whose accessory list did not arrive answered success");
             assertNotNull(model.getLastSyncError(), "and names no reason");
             assertFalse(protocolsAtAddressOne().contains("MM2"), "the tile at DCC address 1 was built as MM2 from a list"
                 + " that never arrived: " + protocolsAtAddressOne());
 
-            damagedPath = null;
+            spoiltPath = null;
 
             assertTrue(model.syncWithCS2() >= 0, "the next, healthy sync failed: " + model.getLastSyncError());
             assertEquals(protocolsAtAddressOne(), control, "after the next sync, the tile at DCC address 1 is");
-        }
-        finally
-        {
-            damagedPath = null;
-            headersOnly = false;
-            dccAtOne = false;
-            TestStationAddress.set(was);
-            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
-            model.refreshLayouts();
-        }
+        });
     }
 
     /** The protocols of the accessory tiles at address 1 on every page, in page order. */
@@ -1404,7 +1202,7 @@ public class testMockCentralStation
 
         for (String name : model.getLayoutList())
         {
-            for (org.traincontrol.base.LayoutDiagramComponent c : model.getLayout(name).getAll())
+            for (LayoutDiagramComponent c : model.getLayout(name).getAll())
             {
                 if (c.isAccessory() && c.getAddress() == 1) found.append(c.getProtocol()).append(' ');
             }
@@ -1422,26 +1220,13 @@ public class testMockCentralStation
     @Test
     public void testAStationThatDoesNotSayWhatItIsFailsTheSync() throws Exception
     {
-        String was = TestStationAddress.get();
         List<String> described = everythingHeld();
 
-        damagedPath = "/geraet.vrs";
-        cutShort = true;
+        spoil("/geraet.vrs", Fault.CUT_SHORT);
 
-        TestStationAddress.set(address);
-
-        try
-        {
-            assertEquals(model.syncWithCS2(), -1, "a sync whose device file did not arrive answered success");
-            assertNotNull(model.getLastSyncError(), "and names no reason");
-            assertEquals(everythingHeld(), described, "the sync changed the locomotive database");
-        }
-        finally
-        {
-            damagedPath = null;
-
-            TestStationAddress.set(was);
-        }
+        assertEquals(model.syncWithCS2(), -1, "a sync whose device file did not arrive answered success");
+        assertNotNull(model.getLastSyncError(), "and names no reason");
+        assertEquals(everythingHeld(), described, "the sync changed the locomotive database");
     }
 
     /**
@@ -1453,44 +1238,24 @@ public class testMockCentralStation
     @Test(timeOut = 60000)
     public void testPingDoesNotWaitForTheBody() throws Exception
     {
-        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        HttpServer endless = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        final CountDownLatch release = new CountDownLatch(1);
 
-        endless.createContext("/", exchange ->
+        try (StandInStation endless = new StandInStation((path, n) -> utf8("still going")))
         {
-            exchange.sendResponseHeaders(200, 0);
+            endless.held = release;
+            endless.heldAfterHeaders = "/can/";
 
-            OutputStream out = exchange.getResponseBody();
-            out.write("still going".getBytes("UTF-8"));
-            out.flush();
-
-            try
-            {
-                release.await();
-            }
-            catch (InterruptedException stop)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            exchange.close();
-        });
-        endless.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
-        endless.start();
-
-        try
-        {
             long started = System.nanoTime();
-            boolean reached = CS2File.ping("127.0.0.1:" + endless.getAddress().getPort());
+            boolean reached = CS2File.ping(endless.address());
             long tookMs = (System.nanoTime() - started) / 1000000;
 
             assertTrue(reached, "a station whose /can/ body does not end was not reached");
             assertTrue(tookMs < CS2File.READ_TIMEOUT_MS / 2, "ping waited " + tookMs + " ms, for the body");
+            assertEquals(endless.requests("/can/"), 1, "precondition: the ping was for another path: " + endless.asked());
         }
         finally
         {
             release.countDown();
-            endless.stop(0);
         }
     }
 
@@ -1502,74 +1267,22 @@ public class testMockCentralStation
     @Test(dataProvider = "encodings")
     public void testAStationFileInEitherEncodingSyncsWithTheNamesRight(boolean latin1) throws Exception
     {
-        String was = TestStationAddress.get();
-
+        final String encoding = latin1 ? "Latin-1" : "UTF-8";
         List<String> served = describe(mockStation().parseLocomotives());
 
-        assertTrue(takeTheServedLocomotivesOut() > 0, "precondition: the database holds none of the station's locomotives");
+        takeTheServedLocomotivesOut();
 
-        damagedPath = latin1 ? "/lokomotive.cs2" : null;
+        if (latin1) spoil(LOCOMOTIVES, Fault.LATIN_1);
 
-        cutShort = false;
-
-        TestStationAddress.set(address);
-
-        try
-        {
-            assertTrue(model.syncWithCS2() >= 0, "the sync of a " + (latin1 ? "Latin-1" : "UTF-8") + " file failed");
-
-            assertEquals(heldAmongTheServed(), served, "a " + (latin1 ? "Latin-1" : "UTF-8") + " file synced with"
-                + " names or addresses that are not the file's");
-        }
-        finally
-        {
-            damagedPath = null;
-
-            TestStationAddress.set(was);
-        }
+        assertTrue(model.syncWithCS2() >= 0, "the sync of a " + encoding + " file failed");
+        assertEquals(heldAmongTheServed(), served, "a " + encoding
+            + " file synced with names or addresses that are not the file's");
     }
 
     @DataProvider
     public static Object[][] encodings()
     {
         return new Object[][] {{false}, {true}};
-    }
-
-    /** A locomotive file that stops half way is not taken for the whole of it: the database is as it was. */
-    private void assertADamagedLocomotiveFileChangesNothing(boolean truncated) throws Exception
-    {
-        String was = TestStationAddress.get();
-
-        int taken = takeTheServedLocomotivesOut();
-
-        assertTrue(taken > 0, "precondition: the database holds none of the station's locomotives to take out");
-
-        List<String> described = everythingHeld();
-
-        damagedPath = "/lokomotive.cs2";
-
-        cutShort = truncated;
-
-        TestStationAddress.set(address);
-
-        try
-        {
-            int result = model.syncWithCS2();
-
-            assertEquals(result, -1, "the sync did not report failing on a locomotive file that arrived cut off half way");
-
-            assertNotNull(model.getLastSyncError(), "the sync names no error for the damaged file");
-
-            assertEquals(everythingHeld(), described, "the sync changed the locomotive database from a damaged file");
-        }
-        finally
-        {
-            damagedPath = null;
-
-            assertTrue(model.syncWithCS2() >= 0, "the sync that puts the locomotives back failed");
-
-            TestStationAddress.set(was);
-        }
     }
 
     private static List<String> everythingHeld()
@@ -1590,6 +1303,8 @@ public class testMockCentralStation
         {
             if (model.getLocByName(l.getName()) != null && model.deleteLoc(l.getName())) taken++;
         }
+
+        assertTrue(taken > 0, "precondition: the database holds none of the station's locomotives to take out");
 
         return taken;
     }
@@ -1618,17 +1333,12 @@ public class testMockCentralStation
     @Test
     public void testAGarbledRouteFileDoesNotDeleteTheRoutes() throws Exception
     {
-        String was = TestStationAddress.get();
-
-        List<String> mine = java.util.Arrays.asList(
-            "TA-B5 route one", "TA-B5 route two", "TA-B5 route three");
+        List<String> mine = Arrays.asList("TA-B5 route one", "TA-B5 route two", "TA-B5 route three");
 
         for (String name : mine)
         {
-            List<org.traincontrol.base.RouteCommand> commands = new LinkedList<>();
-
-            commands.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(70,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
+            List<RouteCommand> commands = new LinkedList<>();
+            commands.add(RouteCommand.RouteCommandAccessory(70, Accessory.accessoryDecoderType.MM2, true));
 
             assertTrue(model.newRoute(name, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
                 false, null), "the fixture could not add the route \"" + name + "\"");
@@ -1644,10 +1354,7 @@ public class testMockCentralStation
                 "the database holds " + before + " routes, so there is nothing here that a deletion "
                 + "could take away");
 
-            garbledPath = "/fahrstrassen.cs2";
-
-            TestStationAddress.set(address);
-
+            spoil(ROUTES, Fault.RUBBISH);
             model.syncWithCS2();
 
             for (String name : mine)
@@ -1664,10 +1371,6 @@ public class testMockCentralStation
         }
         finally
         {
-            garbledPath = null;
-
-            TestStationAddress.set(was);
-
             for (String name : mine)
             {
                 if (model.getRoute(name) != null) model.deleteRoute(name);
@@ -1688,16 +1391,7 @@ public class testMockCentralStation
         assertTrue(before > 0,
             "the locomotive database is empty before the sync, so nothing below could detect a wipe");
 
-        int dead;
-
-        try (java.net.ServerSocket socket = new java.net.ServerSocket(0))
-        {
-            dead = socket.getLocalPort();
-        }
-
-        String was = TestStationAddress.get();
-
-        TestStationAddress.set("127.0.0.1:" + dead);
+        TestStationAddress.set(nobodysAddress());
 
         try
         {
@@ -1709,16 +1403,8 @@ public class testMockCentralStation
         }
         finally
         {
-            TestStationAddress.set(was);
+            TestStationAddress.set(address);
         }
-    }
-
-    /** The fixture's locomotive file read from disk: what the station's copy must read as. */
-    private static List<String> theLocomotiveFile() throws Exception
-    {
-        return describe(mockStation().parseLocomotives(CS2File.parseFile(new java.io.BufferedReader(
-            new java.io.InputStreamReader(new java.io.FileInputStream("test/lokomotive.cs2"),
-                java.nio.charset.StandardCharsets.UTF_8)))));
     }
 
     /** Each locomotive as name, address and decoder type: what a command needs to reach the right engine. */
@@ -1731,7 +1417,7 @@ public class testMockCentralStation
             out.add(l.getName() + " | " + l.getAddress() + " | " + l.getDecoderType());
         }
 
-        java.util.Collections.sort(out);
+        Collections.sort(out);
 
         return out;
     }

@@ -102,7 +102,7 @@ public class testTheLengthBoxAndTheKeyboard
         JTextField name = giveTheKeyboard("station.name");
         String stored = Components.onTheEventThread(name::getText);
 
-        Components.onTheEventThread(() -> { name.setText(stored + " "); return null; });
+        Components.run(() -> name.setText(stored + " "));
 
         support.Mouse.press(Components.find(window.getContentPane(), javax.swing.JLabel.class,
             l -> I18n.t("autosetup.ui.stationMatrixHeading").equals(l.getText())), java.awt.event.MouseEvent.BUTTON1);
@@ -111,7 +111,7 @@ public class testTheLengthBoxAndTheKeyboard
         assertTrue(Components.onTheEventThread(name::isFocusOwner), "precondition: the press took the keyboard from Name");
         assertEquals(Components.onTheEventThread(name::getText), stored + " ", "a press away trimmed the name being typed");
 
-        Components.onTheEventThread(() -> { name.postActionEvent(); return null; });
+        Components.run(() -> name.postActionEvent());
         StationDoors.current(window);
 
         assertEquals(Components.onTheEventThread(name::getText), stored, "Enter did not show the name as stored");
@@ -128,7 +128,7 @@ public class testTheLengthBoxAndTheKeyboard
     {
         JTextField length = giveTheKeyboard("station.maxLength");
 
-        Components.onTheEventThread(() -> { length.setText("43"); return null; });
+        Components.run(() -> length.setText("43"));
 
         support.Keys.chord(length, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.InputEvent.CTRL_DOWN_MASK);
 
@@ -152,7 +152,7 @@ public class testTheLengthBoxAndTheKeyboard
         JTextField length = StationDoors.part(window, "station.maxLength", JTextField.class);
         String was = Components.onTheEventThread(length::getText);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             length.selectAll();
             for (char c : "-5".toCharArray())
@@ -160,7 +160,6 @@ public class testTheLengthBoxAndTheKeyboard
                 length.dispatchEvent(new java.awt.event.KeyEvent(length, java.awt.event.KeyEvent.KEY_TYPED,
                     System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
             }
-            return null;
         });
 
         assertEquals(Components.onTheEventThread(length::getText), "5", "the length box took a typed minus");
@@ -175,22 +174,21 @@ public class testTheLengthBoxAndTheKeyboard
 
         for (String[] mixed : new String[][] { { "Any", "8" }, { "An", "1" }, { "12", "\u0664" } })
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 length.setText(mixed[0]);
                 length.replaceSelection(mixed[1]);
-                return null;
             });
 
             assertEquals(Components.onTheEventThread(length::getText), mixed[0], "the length box took the mixed text " + mixed[0] + mixed[1]);
         }
 
-        Components.onTheEventThread(() -> { length.setText(I18n.t("autosetup.ui.stationLengthAny")); return null; });
+        Components.run(() -> length.setText(I18n.t("autosetup.ui.stationLengthAny")));
 
         assertEquals(Components.onTheEventThread(length::getText), I18n.t("autosetup.ui.stationLengthAny"),
             "the length box no longer shows Any");
 
-        Components.onTheEventThread(() -> { length.setText(was); return null; });
+        Components.run(() -> length.setText(was));
     }
 
     /**
@@ -210,7 +208,7 @@ public class testTheLengthBoxAndTheKeyboard
         {
             try (Answering answering = Answering.start(message -> Answering.type(typed[0])))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "\"" + typed[0] + "\" was taken by the prompt, and refused after: "
                     + answering.asked());
@@ -247,7 +245,7 @@ public class testTheLengthBoxAndTheKeyboard
             try (Answering answering = Answering.start(message -> Answering.pressAt(0))
                 .looking(dialog -> shown[0] = Components.find(dialog, JTextField.class, f -> true).getText()))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "OK on the length shown was refused: " + answering.asked());
             }
@@ -259,7 +257,7 @@ public class testTheLengthBoxAndTheKeyboard
             try (Answering answering = Answering.start(message -> Answering.pressAt(1))
                 .looking(dialog -> Components.find(dialog, JTextField.class, f -> true).setText("80")))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "Cancel was followed by another question: " + answering.asked());
             }
@@ -310,10 +308,9 @@ public class testTheLengthBoxAndTheKeyboard
         editor = null;
         // A bare dispose does not give Edit back as closing an editor does
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Components.withText(ui.buildAutonomyTileMenu(station), I18n.t("autosetup.ui.menuStationSettings")).doClick();
-            return null;
         });
         window = StationDoors.showing(StationSettingsWindow.class);
         StationDoors.current(window);
@@ -338,7 +335,7 @@ public class testTheLengthBoxAndTheKeyboard
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) support.Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
             window = null;

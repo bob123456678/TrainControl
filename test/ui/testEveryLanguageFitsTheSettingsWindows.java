@@ -17,10 +17,10 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
 import support.Reflect;
 import support.SettingsWindow;
 import support.StationDoors;
@@ -144,11 +144,10 @@ public class testEveryLanguageFitsTheSettingsWindows
                 TileKey station = aStationWithATrain();
 
                 // A priority, so the Advanced heading wears its * (FR-226)
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     railway.session.stations().setPointProperty(station, "priority", 5);
                     awayFromTheDefaults(station);
-                    return null;
                 });
 
                 StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
@@ -158,7 +157,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
                 // Advanced open, Allowed trains' row with Different per side, then ticked: its rows per side under each
                 // heading, which never widen the form (FR-263)
-                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                Components.run(() -> window.openAdvancedForTest());
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
                 crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the row")));
                 loose.addAll(Components.onTheEventThread(() -> looseFits(window, language + " with the row")));
@@ -238,7 +237,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
                 said.addAll(cutAtTheSmallest(window, language + " as opened"));
                 // Advanced open, the window opens taller than its smallest, so the drag shrinks it
-                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                Components.run(() -> window.openAdvancedForTest());
                 said.addAll(cutAtTheSmallest(window, language + " with Advanced open"));
 
                 StationDoors.close(window);
@@ -400,7 +399,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         for (int f = 0; f < 6; f++) train.setFunctionType(f, f + 1, 0);
 
-        SettingsWindow.power(railway.ui, railway.model, false);
+        MainWindow.power(railway.ui, railway.model, false);
 
         assertTrue(SettingsWindow.open(railway.ui, train, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");

@@ -4,7 +4,13 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import javax.swing.AbstractButton;
+import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -67,6 +73,118 @@ public final class RouteListDoors
 
             return null;
         });
+    }
+
+    /**
+     * What `look` makes of a route's cell as the list draws it, on the event thread: the list draws every cell with one
+     * label, so what it reads there has to be read before the next cell is drawn.
+     */
+    public static <T> T drawn(final TrainControlUI ui, final String route, final Function<JLabel, T> look)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Rectangle cell = cellOf(ui, route);
+
+            if (cell == null) throw new AssertionError("precondition: the route " + route + " is not in the route list");
+
+            JTable table = table(ui);
+
+            return look.apply(drawnAt(table, table.rowAtPoint(cell.getLocation()),
+                table.columnAtPoint(cell.getLocation())));
+        });
+    }
+
+    private static JLabel drawnAt(JTable table, int row, int column)
+    {
+        return (JLabel) table.getCellRenderer(row, column).getTableCellRendererComponent(table,
+            table.getValueAt(row, column), false, false, row, column);
+    }
+
+    /** What the list draws for each route, row by row, trimmed, less the " *" of a station's route. */
+    public static List<String> labels(final TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            JTable table = table(ui);
+
+            List<String> out = new ArrayList<>();
+
+            for (int row = 0; row < table.getRowCount(); row++)
+            {
+                for (int column = 0; column < table.getColumnCount(); column++)
+                {
+                    if (!(table.getValueAt(row, column) instanceof org.traincontrol.base.Route)) continue;
+
+                    out.add(drawnAt(table, row, column).getText().trim().replaceFirst(" \\*$", ""));
+                }
+            }
+
+            return out;
+        });
+    }
+
+    /** Reads the routes from the model again into the list. */
+    public static void refresh(final TrainControlUI ui)
+    {
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
+
+        Components.settle();
+    }
+
+    /** The box the triangle or the wrench is drawn in, inside a play button's own box. */
+    public static Rectangle glyphBox(Rectangle playButton)
+    {
+        return Reflect.call(TrainControlUI.class, null, "routePlayGlyphBox", playButton);
+    }
+
+    /** Whether the timer that turns the running routes' marks is going. */
+    public static boolean aMarkIsTurning(TrainControlUI ui)
+    {
+        return MainWindow.<Boolean>call(ui, "isRouteMarkTurning");
+    }
+
+    /** Marks a route running since `when` (milliseconds), as its play button does; no route runs for it. */
+    public static void markRunning(TrainControlUI ui, String route, long when)
+    {
+        RouteListDoors.<Set<String>>held(ui, "routesExecuting").add(route);
+        runningSince(ui).put(route, when);
+    }
+
+    /** Takes that mark away again. */
+    public static void unmarkRunning(TrainControlUI ui, String route)
+    {
+        RouteListDoors.<Set<String>>held(ui, "routesExecuting").remove(route);
+        runningSince(ui).remove(route);
+    }
+
+    public static boolean isMarkedRunning(TrainControlUI ui, String route)
+    {
+        return RouteListDoors.<Set<String>>held(ui, "routesExecuting").contains(route);
+    }
+
+    /** When each running route was marked. */
+    public static Map<String, Long> runningSince(TrainControlUI ui)
+    {
+        return held(ui, "startedRunningAt");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T held(TrainControlUI ui, String name)
+    {
+        try
+        {
+            return (T) Reflect.get(RouteListPanel.class, ui.routeListPanel(), name);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** What the panel does when a route it marked has ended. */
+    public static void theRouteEnded(final TrainControlUI ui, final String route)
+    {
+        Components.run(() -> Reflect.call(RouteListPanel.class, ui.routeListPanel(), "releaseTheRoutePlayButton", route));
     }
 
     /**
@@ -156,7 +274,7 @@ public final class RouteListDoors
 
         final int modifiers = kind == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON3_DOWN_MASK : 0;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             // In sight first, as a route the user clicks is: the window hands the click to what is under it
             table.scrollRectToVisible(new Rectangle(at.x, at.y, 1, 1));
@@ -166,8 +284,6 @@ public final class RouteListDoors
 
             java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(window, kind,
                 System.currentTimeMillis(), modifiers, there.x, there.y, 1, popup, MouseEvent.BUTTON3));
-
-            return null;
         });
     }
 
@@ -351,12 +467,7 @@ public final class RouteListDoors
                 }
             }
 
-            Components.onTheEventThread(() ->
-            {
-                ui.routeListPanel().refreshRouteList();
-
-                return null;
-            });
+            Components.run(() -> ui.routeListPanel().refreshRouteList());
 
             Components.settle();
 
@@ -459,12 +570,7 @@ public final class RouteListDoors
                 if (was.getValue()) r.enable(); else r.disable();
             }
 
-            Components.onTheEventThread(() ->
-            {
-                this.ui.routeListPanel().refreshRouteList();
-
-                return null;
-            });
+            Components.run(() -> this.ui.routeListPanel().refreshRouteList());
         }
     }
 

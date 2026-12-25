@@ -39,13 +39,14 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.Display;
+import support.EditorWindow;
 import support.Mouse;
 import support.Narrowed;
+import support.PageWindow;
+import support.Questions;
 import support.Reflect;
-import support.RestingPointer;
 import support.Settle;
 import support.Teardown;
 
@@ -109,17 +110,15 @@ public class testTheTrackEditorByHand
     {
         Mouse.closeMenus();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
                 if (window instanceof JDialog && window.isShowing()) window.dispose();
             }
-
-            return null;
         });
 
-        AskingWindows.cancelTheEditor(editorOpen());
+        EditorWindow.cancel(editorOpen());
 
         Components.waitFor(this::editButtonIsBack, 30000);
     }
@@ -167,7 +166,7 @@ public class testTheTrackEditorByHand
 
         int was = saved().getComponent(SWITCH_X, SWITCH_Y).getOrientation();
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
         LayoutPopupWindow fresh = null;
 
         try
@@ -195,7 +194,7 @@ public class testTheTrackEditorByHand
             Components.drain(10);
 
             // A new window of the page, as a restart would draw it
-            fresh = AskingWindows.openThePage(ui);
+            fresh = PageWindow.open(ui);
             Components.settle();
 
             for (int[] at : new int[][] {{SWITCH_X, SWITCH_Y}, {addX, addY}})
@@ -210,8 +209,8 @@ public class testTheTrackEditorByHand
         }
         finally
         {
-            AskingWindows.closeThePage(fresh);
-            AskingWindows.closeThePage(window);
+            PageWindow.close(fresh);
+            PageWindow.close(window);
         }
     }
 
@@ -655,11 +654,10 @@ public class testTheTrackEditorByHand
         final long entered = System.currentTimeMillis();
 
         // The pointer comes to rest on the square, which starts the tooltip's delay, as Mouse.restForItsTooltip does
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             tips.mouseEntered(new MouseEvent(square, MouseEvent.MOUSE_ENTERED, entered, 0, 5, 5, 0, false));
             tips.mouseMoved(new MouseEvent(square, MouseEvent.MOUSE_MOVED, entered, 0, 5, 5, 0, false));
-            return null;
         });
         key(editorOpen(), KeyEvent.VK_A, true);
         assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
@@ -799,7 +797,7 @@ public class testTheTrackEditorByHand
         LayoutEditor editor = open();
         int was = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress();
 
-        Components.onTheEventThread(() -> { RestingPointer.on(editor, square(editor, SWITCH_X, SWITCH_Y)); return null; });
+        Components.run(() -> EditorWindow.pointAt(editor, square(editor, SWITCH_X, SWITCH_Y)));
         key(editor, KeyEvent.VK_A, true);
         given("77", field -> field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
             KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED)));
@@ -1099,12 +1097,7 @@ public class testTheTrackEditorByHand
                 "precondition: no route " + name);
         }
 
-        Components.onTheEventThread(() ->
-        {
-            ui.refreshRouteList();
-
-            return null;
-        });
+        Components.run(() -> ui.refreshRouteList());
 
         final List<org.traincontrol.marklin.MarklinRoute> others = new java.util.ArrayList<>();
         LayoutEditor editor = null;
@@ -1551,7 +1544,7 @@ public class testTheTrackEditorByHand
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 LayoutDiagram page = editor.getMarklinLayout();
                 if (curve) page.addComponent(LayoutDiagramComponent.componentType.FEEDBACK_CURVE, 7, 3, 0, 0, 12, 24,
@@ -1559,7 +1552,6 @@ public class testTheTrackEditorByHand
                 // A one-way road the straight above it joins while turned, and one it joins itself
                 for (int x = 1; x < 3; x++) page.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, x, 4, x - 1, 0, 0,
                     0, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
-                return null;
             });
             inTheSetup(setup ->
             {
@@ -2045,10 +2037,9 @@ public class testTheTrackEditorByHand
 
             Mouse.enter(from);
             Mouse.press(from, MouseEvent.BUTTON1);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 editor.updateDrag(mouse(from, MouseEvent.MOUSE_DRAGGED, new java.awt.Point(8, 8)), from);
-                return null;
             });
             key(editor, KeyEvent.VK_DELETE, false);
             assertNull(editor.getMarklinLayout().getComponent(7, 3), "precondition: Delete took nothing");
@@ -2099,12 +2090,7 @@ public class testTheTrackEditorByHand
 
     private static void inTheSetup(java.util.function.Consumer<AutonomyCompanionStore> change)
     {
-        Components.onTheEventThread(() ->
-        {
-            change.accept(ui.getAutonomySession().getStore());
-
-            return null;
-        });
+        Components.run(() -> change.accept(ui.getAutonomySession().getStore()));
     }
 
     /**
@@ -2143,7 +2129,7 @@ public class testTheTrackEditorByHand
                     KeyEvent.VK_Y, KeyEvent.VK_DELETE, KeyEvent.VK_ESCAPE}[key], key < 6);
 
                 // With nothing held it asks to close the editor, and no key works under a question
-                if (words[0].equals("escape")) AskingWindows.closeEveryDialog();
+                if (words[0].equals("escape")) Questions.closeAll();
             }
 
             Components.settle();
@@ -2920,7 +2906,7 @@ public class testTheTrackEditorByHand
         final java.awt.Point press = new java.awt.Point(6, label.getHeight() / 2);
         final LayoutDiagramComponent.componentType type = editor.getMarklinLayout().getComponent(x, y).getType();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             editor.beginDrag(mouse(label, MouseEvent.MOUSE_PRESSED, press), label);
             editor.updateDrag(mouse(label, MouseEvent.MOUSE_DRAGGED, new java.awt.Point(press.x + 160, press.y + 80)),
@@ -2929,8 +2915,6 @@ public class testTheTrackEditorByHand
 
             editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
                 KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
-
-            return null;
         });
 
         Components.drain(5);
@@ -2944,12 +2928,7 @@ public class testTheTrackEditorByHand
             && java.awt.Color.RED.equals(((javax.swing.border.LineBorder) outline).getLineColor()),
             "the " + type + " kept its \"copied\" outline after Escape");
 
-        Components.onTheEventThread(() ->
-        {
-            editor.endDrag(mouse(label, MouseEvent.MOUSE_RELEASED, press), label);
-
-            return null;
-        });
+        Components.run(() -> editor.endDrag(mouse(label, MouseEvent.MOUSE_RELEASED, press), label));
 
         Components.drain(5);
 
@@ -2960,12 +2939,7 @@ public class testTheTrackEditorByHand
         assertFalse(editor.canUndo(), "the release after Escape left a step to undo");
 
         // And disarmed: the next click elsewhere places nothing
-        Components.onTheEventThread(() ->
-        {
-            editor.receiveClickEvent(mouse(over, MouseEvent.MOUSE_CLICKED, press), over);
-
-            return null;
-        });
+        Components.run(() -> editor.receiveClickEvent(mouse(over, MouseEvent.MOUSE_CLICKED, press), over));
 
         Components.drain(5);
 
@@ -3010,12 +2984,7 @@ public class testTheTrackEditorByHand
 
     private static void dispose(final LayoutEditor editor)
     {
-        Components.onTheEventThread(() ->
-        {
-            editor.dispose();
-
-            return null;
-        });
+        Components.run(() -> editor.dispose());
     }
 
     /** What the editor carries on its drag layer, or null. */
@@ -3393,7 +3362,7 @@ public class testTheTrackEditorByHand
 
             assertEquals(questionsUp(), 1, "key " + code);
 
-            AskingWindows.closeEveryDialog();
+            Questions.closeAll();
         }
 
         discard(editor);

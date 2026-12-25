@@ -193,4 +193,6 @@ not fix it. Name the square.
 - `ui.testALaterSensorClickedOnTheDiagram`
 - `core.testItsOwnCarsCountNoTrain`
 - `ui.testCancelingASync`
+- `regression.testTheFeaturesHoldTheirWindow`
+- `regression.testTheLocomotiveFeaturesHoldTheirWindow`
 - `ui.testLeavingWithUnsavedWork`

@@ -1,22 +1,24 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.TrackPlan;
 
 /**
  * The length rules, checked against the SPEC over hundreds of random railways.
@@ -24,48 +26,48 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  * Adam, 2026-09-06: **"make sure we have non-deterministic tests of various lengths to stress test the
  * setup.  You have the spec, make sure the code honestly implements it."**
  *
- * **Why this is a different kind of test from the ones beside it.**  Every other length test picks the
- * cases I thought of, and the whole history of this feature is cases nobody thought of: a train
- * exactly filling its berth, a fork behind a tail, an unmeasured segment canceling a refusal that had
- * already been earned.  These generate the railway instead, and check a property that must hold on
- * every one of them - so they cover the shapes I would not have chosen, including the ones I would
- * have got wrong.
+ * The other length tests pick their cases by hand; these generate the railway and check a property that must hold on
+ * every one, so they cover the shapes nobody would have chosen.
  *
- * **The oracle is the spec, written out independently.**  Each property below re-states Adam's rule in
- * its own terms and compares that answer with the code's.  A test that re-implemented the code would
- * agree with it about everything including its mistakes; these agree with the RULING.
+ * **The oracle is the spec, written out independently**: each property re-states Adam's rule in its own terms and
+ * compares that answer with the code's, as a test that re-implemented the code would share its mistakes.
  *
- * **Seeded, so a failure can be reproduced.**  The seed is printed in every assertion message.  A
- * non-deterministic test that cannot be replayed reports a bug nobody can then find.
+ * **Seeded, so a failure can be replayed**: the seed is in every message.
  */
 public class testLengthRulesUnderRandomLayouts
 {
-    private static MarklinControlStation model;
-
-    private static int addresses = 2000;
-
     /** How many random railways each property is checked against. */
     private static final int RAILWAYS = 200;
 
-    /**
-     * A THROWAWAY COPY OF THE LAYOUT, opened BEFORE the model is built, because `init` is what reads the layout
-     * preference (OB-111).
-     */
+    /** The first sensor of every railway here. */
+    private static final int SENSORS = 2000;
+
     private static support.LayoutSandbox sandbox;
+
+    private static MarklinControlStation model;
+
+    private static Locomotive train;
 
     @BeforeClass
     public static void setUp() throws Exception
     {
+        // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
         sandbox = support.LayoutSandbox.open();
 
         model = support.TestStation.simulated();
+
+        train = model.getLocByName(model.getLocList().get(0));
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownTheSandbox() throws Exception
+    {
+        if (sandbox != null) sandbox.close();
     }
 
     /**
-     * The tail covers exactly the segments the spec says it covers, on every generated railway.
-     *
-     * The three rules, restated: walk back one segment at a time while the train has length left;
-     * stop where more than one way in exists; stop at any segment without a positive length.
+     * The tail covers exactly the segments the spec says it covers, on every generated railway: walk back one segment
+     * at a time while the train has length left, and stop at any segment without a positive length.
      */
     @Test
     public void testTheTailMatchesTheSpecOnRandomLines() throws Exception
@@ -75,51 +77,37 @@ public class testLengthRulesUnderRandomLayouts
             Random random = new Random(seed);
 
             int hops = 1 + random.nextInt(6);
-
             int trainLength = 1 + random.nextInt(20);
 
-            List<Integer> lengths = new ArrayList<>();
+            // A third of the segments are left unmeasured on purpose: the case the rules are most specific about, and
+            // the one a hand-written fixture forgets.
+            List<Integer> lengths = segments(random, hops, 3, 8);
 
-            for (int i = 0; i < hops; i++)
-            {
-                // A third of segments are left unmeasured on purpose - that is the case the rules are
-                // most specific about, and the one a hand-written fixture forgets.
-                lengths.add(random.nextInt(3) == 0 ? 0 : 1 + random.nextInt(8));
-            }
+            Layout layout = aLine(lengths, trainLength);
 
-            Chain chain = straightChain(lengths, trainLength);
-
-            Map<Edge, Locomotive> covered = chain.layout.edgesCoveredByStandingTrains();
-
-            // THE SPEC, computed here rather than read from the code.  The chain runs
-            // hop[0] -> hop[1] -> ... -> berth, so walking back from the berth is the reverse order.
+            // THE SPEC, computed here rather than read from the code, back from the berth.
             Set<Edge> expected = new LinkedHashSet<>();
 
             int remaining = trainLength;
 
-            for (int i = chain.hops.size() - 1; i >= 0 && remaining > 0; i--)
+            for (int i = hops - 1; i >= 0 && remaining > 0 && lengths.get(i) > 0; i--)
             {
-                Edge segment = chain.hops.get(i);
+                expected.add(layout.getEdge("P" + i, "P" + (i + 1)));
 
-                if (segment.getLength() <= 0) break;
-
-                expected.add(segment);
-
-                remaining -= segment.getLength();
+                remaining -= lengths.get(i);
             }
 
-            assertEquals(covered.keySet(), expected,
+            Set<Edge> covered = layout.edgesCoveredByStandingTrains().keySet();
+
+            assertEquals(covered, expected,
                 "seed " + seed + ": a train of " + trainLength + " on segments " + lengths
-                + " covers " + names(covered.keySet()) + ", but the spec says " + names(expected));
+                + " covers " + names(covered) + ", but the spec says " + names(expected));
         }
     }
 
     /**
-     * A tail never reaches past a fork, however long the train is.
-     *
-     * Stated as its own property because it is the limit Adam accepted knowingly, and a limit that
-     * quietly stops holding is worse than one that was never there: it would start blocking track on a
-     * guess, and a guess that refuses still stops a train.
+     * A tail never reaches past a fork, however long the train is.  A property of its own because it is the limit Adam
+     * accepted knowingly: were it to stop holding, track would be blocked on a guess, and that still stops a train.
      */
     @Test
     public void testNoTailEverCrossesAFork() throws Exception
@@ -131,36 +119,20 @@ public class testLengthRulesUnderRandomLayouts
             // Long enough that an unlimited walk would certainly run past the fork.
             int trainLength = 20 + random.nextInt(80);
 
-            Layout layout = new Layout(model);
-
-            String tag = "_rf" + seed;
-
-            Point berth = point(layout, "RBERTH" + tag, true);
-            Point throat = point(layout, "RTHROAT" + tag, false);
-
-            Edge leadIn = layout.createEdge(throat.getName(), berth.getName());
-
-            leadIn.setLength(1 + random.nextInt(3));
+            TrackPlan plan = TrackPlan.on(model, SENSORS).stations("BERTH").plain("THROAT")
+                .rail("THROAT", "BERTH", 1 + random.nextInt(3));
 
             // Two or three ways into the throat.
             List<Edge> arms = new ArrayList<>();
 
             for (int i = 0; i < 2 + random.nextInt(2); i++)
             {
-                Point arm = point(layout, "RARM" + tag + "_" + i, false);
+                plan.plain("ARM " + i).rail("ARM " + i, "THROAT", 1 + random.nextInt(9));
 
-                Edge in = layout.createEdge(arm.getName(), throat.getName());
-
-                in.setLength(1 + random.nextInt(9));
-
-                arms.add(in);
+                arms.add(plan.layout().getEdge("ARM " + i, "THROAT"));
             }
 
-            Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-            loc.setTrainLength(trainLength);
-
-            berth.setLocomotive(loc);
+            Layout layout = plan.stands(train, trainLength, "BERTH").layout();
 
             Map<Edge, Locomotive> covered = layout.edgesCoveredByStandingTrains();
 
@@ -172,17 +144,15 @@ public class testLengthRulesUnderRandomLayouts
                     + " and the graph cannot say which");
             }
 
-            assertTrue(covered.containsKey(leadIn),
+            assertTrue(covered.containsKey(layout.getEdge("THROAT", "BERTH")),
                 "seed " + seed + ": the deterministic hop before the fork is not covered, so this"
                 + " property is passing because nothing is covered at all");
         }
     }
 
     /**
-     * A train is admitted to a berth exactly when it fits in the measured room.
-     *
-     * The spec, restated: count back from the berth, stop at unmeasured track, and judge on what was
-     * counted - unless nothing was measured at all, in which case do not judge.
+     * A train is admitted to a berth exactly when it fits in the measured room: count back from the berth, stop at
+     * unmeasured track, and judge on what was counted, unless nothing was.
      */
     @Test
     public void testTheBerthRuleMatchesTheSpecOnRandomRunIns() throws Exception
@@ -192,39 +162,26 @@ public class testLengthRulesUnderRandomLayouts
             Random random = new Random(2000 + seed);
 
             int hops = 1 + random.nextInt(4);
-
             int trainLength = 1 + random.nextInt(15);
 
-            List<Integer> lengths = new ArrayList<>();
+            List<Integer> lengths = segments(random, hops, 4, 6);
 
-            for (int i = 0; i < hops; i++)
-            {
-                lengths.add(random.nextInt(4) == 0 ? 0 : 1 + random.nextInt(6));
-            }
+            Layout layout = aLine(lengths, trainLength);
 
-            Chain chain = straightChain(lengths, trainLength);
-
-            chain.berth.setTerminus(true);
+            layout.getPoint("P" + hops).setTerminus(true);
 
             // THE SPEC, again computed rather than read.
             int measured = 0;
 
-            for (int i = chain.hops.size() - 1; i >= 0; i--)
-            {
-                if (chain.hops.get(i).getLength() <= 0) break;
+            for (int i = hops - 1; i >= 0 && lengths.get(i) > 0; i--) measured += lengths.get(i);
 
-                measured += chain.hops.get(i).getLength();
-            }
+            boolean shouldFit = measured == 0 || trainLength <= measured;
 
-            boolean shouldBeJudged = measured > 0;
-
-            boolean shouldFit = !shouldBeJudged || trainLength <= measured;
-
-            boolean allowed = chain.layout.isPathClear(chain.hops, chain.loc, false);
+            boolean allowed = layout.isPathClear(TrackPlan.path(layout, points(hops)), train, false);
 
             assertEquals(allowed, shouldFit,
                 "seed " + seed + ": a train of " + trainLength + " into segments " + lengths
-                + " (measured room " + measured + (shouldBeJudged ? "" : ", nothing measured")
+                + " (measured room " + measured + (measured > 0 ? "" : ", nothing measured")
                 + ") was " + (allowed ? "admitted" : "refused")
                 + " but the spec says it should be " + (shouldFit ? "admitted" : "refused"));
         }
@@ -232,91 +189,46 @@ public class testLengthRulesUnderRandomLayouts
 
     // ---------------------------------------------------------------- fixtures
 
-    private static final class Chain
+    /** This many segments in travel order, one in `unmeasuredIn` of them unmeasured (0), the rest up to `longest`. */
+    private static List<Integer> segments(Random random, int hops, int unmeasuredIn, int longest)
     {
-        private Layout layout;
-        private List<Edge> hops;
-        private Point berth;
-        private Locomotive loc;
+        List<Integer> lengths = new ArrayList<>();
+
+        for (int i = 0; i < hops; i++) lengths.add(random.nextInt(unmeasuredIn) == 0 ? 0 : 1 + random.nextInt(longest));
+
+        return lengths;
     }
 
-    /**
-     * A straight chain of points joined by segments of the given lengths, train standing at the end.
-     *
-     * @param lengths the segment lengths in travel order, 0 meaning unmeasured
-     * @param trainLength how long the train at the far end is
-     * @return the built chain
-     * @throws Exception on a failure to build
-     */
-    private Chain straightChain(List<Integer> lengths, int trainLength) throws Exception
+    /** P0, P1 and so on in a line, joined by segments of these lengths, the train standing at the last. */
+    private static Layout aLine(List<Integer> lengths, int trainLength) throws Exception
     {
-        Layout layout = new Layout(model);
+        String[] points = points(lengths.size());
 
-        String tag = "_c" + (addresses++);
+        TrackPlan line = TrackPlan.on(model, SENSORS).stations(points[0], points[lengths.size()]);
 
-        List<Point> points = new ArrayList<>();
+        for (int i = 1; i < lengths.size(); i++) line.plain(points[i]);
 
-        for (int i = 0; i <= lengths.size(); i++)
-        {
-            points.add(point(layout, "P" + i + tag, i == 0 || i == lengths.size()));
-        }
+        for (int i = 0; i < lengths.size(); i++) line.rail(points[i], points[i + 1], lengths.get(i));
 
-        List<Edge> hops = new ArrayList<>();
-
-        for (int i = 0; i < lengths.size(); i++)
-        {
-            Edge hop = layout.createEdge(points.get(i).getName(), points.get(i + 1).getName());
-
-            hop.setLength(lengths.get(i));
-
-            hops.add(hop);
-        }
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        loc.setTrainLength(trainLength);
-
-        Point berth = points.get(points.size() - 1);
-
-        berth.setLocomotive(loc);
-
-        Chain chain = new Chain();
-
-        chain.layout = layout;
-        chain.hops = hops;
-        chain.berth = berth;
-        chain.loc = loc;
-
-        return chain;
+        return line.stands(train, trainLength, points[lengths.size()]).layout();
     }
 
-    private Point point(Layout layout, String name, boolean destination) throws Exception
+    /** The points of a line of this many segments, in travel order. */
+    private static String[] points(int hops)
     {
-        org.traincontrol.marklin.MarklinFeedback sensor = model.newFeedback(addresses++, null);
+        String[] points = new String[hops + 1];
 
-        model.setFeedbackState(sensor.getName(), false);
+        for (int i = 0; i <= hops; i++) points[i] = "P" + i;
 
-        layout.createPoint(name, destination, sensor.getName());
-
-        return layout.getPoint(name);
+        return points;
     }
 
-    private String names(java.util.Collection<Edge> edges)
+    private static Set<String> names(Collection<Edge> edges)
     {
-        List<String> out = new ArrayList<>();
+        Set<String> out = new TreeSet<>();
 
-        for (Edge e : edges) out.add(e.getName());
+        for (Edge edge : edges) out.add(edge.getName());
 
-        java.util.Collections.sort(out);
-
-        return out.toString();
-    }
-    /**
-     * Puts the layout preference back where it was.
-     */
-    @org.testng.annotations.AfterClass(alwaysRun = true)
-    public static void tearDownTheSandbox() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
+        return out;
     }
 }

@@ -390,8 +390,7 @@ public class testStandingTrains
         testLaterSensors.rail(railway, "Q", "Z", "Qp Z", 1, 1).getEnd().setX(1);
         testLaterSensors.rail(railway, "CH", "Z", "1:11,3 Z", 1, 1);
 
-        String[] cases =
-        {
+        assertRefused(railway,
             // came along | length | leaves along | refused
             "CH,NA in | 5 | NA out,NB | true | the other leg, a car on its own",
             "CH,NA in | 4 | NA out,NB | true | the last car stands on the switch itself",
@@ -420,21 +419,15 @@ public class testStandingTrains
             " | 2 | NA in,NB,LW2 | false | the same, its cars short of that switch",
             "J,CH,NA in | 7 | NA in,NB,LW2 | true | the same leg, driven",
             "CH,NA in | 7 | NA in,NB,LW3 | true | longer than its road, and every way on behind it lies on one leg",
-            "CH,NA in | 6 | NA in,NB,LW3 | false | the same, its cars short of that switch"
-        };
-        String[] byEveryWay =
-        {
+            "CH,NA in | 6 | NA in,NB,LW3 | false | the same, its cars short of that switch");
+        assertRefused(railway,
             " | 4 | NA in,NB,LW4 | true | put down, and it moves the switch under it whichever way it came (OB-761)",
             " | 3 | NA in,NB,LW4 | false | the same, its cars short of that switch",
             " | 0 | NA in,NB,LW4 | false | the same, and nobody filled in its length",
             " | 5 | NA in,NB,LW5 | false | put down, and straight across from one of the ways in",
             " | 5 | NA in,NB,LW7 | false | the same, from another of them",
             "NB,NA in | 5 | NA in,NB,LW5 | true | the same, known to have come by another",
-            "CH,NA in | 8 | NA in,NB,LW6 | false | longer than its road, and the ways part behind it: not asked"
-        };
-
-        assertRefused(railway, cases);
-        assertRefused(railway, byEveryWay);
+            "CH,NA in | 8 | NA in,NB,LW6 | false | longer than its road, and the ways part behind it: not asked");
         testLaterSensors.rail(railway, "CH", "LW4", "1:12,3 1:12,2 1:11,2 1:10,2", 5, 1, 1, 1);
         // Over a crossing on 1:11,2 and 1:11,3, about 1:12,3 and back over it
         List<String> round = Arrays.asList("1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2".split(" "));

@@ -12,6 +12,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import support.Components;
+import support.MainWindow;
 import support.SettingsWindow;
 
 /** The Railway Name box on the Notes tab of the Locomotive Settings window (FR-180). */
@@ -30,7 +31,7 @@ public class testTheLocomotiveSettingsRailwayBox extends support.SettingsClass
     public void tidy() throws Exception
     {
         SettingsWindow.closeIfOpen();
-        SettingsWindow.power(ui, fixture.model, false);
+        MainWindow.power(ui, fixture.model, false);
         fixture.quiet();
     }
 
@@ -193,15 +194,10 @@ public class testTheLocomotiveSettingsRailwayBox extends support.SettingsClass
     {
         Locomotive loc = open("Alpha", "Alpha", "Beta");
 
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(
             () -> SettingsWindow.part("settings.strip", javax.swing.JLabel.class).isVisible()), 8000), "the window did not lock");

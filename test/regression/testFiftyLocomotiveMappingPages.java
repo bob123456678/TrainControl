@@ -1,18 +1,23 @@
 package regression;
 
-import org.traincontrol.util.Preference;
+import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
-import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import support.Answering;
+import support.Components;
 import support.Display;
-import support.Reflect;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.SandboxedWindow;
+import support.TestStation;
 
 /**
  * The locomotive mapping pages stop at fifty, in the method as well as in the menu (FR-033, MT-383):
@@ -24,14 +29,13 @@ import support.Reflect;
  */
 public class testFiftyLocomotiveMappingPages
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static TrainControlUI ui;
 
     private static int pagesWere;
 
-    /** What the user-wide store said before this class ran; -1 when it said nothing. */
-    private static int storedWas;
+    /** What the user-wide store said before this class ran, or null when it said nothing. */
+    private static String storedWas;
 
     /** Builds the window on a throwaway layout. */
     @BeforeClass
@@ -39,20 +43,15 @@ public class testFiftyLocomotiveMappingPages
     {
         Display.needed("the mapping pages live on a window");
 
-        sandbox = support.LayoutSandbox.open();
+        WINDOW.hold(LayoutSandbox.open());
 
-        model = support.TestStation.simulated();
+        ui = WINDOW.openWindow(TestStation.simulated());
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
-
-        support.SandboxedWindow.wire(ui, model);
-
-        pagesWere = pages();
+        pagesWere = ui.getNumLocMappings();
 
         // AND WHAT THE STORE SAYS, because the passing path is not the only path: under the mutation this class
         // documents, `addLocMappingPage` succeeds and writes 51 to the store before the assertion can object.
-        storedWas = TrainControlUI.getPrefs()
-            .getInt(Preference.LOC_MAPPING_PAGES.key, -1);
+        storedWas = TrainControlUI.getPrefs().get(Preference.LOC_MAPPING_PAGES.key, null);
     }
 
     /**
@@ -64,34 +63,20 @@ public class testFiftyLocomotiveMappingPages
     {
         try
         {
-            if (ui != null)
-            {
-                final int back = pagesWere;
+            if (ui == null) return;
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> setPages(back));
+            MainWindow.setPageCount(ui, pagesWere);
 
-                // AND THE STORE GOES BACK TO WHAT IT SAID, whether or not this class changed it: `alwaysRun`, so a
-                // failed or mutated run undoes it too.
-                java.util.prefs.Preferences store =
-                    TrainControlUI.getPrefs();
+            // AND THE STORE GOES BACK TO WHAT IT SAID, whether or not this class changed it: `alwaysRun`, so a
+            // failed or mutated run undoes it too.
+            Preferences store = TrainControlUI.getPrefs();
 
-                if (storedWas < 0)
-                {
-                    store.remove(Preference.LOC_MAPPING_PAGES.key);
-                }
-                else if (store.getInt(Preference.LOC_MAPPING_PAGES.key, -1) != storedWas)
-                {
-                    store.putInt(Preference.LOC_MAPPING_PAGES.key, storedWas);
-                }
-
-                final TrainControlUI closing = ui;
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+            if (storedWas == null) store.remove(Preference.LOC_MAPPING_PAGES.key);
+            else store.put(Preference.LOC_MAPPING_PAGES.key, storedWas);
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            WINDOW.close();
         }
     }
 
@@ -106,12 +91,11 @@ public class testFiftyLocomotiveMappingPages
     {
         final int ceiling = LocomotiveKeyboardPages.MAX_LOC_MAPPINGS;
 
-        // AT THE CEILING BY REFLECTION, NOT BY FILLING: `addLocMappingPage` writes the page count into the user-wide
-        // Java Preferences on every successful add.  Setting the count directly touches no preference.  A deliberately
-        // broken run (the guard deleted) can still leave 51 behind.
-        setPages(ceiling);
+        // SET, NOT FILLED: `addLocMappingPage` writes the page count into the user-wide Java Preferences on every
+        // successful add, and setting the count touches no preference.
+        MainWindow.setPageCount(ui, ceiling);
 
-        assertEquals(pages(), ceiling,
+        assertEquals(ui.getNumLocMappings(), ceiling,
             "the page count could not be set to the ceiling, so nothing below is being asked at it");
 
         // THE AFFORDANCE: what the menu grays itself on.
@@ -119,116 +103,31 @@ public class testFiftyLocomotiveMappingPages
             "at " + ceiling + " pages the window still says another may be added, so the menu item"
             + " that asks this stays live at the ceiling (FR-033)");
 
-        // AND THE GUARD, a separate rule and not the menu's manners, called directly: the count must not move.  ON A
-        // DAEMON THREAD, because the refusal is a MODAL DIALOG and invokeAndWait would deadlock in its loop.
-        int atTheCeiling = pages();
-
-        Thread refusing = new Thread(() -> ui.locMappingPages().addLocMappingPage(ui));
+        // AND THE GUARD, a separate rule and not the menu's manners, called directly: it says why, which a guard that
+        // returns quietly would not, and the count does not move.  On a thread of its own, so that a refusal that
+        // never returns is seen rather than waited for.
+        final Thread refusing = new Thread(() -> ui.locMappingPages().addLocMappingPage(ui));
 
         refusing.setDaemon(true);
 
-        refusing.start();
+        try (Answering answering = Answering.start(message -> null))
+        {
+            refusing.start();
 
-        // The dialog is the refusal, so it is asserted rather than merely dismissed: a guard that returns quietly would
-        // pass a count check.
-        java.awt.Window refusal = waitForDialog(12000);
+            assertTrue(Components.waitFor(() -> answering.asked().contains(I18n.f("page.ui.errorTooManyPages", ceiling)), 12000),
+                "at the ceiling, addLocMappingPage neither added a page nor said anything - no dialog"
+                + " appeared within twelve seconds. A guard that refuses in silence leaves the operator"
+                + " pressing an item that does nothing.  Said: " + answering.asked());
 
-        assertNotNull(refusal,
-            "at the ceiling, addLocMappingPage neither added a page nor said anything - no dialog"
-            + " appeared within twelve seconds. A guard that refuses in silence leaves the operator"
-            + " pressing an item that does nothing.");
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> refusal.dispose());
-
-        refusing.join(12000);
+            refusing.join(12000);
+        }
 
         assertFalse(refusing.isAlive(), "the refusal did not return after its dialog was closed");
 
-        assertEquals(pages(), atTheCeiling,
+        assertEquals(ui.getNumLocMappings(), ceiling,
             "addLocMappingPage added a " + (ceiling + 1) + "th page when called directly. The menu"
             + " greys itself on canAddLocMappingPage, but that is one caller's manners - the method is"
             + " public and refuses on its own account, which is the half of FR-033 a test of the"
             + " greying alone would miss.");
-    }
-
-    /**
-     * The refusal dialog, identified by what it says, or null if it does not appear in time.  NOT "the first showing
-     * dialog": another warning would satisfy it and then be DISPOSED by the caller.  Matched on the message, read in
-     * the language the application runs in, since the title comes from the look and feel.
-     */
-    private static java.awt.Window waitForDialog(long ceilingMs) throws Exception
-    {
-        long deadline = System.currentTimeMillis() + ceilingMs;
-
-        String refusal = org.traincontrol.util.I18n.f("page.ui.errorTooManyPages",
-            LocomotiveKeyboardPages.MAX_LOC_MAPPINGS);
-
-        while (System.currentTimeMillis() < deadline)
-        {
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof java.awt.Dialog && w.isShowing() && says(w, refusal)) return w;
-            }
-
-            Thread.sleep(50);
-        }
-
-        return null;
-    }
-
-    /** Whether a dialog carries this sentence anywhere inside it, found by walking its component tree. */
-    private static boolean says(java.awt.Component inside, String sentence)
-    {
-        // THE OPTION PANE'S OWN MESSAGE FIRST: the rendered labels may be wrapped, split or marked up.
-        if (inside instanceof javax.swing.JOptionPane
-            && sentence.equals(String.valueOf(((javax.swing.JOptionPane) inside).getMessage())))
-        {
-            return true;
-        }
-
-        if (inside instanceof javax.swing.JLabel
-            && ((javax.swing.JLabel) inside).getText() != null
-            && ((javax.swing.JLabel) inside).getText().contains(sentence))
-        {
-            return true;
-        }
-
-        if (inside instanceof java.awt.Container)
-        {
-            for (java.awt.Component child : ((java.awt.Container) inside).getComponents())
-            {
-                if (says(child, sentence)) return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * How many mapping pages the window has now, through the door the rest of the program uses, NOT BY REFLECTION: a
-     * renamed field would skip the whole class from `@BeforeClass` and the suite would read green.
-     */
-    private static int pages()
-    {
-        return ui.getNumLocMappings();
-    }
-
-    /** Sets the window's page count without touching the stored preference, which is user-wide and outlives the JVM. */
-    private static void setPages(int to)
-    {
-        try
-        {
-            Reflect.set(TrainControlUI.class, ui, "numLocMappings", to);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            // FAIL, NOT SKIP: this is the only way the class reaches the ceiling, so a miss means the claim is not
-            // being asked.  If `numLocMappings` is renamed, set the count some other way; do not delete the claim.
-            throw new AssertionError("this class sets the page count by reflection because nothing"
-                + " public does it, and the field it needs is gone: " + e + ". The ceiling claim"
-                + " cannot be asked without it - give the window a way to set the count, or point"
-                + " this at the new field. Do not let it skip: the mutation it guards against is one"
-                + " that lets a person add a fifty-first mapping page.");
-        }
     }
 }

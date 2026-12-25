@@ -1,7 +1,28 @@
 package regression;
 
+import java.awt.Container;
+import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
+import javax.swing.Icon;
+import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.JTable;
 import javax.swing.UIManager;
+import javax.swing.filechooser.FileSystemView;
+import javax.swing.table.TableColumnModel;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
@@ -10,9 +31,14 @@ import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
+import support.Components;
+import support.Display;
 import support.Reflect;
+import support.SourceOf;
+import support.Trees;
 
 /**
  * Swing's own words - a popup's title and buttons, the file chooser's buttons - are in TrainControl's language
@@ -22,6 +48,8 @@ import support.Reflect;
  */
 public class testSwingSpeaksOurLanguage
 {
+    private static final String NEEDED = "a look and feel needs a display";
+
     /** Swing's word to TrainControl's message key, for the words every popup and file chooser shows. */
     private static final String[][] SHOWN = {
         {"OptionPane.messageDialogTitle", "swing.optionPane.messageTitle"},
@@ -60,9 +88,7 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testAFirstPopupInGermanLeavesThePopupsButtonsInOurLanguage() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
-
-        ApplicationLook.installLookAndFeel();
+        installTheLook();
 
         Locale was = I18n.getLocale();
         String yes = I18n.t("ui.yes");
@@ -73,7 +99,7 @@ public class testSwingSpeaksOurLanguage
 
             assertNotEquals(I18n.t("ui.yes"), yes, "precondition: German's Yes is the one on show");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> new javax.swing.JOptionPane("A first popup").getUI());
+            Components.run(() -> new JOptionPane("A first popup").getUI());
         }
         finally
         {
@@ -94,34 +120,15 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testAPopupSpeaksDanishWhereSwingCannot() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
-
-        Locale was = I18n.getLocale();
-
-        try
+        inDanish(() ->
         {
-            I18n.setLocale(new Locale("da"));
-
             assertEquals(I18n.t("swing.optionPane.inputTitle"), "Indtastning", "precondition: the Danish messages are not"
                 + " the ones on show");
 
-            speak();
-
-            for (String[] word : SHOWN)
-            {
-                // ASKED IN ENGLISH, as a popup on an English computer asks
-                assertEquals(UIManager.getString(word[0], Locale.ENGLISH), I18n.t(word[1]), word[0] + " is Swing's own"
-                    + " word rather than TrainControl's Danish (OB-318)");
-            }
-        }
-        finally
-        {
-            I18n.setLocale(was);
-
-            speak();
-        }
+            assertTheWordsAreOurs(SHOWN, "OB-318");
+        });
     }
 
     /**
@@ -133,9 +140,7 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheInstallPutsTheWords() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
-
-        ApplicationLook.installLookAndFeel();
+        installTheLook();
 
         assertNotEquals(I18n.t("swing.fileChooser.openTip"), "Open selected file", "precondition: TrainControl's words"
             + " for the tooltip are Swing's, so this cannot tell whose are on show");
@@ -156,36 +161,18 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheChoosersRarerWordsAreOurs() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
-
-        Locale was = I18n.getLocale();
-
-        try
+        inDanish(() ->
         {
-            I18n.setLocale(new Locale("da"));
+            assertTheWordsAreOurs(RARER, "RSA37-C3");
 
-            speak();
-
-            for (String[] word : RARER)
-            {
-                assertEquals(UIManager.getString(word[0], Locale.ENGLISH), I18n.t(word[1]), word[0] + " is Swing's own"
-                    + " word rather than TrainControl's Danish (RSA37-C3)");
-            }
-
-            assertEquals(java.text.MessageFormat.format(UIManager.getString("FileChooser.win32.newFolder.subsequent"), "2"),
+            assertEquals(MessageFormat.format(UIManager.getString("FileChooser.win32.newFolder.subsequent"), "2"),
                 "Ny mappe (2)", "a second new folder is not numbered");
 
-            assertEquals(java.text.MessageFormat.format(UIManager.getString("FileChooser.renameErrorFileExistsText"),
+            assertEquals(MessageFormat.format(UIManager.getString("FileChooser.renameErrorFileExistsText"),
                 "spor.json").indexOf("spor.json"), 0, "the rename error does not name the file");
-        }
-        finally
-        {
-            I18n.setLocale(was);
-
-            speak();
-        }
+        });
     }
 
     /**
@@ -200,49 +187,46 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testEveryFileChooserSkipsTheShellsFolders() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
+        JFileChooser made = Components.onTheEventThread(QuickFileChooser::new);
 
-        final javax.swing.JFileChooser[] made = new javax.swing.JFileChooser[1];
+        Method usesShellFolder = Class.forName("sun.swing.FilePane").getMethod("usesShellFolder", JFileChooser.class);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new org.traincontrol.gui.widgets.QuickFileChooser());
-
-        java.lang.reflect.Method usesShellFolder = Class.forName("sun.swing.FilePane")
-            .getMethod("usesShellFolder", javax.swing.JFileChooser.class);
-
-        assertEquals(usesShellFolder.invoke(null, made[0]), Boolean.FALSE, "TrainControl's file chooser asks the shell for"
+        assertEquals(usesShellFolder.invoke(null, made), Boolean.FALSE, "TrainControl's file chooser asks the shell for"
             + " its Look In list itself, which costs a second or more each time it is built or changes folder (OB-323)");
 
         Object shell = Class.forName("sun.awt.shell.ShellFolder").getMethod("get", String.class)
             .invoke(null, "fileChooserComboBoxFolders");
 
-        if (!(shell instanceof java.io.File[]))
+        if (!(shell instanceof File[]))
         {
             throw new SkipException("the shell gives no Look In list here, so there is nothing to compare it with");
         }
 
-        final java.io.File here = new java.io.File("src").getAbsoluteFile();
+        final File here = new File("src").getAbsoluteFile();
 
-        final java.util.List<String> listed = new java.util.ArrayList<>();
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        List<String> listed = Components.onTheEventThread(() ->
         {
-            javax.swing.JFileChooser chooser = new org.traincontrol.gui.widgets.QuickFileChooser(here.getPath());
+            JFileChooser chooser = new QuickFileChooser(here.getPath());
 
-            javax.swing.JComboBox<?> lookIn = lookInOf(chooser);
+            JComboBox<?> lookIn = lookInOf(chooser);
+
+            List<String> names = new ArrayList<>();
 
             for (int i = 0; lookIn != null && i < lookIn.getItemCount(); i++)
             {
-                listed.add(chooser.getFileSystemView().getSystemDisplayName((java.io.File) lookIn.getItemAt(i)));
+                names.add(chooser.getFileSystemView().getSystemDisplayName((File) lookIn.getItemAt(i)));
             }
+
+            return names;
         });
 
-        java.util.List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
 
-        for (java.io.File place : (java.io.File[]) shell)
+        for (File place : (File[]) shell)
         {
-            String name = javax.swing.filechooser.FileSystemView.getFileSystemView().getSystemDisplayName(place);
+            String name = FileSystemView.getFileSystemView().getSystemDisplayName(place);
 
             if (!listed.contains(name)) missing.add(name);
         }
@@ -253,20 +237,15 @@ public class testSwingSpeaksOurLanguage
         assertTrue(listed.contains(here.getName()), "the chooser's Look In list does not name the folder it is in: "
             + listed);
 
-        java.util.regex.Pattern plain = java.util.regex.Pattern.compile("new\\s+(?:javax\\.swing\\.)?JFileChooser\\s*\\(");
+        Pattern plain = Pattern.compile("new\\s+(?:javax\\.swing\\.)?JFileChooser\\s*\\(");
 
-        java.util.List<String> found = new java.util.ArrayList<>();
+        List<String> found = new ArrayList<>();
 
-        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(java.nio.file.Paths.get("src")))
+        for (Map.Entry<String, String> file : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files::iterator)
-            {
-                if (!file.toString().endsWith(".java") || file.endsWith("QuickFileChooser.java")) continue;
+            if (file.getKey().endsWith("/QuickFileChooser.java")) continue;
 
-                String text = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8);
-
-                if (plain.matcher(text).find()) found.add(file.getFileName().toString());
-            }
+            if (plain.matcher(file.getValue()).find()) found.add(SourceOf.nameOf(file.getKey()));
         }
 
         assertEquals(found.toString(), "[]", "a file chooser made as a plain JFileChooser lists Windows' shell folders"
@@ -283,43 +262,41 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testAShortcutToAFolderOpensTheFolder() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        Display.needed(NEEDED);
 
-        java.nio.file.Path base = java.nio.file.Files.createTempDirectory("tc-shortcut");
+        Path base = Files.createTempDirectory("tc-shortcut");
 
         try
         {
-            java.nio.file.Path target = java.nio.file.Files.createDirectory(base.resolve("target"));
-            java.nio.file.Path link = base.resolve("to target.lnk");
+            Path target = Files.createDirectory(base.resolve("target"));
+            Path link = base.resolve("to target.lnk");
 
             Process made = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
                 "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('" + link.toString().replace("'", "''") + "');"
                 + " $s.TargetPath = '" + target.toString().replace("'", "''") + "'; $s.Save()")
                 .redirectErrorStream(true).start();
 
-            made.waitFor(60, java.util.concurrent.TimeUnit.SECONDS);
+            made.waitFor(60, TimeUnit.SECONDS);
 
-            if (!java.nio.file.Files.isRegularFile(link)) throw new SkipException("no Windows shortcut could be made here");
+            if (!Files.isRegularFile(link)) throw new SkipException("no Windows shortcut could be made here");
 
             ApplicationLook.installLookAndFeel();
 
-            final java.io.File[] landed = new java.io.File[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            File landed = Components.onTheEventThread(() ->
             {
-                javax.swing.JFileChooser chooser = new org.traincontrol.gui.widgets.QuickFileChooser(base.toString());
+                JFileChooser chooser = new QuickFileChooser(base.toString());
 
                 chooser.setCurrentDirectory(link.toFile());
 
-                landed[0] = chooser.getCurrentDirectory();
+                return chooser.getCurrentDirectory();
             });
 
-            assertEquals(new java.io.File(landed[0].getPath()).getCanonicalFile(), target.toFile().getCanonicalFile(), "a"
+            assertEquals(new File(landed.getPath()).getCanonicalFile(), target.toFile().getCanonicalFile(), "a"
                 + " shortcut to a folder did not open the folder in TrainControl's file chooser (RSA38-B2)");
         }
         finally
         {
-            deleteTree(base);
+            Trees.delete(base.toFile());
         }
     }
 
@@ -333,20 +310,12 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheDetailsViewHasTheShellsColumns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
+        final String here = new File("src").getAbsolutePath();
 
-        final String here = new java.io.File("src").getAbsolutePath();
-
-        final java.util.List<String> quick = new java.util.ArrayList<>();
-        final java.util.List<String> swing = new java.util.ArrayList<>();
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            quick.addAll(detailsHeadings(new org.traincontrol.gui.widgets.QuickFileChooser(here)));
-            swing.addAll(detailsHeadings(new javax.swing.JFileChooser(here)));
-        });
+        List<String> quick = Components.onTheEventThread(() -> detailsHeadings(new QuickFileChooser(here)));
+        List<String> swing = Components.onTheEventThread(() -> detailsHeadings(new JFileChooser(here)));
 
         assertFalse(swing.isEmpty(), "precondition: Swing's own chooser shows no details view here");
 
@@ -364,38 +333,23 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheShellIsAskedOnceAtATime() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
-
-        ApplicationLook.installLookAndFeel();
-
-        java.lang.reflect.Field counted = Reflect.field(org.traincontrol.gui.widgets.QuickFileChooser.class, "asked");
+        installTheLook();
 
         // AS THE WINDOW OPENS: nothing asked yet - any ask of the choosers before this one finished first
-        java.lang.reflect.Field asking = org.traincontrol.gui.widgets.QuickFileChooser.class.getDeclaredField("asking");
-        java.lang.reflect.Field places = org.traincontrol.gui.widgets.QuickFileChooser.class.getDeclaredField("places");
+        waitForTheAskUnderWay();
 
-        asking.setAccessible(true);
-        places.setAccessible(true);
+        Reflect.set(QuickFileChooser.class, null, "places", null);
 
-        Object under = asking.get(null);
-
-        if (under != null) ((java.util.concurrent.Future<?>) under).get(60, java.util.concurrent.TimeUnit.SECONDS);
-
-        places.set(null, null);
-
-        int before = ((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get();
+        int before = asked();
 
         // THE WINDOW'S OWN ASK, and a chooser at once, while it is under way - and two more after
-        org.traincontrol.gui.widgets.QuickFileChooser.askTheShellAhead();
+        QuickFileChooser.askTheShellAhead();
 
-        for (int i = 0; i < 3; i++)
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> lookInOf(new org.traincontrol.gui.widgets.QuickFileChooser()));
-        }
+        for (int i = 0; i < 3; i++) openAChooser();
 
-        int after = ((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get();
+        int asks = asked() - before;
 
-        assertEquals(after - before, 1, "the shell was asked for the Look In list " + (after - before) + " times for one"
+        assertEquals(asks, 1, "the shell was asked for the Look In list " + asks + " times for one"
             + " ask ahead and three choosers, with the drives the same (RSA38-C2)");
     }
 
@@ -409,74 +363,60 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheLookInListFollowsTheDesktop() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
-
-        Class<?> quick = org.traincontrol.gui.widgets.QuickFileChooser.class;
-
-        java.lang.reflect.Field desktops = quick.getDeclaredField("desktops");
-        java.lang.reflect.Field asking = quick.getDeclaredField("asking");
-        java.lang.reflect.Field counted = quick.getDeclaredField("asked");
-
-        desktops.setAccessible(true);
-        asking.setAccessible(true);
-        counted.setAccessible(true);
-
-        Object were = desktops.get(null);
+        Object were = Reflect.get(QuickFileChooser.class, null, "desktops");
 
         // AND THE REAL DESKTOP IS FOUND, which the stand-in below takes the place of
-        java.util.List<?> real = (java.util.List<?>) Reflect.method(quick, "theDesktops").invoke(null);
+        List<?> real = Reflect.call(QuickFileChooser.class, null, "theDesktops");
 
         assertFalse(real.isEmpty(), "TrainControl's file chooser finds no Desktop folder to follow (RSA40-C4)");
 
         for (Object desktop : real)
         {
-            assertTrue(((java.io.File) desktop).isDirectory(), "a Desktop found is no folder: " + desktop);
+            assertTrue(((File) desktop).isDirectory(), "a Desktop found is no folder: " + desktop);
         }
 
-        java.nio.file.Path standIn = java.nio.file.Files.createTempDirectory("tc-desktop");
+        Path standIn = Files.createTempDirectory("tc-desktop");
 
         try
         {
-            Object under = asking.get(null);
+            waitForTheAskUnderWay();
 
-            if (under != null) ((java.util.concurrent.Future<?>) under).get(60, java.util.concurrent.TimeUnit.SECONDS);
+            Reflect.set(QuickFileChooser.class, null, "desktops", Collections.singletonList(standIn.toFile()));
 
-            desktops.set(null, java.util.Collections.singletonList(standIn.toFile()));
+            QuickFileChooser.askTheShellAhead();
 
-            org.traincontrol.gui.widgets.QuickFileChooser.askTheShellAhead();
+            waitForTheAskUnderWay();
 
-            ((java.util.concurrent.Future<?>) asking.get(null)).get(60, java.util.concurrent.TimeUnit.SECONDS);
+            int before = asked();
 
-            int before = ((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get();
+            openAChooser();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> lookInOf(new org.traincontrol.gui.widgets.QuickFileChooser()));
-
-            assertEquals(((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get() - before, 0, "precondition:"
+            assertEquals(asked() - before, 0, "precondition:"
                 + " the shell was asked again with nothing changed");
 
-            java.nio.file.Files.write(standIn.resolve("saved.txt"), new byte[] {1});
+            Files.write(standIn.resolve("saved.txt"), new byte[] {1});
 
             standIn.toFile().setLastModified(standIn.toFile().lastModified() + 10000);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> lookInOf(new org.traincontrol.gui.widgets.QuickFileChooser()));
+            openAChooser();
 
-            assertEquals(((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get() - before, 0, "a file saved on"
+            assertEquals(asked() - before, 0, "a file saved on"
                 + " the Desktop had the shell asked again for a list that holds only folders (RSA40-C3)");
 
-            java.nio.file.Files.createDirectory(standIn.resolve("made"));
+            Files.createDirectory(standIn.resolve("made"));
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> lookInOf(new org.traincontrol.gui.widgets.QuickFileChooser()));
+            openAChooser();
 
-            assertEquals(((java.util.concurrent.atomic.AtomicInteger) counted.get(null)).get() - before, 1, "a folder made on"
+            assertEquals(asked() - before, 1, "a folder made on"
                 + " the Desktop did not have the shell asked again for the Look In list (RSA39-C1)");
         }
         finally
         {
-            desktops.set(null, were);
+            Reflect.set(QuickFileChooser.class, null, "desktops", were);
 
-            deleteTree(standIn);
+            Trees.delete(standIn.toFile());
         }
     }
 
@@ -489,32 +429,26 @@ public class testSwingSpeaksOurLanguage
     @Test
     public void testTheShellsIconsAreKept() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+        installTheLook();
 
-        ApplicationLook.installLookAndFeel();
+        final File file = new File("build.xml").getAbsoluteFile();
 
-        final java.io.File file = new java.io.File("build.xml").getAbsoluteFile();
+        Icon first = iconInANewChooser(file);
+        Icon second = iconInANewChooser(file);
 
-        final javax.swing.Icon[] icons = new javax.swing.Icon[2];
+        assertNotNull(first, "precondition: the shell gives " + file + " no icon");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            icons[0] = new org.traincontrol.gui.widgets.QuickFileChooser().getFileSystemView().getSystemIcon(file);
-            icons[1] = new org.traincontrol.gui.widgets.QuickFileChooser().getFileSystemView().getSystemIcon(file);
-        });
-
-        assertNotNull(icons[0], "precondition: the shell gives " + file + " no icon");
-
-        assertTrue(icons[0] == icons[1], "a second chooser asked the shell again for an icon the first was given (MT-692's"
+        assertTrue(first == second, "a second chooser asked the shell again for an icon the first was given (MT-692's"
             + " note)");
     }
 
     /** The headings of a chooser's details view, switched to it. */
-    private static java.util.List<String> detailsHeadings(javax.swing.JFileChooser chooser)
+    private static List<String> detailsHeadings(JFileChooser chooser)
     {
-        java.util.List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
 
-        java.awt.Component pane = componentOf(chooser, "sun.swing.FilePane");
+        Container pane = Components.inside(chooser, Container.class,
+            each -> each.getClass().getName().equals("sun.swing.FilePane"));
 
         if (pane == null) return out;
 
@@ -527,87 +461,91 @@ public class testSwingSpeaksOurLanguage
             return out;
         }
 
-        javax.swing.JTable table = tableIn((java.awt.Container) pane);
+        JTable table = Components.inside(pane, JTable.class);
 
         if (table == null) return out;
 
-        javax.swing.table.TableColumnModel columns = table.getColumnModel();
+        TableColumnModel columns = table.getColumnModel();
 
         for (int i = 0; i < columns.getColumnCount(); i++) out.add(String.valueOf(columns.getColumn(i).getHeaderValue()));
 
         return out;
     }
 
-    /** The first table inside a container - Swing's details view is one of its own subclasses. */
-    private static javax.swing.JTable tableIn(java.awt.Container container)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.JTable) return (javax.swing.JTable) child;
-
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.JTable deeper = tableIn((java.awt.Container) child);
-
-                if (deeper != null) return deeper;
-            }
-        }
-
-        return null;
-    }
-
-    /** The first component of a class, by its name, inside a container. */
-    private static java.awt.Component componentOf(java.awt.Container container, String className)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child.getClass().getName().equals(className)) return child;
-
-            if (child instanceof java.awt.Container)
-            {
-                java.awt.Component deeper = componentOf((java.awt.Container) child, className);
-
-                if (deeper != null) return deeper;
-            }
-        }
-
-        return null;
-    }
-
     /** A chooser's Look In list: the combo box whose items are folders. */
-    private static javax.swing.JComboBox<?> lookInOf(java.awt.Container container)
+    private static JComboBox<?> lookInOf(JFileChooser chooser)
     {
-        for (java.awt.Component child : container.getComponents())
+        return Components.inside(chooser, JComboBox.class,
+            each -> each.getItemCount() > 0 && each.getItemAt(0) instanceof File);
+    }
+
+    /** Builds a file chooser and reads its Look In list, as opening one does. */
+    private static void openAChooser()
+    {
+        Components.run(() -> lookInOf(new QuickFileChooser()));
+    }
+
+    /** The shell's icon for a file, asked of a chooser of its own. */
+    private static Icon iconInANewChooser(File file)
+    {
+        return Components.onTheEventThread(() -> new QuickFileChooser().getFileSystemView().getSystemIcon(file));
+    }
+
+    /** How often the choosers have asked the shell for the Look In list. */
+    private static int asked() throws Exception
+    {
+        return ((AtomicInteger) Reflect.get(QuickFileChooser.class, null, "asked")).get();
+    }
+
+    /** Waits up to a minute for the choosers' last ask of the shell to end; there may be none yet. */
+    private static void waitForTheAskUnderWay() throws Exception
+    {
+        Future<?> asking = (Future<?>) Reflect.get(QuickFileChooser.class, null, "asking");
+
+        if (asking != null) asking.get(60, TimeUnit.SECONDS);
+    }
+
+    private static void installTheLook() throws Exception
+    {
+        Display.needed(NEEDED);
+
+        ApplicationLook.installLookAndFeel();
+    }
+
+    /** Runs a claim with Swing speaking our Danish, and puts the language back. */
+    private static void inDanish(Components.Action claim) throws Exception
+    {
+        Locale was = I18n.getLocale();
+
+        try
         {
-            if (child instanceof javax.swing.JComboBox && ((javax.swing.JComboBox<?>) child).getItemCount() > 0
-                && ((javax.swing.JComboBox<?>) child).getItemAt(0) instanceof java.io.File)
-            {
-                return (javax.swing.JComboBox<?>) child;
-            }
+            I18n.setLocale(new Locale("da"));
 
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.JComboBox<?> deeper = lookInOf((java.awt.Container) child);
+            speak();
 
-                if (deeper != null) return deeper;
-            }
+            claim.run();
         }
+        finally
+        {
+            I18n.setLocale(was);
 
-        return null;
+            speak();
+        }
     }
 
     /** ApplicationLook.swingSpeaksOurLanguage, which is the window's. */
-    private static void speak() throws Exception
+    private static void speak()
     {
-        Reflect.method(ApplicationLook.class, "swingSpeaksOurLanguage").invoke(null);
+        Reflect.call(ApplicationLook.class, null, "swingSpeaksOurLanguage");
     }
 
-    /** Deletes a folder and everything in it. */
-    private static void deleteTree(java.nio.file.Path root) throws java.io.IOException
+    /** Each of Swing's words is our Danish one, asked in English as a popup on an English computer asks. */
+    private static void assertTheWordsAreOurs(String[][] words, String finding)
     {
-        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(root))
+        for (String[] word : words)
         {
-            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+            assertEquals(UIManager.getString(word[0], Locale.ENGLISH), I18n.t(word[1]), word[0] + " is Swing's own"
+                + " word rather than TrainControl's Danish (" + finding + ")");
         }
     }
 }

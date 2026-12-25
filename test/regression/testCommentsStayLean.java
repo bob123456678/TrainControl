@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,6 +18,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.SourceOf;
+import support.Store;
 
 /**
  * Comments stay lean (CLAUDE.md, "Comments stay lean"): history in a comment, comment blocks over 15 lines and review
@@ -117,12 +120,12 @@ public class testCommentsStayLean
     };
 
     /** The same two counts in `test/`, pinned apart from `src/` so a trim in one cannot pay for growth in the other. */
-    private static final int TEST_HISTORY_ALLOWED = 48;
+    private static final int TEST_HISTORY_ALLOWED = 42;
 
     private static final String[] TEST_HISTORY_BY_FILE = {
         "test/core/testAPastedTrainKeepsItsDirection.java (4)",
-        "test/core/testATrainCoversTheTrackBehindIt.java (2)",
-        "test/core/testATrainTooLongIsRefusedTheBerth.java (4)",
+        "test/core/testATrainCoversTheTrackBehindIt.java (1)",
+        "test/core/testATrainTooLongIsRefusedTheBerth.java (3)",
         "test/core/testAccessory.java (1)",
         "test/core/testAdvancedRoutes.java (1)",
         "test/core/testAtomicWrite.java (1)",
@@ -130,12 +133,10 @@ public class testCommentsStayLean
         "test/core/testAutonomyPathValidation.java (1)",
         "test/core/testCS2Message.java (2)",
         "test/core/testCommandRow.java (1)",
-        "test/core/testHomeStaging.java (2)",
         "test/core/testLayoutRenameKeys.java (1)",
         "test/core/testLayoutTiles.java (3)",
         "test/core/testLengthRulesUnderRandomLayouts.java (1)",
         "test/core/testLocomotive.java (1)",
-        "test/core/testMockCentralStation.java (1)",
         "test/core/testNetworkProxy.java (2)",
         "test/core/testNonReversibleTrains.java (4)",
         "test/core/testParseCS2Routes.java (3)",
@@ -147,19 +148,17 @@ public class testCommentsStayLean
         "test/regression/testEditorSurfaceRules.java (1)",
         "test/regression/testTheCheckerAgreesWithTheBuild.java (1)",
         "test/ui/testADirectionChangeIsNotSwallowed.java (1)",
-        "test/ui/testRouteCapture.java (1)",
     };
 
-    private static final int TEST_LONG_BLOCKS_ALLOWED = 3;
+    private static final int TEST_LONG_BLOCKS_ALLOWED = 2;
 
     private static final String[] TEST_LONG_BLOCKS_BY_FILE = {
         "test/core/testAutonomyDiagramReducer.java (1)",
         "test/core/testNonReversibleTrains.java (1)",
-        "test/regression/testPageIdsAreDurable.java (1)",
     };
 
     /** Adam's tracker ids, which comments may cite (CLAUDE.md); every other prefix in the store is a review id. */
-    private static final Set<String> TRACKER_PREFIXES = new HashSet<>(java.util.Arrays.asList("OB", "MT", "FR"));
+    private static final Set<String> TRACKER_PREFIXES = new HashSet<>(Arrays.asList("OB", "MT", "FR"));
 
     /** Review ids in comments, as they stand.  Lower it whenever some go; never raise it. */
     private static final int IDS_ALLOWED = 0;
@@ -375,14 +374,15 @@ public class testCommentsStayLean
 
         Map<String, int[]> pins = readPins();
 
+        Map<String, String> sources = SourceOf.textsUnder("src", ".java");
+
         List<String> failures = new ArrayList<>();
 
         for (Map.Entry<String, int[]> each : shapes.entrySet())
         {
             int[] pin = pins.get(each.getKey());
 
-            if (share && pin == null && isApiInterface(each.getKey(),
-                new String(Files.readAllBytes(new File(each.getKey()).toPath()), StandardCharsets.UTF_8))) continue;
+            if (share && pin == null && isApiInterface(each.getKey(), sources.get(each.getKey()))) continue;
 
             String failure = verdict(share, each.getKey(), each.getValue(), pin);
 
@@ -459,53 +459,57 @@ public class testCommentsStayLean
      * MUTATION: put a second `/**` line above any javadoc's first line, and this fails naming the file and line.
      */
     @Test
-    public void testNoJavadocIsMisshapen() throws Exception
+    public void testNoJavadocIsMisshapen()
     {
         List<String> found = new ArrayList<>();
 
         for (String tree : new String[] {"src", "test"})
         {
-            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(new File(tree).toPath()))
+            for (Map.Entry<String, String> file : SourceOf.textsUnder(tree, ".java").entrySet())
             {
-                for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) walk
-                    .filter(p -> p.toString().endsWith(".java")).sorted()::iterator)
-                {
-                    List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-
-                    for (int i = 0; i < lines.size(); i++)
-                    {
-                        if (lines.get(i).matches("^\\s*[^\\s/*].*/\\*\\*\\s*$"))
-                        {
-                            found.add(path + ":" + (i + 1) + " an opener after code on its line");
-                        }
-
-                        Matcher opener = Pattern.compile("^( *)/\\*\\*\\s*$").matcher(lines.get(i));
-
-                        if (!opener.matches()) continue;
-
-                        String inside = opener.group(1) + "  *";
-
-                        for (int j = i + 1; j < lines.size(); j++)
-                        {
-                            String line = lines.get(j);
-
-                            if (j == i + 1 && line.trim().startsWith("/**"))
-                            {
-                                found.add(path + ":" + (j + 1) + " a second opener");
-                            }
-                            else if (line.startsWith(inside) && !line.startsWith(" " + inside))
-                            {
-                                found.add(path + ":" + (j + 1) + " a line one column right");
-                            }
-
-                            if (line.trim().endsWith("*/")) break;
-                        }
-                    }
-                }
+                found.addAll(misshapen(file.getKey(), file.getValue().split("\n", -1)));
             }
         }
 
         assertTrue(found.isEmpty(), "javadocs out of shape: " + found);
+    }
+
+    /** Where a file's javadocs lose their shape, as `path:line what`. */
+    private static List<String> misshapen(String path, String[] lines)
+    {
+        List<String> found = new ArrayList<>();
+
+        for (int i = 0; i < lines.length; i++)
+        {
+            if (lines[i].matches("^\\s*[^\\s/*].*/\\*\\*\\s*$"))
+            {
+                found.add(path + ":" + (i + 1) + " an opener after code on its line");
+            }
+
+            Matcher opener = Pattern.compile("^( *)/\\*\\*\\s*$").matcher(lines[i]);
+
+            if (!opener.matches()) continue;
+
+            String inside = opener.group(1) + "  *";
+
+            for (int j = i + 1; j < lines.length; j++)
+            {
+                String line = lines[j];
+
+                if (j == i + 1 && line.trim().startsWith("/**"))
+                {
+                    found.add(path + ":" + (j + 1) + " a second opener");
+                }
+                else if (line.startsWith(inside) && !line.startsWith(" " + inside))
+                {
+                    found.add(path + ":" + (j + 1) + " a line one column right");
+                }
+
+                if (line.trim().endsWith("*/")) break;
+            }
+        }
+
+        return found;
     }
 
     /**
@@ -546,7 +550,7 @@ public class testCommentsStayLean
 
         names.addAll(pinned.keySet());
 
-        for (String file : new java.util.TreeSet<>(names))
+        for (String file : new TreeSet<>(names))
         {
             List<String> here = found.containsKey(file) ? found.get(file) : Collections.<String>emptyList();
 
@@ -594,27 +598,17 @@ public class testCommentsStayLean
     private void scanSource(String[] roots, Map<String, List<String>> history, Map<String, List<String>> longBlocks,
         Map<String, List<String>> ids, Map<String, int[]> shapes) throws IOException
     {
-        List<File> files = new ArrayList<>();
+        Map<String, String> files = new TreeMap<>();
 
-        for (String root : roots)
-        {
-            File dir = new File(root);
-
-            assertTrue(dir.isDirectory(), "cannot find " + dir.getAbsolutePath()
-                + " - this test reads the source, so it has to run from the project root");
-
-            collect(dir, files);
-        }
-
-        Collections.sort(files);
+        for (String root : roots) files.putAll(SourceOf.textsUnder(root, ".java"));
 
         Pattern idPattern = ids == null ? null : reviewIds();
 
-        for (File file : files)
+        for (Map.Entry<String, String> file : files.entrySet())
         {
-            String path = file.getPath().replace(File.separatorChar, '/');
+            String path = file.getKey();
 
-            String source = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+            String source = file.getValue();
 
             Map<Integer, String> historyLines = new LinkedHashMap<>();
 
@@ -666,7 +660,7 @@ public class testCommentsStayLean
         Set<String> prefixes = new TreeSet<>();
 
         // The part of a first-column ref before its dash is a prefix of review ids.
-        for (String line : support.Store.findings().split("\n"))
+        for (String line : Store.findings().split("\n"))
         {
             if (line.startsWith("#") || line.trim().isEmpty()) continue;
 
@@ -962,18 +956,5 @@ public class testCommentsStayLean
         }
 
         return Math.min(i + 1, source.length());
-    }
-
-    private void collect(File from, List<File> into)
-    {
-        File[] children = from.listFiles();
-
-        if (children == null) return;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) collect(child, into);
-            else if (child.getName().endsWith(".java")) into.add(child);
-        }
     }
 }

@@ -250,12 +250,11 @@ public class testWrappingOptionPaneUI
         }
         finally
         {
-            onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 if (was == null) System.clearProperty("flatlaf.uiScale");
                 else System.setProperty("flatlaf.uiScale", was);
                 UIManager.setLookAndFeel(look);
-                return null;
             });
         }
     }

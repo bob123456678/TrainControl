@@ -108,7 +108,7 @@ public class testTheAutonomyEditorWearsTheStandard
 
             final JDialog open = dialog;
 
-            Components.onTheEventThread(() -> { open.dispose(); return null; });
+            Components.run(() -> open.dispose());
         }
         finally
         {

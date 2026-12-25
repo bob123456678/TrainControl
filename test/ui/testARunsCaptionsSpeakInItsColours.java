@@ -1,28 +1,43 @@
 package ui;
 
 import java.awt.Color;
-import java.lang.reflect.Field;
+import java.awt.Component;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import javax.swing.Icon;
 import javax.swing.JLabel;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.DiagramColours;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
-import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
+import org.traincontrol.gui.autonomy.DiagramTrainKeys;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Mouse;
+import support.ProgramConstants;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.Scenario;
+import support.Settle;
+import support.TestStation;
 
 /**
  * A running route's captions speak the route's colors, its destination is a warm yellow, and the Auto tab's station
@@ -33,64 +48,68 @@ import support.Reflect;
  */
 public class testARunsCaptionsSpeakInItsColours
 {
-    private static void settle(long ms) throws Exception
-    {
-        for (int i = 0; i < 4; i++) SwingUtilities.invokeAndWait(() -> { });
-        Thread.sleep(ms);
-        for (int i = 0; i < 4; i++) SwingUtilities.invokeAndWait(() -> { });
-    }
+    /** The train the run is staged with, from TopMainR2Inter to TopMainR1. */
+    private static final String MOVER = "2-8-4 3505 SP";
 
-    /** The window's station captions drawn as pills and visible, read on the event thread. */
-    @SuppressWarnings("unchecked")
-    private static List<StationCaption> pillsOn(TrainControlUI ui) throws Exception
-    {
-        Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
-        List<StationCaption> pills = new ArrayList<>();
+    /** The other train, at BottomMainA. */
+    private static final String STANDING_BY = "75 407 DB";
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(ui)).values())
-                {
-                    for (JLabel label : labels)
-                    {
-                        if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
-                        {
-                            pills.add((StationCaption) label);
-                        }
-                    }
-                }
-            }
-            catch (IllegalAccessException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+    private static final TileKey TOP_MAIN_R2_INTER = new TileKey("1 - Main", 0, 11);
 
-        return pills;
-    }
+    private static final TileKey BOTTOM_MAIN_A = new TileKey("1 - Main", 20, 12);
 
-    private static boolean rgb(Color c, int r, int g, int b)
-    {
-        return c != null && c.getRed() == r && c.getGreen() == g && c.getBlue() == b;
-    }
+    private static final Color OLD_YELLOW = new Color(255, 255, 0);
 
-    /** Whether a color is this one, whatever its transparency. */
-    private static boolean sameInk(Color c, Color wanted)
-    {
-        return rgb(c, wanted.getRed(), wanted.getGreen(), wanted.getBlue());
-    }
+    private static final Color WARM_YELLOW = new Color(255, 214, 64);
 
     /**
      * The darker blue the window's own labels are written in (`HEADING_COLOUR`, which the Auto tab's `TAB_BLUE` is),
      * asked rather than restated.
      */
-    private static final Color LABEL_BLUE =
-        support.ProgramConstants.colour(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class, "HEADING_COLOUR");
+    private static final Color LABEL_BLUE = ProgramConstants.colour(AutonomyConfigurationsPanel.class, "HEADING_COLOUR");
 
-    /** The train the run is staged with, from TopMainR2Inter to TopMainR1. */
-    private static final String MOVER = "2-8-4 3505 SP";
+    private static void settle(long ms) throws Exception
+    {
+        Components.drain(4);
+        Thread.sleep(ms);
+        Components.drain(4);
+    }
+
+    /** The window's station captions on these squares that are as asked, read on the event thread. */
+    private static List<StationCaption> captions(TrainControlUI ui, Predicate<Object> square, Predicate<StationCaption> which)
+    {
+        final Map<Object, Set<JLabel>> stations = MainWindow.part(ui, "layoutStations");
+
+        return Components.onTheEventThread(() ->
+        {
+            List<StationCaption> found = new ArrayList<>();
+
+            for (Map.Entry<Object, Set<JLabel>> station : stations.entrySet())
+            {
+                if (!square.test(station.getKey())) continue;
+
+                for (JLabel label : station.getValue())
+                {
+                    if (label instanceof StationCaption && which.test((StationCaption) label)) found.add((StationCaption) label);
+                }
+            }
+
+            return found;
+        });
+    }
+
+    /** The captions drawn as pills and visible. */
+    private static List<StationCaption> pillsOn(TrainControlUI ui)
+    {
+        return captions(ui, square -> true, caption -> caption.isPill() && caption.isVisible());
+    }
+
+    /** Whether a color is this one, whatever its transparency. */
+    private static boolean sameInk(Color c, Color wanted)
+    {
+        return c != null && c.getRed() == wanted.getRed() && c.getGreen() == wanted.getGreen()
+            && c.getBlue() == wanted.getBlue();
+    }
 
     /**
      * Staged on the frozen railway: 2-8-4 3505 SP from TopMainR2Inter to TopMainR1, with 75 407 DB standing at
@@ -101,190 +120,147 @@ public class testARunsCaptionsSpeakInItsColours
      * the Auto tab's badge, or paint the badge of a train at its assigned home teal again, and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testACaptionAlongARunSpeaksTheRoutesColours() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
+        Display.needed("needs a display");
 
-        support.LayoutSandbox sandbox = null;
-        MarklinControlStation model = null;
-        TrainControlUI ui = null;
-        Thread run = null;
-        final Map<Locomotive, Integer> lengthsWere = new java.util.HashMap<>();
-        Point homed = null;
-        Locomotive homeWas = null;
-
-        try
+        // Its trains, named: the run, and one train standing by.  Their lengths are cleared: his 3505 SP of four units
+        // cannot stop at TopMainR1 (room for three), and a claim about colors keeps the length rule out.
+        try (Open open = new Open(copy -> copy.withNoTrains().standing(TOP_MAIN_R2_INTER, MOVER, "E", "N")
+            .standing(BOTTOM_MAIN_A, STANDING_BY, "E", "W"), MOVER, STANDING_BY))
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            sandbox.simulated();
-
-            // ITS TRAINS, NAMED (FR-136): the run, and one train standing by.
-            sandbox.withNoTrains()
-                .standing(new org.traincontrol.automationui.TileGraph.TileKey("1 - Main", 0, 11), MOVER, "E", "N")
-                .standing(new org.traincontrol.automationui.TileGraph.TileKey("1 - Main", 20, 12), "75 407 DB", "E", "W");
-
-            model = support.TestStation.simulatedWithWindowInDebug();
-            model.setNetworkCommState(false);
-
-            // ITS TRAINS' LENGTHS, CLEARED: his 3505 SP of four units cannot stop at TopMainR1 (room for three), and a
-            // claim about colors keeps the length rule out.
-            for (String name : new String[] {MOVER, "75 407 DB"})
-            {
-                Locomotive borrowed = model.getLocByName(name);
-
-                assertNotNull(borrowed, "precondition: the database has no " + name);
-
-                lengthsWere.put(borrowed, borrowed.getTrainLength());
-
-                borrowed.setTrainLength(0);
-            }
-
-            ui = (TrainControlUI) model.getGUI();
-
-            assertNotNull(ui, "there is no window");
-
-            settle(300);
-
-            AutonomySession session = ui.getAutonomySession();
-
-            if (session == null) throw new AssertionError("no autonomy setup on this railway");
-
-            model.parseAuto(session.buildConfiguration());
-
-            final Layout layout = model.getAutoLayout();
+            final Layout layout = open.model.getAutoLayout();
 
             assertTrue(layout != null && layout.isSimulate(),
                 "precondition: the frozen railway's setup is not simulated here, so no run can be staged");
 
-            Locomotive train = null;
-            List<Edge> path = null;
+            final Locomotive mover = open.model.getLocByName(MOVER);
+            final List<Edge> road = theLongestWayToTopMainR1(layout, mover);
 
-            for (Point p : layout.getPoints())
-            {
-                Locomotive l = p.getCurrentLocomotive();
+            final Thread run = new Thread(() -> layout.executePath(road, mover, 30, null), "captions run");
 
-                if (l == null || !MOVER.equals(l.getName())) continue;
-
-                for (List<Edge> candidate : layout.getPossiblePaths(l, false))
-                {
-                    if (!"TopMainR1".equals(candidate.get(candidate.size() - 1).getEnd().getName())) continue;
-
-                    if (candidate.size() >= 3 && (path == null || candidate.size() > path.size()))
-                    {
-                        train = l;
-                        path = candidate;
-                    }
-                }
-            }
-
-            assertNotNull(path, "precondition: " + MOVER + " has no route of three legs from TopMainR2Inter to TopMainR1");
-
-            final Locomotive mover = train;
-            final List<Edge> road = path;
-
-            run = new Thread(() -> layout.executePath(road, mover, 30, null), "captions run");
             run.setDaemon(true);
             run.start();
 
-            Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, layout, "locomotivePendingS88");
-
-            String startedAt = layout.getLatestMilestoneS88(mover);
-
-            long until = System.currentTimeMillis() + 30000;
-
-            while ((pending.get(mover) == null || pending.get(mover).equals(startedAt))
-                && System.currentTimeMillis() < until) Thread.sleep(5);
-
-            Reflect.set(Layout.class, layout, "simulate", false);
-
-            Thread.sleep(3000);
-
-            assertTrue(layout.getActiveLocomotives().containsKey(mover),
-                "precondition: the staged run is not under way, so there is no route to caption");
-
-            ui.updateVisiblePoints();
-
-            settle(1200);
-
-            final List<StationCaption> pills = pillsOn(ui);
-
-            assertFalse(pills.isEmpty(), "precondition: the window shows no station captions");
-
-            StationCaption destination = null;
-            int ahead = 0, red = 0, oldYellow = 0, warmYellow = 0;
-
-            for (StationCaption pill : pills)
+            try
             {
-                Color fill = pill.getBackground(), text = pill.getForeground();
+                holdAtItsNextSensor(layout, mover);
 
-                // THE TRAIN'S LINE AS IT SHOWS ON WHITE, SOLID (Adam: "Make the yellow labels (trains on their way
-                // somewhere) have the same orange background color as occupied train tiles, just without the fading",
-                // then "Go with as the line actually looks on white")
-                if (sameInk(fill, DiagramColours.DESTINATION) && fill.getAlpha() == 255) destination = pill;
-                if (rgb(fill, 255, 214, 64)) warmYellow++;
-                if (rgb(fill, 255, 255, 0)) oldYellow++;
-                if (text != null && text.getBlue() > text.getRed() + 60 && text.getBlue() > text.getGreen() + 40) ahead++;
-                if (text != null && text.getRed() > 140 && text.getGreen() < 100 && text.getBlue() < 100) red++;
+                open.drawTheCaptions();
+
+                assertTheRunsCaptions(pillsOn(open.ui), mover);
+
+                assertTheCardsAreInTheLabelBlue(open.ui, mover);
             }
+            finally
+            {
+                run.interrupt();
+            }
+        }
+    }
 
-            assertEquals(oldYellow, 0, "a destination is still the old pure yellow");
+    /** The longest way from where the train stands to TopMainR1, three legs at least. */
+    private static List<Edge> theLongestWayToTopMainR1(Layout layout, Locomotive train)
+    {
+        List<Edge> path = null;
 
-            assertEquals(warmYellow, 0, "a destination is still the warm yellow, where Adam asked for the orange of the track a"
-                + " train is on");
+        for (List<Edge> candidate : layout.getPossiblePaths(train, false))
+        {
+            if (!"TopMainR1".equals(candidate.get(candidate.size() - 1).getEnd().getName())) continue;
 
-            assertNotNull(destination, mover.getName() + "'s destination is not the train's line as it shows on white,"
-                + " " + DiagramColours.DESTINATION + ", solid");
+            if (candidate.size() >= 3 && (path == null || candidate.size() > path.size())) path = candidate;
+        }
 
-            Color text = destination.getForeground();
+        assertNotNull(path, "precondition: " + MOVER + " has no route of three legs from TopMainR2Inter to TopMainR1");
 
-            assertTrue((0.299 * text.getRed() + 0.587 * text.getGreen() + 0.114 * text.getBlue()) / 255.0 < 0.3,
-                "the destination's text is " + text + ", not dark");
+        return path;
+    }
 
-            assertEquals(red, 0, red + " captions along the run are still in the old red");
+    /** Lets the run come to wait for the sensor after its start, then simulates no more, so it waits there. */
+    private static void holdAtItsNextSensor(Layout layout, Locomotive mover) throws Exception
+    {
+        final Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, layout, "locomotivePendingS88");
+        final String startedAt = layout.getLatestMilestoneS88(mover);
 
-            assertTrue(ahead > 0, "no caption along " + mover.getName() + "'s run is in the route's blue");
+        Settle.until(() -> pending.get(mover) != null && !pending.get(mover).equals(startedAt), 30000);
 
-            // THE AUTO TAB'S BADGE AND TEXT, the window's label blue (Adam: "match the color of the text and pills to
-            // the darker blue used on text labels"): every card whose badge is not idle gray, and
-            // every destination not in red
-            List<AutonomyLocomotiveStatus> cards = new ArrayList<>();
+        Reflect.set(Layout.class, layout, "simulate", false);
 
-            collect(ui.getContentPane(), cards);
+        Thread.sleep(3000);
 
-            assertFalse(cards.isEmpty(), "precondition: the Auto tab has no locomotive cards");
+        assertTrue(layout.getActiveLocomotives().containsKey(mover),
+            "precondition: the staged run is not under way, so there is no route to caption");
+    }
 
-            Field badgeField = Reflect.field(AutonomyLocomotiveStatus.class, "locStation");
+    private static void assertTheRunsCaptions(List<StationCaption> pills, Locomotive mover)
+    {
+        assertFalse(pills.isEmpty(), "precondition: the window shows no station captions");
 
-            Field destinationField = Reflect.field(AutonomyLocomotiveStatus.class, "locDest");
+        StationCaption destination = null;
+        int ahead = 0, red = 0, oldYellow = 0, warmYellow = 0;
 
-            // A PARKED TRAIN AT ITS ASSIGNED HOME, on the layout its card draws from: its badge is the same blue, the
-            // house beside its second line (MT-709)
-            AutonomyLocomotiveStatus atHome = null;
+        for (StationCaption pill : pills)
+        {
+            Color fill = pill.getBackground(), text = pill.getForeground();
 
+            // THE TRAIN'S LINE AS IT SHOWS ON WHITE, SOLID (Adam: "Make the yellow labels (trains on their way
+            // somewhere) have the same orange background color as occupied train tiles, just without the fading",
+            // then "Go with as the line actually looks on white")
+            if (sameInk(fill, DiagramColours.DESTINATION) && fill.getAlpha() == 255) destination = pill;
+            if (sameInk(fill, WARM_YELLOW)) warmYellow++;
+            if (sameInk(fill, OLD_YELLOW)) oldYellow++;
+            if (text != null && text.getBlue() > text.getRed() + 60 && text.getBlue() > text.getGreen() + 40) ahead++;
+            if (text != null && text.getRed() > 140 && text.getGreen() < 100 && text.getBlue() < 100) red++;
+        }
+
+        assertEquals(oldYellow, 0, "a destination is still the old pure yellow");
+
+        assertEquals(warmYellow, 0, "a destination is still the warm yellow, where Adam asked for the orange of the track a"
+            + " train is on");
+
+        assertNotNull(destination, mover.getName() + "'s destination is not the train's line as it shows on white,"
+            + " " + DiagramColours.DESTINATION + ", solid");
+
+        Color text = destination.getForeground();
+
+        assertTrue((0.299 * text.getRed() + 0.587 * text.getGreen() + 0.114 * text.getBlue()) / 255.0 < 0.3,
+            "the destination's text is " + text + ", not dark");
+
+        assertEquals(red, 0, red + " captions along the run are still in the old red");
+
+        assertTrue(ahead > 0, "no caption along " + mover.getName() + "'s run is in the route's blue");
+    }
+
+    /**
+     * The Auto tab's badge and text, the window's label blue (Adam: "match the color of the text and pills to the darker
+     * blue used on text labels"): every card whose badge is not idle gray, and every destination not in red.  A parked
+     * train is given the station it stands on as its assigned home first, since the badge of such a card is the same
+     * blue, the house beside its second line (MT-709).
+     */
+    private static void assertTheCardsAreInTheLabelBlue(TrainControlUI ui, Locomotive mover) throws Exception
+    {
+        final List<AutonomyLocomotiveStatus> cards = Components.all(ui.getContentPane(), AutonomyLocomotiveStatus.class,
+            card -> true);
+
+        assertFalse(cards.isEmpty(), "precondition: the Auto tab has no locomotive cards");
+
+        final AutonomyLocomotiveStatus atHome = aParkedTrainsCard(cards, mover);
+
+        assertNotNull(atHome, "precondition: no Auto tab card's train is parked on an active station");
+
+        final Point home = whereItStands(atHome);
+        final Locomotive homeWas = home.getHomeLoc();
+
+        home.setHomeLoc(atHome.getLocomotive());
+
+        try
+        {
             for (AutonomyLocomotiveStatus card : cards)
             {
-                Layout shown = card.getRunningLayout();
-                Point p = shown == null ? null : shown.getLocomotiveLocation(card.getLocomotive());
-
-                if (atHome != null || p == null || !p.isActive() || card.getLocomotive().equals(mover)
-                    || shown.getActiveLocomotives().containsKey(card.getLocomotive())) continue;
-
-                atHome = card;
-                homed = p;
-                homeWas = p.getHomeLoc();
-                p.setHomeLoc(card.getLocomotive());
+                Components.run(() -> card.updateState(card.getLocomotive(), null, card.getRunningLayout()));
             }
 
-            assertNotNull(atHome, "precondition: no Auto tab card's train is parked on an active station");
-
-            for (AutonomyLocomotiveStatus card : cards)
-            {
-                SwingUtilities.invokeAndWait(() -> card.updateState(card.getLocomotive(), null, card.getRunningLayout()));
-            }
-
-            final javax.swing.Icon mark = ((JLabel) destinationField.get(atHome)).getIcon();
+            final Icon mark = labelOn(atHome, "locDest").getIcon();
 
             assertTrue(mark == Reflect.get(AutonomyLocomotiveStatus.class, null, "HOUSE")
                 || (mark != null && mark.getClass().getSimpleName().equals("BothMarks")),
@@ -295,7 +271,7 @@ public class testARunsCaptionsSpeakInItsColours
 
             for (AutonomyLocomotiveStatus card : cards)
             {
-                Color badge = ((JLabel) badgeField.get(card)).getBackground();
+                Color badge = labelOn(card, "locStation").getBackground();
 
                 if (badge.equals(Color.LIGHT_GRAY)) continue;
 
@@ -305,7 +281,7 @@ public class testARunsCaptionsSpeakInItsColours
                 assertTrue(sameInk(badge, LABEL_BLUE), "an Auto tab card's station badge is " + badge + ", not the darker"
                     + " blue the window's labels are written in, " + LABEL_BLUE);
 
-                Color written = ((JLabel) destinationField.get(card)).getForeground();
+                Color written = labelOn(card, "locDest").getForeground();
 
                 if (written.getRed() > 140) continue;
 
@@ -319,59 +295,59 @@ public class testARunsCaptionsSpeakInItsColours
         }
         finally
         {
-            if (homed != null) homed.setHomeLoc(homeWas);
-
-            if (run != null) run.interrupt();
-
-            for (Map.Entry<Locomotive, Integer> was : lengthsWere.entrySet()) was.getKey().setTrainLength(was.getValue());
-
-            if (model != null) model.stop();
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
+            home.setHomeLoc(homeWas);
         }
     }
 
-    private static void collect(java.awt.Container in, List<AutonomyLocomotiveStatus> out)
+    /** The first card whose train is parked on an active station of the layout the card draws from, or null. */
+    private static AutonomyLocomotiveStatus aParkedTrainsCard(List<AutonomyLocomotiveStatus> cards, Locomotive mover)
     {
-        for (java.awt.Component c : in.getComponents())
+        for (AutonomyLocomotiveStatus card : cards)
         {
-            if (c instanceof AutonomyLocomotiveStatus) out.add((AutonomyLocomotiveStatus) c);
+            Point at = whereItStands(card);
 
-            if (c instanceof java.awt.Container) collect((java.awt.Container) c, out);
+            if (at != null && at.isActive() && !card.getLocomotive().equals(mover)
+                && !card.getRunningLayout().getActiveLocomotives().containsKey(card.getLocomotive())) return card;
         }
+
+        return null;
+    }
+
+    private static Point whereItStands(AutonomyLocomotiveStatus card)
+    {
+        return card.getRunningLayout() == null ? null : card.getRunningLayout().getLocomotiveLocation(card.getLocomotive());
+    }
+
+    private static JLabel labelOn(AutonomyLocomotiveStatus card, String name) throws Exception
+    {
+        return (JLabel) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
     }
 
     /** The frozen railway's window with its setup built and its captions drawn; closing puts everything away. */
     private static final class Open implements AutoCloseable
     {
-        support.LayoutSandbox sandbox;
+        private final Map<Locomotive, Integer> lengthsWere = new HashMap<>();
+
+        LayoutSandbox sandbox;
         MarklinControlStation model;
         TrainControlUI ui;
 
-        /** @param standing the one train to stand on TopMainR2Inter first, or null to keep the railway's own */
-        Open(String standing) throws Exception
+        /**
+         * @param trains stands the claim's trains on the copy first; nothing keeps the railway's own
+         * @param lengthless the trains whose lengths are cleared while the window is open
+         */
+        Open(SandboxedWindow.OnTheSandbox trains, String... lengthless) throws Exception
         {
             try
             {
-                sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+                sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
 
-                sandbox.simulated();
+                trains.run(sandbox.simulated());
 
-                if (standing != null)
-                {
-                    sandbox.withNoTrains().standing(
-                        new org.traincontrol.automationui.TileGraph.TileKey("1 - Main", 0, 11), standing, "E", "N");
-                }
-
-                model = support.TestStation.simulatedWithWindowInDebug();
+                model = TestStation.simulatedWithWindowInDebug();
                 model.setNetworkCommState(false);
+
+                for (String name : lengthless) clearTheLengthOf(name);
 
                 ui = (TrainControlUI) model.getGUI();
 
@@ -385,9 +361,7 @@ public class testARunsCaptionsSpeakInItsColours
 
                 model.parseAuto(session.buildConfiguration());
 
-                ui.updateVisiblePoints();
-
-                settle(1000);
+                drawTheCaptions();
             }
             catch (Exception | Error failed)
             {
@@ -397,12 +371,32 @@ public class testARunsCaptionsSpeakInItsColours
             }
         }
 
+        void drawTheCaptions() throws Exception
+        {
+            ui.updateVisiblePoints();
+
+            settle(1200);
+        }
+
+        private void clearTheLengthOf(String name)
+        {
+            Locomotive train = model.getLocByName(name);
+
+            assertNotNull(train, "precondition: the database has no " + name);
+
+            lengthsWere.put(train, train.getTrainLength());
+
+            train.setTrainLength(0);
+        }
+
         @Override
         public void close() throws Exception
         {
+            for (Map.Entry<Locomotive, Integer> was : lengthsWere.entrySet()) was.getKey().setTrainLength(was.getValue());
+
             if (model != null) model.stop();
 
-            if (ui != null) SwingUtilities.invokeAndWait(() -> ui.dispose());
+            if (ui != null) Components.run(() -> ui.dispose());
 
             if (sandbox != null) sandbox.close();
         }
@@ -415,20 +409,15 @@ public class testARunsCaptionsSpeakInItsColours
      * MUTATION: color the dash black again and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testAnEmptyStationsDashIsDimmerThanAName() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
+        Display.needed("needs a display");
 
-        try (Open open = new Open(null))
+        try (Open open = new Open(copy -> { }))
         {
-            final TrainControlUI ui = open.ui;
-
-            final List<StationCaption> pills = pillsOn(ui);
-
             double nameContrast = -1, dashContrast = -1;
 
-            for (StationCaption pill : pills)
+            for (StationCaption pill : pillsOn(open.ui))
             {
                 Color fill = pill.getBackground(), text = pill.getForeground();
 
@@ -437,7 +426,7 @@ public class testARunsCaptionsSpeakInItsColours
                 double contrast = Math.sqrt(Math.pow(fill.getRed() - text.getRed(), 2)
                     + Math.pow(fill.getGreen() - text.getGreen(), 2) + Math.pow(fill.getBlue() - text.getBlue(), 2));
 
-                if (org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY.equals(pill.getText())) dashContrast = contrast;
+                if (LayoutGrid.LAYOUT_STATION_EMPTY.equals(pill.getText())) dashContrast = contrast;
                 else if (pill.getText().matches(".*[A-Za-z0-9].*")) nameContrast = Math.max(nameContrast, contrast);
             }
 
@@ -453,8 +442,7 @@ public class testARunsCaptionsSpeakInItsColours
     /** The square the main window believes the pointer is over, or null. */
     private static String hovered(TrainControlUI ui) throws Exception
     {
-        Object tile = Reflect.get(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(),
-            "hoveredDiagramTile");
+        Object tile = Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "hoveredDiagramTile");
 
         return tile == null ? null : tile.toString();
     }
@@ -469,118 +457,87 @@ public class testARunsCaptionsSpeakInItsColours
      * listener's `mouseExited`; in `TrainControlUI`, empty the `hoveredTile` hook both listeners report through.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testThePointerOnACaptionAndASquareIsHeard() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("needs a display");
+        Display.needed("needs a display");
 
-        try (Open open = new Open(MOVER))
+        try (Open open = new Open(copy -> copy.withNoTrains().standing(TOP_MAIN_R2_INTER, MOVER, "E", "N")))
         {
             final TrainControlUI ui = open.ui;
-            final MarklinControlStation model = open.model;
 
-            final TrainControlUI window = ui;
-            final MarklinControlStation station = model;
-            final Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
-            final Object[] named = new Object[2];
+            final List<StationCaption> named = captions(ui, square -> square.toString().equals(TOP_MAIN_R2_INTER.toString()),
+                StationCaption::isShowing);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    for (Map.Entry<Object, Set<JLabel>> e : ((Map<Object, Set<JLabel>>) stations.get(window)).entrySet())
-                    {
-                        for (JLabel label : e.getValue())
-                        {
-                            if (named[0] == null && label instanceof StationCaption && label.isShowing()
-                                && e.getKey().toString().equals(new org.traincontrol.automationui.TileGraph.TileKey(
-                                    "1 - Main", 0, 11).toString()))
-                            {
-                                named[0] = label;
-                                named[1] = e.getKey();
-                            }
-                        }
-                    }
-                }
-                catch (IllegalAccessException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            final StationCaption caption = named.isEmpty() ? null : named.get(0);
 
-            assertNotNull(named[0], "precondition: no train's name is shown on a station of the frozen railway");
+            assertNotNull(caption, "precondition: no train's name is shown on a station of the frozen railway");
 
-            final JLabel caption = (JLabel) named[0];
+            Mouse.enter(caption);
 
-            support.Mouse.enter(caption);
+            assertEquals(hovered(ui), TOP_MAIN_R2_INTER.toString(), "the pointer on a station's name did not report its square");
 
-            assertEquals(hovered(ui), named[1].toString(), "the pointer on a station's name did not report its square");
-
-            support.Mouse.exit(caption);
+            Mouse.exit(caption);
 
             assertNull(hovered(ui), "the pointer leaving a station's name still reports its square");
 
             try
             {
-                assertNotNull(support.Mouse.rightClick(caption, 15000), "a right-click on a station's name opened no menu");
+                assertNotNull(Mouse.rightClick(caption, 15000), "a right-click on a station's name opened no menu");
             }
             finally
             {
-                support.Mouse.closeMenus();
+                Mouse.closeMenus();
             }
 
-            final Locomotive train = model.getLocByName(MOVER);
+            final Locomotive train = open.model.getLocByName(MOVER);
 
             assertNotNull(train, "precondition: the database has no " + MOVER);
 
-            // The train on one button and another train on the next, which is the one on show: a name is found by
-            // the buttons it is mapped to.
-            final String other = "75 407 DB";
-            final java.awt.Component[] first = new java.awt.Component[1];
+            showAnotherTrainThan(ui, train);
 
-            support.Components.onTheEventThread(() ->
-            {
-                window.mapLocToCurrentButton(MOVER);
+            assertTrue(Components.waitFor(() -> ui.getActiveLoc() != null
+                && STANDING_BY.equals(ui.getActiveLoc().getName()), 10000), "precondition: the other train is not on show");
 
-                try
-                {
-                    for (Object b : ((Map<?, ?>) Reflect.get(TrainControlUI.class, window, "labelMapping")).keySet())
-                    {
-                        if (!train.equals(window.currentLocMapping().get(b)) && first[0] == null) first[0] = (java.awt.Component) b;
-                    }
+            Mouse.click(caption);
 
-                    Reflect.set(TrainControlUI.class, window, "currentButton", first[0]);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-
-                window.mapLocToCurrentButton(other);
-
-                return null;
-            });
-
-            assertTrue(support.Components.waitFor(() -> window.getActiveLoc() != null
-                && other.equals(window.getActiveLoc().getName()), 10000), "precondition: the other train is not on show");
-
-            support.Mouse.click(caption);
-
-            assertTrue(support.Components.waitFor(() -> train.equals(window.getActiveLoc()), 10000),
+            assertTrue(Components.waitFor(() -> train.equals(ui.getActiveLoc()), 10000),
                 "a click on a train's name on the diagram did not select that train");
 
-            final org.traincontrol.gui.layout.LayoutLabel square = support.Components.find(ui.getContentPane(),
-                org.traincontrol.gui.layout.LayoutLabel.class, l -> l.isShowing() && l.getWidth() > 0);
+            final LayoutLabel square = Components.find(ui.getContentPane(), LayoutLabel.class,
+                l -> l.isShowing() && l.getWidth() > 0);
 
             assertNotNull(square, "precondition: no square is drawn on the diagram");
 
-            support.Mouse.enter(square);
+            Mouse.enter(square);
 
             assertNotNull(hovered(ui), "the pointer on a square did not report it");
 
-            support.Mouse.exit(square);
+            Mouse.exit(square);
 
             assertNull(hovered(ui), "the pointer leaving a square still reports it");
         }
+    }
+
+    /**
+     * Puts the train on the button in use and another train on the next, which becomes the one on show: a name is found
+     * by the buttons it is mapped to.
+     */
+    private static void showAnotherTrainThan(TrainControlUI ui, Locomotive train)
+    {
+        Components.run(() ->
+        {
+            ui.mapLocToCurrentButton(train.getName());
+
+            Component next = null;
+
+            for (Component button : MainWindow.<Map<Component, ?>>part(ui, "labelMapping").keySet())
+            {
+                if (next == null && !train.equals(ui.currentLocMapping().get(button))) next = button;
+            }
+
+            MainWindow.set(ui, "currentButton", next);
+
+            ui.mapLocToCurrentButton(STANDING_BY);
+        });
     }
 }

@@ -1,32 +1,58 @@
 package ui;
 
-import java.awt.Window;
+import java.awt.Component;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import javax.swing.AbstractButton;
+import javax.swing.DefaultListModel;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Answering;
+import support.AutonomyPanel;
+import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
+import support.Keys;
+import support.OwnClipboard;
+import support.Questions;
 import support.Reflect;
 
 /**
@@ -36,13 +62,8 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testFindAPoint
+public class testFindAPoint extends FrozenWindowTest
 {
-    private static final support.SandboxedWindow held = new support.SandboxedWindow();
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-
     private static final String PAGE = "1 - Main";
     private static final String OTHER_PAGE = "2 - Bottom";
 
@@ -58,19 +79,9 @@ public class testFindAPoint
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the autonomy editor needs a display");
+        OwnClipboard.take();
 
-        support.OwnClipboard.take();
-
-        held.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulatedInDebug();
-
-        ui = held.openWindow(model);
-
-        session = ui.getAutonomySession();
-
-        assertNotNull(session, "no setup, so there is no editor to open");
+        use(FrozenEditor.window("live-snapshot"), "no setup, so there is no editor to open");
 
         List<TileKey> onMain = new ArrayList<>();
         List<TileKey> onOther = new ArrayList<>();
@@ -89,26 +100,46 @@ public class testFindAPoint
         there = onOther.get(0);
         twinThere = onOther.get(1);
 
-        session.getStore().setPointName(here, HERE);
-        session.getStore().setPointName(twinHere, TWIN);
-        session.getStore().setPointName(there, THERE);
-        session.getStore().setPointName(twinThere, TWIN);
+        nameThePoints(session);
     }
 
+    private static void nameThePoints(AutonomySession in)
+    {
+        Components.run(() ->
+        {
+            in.getStore().setPointName(here, HERE);
+            in.getStore().setPointName(twinHere, TWIN);
+            in.getStore().setPointName(there, THERE);
+            in.getStore().setPointName(twinThere, TWIN);
+        });
+    }
+
+    /** The points' names back, in an open editor's setup first: with nothing unsaved it closes without asking. */
+    @AfterMethod(alwaysRun = true)
+    public void putItBack() throws Exception
+    {
+        if (session == null) return;
+
+        for (LayoutEditor open : EditorWindow.editors())
+        {
+            if (open.isAutonomyMode()) nameThePoints(setupOf(open));
+        }
+
+        closeThem();
+        nameThePoints(session);
+    }
+
+    @Override
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void closeTheWindow() throws Exception
     {
         try
         {
-            closeThem();
-
-            if (model != null) model.stop();
+            super.closeTheWindow();
         }
         finally
         {
-            held.close();
-
-            support.OwnClipboard.giveBack();
+            OwnClipboard.giveBack();
         }
     }
 
@@ -125,46 +156,39 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
-        {
-            JDialog prompt = pressControlF(editor);
+        JDialog prompt = pressControlF(editor);
 
-            assertSame(prompt.getOwner(), editor, "the prompt does not hang off the editor window");
+        assertSame(prompt.getOwner(), editor, "the prompt does not hang off the editor window");
 
-            List<String> rows = rows(prompt);
+        List<String> rows = rows(prompt);
 
-            assertTrue(rows.contains(rowOf(HERE, here)), "the point on this page is not listed: " + rows);
-            assertTrue(rows.contains(rowOf(THERE, there)), "the point on the other page is not listed: " + rows);
-            assertTrue(rows.contains(rowOf(TWIN, twinHere)) && rows.contains(rowOf(TWIN, twinThere)),
-                "the two points called alike are not both listed, each with its page: " + rows);
+        assertTrue(rows.contains(rowOf(HERE, here)), "the point on this page is not listed: " + rows);
+        assertTrue(rows.contains(rowOf(THERE, there)), "the point on the other page is not listed: " + rows);
+        assertTrue(rows.contains(rowOf(TWIN, twinHere)) && rows.contains(rowOf(TWIN, twinThere)),
+            "the two points called alike are not both listed, each with its page: " + rows);
 
-            assertEquals(rows.size(), session.getStore().getNamedTiles().size(), "an unnamed point is listed, or a named"
-                + " one is missing: " + rows);
+        assertEquals(rows.size(), session.getStore().getNamedTiles().size(), "an unnamed point is listed, or a named"
+            + " one is missing: " + rows);
 
-            type(prompt, "qX tHeRe");
+        type(prompt, "qX tHeRe");
 
-            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(THERE, there)), "the list typed to \"qX tHeRe\"");
+        assertEquals(rows(prompt), Arrays.asList(rowOf(THERE, there)), "the list typed to \"qX tHeRe\"");
 
-            type(prompt, "zzqqxx");
+        type(prompt, "zzqqxx");
 
-            assertTrue(rows(prompt).isEmpty(), "rows are left for a name nothing matches");
-            assertEquals(statusOf(prompt), I18n.f("layout.ui.findPointNoMatch", "zzqqxx"), "the empty state");
+        assertTrue(rows(prompt).isEmpty(), "rows are left for a name nothing matches");
+        assertEquals(statusOf(prompt), I18n.f("layout.ui.findPointNoMatch", "zzqqxx"), "the empty state");
 
-            // Enter with nothing to choose does nothing at all
-            support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
+        // Enter with nothing to choose does nothing at all
+        Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
 
-            assertTrue(prompt.isShowing(), "Enter with nothing chosen closed the prompt");
+        assertTrue(prompt.isShowing(), "Enter with nothing chosen closed the prompt");
 
-            // Escape cancels
-            support.Keys.press(boxOf(prompt), KeyEvent.VK_ESCAPE);
+        // Escape cancels
+        Keys.press(boxOf(prompt), KeyEvent.VK_ESCAPE);
 
-            assertFalse(prompt.isShowing(), "Escape did not close the prompt");
-            assertTrue(editor.isShowing(), "Escape closed the editor too");
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertFalse(prompt.isShowing(), "Escape did not close the prompt");
+        assertTrue(editor.isShowing(), "Escape closed the editor too");
     }
 
     /**
@@ -176,40 +200,26 @@ public class testFindAPoint
     @Test
     public void testThePromptReadsThePointsWhenItIsUsed() throws Exception
     {
+        String renamed = "Qx Renamed Siding";
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        String renamed = "Qx Renamed Siding";
+        JDialog prompt = pressControlF(editor);
 
-        // The editor's own setup, which it copied as it opened
-        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, AutonomyEditorPanel.of(editor),
-            "session");
+        type(prompt, "qx here");
 
-        try
-        {
-            JDialog prompt = pressControlF(editor);
+        assertEquals(rows(prompt), Arrays.asList(rowOf(HERE, here)), "precondition: the list typed to \"qx here\"");
 
-            type(prompt, "qx here");
+        Components.run(() -> setupOf(editor).getStore().setPointName(here, renamed));
 
-            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(HERE, here)), "precondition: the list typed to \"qx here\"");
+        // Enter on the row read before the rename: the prompt reads again rather than go to a name now gone
+        Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
 
-            support.Components.onTheEventThread(() -> { editing.getStore().setPointName(here, renamed); return null; });
+        assertTrue(prompt.isShowing(), "Enter went to a point by the name it no longer has");
+        assertTrue(rows(prompt).isEmpty(), "the old name is still listed: " + rows(prompt));
 
-            // Enter on the row read before the rename: the prompt reads again rather than go to a name now gone
-            support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
+        type(prompt, "renamed");
 
-            assertTrue(prompt.isShowing(), "Enter went to a point by the name it no longer has");
-            assertTrue(rows(prompt).isEmpty(), "the old name is still listed: " + rows(prompt));
-
-            type(prompt, "renamed");
-
-            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(renamed, here)), "the new name is not found");
-        }
-        finally
-        {
-            support.Components.onTheEventThread(() -> { editing.getStore().setPointName(here, HERE); return null; });
-
-            closeThem();
-        }
+        assertEquals(rows(prompt), Arrays.asList(rowOf(renamed, here)), "the new name is not found");
     }
 
     /**
@@ -222,47 +232,32 @@ public class testFindAPoint
     public void testThePointsAreListedAsTheyAreRead() throws Exception
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
-
-        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, AutonomyEditorPanel.of(editor),
-            "session");
-
-        TileKey[] tiles = {twinThere, here, there, twinHere};
-        String[] names = {"Qy Zebra 10", "Qy Zebra 9", "Qy \u00d6lberg", "Qy Main Yard"};
-
-        java.util.Locale was = java.util.Locale.getDefault();
+        Locale was = Locale.getDefault();
 
         try
         {
-            java.util.Locale.setDefault(new java.util.Locale("sv"));
+            Locale.setDefault(new Locale("sv"));
 
-            support.Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                for (int i = 0; i < tiles.length; i++) editing.getStore().setPointName(tiles[i], names[i]);
+                AutonomyCompanionStore names = setupOf(editor).getStore();
 
-                return null;
+                names.setPointName(twinThere, "Qy Zebra 10");
+                names.setPointName(here, "Qy Zebra 9");
+                names.setPointName(there, "Qy \u00d6lberg");
+                names.setPointName(twinHere, "Qy Main Yard");
             });
 
             JDialog prompt = pressControlF(editor);
 
             type(prompt, "qy");
 
-            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(names[3], twinHere), rowOf(names[2], there),
-                rowOf(names[1], here), rowOf(names[0], twinThere)), "the points are not in the order read");
+            assertEquals(rows(prompt), Arrays.asList(rowOf("Qy Main Yard", twinHere), rowOf("Qy \u00d6lberg", there),
+                rowOf("Qy Zebra 9", here), rowOf("Qy Zebra 10", twinThere)), "the points are not in the order read");
         }
         finally
         {
-            java.util.Locale.setDefault(was);
-
-            support.Components.onTheEventThread(() ->
-            {
-                String[] named = {TWIN, HERE, THERE, TWIN};
-
-                for (int i = 0; i < tiles.length; i++) editing.getStore().setPointName(tiles[i], named[i]);
-
-                return null;
-            });
-
-            closeThem();
+            Locale.setDefault(was);
         }
     }
 
@@ -279,22 +274,15 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
-        {
-            JDialog prompt = pressControlF(editor);
+        JDialog prompt = pressControlF(editor);
 
-            type(prompt, THERE.toLowerCase());
-            support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
+        type(prompt, THERE.toLowerCase());
+        Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
 
-            LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
+        LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
 
-            assertFalse(editor.isDisplayable(), "the editor on the first page is still there");
-            assertHighlighted(opened, there, prompt);
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertFalse(editor.isDisplayable(), "the editor on the first page is still there");
+        assertHighlighted(opened, there, prompt);
     }
 
     /**
@@ -308,48 +296,39 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
+        renameTwinHere(editor);
+
+        JDialog prompt = pressControlF(editor);
+
+        type(prompt, THERE.toLowerCase());
+
+        try (Answering answering = Answering.start(m -> Answering.press(
+            I18n.t("layout.ui.switchCancel"))))
         {
-            renameTwinHere(editor);
+            Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
 
-            JDialog prompt = pressControlF(editor);
+            Components.settle();
 
-            type(prompt, THERE.toLowerCase());
-
-            try (support.Answering answering = support.Answering.start(m -> support.Answering.press(
-                I18n.t("layout.ui.switchCancel"))))
-            {
-                support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
-
-                support.Components.settle();
-
-                assertEquals(answering.asked(), java.util.Arrays.asList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork")),
-                    "Control+F to another page did not ask the page switch's question about the unsaved work");
-            }
-
-            assertTrue(editor.isDisplayable() && editor == support.EditorsOpen.editorOn(PAGE), "Cancel left the page");
-            assertEquals(nameOfTwinHere(), "Qx Edited", "Cancel threw the work away");
-
-            prompt = pressControlF(editor);
-
-            type(prompt, THERE.toLowerCase());
-
-            try (support.Answering answering = support.Answering.start(m -> support.Answering.press(
-                I18n.t("layout.ui.switchDiscard"))))
-            {
-                support.Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
-
-                editorAfterTheSwitch(OTHER_PAGE, there);
-            }
-
-            assertEquals(nameOfTwinHere(), TWIN, "Discard kept the work done before the jump");
+            assertEquals(answering.asked(), Arrays.asList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork")),
+                "Control+F to another page did not ask the page switch's question about the unsaved work");
         }
-        finally
+
+        assertTrue(editor.isDisplayable() && editor == EditorWindow.editorOn(PAGE), "Cancel left the page");
+        assertEquals(nameOfTwinHere(), "Qx Edited", "Cancel threw the work away");
+
+        prompt = pressControlF(editor);
+
+        type(prompt, THERE.toLowerCase());
+
+        try (Answering answering = Answering.start(m -> Answering.press(
+            I18n.t("layout.ui.switchDiscard"))))
         {
-            closeThem();
+            Keys.press(boxOf(prompt), KeyEvent.VK_ENTER);
 
-            session.getStore().setPointName(twinHere, TWIN);
+            editorAfterTheSwitch(OTHER_PAGE, there);
         }
+
+        assertEquals(nameOfTwinHere(), TWIN, "Discard kept the work done before the jump");
     }
 
     /**
@@ -361,69 +340,49 @@ public class testFindAPoint
     @Test(timeOut = 180000)
     public void testAFindingOnAnotherPageAsksAboutUnsavedWork() throws Exception
     {
-        final LayoutEditor editor = anAutonomyEditor(PAGE);
+        LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
+        renameTwinHere(editor);
+
+        AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+
+        JList<?> findings = oneFindingAbout(panel, null);
+
+        try (Answering answering = Answering.start(m -> Answering.press(
+            I18n.t("layout.ui.switchDiscard"))))
         {
-            renameTwinHere(editor);
+            // Posted: the question it asks is modal
+            SwingUtilities.invokeLater(() -> findings.setSelectedIndex(0));
 
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+            editorAfterTheSwitch(OTHER_PAGE, there);
 
-            final JList<?> findings = oneFindingAbout(panel, null);
-
-            try (support.Answering answering = support.Answering.start(m -> support.Answering.press(
-                I18n.t("layout.ui.switchDiscard"))))
-            {
-                // Posted: the question it asks is modal
-                javax.swing.SwingUtilities.invokeLater(() -> findings.setSelectedIndex(0));
-
-                editorAfterTheSwitch(OTHER_PAGE, there);
-
-                assertEquals(answering.asked(), java.util.Arrays.asList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork")),
-                    "a finding on another page did not ask the page switch's question about the unsaved work");
-            }
-
-            assertEquals(nameOfTwinHere(), TWIN, "Discard kept the work done before the jump");
+            assertEquals(answering.asked(), Arrays.asList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork")),
+                "a finding on another page did not ask the page switch's question about the unsaved work");
         }
-        finally
-        {
-            closeThem();
 
-            session.getStore().setPointName(twinHere, TWIN);
-        }
+        assertEquals(nameOfTwinHere(), TWIN, "Discard kept the work done before the jump");
     }
 
     /** Makes the findings list one row about the other page's point, naming these squares beside it; the list. */
-    private static JList<?> oneFindingAbout(final AutonomyEditorPanel panel, final List<TileKey> named)
+    private static JList<?> oneFindingAbout(AutonomyEditorPanel panel, final List<TileKey> named)
     {
-        return support.Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            try
-            {
-                @SuppressWarnings("unchecked")
-                javax.swing.DefaultListModel<String> rows = (javax.swing.DefaultListModel<String>)
-                    field(panel, "findingsModel");
+            // One list for the words and one each for what a row is about, as `AutonomyEditorPanel` keeps them
+            DefaultListModel<String> rows = AutonomyPanel.part(panel, "findingsModel");
+            List<TileKey> tiles = AutonomyPanel.part(panel, "findingTiles");
+            List<List<TileKey>> related = AutonomyPanel.part(panel, "findingRelated");
+            List<Object> severity = AutonomyPanel.part(panel, "findingSeverity");
 
-                rows.clear();
-                ((List<?>) field(panel, "findingTiles")).clear();
-                ((List<?>) field(panel, "findingRelated")).clear();
-                ((List<?>) field(panel, "findingSeverity")).clear();
+            rows.clear();
+            tiles.clear();
+            related.clear();
+            severity.clear();
 
-                rows.addElement("a finding on another page");
-
-                @SuppressWarnings("unchecked") List<TileKey> tiles = (List<TileKey>) field(panel, "findingTiles");
-                @SuppressWarnings("unchecked") List<List<TileKey>> related =
-                    (List<List<TileKey>>) field(panel, "findingRelated");
-                @SuppressWarnings("unchecked") List<Object> severity = (List<Object>) field(panel, "findingSeverity");
-
-                tiles.add(there);
-                related.add(named);
-                severity.add(null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            rows.addElement("a finding on another page");
+            tiles.add(there);
+            related.add(named);
+            severity.add(null);
 
             return (JList<?>) panel.getFindingsPanel().getViewport().getView();
         });
@@ -432,24 +391,14 @@ public class testFindAPoint
     /** Renames a point on the first page through the store, as unsaved work in this editor. */
     private static void renameTwinHere(LayoutEditor editor) throws Exception
     {
-        support.Components.onTheEventThread(() ->
-        {
-            session.getStore().setPointName(twinHere, "Qx Edited");
+        Components.run(() -> session.getStore().setPointName(twinHere, "Qx Edited"));
 
-            return null;
-        });
-
-        java.lang.reflect.Method unsaved = Reflect.method(LayoutEditor.class, "hasUnsavedAutonomyWork");
-
-        assertTrue(support.Components.onTheEventThread(() ->
-        {
-            try { return (Boolean) unsaved.invoke(editor); } catch (Exception e) { throw new RuntimeException(e); }
-        }), "precondition: the rename is not unsaved work in the editor");
+        assertTrue(EditorWindow.hasUnsavedAutonomyWork(editor), "precondition: the rename is not unsaved work in the editor");
     }
 
     private static String nameOfTwinHere()
     {
-        return support.Components.onTheEventThread(() -> session.getStore().getPointName(twinHere));
+        return Components.onTheEventThread(() -> session.getStore().getPointName(twinHere));
     }
 
     /**
@@ -462,37 +411,28 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
+        JDialog prompt = pressControlF(editor);
+
+        type(prompt, HERE);
+
+        JList<?> list = Components.find(prompt, JList.class, null);
+
+        Components.run(() ->
         {
-            JDialog prompt = pressControlF(editor);
+            Rectangle row = list.getCellBounds(0, 0);
+            Point at = new Point(row.x + 5, row.y + 5);
 
-            type(prompt, HERE);
-
-            final JList<?> list = support.Components.find(prompt, JList.class, l -> true);
-
-            support.Components.onTheEventThread(() ->
+            for (int count = 1; count <= 2; count++)
             {
-                java.awt.Rectangle row = list.getCellBounds(0, 0);
-                java.awt.Point at = new java.awt.Point(row.x + 5, row.y + 5);
+                list.dispatchEvent(new MouseEvent(list, MouseEvent.MOUSE_CLICKED,
+                    System.currentTimeMillis(), 0, at.x, at.y, count, false));
+            }
+        });
 
-                for (int count = 1; count <= 2; count++)
-                {
-                    list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                        System.currentTimeMillis(), 0, at.x, at.y, count, false));
-                }
+        Components.settle();
 
-                return null;
-            });
-
-            support.Components.settle();
-
-            assertTrue(editor.isDisplayable() && editor.isShowing(), "the window went for a point on its own page");
-            assertHighlighted(editor, here, prompt);
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertTrue(editor.isDisplayable() && editor.isShowing(), "the window went for a point on its own page");
+        assertHighlighted(editor, here, prompt);
     }
 
     /**
@@ -507,51 +447,30 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
-        {
-            JMenuItem item = findItemOf(editor);
+        JMenuItem item = findItemOf(editor);
 
-            assertTrue(item.isEnabled() && item.isVisible(), "Find a Point... is not shown in the autonomy editor");
-            assertSame(item.getAccelerator(), LayoutEditor.FIND_A_POINT_KEY, "Find a Point... does not show its key");
+        assertTrue(item.isEnabled() && item.isVisible(), "Find a Point... is not shown in the autonomy editor");
+        assertSame(item.getAccelerator(), LayoutEditor.FIND_A_POINT_KEY, "Find a Point... does not show its key");
 
-            // Opened by the menu as well as by the key
-            support.Components.onTheEventThread(() ->
-            {
-                item.doClick();
+        // Opened by the menu as well as by the key
+        Components.run(() -> item.doClick());
 
-                return null;
-            });
+        Components.settle();
 
-            support.Components.settle();
+        JDialog byMenu = aPrompt();
 
-            JDialog byMenu = aPrompt();
+        assertNotNull(byMenu, "the menu item opened no prompt");
 
-            assertNotNull(byMenu, "the menu item opened no prompt");
-
-            support.Keys.press(boxOf(byMenu), KeyEvent.VK_ESCAPE);
-        }
-        finally
-        {
-            closeThem();
-        }
+        Keys.press(boxOf(byMenu), KeyEvent.VK_ESCAPE);
 
         LayoutEditor track = aTrackEditor(PAGE);
 
-        try
-        {
-            JMenuItem item = findItemOf(track);
+        assertFalse(findItemOf(track).isVisible(), "Find a Point... is shown in the Track Diagram editor");
+        assertFalse(lastToolsItemIsASeparator(track), "the Tools menu ends in a separator");
 
-            assertFalse(item.isVisible(), "Find a Point... is shown in the Track Diagram editor");
-            assertFalse(lastToolsItemIsASeparator(track), "the Tools menu ends in a separator");
+        Keys.press(track, KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
 
-            support.Keys.press(track, KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
-
-            assertNull(aPrompt(), "Control+F opened the prompt in the Track Diagram editor");
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertNull(aPrompt(), "Control+F opened the prompt in the Track Diagram editor");
     }
 
     /**
@@ -564,28 +483,21 @@ public class testFindAPoint
     @Test
     public void testAFindingOnAnotherPageHighlightsItAfterTheSwitch() throws Exception
     {
-        final LayoutEditor editor = anAutonomyEditor(PAGE);
+        LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
-        {
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+        AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
-            // A finding row naming the other page's point and a neighbor, in the list the user clicks
-            JList<?> findings = oneFindingAbout(panel, java.util.Arrays.asList(twinThere));
+        // A finding row naming the other page's point and a neighbor, in the list the user clicks
+        JList<?> findings = oneFindingAbout(panel, Arrays.asList(twinThere));
 
-            support.Components.onTheEventThread(() -> { findings.setSelectedIndex(0); return null; });
+        Components.run(() -> findings.setSelectedIndex(0));
 
-            LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
+        LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
 
-            assertFalse(editor.isDisplayable(), "the editor on the first page is still there");
-            assertTrue(AutonomyEditorPanel.of(opened).isOutlined(there), "the finding's point is not outlined after the switch");
-            assertTrue(AutonomyEditorPanel.of(opened).isOutlined(twinThere), "the finding's other square is not outlined");
-            assertTrue(isFlashing(opened, there), "the finding's point is not flashing after the switch");
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertFalse(editor.isDisplayable(), "the editor on the first page is still there");
+        assertTrue(AutonomyEditorPanel.of(opened).isOutlined(there), "the finding's point is not outlined after the switch");
+        assertTrue(AutonomyEditorPanel.of(opened).isOutlined(twinThere), "the finding's other square is not outlined");
+        assertTrue(isFlashing(opened, there), "the finding's point is not flashing after the switch");
     }
 
     // ---- helpers
@@ -593,23 +505,22 @@ public class testFindAPoint
     /** Closes every editor by its X, as the user does, so the main window is told and opens the next. */
     private static void closeThem() throws Exception
     {
-        for (final LayoutEditor editor : support.EditorsOpen.editors())
+        for (LayoutEditor editor : EditorWindow.editors())
         {
-            support.Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                editor.dispatchEvent(new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING));
-
-                return null;
+                editor.dispatchEvent(new WindowEvent(editor, WindowEvent.WINDOW_CLOSING));
             });
         }
 
-        support.Components.waitFor(() -> support.EditorsOpen.editors().isEmpty(), 5000);
-        support.Components.settle();
+        Components.waitFor(() -> EditorWindow.editors().isEmpty(), 5000);
+        Components.settle();
     }
 
-    private static Object field(Object on, String name) throws ReflectiveOperationException
+    /** The setup this editor works on, which it copied as it opened. */
+    private static AutonomySession setupOf(LayoutEditor editor)
     {
-        return Reflect.get(on.getClass(), on, name);
+        return AutonomyPanel.part(AutonomyPanel.in(editor), "session");
     }
 
     /** Opens the autonomy editor as the main window's Edit does, and waits for its build. */
@@ -617,42 +528,32 @@ public class testFindAPoint
     {
         closeThem();
 
-        support.Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(page, Boolean.TRUE, null);
+        Components.run(() -> ui.openLayoutEditor(page, Boolean.TRUE, null));
 
-            return null;
-        });
+        assertTrue(Components.waitFor(() -> editorReady(page), 15000), "the autonomy editor on " + page
+            + " did not open: " + EditorWindow.titles());
 
-        assertTrue(support.Components.waitFor(() -> editorReady(page), 15000), "the autonomy editor on " + page
-            + " did not open: " + support.EditorsOpen.titles());
-
-        return support.EditorsOpen.editorOn(page);
+        return EditorWindow.editorOn(page);
     }
 
     private static LayoutEditor aTrackEditor(String page) throws Exception
     {
         closeThem();
 
-        support.Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(page, Boolean.FALSE, null);
+        Components.run(() -> ui.openLayoutEditor(page, Boolean.FALSE, null));
 
-            return null;
-        });
+        assertTrue(Components.waitFor(() -> EditorWindow.editorOn(page) != null
+            && EditorWindow.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
+            + EditorWindow.titles());
 
-        assertTrue(support.Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null
-            && support.EditorsOpen.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
-            + support.EditorsOpen.titles());
+        Components.settle();
 
-        support.Components.settle();
-
-        return support.EditorsOpen.editorOn(page);
+        return EditorWindow.editorOn(page);
     }
 
     private static boolean editorReady(String page)
     {
-        LayoutEditor editor = support.EditorsOpen.editorOn(page);
+        LayoutEditor editor = EditorWindow.editorOn(page);
 
         return editor != null && editor.isAutonomyMode() && editor.getJMenuBar() != null;
     }
@@ -660,47 +561,34 @@ public class testFindAPoint
     /** The editor the main window opened on a page after a jump, once it is built and has outlined the square. */
     private static LayoutEditor editorAfterTheSwitch(String page, TileKey outlined) throws Exception
     {
-        assertTrue(support.Components.waitFor(() -> editorReady(page)
-            && AutonomyEditorPanel.of(support.EditorsOpen.editorOn(page)).isOutlined(outlined), 15000),
-            "no editor opened on " + page + " with the square outlined: " + support.EditorsOpen.titles());
+        assertTrue(Components.waitFor(() -> editorReady(page)
+            && AutonomyEditorPanel.of(EditorWindow.editorOn(page)).isOutlined(outlined), 15000),
+            "no editor opened on " + page + " with the square outlined: " + EditorWindow.titles());
 
-        return support.EditorsOpen.editorOn(page);
+        return EditorWindow.editorOn(page);
     }
 
     private static boolean isFlashing(LayoutEditor editor, TileKey tile) throws Exception
     {
-        java.lang.reflect.Field gridField = Reflect.field(LayoutEditor.class, "grid");
-
-        final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
-
-        final boolean[] seen = new boolean[1];
-
         // The flash is the editor's own work after the switch, posted behind the build; a moment, not instantly
-        support.Components.waitFor(() ->
+        return Components.waitFor(() ->
         {
-            seen[0] = support.Components.onTheEventThread(() ->
-            {
-                LayoutLabel label = grid.getValueAt(tile.getX(), tile.getY());
+            LayoutLabel label = EditorWindow.square(editor, tile.getX(), tile.getY());
 
-                return label != null && label.isFlashOutstanding();
-            });
-
-            return seen[0];
+            return label != null && Components.onTheEventThread(label::isFlashOutstanding);
         }, 1500);
-
-        return seen[0];
     }
 
     /** Whether the last shown part of the Tools menu is a separator, which would hang under nothing. */
     private static boolean lastToolsItemIsASeparator(LayoutEditor editor) throws Exception
     {
-        return support.Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            java.awt.Component[] parts = editor.getJMenuBar().getMenu(0).getMenuComponents();
+            Component[] parts = editor.getJMenuBar().getMenu(0).getMenuComponents();
 
             for (int i = parts.length - 1; i >= 0; i--)
             {
-                if (parts[i].isVisible()) return parts[i] instanceof javax.swing.JSeparator;
+                if (parts[i].isVisible()) return parts[i] instanceof JSeparator;
             }
 
             return false;
@@ -718,26 +606,19 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
-        {
-            JMenuItem item = findItemOf(editor);
+        JMenuItem item = findItemOf(editor);
 
-            support.Components.press(support.Components.withText(editor, I18n.t("layout.ui.sidebarTrack")));
-            support.Components.waitFor(() -> !editor.isAutonomyMode(), 15000);
-            support.Components.settle();
+        Components.press(Components.withText(editor, I18n.t("layout.ui.sidebarTrack")));
+        Components.waitFor(() -> !editor.isAutonomyMode(), 15000);
+        Components.settle();
 
-            assertFalse(findItemOf(editor).isVisible(), "still shown after switching to Track Diagram mode");
+        assertFalse(findItemOf(editor).isVisible(), "still shown after switching to Track Diagram mode");
 
-            support.Components.press(support.Components.withText(editor, I18n.t("layout.ui.sidebarAutonomy")));
-            support.Components.waitFor(() -> editor.isAutonomyMode(), 15000);
-            support.Components.settle();
+        Components.press(Components.withText(editor, I18n.t("layout.ui.sidebarAutonomy")));
+        Components.waitFor(() -> editor.isAutonomyMode(), 15000);
+        Components.settle();
 
-            assertTrue(findItemOf(editor).isVisible(), "not shown again after switching back");
-        }
-        finally
-        {
-            closeThem();
-        }
+        assertTrue(findItemOf(editor).isVisible(), "not shown again after switching back");
     }
 
     /**
@@ -750,117 +631,83 @@ public class testFindAPoint
     @Test
     public void testTheItemShowsTheKeyAndBindsNothing() throws Exception
     {
-        final LayoutEditor editor = anAutonomyEditor(PAGE);
+        LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        try
+        JMenuItem item = findItemOf(editor);
+
+        assertSame(item.getAccelerator(), LayoutEditor.FIND_A_POINT_KEY, "the item does not show the key the"
+            + " editor acts on");
+
+        assertEquals(item.getToolTipText(), I18n.t("layout.ui.tooltipFindAPoint"), "the tooltip is not its sentence");
+
+        // What the window's key handling asks of its menu bar for a key no component took (Swing's
+        // KeyboardManager), asked directly; the item's own handler is taken off first, so the mutation opens nothing.
+        Method bindings = Reflect.method(JMenuBar.class, "processKeyBinding", KeyStroke.class, KeyEvent.class,
+            int.class, boolean.class);
+
+        int[] clicked = new int[1];
+
+        Components.run(() ->
         {
-            final JMenuItem item = findItemOf(editor);
+            ActionListener[] own = item.getActionListeners();
+            ActionListener counting = e -> clicked[0]++;
 
-            assertSame(item.getAccelerator(), LayoutEditor.FIND_A_POINT_KEY, "the item does not show the key the"
-                + " editor acts on");
+            for (ActionListener each : own) item.removeActionListener(each);
 
-            assertEquals(item.getToolTipText(), I18n.t("layout.ui.tooltipFindAPoint"), "the tooltip is not its sentence");
+            item.addActionListener(counting);
 
-            // What the window's key handling asks of its menu bar for a key no component took (Swing's
-            // KeyboardManager), asked directly; the item's own handler is taken off first, so the mutation opens nothing.
-            final java.lang.reflect.Method bindings = javax.swing.JMenuBar.class.getDeclaredMethod("processKeyBinding",
-                javax.swing.KeyStroke.class, KeyEvent.class, int.class, boolean.class);
+            bindings.invoke(editor.getJMenuBar(), LayoutEditor.FIND_A_POINT_KEY, new KeyEvent(editor.getRootPane(),
+                KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_F,
+                KeyEvent.CHAR_UNDEFINED), JComponent.WHEN_IN_FOCUSED_WINDOW, true);
 
-            bindings.setAccessible(true);
+            item.removeActionListener(counting);
 
-            final int[] clicked = new int[1];
+            for (ActionListener each : own) item.addActionListener(each);
+        });
 
-            support.Components.onTheEventThread(() ->
-            {
-                java.awt.event.ActionListener[] own = item.getActionListeners();
-                java.awt.event.ActionListener counting = e -> clicked[0]++;
+        assertEquals(clicked[0], 0, "the menu acted on Control+F itself: with the editor's handler, it acts twice");
 
-                for (java.awt.event.ActionListener each : own) item.removeActionListener(each);
-
-                item.addActionListener(counting);
-
-                bindings.invoke(editor.getJMenuBar(), LayoutEditor.FIND_A_POINT_KEY, new KeyEvent(editor.getRootPane(),
-                    KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_F,
-                    KeyEvent.CHAR_UNDEFINED), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW, true);
-
-                item.removeActionListener(counting);
-
-                for (java.awt.event.ActionListener each : own) item.addActionListener(each);
-
-                return null;
-            });
-
-            assertEquals(clicked[0], 0, "the menu acted on Control+F itself: with the editor's handler, it acts twice");
-
-            support.Keys.press(boxOf(pressControlF(editor)), KeyEvent.VK_ESCAPE);
-        }
-        finally
-        {
-            closeThem();
-        }
+        Keys.press(boxOf(pressControlF(editor)), KeyEvent.VK_ESCAPE);
     }
 
-    private static JMenuItem findItemOf(LayoutEditor editor) throws Exception
+    /** Find a Point... on this editor's Tools menu, shown or not. */
+    private static JMenuItem findItemOf(LayoutEditor editor)
     {
-        return support.Components.onTheEventThread(() ->
-        {
-            javax.swing.JMenu tools = editor.getJMenuBar().getMenu(0);
+        AbstractButton item = Components.withText(editor.getJMenuBar().getMenu(0), I18n.t("layout.ui.menuFindAPoint"));
 
-            for (int i = 0; i < tools.getItemCount(); i++)
-            {
-                JMenuItem item = tools.getItem(i);
+        if (item == null) throw new AssertionError("no Find a Point... on the Tools menu");
 
-                if (item != null && I18n.t("layout.ui.menuFindAPoint").equals(item.getText())) return item;
-            }
-
-            throw new AssertionError("no Find a Point... on the Tools menu");
-        });
+        return (JMenuItem) item;
     }
 
     /** The Control+F the user presses; the prompt it opens. */
     private static JDialog pressControlF(LayoutEditor editor) throws Exception
     {
-        support.Keys.press(editor, KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
+        Keys.press(editor, KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
 
-        assertTrue(support.Components.waitFor(() -> aPrompt() != null, 5000), "Control+F opened no prompt");
+        assertTrue(Components.waitFor(() -> aPrompt() != null, 5000), "Control+F opened no prompt");
 
         return aPrompt();
     }
 
+    /** The prompt on the screen, or null. */
     private static JDialog aPrompt()
     {
-        return support.Components.onTheEventThread(() ->
-        {
-            for (Window window : Window.getWindows())
-            {
-                if (window instanceof JDialog && window.isShowing()
-                    && I18n.t("layout.ui.findPointTitle").equals(((JDialog) window).getTitle()))
-                {
-                    return (JDialog) window;
-                }
-            }
-
-            return null;
-        });
+        return Questions.titled(I18n.t("layout.ui.findPointTitle"));
     }
 
     private static JTextField boxOf(JDialog prompt)
     {
-        return support.Components.find(prompt, JTextField.class, f -> true);
+        return Components.find(prompt, JTextField.class, null);
     }
 
     private static void type(JDialog prompt, final String text)
     {
-        final JTextField box = boxOf(prompt);
+        JTextField box = boxOf(prompt);
 
-        support.Components.onTheEventThread(() ->
-        {
-            box.setText(text);
+        Components.run(() -> box.setText(text));
 
-            return null;
-        });
-
-        support.Components.settle();
+        Components.settle();
     }
 
     /** What the user chose is drawn outlined and flashing in the window that shows its page, and the prompt is gone. */
@@ -873,23 +720,17 @@ public class testFindAPoint
 
     private static List<String> rows(JDialog prompt)
     {
-        final JList<?> list = support.Components.find(prompt, JList.class, l -> true);
+        JList<?> list = Components.find(prompt, JList.class, null);
 
-        return support.Components.onTheEventThread(() -> java.util.stream.IntStream.range(0, list.getModel().getSize())
-            .mapToObj(i -> String.valueOf(list.getModel().getElementAt(i))).collect(java.util.stream.Collectors.toList()));
+        return Components.onTheEventThread(() -> IntStream.range(0, list.getModel().getSize())
+            .mapToObj(i -> String.valueOf(list.getModel().getElementAt(i))).collect(Collectors.toList()));
     }
 
     private static String statusOf(JDialog prompt)
     {
-        return support.Components.onTheEventThread(() ->
-        {
-            javax.swing.JLabel last = null;
+        List<JLabel> labels = Components.all(prompt.getContentPane(), JLabel.class, null);
 
-            for (javax.swing.JLabel label : support.Components.all(prompt.getContentPane(), javax.swing.JLabel.class,
-                l -> true)) last = label;
-
-            return last.getText();
-        });
+        return labels.get(labels.size() - 1).getText();
     }
 
     private static String rowOf(String name, TileKey tile)

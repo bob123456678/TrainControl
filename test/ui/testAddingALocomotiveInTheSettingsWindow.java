@@ -121,12 +121,10 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         {
             final int extra = i * 300;
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 window.setSize(window.getWidth() + extra, window.getHeight());
                 window.validate();
-
-                return null;
             });
 
             Components.settle();

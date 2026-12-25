@@ -2,30 +2,34 @@ package regression;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JFileChooser;
 import javax.swing.JMenu;
-import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
-import javax.swing.SwingUtilities;
-import javax.swing.event.MenuListener;
 import static org.testng.Assert.*;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
-import support.Reflect;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Menus;
+import support.Questions;
+import support.SandboxedWindow;
+import support.SavedData;
 import support.SourceOf;
-import support.Teardown;
+import support.TestStation;
 
 /**
  * Autonomy needs a layout stored on this computer: the old JSON tab and its file are gone (OB-254), and a Central
@@ -46,9 +50,13 @@ public class testTheOldAutonomyTabIsGone
      */
     private static final String OLD_TAB = "Load Autonomy Configuration";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
+    private static final long PATIENCE_MS = 10000;
+
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static TrainControlUI ui;
+
+    /** The backup it makes changes the run's saved data; the classes after this one in the lane read it. */
+    private static final SavedData FOUND = SavedData.take();
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -61,14 +69,10 @@ public class testTheOldAutonomyTabIsGone
                 + " (one.sh, battery.sh)");
         }
 
-        // BEFORE init, which opens whatever the layout preference names (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        // BEFORE the station, which opens whatever the layout preference names (OB-111).
+        WINDOW.hold(LayoutSandbox.open());
 
-        model = support.TestStation.simulatedInDebug();
-
-        SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
-
-        support.SandboxedWindow.wire(ui, model);
+        ui = WINDOW.openWindow(TestStation.simulatedInDebug());
 
         Components.drain(8);
 
@@ -76,52 +80,23 @@ public class testTheOldAutonomyTabIsGone
         // puts the real value back.
         TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                // AS A WINDOW THAT STARTED THERE HAS IT: the form's placeholder in the Autonomy slot, and no menu built.
-                // Started on the sandbox, the real menu replaced the placeholder; this puts it back.
-                JMenuBar bar = (JMenuBar) field("mainMenuBar");
-                JMenu built = (JMenu) field("autonomyMenu");
-                JMenu placeholder = (JMenu) field("autonomyTopMenu");
+            MainWindow.takeTheAutonomyMenuOut(ui);
 
-                if (built != null)
-                {
-                    int at = bar.getComponentIndex(built);
-
-                    bar.remove(built);
-                    bar.add(placeholder, at);
-
-                    Reflect.set(TrainControlUI.class, ui, "autonomyMenu", null);
-                }
-
-                // What the switch does to the autonomy controls, and what the end of start-up asks of the slot.
-                ui.autonomyLifecycle().resetAutonomySession();
-                ui.refreshAutonomyAnchor();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            // What the switch does to the autonomy controls, and what the end of start-up asks of the slot.
+            ui.autonomyLifecycle().resetAutonomySession();
+            ui.refreshAutonomyAnchor();
         });
 
         Components.drain(8);
     }
 
-    private static Object field(String name) throws ReflectiveOperationException
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        Teardown.close(sandbox, model, ui);
+        WINDOW.close();
     }
-
-    /** The backup it makes changes the run's saved data; the classes after this one in the lane read it. */
-    private static final support.SavedData FOUND = support.SavedData.take();
 
     @AfterClass(alwaysRun = true, dependsOnMethods = "tearDownClass")
     public static void putTheDataBack() throws Exception
@@ -137,7 +112,7 @@ public class testTheOldAutonomyTabIsGone
     {
         assertTrue(ui.isRemoteLayout(), "precondition: the layout is not read as a Central Station one");
 
-        JTabbedPane tabs = (JTabbedPane) field("locCommandPanels");
+        JTabbedPane tabs = MainWindow.part(ui, "locCommandPanels");
 
         List<String> titles = new ArrayList<>();
 
@@ -156,7 +131,7 @@ public class testTheOldAutonomyTabIsGone
     @Test
     public void testTheTabStripIsNotNamedAfterTheOldTab() throws Exception
     {
-        JTabbedPane tabs = (JTabbedPane) field("locCommandPanels");
+        JTabbedPane tabs = MainWindow.part(ui, "locCommandPanels");
 
         assertNotEquals(tabs.getAccessibleContext().getAccessibleName(), OLD_TAB, "the tab strip is still announced"
             + " as the deleted Load Autonomy Configuration tab - its accessibleName in the form");
@@ -170,7 +145,7 @@ public class testTheOldAutonomyTabIsGone
     {
         assertTrue(ui.isRemoteLayout(), "precondition: the layout is not read as a Central Station one");
 
-        JMenu menu = theAutonomySlot();
+        JMenu menu = MainWindow.menu(ui, "autosetup.ui.menuAutonomy");
 
         assertTrue(menu.isEnabled(), "on a Central Station layout the Autonomy menu is greyed, so its offer to"
             + " download the layout (OB-093) cannot be pressed");
@@ -184,12 +159,7 @@ public class testTheOldAutonomyTabIsGone
     @Test
     public void testOnlyTheOfferOfALayoutCanBeChosenThere() throws Exception
     {
-        final JMenu menu = theAutonomySlot();
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-        });
+        final JMenu menu = MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy");
 
         String guide = I18n.t("ui.menu.autonomyGuide");
         String download = I18n.t("autosetup.ui.menuNoSetupPossible");
@@ -227,48 +197,18 @@ public class testTheOldAutonomyTabIsGone
     @Test
     public void testWithNothingToDownloadANewLayoutIsOffered() throws Exception
     {
-        final JMenu menu = theAutonomySlot();
+        final JMenu menu = MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-        });
+        final JMenuItem offer = Menus.direct(menu, I18n.t("autosetup.ui.menuNoSetupPossible"));
 
-        JMenu offer = null;
-        List<String> items = new ArrayList<>();
-
-        for (int i = 0; i < menu.getItemCount(); i++)
-        {
-            JMenuItem item = menu.getItem(i);
-
-            if (item == null) continue;
-
-            items.add(item.getText());
-
-            if (item instanceof JMenu && I18n.t("autosetup.ui.menuNoSetupPossible").equals(item.getText()))
-            {
-                offer = (JMenu) item;
-            }
-        }
-
-        assertNotNull(offer, "on a Central Station layout with nothing to download, the Autonomy menu offers no choice of"
-            + " a layout - Adam, MT-548: \"give the user the choice to either download or create a new one\".  Items: "
-            + items);
+        assertTrue(offer instanceof JMenu, "on a Central Station layout with nothing to download, the Autonomy menu offers"
+            + " no choice of a layout - Adam, MT-548: \"give the user the choice to either download or create a new one\"."
+            + "  Items: " + Menus.texts(menu));
 
         assertTrue(offer.isEnabled(), "the offer of a layout is greyed");
 
-        JMenuItem download = null;
-        JMenuItem create = null;
-
-        for (int i = 0; i < offer.getItemCount(); i++)
-        {
-            JMenuItem item = offer.getItem(i);
-
-            if (item == null) continue;
-
-            if (I18n.t("ui.main.toolbar.downloadCSLayout").equals(item.getText())) download = item;
-            if (I18n.t("ui.main.toolbar.createLayout").equals(item.getText())) create = item;
-        }
+        final JMenuItem download = Menus.direct(offer, I18n.t("ui.main.toolbar.downloadCSLayout"));
+        final JMenuItem create = Menus.direct(offer, I18n.t("ui.main.toolbar.createLayout"));
 
         assertNotNull(download, "the offer has no Download Central Station Layout Files");
         assertNotNull(create, "the offer has no Create New Layout");
@@ -286,28 +226,24 @@ public class testTheOldAutonomyTabIsGone
             + " to a layout autonomy can use (MT-548)");
 
         // AND IT IS THE LAYOUTS MENU'S OWN: its first words, then its folder chooser
-        final JMenuItem creating = create;
+        Components.press(create);
 
-        SwingUtilities.invokeLater(creating::doClick);
-
-        javax.swing.JOptionPane first = awaitAnOptionPane(10000);
+        final JOptionPane first = Questions.awaitPane(null, PATIENCE_MS);
 
         assertNotNull(first, "Create New Layout from the Autonomy menu did nothing (MT-548)");
 
-        String said = String.valueOf(first.getMessage());
+        final String said = String.valueOf(first.getMessage());
 
-        dismiss(first);
+        Components.run(() -> first.setValue(JOptionPane.OK_OPTION));
 
         assertEquals(said, I18n.t("layout.ui.infoSelectFolderForNewLayout"), "Create New Layout from the Autonomy menu"
             + " is not the Layouts menu's own (MT-548)");
 
-        javax.swing.JFileChooser chooser = awaitAChooser(10000);
+        final JFileChooser chooser = awaitAChooser();
 
         assertNotNull(chooser, "Create New Layout asked for no folder");
 
-        final javax.swing.JFileChooser cancelling = chooser;
-
-        SwingUtilities.invokeAndWait(cancelling::cancelSelection);
+        Components.run(chooser::cancelSelection);
 
         Components.drain(8);
     }
@@ -324,39 +260,9 @@ public class testTheOldAutonomyTabIsGone
     {
         assertTrue(ui.isRemoteLayout(), "precondition: the layout is not read as a Central Station one");
 
-        final File last = sandbox.getFolder().getAbsoluteFile();
+        final File last = WINDOW.sandbox().getFolder().getAbsoluteFile();
 
-        final java.lang.reflect.Method door = Reflect.method(TrainControlUI.class,
-            "chooseLocalDataFolderMenuItemActionPerformed", java.awt.event.ActionEvent.class);
-
-        SwingUtilities.invokeLater(() ->
-        {
-            try
-            {
-                door.invoke(ui, (java.awt.event.ActionEvent) null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
-
-        javax.swing.JFileChooser chooser = awaitAChooser(10000);
-
-        assertNotNull(chooser, "Open Layout... asked for no folder");
-
-        final javax.swing.JFileChooser open = chooser;
-        final File[] at = new File[2];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            at[0] = open.getCurrentDirectory();
-            at[1] = open.getSelectedFile();
-
-            open.cancelSelection();
-        });
-
-        Components.drain(8);
+        final File[] at = whereOpenLayoutStarts("Open Layout... asked for no folder");
 
         assertEquals(canonical(at[0]), canonical(last.getParentFile()), "Open Layout... does not start beside the last"
             + " layout folder of this computer's, " + last + ", once the Central Station's layout is switched to - it"
@@ -368,66 +274,39 @@ public class testTheOldAutonomyTabIsGone
         // one method that remembers it, so that method is asked here and the doors are counted, however the write
         // reaches the preferences (`prefs.put`, `getPrefs().put`, the key qualified by its class), less the control
         // station's fallback to the Central Station's layout, which names no folder (FR-136).
-        java.util.regex.Pattern write =
-            java.util.regex.Pattern.compile("\\.put\\(\\s*(?:\\w+\\.)*(?:LAYOUT_OVERRIDE_PATH_PREF\\b|LAYOUT_FOLDER\\.key\\b)");
+        final Pattern write =
+            Pattern.compile("\\.put\\(\\s*(?:\\w+\\.)*(?:LAYOUT_OVERRIDE_PATH_PREF\\b|LAYOUT_FOLDER\\.key\\b)");
 
         int writers = 0;
 
-        for (java.util.regex.Matcher each = write.matcher(SourceOf.allCode()); each.find(); ) writers++;
+        for (Matcher each = write.matcher(SourceOf.allCode()); each.find(); ) writers++;
 
-        for (java.util.regex.Matcher each = write.matcher(SourceOf.withoutComments(
+        for (Matcher each = write.matcher(SourceOf.withoutComments(
             SourceOf.declaration("private void syncLayoutsFromConfiguredSource()"))); each.find(); ) writers--;
 
         assertEquals(writers, 1, "a door writes the layout"
             + " folder without going through `layoutFolderIs`, so the folder it names is not remembered (OB-308)");
 
-        final java.lang.reflect.Method folderIs = Reflect.method(org.traincontrol.gui.layout.LayoutFileActions.class,
-            "layoutFolderIs", String.class);
-
-        File other = Files.createTempDirectory("ob308").toFile();
+        final File other = Files.createTempDirectory("ob308").toFile();
 
         other.deleteOnExit();
 
         try
         {
-            folderIs.invoke(null, other.getAbsolutePath());
+            LayoutFileActions.layoutFolderIs(other.getAbsolutePath());
 
             // AND THE SWITCH, as it switches
-            folderIs.invoke(null, "");
+            LayoutFileActions.layoutFolderIs("");
 
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    door.invoke(ui, (java.awt.event.ActionEvent) null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
-
-            final javax.swing.JFileChooser again = awaitAChooser(10000);
-
-            assertNotNull(again, "Open Layout... asked for no folder the second time");
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                at[1] = again.getSelectedFile();
-
-                again.cancelSelection();
-            });
-
-            Components.drain(8);
-
-            assertEquals(canonical(at[1]), canonical(other), "a layout folder named since is not the one Open Layout..."
-                + " starts at after the switch (OB-308)");
+            assertEquals(canonical(whereOpenLayoutStarts("Open Layout... asked for no folder the second time")[1]),
+                canonical(other), "a layout folder named since is not the one Open Layout... starts at after the switch"
+                + " (OB-308)");
         }
         finally
         {
             // PUT BACK as this class's window has it: the sandbox remembered, and no local layout
-            folderIs.invoke(null, last.getAbsolutePath());
-            folderIs.invoke(null, "");
+            LayoutFileActions.layoutFolderIs(last.getAbsolutePath());
+            LayoutFileActions.layoutFolderIs("");
 
             other.delete();
         }
@@ -438,74 +317,45 @@ public class testTheOldAutonomyTabIsGone
         return file == null ? null : file.getCanonicalPath();
     }
 
-    /** A showing window's option pane, within the time, or null. */
-    private static javax.swing.JOptionPane awaitAnOptionPane(long millis) throws Exception
+    /** Presses Open Layout... and cancels it: the folder its chooser starts in, then the file it starts on. */
+    private static File[] whereOpenLayoutStarts(String noChooser) throws Exception
     {
-        long giveUp = System.currentTimeMillis() + millis;
+        MainWindow.pressLater(ui, "chooseLocalDataFolderMenuItemActionPerformed");
 
-        while (System.currentTimeMillis() < giveUp)
+        final JFileChooser chooser = awaitAChooser();
+
+        assertNotNull(chooser, noChooser);
+
+        final File[] at = Components.onTheEventThread(() ->
+        {
+            File[] starts = {chooser.getCurrentDirectory(), chooser.getSelectedFile()};
+
+            chooser.cancelSelection();
+
+            return starts;
+        });
+
+        Components.drain(8);
+
+        return at;
+    }
+
+    /** The file chooser on the screen, once there is one; null when none comes in time. */
+    private static JFileChooser awaitAChooser()
+    {
+        final JFileChooser[] found = new JFileChooser[1];
+
+        Components.waitFor(() ->
         {
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
-
-                javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) window).getContentPane(),
-                    javax.swing.JOptionPane.class);
-
-                if (pane != null) return pane;
+                if (window.isShowing() && found[0] == null) found[0] = Components.inside(window, JFileChooser.class);
             }
 
-            Thread.sleep(50);
-        }
+            return found[0] != null;
+        }, PATIENCE_MS);
 
-        return null;
-    }
-
-    /** A file chooser showing in a window, within the time, or null. */
-    private static javax.swing.JFileChooser awaitAChooser(long millis) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + millis;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
-
-                javax.swing.JFileChooser found = Components.inside(((javax.swing.JDialog) window).getContentPane(),
-                    javax.swing.JFileChooser.class);
-
-                if (found != null) return found;
-            }
-
-            Thread.sleep(50);
-        }
-
-        return null;
-    }
-
-    private static void dismiss(final javax.swing.JOptionPane pane) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() -> pane.setValue(javax.swing.JOptionPane.OK_OPTION));
-    }
-
-    /**
-     * Whatever stands in the menu bar's Autonomy slot: the form's placeholder, or the menu built in its place.
-     */
-    private static JMenu theAutonomySlot() throws Exception
-    {
-        JMenuBar bar = (JMenuBar) field("mainMenuBar");
-
-        String heading = I18n.t("autosetup.ui.menuAutonomy");
-
-        for (int i = 0; i < bar.getMenuCount(); i++)
-        {
-            JMenu menu = bar.getMenu(i);
-
-            if (menu != null && heading.equals(menu.getText())) return menu;
-        }
-
-        throw new AssertionError("precondition: the menu bar has no Autonomy menu at all");
+        return found[0];
     }
 
     /**

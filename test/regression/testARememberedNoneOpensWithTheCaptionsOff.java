@@ -1,19 +1,34 @@
 package regression;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.Font;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
+import java.util.prefs.Preferences;
+import javax.swing.Box;
+import javax.swing.JPanel;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
-import support.Reflect;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 
 /**
  * A remembered **None** opens with the captions actually gone (MT-292): `AutonomyEditorPanel` restores the remembered
@@ -25,12 +40,12 @@ import support.Reflect;
  * alone, and so does a switch that latches off).  The Text Labels box is the fifth state's home (FR-133); a remembered
  * 4 (the old Labels Only) opens as Station Names with the box ticked.
  *
- * MUTATION: remove `applyRememberedCaptionMode` from `LayoutEditor.setAutonomyMode` and the None opening draws every
- * caption the Station Names ones do.
+ * MUTATION: let `AutonomyEditorPanel.isDrawingCaptions` answer true, and the None opening draws every caption the
+ * Station Names ones do.
  *
  * @author Adam
  */
-public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWindowTest
+public class testARememberedNoneOpensWithTheCaptionsOff extends FrozenWindowTest
 {
     private static LayoutDiagram page;
 
@@ -74,8 +89,8 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         boolean box;
         boolean boxBelowTrains;
         boolean boxIsShown;
-        java.awt.Font captionFont;
-        java.awt.Font directionsFont;
+        Font captionFont;
+        Font directionsFont;
     }
 
     private static Opening lastOpening;
@@ -118,9 +133,9 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
      * node.  Writing it from outside makes this about a REMEMBERED setting; setting the dropdown by hand exercises only
      * the listener, which already worked.
      */
-    private static java.util.prefs.Preferences prefs()
+    private static Preferences prefs()
     {
-        return org.traincontrol.gui.TrainControlUI.getPrefs();
+        return TrainControlUI.getPrefs();
     }
 
     private static final String PREF_CAPTION_MODE = "autonomyEditorCaptionMode";
@@ -134,7 +149,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
     public static void setUpClass() throws Exception
     {
         // THE FROZEN COPY, never the railway Adam is operating.
-        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration to draw captions from");
+        use(FrozenEditor.window("live-snapshot"), "no autonomy configuration to draw captions from");
 
         page = frozen.pageOrFail(PAGE);
 
@@ -262,7 +277,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
     {
         assertEquals(boxOff.items, 4, "the caption dropdown does not have exactly four options");
 
-        assertEquals(boxOff.lastItem, org.traincontrol.util.I18n.t("autosetup.ui.captionsNone"),
+        assertEquals(boxOff.lastItem, I18n.t("autosetup.ui.captionsNone"),
             "the dropdown's last option is not the Hide one");
 
         assertEquals(boxOff.lastItem, "Hide", "the last option does not read Hide");
@@ -329,14 +344,14 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
     @Test
     public void testControlLStepsThroughTheFourAndWraps()
     {
-        assertEquals(cycled, java.util.Arrays.asList(AutonomyEditorPanel.CAPTIONS_PARKED, AutonomyEditorPanel.CAPTIONS_HOMES,
+        assertEquals(cycled, Arrays.asList(AutonomyEditorPanel.CAPTIONS_PARKED, AutonomyEditorPanel.CAPTIONS_HOMES,
             AutonomyEditorPanel.CAPTIONS_NONE, AutonomyEditorPanel.CAPTIONS_STATIONS, AutonomyEditorPanel.CAPTIONS_PARKED),
             "Control+L from Station Names did not step Parked, Homes, Hide and back to Station Names");
 
-        assertEquals(boxWhileCycling, java.util.Arrays.asList(true, true, true, true, true),
+        assertEquals(boxWhileCycling, Arrays.asList(true, true, true, true, true),
             "Control+L unticked the Text Labels box");
 
-        assertEquals(hiddenWhileCycling, java.util.Arrays.asList(false, false, false, false, false),
+        assertEquals(hiddenWhileCycling, Arrays.asList(false, false, false, false, false),
             "Control+L moved the diagram's text switch");
     }
 
@@ -399,21 +414,18 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
     /** Builds the page as the main window does (owned by a plain panel, not an editor) and counts its own writing. */
     private static int ownInTheViewer() throws Exception
     {
-        final javax.swing.JPanel host = new javax.swing.JPanel();
-        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, host, new javax.swing.JPanel(), false, ui));
+        final JPanel host = new JPanel();
+        final LayoutGrid built = Components.onTheEventThread(() -> new LayoutGrid(page, 30, host, new JPanel(), false, ui));
 
         settleTheTiles();
 
         final List<String> own = new ArrayList<>();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             collect(host, new ArrayList<>(), own, new ArrayList<>());
 
-            built[0].discard();
+            built.discard();
         });
 
         return own.size();
@@ -424,9 +436,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         prefs().putInt(PREF_CAPTION_MODE, AutonomyEditorPanel.CAPTIONS_STATIONS);
         prefs().putBoolean(PREF_TEXT_LABELS, true);
 
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        built[0] = frozen.render(page, true);
+        final LayoutEditor built = frozen.render(page, true);
 
         settleTheTiles();
 
@@ -434,36 +444,22 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         final List<Boolean> boxes = new ArrayList<>();
         final List<Boolean> hidden = new ArrayList<>();
 
-        final java.lang.reflect.Method press =
-            Reflect.method(LayoutEditor.class, "formKeyPressed", java.awt.event.KeyEvent.class);
-
         for (int i = 0; i < 5; i++)
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    press.invoke(built[0], new java.awt.event.KeyEvent(built[0], java.awt.event.KeyEvent.KEY_PRESSED,
-                        System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK,
-                        java.awt.event.KeyEvent.VK_L, 'L'));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            Components.run(() -> EditorWindow.call(built, "formKeyPressed", new KeyEvent(built, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_L, 'L')));
 
             // READ AFTER THE HANDLER'S OWN POSTED WORK: `formKeyPressed` does everything in an `invokeLater`, so
             // the answer is one turn of the queue behind the press.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                out.add(AutonomyEditorPanel.of(built[0]).getCaptionMode());
-                boxes.add(AutonomyEditorPanel.of(built[0]).getShowTextLabels().isSelected());
+                out.add(AutonomyEditorPanel.of(built).getCaptionMode());
+                boxes.add(AutonomyEditorPanel.of(built).getShowTextLabels().isSelected());
                 hidden.add(page.getEditHideText());
             });
         }
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> built[0].dispose());
+        Components.run(built::dispose);
 
         cycled = out;
         boxWhileCycling = boxes;
@@ -476,33 +472,31 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         prefs().putInt(PREF_CAPTION_MODE, AutonomyEditorPanel.CAPTIONS_STATIONS);
         prefs().putBoolean(PREF_TEXT_LABELS, false);
 
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        built[0] = frozen.render(page, true);
+        final LayoutEditor built = frozen.render(page, true);
 
         settleTheTiles();
 
         final Clicked out = new Clicked();
-        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
+        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built);
 
         out.modeBefore = panel.getCaptionMode();
         out.hiddenBefore = page.getEditHideText();
-        out.captionsBefore = drawnNow(built[0], true);
-        out.ownBefore = drawnNow(built[0], false);
+        out.captionsBefore = drawnNow(built, true);
+        out.ownBefore = drawnNow(built, false);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel.getShowTextLabels().doClick());
+        Components.run(() -> panel.getShowTextLabels().doClick());
 
         settleTheTiles();
 
         out.modeAfter = panel.getCaptionMode();
         out.hiddenAfter = page.getEditHideText();
-        out.captionsAfter = drawnNow(built[0], true);
-        out.ownAfter = drawnNow(built[0], false);
+        out.captionsAfter = drawnNow(built, true);
+        out.ownAfter = drawnNow(built, false);
         out.boxAfterClick = panel.getShowTextLabels().isSelected();
         out.prefAfterClick = prefs().getBoolean(PREF_TEXT_LABELS, false);
 
         // The diagram's own switch (the plain editor's checkbox, Control+L there): off again
-        javax.swing.SwingUtilities.invokeAndWait(() -> built[0].toggleText());
+        Components.run(built::toggleText);
 
         settleTheTiles();
 
@@ -510,7 +504,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         out.boxAfterTheDiagramSwitch = panel.getShowTextLabels().isSelected();
         out.modeAfterTheDiagramSwitch = panel.getCaptionMode();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> built[0].dispose());
+        Components.run(built::dispose);
 
         return out;
     }
@@ -520,7 +514,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         final List<String> drawn = new ArrayList<>();
         final List<String> own = new ArrayList<>();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> collect(editor.getContentPane(), drawn, own, new ArrayList<>()));
+        Components.run(() -> collect(editor.getContentPane(), drawn, own, new ArrayList<>()));
 
         return captions ? drawn.size() : own.size();
     }
@@ -536,9 +530,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         prefs().putInt(PREF_CAPTION_MODE, mode);
         prefs().putBoolean(PREF_TEXT_LABELS, text);
 
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        built[0] = frozen.render(page, true);
+        final LayoutEditor built = frozen.render(page, true);
 
         settleTheTiles();
 
@@ -548,11 +540,11 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
 
         final Opening opening = new Opening();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            collect(built[0].getContentPane(), drawn, own, movable);
+            collect(built.getContentPane(), drawn, own, movable);
 
-            AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(built);
 
             opening.mode = panel.getCaptionMode();
             opening.items = panel.getCaptionChoice().getItemCount();
@@ -561,8 +553,8 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
             opening.captionFont = panel.getCaptionChoice().getFont();
             opening.directionsFont = panel.getShowDirections().getFont();
 
-            java.awt.Container column = panel.getShowTrains().getParent();
-            java.awt.Component[] kids = column == null ? new java.awt.Component[0] : column.getComponents();
+            Container column = panel.getShowTrains().getParent();
+            Component[] kids = column == null ? new Component[0] : column.getComponents();
 
             // THE NEXT CONTROL BELOW, past the gap every checkbox there has above it (OB-312)
             for (int i = 0; i + 1 < kids.length; i++)
@@ -571,7 +563,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
 
                 int next = i + 1;
 
-                while (next < kids.length && kids[next] instanceof javax.swing.Box.Filler) next++;
+                while (next < kids.length && kids[next] instanceof Box.Filler) next++;
 
                 opening.boxBelowTrains = next < kids.length && kids[next] == panel.getShowTextLabels();
             }
@@ -583,7 +575,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
         lastOwn = own;
         lastMovable = movable;
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> built[0].dispose());
+        Components.run(built::dispose);
 
         return drawn;
     }
@@ -591,10 +583,10 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
     /**
      * Every caption the container holds: `StationCaption` only, or counting the window's own JLabels tests the sidebar.
      */
-    private static void collect(java.awt.Container container, List<String> into, List<String> own,
+    private static void collect(Container container, List<String> into, List<String> own,
         List<String> movable)
     {
-        for (java.awt.Component child : container.getComponents())
+        for (Component child : container.getComponents())
         {
             if (child instanceof StationCaption)
             {
@@ -608,11 +600,11 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
 
                     // The drag's own mark (FR-035): it puts the move cursor on the caption it installs on.
                     if (((StationCaption) child).isPill()
-                        && child.getCursor().getType() == java.awt.Cursor.MOVE_CURSOR) movable.add(text);
+                        && child.getCursor().getType() == Cursor.MOVE_CURSOR) movable.add(text);
                 }
             }
 
-            if (child instanceof java.awt.Container) collect((java.awt.Container) child, into, own, movable);
+            if (child instanceof Container) collect((Container) child, into, own, movable);
         }
     }
 }

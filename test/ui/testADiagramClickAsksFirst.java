@@ -1,6 +1,5 @@
 package ui;
 
-import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -117,14 +116,12 @@ public class testADiagramClickAsksFirst
     {
         Mouse.closeMenus();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
                 if (window instanceof JDialog && window.isShowing()) window.dispose();
             }
-
-            return null;
         });
 
         Layout layout = model.getAutoLayoutIfLoaded();

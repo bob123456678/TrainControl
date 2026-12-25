@@ -4,6 +4,8 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +16,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -24,7 +27,12 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
+import support.LayoutSandbox;
+import support.Scenario;
 import support.Teardown;
+import support.TestStation;
+import support.Trees;
 
 /**
  * The facing an import of a 2.8.1 file gives a train is the way the file ran it, and where the file cannot say, a guess
@@ -44,15 +52,18 @@ import support.Teardown;
  */
 public class testAnImportedFacingGuessCanStart
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
+
+    /** The copies of the railway the claims made. */
+    private final List<File> upgrades = new ArrayList<>();
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
     }
 
     @AfterClass(alwaysRun = true)
@@ -61,30 +72,23 @@ public class testAnImportedFacingGuessCanStart
         Teardown.close(sandbox, model);
     }
 
+    @AfterMethod(alwaysRun = true)
+    public void tearDown()
+    {
+        for (File upgrade : upgrades) Trees.delete(upgrade);
+
+        upgrades.clear();
+    }
+
     /** The guess at BottomMainA is the way trains may arrive there. */
     @Test
     public void testTheGuessIsAWayTrainsMayArrive() throws Exception
     {
-        File file = new File(new File(sandbox.getFolder(), "config" + File.separator + "autonomy_legacy"), "autonomy.json");
+        JSONObject legacy = legacyFile();
 
-        if (!file.exists()) throw new AssertionError("this fixture carries no legacy autonomy.json at " + file);
+        AutonomySession session = openedWith("Imported onto a bar", sandbox.getFolder());
 
-        JSONObject legacy = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
-
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-
-        session.getStore().configurationFiles().createConfiguration("Imported onto a bar", null);
-        session.getStore().setActiveConfiguration("Imported onto a bar");
-        session.rebuild();
-
-        TileKey mainA = null;
-
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            if ("BottomMainA".equals(session.getStore().getPointName(key))) mainA = key;
-        }
+        TileKey mainA = tileNamed(session, "BottomMainA");
 
         assertNotNull(mainA, "precondition: the frozen railway has no BottomMainA");
 
@@ -97,24 +101,7 @@ public class testAnImportedFacingGuessCanStart
             + " build emits at BottomMainA is one trains may arrive at, so the guess cannot go wrong here");
 
         // ONLY BOTTOMMAINA CARRIES A TRAIN, one the file names elsewhere.
-        JSONArray points = legacy.getJSONArray("points");
-
-        String train = takeTheTrainsOff(legacy);
-
-        boolean placed = false;
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            JSONObject point = points.getJSONObject(i);
-
-            if ("BottomMainA".equals(point.optString("name")))
-            {
-                point.put("loc", new JSONObject().put("name", train));
-                placed = true;
-            }
-        }
-
-        assertTrue(placed, "precondition: the legacy file has no BottomMainA point");
+        onlyThisPointPlaced(legacy, "BottomMainA");
 
         // THE FILE CANNOT SAY: BottomMainA's own edges taken out, so the import has to guess.
         withoutTheEdgesOf(legacy, "BottomMainA");
@@ -146,13 +133,7 @@ public class testAnImportedFacingGuessCanStart
     {
         JSONObject legacy = legacyFile();
 
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-
-        session.getStore().configurationFiles().createConfiguration("Imported onto a terminus", null);
-        session.getStore().setActiveConfiguration("Imported onto a terminus");
-        session.rebuild();
+        AutonomySession session = openedWith("Imported onto a terminus", sandbox.getFolder());
 
         TileKey mainA = tileNamed(session, "BottomMainA");
 
@@ -173,7 +154,7 @@ public class testAnImportedFacingGuessCanStart
 
         assertNotNull(guessed, "precondition: the import did not place the train at BottomMainA, or invented no facing");
 
-        java.util.Set<Side> mayArrive = session.trains().homeFacingsFor(mainA);
+        Set<Side> mayArrive = session.trains().homeFacingsFor(mainA);
 
         assertTrue(mayArrive.contains(guessed), "at BottomMainA, a terminus now with arrivals from the east barred, the"
             + " import guessed the train faces " + guessed + " - asked before the same import marked the square, of"
@@ -194,78 +175,63 @@ public class testAnImportedFacingGuessCanStart
     {
         JSONObject legacy = legacyFile();
 
-        File fresh = freshUpgrade();
+        AutonomySession session = openedWith("A fresh upgrade", freshUpgrade());
 
-        try
+        TileKey r1 = tileNamed(session, "TopMainR1");
+
+        assertNotNull(r1, "precondition: the frozen railway has no TopMainR1");
+        assertTrue(session.stations().facingsFor(r1).containsValue(Side.N) && session.stations().facingsFor(r1).containsValue(Side.S),
+            "precondition: on a fresh upgrade TopMainR1 is not arrived at from both sides: "
+            + session.stations().facingsFor(r1));
+
+        SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
+
+        Map<String, Side> expected = new LinkedHashMap<>();
+
+        expected.put("TopMainR1", Side.N);
+        expected.put("TopMainR1Inter", Side.E);
+        expected.put("TopMainR2Inter", Side.E);
+        expected.put("Tunnel", Side.S);
+
+        for (Map.Entry<String, Side> each : expected.entrySet())
         {
-            AutonomySession session = new AutonomySession(fresh);
+            TileKey tile = tileNamed(session, each.getKey());
 
-            session.open(support.LayoutSandbox.wiredPages(model));
+            assertNotNull(tile, "precondition: the frozen railway has no " + each.getKey());
 
-            session.getStore().configurationFiles().createConfiguration("A fresh upgrade", null);
-            session.getStore().setActiveConfiguration("A fresh upgrade");
-            session.rebuild();
-
-            TileKey r1 = tileNamed(session, "TopMainR1");
-
-            assertNotNull(r1, "precondition: the frozen railway has no TopMainR1");
-            assertTrue(session.stations().facingsFor(r1).containsValue(Side.N) && session.stations().facingsFor(r1).containsValue(Side.S),
-                "precondition: on a fresh upgrade TopMainR1 is not arrived at from both sides: "
-                + session.stations().facingsFor(r1));
-
-            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
-
-            java.util.Map<String, Side> expected = new java.util.LinkedHashMap<>();
-
-            expected.put("TopMainR1", Side.N);
-            expected.put("TopMainR1Inter", Side.E);
-            expected.put("TopMainR2Inter", Side.E);
-            expected.put("Tunnel", Side.S);
-
-            for (java.util.Map.Entry<String, Side> each : expected.entrySet())
+            // NOT SPLIT: one Point, with no facing to give (Tunnel, on a fresh upgrade).
+            if (session.stations().facingsFor(tile).isEmpty())
             {
-                TileKey tile = tileNamed(session, each.getKey());
+                assertTrue(session.trains().getFacing(tile) == null && !imported.facingsNotHeld.contains(each.getKey()),
+                    "the import gave " + each.getKey() + ", a square not split into copies, a facing or a report: "
+                    + session.trains().getFacing(tile) + ", " + imported.facingsNotHeld);
 
-                assertNotNull(tile, "precondition: the frozen railway has no " + each.getKey());
-
-                // NOT SPLIT: one Point, with no facing to give (Tunnel, on a fresh upgrade).
-                if (session.stations().facingsFor(tile).isEmpty())
-                {
-                    assertTrue(session.trains().getFacing(tile) == null && !imported.facingsNotHeld.contains(each.getKey()),
-                        "the import gave " + each.getKey() + ", a square not split into copies, a facing or a report: "
-                        + session.trains().getFacing(tile) + ", " + imported.facingsNotHeld);
-
-                    continue;
-                }
-
-                if (!session.stations().facingsFor(tile).containsValue(each.getValue()))
-                {
-                    assertTrue(imported.facingsNotHeld.contains(each.getKey()), "the 2.8.1 file ran the train on "
-                        + each.getKey() + " " + each.getValue() + ", which no copy of the square holds on a fresh upgrade,"
-                        + " and the import does not say so: " + imported.facingsNotHeld + ".  Its copies: "
-                        + session.stations().facingsFor(tile) + "; the next named squares by each side: "
-                        + nextByEachSide(session, tile) + "; guessed: " + imported.facingsInvented);
-
-                    continue;
-                }
-
-                assertTrue(each.getValue() == session.trains().getFacing(tile), "the train the 2.8.1 file stands on "
-                    + each.getKey() + " was imported facing " + session.trains().getFacing(tile) + ", and the file's edges from"
-                    + " there all lead " + each.getValue() + " - the only way 2.8.1 drove it (REG4-A1).  Its copies: "
-                    + session.stations().facingsFor(tile) + "; the next named squares by each side: " + nextByEachSide(session, tile)
-                    + "; guessed: " + imported.facingsInvented);
+                continue;
             }
 
-            assertTrue(imported.facingsInvented == 0, "every facing the file states was read, and the import still says"
-                + " it guessed " + imported.facingsInvented);
+            if (!session.stations().facingsFor(tile).containsValue(each.getValue()))
+            {
+                assertTrue(imported.facingsNotHeld.contains(each.getKey()), "the 2.8.1 file ran the train on "
+                    + each.getKey() + " " + each.getValue() + ", which no copy of the square holds on a fresh upgrade,"
+                    + " and the import does not say so: " + imported.facingsNotHeld + ".  Its copies: "
+                    + session.stations().facingsFor(tile) + "; the next named squares by each side: "
+                    + nextByEachSide(session, tile) + "; guessed: " + imported.facingsInvented);
 
-            assertTrue(session.trains().getFacing(r1) == Side.N, "precondition of the claim's point: TopMainR1 holds the file's"
-                + " facing on a fresh upgrade, and was not checked above");
+                continue;
+            }
+
+            assertTrue(each.getValue() == session.trains().getFacing(tile), "the train the 2.8.1 file stands on "
+                + each.getKey() + " was imported facing " + session.trains().getFacing(tile) + ", and the file's edges from"
+                + " there all lead " + each.getValue() + " - the only way 2.8.1 drove it (REG4-A1).  Its copies: "
+                + session.stations().facingsFor(tile) + "; the next named squares by each side: " + nextByEachSide(session, tile)
+                + "; guessed: " + imported.facingsInvented);
         }
-        finally
-        {
-            deleteQuietly(fresh);
-        }
+
+        assertTrue(imported.facingsInvented == 0, "every facing the file states was read, and the import still says"
+            + " it guessed " + imported.facingsInvented);
+
+        assertTrue(session.trains().getFacing(r1) == Side.N, "precondition of the claim's point: TopMainR1 holds the file's"
+            + " facing on a fresh upgrade, and was not checked above");
     }
 
     /**
@@ -281,45 +247,30 @@ public class testAnImportedFacingGuessCanStart
     {
         JSONObject legacy = legacyFile();
 
-        File fresh = freshUpgrade();
+        AutonomySession session = openedWith("Directions carried", freshUpgrade());
 
-        try
+        SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
+
+        assertFalse(imported.directionsCarried.isEmpty(), "the import set no track running the way the old file's"
+            + " one-way edges ran it");
+
+        TileKey inter = tileNamed(session, "TopMainR1Inter");
+
+        assertTrue(session.stations().facingsFor(inter).containsValue(Side.E) && session.trains().getFacing(inter) == Side.E,
+            "the old file ran the train on TopMainR1Inter east, and after the import it stands facing "
+            + session.trains().getFacing(inter) + " among " + session.stations().facingsFor(inter) + " - its directions were not"
+            + " carried onto the diagram");
+
+        assertTrue(imported.facingsNotHeld.isEmpty(), "with the old file's directions carried, a facing it gives"
+            + " still cannot be held: " + imported.facingsNotHeld);
+
+        // AND EVERY SQUARE RUNS AS ITS ARROWS SHOW (OB-351): a switch the file ran one way along one road and the
+        // other along another is set by its arms, so no road is shut a way its arrow draws open
+        for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            AutonomySession session = new AutonomySession(fresh);
+            String hidden = testTheArrowsTellTheWholeStory.hidden(session, square);
 
-            session.open(support.LayoutSandbox.wiredPages(model));
-
-            session.getStore().configurationFiles().createConfiguration("Directions carried", null);
-            session.getStore().setActiveConfiguration("Directions carried");
-            session.rebuild();
-
-            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
-
-            assertFalse(imported.directionsCarried.isEmpty(), "the import set no track running the way the old file's"
-                + " one-way edges ran it");
-
-            TileKey inter = tileNamed(session, "TopMainR1Inter");
-
-            assertTrue(session.stations().facingsFor(inter).containsValue(Side.E) && session.trains().getFacing(inter) == Side.E,
-                "the old file ran the train on TopMainR1Inter east, and after the import it stands facing "
-                + session.trains().getFacing(inter) + " among " + session.stations().facingsFor(inter) + " - its directions were not"
-                + " carried onto the diagram");
-
-            assertTrue(imported.facingsNotHeld.isEmpty(), "with the old file's directions carried, a facing it gives"
-                + " still cannot be held: " + imported.facingsNotHeld);
-
-            // AND EVERY SQUARE RUNS AS ITS ARROWS SHOW (OB-351): a switch the file ran one way along one road and the
-            // other along another is set by its arms, so no road is shut a way its arrow draws open
-            for (TileKey square : session.getGraph().getTiles().keySet())
-            {
-                String hidden = testTheArrowsTellTheWholeStory.hidden(session, square);
-
-                assertTrue(hidden == null, "after the import, " + square + " hides a move from its arrows: " + hidden);
-            }
-        }
-        finally
-        {
-            deleteQuietly(fresh);
+            assertTrue(hidden == null, "after the import, " + square + " hides a move from its arrows: " + hidden);
         }
     }
 
@@ -335,12 +286,7 @@ public class testAnImportedFacingGuessCanStart
     {
         JSONObject legacy = legacyFile();
 
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-        session.getStore().configurationFiles().createConfiguration("Onto a tuned diagram", null);
-        session.getStore().setActiveConfiguration("Onto a tuned diagram");
-        session.rebuild();
+        AutonomySession session = openedWith("Onto a tuned diagram", sandbox.getFolder());
 
         String before = directionsHeld(session);
 
@@ -375,112 +321,84 @@ public class testAnImportedFacingGuessCanStart
     {
         JSONObject legacy = legacyFile();
 
-        File first = freshUpgrade();
-        File second = freshUpgrade();
-        File third = freshUpgrade();
+        AutonomySession probe = openedWith("Directions carried", freshUpgrade());
 
-        try
+        TileKey inter = tileNamed(probe, "TopMainR1Inter");
+
+        // Every road the file ran one way, the other way round.
+        Map<DirectionKey, Direction> theirs = new LinkedHashMap<>();
+
+        Map<DirectionKey, Direction> theFileRan = probe.imports().importLegacy(legacy).directionsCarried;
+
+        for (Map.Entry<DirectionKey, Direction> each : theFileRan.entrySet())
         {
-            AutonomySession probe = new AutonomySession(first);
+            if (each.getValue() == Direction.BOTH) continue;
 
-            probe.open(support.LayoutSandbox.wiredPages(model));
-            probe.getStore().configurationFiles().createConfiguration("Directions carried", null);
-            probe.getStore().setActiveConfiguration("Directions carried");
-            probe.rebuild();
-
-            TileKey inter = tileNamed(probe, "TopMainR1Inter");
-
-            // Every road the file ran one way, the other way round.
-            Map<DirectionKey, Direction> theirs = new java.util.LinkedHashMap<>();
-
-            Map<DirectionKey, Direction> theFileRan = probe.imports().importLegacy(legacy).directionsCarried;
-
-            for (Map.Entry<DirectionKey, Direction> each : theFileRan.entrySet())
-            {
-                if (each.getValue() == Direction.BOTH) continue;
-
-                theirs.put(each.getKey(), each.getValue() == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A);
-            }
-
-            AutonomySession session = new AutonomySession(second);
-
-            session.open(support.LayoutSandbox.wiredPages(model));
-            session.getStore().configurationFiles().createConfiguration("Directions carried", null);
-            session.getStore().setActiveConfiguration("Directions carried");
-            session.rebuild();
-
-            // THE OPERATOR'S OWN, set before the import.  One that is a square's default is stored as no decision at
-            // all, and so is nobody's to keep: left out.
-            for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
-            {
-                session.directions().setDirection(each.getKey().square(), each.getKey().getRouteId(), each.getValue());
-            }
-
-            theirs.keySet().removeIf(key -> session.getStore().getTileDirection(key.square(), key.getRouteId()) == null);
-
-            assertTrue(theirs.size() > 5, "precondition: the operator's backwards railway kept too few directions to"
-                + " stand for one: " + theirs);
-
-            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
-
-            for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
-            {
-                assertEquals(session.getStore().getTileDirection(each.getKey().square(), each.getKey().getRouteId()),
-                    each.getValue(), "the import overwrote the direction the operator had set on " + each.getKey());
-            }
-
-            assertTrue(imported.facingsNotHeld.contains("TopMainR1Inter"), "with the railway drawn backwards by the"
-                + " operator, TopMainR1Inter cannot hold the east the old file ran its train, and the import does not"
-                + " say so: " + imported.facingsNotHeld + ".  Its copies: "
-                + session.stations().facingsFor(inter) + ", standing " + session.trains().getFacing(inter) + "; the next named squares by"
-                + " each side: " + nextByEachSide(session, inter));
-
-            // THE BASELINE: a diagram tuned by one direction, on a square the file's roads do not cross.
-            AutonomySession baseline = new AutonomySession(third);
-
-            baseline.open(support.LayoutSandbox.wiredPages(model));
-            baseline.getStore().configurationFiles().createConfiguration("Directions carried", null);
-            baseline.getStore().setActiveConfiguration("Directions carried");
-            baseline.rebuild();
-
-            Set<TileKey> crossed = new java.util.LinkedHashSet<>();
-
-            for (DirectionKey each : theFileRan.keySet()) crossed.add(each.square());
-
-            tuning:
-            for (TileKey tile : baseline.getGraph().getTiles().keySet())
-            {
-                if (crossed.contains(tile)) continue;
-
-                for (RouteId id : baseline.getGraph().getRoutes(tile).keySet())
-                {
-                    Direction asDrawn = baseline.getGraph().getDirection(tile, id);
-
-                    baseline.directions().setDirection(tile, id, asDrawn == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A);
-
-                    if (baseline.getStore().getTileDirection(tile, id) != null) break tuning;
-                }
-            }
-
-            assertTrue(baseline.getStore().hasTileDirections(), "precondition: no square the file does not cross could"
-                + " be tuned, so there is no baseline");
-
-            SessionImport.LegacyImport onlyTheFile = baseline.imports().importLegacy(legacy);
-
-            assertTrue(imported.directionsNotCarried < onlyTheFile.directionsNotCarried, "the operator's own roads are"
-                + " counted as pieces the file ran one way that this diagram does not: " + imported.directionsNotCarried
-                + " with " + theirs.size() + " of them set by the operator, against " + onlyTheFile.directionsNotCarried
-                + " with none - the log's count is not the gap it says");
-
-            assertEquals(onlyTheFile.directionsNotCarried - imported.directionsNotCarried, theirs.size(), "the count"
-                + " should fall by the operator's roads, no more and no fewer");
+            theirs.put(each.getKey(), theOtherWay(each.getValue()));
         }
-        finally
+
+        AutonomySession session = openedWith("Directions carried", freshUpgrade());
+
+        // THE OPERATOR'S OWN, set before the import.  One that is a square's default is stored as no decision at
+        // all, and so is nobody's to keep: left out.
+        for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
         {
-            deleteQuietly(first);
-            deleteQuietly(second);
-            deleteQuietly(third);
+            session.directions().setDirection(each.getKey().square(), each.getKey().getRouteId(), each.getValue());
         }
+
+        theirs.keySet().removeIf(key -> session.getStore().getTileDirection(key.square(), key.getRouteId()) == null);
+
+        assertTrue(theirs.size() > 5, "precondition: the operator's backwards railway kept too few directions to"
+            + " stand for one: " + theirs);
+
+        SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
+
+        for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
+        {
+            assertEquals(session.getStore().getTileDirection(each.getKey().square(), each.getKey().getRouteId()),
+                each.getValue(), "the import overwrote the direction the operator had set on " + each.getKey());
+        }
+
+        assertTrue(imported.facingsNotHeld.contains("TopMainR1Inter"), "with the railway drawn backwards by the"
+            + " operator, TopMainR1Inter cannot hold the east the old file ran its train, and the import does not"
+            + " say so: " + imported.facingsNotHeld + ".  Its copies: "
+            + session.stations().facingsFor(inter) + ", standing " + session.trains().getFacing(inter) + "; the next named squares by"
+            + " each side: " + nextByEachSide(session, inter));
+
+        // THE BASELINE: a diagram tuned by one direction, on a square the file's roads do not cross.
+        AutonomySession baseline = openedWith("Directions carried", freshUpgrade());
+
+        Set<TileKey> crossed = new LinkedHashSet<>();
+
+        for (DirectionKey each : theFileRan.keySet()) crossed.add(each.square());
+
+        tuning:
+        for (TileKey tile : baseline.getGraph().getTiles().keySet())
+        {
+            if (crossed.contains(tile)) continue;
+
+            for (RouteId id : baseline.getGraph().getRoutes(tile).keySet())
+            {
+                Direction asDrawn = baseline.getGraph().getDirection(tile, id);
+
+                baseline.directions().setDirection(tile, id, theOtherWay(asDrawn));
+
+                if (baseline.getStore().getTileDirection(tile, id) != null) break tuning;
+            }
+        }
+
+        assertTrue(baseline.getStore().hasTileDirections(), "precondition: no square the file does not cross could"
+            + " be tuned, so there is no baseline");
+
+        SessionImport.LegacyImport onlyTheFile = baseline.imports().importLegacy(legacy);
+
+        assertTrue(imported.directionsNotCarried < onlyTheFile.directionsNotCarried, "the operator's own roads are"
+            + " counted as pieces the file ran one way that this diagram does not: " + imported.directionsNotCarried
+            + " with " + theirs.size() + " of them set by the operator, against " + onlyTheFile.directionsNotCarried
+            + " with none - the log's count is not the gap it says");
+
+        assertEquals(onlyTheFile.directionsNotCarried - imported.directionsNotCarried, theirs.size(), "the count"
+            + " should fall by the operator's roads, no more and no fewer");
     }
 
     /** The directions the setup holds, as the setup's snapshot writes them - shared by every configuration. */
@@ -492,7 +410,7 @@ public class testAnImportedFacingGuessCanStart
     /** For a failure message: the named squares a walk leaving each side of a square meets first. */
     private static String nextByEachSide(AutonomySession session, TileKey tile)
     {
-        java.util.Set<TileKey> named = new java.util.LinkedHashSet<>(session.getStore().getNamedTiles());
+        Set<TileKey> named = new LinkedHashSet<>(session.getStore().getNamedTiles());
 
         StringBuilder out = new StringBuilder();
 
@@ -511,13 +429,31 @@ public class testAnImportedFacingGuessCanStart
         return out.toString().trim();
     }
 
+    /** The railway in this folder opened, with a new configuration of this name active. */
+    private static AutonomySession openedWith(String configuration, File folder) throws Exception
+    {
+        AutonomySession session = new AutonomySession(folder);
+
+        session.open(LayoutSandbox.wiredPages(model));
+        session.getStore().configurationFiles().createConfiguration(configuration, null);
+        session.getStore().setActiveConfiguration(configuration);
+        session.rebuild();
+
+        return session;
+    }
+
+    private static Direction theOtherWay(Direction way)
+    {
+        return way == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A;
+    }
+
     private static JSONObject legacyFile() throws Exception
     {
-        File file = new File(new File(sandbox.getFolder(), "config" + File.separator + "autonomy_legacy"), "autonomy.json");
+        File file = new File(sandbox.getFolder(), "config/autonomy_legacy/autonomy.json");
 
         if (!file.exists()) throw new AssertionError("this fixture carries no legacy autonomy.json at " + file);
 
-        return new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        return DiskState.json(file);
     }
 
     private static TileKey tileNamed(AutonomySession session, String name)
@@ -592,25 +528,17 @@ public class testAnImportedFacingGuessCanStart
     }
 
     /** A copy of the sandbox with the diagram's directions and barred arrivals taken out of the setup. */
-    private static File freshUpgrade() throws Exception
+    private File freshUpgrade() throws Exception
     {
-        java.nio.file.Path from = sandbox.getFolder().toPath();
-        java.nio.file.Path to = Files.createTempDirectory("tc-fresh-upgrade");
+        File upgraded = Files.createTempDirectory("tc-fresh-upgrade").toFile();
 
-        try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(from))
-        {
-            for (java.nio.file.Path each : (Iterable<java.nio.file.Path>) walk::iterator)
-            {
-                java.nio.file.Path target = to.resolve(from.relativize(each).toString());
+        upgrades.add(upgraded);
 
-                if (Files.isDirectory(each)) Files.createDirectories(target);
-                else Files.copy(each, target);
-            }
-        }
+        Trees.copyForTheRun(sandbox.getFolder(), upgraded);
 
-        File setup = new File(to.toFile(), "config" + File.separator + "autonomy" + File.separator + "setup.json");
+        File setup = new File(upgraded, "config/autonomy/setup.json");
 
-        JSONObject json = new JSONObject(new String(Files.readAllBytes(setup.toPath()), StandardCharsets.UTF_8));
+        JSONObject json = DiskState.json(setup);
 
         assertTrue(json.has("tileDirections") && json.has("barredArrivals"), "precondition: the frozen setup has no"
             + " directions or barred arrivals to take out");
@@ -620,26 +548,6 @@ public class testAnImportedFacingGuessCanStart
 
         Files.write(setup.toPath(), json.toString(1).getBytes(StandardCharsets.UTF_8));
 
-        return to.toFile();
-    }
-
-    private static void deleteQuietly(File folder)
-    {
-        if (folder == null) return;
-
-        try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(folder.toPath()))
-        {
-            java.util.List<java.nio.file.Path> all = new ArrayList<>();
-
-            walk.forEach(all::add);
-
-            java.util.Collections.reverse(all);
-
-            for (java.nio.file.Path each : all) Files.deleteIfExists(each);
-        }
-        catch (Exception ignored)
-        {
-            // a temporary folder left behind is not a failure of the claim
-        }
+        return upgraded;
     }
 }

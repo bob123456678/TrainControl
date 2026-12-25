@@ -1,37 +1,69 @@
 package ui;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.Window;
 import java.io.File;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.app.BackupAction;
+import org.traincontrol.gui.app.RestoreAction;
+import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.ManualSync;
 import org.traincontrol.gui.locomotive.SyncDifferencesWindow;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.ChoiceTable;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
+import support.AutonomyPanel;
 import support.Components;
+import support.EditorWindow;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
 import support.Mouse;
+import support.Questions;
 import support.Reflect;
 import support.SettingsWindow;
 import support.StationDoors;
@@ -54,15 +86,19 @@ public class testEveryLanguageFitsThePopups
     /** An 80-character Windows path with no spaces, wider than the cap on one line. */
     private static final String PATH = "C:\\Users\\Wilhelmina\\Documents\\TrainControl\\Modellbahn-Wohnzimmer\\MOBA_26-WM.json";
 
+    /** A locomotive's name before and after a rename the setup's files have still to take. */
+    private static final String RENAMED = "BR 103 137-6";
+    private static final String RENAMED_TO = "BR 103 137-6 Rheingold";
+
     private static LanguageFit.Railway railway;
     private static File files;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
         railway = LanguageFit.Railway.open("live-snapshot");
-        files = java.nio.file.Files.createTempDirectory("fit-popups").toFile();
+        files = Files.createTempDirectory("fit-popups").toFile();
     }
 
     @AfterClass(alwaysRun = true)
@@ -70,7 +106,7 @@ public class testEveryLanguageFitsThePopups
     {
         try
         {
-            AskingWindows.closeEveryDialog();
+            Questions.closeAll();
 
             if (files != null)
             {
@@ -118,17 +154,7 @@ public class testEveryLanguageFitsThePopups
         {
             Thread watcher = Thread.currentThread();
 
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    watcher.join(5000);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            });
+            SwingUtilities.invokeLater(() -> waitForTheEndOf(watcher, 5000));
 
             return null;
         }))
@@ -142,17 +168,7 @@ public class testEveryLanguageFitsThePopups
 
         Thread closing = Thread.currentThread();
 
-        try (Answering answering = Answering.start(m -> null).looking(dialog ->
-        {
-            try
-            {
-                closing.join(1500);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-        }))
+        try (Answering answering = Answering.start(m -> null).looking(dialog -> waitForTheEndOf(closing, 1500)))
         {
             SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, "slow"));
 
@@ -162,11 +178,24 @@ public class testEveryLanguageFitsThePopups
         noQuestionStands("looked at slowly");
     }
 
+    /** Waits this long at most for a thread to end. */
+    private static void waitForTheEndOf(Thread thread, long millis)
+    {
+        try
+        {
+            thread.join(millis);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static void noQuestionStands(String how)
     {
-        for (java.awt.Window window : java.awt.Window.getWindows())
+        for (Window window : Window.getWindows())
         {
-            assertFalse(window instanceof javax.swing.JDialog && window.isShowing(), "a question " + how + " was still "
+            assertFalse(window instanceof JDialog && window.isShowing(), "a question " + how + " was still "
                 + "standing after its Answering closed, so the next popup would be taken for it");
         }
     }
@@ -184,14 +213,14 @@ public class testEveryLanguageFitsThePopups
         String text = "Backup saved to the folder you chose, but some of the files could not be copied. Check that "
             + "nothing else has them open, and try again. The file that failed was " + PATH + "\nNothing else was changed.";
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            javax.swing.JOptionPane pane = new javax.swing.JOptionPane(text, javax.swing.JOptionPane.PLAIN_MESSAGE);
-            java.awt.Insets insets = pane.getInsets();
-            int cap = com.formdev.flatlaf.util.UIScale.scale(CAP);
+            JOptionPane pane = new JOptionPane(text, JOptionPane.PLAIN_MESSAGE);
+            Insets insets = pane.getInsets();
+            int cap = UIScale.scale(CAP);
 
             assertEquals(PATH.length(), 80, "precondition: the path is not 80 characters");
-            assertTrue(pane.getFontMetrics(javax.swing.UIManager.getFont("Label.font")).stringWidth(PATH) > cap,
+            assertTrue(pane.getFontMetrics(UIManager.getFont("Label.font")).stringWidth(PATH) > cap,
                 "precondition: the path alone fits within the cap, so it proves nothing about breaking one");
 
             assertTrue(pane.getPreferredSize().width <= cap + insets.left + insets.right, "the popup is "
@@ -202,16 +231,14 @@ public class testEveryLanguageFitsThePopups
                 "the wrapped lines do not hold the whole message: " + linesOf(pane));
             assertTrue(linesOf(pane).stream().anyMatch(l -> l.endsWith("\\")), "the long path was not broken after a "
                 + "separator: " + linesOf(pane));
-            java.awt.FontMetrics fm = pane.getFontMetrics(pane.getFont());
-            assertEquals(org.traincontrol.gui.widgets.WrappingOptionPaneUI.wrap("😀😀", fm, 1),
+            FontMetrics fm = pane.getFontMetrics(pane.getFont());
+            assertEquals(WrappingOptionPaneUI.wrap("😀😀", fm, 1),
                 "😀\n😀", "an emoji was split, or a width under one character failed");
-            assertFalse(java.util.Arrays.asList(org.traincontrol.gui.widgets.WrappingOptionPaneUI.wrap("  abcdefghij", fm,
+            assertFalse(Arrays.asList(WrappingOptionPaneUI.wrap("  abcdefghij", fm,
                 fm.stringWidth("abc")).split("\n", -1)).contains(""), "an indent made an empty line");
 
-            assertEquals(linesOf(new javax.swing.JOptionPane("Saved.")), Collections.singletonList("Saved."),
+            assertEquals(linesOf(new JOptionPane("Saved.")), Collections.singletonList("Saved."),
                 "a short message was not left on one line");
-
-            return null;
         });
     }
 
@@ -244,25 +271,10 @@ public class testEveryLanguageFitsThePopups
         File csv = new File(files, "nothing.csv");
         File notAnArchive = new File(files, "backup.zip");
 
-        java.nio.file.Files.write(csv.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
+        Files.write(csv.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
             + "Start Year,End Year,RailwayName,Notes,LastRun\n").getBytes("UTF-8"));
-        java.nio.file.Files.write(notAnArchive.toPath(), "not a zip".getBytes("UTF-8"));
+        Files.write(notAnArchive.toPath(), "not a zip".getBytes("UTF-8"));
 
-        java.lang.reflect.Method syncRetry = Reflect.method(TrainControlUI.class, "offerSyncRetry", java.awt.Component.class,
-            String.class, Runnable.class);
-        java.lang.reflect.Method backupAsks = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
-            "askOnEventThread", String.class);
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
-            Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport$Main"), java.awt.Component.class);
-        java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
-            "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
-        java.lang.reflect.Method clearAll = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"),
-            "clearAllPlacements");
-        java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
-        java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "leftUnrepaired",
-            String.class, String.class, List.class);
-        java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
         List<String> unnamed = new ArrayList<>();
 
         LanguageFit.assertNothingClipped("popups", LanguageFit.everyLanguage(language ->
@@ -270,37 +282,32 @@ public class testEveryLanguageFitsThePopups
             List<String> found = new ArrayList<>();
 
             found.addAll(popup("popup-sync-failed", language, m -> Answering.pressAt(1), null,
-                later(() -> syncRetry.invoke(railway.ui, railway.ui, null, (Runnable) () -> { })), null));
+                later(() -> MainWindow.call(railway.ui, "offerSyncRetry", railway.ui, null, (Runnable) () -> { })), null));
             found.addAll(popup("popup-sync-failed-exception", language, m -> Answering.pressAt(1), null,
-                later(() -> syncRetry.invoke(railway.ui, railway.ui, "java.io.FileNotFoundException: " + PATH
+                later(() -> MainWindow.call(railway.ui, "offerSyncRetry", railway.ui, "java.io.FileNotFoundException: " + PATH
                     + " (The process cannot access the file because it is being used by another process)",
                     (Runnable) () -> { })), null));
             found.addAll(popup("popup-about", language, m -> null, null, () ->
             {
-                Components.press((javax.swing.AbstractButton) Reflect.get(TrainControlUI.class, railway.ui, "aboutMenuItem"));
+                Components.press(MainWindow.part(railway.ui, "aboutMenuItem"));
 
                 return null;
             }, null));
             found.addAll(popup("popup-update", language, m -> Answering.pressAt(0), null,
-                later(() -> org.traincontrol.gui.app.UpdateFlow.askAboutTheUpdate(railway.ui, "9.9.9", "3.1.0", true)), null));
+                later(() -> UpdateFlow.askAboutTheUpdate(railway.ui, "9.9.9", "3.1.0", true)), null));
             found.addAll(popup("popup-backup", language, m -> Answering.pressAt(1), null,
-                later(() -> backupAsks.invoke(new org.traincontrol.gui.app.BackupAction(railway.ui, null),
-                    I18n.t("ui.askBackupIncludeCentralStationLayout"))), null));
+                later(() -> Reflect.call(BackupAction.class,
+                    new BackupAction(railway.ui, null), "askOnEventThread", I18n.t("ui.askBackupIncludeCentralStationLayout"))), null));
             found.addAll(popup("popup-restore-refused", language, m -> null, notAnArchive,
-                later(() -> { new org.traincontrol.gui.app.RestoreAction(railway.ui).restoreFromBackup(); return null; }), null));
-            found.addAll(popup("popup-csv-nothing", language, m -> null, csv, later(() -> csvDoor.invoke(null, railway.ui, railway.ui)),
-                null));
+                later(() -> { new RestoreAction(railway.ui).restoreFromBackup(); return null; }), null));
+            found.addAll(popup("popup-csv-nothing", language, m -> null, csv, importingACsv(), null));
             found.addAll(popup("popup-rename-setup-not-updated", language, m -> Answering.pressAt(1), null, later(() ->
             {
-                List<String> left = java.util.Arrays.asList("Main", "Weekend timetable");
+                List<String> left = Arrays.asList("Main", "Weekend timetable");
                 // The door says only files its record still lists as lacking the rename
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(railway.ui.localLayoutPath())).repairs().lacks(
-                    (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
-                    org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
-                    "BR 103 137-6", "BR 103 137-6 Rheingold");
-                unrepaired.invoke(railway.ui.autonomyLifecycle(), "BR 103 137-6", "BR 103 137-6 Rheingold", left);
-                return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
-                    I18n.t("sync.ui.title"));
+                lackTheRename(new File(railway.ui.localLayoutPath()), left);
+                lifecycle("leftUnrepaired", RENAMED, RENAMED_TO, left);
+                return lifecycle("sayAfterRenames", railway.ui, null, Collections.emptyList(), I18n.t("sync.ui.title"));
             }), null));
             FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);
 
@@ -308,20 +315,26 @@ public class testEveryLanguageFitsThePopups
 
             try
             {
-                Object panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
+                AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
                 List<String> asked = new ArrayList<>();
 
                 found.addAll(popup("popup-editor-open", language, m -> null, null,
                     later(() -> railway.ui.refuseWhileEditorOpen(railway.ui)), null));
                 found.addAll(popup("popup-no-link-while-editing", language, m -> null, null,
-                    later(() -> linkRefused.invoke(null, railway.ui, railway.ui)), null));
-                found.addAll(popup("popup-clear-all", language, m -> Answering.press(AskingWindows.YES), null,
-                    later(() -> clearAll.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "bulk"))), null));
+                    later(() -> Reflect.call(RunGates.class, null, "refuseALinkOrSyncWhileEditorOpen",
+                    railway.ui, railway.ui)), null));
+                found.addAll(popup("popup-clear-all", language, m -> Answering.press(Questions.YES), null,
+                    later(() ->
+                {
+                    Object bulk = AutonomyPanel.part(panel, "bulk");
+
+                    return Reflect.call(bulk.getClass(), bulk, "clearAllPlacements");
+                }), null));
 
                 Components.settle();
 
-                found.addAll(popup("popup-discard", language, m -> Answering.press(AskingWindows.YES), null,
-                    later(() -> cancel.invoke(editor)), asked));
+                found.addAll(popup("popup-discard", language, m -> Answering.press(Questions.YES), null,
+                    later(() -> EditorWindow.call(editor, "confirmExit")), asked));
 
                 assertTrue(Components.waitFor(() -> !editor.isDisplayable(), 20000), "Cancel did not close the editor");
 
@@ -357,15 +370,13 @@ public class testEveryLanguageFitsThePopups
     @Test(timeOut = 300000)
     public void testTheSetupRefusalsAndTheExitQuestionFitInEveryLanguage() throws Exception
     {
-        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         File layout = new File(railway.ui.localLayoutPath());
         File away = new File(layout.getPath() + "-away");
         File setup = new File(layout, "config/autonomy/setup.json");
         File damaged = new File(layout, "config/autonomy/configuration-Weekend timetable with the Rheingold.json");
         File held = new File(layout, "config/autonomy/configuration-" + railway.session.getStore().getActiveConfiguration()
             + ".json");
-        byte[] asSaved = java.nio.file.Files.readAllBytes(setup.toPath());
+        byte[] asSaved = Files.readAllBytes(setup.toPath());
         List<String> unsaid = new ArrayList<>();
 
         assertTrue(held.isFile(), "precondition: no file for the active configuration: " + held);
@@ -379,10 +390,8 @@ public class testEveryLanguageFitsThePopups
             {
                 // Only a layout folder out of reach, so the exit's retry writes nothing and asks
                 forgetLacking();
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).repairs().lacks(
-                    lacking(), java.util.Arrays.asList("Main", "Weekend timetable"), "BR 103 137-6",
-                    "BR 103 137-6 Rheingold");
-                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
+                lackTheRename(new File(files, "Modellbahn-Wohnzimmer"), Arrays.asList("Main", "Weekend timetable"));
+                return lifecycle("writeRenamesBeforeExit", railway.ui, true);
             }), exits));
             forgetLacking();
 
@@ -390,10 +399,8 @@ public class testEveryLanguageFitsThePopups
             {
                 found.addAll(popup("popup-exit-renames-held", language, m -> Answering.pressAt(1), null, later(() ->
                 {
-                    new org.traincontrol.automationui.AutonomyCompanionStore(layout).repairs().lacks(lacking(),
-                        java.util.Arrays.asList(railway.session.getStore().getActiveConfiguration()), "BR 103 137-6",
-                        "BR 103 137-6 Rheingold");
-                    return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
+                    lackTheRename(layout, Collections.singletonList(railway.session.getStore().getActiveConfiguration()));
+                    return lifecycle("writeRenamesBeforeExit", railway.ui, true);
                 }), exits));
             }
             finally
@@ -410,14 +417,14 @@ public class testEveryLanguageFitsThePopups
             try
             {
                 built(null);
-                java.nio.file.Files.write(damaged.toPath(), "{ \"name\": \"Weekend timetable with the Rheingold\", "
+                Files.write(damaged.toPath(), "{ \"name\": \"Weekend timetable with the Rheingold\", "
                     .getBytes("UTF-8"));
                 found.addAll(refusal("popup-setup-damaged", language, false, I18n.f("autosetup.ui.fixUnreadable",
                     damaged.getPath()), unsaid));
                 assertTrue(damaged.delete(), "the damaged file could not be removed");
                 // The damaged file's record would otherwise ride along into the next refusal
                 forgetLacking();
-                java.nio.file.Files.write(setup.toPath(), new org.json.JSONObject(new String(asSaved, "UTF-8"))
+                Files.write(setup.toPath(), new JSONObject(new String(asSaved, "UTF-8"))
                     .put("version", 999).toString(2).getBytes("UTF-8"));
                 found.addAll(refusal("popup-setup-newer", language, true, I18n.t("autosetup.ui.errorCompanionVersion"),
                     unsaid));
@@ -425,7 +432,7 @@ public class testEveryLanguageFitsThePopups
             finally
             {
                 damaged.delete();
-                java.nio.file.Files.write(setup.toPath(), asSaved);
+                Files.write(setup.toPath(), asSaved);
                 built(railway.session);
                 forgetLacking();
             }
@@ -441,7 +448,7 @@ public class testEveryLanguageFitsThePopups
             {
                 found.addAll(refusal("popup-setup-gone", language, false, I18n.t("autosetup.ui.folderNotFound"), unsaid));
                 // Held since the start: the read the refusal makes first finds it still away
-                Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, "layoutFolderHeld",
+                Reflect.set(MarklinControlStation.class, railway.model, "layoutFolderHeld",
                     railway.ui.localLayoutPath());
                 found.addAll(refusal("popup-setup-held-folder", language, false, I18n.t("autosetup.ui.fixFolderHeld"),
                     unsaid));
@@ -450,7 +457,7 @@ public class testEveryLanguageFitsThePopups
             {
                 for (String field : new String[] {"layoutFolderHeld", "layoutFolderUnread"})
                 {
-                    Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, field, null);
+                    Reflect.set(MarklinControlStation.class, railway.model, field, null);
                 }
                 assertTrue(away.renameTo(layout), "the layout folder could not be put back");
                 forgetLacking();
@@ -468,10 +475,10 @@ public class testEveryLanguageFitsThePopups
      */
     private static AutoCloseable holding(File file) throws Exception
     {
-        if (System.getProperty("os.name", "").startsWith("Windows")) return new java.io.RandomAccessFile(file, "r");
+        if (System.getProperty("os.name", "").startsWith("Windows")) return new RandomAccessFile(file, "r");
         File folder = file.getParentFile();
         AutoCloseable freed = () -> folder.setWritable(true);
-        if (folder.setWritable(false) && !java.nio.file.Files.isWritable(folder.toPath())) return freed;
+        if (folder.setWritable(false) && !Files.isWritable(folder.toPath())) return freed;
         freed.close();
         throw new AssertionError("precondition: the setup folder could not be made read-only: " + folder);
     }
@@ -483,41 +490,48 @@ public class testEveryLanguageFitsThePopups
     private static List<String> refusal(String window, String language, boolean sync, String why, List<String> unsaid)
         throws Exception
     {
-        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
         List<String> asked = new ArrayList<>();
         int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) || why.equals(I18n.t("autosetup.ui.fixFolderHeld"))
             ? 1 : 0;
-        List<String> found = popup(window, language, m -> Answering.pressAt(last), null, later(() -> takes.invoke(
-            railway.ui.autonomyLifecycle(), railway.ui, sync)), asked);
+        List<String> found = popup(window, language, m -> Answering.pressAt(last), null, later(() ->
+            lifecycle("setupTakesLocomotiveEdits", railway.ui, sync)), asked);
 
         if (asked.size() != 1 || !asked.get(0).endsWith(why)) unsaid.add(window + " in " + language + ": " + asked);
 
         return found;
     }
 
-    /** The record of what the setup's files still lack. */
-    private static org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
+    /** Has these configurations' files, in this layout folder, on record as lacking a rename. */
+    private static void lackTheRename(File layout, List<String> configurations) throws Exception
     {
-        return (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
-            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
+        new AutonomyCompanionStore(layout).repairs().lacks(lacking(), configurations, RENAMED,
+            RENAMED_TO);
+    }
+
+    /** A method of the window's `AutonomyLifecycle`, which keeps the setup's refusals and questions. */
+    private static Object lifecycle(String method, Object... args)
+    {
+        return Reflect.call(AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), method, args);
+    }
+
+    /** The record of what the setup's files still lack. */
+    private static SetupRepairs.Lacking lacking() throws Exception
+    {
+        return (SetupRepairs.Lacking) Reflect.get(
+            AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
     }
 
     /** Empties that record, as a refusal or the exit's question can leave it. */
     private static void forgetLacking() throws Exception
     {
         for (String map : new String[] {"files", "folders"}) ((Map<?, ?>) Reflect.get(
-            org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), map)).clear();
+            SetupRepairs.Lacking.class, lacking(), map)).clear();
     }
 
     /** Sets the setup built this run, null for none, as the check finds it. */
-    private static void built(org.traincontrol.automationui.AutonomySession session)
+    private static void built(AutonomySession session)
     {
-        Components.onTheEventThread(() ->
-        {
-            Reflect.setRun(railway.ui, "autonomySession", session);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(railway.ui, "autonomySession", session));
     }
 
     /**
@@ -541,7 +555,7 @@ public class testEveryLanguageFitsThePopups
         {
             List<String> found = Collections.synchronizedList(new ArrayList<>());
             // By hand; a rename grayed; an address held here; a rename onto a held name, Apply picked, saying what it deletes
-            List<RenameProposals.Row> rows = java.util.Arrays.asList(new RenameProposals.Row(asked, holder.getName(),
+            List<RenameProposals.Row> rows = Arrays.asList(new RenameProposals.Row(asked, holder.getName(),
                 25, null, null, holder, null, asked.getIntUID(), other.getIntUID()), new RenameProposals.Row(other,
                 holder.getName(), null, I18n.f("sync.ui.whyListedTwice", other.getName(), holder.getName()), null,
                 holder, null, other.getIntUID(), other.getIntUID()), new RenameProposals.Row(holder, null, 23, null,
@@ -552,7 +566,7 @@ public class testEveryLanguageFitsThePopups
             try (SyncTable table = SyncTable.canceling(t ->
             {
                 int[] seen = {0};
-                t.in(mover.getName(), "RENAME", javax.swing.AbstractButton.class).doClick();
+                t.in(mover.getName(), "RENAME", AbstractButton.class).doClick();
                 for (String each : LanguageFit.measurePopup(LEDGER, "popup-sync-table", language, t.dialog, seen))
                     found.add("popup-sync-table: " + each);
             }))
@@ -598,13 +612,11 @@ public class testEveryLanguageFitsThePopups
         String row = ",,{0},{1},0,0:00:00,0,0,,\n";
         File csv = new File(files, "duplicates.csv");
 
-        java.nio.file.Files.write(csv.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
+        Files.write(csv.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
             + "Start Year,End Year,RailwayName,Notes\n" + "Fit first" + row + "Fit second" + row).replace("{0}",
             held.getDecoderType().name()).replace("{1}", String.valueOf(held.getAddress())).getBytes("UTF-8"));
 
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
-            Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport$Main"), java.awt.Component.class);
-        Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
+        Callable<Object> door = importingACsv();
         int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);
 
         LanguageFit.assertNothingClipped("csv duplicates", LanguageFit.everyLanguage(language ->
@@ -613,8 +625,8 @@ public class testEveryLanguageFitsThePopups
             List<String> found = Collections.synchronizedList(new ArrayList<>(atWidth(screen, () -> popup(
                 "popup-csv-duplicates", language, m -> Answering.pressAt(1), csv, door, null, dialog ->
             {
-                Components.all(dialog, javax.swing.AbstractButton.class, b -> "Fit first:REPLACE".equals(b.getName())
-                    && b.isEnabled()).forEach(javax.swing.AbstractButton::doClick);
+                Components.all(dialog, AbstractButton.class, b -> "Fit first:REPLACE".equals(b.getName())
+                    && b.isEnabled()).forEach(AbstractButton::doClick);
                 if (!Components.all(dialog, ChoiceTable.class, t -> true).isEmpty()) natural[0] = dialog.getWidth();
             }))));
             assertTrue(natural[0] > 0, "precondition: the import showed no duplicates table in " + language);
@@ -633,20 +645,26 @@ public class testEveryLanguageFitsThePopups
         }));
     }
 
+    /** The door Import from CSV... opens. */
+    private static Callable<Object> importingACsv()
+    {
+        return later(() -> Reflect.call(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), null, "open",
+            railway.ui, railway.ui));
+    }
+
     /** Runs `work` with the main window shown `width` px wide (narrower than its least, if need be), then puts it back. */
     private static <T> T atWidth(int width, Callable<T> work) throws Exception
     {
-        java.awt.Rectangle was = Components.onTheEventThread(() -> railway.ui.getBounds());
-        java.awt.Dimension least = Components.onTheEventThread(() -> railway.ui.getMinimumSize());
+        Rectangle was = Components.onTheEventThread(() -> railway.ui.getBounds());
+        Dimension least = Components.onTheEventThread(() -> railway.ui.getMinimumSize());
         boolean shown = Components.onTheEventThread(() -> railway.ui.isVisible());
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                railway.ui.setMinimumSize(new java.awt.Dimension(300, 300));
+                railway.ui.setMinimumSize(new Dimension(300, 300));
                 railway.ui.setSize(width, was.height);
                 railway.ui.setVisible(true);
-                return null;
             });
             assertEquals((int) Components.onTheEventThread(() -> railway.ui.getWidth()), width,
                 "precondition: the main window did not take the width");
@@ -654,12 +672,11 @@ public class testEveryLanguageFitsThePopups
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.ui.setMinimumSize(least);
                 railway.ui.setBounds(was);
                 railway.ui.setVisible(shown);
-                return null;
             });
         }
     }
@@ -677,8 +694,8 @@ public class testEveryLanguageFitsThePopups
 
         TileKey train = squareWhere(true);
         TileKey empty = squareWhere(false);
-        org.traincontrol.base.Locomotive loc = railway.model.getLocByName(railway.session.lengths().trainsWhereTheyStand().get(train));
-        javax.swing.JButton key = SettingsWindow.showOnKeyA(railway.ui, loc);
+        Locomotive loc = railway.model.getLocByName(railway.session.lengths().trainsWhereTheyStand().get(train));
+        JButton key = MainWindow.showOnKeyA(railway.ui, loc);
         int ceiling = Components.onTheEventThread(() -> LanguageFit.menuCeiling(railway.ui));
 
         LanguageFit.assertNothingClipped("right-click-menus", LanguageFit.everyLanguage(language ->
@@ -707,8 +724,7 @@ public class testEveryLanguageFitsThePopups
             }
 
             // The locomotive menu (FR-281), from the name
-            JPopupMenu locMenu = Mouse.rightClick((java.awt.Component) support.Reflect.get(TrainControlUI.class, railway.ui,
-                "ActiveLocLabel"), 8000);
+            JPopupMenu locMenu = Mouse.rightClick(MainWindow.part(railway.ui, "ActiveLocLabel"), 8000);
 
             try
             {
@@ -737,7 +753,7 @@ public class testEveryLanguageFitsThePopups
 
     /** The same, running `first` on the event thread as the popup appears, before it is measured. */
     private static List<String> popup(String window, String language, Function<String, Answering.Answer> rule, File file,
-        Callable<?> door, List<String> asked, java.util.function.Consumer<javax.swing.JDialog> first) throws Exception
+        Callable<?> door, List<String> asked, Consumer<JDialog> first) throws Exception
     {
         List<String> found = Collections.synchronizedList(new ArrayList<>());
         int[] count = {0};
@@ -753,9 +769,9 @@ public class testEveryLanguageFitsThePopups
 
             if (seen[0] == 0) found.add(id + ": nothing with text was measured, so the dialog was not laid out");
 
-            int cap = com.formdev.flatlaf.util.UIScale.scale(CAP);
+            int cap = UIScale.scale(CAP);
 
-            for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
+            for (JLabel line : Components.all(dialog, JLabel.class,
                 l -> "OptionPane.label".equals(l.getName()) && l.getPreferredSize().width > cap))
             {
                 found.add(id + ": \"" + line.getText() + "\" is " + line.getPreferredSize().width + " px, over the "
@@ -778,11 +794,11 @@ public class testEveryLanguageFitsThePopups
     }
 
     /** The lines a popup's text is laid out on, one label each. */
-    private static List<String> linesOf(javax.swing.JOptionPane pane)
+    private static List<String> linesOf(JOptionPane pane)
     {
         List<String> lines = new ArrayList<>();
 
-        for (javax.swing.JLabel line : Components.all(pane, javax.swing.JLabel.class,
+        for (JLabel line : Components.all(pane, JLabel.class,
             l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText());
 
         return lines;
@@ -812,16 +828,16 @@ public class testEveryLanguageFitsThePopups
     /** What the rule finds in a question holding one label fixed at 80 pixels wide. */
     private static List<String> questionHolding(String text) throws Exception
     {
-        javax.swing.JLabel label = new javax.swing.JLabel(text);
+        JLabel label = new JLabel(text);
 
-        label.setPreferredSize(new java.awt.Dimension(80, 20));
+        label.setPreferredSize(new Dimension(80, 20));
 
         List<String> found = Collections.synchronizedList(new ArrayList<>());
 
         try (Answering answering = Answering.start(m -> null).looking(dialog ->
             found.addAll(LanguageFit.measurePopup(null, "control", "en", dialog, new int[1]))))
         {
-            SwingUtilities.invokeLater(() -> javax.swing.JOptionPane.showMessageDialog(null, label));
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, label));
 
             assertTrue(answering.awaitAsked(1, 15000), "the question was not shown");
 
@@ -836,17 +852,17 @@ public class testEveryLanguageFitsThePopups
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.JFrame frame = new javax.swing.JFrame();
+            JFrame frame = new JFrame();
 
             try
             {
-                javax.swing.JTable table = new javax.swing.JTable(new Object[1][1], new Object[] {heading});
+                JTable table = new JTable(new Object[1][1], new Object[] {heading});
 
-                table.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+                table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
                 table.getColumnModel().getColumn(0).setPreferredWidth(100);
                 table.getColumnModel().getColumn(0).setWidth(100);
 
-                frame.getContentPane().add(new javax.swing.JScrollPane(table));
+                frame.getContentPane().add(new JScrollPane(table));
                 frame.pack();
                 frame.setSize(300, 200);
                 frame.validate();

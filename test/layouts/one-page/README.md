@@ -21,3 +21,4 @@ ship with MT-380 on the dev branch.
 - `ui.testPageLinksGoByPageId`
 - `ui.testAPresetSaveOnALayoutWithoutASetup`
 - `ui.testMovingTheKeyboardPages`
+- `core.testLayoutTiles`

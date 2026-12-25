@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.Component;
-import java.awt.GraphicsEnvironment;
 import javax.swing.JTable;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;

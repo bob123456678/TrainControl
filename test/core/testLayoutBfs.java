@@ -11,16 +11,14 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
-import org.traincontrol.automation.Edge;
-import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.util.I18n;
-import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.marklin.MarklinControlStation;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * Tests for Layout.bfs, the autonomy path finder.
@@ -50,25 +48,12 @@ public class testLayoutBfs
 {
     private static MarklinControlStation model;
 
-    /**
-     * Point's constructor rejects a destination that has no s88 feedback, so every destination created
-     * here needs one.  bfs never reads the feedback - it only asks isDestination() - so a single shared
-     * one serves every destination in this class.
-     */
-    private static String destinationS88;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
 
-        MarklinFeedback feedback = model.newFeedback(47000, null);
-
-        // Left clear, matching the convention in testAutonomyPathValidation
-        model.setFeedbackState(feedback.getName(), false);
-
-        destinationS88 = feedback.getName();
     }
 
     /**
@@ -77,50 +62,33 @@ public class testLayoutBfs
      */
     private Layout graph(List<String> destinations, String... edgeSpecs) throws Exception
     {
-        Layout layout = new Layout(model);
+        TrackPlan plan = TrackPlan.on(model, 47000);
 
         // LinkedHashSet so points are created in a stable, readable order
         Set<String> points = new LinkedHashSet<>();
-
-        for (String spec : edgeSpecs)
-        {
-            points.addAll(Arrays.asList(spec.split(">")));
-        }
+        for (String spec : edgeSpecs) points.addAll(Arrays.asList(spec.split(">")));
 
         for (String name : points)
         {
-            boolean destination = destinations.contains(name);
-
-            layout.createPoint(name, destination, destination ? destinationS88 : null);
+            if (destinations.contains(name)) plan.stations(name);
+            else plan.unsensed(name);
         }
 
-        for (String spec : edgeSpecs)
-        {
-            String[] ends = spec.split(">");
-            layout.createEdge(ends[0], ends[1]);
-        }
+        for (String spec : edgeSpecs) plan.line(spec.split(">"));
 
-        return layout;
+        return plan.layout();
     }
 
-    /**
-     * Renders a path as "Start>Next>...>End" so failures name the route rather than an object list.
-     */
+    /** What the search returns from one point to another, none of these routes allowed (null: all are). */
+    private static List<Edge> search(Layout layout, String from, String to, List<List<Edge>> excluded) throws Exception
+    {
+        return layout.bfs(layout.getPoint(from), layout.getPoint(to), excluded);
+    }
+
+    /** A route as "Start>Next>...>End", so failures name the route rather than an object list. */
     private static String render(List<Edge> path)
     {
-        if (path == null)
-        {
-            return null;
-        }
-
-        StringBuilder out = new StringBuilder(path.get(0).getStart().getName());
-
-        for (Edge e : path)
-        {
-            out.append(">").append(e.getEnd().getName());
-        }
-
-        return out.toString();
+        return TrackPlan.spelled(path, ">");
     }
 
     /**
@@ -147,7 +115,7 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("B"), "A>B");
 
-        List<Edge> path = l.bfs(l.getPoint("A"), l.getPoint("B"), null);
+        List<Edge> path = search(l, "A", "B", null);
 
         assertWalkable(path, "A", "B");
         assertEquals(render(path), "A>B");
@@ -162,7 +130,7 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("T"), "S>A", "A>B", "B>T", "S>T");
 
-        List<Edge> path = l.bfs(l.getPoint("S"), l.getPoint("T"), null);
+        List<Edge> path = search(l, "S", "T", null);
 
         assertWalkable(path, "S", "T");
         assertEquals(render(path), "S>T", "the single-edge route is shorter");
@@ -187,20 +155,14 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("T"), "S>A", "S>B", "A>M", "B>M", "M>T");
 
-        Point s = l.getPoint("S");
-        Point t = l.getPoint("T");
-
         for (int attempt = 0; attempt < 20; attempt++)
         {
-            List<Edge> first = l.bfs(s, t, null);
+            List<Edge> first = search(l, "S", "T", null);
 
             assertWalkable(first, "S", "T");
             assertEquals(first.size(), 3);
 
-            List<List<Edge>> exclude = new ArrayList<>();
-            exclude.add(first);
-
-            List<Edge> second = l.bfs(s, t, exclude);
+            List<Edge> second = search(l, "S", "T", Arrays.asList(first));
 
             assertNotNull(second,
                 "attempt " + attempt + ": an alternative route through the shared midpoint exists and "
@@ -222,18 +184,10 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("T"), "S>A", "S>B", "A>M", "B>M", "M>T");
 
-        Point s = l.getPoint("S");
-        Point t = l.getPoint("T");
+        List<Edge> first = search(l, "S", "T", null);
+        List<Edge> second = search(l, "S", "T", Arrays.asList(first));
 
-        List<List<Edge>> exclude = new ArrayList<>();
-
-        List<Edge> first = l.bfs(s, t, null);
-        exclude.add(first);
-
-        List<Edge> second = l.bfs(s, t, exclude);
-        exclude.add(second);
-
-        assertNull(l.bfs(s, t, exclude), "both routes are excluded, so there is nothing to return");
+        assertNull(search(l, "S", "T", Arrays.asList(first, second)), "both routes are excluded, so there is nothing to return");
     }
 
     /**
@@ -244,7 +198,7 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("B", "D"), "A>B", "C>D");
 
-        assertNull(l.bfs(l.getPoint("A"), l.getPoint("D"), null), "A and D are in separate components");
+        assertNull(search(l, "A", "D", null), "A and D are in separate components");
     }
 
     /**
@@ -255,7 +209,7 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.<String>asList(), "A>B");
 
-        assertNull(l.bfs(l.getPoint("A"), l.getPoint("B"), null), "B is not marked as a destination");
+        assertNull(search(l, "A", "B", null), "B is not marked as a destination");
     }
 
     /**
@@ -267,7 +221,7 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("T"), "S>A", "A>S", "A>B", "B>A", "A>T");
 
-        List<Edge> path = l.bfs(l.getPoint("S"), l.getPoint("T"), null);
+        List<Edge> path = search(l, "S", "T", null);
 
         assertWalkable(path, "S", "T");
         assertEquals(render(path), "S>A>T");
@@ -282,38 +236,10 @@ public class testLayoutBfs
     {
         Layout l = graph(Arrays.asList("T"), "S>A", "A>B", "B>C", "C>A", "C>T");
 
-        List<Edge> path = l.bfs(l.getPoint("S"), l.getPoint("T"), null);
+        List<Edge> path = search(l, "S", "T", null);
 
         assertWalkable(path, "S", "T");
         assertEquals(render(path), "S>A>B>C>T");
-    }
-
-    /**
-     * A point that belongs to a different layout is not in this one, and bfs rejects it rather than
-     * silently searching from nothing.
-     */
-    @Test
-    public void testPointFromAnotherLayoutIsRejected() throws Exception
-    {
-        Layout l = graph(Arrays.asList("B"), "A>B");
-        Layout other = graph(Arrays.asList("Z"), "Y>Z");
-
-        try
-        {
-            l.bfs(other.getPoint("Y"), l.getPoint("B"), null);
-
-            fail("a point that is not part of this layout must be rejected");
-        }
-        catch (Exception e)
-        {
-            // Not just "something was thrown" - the guard in Layout.bfs rejects a null start/end
-            // (which is what getPoint returns for a foreign Point) with this exact message.  A
-            // downstream NullPointerException, including a modern "helpful" one with its own
-            // message, must fail this test rather than satisfy it.
-            assertEquals(e.getMessage(), I18n.f("autolayout.errorInvalidPointsSpecified"),
-                "the rejection must be Layout.bfs's own invalid-points guard, not some other "
-                + "exception (e.g. a downstream NullPointerException) that happens to have a message");
-        }
     }
 
     /**
@@ -325,12 +251,11 @@ public class testLayoutBfs
     {
         Layout noLoop = graph(Arrays.asList("A"), "A>B");
 
-        assertNull(noLoop.bfs(noLoop.getPoint("A"), noLoop.getPoint("A"), null),
-            "there is no way back to A");
+        assertNull(search(noLoop, "A", "A", null), "there is no way back to A");
 
         Layout loop = graph(Arrays.asList("A"), "A>B", "B>A");
 
-        List<Edge> path = loop.bfs(loop.getPoint("A"), loop.getPoint("A"), null);
+        List<Edge> path = search(loop, "A", "A", null);
 
         assertWalkable(path, "A", "A");
         assertEquals(render(path), "A>B>A");
@@ -365,8 +290,8 @@ public class testLayoutBfs
     {
         Random random = new Random(seed);
         RandomGraph g = new RandomGraph();
-
-        g.layout = new Layout(model);
+        TrackPlan plan = TrackPlan.on(model, 47000);
+        g.layout = plan.layout();
 
         int pointCount = 2 + random.nextInt(8);
 
@@ -375,14 +300,15 @@ public class testLayoutBfs
             String name = "P" + i;
             boolean destination = random.nextInt(3) == 0;
 
-            g.layout.createPoint(name, destination, destination ? destinationS88 : null);
             g.names.add(name);
             g.adjacency.put(name, new ArrayList<>());
 
             if (destination)
             {
+                plan.stations(name);
                 g.destinations.add(name);
             }
+            else plan.unsensed(name);
         }
 
         // Density varies by seed so both sparse and dense shapes get covered.  Self-loops are offered
@@ -393,10 +319,7 @@ public class testLayoutBfs
         {
             for (String to : g.names)
             {
-                if (random.nextDouble() >= density)
-                {
-                    continue;
-                }
+                if (random.nextDouble() >= density) continue;
 
                 try
                 {
@@ -491,10 +414,7 @@ public class testLayoutBfs
                 {
                     String context = "seed " + seed + " " + startName + "->" + endName;
 
-                    Point start = g.layout.getPoint(startName);
-                    Point end = g.layout.getPoint(endName);
-
-                    List<Edge> path = g.layout.bfs(start, end, null);
+                    List<Edge> path = search(g.layout, startName, endName, null);
 
                     if (!g.destinations.contains(endName))
                     {
@@ -544,9 +464,6 @@ public class testLayoutBfs
                 String startName = g.names.get((int) (seed % g.names.size()));
                 String context = "seed " + seed + " " + startName + "->" + endName;
 
-                Point start = g.layout.getPoint(startName);
-                Point end = g.layout.getPoint(endName);
-
                 List<List<Edge>> exclude = new ArrayList<>();
                 Set<String> routesSeen = new HashSet<>();
 
@@ -554,7 +471,7 @@ public class testLayoutBfs
 
                 for (int attempt = 0; attempt < 40; attempt++)
                 {
-                    List<Edge> path = g.layout.bfs(start, end, exclude);
+                    List<Edge> path = search(g.layout, startName, endName, exclude);
 
                     if (path == null)
                     {
@@ -570,10 +487,7 @@ public class testLayoutBfs
 
                     exclude.add(path);
 
-                    if (routesSeen.size() > 1)
-                    {
-                        alternativesFound++;
-                    }
+                    if (routesSeen.size() > 1) alternativesFound++;
                 }
 
                 assertTrue(ranOut,

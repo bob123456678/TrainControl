@@ -37,14 +37,12 @@ public final class Keys
 
         final char typed = printable ? (char) keyCode : KeyEvent.CHAR_UNDEFINED;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
             on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_PRESSED, now, modifiers, keyCode, typed));
             on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_RELEASED, now + 1, modifiers, keyCode, typed));
-
-            return null;
         });
 
         Components.settle();
@@ -62,7 +60,7 @@ public final class Keys
 
         extended.setAccessible(true);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -81,8 +79,6 @@ public final class Keys
 
                 on.dispatchEvent(key);
             }
-
-            return null;
         });
 
         Components.settle();
@@ -95,5 +91,36 @@ public final class Keys
     public static Component focusOwnerOf(final Window window)
     {
         return Components.onTheEventThread(window::getMostRecentFocusOwner);
+    }
+
+    /**
+     * A key pressed on this component, heard by its own listeners, posted so a question it asks cannot hold this thread.
+     * Dispatched instead, the focus manager would hand it to whichever window has the focus now.
+     */
+    public static void hear(final Component on, final int key, final int modifiers)
+    {
+        hear(on, KeyEvent.KEY_PRESSED, key, modifiers);
+    }
+
+    /** {@link #hear} for a component that hears a key as it is let go. */
+    public static void hearRelease(final Component on, final int key, final int modifiers)
+    {
+        hear(on, KeyEvent.KEY_RELEASED, key, modifiers);
+    }
+
+    private static void hear(final Component on, final int id, final int key, final int modifiers)
+    {
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            final KeyEvent event = new KeyEvent(on, id, System.currentTimeMillis(), modifiers, key, KeyEvent.CHAR_UNDEFINED);
+
+            for (java.awt.event.KeyListener each : on.getKeyListeners())
+            {
+                if (id == KeyEvent.KEY_PRESSED) each.keyPressed(event);
+                else each.keyReleased(event);
+            }
+        });
+
+        Components.settle();
     }
 }

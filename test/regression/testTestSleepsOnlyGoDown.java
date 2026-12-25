@@ -1,17 +1,12 @@
 package regression;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.SourceOf;
 
 /**
  * The tests' fixed sleeps can only go down.
@@ -26,13 +21,13 @@ import org.testng.annotations.Test;
  */
 public class testTestSleepsOnlyGoDown
 {
-    private static final int SLEEPS_ALLOWED = 398;
+    private static final int SLEEPS_ALLOWED = 169;
 
     /** The milliseconds those sleeps and the quiet waits over 1,000 ms add up to, as far as they are plain numbers. */
-    private static final long SLEEP_MS_ALLOWED = 169252;
+    private static final long SLEEP_MS_ALLOWED = 126543;
 
     /** The waits with no plain number, which the sum cannot see: a swap to a constant lands here. */
-    private static final long UNSUMMED_ALLOWED = 40;
+    private static final long UNSUMMED_ALLOWED = 35;
 
     // Built from pieces so this file does not count itself
     private static final Pattern SLEEP = Pattern.compile("Thread" + "\\.sleep\\(|TimeUnit\\.[A-Z]+\\.sleep\\("
@@ -49,25 +44,20 @@ public class testTestSleepsOnlyGoDown
     private static final Pattern FALSE_WAIT = Pattern.compile("\\bwait" + "For\\(\\s*\\(\\)\\s*->\\s*false\\s*,");
 
     @Test
-    public void testNoNewSleepsInTheTests() throws Exception
+    public void testNoNewSleepsInTheTests()
     {
-        File test = new File("test");
-
-        assertTrue(test.isDirectory(), "cannot find " + test.getAbsolutePath()
-            + " - this test reads the source, so it has to run from the project root");
-
         Map<String, Integer> byFile = new TreeMap<>();
         int found = 0;
         long[] waits = new long[4];
 
-        for (File file : javaFiles(test, new ArrayList<>()))
+        for (Map.Entry<String, String> file : SourceOf.textsUnder("test", ".java").entrySet())
         {
-            long[] there = sleepsIn(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            long[] there = sleepsIn(file.getValue());
             int here = (int) there[0];
 
             for (int i = 1; i < 4; i++) waits[i] += there[i];
 
-            if (here > 0) byFile.put(file.getPath(), here);
+            if (here > 0) byFile.put(file.getKey(), here);
 
             found += here;
         }
@@ -136,7 +126,7 @@ public class testTestSleepsOnlyGoDown
      */
     private static long[] sleepsIn(String source)
     {
-        String code = withoutComments(source);
+        String code = SourceOf.withoutComments(source);
         long[] total = new long[4];
 
         tally(total, code, SLEEP, true, false);
@@ -183,42 +173,5 @@ public class testTestSleepsOnlyGoDown
             }
             else if (!plain) total[3]++;
         }
-    }
-
-    /** The code of a source: a line that is all comment is blank, and whatever follows `//` outside a string is cut. */
-    private static String withoutComments(String source)
-    {
-        StringBuilder code = new StringBuilder();
-
-        for (String line : source.split("\n"))
-        {
-            String trimmed = line.trim();
-
-            if (!trimmed.startsWith("*") && !trimmed.startsWith("/*") && !trimmed.startsWith("//"))
-            {
-                int comment = line.indexOf("//");
-
-                code.append(comment >= 0 && line.substring(0, comment).indexOf('"') < 0 ? line.substring(0, comment) : line);
-            }
-
-            code.append('\n');
-        }
-
-        return code.toString();
-    }
-
-    private static List<File> javaFiles(File from, List<File> into) throws IOException
-    {
-        File[] children = from.listFiles();
-
-        if (children == null) return into;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) javaFiles(child, into);
-            else if (child.getName().endsWith(".java")) into.add(child);
-        }
-
-        return into;
     }
 }

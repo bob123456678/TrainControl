@@ -1,20 +1,47 @@
 package ui;
 
-import support.Reflect;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Insets;
+import java.awt.Rectangle;
 import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Supplier;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicSliderUI;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import support.Components;
 import support.Display;
 import support.LanguageFit;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Reflect;
+import support.SourceOf;
 
 /**
  * Every language fits in the window it was translated for: `testMessageBundles` checks that strings are CORRECT,
@@ -94,20 +121,20 @@ public class testEveryLanguageFits
     {
         Display.needed("a font has to be measured");
 
-        javax.swing.JPanel form = new javax.swing.JPanel(null);
+        JPanel form = new JPanel(null);
         JLabel caption = new JLabel("Name");
-        javax.swing.JTextField one = new javax.swing.JTextField(10);
-        javax.swing.JTextField two = new javax.swing.JTextField(10);
-        javax.swing.JComboBox<String> three = new javax.swing.JComboBox<>(new String[] {"a"});
-        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"a"});
-        javax.swing.JButton x = new javax.swing.JButton("X");
-        javax.swing.JTextField five = new javax.swing.JTextField(10);
-        javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
-        javax.swing.JCheckBox yes = new javax.swing.JCheckBox("yes");
-        javax.swing.JCheckBox no = new javax.swing.JCheckBox("no");
-        javax.swing.JSpinner spin = new javax.swing.JSpinner();
+        JTextField one = new JTextField(10);
+        JTextField two = new JTextField(10);
+        JComboBox<String> three = new JComboBox<>(new String[] {"a"});
+        JComboBox<String> four = new JComboBox<>(new String[] {"a"});
+        JButton x = new JButton("X");
+        JTextField five = new JTextField(10);
+        JCheckBox box = new JCheckBox("on");
+        JCheckBox yes = new JCheckBox("yes");
+        JCheckBox no = new JCheckBox("no");
+        JSpinner spin = new JSpinner();
 
-        java.util.Arrays.asList(caption, one, two, three, four, x, five, box, yes, no, spin).forEach(form::add);
+        Arrays.asList(caption, one, two, three, four, x, five, box, yes, no, spin).forEach(form::add);
         caption.setBounds(0, 0, 90, 24);
         one.setBounds(100, 0, 120, 24);
         two.setBounds(100, 30, 120, 24);
@@ -167,8 +194,8 @@ public class testEveryLanguageFits
         {
             LanguageFit.speak("de");
 
-            javax.swing.JCheckBox box = new javax.swing.JCheckBox(I18n.t("autosetup.ui.stationMayChoose"));
-            java.awt.Insets insets = box.getInsets();
+            JCheckBox box = new JCheckBox(I18n.t("autosetup.ui.stationMayChoose"));
+            Insets insets = box.getInsets();
             int words = box.getFontMetrics(box.getFont()).stringWidth(box.getText()) + insets.left + insets.right;
 
             box.setSize(words + LanguageFit.SLACK, 20);
@@ -196,7 +223,7 @@ public class testEveryLanguageFits
 
         String railwayBefore = LanguageFit.fingerprint(LIVE);
 
-        Locale was = Locale.getDefault();
+        final Locale was = Locale.getDefault();
 
         Map<String, List<String>> clipped = new LinkedHashMap<>();
         Map<String, Integer> inspected = new LinkedHashMap<>();
@@ -206,12 +233,12 @@ public class testEveryLanguageFits
 
         // ONE sandbox for the whole class, opened before any window and closed after the last: a window schedules work
         // that outlives dispose().
-        support.LayoutSandbox sandbox = null;
+        LayoutSandbox sandbox = null;
 
         try
         {
             // Inside the try, so nothing can leave the preference behind.
-            sandbox = support.LayoutSandbox.open();
+            sandbox = LayoutSandbox.open();
 
             for (String language : LANGUAGES)
             {
@@ -232,10 +259,7 @@ public class testEveryLanguageFits
             // cannot have seen it.
             try
             {
-                for (int pass = 0; pass < 5; pass++)
-                {
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-                }
+                Components.drain(5);
             }
             catch (Exception draining)
             {
@@ -256,35 +280,11 @@ public class testEveryLanguageFits
 
         counts(report, "components with text inspected:", inspected);
 
-        // How many components the locale actually moves, the reach of this test: most of this form's text is baked into
-        // the generated layout rather than passed through `I18n`, so a German run leaves it in English and it says
-        // nothing about translation length.
-        Map<String, String> english = localised.get("en");
+        Map<String, Integer> moved = movedByTheLanguage(localised);
 
-        Map<String, Integer> moved = new LinkedHashMap<>();
+        counts(report, "of those, how many the locale changes:", moved);
 
-        if (english != null)
-        {
-            for (Map.Entry<String, Map<String, String>> e : localised.entrySet())
-            {
-                if ("en".equals(e.getKey())) continue;
-
-                int differs = 0;
-
-                for (Map.Entry<String, String> one : e.getValue().entrySet())
-                {
-                    String inEnglish = english.get(one.getKey());
-
-                    if (inEnglish != null && !inEnglish.equals(one.getValue())) differs++;
-                }
-
-                moved.put(e.getKey(), differs);
-            }
-
-            counts(report, "of those, how many the locale changes:", moved);
-        }
-
-        java.nio.file.Files.write(new File(OUT, "clipped.txt").toPath(),
+        Files.write(new File(OUT, "clipped.txt").toPath(),
             report.toString().getBytes("UTF-8"));
 
         LEDGER.write("window");
@@ -323,16 +323,7 @@ public class testEveryLanguageFits
 
         // A component the window's edge or a neighbor covers is laid out wide enough, so the clipping rule below cannot
         // see it: OB-488, the Spanish power ON button 10 pixels under the window's edge.
-        List<String> pushed = new ArrayList<>();
-
-        for (LanguageFit.Ledger.Flag f : LEDGER.flags())
-        {
-            if (f.pushed)
-            {
-                pushed.add(f.language + " \"" + LanguageFit.oneLine(f.here.text) + "\" wants " + f.here.wants
-                    + " and shows " + f.here.visible + " [" + f.path + "]");
-            }
-        }
+        List<String> pushed = pushedOutOfSight();
 
         assertTrue(pushed.isEmpty(), "components are pushed partly out of sight at the window's minimum size: " + pushed);
 
@@ -344,9 +335,7 @@ public class testEveryLanguageFits
         }
 
         // The layout above copies `display()`'s minimum; this keeps the two from drifting apart.
-        String display = new String(java.nio.file.Files.readAllBytes(
-            new File("src/org/traincontrol/gui/TrainControlUI.java").toPath()), "UTF-8");
-        display = display.replace("\r\n", "\n");
+        String display = SourceOf.declaration("public void display()");
         int packed = display.indexOf("        pack();\n        displayMenuBar();");
         assertTrue(packed >= 0 && display.indexOf(
             "setMinimumSize(new Dimension(this.getSize().width, this.getSize().height));", packed) > packed,
@@ -355,6 +344,51 @@ public class testEveryLanguageFits
         assertEquals(total, 0,
             "text is clipped - the full list is in " + new File(OUT, "clipped.txt")
             + System.lineSeparator() + report);
+    }
+
+    /**
+     * How many components each language moves from their English, the reach of this test: most of this form's text is
+     * baked into the generated layout rather than passed through `I18n`, so a German run leaves it in English and it says
+     * nothing about translation length.
+     */
+    private static Map<String, Integer> movedByTheLanguage(Map<String, Map<String, String>> localised)
+    {
+        Map<String, String> english = localised.get("en");
+        Map<String, Integer> moved = new LinkedHashMap<>();
+
+        for (Map.Entry<String, Map<String, String>> language : localised.entrySet())
+        {
+            if ("en".equals(language.getKey())) continue;
+
+            int differs = 0;
+
+            for (Map.Entry<String, String> one : language.getValue().entrySet())
+            {
+                String inEnglish = english.get(one.getKey());
+
+                if (inEnglish != null && !inEnglish.equals(one.getValue())) differs++;
+            }
+
+            moved.put(language.getKey(), differs);
+        }
+
+        return moved;
+    }
+
+    private static List<String> pushedOutOfSight()
+    {
+        List<String> pushed = new ArrayList<>();
+
+        for (LanguageFit.Ledger.Flag f : LEDGER.flags())
+        {
+            if (f.pushed)
+            {
+                pushed.add(f.language + " \"" + LanguageFit.oneLine(f.here.text) + "\" wants " + f.here.wants
+                    + " and shows " + f.here.visible + " [" + f.path + "]");
+            }
+        }
+
+        return pushed;
     }
 
     /**
@@ -371,52 +405,42 @@ public class testEveryLanguageFits
     private static List<String> panelCut(TrainControlUI ui, String name, String called, String language, int least)
     {
         List<String> out = new ArrayList<>();
+        Container panel = MainWindow.part(ui, name);
+        List<Component> leaves = new ArrayList<>();
 
-        try
+        // Its own tab selected, as cutIn skips a hidden page; a tabbed pane sizes every page, shown or not, so this
+        // measures the page as the packed window lays it out
+        if (panel.getParent() instanceof JTabbedPane)
+            ((JTabbedPane) panel.getParent()).setSelectedComponent(panel);
+
+        ui.validate();
+
+        cutIn(panel, panel, language, called, leaves, out);
+
+        for (int a = 0; a < leaves.size(); a++)
         {
-            java.lang.reflect.Field field = TrainControlUI.class.getDeclaredField(name);
-
-            field.setAccessible(true);
-
-            java.awt.Container panel = (java.awt.Container) field.get(ui);
-            List<java.awt.Component> leaves = new ArrayList<>();
-
-            // Its own tab selected, as cutIn skips a hidden page; a tabbed pane sizes every page, shown or not, so this
-            // measures the page as the packed window lays it out
-            if (panel.getParent() instanceof javax.swing.JTabbedPane)
-                ((javax.swing.JTabbedPane) panel.getParent()).setSelectedComponent(panel);
-
-            ui.validate();
-
-            cutIn(panel, panel, language, called, leaves, out);
-
-            for (int a = 0; a < leaves.size(); a++)
+            for (int b = a + 1; b < leaves.size(); b++)
             {
-                for (int b = a + 1; b < leaves.size(); b++)
-                {
-                    java.awt.Rectangle one = javax.swing.SwingUtilities.convertRectangle(leaves.get(a).getParent(),
-                        leaves.get(a).getBounds(), panel);
-                    java.awt.Rectangle two = javax.swing.SwingUtilities.convertRectangle(leaves.get(b).getParent(),
-                        leaves.get(b).getBounds(), panel);
-                    java.awt.Rectangle both = one.intersection(two);
+                Rectangle both = within(panel, leaves.get(a)).intersection(within(panel, leaves.get(b)));
 
-                    if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
-                    {
-                        out.add(language + " " + called + ": " + named(leaves.get(a)) + " is pushed under "
-                            + named(leaves.get(b)));
-                    }
+                if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
+                {
+                    out.add(language + " " + called + ": " + named(leaves.get(a)) + " is pushed under "
+                        + named(leaves.get(b)));
                 }
             }
+        }
 
-            assertTrue(leaves.size() >= least, "the " + called + " held only " + leaves.size() + " buttons and "
-                + "labels, so it was not laid out and nothing was measured");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the " + called + " field is gone: " + e);
-        }
+        assertTrue(leaves.size() >= least, "the " + called + " held only " + leaves.size() + " buttons and "
+            + "labels, so it was not laid out and nothing was measured");
 
         return out;
+    }
+
+    /** Where a component is in the panel holding it. */
+    private static Rectangle within(Container panel, Component c)
+    {
+        return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), panel);
     }
 
     /**
@@ -426,40 +450,39 @@ public class testEveryLanguageFits
      */
     private static List<String> stopAllInAWiderFont(TrainControlUI ui, String language)
     {
-        JLabel label;
+        JLabel label = MainWindow.part(ui, "EStopLabel");
 
-        try
-        {
-            label = (JLabel) support.Reflect.get(TrainControlUI.class, ui, "EStopLabel");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the Stop All label's field is gone: " + e);
-        }
-
-        java.awt.Font was = label.getFont();
-
-        label.setFont(wider(was));
-        ui.validate();
-
-        List<String> out = new ArrayList<>();
-
-        if (LanguageFit.clips(label))
-        {
-            out.add(language + " \"" + label.getText() + "\" in a wider font needs "
-                + LanguageFit.requiredWidth(label, label.getText()) + " px, has " + label.getWidth());
-        }
-
-        label.setFont(was);
-        ui.validate();
-
-        return out;
+        return inAWiderFont(ui, Collections.singletonList(label), () -> !LanguageFit.clips(label)
+            ? new ArrayList<>() : Collections.singletonList(language + " \"" + label.getText()
+            + "\" in a wider font needs " + LanguageFit.requiredWidth(label, label.getText()) + " px, has "
+            + label.getWidth()));
     }
 
-    /** A font a quarter larger than `font`, in Dialog, as a machine without Segoe UI draws it wider. */
-    private static java.awt.Font wider(java.awt.Font font)
+    /**
+     * What `measured` finds with these components in a font a quarter larger, in Dialog, as a machine without Segoe UI
+     * draws them wider; their own fonts go back after it.
+     */
+    private static List<String> inAWiderFont(TrainControlUI ui, List<? extends Component> these,
+        Supplier<List<String>> measured)
     {
-        return new java.awt.Font(java.awt.Font.DIALOG, font.getStyle(), Math.round(font.getSize() * 1.25f));
+        Map<Component, Font> was = new LinkedHashMap<>();
+
+        for (Component c : these)
+        {
+            Font font = c.getFont();
+
+            was.put(c, font);
+            c.setFont(new Font(Font.DIALOG, font.getStyle(), Math.round(font.getSize() * 1.25f)));
+        }
+
+        ui.validate();
+
+        List<String> found = measured.get();
+
+        was.forEach(Component::setFont);
+        ui.validate();
+
+        return found;
     }
 
     /**
@@ -472,26 +495,17 @@ public class testEveryLanguageFits
      */
     private static List<String> routesRowWraps(TrainControlUI ui, String language)
     {
-        java.awt.Component sortBy, add;
+        Component sortBy = MainWindow.part(ui, "jLabel1");
+        Component add = MainWindow.part(ui, "AddRouteButton");
 
-        try
+        for (Component c : new Component[] {sortBy, add})
         {
-            sortBy = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "jLabel1");
-            add = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "AddRouteButton");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
-        }
-
-        for (java.awt.Component c : new java.awt.Component[] {sortBy, add})
-        {
-            if (!c.getFont().getFamily(java.util.Locale.ROOT).equals(c.getFont().getName())) return new ArrayList<>();
+            if (!c.getFont().getFamily(Locale.ROOT).equals(c.getFont().getName())) return new ArrayList<>();
         }
 
         boolean oneRow = sortBy.getY() < add.getY() + add.getHeight() && add.getY() < sortBy.getY() + sortBy.getHeight();
 
-        return oneRow ? new ArrayList<>() : java.util.Collections.singletonList(language + " Routes tab: \""
+        return oneRow ? new ArrayList<>() : Collections.singletonList(language + " Routes tab: \""
             + ((JLabel) sortBy).getText() + "\" wraps to its own row, at y " + sortBy.getY() + " over the buttons' "
             + add.getY());
     }
@@ -504,29 +518,12 @@ public class testEveryLanguageFits
      */
     private static List<String> routesRowInAWiderFont(TrainControlUI ui, String language)
     {
-        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+        List<Component> row = new ArrayList<>();
 
-        try
-        {
-            for (String name : new String[] {"AddRouteButton", "BulkEnable", "BulkDisable", "jLabel1", "sortByName", "sortByID"})
-            {
-                java.awt.Component c = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, name);
+        for (String name : new String[] {"AddRouteButton", "BulkEnable", "BulkDisable", "jLabel1", "sortByName", "sortByID"})
+            row.add(MainWindow.part(ui, name));
 
-                was.put(c, c.getFont());
-                c.setFont(wider(c.getFont()));
-            }
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
-        }
-
-        List<String> out = panelCut(ui, "RoutePanel", "Routes tab in a wider font", language, 7);
-
-        was.forEach(java.awt.Component::setFont);
-        ui.validate();
-
-        return out;
+        return inAWiderFont(ui, row, () -> panelCut(ui, "RoutePanel", "Routes tab in a wider font", language, 7));
     }
 
     /**
@@ -550,17 +547,7 @@ public class testEveryLanguageFits
         out.addAll(settingsInAWiderFont(ui, language));
         out.addAll(routingLogicOffTheCheckBoxLines(ui, language));
 
-        javax.swing.JButton start;
-
-        try
-        {
-            start = (javax.swing.JButton) support.Reflect.get(TrainControlUI.class, ui, "startAutonomy");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the start button's field is gone: " + e);
-        }
-
+        JButton start = MainWindow.part(ui, "startAutonomy");
         String was = start.getText();
 
         start.setText(I18n.t("ui.main.simulateAutonomy"));
@@ -580,38 +567,25 @@ public class testEveryLanguageFits
      */
     private static List<String> settingsInAWiderFont(TrainControlUI ui, String language)
     {
-        java.awt.Container box;
+        Container box = MainWindow.part(ui, "jPanel3");
+        List<Component> captions = new ArrayList<>();
 
-        try
+        for (Component c : box.getComponents())
         {
-            box = (java.awt.Container) support.Reflect.get(TrainControlUI.class, ui, "jPanel3");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the Autonomy Settings box's field is gone: " + e);
+            if (c instanceof JLabel || c instanceof AbstractButton) captions.add(c);
         }
 
-        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+        assertTrue(captions.size() >= 10, "the Autonomy Settings box held only " + captions.size() + " captions");
 
-        for (java.awt.Component c : box.getComponents())
+        return inAWiderFont(ui, captions, () ->
         {
-            if (!(c instanceof JLabel || c instanceof javax.swing.AbstractButton)) continue;
+            List<String> out = new ArrayList<>();
 
-            was.put(c, c.getFont());
-            c.setFont(wider(c.getFont()));
-        }
+            for (String line : LanguageFit.outOfLine(box))
+                out.add(language + " Autonomy Settings page in a wider font: " + line);
 
-        assertTrue(was.size() >= 10, "the Autonomy Settings box held only " + was.size() + " captions");
-        ui.validate();
-
-        List<String> out = new ArrayList<>();
-
-        for (String line : LanguageFit.outOfLine(box)) out.add(language + " Autonomy Settings page in a wider font: " + line);
-
-        was.forEach(java.awt.Component::setFont);
-        ui.validate();
-
-        return out;
+            return out;
+        });
     }
 
     /**
@@ -623,23 +597,14 @@ public class testEveryLanguageFits
     private static List<String> routingLogicOffTheCheckBoxLines(TrainControlUI ui, String language)
     {
         List<String> out = new ArrayList<>();
-        JLabel caption;
-
-        try
-        {
-            caption = (JLabel) support.Reflect.get(TrainControlUI.class, ui, "jLabel2");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the Routing Logic caption's field is gone: " + e);
-        }
+        JLabel caption = MainWindow.part(ui, "jLabel2");
 
         int line = caption.getY() + caption.getBaseline(caption.getWidth(), caption.getHeight());
         int boxes = 0;
 
-        for (java.awt.Component c : caption.getParent().getComponents())
+        for (Component c : caption.getParent().getComponents())
         {
-            if (!(c instanceof javax.swing.JCheckBox) || !c.isVisible()) continue;
+            if (!(c instanceof JCheckBox) || !c.isVisible()) continue;
 
             boxes++;
 
@@ -664,48 +629,32 @@ public class testEveryLanguageFits
     private static List<String> sliderNumbers(TrainControlUI ui, String language)
     {
         List<String> out = new ArrayList<>();
-        Map<javax.swing.JSlider, String> sliders = new LinkedHashMap<>();
-
-        try
-        {
-            for (java.lang.reflect.Field f : TrainControlUI.class.getDeclaredFields())
-            {
-                f.setAccessible(true);
-
-                if (f.get(ui) instanceof javax.swing.JSlider && javax.swing.SwingUtilities.isDescendingFrom(
-                    (java.awt.Component) f.get(ui), (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui,
-                    "autoSettingsPanel"))) sliders.put((javax.swing.JSlider) f.get(ui), f.getName());
-            }
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the Autonomy Settings page's fields are gone: " + e);
-        }
+        List<JSlider> sliders = Components.all(MainWindow.part(ui, "autoSettingsPanel"), JSlider.class, null);
 
         assertTrue(sliders.size() >= 7, "the Autonomy Settings page showed only " + sliders.size() + " sliders");
 
-        for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
+        for (JSlider s : sliders)
         {
-            javax.swing.JSlider s = e.getKey();
+            String name = MainWindow.nameOf(ui, s);
 
             // Named, as the alignment rule passes a hidden one by
             if (!s.isVisible() || s.getWidth() == 0)
             {
-                out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is not shown");
+                out.add(language + " Autonomy Settings page: slider " + name + " is not shown");
                 continue;
             }
 
             // Its geometry as painted: the slider works it out on a resize event, which has not run yet
             try
             {
-                support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
+                Reflect.method(BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
 
                 // Its numbers, in value order, each centered on its tick: neighbors' texts must not touch
-                java.lang.reflect.Method at = support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class,
+                Method at = Reflect.method(BasicSliderUI.class,
                     "xPositionForValue", int.class);
-                java.util.TreeMap<Integer, JLabel> numbers = new java.util.TreeMap<>();
+                TreeMap<Integer, JLabel> numbers = new TreeMap<>();
 
-                for (Object k : java.util.Collections.list(s.getLabelTable().keys()))
+                for (Object k : Collections.list(s.getLabelTable().keys()))
                     numbers.put((Integer) k, (JLabel) s.getLabelTable().get(k));
 
                 Map.Entry<Integer, JLabel> was = null;
@@ -715,7 +664,7 @@ public class testEveryLanguageFits
                     if (was != null && (int) at.invoke(s.getUI(), n.getKey()) - (int) at.invoke(s.getUI(), was.getKey())
                         < (textWidth(was.getValue()) + textWidth(n.getValue())) / 2 + 4)
                     {
-                        out.add(language + " Autonomy Settings page: slider " + e.getValue() + "'s numbers "
+                        out.add(language + " Autonomy Settings page: slider " + name + "'s numbers "
                             + was.getValue().getText() + " and " + n.getValue().getText() + " run together");
                     }
 
@@ -736,14 +685,14 @@ public class testEveryLanguageFits
         return label.getFontMetrics(label.getFont()).stringWidth(label.getText());
     }
 
-    private static void cutIn(java.awt.Container panel, java.awt.Container in, String language,
-        String called, List<java.awt.Component> leaves, List<String> out)
+    private static void cutIn(Container panel, Container in, String language,
+        String called, List<Component> leaves, List<String> out)
     {
-        for (java.awt.Component c : in.getComponents())
+        for (Component c : in.getComponents())
         {
-            if (!c.isVisible() || !(c instanceof javax.swing.JComponent)) continue;
+            if (!c.isVisible() || !(c instanceof JComponent)) continue;
 
-            javax.swing.JComponent each = (javax.swing.JComponent) c;
+            JComponent each = (JComponent) c;
 
             if (each.getVisibleRect().width < each.getWidth() - LanguageFit.SLACK)
             {
@@ -751,7 +700,7 @@ public class testEveryLanguageFits
                     + " of " + each.getWidth() + " px show");
             }
 
-            boolean leaf = each instanceof javax.swing.AbstractButton
+            boolean leaf = each instanceof AbstractButton
                 || each instanceof JLabel && !((JLabel) each).getText().trim().isEmpty();
 
             if (leaf) leaves.add(each);
@@ -770,9 +719,9 @@ public class testEveryLanguageFits
         }
     }
 
-    private static String named(java.awt.Component c)
+    private static String named(Component c)
     {
-        String text = c instanceof javax.swing.AbstractButton ? ((javax.swing.AbstractButton) c).getText()
+        String text = c instanceof AbstractButton ? ((AbstractButton) c).getText()
             : c instanceof JLabel ? ((JLabel) c).getText() : "";
 
         return c.getClass().getSimpleName() + " \"" + text + "\"";
@@ -787,64 +736,63 @@ public class testEveryLanguageFits
     {
         LanguageFit.speak(language);
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final TrainControlUI ui = packedAsTheAppShowsIt(language);
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                ui[0] = new TrainControlUI();
-
-                // The sidebar as the app shows it (OB-528): the form's titles are a narrower strip
-                Reflect.call(TrainControlUI.class, ui[0], "showTabIcons");
-
-                // PACKED, which makes the window displayable; without it nothing is laid out and eight identical blank
-                // pictures come out.
-                ui[0].pack();
-
-                packedWidth.put(language, ui[0].getWidth());
-
-                // Then the window as the app leaves it: `display()` sets the minimum to the packed size, which is the
-                // narrowest an operator can make it.  The form's declared 1110 is narrower than the locomotive panel needs
-                // and is never what a user gets.
-                ui[0].setMinimumSize(ui[0].getSize());
-                ui[0].setSize(ui[0].getMinimumSize());
-                ui[0].validate();
-            });
-
-            final List<String> found = new ArrayList<>();
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            return Components.onTheEventThread(() ->
             {
                 // No container-level checks: the per-component rule catches a component whose width is FIXED, since a
                 // free layout grants the wider preferred size and the overflow lands elsewhere.
-                found.addAll(LanguageFit.measure(LEDGER, "window", language, ui[0], inspected));
+                List<String> found = new ArrayList<>(LanguageFit.measure(LEDGER, "window", language, ui, inspected));
 
-                found.addAll(panelCut(ui[0], "LocFunctionsPanel", "locomotive panel", language, 20));
+                found.addAll(panelCut(ui, "LocFunctionsPanel", "locomotive panel", language, 20));
 
-                found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language, 20));
+                found.addAll(panelCut(ui, "LocControlPanel", "keyboard tab", language, 20));
 
-                found.addAll(stopAllInAWiderFont(ui[0], language));
+                found.addAll(stopAllInAWiderFont(ui, language));
 
-                found.addAll(routesRowWraps(ui[0], language));
+                found.addAll(routesRowWraps(ui, language));
 
-                found.addAll(routesRowInAWiderFont(ui[0], language));
+                found.addAll(routesRowInAWiderFont(ui, language));
 
-                found.addAll(autoTabCut(ui[0], language));
+                found.addAll(autoTabCut(ui, language));
 
-                localised.put(language, LanguageFit.textByPath(ui[0]));
+                localised.put(language, LanguageFit.textByPath(ui));
+
+                return found;
             });
-
-            return found;
         }
         finally
         {
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+            Components.run(ui::dispose);
         }
+    }
+
+    /** The window at the least size the app lets an operator give it, its packed width noted for the language. */
+    private static TrainControlUI packedAsTheAppShowsIt(String language)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            TrainControlUI ui = new TrainControlUI();
+
+            // The sidebar as the app shows it (OB-528): the form's titles are a narrower strip
+            MainWindow.call(ui, "showTabIcons");
+
+            // PACKED, which makes the window displayable; without it nothing is laid out and eight identical blank
+            // pictures come out.
+            ui.pack();
+
+            packedWidth.put(language, ui.getWidth());
+
+            // Then the window as the app leaves it: `display()` sets the minimum to the packed size, which is the
+            // narrowest an operator can make it.  The form's declared 1110 is narrower than the locomotive panel needs
+            // and is never what a user gets.
+            ui.setMinimumSize(ui.getSize());
+            ui.setSize(ui.getMinimumSize());
+            ui.validate();
+
+            return ui;
+        });
     }
 }

@@ -1,13 +1,27 @@
 package regression;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JSlider;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -15,25 +29,36 @@ import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
+import org.json.JSONObject;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.Accessory;
-import org.traincontrol.base.RouteCommand;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyBanner;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.itemCalled;
-import static regression.testTheImportDoorReadsAnOldFile.logged;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
-import static regression.testTheImportDoorReadsAnOldFile.putTheFolderBack;
+import support.AutonomyPanel;
 import support.Components;
+import support.Components.Action;
+import support.EditorWindow;
+import support.MainWindow;
+import support.Menus;
+import support.Mouse;
+import support.ProgramConstants;
 import support.Reflect;
-import org.traincontrol.gui.autonomy.AutonomyMenu;
+import support.RunningRoute;
+import support.SandboxedWindow;
+import support.StationDoors;
 
 /**
  * No setup edit is made while a route runs with autonomy idle, at any door that refuses one while autonomy is busy
@@ -45,8 +70,6 @@ import org.traincontrol.gui.autonomy.AutonomyMenu;
  */
 public class testNoSetupEditWhileARouteRuns
 {
-    static final String PROBE = "setup edit probe route";
-
     /** The sentence a door that named only autonomy now shows while something else runs. */
     private static final String ANY_RUN = "ui.main.tooltip.placeAtHomesWhileRunning";
 
@@ -67,21 +90,18 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheDiagramsMenuOffersNoSetupEditWhileARouteRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onTheWindow("live-snapshot", ui ->
+        onTheWindow(ui ->
         {
             final Point standing = aStandingTrain(ui);
             final TileKey square = ui.getAutonomySession().getStationIndex().squareOf(standing.getName());
             final String train = standing.getCurrentLocomotive().getName();
             final String active = makeAnotherTrainActive(ui, train);
 
-            final TrainControlUI window = ui;
-            final javax.swing.JPopupMenu facing = new javax.swing.JPopupMenu();
+            final JPopupMenu facing = new JPopupMenu();
 
-            SwingUtilities.invokeAndWait(() -> window.addAutonomyFacingItems(facing, square));
+            Components.run(() -> ui.addAutonomyFacingItems(facing, square));
 
-            Map<String, String> setupItems = new java.util.LinkedHashMap<>();
+            Map<String, String> setupItems = new LinkedHashMap<>();
 
             setupItems.put("Place", I18n.f("layout.ui.menuPlaceLocomotive", active));
             setupItems.put("Remove", I18n.f("layout.ui.menuRemoveLocomotive", train));
@@ -91,7 +111,7 @@ public class testNoSetupEditWhileARouteRuns
             // Change Direction and the other items about the train (FR-181)
             for (int i = 0; i < facing.getComponentCount(); i++)
             {
-                setupItems.put("Facing " + i, ((javax.swing.JMenuItem) facing.getComponent(i)).getText());
+                setupItems.put("Facing " + i, ((JMenuItem) facing.getComponent(i)).getText());
             }
 
             String start = I18n.t("autolayout.ui.menuSimulateAutonomy");
@@ -106,31 +126,25 @@ public class testNoSetupEditWhileARouteRuns
 
             assertTrue(rest.contains(start), "precondition: the right-click menu offers no Start Autonomy at rest: " + rest);
 
-            List<String> running;
+            final List<String> running = new ArrayList<>();
 
             final String before = ui.getAutonomySession().edits().snapshotSetup().toString();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                javax.swing.JPopupMenu menu = diagramMenu(ui, square, standing);
+                JPopupMenu menu = diagramMenu(ui, square, standing);
 
-                running = texts(menu);
+                running.addAll(texts(menu));
 
                 // Is Active pauses the train alone while a route runs, as its Auto tab card does (FR-187)
-                JMenuItem tick = itemCalled(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train));
+                JMenuItem tick = Menus.find(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train));
 
                 assertNotNull(tick, "no Is Active while a route runs: " + running);
 
-                SwingUtilities.invokeAndWait(tick::doClick);
+                Components.run(tick::doClick);
 
                 Components.drain(2);
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
             try
             {
@@ -176,11 +190,7 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testItemsOfferedAtRestRefuseOnceARouteRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
             final AutonomySession session = ui.getAutonomySession();
             final Point standing = aStandingTrain(ui);
@@ -188,12 +198,11 @@ public class testNoSetupEditWhileARouteRuns
             final String train = standing.getCurrentLocomotive().getName();
             final String active = makeAnotherTrainActive(ui, train);
 
-            final javax.swing.JPopupMenu diagram = diagramMenu(ui, square, standing);
-            final TrainControlUI window = ui;
-            final javax.swing.JPopupMenu[] deep = new javax.swing.JPopupMenu[1];
+            final JPopupMenu diagram = diagramMenu(ui, square, standing);
+            final JPopupMenu[] deep = new JPopupMenu[1];
 
-            final JMenuItem place = itemCalled(diagram, I18n.f("layout.ui.menuPlaceLocomotive", active));
-            final JMenuItem remove = itemCalled(diagram, I18n.f("layout.ui.menuRemoveLocomotive", train));
+            final JMenuItem place = Menus.find(diagram, I18n.f("layout.ui.menuPlaceLocomotive", active));
+            final JMenuItem remove = Menus.find(diagram, I18n.f("layout.ui.menuRemoveLocomotive", train));
 
             assertTrue(place != null && remove != null, "precondition: the menu on " + square + " lacks Place or Remove");
 
@@ -211,7 +220,7 @@ public class testNoSetupEditWhileARouteRuns
 
             for (TileKey candidate : stations)
             {
-                SwingUtilities.invokeAndWait(() -> deep[0] = window.buildAutonomyTileMenu(candidate));
+                Components.run(() -> deep[0] = ui.buildAutonomyTileMenu(candidate));
 
                 if (other == null && deep[0] != null) other = candidate;
             }
@@ -220,16 +229,16 @@ public class testNoSetupEditWhileARouteRuns
 
             final TileKey chosen = other;
 
-            SwingUtilities.invokeAndWait(() -> support.Components.withText(window.buildAutonomyTileMenu(chosen),
+            Components.run(() -> Components.withText(ui.buildAutonomyTileMenu(chosen),
                 I18n.t("autosetup.ui.menuStationSettings")).doClick());
 
-            final org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings =
-                support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+            final StationSettingsWindow settings =
+                StationDoors.showing(StationSettingsWindow.class);
 
             assertNotNull(settings, "precondition: Station Settings did not open");
 
-            final javax.swing.AbstractButton choose = support.StationDoors.part(settings, "station.fullAutonomy",
-                javax.swing.AbstractButton.class);
+            final AbstractButton choose = StationDoors.part(settings, "station.fullAutonomy",
+                AbstractButton.class);
 
             final Layout railway = ui.getModel().getAutoLayout();
             final org.traincontrol.base.Locomotive placing = ui.getModel().getLocByName(active);
@@ -237,11 +246,9 @@ public class testNoSetupEditWhileARouteRuns
             final String setupBefore = session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen);
             final String refusal = I18n.t(NO_EDITS);
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
                 Object[][] clicks = {{"Place", place}, {"Remove", remove}};
 
@@ -249,27 +256,17 @@ public class testNoSetupEditWhileARouteRuns
                 {
                     final JMenuItem item = (JMenuItem) click[1];
 
-                    int from = answering.count();
-
-                    SwingUtilities.invokeAndWait(item::doClick);
-
-                    Components.drain(6);
-
-                    List<String> said = answering.since(from);
+                    List<String> said = heard.by(item::doClick);
 
                     assertTrue(said.contains(refusal), click[0] + ", offered at rest and clicked while a route runs, did"
                         + " not say why it did nothing: " + said);
                 }
 
                 // A window opened at rest, in the second before it notices the route
-                int fromWindow = answering.count();
+                List<String> said = heard.by(() -> StationDoors.fireThoughGrayed(choose));
 
-                SwingUtilities.invokeAndWait(() -> support.StationDoors.fireThoughGrayed(choose));
-
-                Components.drain(6);
-
-                assertTrue(answering.since(fromWindow).contains(refusal), "Station Settings' control, offered at rest and"
-                    + " pressed while a route runs, did not say why it did nothing: " + answering.since(fromWindow));
+                assertTrue(said.contains(refusal), "Station Settings' control, offered at rest and"
+                    + " pressed while a route runs, did not say why it did nothing: " + said);
 
                 assertEquals(railway.getLocomotiveLocation(placing), wasAt, "Place, clicked while a route runs, moved "
                     + active);
@@ -280,30 +277,19 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertEquals(session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore, "a setup"
                     + " item, clicked while a route runs, wrote the setup of " + chosen);
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
             // AT REST, the control does what it says
-            SwingUtilities.invokeAndWait(settings::toFront);
+            Components.run(settings::toFront);
 
-            assertTrue(support.Components.waitFor(() -> choose.isEnabled(), 5000), "the control stayed gray after the route");
+            assertTrue(Components.waitFor(() -> choose.isEnabled(), 5000), "the control stayed gray after the route");
 
-            int from = answering.count();
+            List<String> said = heard.by(choose::doClick);
 
-            SwingUtilities.invokeAndWait(choose::doClick);
-
-            Components.drain(6);
-
-            assertFalse(answering.since(from).contains(refusal), "a setup item refused at rest: " + answering.since(from));
+            assertFalse(said.contains(refusal), "a setup item refused at rest: " + said);
 
             assertNotEquals(session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore,
                 "precondition: the setup item wrote nothing at rest, so its refusal while a route runs shows nothing");
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -316,54 +302,43 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheDiagramsKeysWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
             final Point standing = aStandingTrain(ui);
             final TileKey square = ui.getAutonomySession().getStationIndex().squareOf(standing.getName());
             final org.traincontrol.base.Locomotive train = standing.getCurrentLocomotive();
             final Layout railway = ui.getModel().getAutoLayout();
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                Object[][] keys = {{"Delete", java.awt.event.KeyEvent.VK_DELETE, false},
-                    {"Control+X", java.awt.event.KeyEvent.VK_X, true}, {"Control+V", java.awt.event.KeyEvent.VK_V, true}};
+                Object[][] keys = {{"Delete", KeyEvent.VK_DELETE, false},
+                    {"Control+X", KeyEvent.VK_X, true}, {"Control+V", KeyEvent.VK_V, true}};
 
                 for (Object[] key : keys)
                 {
-                    int from = answering.count();
+                    final Object[] taken = new Object[1];
 
-                    assertEquals(support.WindowRailway.keyOver(ui, square, (Integer) key[1], (Boolean) key[2]),
-                        Boolean.TRUE, "precondition: " + key[0] + " over " + square + " was not taken");
+                    List<String> said = heard.during(() -> taken[0] = MainWindow.keyOver(ui, square, (Integer) key[1],
+                        (Boolean) key[2]));
 
-                    Components.drain(6);
+                    assertEquals(taken[0], Boolean.TRUE, "precondition: " + key[0] + " over " + square + " was not taken");
 
                     assertEquals(railway.getLocomotiveLocation(train), standing, key[0] + " over " + square + " moved "
                         + train.getName() + " while a route runs");
 
-                    assertTrue(answering.since(from).contains(I18n.t(NO_EDITS)), key[0] + " over " + square
-                        + ", refused while a route runs, did not say why in a dialog: " + answering.since(from));
+                    assertTrue(said.contains(I18n.t(NO_EDITS)), key[0] + " over " + square
+                        + ", refused while a route runs, did not say why in a dialog: " + said);
                 }
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
-            pressOver(ui, square, java.awt.event.KeyEvent.VK_DELETE);
+            MainWindow.keyOver(ui, square, KeyEvent.VK_DELETE, false);
+
+            Components.drain(6);
 
             assertNull(railway.getLocomotiveLocation(train), "precondition: Delete over " + square + " left "
                 + train.getName() + " there at rest");
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -377,17 +352,12 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheEditorsWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final LayoutEditor[] editor = new LayoutEditor[1];
 
-        final Answering answering = new Answering();
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final String refusal = I18n.t(NO_EDITS);
-            final org.traincontrol.base.LayoutDiagram page = ui.getModel().getLayout("1 - Main");
+            final LayoutDiagram page = ui.getModel().getLayout("1 - Main");
 
             assertNotNull(page, "precondition: no page 1 - Main");
 
@@ -398,76 +368,38 @@ public class testNoSetupEditWhileARouteRuns
 
             closeTheProbe(editor);
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
                 assertEquals(ui.editorWindows().whyAutonomyEditorCannotOpen(), NO_EDITS, "the autonomy"
                     + " editor may open while a route runs, and Open Full Editor is live");
 
                 for (final Boolean autonomy : new Boolean[] {Boolean.TRUE, Boolean.FALSE})
                 {
-                    int from = answering.count();
-
-                    SwingUtilities.invokeAndWait(() -> window.openLayoutEditor(null, autonomy, null));
-
-                    Components.drain(6);
+                    List<String> said = heard.by(() -> ui.openLayoutEditor(null, autonomy, null));
 
                     assertFalse(ui.editorWindows().isLayoutEditorOpen(), "the " + (autonomy ? "autonomy" : "track") + " editor opened"
                         + " while a route runs");
 
-                    assertTrue(answering.since(from).contains(refusal), "the Edit door for the "
+                    assertTrue(said.contains(refusal), "the Edit door for the "
                         + (autonomy ? "autonomy" : "track") + " editor did not say why it stays shut while a route runs: "
-                        + answering.since(from));
+                        + said);
                 }
 
-                javax.swing.AbstractButton tab = modeTab(ui, page, editor);
+                AbstractButton tab = modeTab(ui, page, editor);
 
                 assertFalse(tab.isEnabled(), "the track editor's Autonomy tab is live while a route runs");
 
                 assertTrue(String.valueOf(tab.getToolTipText()).contains(I18n.t(NO_EDITS)), "the track editor's Autonomy tab,"
                     + " greyed while a route runs, does not say why: " + tab.getToolTipText());
 
-                final java.lang.reflect.Method save =
-                    Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class,
-                        "saveButtonActionPerformed", java.awt.event.ActionEvent.class);
+                List<String> said = heard.by(() -> pressSave(editor[0]));
 
-                int from = answering.count();
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        save.invoke(editor[0], (Object) null);
-                    }
-                    catch (ReflectiveOperationException failed)
-                    {
-                        throw new IllegalStateException(failed);
-                    }
-                });
-
-                Components.drain(6);
-
-                assertTrue(answering.since(from).contains(refusal), "the track editor's Save did not refuse while a"
-                    + " route runs: " + answering.since(from));
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
-        }, ui ->
-        {
-            answering.stop();
-
-            if (editor[0] != null)
-            {
-                final org.traincontrol.gui.layouteditor.LayoutEditor closing = editor[0];
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-        });
+                assertTrue(said.contains(refusal), "the track editor's Save did not refuse while a"
+                    + " route runs: " + said);
+            });
+        }, ui -> closeTheProbe(editor));
     }
 
     /**
@@ -479,13 +411,11 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheMenusAreGreyedWhileARouteRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         String[] layoutItems = {"chooseLocalDataFolderMenuItem", "modifyLocalLayoutMenu"};
 
         String[] autonomyItems = {I18n.t("autosetup.ui.btnManage"), I18n.t("autosetup.ui.btnExcludePage")};
 
-        onTheWindow("live-snapshot", ui ->
+        onTheWindow(ui ->
         {
             String why = I18n.t(NO_EDITS);
 
@@ -503,9 +433,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertTrue((Boolean) layoutAtRest.get(name)[0], "precondition: " + name + " is greyed at rest");
             }
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
                 Map<String, JMenuItem> autonomy = autonomyMenuItems(ui);
 
@@ -526,11 +454,7 @@ public class testNoSetupEditWhileARouteRuns
                     assertTrue(String.valueOf(layout.get(name)[1]).contains(why), name + ", greyed while a route runs,"
                         + " does not say a route is why: " + layout.get(name)[1]);
                 }
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
             Map<String, JMenuItem> autonomyAfter = autonomyMenuItems(ui);
             Map<String, Object[]> layoutAfter = layoutMenuAsOpened(ui, layoutItems);
@@ -562,96 +486,51 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testAGreyedControlSaysWhatItsDoorSays() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final Heard heard = new Heard();
+        final LayoutEditor[] editor = new LayoutEditor[1];
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
-
-        final Answering answering = new Answering();
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-        try
+        // THE POWER ON, so Execute Timetable's press reaches its own refusal
+        SandboxedWindow.onAPoweredWindow(ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            sandbox.simulated();
-
-            ui = openTheWindow();
-
-            // THE POWER ON, so Execute Timetable's press reaches its own refusal
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-
-            ui.getModel().go();
-
-            long until = System.currentTimeMillis() + 5000;
-
-            while (!ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-            assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
-
-            final TrainControlUI window = ui;
-            final org.traincontrol.base.LayoutDiagram page = ui.getModel().getLayout("1 - Main");
-            final Object panel = ui.getAutonomyViewerPanel();
+            final LayoutDiagram page = ui.getModel().getLayout("1 - Main");
+            final AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
             final String edits = I18n.t(NO_EDITS);
 
             assertNotNull(page, "precondition: no page 1 - Main");
 
             Map<String, JMenuItem> atRest = autonomyMenuItems(ui);
 
-            final JMenuItem tick = ((javax.swing.JMenu) atRest.get(I18n.t("autosetup.ui.btnExcludePage"))).getItem(0);
-            final JMenuItem editPage = ((javax.swing.JMenu) atRest.get(I18n.t("autosetup.ui.menuEditAutonomy"))).getItem(0);
+            final JMenuItem tick = ((JMenu) atRest.get(I18n.t("autosetup.ui.btnExcludePage"))).getItem(0);
+            final JMenuItem editPage = ((JMenu) atRest.get(I18n.t("autosetup.ui.menuEditAutonomy"))).getItem(0);
 
-            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class,
-                "saveButtonActionPerformed", java.awt.event.ActionEvent.class);
-
-            final Class<?>[] anEvent = {java.awt.event.ActionEvent.class};
-            final Class<?>[] aMouse = {java.awt.event.MouseEvent.class};
-
-            answering.start();
+            heard.start();
 
             for (final boolean autonomy : new boolean[] {true, false})
             {
                 final String state = autonomy ? "autonomy busy" : "a route running";
 
-                if (autonomy)
+                whileSomethingRuns(ui, autonomy, () ->
                 {
-                    staging.set(ui, true);
+                    if (autonomy) refreshWhatWaits(ui);
 
-                    refreshWhatWaits(ui);
-                }
-                else
-                {
-                    aRouteRuns(ui, true);
-                }
-
-                try
-                {
                     // THE TRACK EDITOR'S AUTONOMY TAB, whose door is the editor's Save
-                    javax.swing.AbstractButton tab = modeTab(ui, page, editor);
+                    AbstractButton tab = modeTab(ui, page, editor);
 
                     assertFalse(tab.isEnabled(), "the track editor's Autonomy tab is live with " + state);
 
-                    saysWhatItsDoorSays(answering, "the track editor's Autonomy tab, with " + state, tab.getToolTipText(),
-                        () -> invoke(save, editor[0], (Object) null));
+                    saysWhatItsDoorSays(heard, "the track editor's Autonomy tab, with " + state, tab.getToolTipText(),
+                        () -> pressSave(editor[0]));
 
                     closeTheProbe(editor);
 
                     List<JMenuItem> timetable = timetableMenuItems(ui);
 
-                    List<Runnable> timetableDoors = new ArrayList<>();
+                    List<Action> timetableDoors = new ArrayList<>();
 
-                    timetableDoors.add(() -> window.timetableTab().updateTimetableDelay(null));
-                    timetableDoors.add(() -> window.timetableTab().deleteTimetableEntry(null));
-                    timetableDoors.add(window.timetableTab()::restartTimetable);
-                    timetableDoors.add(window.timetableTab()::clearTimetable);
+                    timetableDoors.add(() -> ui.timetableTab().updateTimetableDelay(null));
+                    timetableDoors.add(() -> ui.timetableTab().deleteTimetableEntry(null));
+                    timetableDoors.add(ui.timetableTab()::restartTimetable);
+                    timetableDoors.add(ui.timetableTab()::clearTimetable);
 
                     assertEquals(timetable.size(), timetableDoors.size(), "the timetable's menu changed its items");
 
@@ -659,29 +538,25 @@ public class testNoSetupEditWhileARouteRuns
                     {
                         assertFalse(timetable.get(i).isEnabled(), timetable.get(i).getText() + " is live with " + state);
 
-                        saysWhatItsDoorSays(answering, "the timetable's " + timetable.get(i).getText() + ", with " + state,
+                        saysWhatItsDoorSays(heard, "the timetable's " + timetable.get(i).getText() + ", with " + state,
                             timetable.get(i).getToolTipText(), timetableDoors.get(i));
                     }
 
-                    Map<String, Runnable> layoutDoors = new java.util.LinkedHashMap<>();
+                    Map<String, Action> layoutDoors = new LinkedHashMap<>();
 
-                    layoutDoors.put("chooseLocalDataFolderMenuItem", () -> callUi(window,
-                        "chooseLocalDataFolderMenuItemActionPerformed", anEvent, (Object) null));
-                    layoutDoors.put("modifyLocalLayoutMenu", () -> renameThroughTheFile(window, "renamed", true, false,
-                        false));
-                    layoutDoors.put("initializeLocalLayoutMenuItem", () -> callUi(window,
-                        "initializeLocalLayoutMenuItemActionPerformed", anEvent, (Object) null));
-                    layoutDoors.put("switchCSLayoutMenuItem", () -> callUi(window,
-                        "switchCSLayoutMenuItemActionPerformed", anEvent, (Object) null));
+                    layoutDoors.put("chooseLocalDataFolderMenuItem", () -> MainWindow.press(ui, "chooseLocalDataFolderMenuItemActionPerformed"));
+                    layoutDoors.put("modifyLocalLayoutMenu", () -> renameThroughTheFile(ui, "renamed"));
+                    layoutDoors.put("initializeLocalLayoutMenuItem", () -> MainWindow.press(ui, "initializeLocalLayoutMenuItemActionPerformed"));
+                    layoutDoors.put("switchCSLayoutMenuItem", () -> MainWindow.press(ui, "switchCSLayoutMenuItemActionPerformed"));
 
                     Map<String, Object[]> layout = layoutMenuAsOpened(ui, layoutDoors.keySet().toArray(new String[0])
                         );
 
-                    for (Map.Entry<String, Runnable> door : layoutDoors.entrySet())
+                    for (Map.Entry<String, Action> door : layoutDoors.entrySet())
                     {
                         assertFalse((Boolean) layout.get(door.getKey())[0], door.getKey() + " is live with " + state);
 
-                        saysWhatItsDoorSays(answering, "the Layout menu's " + door.getKey() + ", with " + state,
+                        saysWhatItsDoorSays(heard, "the Layout menu's " + door.getKey() + ", with " + state,
                             layout.get(door.getKey())[1], door.getValue());
                     }
 
@@ -692,19 +567,19 @@ public class testNoSetupEditWhileARouteRuns
 
                     Map<String, JMenuItem> autonomyMenu = autonomyMenuItems(ui);
 
-                    Map<String, Runnable> autonomyDoors = new java.util.LinkedHashMap<>();
+                    Map<String, Action> autonomyDoors = new LinkedHashMap<>();
 
-                    autonomyDoors.put(I18n.t("autosetup.ui.btnManage"), () -> call(panel, "rename"));
+                    autonomyDoors.put(I18n.t("autosetup.ui.btnManage"), panel::rename);
                     autonomyDoors.put(I18n.t("autosetup.ui.btnExcludePage"), tick::doClick);
                     autonomyDoors.put(I18n.t("autosetup.ui.menuEditAutonomy"), editPage::doClick);
 
-                    for (Map.Entry<String, Runnable> door : autonomyDoors.entrySet())
+                    for (Map.Entry<String, Action> door : autonomyDoors.entrySet())
                     {
                         JMenuItem item = autonomyMenu.get(door.getKey());
 
                         assertFalse(item.isEnabled(), door.getKey() + " is live on the Autonomy menu with " + state);
 
-                        saysWhatItsDoorSays(answering, "the Autonomy menu's " + door.getKey() + ", with " + state,
+                        saysWhatItsDoorSays(heard, "the Autonomy menu's " + door.getKey() + ", with " + state,
                             item.getToolTipText(), door.getValue());
                     }
 
@@ -717,88 +592,61 @@ public class testNoSetupEditWhileARouteRuns
                             "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "toggleSpecifiedRoutes",
                             "autoRouteList", "algorithmType", "timetableCapture", "executeTimetable"})
                         {
-                            javax.swing.JComponent control = testNoSetupEditDuringARun.control(window, name);
+                            javax.swing.JComponent control = MainWindow.control(ui, name);
 
                             assertFalse(control.isEnabled(), "the Auto tab's " + name + " is live with " + state);
 
-                            Runnable door;
+                            Action door;
 
                             if ("algorithmType".equals(name))
                             {
                                 door = () ->
                                 {
-                                    javax.swing.JComboBox<?> rules = (javax.swing.JComboBox<?>) control;
+                                    JComboBox<?> rules = (JComboBox<?>) control;
 
                                     rules.setSelectedIndex((rules.getSelectedIndex() + 1) % rules.getItemCount());
                                 };
                             }
                             else if ("timetableCapture".equals(name) || "executeTimetable".equals(name))
                             {
-                                door = () -> callUi(window, name + "ActionPerformed", anEvent, (Object) null);
+                                door = () -> MainWindow.press(ui, name + "ActionPerformed");
                             }
                             else
                             {
-                                door = () -> callUi(window, name + "MouseReleased", aMouse, (Object) null);
+                                door = () -> MainWindow.call(ui, name + "MouseReleased", (Object) null);
                             }
 
-                            saysWhatItsDoorSays(answering, "the Auto tab's " + name + ", with " + state,
+                            saysWhatItsDoorSays(heard, "the Auto tab's " + name + ", with " + state,
                                 control.getToolTipText(), door);
 
-                            refreshWhatWaits(window);
+                            refreshWhatWaits(ui);
                         }
                     }
-                }
-                finally
-                {
-                    closeTheProbe(editor);
+                });
 
-                    if (autonomy)
-                    {
-                        staging.set(ui, false);
-
-                        refreshWhatWaits(ui);
-                    }
-                    else
-                    {
-                        aRouteRuns(ui, false);
-                    }
-                }
+                if (autonomy) refreshWhatWaits(ui);
             }
-        }
-        finally
+        }, ui ->
         {
-            answering.stop();
+            heard.stop();
 
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+            closeTheProbe(editor);
 
-            if (editor[0] != null)
-            {
-                final org.traincontrol.gui.layouteditor.LayoutEditor closing = editor[0];
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
-            closeDown(ui, sandbox, folderWas);
-        }
+            takeTheProbeAway(ui);
+        });
     }
 
     /** The window's `refreshWhatWaitsForTheTrains`, on the event thread. */
     private static void refreshWhatWaits(final TrainControlUI ui) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.refreshWhatWaitsForTheTrains());
+        Components.run(() -> ui.refreshWhatWaitsForTheTrains());
     }
 
     /** Drives a grayed control's door and asserts its tooltip holds the one sentence the door said. */
-    private static void saysWhatItsDoorSays(Answering answering, String control, Object tooltip, Runnable door)
+    private static void saysWhatItsDoorSays(Heard heard, String control, Object tooltip, Action door)
         throws Exception
     {
-        int from = answering.count();
-
-        SwingUtilities.invokeAndWait(door);
-
-        Components.drain(6);
-
-        List<String> said = answering.since(from);
+        List<String> said = heard.by(door);
 
         assertEquals(said.size(), 1, control + ", driven through its door, did not refuse with one sentence: " + said);
 
@@ -817,95 +665,71 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheSetupAndPageDoorsWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
-            final Object panel = ui.getAutonomyViewerPanel();
+            final AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
             final String refusal = I18n.t(NO_EDITS);
             final String anyRun = I18n.t(ANY_RUN);
             final String noEdits = I18n.t(NO_EDITS);
 
             JMenuItem pages = autonomyMenuItems(ui).get(I18n.t("autosetup.ui.btnExcludePage"));
 
-            assertTrue(pages instanceof javax.swing.JMenu && ((javax.swing.JMenu) pages).getItemCount() > 0,
+            assertTrue(pages instanceof JMenu && ((JMenu) pages).getItemCount() > 0,
                 "precondition: the Autonomy menu has no page to tick");
 
-            final JMenuItem tick = ((javax.swing.JMenu) pages).getItem(0);
+            final JMenuItem tick = ((JMenu) pages).getItem(0);
 
-            final Object autonomyMenu = autonomyMenu(ui);
+            Map<String, Object[]> doors = new LinkedHashMap<>();
 
-            final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", AutonomyMenu.Manage.class, AutonomySession.class);
-
-            deleteEverything.setAccessible(true);
-
-            Map<String, Object[]> doors = new java.util.LinkedHashMap<>();
-
-            for (String door : new String[] {"newConfiguration", "saveAs", "rename", "initialize", "delete"})
-            {
-                doors.put("Autonomy: " + door, new Object[] {refusal, (Runnable) () -> call(panel, door)});
-            }
-
-            doors.put("Autonomy: Import", new Object[] {noEdits, (Runnable) () -> call(panel, "importConfiguration")});
-            doors.put("Autonomy: Delete Everything", new Object[] {refusal, (Runnable) () -> invoke(deleteEverything,
-                autonomyMenu, window, session)});
-            doors.put("Autonomy: a page's tick", new Object[] {refusal, (Runnable) tick::doClick});
+            doors.put("Autonomy: newConfiguration", new Object[] {refusal, (Action) panel::newConfiguration});
+            doors.put("Autonomy: saveAs", new Object[] {refusal, (Action) panel::saveAs});
+            doors.put("Autonomy: rename", new Object[] {refusal, (Action) panel::rename});
+            doors.put("Autonomy: initialize", new Object[] {refusal, (Action) panel::initialize});
+            doors.put("Autonomy: delete", new Object[] {refusal, (Action) panel::delete});
+            doors.put("Autonomy: Import", new Object[] {noEdits, (Action) panel::importConfiguration});
+            doors.put("Autonomy: Delete Everything", new Object[] {refusal, (Action) () -> deleteEverything(ui)});
+            doors.put("Autonomy: a page's tick", new Object[] {refusal, (Action) tick::doClick});
             // The Layouts menu's items, clicked in the menu as opened at rest: during a run it grays them.
-            final javax.swing.JMenu layouts = layoutsMenu(ui);
+            final JMenu layouts = MainWindow.menu(ui, "ui.main.toolbar.layouts");
 
             // Duplicate, Combine and Delete sit in the Manage Pages submenu FR-146 hid, so these clicks reach no door
             // a user has; the editor's own page items are claimed in ui.testTheLayoutEditorManagesPages.
             for (String item : LAYOUT_ITEMS)
             {
-                final JMenuItem door = itemCalled(layouts, I18n.t(item));
+                final JMenuItem door = Menus.find(layouts, I18n.t(item));
 
                 assertNotNull(door, "precondition: the Layouts menu has no " + I18n.t(item));
 
-                doors.put("Layout: " + I18n.t(item), new Object[] {noEdits, (Runnable) () ->
+                doors.put("Layout: " + I18n.t(item), new Object[] {noEdits, (Action) () ->
                 {
-                    javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                    MenuSelectionManager.defaultManager().clearSelectedPath();
 
                     door.doClick(0);
                 }});
             }
 
             // Rename by its door: its item, like Add Blank Page's, asks the new name before it refuses.
-            doors.put("Layout: Rename Page", new Object[] {noEdits, (Runnable) () -> renameThroughTheFile(window,
-                "renamed while a route runs", true, false, false)});
+            doors.put("Layout: Rename Page", new Object[] {noEdits, (Action) () -> renameThroughTheFile(ui, "renamed while a route runs")});
 
             // By its door: the item is live only while a Central Station is connected, and no test connects one.
-            doors.put("Layout: Switch to the Central Station's Layout", new Object[] {noEdits, (Runnable) () -> callUi(
-                window, "switchCSLayoutMenuItemActionPerformed", new Class<?>[] {java.awt.event.ActionEvent.class},
-                (Object) null)});
+            doors.put("Layout: Switch to the Central Station's Layout", new Object[] {noEdits, (Action) () -> MainWindow.press(ui, "switchCSLayoutMenuItemActionPerformed")});
 
-            support.Mouse.click(layouts);
-            support.Mouse.closeMenus();
+            Mouse.click(layouts);
+            Mouse.closeMenus();
 
             final String configurations = String.valueOf(session.getStore().getConfigurationNames()) + " "
                 + session.getStore().getActiveConfiguration() + " " + session.getStore().getExcludedPages();
 
             final List<String> pagesBefore = new ArrayList<>(ui.getModel().getLayoutList());
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
                 for (Map.Entry<String, Object[]> door : doors.entrySet())
                 {
-                    int from = answering.count();
-
-                    SwingUtilities.invokeAndWait((Runnable) door.getValue()[1]);
-
-                    Components.drain(6);
-
-                    List<String> said = answering.since(from);
+                    List<String> said = heard.by((Action) door.getValue()[1]);
 
                     assertEquals(said, Collections.singletonList((String) door.getValue()[0]), door.getKey()
                         + " did not refuse, before asking anything, while a route runs - Adam: \"There should be no"
@@ -918,32 +742,19 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertEquals(new ArrayList<>(ui.getModel().getLayoutList()), pagesBefore, "a page door changed the pages"
                     + " while a route runs");
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
             // AT REST, the doors that only ask first ask - answered No or Cancel by the answering thread
             for (String name : new String[] {"Autonomy: saveAs", "Autonomy: rename", "Layout: "
                 + I18n.t("ui.main.toolbar.deleteCurrentPage")})
             {
-                int from = answering.count();
-
-                SwingUtilities.invokeAndWait((Runnable) doors.get(name)[1]);
-
-                Components.drain(6);
-
-                List<String> said = answering.since(from);
+                List<String> said = heard.by((Action) doors.get(name)[1]);
 
                 assertFalse(said.contains(refusal) || said.contains(anyRun) || said.contains(noEdits), name + " refused at"
                     + " rest: " + said);
 
                 assertFalse(said.isEmpty(), "precondition: " + name + " asked nothing at rest");
             }
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -958,24 +769,19 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheEditorsGesturesWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final LayoutEditor[] editor = new LayoutEditor[1];
 
-        final Answering answering = new Answering();
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
-            final org.traincontrol.base.LayoutDiagram page = ui.getModel().getLayout("1 - Main");
+            final LayoutDiagram page = ui.getModel().getLayout("1 - Main");
             final String refusal = I18n.t(NO_EDITS);
 
             assertNotNull(page, "precondition: no page 1 - Main");
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, window, 0);
+                editor[0] = new LayoutEditor(page, 30, ui, 0);
 
                 editor[0].render();
 
@@ -984,7 +790,7 @@ public class testNoSetupEditWhileARouteRuns
 
             Components.drain(6);
 
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
 
             assertNotNull(panel, "precondition: the editor did not open in autonomy mode");
 
@@ -994,19 +800,14 @@ public class testNoSetupEditWhileARouteRuns
             final TileKey station = aStationOn(session, page.getName());
             final TileKey[] drag = aLabelThatMoves(session, panel, page);
 
-            final org.json.JSONObject before = session.edits().snapshotSetup();
+            final JSONObject before = session.edits().snapshotSetup();
 
-            final java.lang.reflect.Field button =
-                Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "oneWayButton");
+            final AbstractButton oneWay = AutonomyPanel.part(panel, "oneWayButton");
+            final AbstractButton exclude = AutonomyPanel.part(panel, "excludePage");
 
-            final java.lang.reflect.Field excludeBox =
-                Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "excludePage");
+            heard.start();
 
-            answering.start();
-
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
                 String said = saidBy(panel, () -> panel.tileClicked(square, page.getComponent(square.getX(), square.getY()),
                     false));
@@ -1018,16 +819,16 @@ public class testNoSetupEditWhileARouteRuns
                     + " strip: " + said);
 
                 // THE ONE-WAY TOOL'S TWO CLICKS, its question answered with the first way round
-                SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) fieldOf(button, panel)).doClick());
+                Components.run(() -> oneWay.doClick());
 
-                answering.pickFirstOption(true);
+                heard.pickFirstOption(true);
 
                 for (final TileKey end : new TileKey[] {run[0], run[2]})
                 {
                     said = saidBy(panel, () -> panel.tileClicked(end, page.getComponent(end.getX(), end.getY()), false));
                 }
 
-                answering.pickFirstOption(false);
+                heard.pickFirstOption(false);
 
                 assertTrue(session.edits().snapshotSetup().similar(before), "the One-Way tool, used in the autonomy editor while a"
                     + " route runs, changed the setup");
@@ -1035,7 +836,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertTrue(said.contains(refusal), "the One-Way tool, while a route runs, did not say why on the message"
                     + " strip: " + said);
 
-                Map<String, Runnable> keys = new java.util.LinkedHashMap<>();
+                Map<String, Action> keys = new LinkedHashMap<>();
 
                 keys.put("Control+H", () -> panel.promptHomeFor(station));
                 keys.put("Control+S", () -> panel.promptNameFor(station));
@@ -1043,7 +844,7 @@ public class testNoSetupEditWhileARouteRuns
                 keys.put("Control+N", () -> panel.showStationNameFor(station));
                 keys.put("Control+B", () -> panel.promptMaxTrainLengthFor(station));
 
-                for (Map.Entry<String, Runnable> key : keys.entrySet())
+                for (Map.Entry<String, Action> key : keys.entrySet())
                 {
                     said = saidBy(panel, key.getValue());
 
@@ -1066,28 +867,22 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertTrue(session.edits().snapshotSetup().similar(before), "dragging a label changed the setup while a route runs");
 
-                said = saidBy(panel, () -> ((javax.swing.AbstractButton) fieldOf(excludeBox, panel)).doClick());
+                said = saidBy(panel, exclude::doClick);
 
                 assertTrue(said.contains(refusal), "the Leave This Page Out box, while a route runs, did not say why on the"
                     + " message strip: " + said);
 
-                assertFalse(((javax.swing.AbstractButton) fieldOf(excludeBox, panel)).isSelected(), "the Leave This Page"
+                assertFalse(exclude.isSelected(), "the Leave This Page"
                     + " Out box stays ticked though the setup was not changed");
 
                 assertTrue(session.edits().snapshotSetup().similar(before), "the Leave This Page Out box changed the setup while a"
                     + " route runs");
-            }
-            finally
-            {
-                answering.pickFirstOption(false);
-
-                aRouteRuns(ui, false);
-            }
+            });
 
             // AT REST the arrow click writes, so its refusal above hides something
-            SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) fieldOf(button, panel)).doClick());
+            Components.run(() -> oneWay.doClick());
 
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(square, page.getComponent(square.getX(), square.getY()),
+            Components.run(() -> panel.tileClicked(square, page.getComponent(square.getX(), square.getY()),
                 false));
 
             Components.drain(6);
@@ -1097,76 +892,32 @@ public class testNoSetupEditWhileARouteRuns
 
             final boolean[] movedAtRest = new boolean[1];
 
-            SwingUtilities.invokeAndWait(() -> movedAtRest[0] = panel.moveCaption(drag[0], drag[1],
+            Components.run(() -> movedAtRest[0] = panel.moveCaption(drag[0], drag[1],
                 page.getComponent(drag[1].getX(), drag[1].getY())));
 
             assertTrue(movedAtRest[0], "precondition: the label would not move at rest, so its refusal while a route runs"
                 + " shows nothing");
-        }, ui ->
-        {
-            answering.stop();
-
-            if (editor[0] != null)
-            {
-                final org.traincontrol.gui.layouteditor.LayoutEditor closing = editor[0];
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-        });
+        }, ui -> closeTheProbe(editor));
     }
 
     /** What the editor's message strip says after a gesture, cleared to a dash first so only its words are read. */
-    private static String saidBy(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final Runnable gesture)
+    private static String saidBy(final AutonomyEditorPanel panel, final Action gesture)
         throws Exception
     {
-        final java.lang.reflect.Method say =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
-                "say", javax.swing.JLabel.class, String.class);
+        final JLabel hint = AutonomyPanel.part(panel, "hint");
 
-        final java.lang.reflect.Field hint =
-            Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
-
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                say.invoke(panel, hint.get(panel), "-");
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
+            AutonomyPanel.call(panel, "say", hint, "-");
 
             gesture.run();
         });
 
         Components.drain(6);
 
-        StringBuilder out = new StringBuilder(String.valueOf(((javax.swing.JLabel) hint.get(panel)).getText()));
+        final Object strip = AutonomyPanel.part(panel, "messageBanner");
 
-        java.lang.reflect.Field banner =
-            Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "messageBanner");
-
-        Object strip = banner.get(panel);
-
-        if (strip != null)
-        {
-            out.append(" | ").append(Reflect.get(strip.getClass(), strip, "saying"));
-        }
-
-        return out.toString();
-    }
-
-    private static Object fieldOf(java.lang.reflect.Field field, Object on)
-    {
-        try
-        {
-            return field.get(on);
-        }
-        catch (IllegalAccessException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
+        return hint.getText() + (strip == null ? "" : " | " + Reflect.get(strip.getClass(), strip, "saying"));
     }
 
     /** A station of the setup on a page. */
@@ -1187,8 +938,8 @@ public class testNoSetupEditWhileARouteRuns
     }
 
     /** A station's label square and a square the editor's own rule lets it be dragged to, in that order. */
-    private static TileKey[] aLabelThatMoves(AutonomySession session, org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel,
-        org.traincontrol.base.LayoutDiagram page)
+    private static TileKey[] aLabelThatMoves(AutonomySession session, AutonomyEditorPanel panel,
+        LayoutDiagram page)
     {
         List<TileKey> tiles = new ArrayList<>(session.getGraph().getTiles().keySet());
 
@@ -1242,7 +993,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 if (session.directions().getRoutes(middle).size() != 1 || !session.directions().canCarryDirection(middle)) continue;
 
-                org.json.JSONObject was = session.edits().snapshotSetup();
+                JSONObject was = session.edits().snapshotSetup();
 
                 int changed = session.directions().setOneWayRun(a, b);
 
@@ -1268,65 +1019,39 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testDoorsOfDifferentFilesRefuseWithOneSentence() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
-            final Object panel = ui.getAutonomyViewerPanel();
-            final Object autonomyMenu = autonomyMenu(ui);
-            final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", AutonomyMenu.Manage.class, AutonomySession.class);
-
-            deleteEverything.setAccessible(true);
-
-            final javax.swing.JSlider trains = (javax.swing.JSlider) fieldOf("maxActiveTrains", window);
+            final AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
+            final JSlider trains = MainWindow.part(ui, "maxActiveTrains");
             final int trainsWas = ui.getModel().getAutoLayout().getMaxActiveTrains();
 
-            Map<String, Runnable> edits = new java.util.LinkedHashMap<>();
+            Map<String, Action> edits = new LinkedHashMap<>();
 
-            edits.put("AutonomyConfigurationsPanel: Rename", () -> call(panel, "rename"));
-            edits.put("AutonomyConfigurationsPanel: Import", () -> call(panel, "importConfiguration"));
-            edits.put("AutonomyMenu: Delete Everything", () -> invoke(deleteEverything, autonomyMenu, window, session));
-            edits.put("TimetableTab: Clear Timetable", window.timetableTab()::clearTimetable);
-            edits.put("AutonomySettingsTab: Activate Routes", () -> callUi(window, "toggleSpecifiedRoutesMouseReleased",
-                new Class<?>[] {java.awt.event.MouseEvent.class}, (Object) null));
-            edits.put("TrainControlUI: Timetable Capture", () -> callUi(window, "timetableCaptureActionPerformed",
-                new Class<?>[] {java.awt.event.ActionEvent.class}, (Object) null));
+            edits.put("AutonomyConfigurationsPanel: Rename", panel::rename);
+            edits.put("AutonomyConfigurationsPanel: Import", panel::importConfiguration);
+            edits.put("AutonomyMenu: Delete Everything", () -> deleteEverything(ui));
+            edits.put("TimetableTab: Clear Timetable", ui.timetableTab()::clearTimetable);
+            edits.put("AutonomySettingsTab: Activate Routes", () -> MainWindow.call(ui, "toggleSpecifiedRoutesMouseReleased", (Object) null));
+            edits.put("TrainControlUI: Timetable Capture", () -> MainWindow.press(ui, "timetableCaptureActionPerformed"));
             edits.put("TrainControlUI: the trains-at-once slider", () ->
             {
                 trains.setValue(trainsWas == trains.getMaximum() ? trainsWas - 1 : trainsWas + 1);
 
-                callUi(window, "maxActiveTrainsMouseReleased", new Class<?>[] {java.awt.event.MouseEvent.class},
-                    (Object) null);
+                MainWindow.call(ui, "maxActiveTrainsMouseReleased", (Object) null);
             });
 
-            // AUTONOMY BUSY without moving a train, as the staging flow is
-            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-            answering.start();
+            heard.start();
 
             for (String run : new String[] {"autonomy", "a route"})
             {
-                if (run.equals("autonomy")) staging.setBoolean(ui, true);
-                else aRouteRuns(ui, true);
-
-                try
+                whileSomethingRuns(ui, run.equals("autonomy"), () ->
                 {
-                    Map<String, List<String>> said = new java.util.LinkedHashMap<>();
+                    Map<String, List<String>> said = new LinkedHashMap<>();
 
-                    for (Map.Entry<String, Runnable> door : edits.entrySet())
+                    for (Map.Entry<String, Action> door : edits.entrySet())
                     {
-                        int from = answering.count();
-
-                        SwingUtilities.invokeAndWait(door.getValue());
-
-                        Components.drain(6);
-
-                        said.put(door.getKey(), answering.since(from));
+                        said.put(door.getKey(), heard.by(door.getValue()));
                     }
 
                     for (Map.Entry<String, List<String>> door : said.entrySet())
@@ -1336,27 +1061,13 @@ public class testNoSetupEditWhileARouteRuns
                             + " of the other files: " + said);
                     }
 
-                    int from = answering.count();
-
-                    SwingUtilities.invokeAndWait(() -> call(panel, "exportConfiguration"));
-
-                    Components.drain(6);
-
-                    assertEquals(answering.since(from), Collections.singletonList(I18n.t(WAIT)), "Export, a door that"
+                    assertEquals(heard.by(panel::exportConfiguration), Collections.singletonList(I18n.t(WAIT)), "Export, a door that"
                         + " must wait, did not say so while " + run + " runs");
-                }
-                finally
-                {
-                    if (run.equals("autonomy")) staging.setBoolean(ui, false);
-                    else aRouteRuns(ui, false);
-                }
+                });
             }
 
             assertEquals(ui.getModel().getAutoLayout().getMaxActiveTrains(), trainsWas, "the trains-at-once slider wrote"
                 + " the setup while a run held it");
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -1371,21 +1082,14 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheAutoTabAndTheTimetableWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
             final Layout railway = ui.getModel().getAutoLayout();
             final String anyRun = I18n.t(ANY_RUN);
             final String noEdits = I18n.t(NO_EDITS);
 
-            final java.lang.reflect.Field sliderField = Reflect.field(TrainControlUI.class, "maxActiveTrains");
-
-            final javax.swing.JSlider trains = (javax.swing.JSlider) sliderField.get(ui);
+            final JSlider trains = MainWindow.part(ui, "maxActiveTrains");
 
             final int trainsWas = railway.getMaxActiveTrains();
             final boolean routesWas = railway.isActivateRoutes();
@@ -1393,57 +1097,47 @@ public class testNoSetupEditWhileARouteRuns
             final List<Integer> activationsWas = new ArrayList<>(railway.getActivateRouteIDs());
             final org.traincontrol.automation.Layout.PathPreference ruleWas = railway.getPathPreference();
 
-            Map<String, Runnable> doors = new java.util.LinkedHashMap<>();
+            Map<String, Action> doors = new LinkedHashMap<>();
 
             doors.put("the trains-at-once slider", () ->
             {
                 trains.setValue(trainsWas == trains.getMaximum() ? trainsWas - 1 : trainsWas + 1);
 
-                callUi(window, "maxActiveTrainsMouseReleased", new Class<?>[] {java.awt.event.MouseEvent.class}, (Object) null);
+                MainWindow.call(ui, "maxActiveTrainsMouseReleased", (Object) null);
             });
 
             doors.put("the routing rule", () ->
             {
-                javax.swing.JComboBox<?> rules = (javax.swing.JComboBox<?>) fieldOf("algorithmType", window);
+                JComboBox<?> rules = MainWindow.part(ui, "algorithmType");
 
                 rules.setSelectedIndex((rules.getSelectedIndex() + 1) % rules.getItemCount());
             });
 
-            doors.put("the specified routes box", () -> callUi(window, "toggleSpecifiedRoutesMouseReleased",
-                new Class<?>[] {java.awt.event.MouseEvent.class}, (Object) null));
+            doors.put("the specified routes box", () -> MainWindow.call(ui, "toggleSpecifiedRoutesMouseReleased", (Object) null));
 
             doors.put("the route list", () ->
             {
-                javax.swing.JList<?> list = (javax.swing.JList<?>) fieldOf("autoRouteList", window);
+                JList<?> list = MainWindow.part(ui, "autoRouteList");
 
                 if (list.getModel().getSize() > 0) list.setSelectedIndex(0);
 
-                callUi(window, "autoRouteListMouseReleased", new Class<?>[] {java.awt.event.MouseEvent.class}, (Object) null);
+                MainWindow.call(ui, "autoRouteListMouseReleased", (Object) null);
             });
 
-            doors.put("the timetable capture box", () -> callUi(window, "timetableCaptureActionPerformed",
-                new Class<?>[] {java.awt.event.ActionEvent.class}, (Object) null));
+            doors.put("the timetable capture box", () -> MainWindow.press(ui, "timetableCaptureActionPerformed"));
 
-            doors.put("Clear Timetable", window.timetableTab()::clearTimetable);
-            doors.put("Restart Timetable", window.timetableTab()::restartTimetable);
-            doors.put("Delete Entry", () -> window.timetableTab().deleteTimetableEntry(null));
-            doors.put("Change Delay", () -> window.timetableTab().updateTimetableDelay(null));
+            doors.put("Clear Timetable", ui.timetableTab()::clearTimetable);
+            doors.put("Restart Timetable", ui.timetableTab()::restartTimetable);
+            doors.put("Delete Entry", () -> ui.timetableTab().deleteTimetableEntry(null));
+            doors.put("Change Delay", () -> ui.timetableTab().updateTimetableDelay(null));
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                for (Map.Entry<String, Runnable> door : doors.entrySet())
+                for (Map.Entry<String, Action> door : doors.entrySet())
                 {
-                    int from = answering.count();
-
-                    SwingUtilities.invokeAndWait(door.getValue());
-
-                    Components.drain(6);
-
-                    List<String> said = answering.since(from);
+                    List<String> said = heard.by(door.getValue());
 
                     assertEquals(said, Collections.singletonList(noEdits), door.getKey() + " did not refuse, before asking"
                         + " anything, with the edit sentence, while a route runs");
@@ -1462,7 +1156,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertEquals(railway.isTimetableCapture(), captureWas, "the capture box wrote the setup while a route runs");
 
-                for (javax.swing.JMenuItem item : timetableMenuItems(window))
+                for (JMenuItem item : timetableMenuItems(ui))
                 {
                     assertFalse(item.isEnabled(), item.getText() + " is live in the timetable's menu while a route runs");
 
@@ -1471,69 +1165,33 @@ public class testNoSetupEditWhileARouteRuns
                 }
 
                 // A TRAIN TURNED AROUND BY HAND is not followed into the setup
-                Point standing = aTrainOnASquareWithTwoFacings(window, session);
+                Point standing = aTrainOnASquareWithTwoFacings(ui, session);
 
-                final org.json.JSONObject before = session.edits().snapshotSetup();
-                final java.lang.reflect.Method follow =
-                    Reflect.method(TrainControlUI.class, "followTheTurn", String.class);
-
-                final Object[] followed = new Object[1];
-
+                final JSONObject before = session.edits().snapshotSetup();
                 final String train = standing.getCurrentLocomotive().getName();
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        followed[0] = follow.invoke(window, train);
-                    }
-                    catch (ReflectiveOperationException failed)
-                    {
-                        throw new IllegalStateException(failed);
-                    }
-                });
+                final Object followed = Components.onTheEventThread(() -> MainWindow.call(ui, "followTheTurn", train));
 
-                assertNull(followed[0], "a train turned around by hand was followed into the setup while a route runs");
+                assertNull(followed, "a train turned around by hand was followed into the setup while a route runs");
 
                 assertTrue(session.edits().snapshotSetup().similar(before), "a train turned around by hand changed the setup while a"
                     + " route runs");
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
-            for (javax.swing.JMenuItem item : timetableMenuItems(window))
+            for (JMenuItem item : timetableMenuItems(ui))
             {
                 assertTrue(item.isEnabled(), item.getText() + " is greyed in the timetable's menu at rest");
             }
 
             // AND THE TURN IS FOLLOWED at rest, so its refusal above hides something
-            final org.json.JSONObject unturned = session.edits().snapshotSetup();
-            final String trainTurned = aTrainOnASquareWithTwoFacings(window, session).getCurrentLocomotive().getName();
-            final java.lang.reflect.Method turn = Reflect.method(TrainControlUI.class, "followTheTurn", String.class);
+            final JSONObject unturned = session.edits().snapshotSetup();
+            final String trainTurned = aTrainOnASquareWithTwoFacings(ui, session).getCurrentLocomotive().getName();
+            final Object turned = Components.onTheEventThread(() -> MainWindow.call(ui, "followTheTurn", trainTurned));
 
-            final Object[] turned = new Object[1];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    turned[0] = turn.invoke(window, trainTurned);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
-            });
-
-            assertNotNull(turned[0], "precondition: a turn was not followed at rest, so its refusal while a route runs shows"
+            assertNotNull(turned, "precondition: a turn was not followed at rest, so its refusal while a route runs shows"
                 + " nothing");
 
             assertFalse(session.edits().snapshotSetup().similar(unturned), "precondition: following a turn wrote nothing at rest");
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -1549,68 +1207,50 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testTheLoadAndExportDoorsWaitForARoute() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
             final MarklinControlStation model = (MarklinControlStation) ui.getModel();
-            final org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
+            final AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
             final String anyRun = I18n.t(WAIT);
             final String active = ui.getAutonomySession().getStore().getActiveConfiguration();
 
             assertNotNull(active, "precondition: the live snapshot has no configuration to load");
 
-            final javax.swing.JButton enable = (javax.swing.JButton) fieldOf("enable", panel);
+            final JButton enable = (JButton) Reflect.get(AutonomyConfigurationsPanel.class, panel, "enable");
 
-            answering.start();
+            heard.start();
 
-            Map<String, Runnable> doors = new java.util.LinkedHashMap<>();
+            Map<String, Action> doors = new LinkedHashMap<>();
 
             doors.put("Autonomy: the enable button", enable::doClick);
             doors.put("Autonomy: the list", () -> panel.loadByRequest(active));
-            doors.put("Autonomy: Export", () -> call(panel, "exportConfiguration"));
+            doors.put("Autonomy: Export", panel::exportConfiguration);
 
-            Object railway = model.getAutoLayoutIfLoaded();
+            final Action unload = () -> ui.autonomyLifecycle().unloadAutonomy();
+            final Object railway = model.getAutoLayoutIfLoaded();
 
             assertNotNull(railway, "precondition: no railway is loaded");
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                for (Map.Entry<String, Runnable> door : doors.entrySet())
+                for (Map.Entry<String, Action> door : doors.entrySet())
                 {
-                    int from = answering.count();
+                    List<String> said = heard.by(door.getValue());
 
-                    SwingUtilities.invokeAndWait(door.getValue());
-
-                    Components.drain(6);
-
-                    assertEquals(answering.since(from), Collections.singletonList(anyRun), door.getKey()
+                    assertEquals(said, Collections.singletonList(anyRun), door.getKey()
                         + " did not refuse, before asking anything, while a route runs - Adam: \"There should be no setup"
                         + " edit possible during a run\"");
 
                     assertTrue(model.getAutoLayoutIfLoaded() == railway, door.getKey() + " replaced the railway while a"
                         + " route runs");
 
-                    assertTrue(model.getRoute(PROBE).isExecuting(), door.getKey() + " stopped the route");
+                    assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), door.getKey() + " stopped the route");
                 }
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+            });
 
             // WHILE AUTONOMY ITSELF IS BUSY the loads keep their offer to stop the trains (declined here, so nothing is
             // replaced), and Export refuses with the wait sentence as it does while a route runs
-            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-            staging.setBoolean(ui, true);
-
-            try
+            whileAutonomyIsBusy(ui, () ->
             {
                 assertTrue(ui.isAutonomyLoaded(), "precondition: autonomy is not loaded");
 
@@ -1618,13 +1258,9 @@ public class testNoSetupEditWhileARouteRuns
 
                 for (String door : new String[] {"Autonomy: the enable button", "Autonomy: the list"})
                 {
-                    int from = answering.count();
+                    List<String> said = heard.by(doors.get(door));
 
-                    SwingUtilities.invokeAndWait(doors.get(door));
-
-                    Components.drain(6);
-
-                    assertEquals(answering.since(from), Collections.singletonList(offer), door + " did not make its offer"
+                    assertEquals(said, Collections.singletonList(offer), door + " did not make its offer"
                         + " to stop the trains while autonomy is busy, as it did before routes were refused");
 
                     assertTrue(model.getAutoLayoutIfLoaded() == railway, door + " replaced the railway though the offer"
@@ -1633,22 +1269,13 @@ public class testNoSetupEditWhileARouteRuns
 
                 // YES, with a route running (or begun while the question was up): the stop is autonomy's and the load would
                 // go ahead under the route, so it is refused after the answer, with the railway as it was
-                answering.pickFirstOption(true);
+                heard.pickFirstOption(true);
 
-                aRouteRuns(ui, true);
-
-                try
+                whileARouteRuns(ui, () ->
                 {
                     for (String door : new String[] {"Autonomy: the enable button", "Autonomy: the list", "Unload"})
                     {
-                        int asked = answering.count();
-
-                        SwingUtilities.invokeAndWait(door.equals("Unload") ? (Runnable) () -> window.autonomyLifecycle().unloadAutonomy()
-                            : doors.get(door));
-
-                        Components.drain(6);
-
-                        List<String> said = answering.since(asked);
+                        List<String> said = heard.by(door.equals("Unload") ? unload : doors.get(door));
 
                         assertEquals(said.size(), 2, door + " went ahead"
                             + " under a route that was running when the offer to stop the trains was answered Yes: " + said);
@@ -1658,86 +1285,46 @@ public class testNoSetupEditWhileARouteRuns
                         assertTrue(ui.isAutonomyLoaded() && model.getAutoLayoutIfLoaded() == railway, door + " replaced the"
                             + " railway under a running route");
 
-                        assertTrue(model.getRoute(PROBE).isExecuting(), door + " stopped the route");
+                        assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), door + " stopped the route");
                     }
-                }
-                finally
-                {
-                    aRouteRuns(ui, false);
+                });
 
-                    answering.pickFirstOption(false);
-                }
+                heard.pickFirstOption(false);
 
-                int from = answering.count();
+                List<String> said = heard.by(doors.get("Autonomy: Export"));
 
-                SwingUtilities.invokeAndWait(doors.get("Autonomy: Export"));
-
-                Components.drain(6);
-
-                assertEquals(answering.since(from), Collections.singletonList(I18n.t(WAIT)),
+                assertEquals(said, Collections.singletonList(I18n.t(WAIT)),
                     "Export did not refuse with the wait sentence while autonomy is busy");
-            }
-            finally
-            {
-                staging.setBoolean(ui, false);
-            }
+            });
 
             // UNLOAD, the Autonomy menu's other way of replacing the railway: refused while a route runs, offered the same
             // stop while autonomy is busy, and the railway stays either way (done at rest below, before the banner's)
-            final Runnable unload = () -> window.autonomyLifecycle().unloadAutonomy();
-
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                int from = answering.count();
+                List<String> said = heard.by(unload);
 
-                SwingUtilities.invokeAndWait(unload);
-
-                Components.drain(6);
-
-                assertEquals(answering.since(from), Collections.singletonList(anyRun), "Unload did not refuse, before"
+                assertEquals(said, Collections.singletonList(anyRun), "Unload did not refuse, before"
                     + " asking anything, while a route runs");
 
                 assertTrue(ui.isAutonomyLoaded() && model.getAutoLayoutIfLoaded() == railway, "Unload cleared the railway"
                     + " while a route runs");
-            }
-            finally
+            });
+
+            whileAutonomyIsBusy(ui, () ->
             {
-                aRouteRuns(ui, false);
-            }
+                List<String> said = heard.by(unload);
 
-            staging.setBoolean(ui, true);
-
-            try
-            {
-                int from = answering.count();
-
-                SwingUtilities.invokeAndWait(unload);
-
-                Components.drain(6);
-
-                assertEquals(answering.since(from), Collections.singletonList(
+                assertEquals(said, Collections.singletonList(
                     I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "Unload did not make its offer to"
                     + " stop the trains while autonomy is busy");
 
                 assertTrue(ui.isAutonomyLoaded() && model.getAutoLayoutIfLoaded() == railway, "Unload cleared the railway"
                     + " though the offer was declined");
-            }
-            finally
+            });
+
+            for (Map.Entry<String, Action> door : doors.entrySet())
             {
-                staging.setBoolean(ui, false);
-            }
-
-            for (Map.Entry<String, Runnable> door : doors.entrySet())
-            {
-                int from = answering.count();
-
-                SwingUtilities.invokeAndWait(door.getValue());
-
-                Components.drain(6);
-
-                List<String> said = answering.since(from);
+                List<String> said = heard.by(door.getValue());
 
                 assertFalse(said.contains(anyRun), door.getKey() + " refused at rest: " + said);
 
@@ -1749,53 +1336,36 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNotNull(model.getAutoLayoutIfLoaded(), "a load at rest left no railway");
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                assertTrue(window.autonomyLifecycle().unloadAutonomy(), "precondition: autonomy would not unload at rest");
+                assertTrue(ui.autonomyLifecycle().unloadAutonomy(), "precondition: autonomy would not unload at rest");
 
-                window.autonomyLifecycle().refreshAutonomyPrompt();
+                ui.autonomyLifecycle().refreshAutonomyPrompt();
             });
 
             Components.drain(6);
 
-            final javax.swing.JButton banner = ((org.traincontrol.gui.autonomy.AutonomyBanner) fieldOf("autonomyDiagramBanner", ui.autonomyLifecycle()))
-                .getActionButton();
+            final JButton banner = ((AutonomyBanner) Reflect.get(AutonomyLifecycle.class, ui.autonomyLifecycle(),
+                "autonomyDiagramBanner")).getActionButton();
 
             assertTrue(banner.isShowing() || banner.getParent() != null, "precondition: the banner has no button");
             assertFalse(ui.isAutonomyLoaded(), "precondition: autonomy is still loaded");
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                int from = answering.count();
+                List<String> said = heard.by(banner::doClick);
 
-                SwingUtilities.invokeAndWait(banner::doClick);
-
-                Components.drain(6);
-
-                assertEquals(answering.since(from), Collections.singletonList(anyRun), "the banner's Load this"
+                assertEquals(said, Collections.singletonList(anyRun), "the banner's Load this"
                     + " configuration did not refuse, before asking anything, while a route runs");
 
                 assertFalse(ui.isAutonomyLoaded(), "the banner loaded a configuration while a route runs");
-                assertTrue(model.getRoute(PROBE).isExecuting(), "the banner stopped the route");
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
+                assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), "the banner stopped the route");
+            });
 
-            int from = answering.count();
+            List<String> said = heard.by(banner::doClick);
 
-            SwingUtilities.invokeAndWait(banner::doClick);
-
-            Components.drain(6);
-
-            assertFalse(answering.since(from).contains(anyRun), "the banner refused at rest");
+            assertFalse(said.contains(anyRun), "the banner refused at rest");
             assertTrue(ui.isAutonomyLoaded(), "the banner did not load the configuration at rest");
-        }, ui ->
-        {
-            answering.stop();
         });
     }
 
@@ -1810,69 +1380,45 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testNoRunStartsWhileARouteRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Answering answering = new Answering();
-
-        onTheWindow("live-snapshot", ui ->
+        pressingDoors((ui, heard) ->
         {
-            final TrainControlUI window = ui;
-            final java.lang.reflect.Method why =
-                Reflect.method(TrainControlUI.class, "whyNoTrainMayBeSent", boolean.class);
+            Map<String, Action> doors = new LinkedHashMap<>();
 
-            final Class<?>[] pressed = {java.awt.event.ActionEvent.class};
-
-            Map<String, Runnable> doors = new java.util.LinkedHashMap<>();
-
-            doors.put("Start Autonomy", () -> callUi(window, "startAutonomyActionPerformed", pressed, (Object) null));
-            doors.put("Execute Timetable", () -> callUi(window, "executeTimetableActionPerformed", pressed, (Object) null));
-            doors.put("Return Home's run", () -> window.requestReturnToHome());
+            doors.put("Start Autonomy", () -> MainWindow.press(ui, "startAutonomyActionPerformed"));
+            doors.put("Execute Timetable", () -> MainWindow.press(ui, "executeTimetableActionPerformed"));
+            doors.put("Return Home's run", () -> ui.requestReturnToHome());
             doors.put("a train sent by hand", () ->
             {
                 List<org.traincontrol.automation.Edge> path = new ArrayList<>();
 
                 path.add(null);
 
-                callUi(window, "sendATrainByHand", new Class<?>[] {org.traincontrol.automation.Layout.class, List.class,
-                    org.traincontrol.base.Locomotive.class}, window.getModel().getAutoLayout(), path,
-                    aStandingTrain(window).getCurrentLocomotive());
+                ui.sendATrainByHand(ui.getModel().getAutoLayout(), path, aStandingTrain(ui).getCurrentLocomotive());
             });
 
-            assertFalse(String.valueOf(why.invoke(window, true)).contains(PROBE),
+            assertFalse(whyNoTrainMayBeSent(ui, true).contains(RunningRoute.PROBE),
                 "precondition: the gate names a route at rest (Start)");
-            assertFalse(String.valueOf(why.invoke(window, false)).contains(PROBE), "precondition: the gate names a route at rest");
+            assertFalse(whyNoTrainMayBeSent(ui, false).contains(RunningRoute.PROBE),
+                "precondition: the gate names a route at rest");
 
-            answering.start();
+            heard.start();
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                for (Map.Entry<String, Runnable> door : doors.entrySet())
+                for (Map.Entry<String, Action> door : doors.entrySet())
                 {
-                    int from = answering.count();
+                    List<String> said = heard.by(door.getValue());
 
-                    SwingUtilities.invokeAndWait(door.getValue());
+                    assertNamesTheRoute(said, door.getKey());
 
-                    Components.drain(6);
-
-                    assertNamesTheRoute(answering.since(from), door.getKey());
-
-                    assertFalse(window.getModel().isAutonomyRunning(), door.getKey() + " started autonomy under a route");
-                    assertEquals(((java.util.concurrent.atomic.AtomicInteger) fieldOf("handSendsUnderWay", window)).get(), 0,
+                    assertFalse(ui.getModel().isAutonomyRunning(), door.getKey() + " started autonomy under a route");
+                    assertEquals(MainWindow.<AtomicInteger>part(ui, "handSendsUnderWay").get(), 0,
                         door.getKey() + " counted a hand send under a route");
 
-                    assertTrue(((javax.swing.JButton) fieldOf("executeTimetable", window)).isEnabled(), door.getKey()
+                    assertTrue(MainWindow.control(ui, "executeTimetable").isEnabled(), door.getKey()
                         + " left Execute Timetable greyed though it sent nothing");
                 }
-            }
-            finally
-            {
-                aRouteRuns(ui, false);
-            }
-        }, ui ->
-        {
-            answering.stop();
+            });
         });
     }
 
@@ -1886,102 +1432,58 @@ public class testNoSetupEditWhileARouteRuns
     @Test
     public void testARouteBegunAfterThePressStopsTheRun() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final Heard heard = new Heard();
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        final Answering answering = new Answering();
-
-        try
+        // A TIMETABLE WHOSE TRAIN IS AT ITS START (FR-136), so Execute Timetable gets as far as the question: his own
+        // timetable and where his trains stand are working state
+        SandboxedWindow.with("live-snapshot", sandbox -> sandbox.withNoTrains().standing(new TileKey("1 - Main", 13, 9),
+            "EN57-947", "W", "S").withATimetableOf("EN57-947", "BottomInner (northbound)", "1 - Main 12,7",
+            "Tunnel (southbound)", "BottomMainBCPre (eastbound)", "BottomMainB (eastbound)"), ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            // A TIMETABLE WHOSE TRAIN IS AT ITS START (FR-136), so Execute Timetable gets as far as the question: his own
-            // timetable and where his trains stand are working state
-            sandbox.withNoTrains().standing(new TileKey("1 - Main", 13, 9), "EN57-947", "W", "S").withATimetableOf("EN57-947",
-                "BottomInner (northbound)", "1 - Main 12,7", "Tunnel (southbound)", "BottomMainBCPre (eastbound)",
-                "BottomMainB (eastbound)");
-
-            ui = openTheWindow();
-
-            final TrainControlUI window = ui;
-            final java.lang.reflect.Method lastMoment =
-                Reflect.method(TrainControlUI.class, "refusedForAnEditorOnItsWay");
-
             final boolean[] refused = new boolean[1];
 
-            final Runnable ask = () ->
-            {
-                try
-                {
-                    refused[0] = (Boolean) lastMoment.invoke(window);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
-            };
+            final Action ask = () -> refused[0] = MainWindow.<Boolean>call(ui, "refusedForAnEditorOnItsWay");
 
-            answering.start();
+            heard.start();
 
-            SwingUtilities.invokeAndWait(ask);
+            Components.run(ask);
 
             assertFalse(refused[0], "precondition: the last-moment question refuses at rest");
 
-            aRouteRuns(ui, true);
-
-            try
+            whileARouteRuns(ui, () ->
             {
-                int from = answering.count();
-
-                SwingUtilities.invokeAndWait(ask);
-
-                Components.drain(6);
+                List<String> said = heard.by(ask);
 
                 assertTrue(refused[0], "the last-moment question let a run through under a route");
-                assertNamesTheRoute(answering.since(from), "the last-moment question");
-            }
-            finally
+                assertNamesTheRoute(said, "the last-moment question");
+            });
+
+            final JButton execute = MainWindow.part(ui, "executeTimetable");
+
+            List<String> said = heard.by(() ->
             {
-                aRouteRuns(ui, false);
-            }
+                MainWindow.press(ui, "executeTimetableActionPerformed");
 
-            final javax.swing.JButton execute = (javax.swing.JButton) fieldOf("executeTimetable", ui);
-
-            int from = answering.count();
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                callUi(window, "executeTimetableActionPerformed", new Class<?>[] {java.awt.event.ActionEvent.class},
-                    (Object) null);
-
-                aRouteRuns(window, true);
+                RunningRoute.aRouteRuns(ui, true);
             });
 
             try
             {
-                Components.drain(6);
-
-                assertNamesTheRoute(answering.since(from), "Execute Timetable, the route begun after its press,");
+                assertNamesTheRoute(said, "Execute Timetable, the route begun after its press,");
 
                 assertTrue(execute.isEnabled(), "Execute Timetable was not given back after the refusal");
-                assertFalse(window.getModel().isAutonomyRunning(), "a run began under the route");
+                assertFalse(ui.getModel().isAutonomyRunning(), "a run began under the route");
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
-        }
-        finally
+        }, ui ->
         {
-            answering.stop();
+            heard.stop();
 
-            closeDown(ui, sandbox, folderWas);
-        }
+            takeTheProbeAway(ui);
+        });
     }
 
     /**
@@ -1991,7 +1493,7 @@ public class testNoSetupEditWhileARouteRuns
     {
         assertEquals(said.size(), 1, door + " did not refuse while a route runs, saying so once: " + said);
 
-        assertTrue(said.get(0).contains(PROBE), door + " refused under a running route without naming it.  Adam, MT-760:"
+        assertTrue(said.get(0).contains(RunningRoute.PROBE), door + " refused under a running route without naming it.  Adam, MT-760:"
             + " \"name the route(s) in the popup window.\"  It said: " + said.get(0));
 
         assertFalse(said.get(0).contains("<"), door + " shows markup: " + said.get(0));
@@ -2014,7 +1516,7 @@ public class testNoSetupEditWhileARouteRuns
         List<String> many = new ArrayList<>();
 
         // As many routes as the refusal names, and seven more: the program's own count, not a copy of it
-        int named = support.ProgramConstants.integer(TrainControlUI.class, "ROUTES_NAMED");
+        int named = ProgramConstants.integer(TrainControlUI.class, "ROUTES_NAMED");
 
         for (int i = 1; i <= named + 7; i++) many.add("Route number " + i);
 
@@ -2043,18 +1545,6 @@ public class testNoSetupEditWhileARouteRuns
             I18n.f("autolayout.ui.errorWaitForTheRouteToFinish", "A<B & C"), "the popup would show markup");
     }
 
-    private static Object fieldOf(String name, Object on)
-    {
-        try
-        {
-            return Reflect.get(on.getClass(), on, name);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
-    }
-
     /** A train standing on a square with two facings it may take, as a hand-turned train is followed on. */
     private static Point aTrainOnASquareWithTwoFacings(TrainControlUI ui, AutonomySession session)
     {
@@ -2071,9 +1561,9 @@ public class testNoSetupEditWhileARouteRuns
     }
 
     /** The items of the timetable's right-click menu, built now. */
-    private static List<javax.swing.JMenuItem> timetableMenuItems(final TrainControlUI ui) throws Exception
+    private static List<JMenuItem> timetableMenuItems(final TrainControlUI ui) throws Exception
     {
-        final List<javax.swing.JMenuItem> out = new ArrayList<>();
+        final List<JMenuItem> out = new ArrayList<>();
 
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.TimetableContextMenu$RightClickMenu");
 
@@ -2083,119 +1573,115 @@ public class testNoSetupEditWhileARouteRuns
 
         make.setAccessible(true);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) make.newInstance(
-                    new org.traincontrol.gui.autonomy.TimetableContextMenu(ui), ui, null);
+            JPopupMenu menu = (JPopupMenu) make.newInstance(
+                new org.traincontrol.gui.autonomy.TimetableContextMenu(ui), ui, null);
 
-                for (Component child : menu.getComponents())
-                {
-                    if (child instanceof javax.swing.JMenuItem) out.add((javax.swing.JMenuItem) child);
-                }
-            }
-            catch (ReflectiveOperationException failed)
+            for (Component child : menu.getComponents())
             {
-                throw new IllegalStateException(failed);
+                if (child instanceof JMenuItem) out.add((JMenuItem) child);
             }
         });
 
         return out;
     }
 
-    /**
-     * Marks the probe route running, as `MarklinRoute.execRoute` marks it, or stops it - making it first.
-     *
-     * @param ui the window
-     * @param runs whether it runs
-     */
-    public static void aRouteRuns(TrainControlUI ui, boolean runs)
+    /** A claim on the live snapshot's window; the probe route is gone before the window closes. */
+    private static void onTheWindow(SandboxedWindow.OnTheWindow claim) throws Exception
     {
-        MarklinControlStation model = (MarklinControlStation) ui.getModel();
-
-        if (model.getRoute(PROBE) == null)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-
-            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-
-            assertTrue(model.newRoute(PROBE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-                "precondition: the probe route could not be made");
-        }
-
-        if (runs)
-        {
-            assertTrue(model.getRoute(PROBE).setExecuting(), "precondition: the probe route would not run");
-        }
-        else
-        {
-            model.getRoute(PROBE).stopExecuting();
-        }
-
-        assertFalse(model.isAutonomyRunning(), "precondition: autonomy is running, so this is not a route alone");
+        SandboxedWindow.with("live-snapshot", claim, ui -> takeTheProbeAway(ui));
     }
 
-    /** A claim on the window over a sandboxed copy of the scenario; its cleanup, then `closeDown`, whatever it does. */
-    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim,
-        testTheImportDoorReadsAnOldFile.OnTheWindow cleanup) throws Exception
+    /** What a claim does with the window and with what its doors say. */
+    private interface PressingDoors
     {
-        support.LayoutSandbox sandbox = null;
+        void run(TrainControlUI ui, Heard heard) throws Exception;
+    }
 
-        TrainControlUI ui = null;
+    /** A claim that presses doors, every question closed as it is asked once it calls `heard.start`. */
+    private static void pressingDoors(PressingDoors claim) throws Exception
+    {
+        pressingDoors(claim, ui -> { });
+    }
 
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
+    /** The same, with the claim's own cleanup. */
+    private static void pressingDoors(PressingDoors claim, SandboxedWindow.OnTheWindow cleanup) throws Exception
+    {
+        final Heard heard = new Heard();
+
+        SandboxedWindow.with("live-snapshot", ui -> claim.run(ui, heard), ui ->
+        {
+            heard.stop();
+
+            cleanup.run(ui);
+
+            takeTheProbeAway(ui);
+        });
+    }
+
+    private static void takeTheProbeAway(TrainControlUI ui)
+    {
+        if (ui == null || ui.getModel().getRoute(RunningRoute.PROBE) == null) return;
+
+        ui.getModel().getRoute(RunningRoute.PROBE).stopExecuting();
+
+        ui.getModel().deleteRoute(RunningRoute.PROBE);
+    }
+
+    /** Asks this while the probe route runs with autonomy idle. */
+    private static void whileARouteRuns(TrainControlUI ui, Action asking) throws Exception
+    {
+        RunningRoute.aRouteRuns(ui, true);
 
         try
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor(scenario));
-
-            ui = openTheWindow();
-
-            claim.run(ui);
+            asking.run();
         }
         finally
         {
-            try
-            {
-                cleanup.run(ui);
-            }
-            finally
-            {
-                closeDown(ui, sandbox, folderWas);
-            }
+            RunningRoute.aRouteRuns(ui, false);
         }
     }
 
-    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    /** Asks this while autonomy is busy without moving a train, as the staging flow is. */
+    private static void whileAutonomyIsBusy(TrainControlUI ui, Action asking) throws Exception
     {
-        onTheWindow(scenario, claim, ui -> { });
-    }
+        Reflect.setRun(ui, "stagingFlowActive", true);
 
-    private static void closeDown(TrainControlUI ui, support.LayoutSandbox sandbox, String folderWas) throws Exception
-    {
         try
         {
-            putTheFolderBack(folderWas);
-
-            if (ui != null && ui.getModel().getRoute(PROBE) != null)
-            {
-                ui.getModel().getRoute(PROBE).stopExecuting();
-
-                ui.getModel().deleteRoute(PROBE);
-            }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
+            asking.run();
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            Reflect.setRun(ui, "stagingFlowActive", false);
         }
+    }
+
+    /** The one or the other. */
+    private static void whileSomethingRuns(TrainControlUI ui, boolean autonomy, Action asking) throws Exception
+    {
+        if (autonomy) whileAutonomyIsBusy(ui, asking);
+        else whileARouteRuns(ui, asking);
+    }
+
+    /** The gate every run door asks: why no train may be sent, Start asking or a hand send. */
+    private static String whyNoTrainMayBeSent(TrainControlUI ui, boolean starting)
+    {
+        return String.valueOf(MainWindow.<Object>call(ui, "whyNoTrainMayBeSent", starting));
+    }
+
+    /** The Autonomy menu's Delete Everything, which FR-129's gate refuses before it asks. */
+    private static void deleteEverything(TrainControlUI ui)
+    {
+        Reflect.call(AutonomyMenu.class, null, "deleteEverything", ui, ui.getAutonomySession());
+    }
+
+    /** The track editor's Save, as its button runs it. */
+    private static void pressSave(LayoutEditor editor)
+    {
+        EditorWindow.call(editor, "saveButtonActionPerformed", (Object) null);
     }
 
     /** A train standing on a station of his railway. */
@@ -2233,8 +1719,11 @@ public class testNoSetupEditWhileARouteRuns
         // NOT TWICE: mapping the active train to its button again takes it off
         ui.mapLocToCurrentButton(other);
 
-        for (long end = System.currentTimeMillis() + 10000; (ui.getActiveLoc() == null
-            || !other.equals(ui.getActiveLoc().getName())) && System.currentTimeMillis() < end; ) Components.drain(6);
+        final String chosen = other;
+
+        Components.waitFor(() -> ui.getActiveLoc() != null && chosen.equals(ui.getActiveLoc().getName()), 10000);
+
+        Components.drain(6);
 
         assertTrue(ui.getActiveLoc() != null && other.equals(ui.getActiveLoc().getName()), "precondition: " + other
             + " could not be made the active locomotive");
@@ -2245,17 +1734,17 @@ public class testNoSetupEditWhileARouteRuns
     /** What the setup says of a square: its record in the configuration in use. */
     private static String setupOf(AutonomySession session, TileKey square)
     {
-        org.json.JSONObject points = session.getStore().getConfiguration(session.getStore().getActiveConfiguration())
+        JSONObject points = session.getStore().getConfiguration(session.getStore().getActiveConfiguration())
             .optJSONObject("points");
 
         return String.valueOf(points == null ? null : points.opt(square.toString()));
     }
 
     /** The track diagram's right-click menu on this square, as a right-click builds it. */
-    private static javax.swing.JPopupMenu diagramMenu(final TrainControlUI ui, final TileKey square, Point standing)
+    private static JPopupMenu diagramMenu(final TrainControlUI ui, final TileKey square, Point standing)
         throws Exception
     {
-        return support.StationDoors.diagramMenu(ui, square, standing);
+        return StationDoors.diagramMenu(ui, square, standing);
     }
 
     /** The text of every item at the top of a menu. */
@@ -2271,98 +1760,45 @@ public class testNoSetupEditWhileARouteRuns
         return out;
     }
 
-    /** Presses a key over a square, through the diagram's own gesture door; whether it was taken. */
-    private static Object pressOver(final TrainControlUI ui, final TileKey over, final int key) throws Exception
-    {
-        final java.lang.reflect.Method door =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
-
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(over.getPage(), over.getX(), over.getY());
-
-                handled[0] = door.invoke(ui, key, false);
-            }
-            catch (ReflectiveOperationException refused)
-            {
-                handled[0] = refused;
-            }
-        });
-
-        Components.drain(6);
-
-        return handled[0];
-    }
-
     /** The track editor's Autonomy tab, in an unshown track editor built now on this page; the last one is disposed. */
-    private static javax.swing.AbstractButton modeTab(final TrainControlUI ui,
-        final org.traincontrol.base.LayoutDiagram page, final org.traincontrol.gui.layouteditor.LayoutEditor[] editor) throws Exception
+    private static AbstractButton modeTab(final TrainControlUI ui,
+        final LayoutDiagram page, final LayoutEditor[] editor) throws Exception
     {
         closeTheProbe(editor);
 
-        final java.lang.reflect.Method mount =
-            Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class, "mountSidebar");
-
         // ITS SIDEBAR, which `render` mounts - without showing the window or taking the diagram for editing
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, ui, 0);
+            editor[0] = new LayoutEditor(page, 30, ui, 0);
 
-            try
-            {
-                mount.invoke(editor[0]);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
+            EditorWindow.call(editor[0], "mountSidebar");
         });
 
-        java.lang.reflect.Field field =
-            Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "autonomyModeButton");
-
-        return (javax.swing.AbstractButton) field.get(editor[0]);
+        return EditorWindow.part(editor[0], "autonomyModeButton");
     }
 
     /** Disposes the track editor `modeTab` built, if there is one: an editor window counts as an open editor. */
-    private static void closeTheProbe(final org.traincontrol.gui.layouteditor.LayoutEditor[] editor) throws Exception
+    private static void closeTheProbe(final LayoutEditor[] editor) throws Exception
     {
         if (editor[0] == null) return;
 
-        final org.traincontrol.gui.layouteditor.LayoutEditor closing = editor[0];
+        final LayoutEditor closing = editor[0];
 
         editor[0] = null;
 
-        SwingUtilities.invokeAndWait(closing::dispose);
+        Components.run(closing::dispose);
 
         Components.drain(6);
-    }
-
-    /** The window's Autonomy menu. */
-    private static Object autonomyMenu(TrainControlUI ui) throws Exception
-    {
-        for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++)
-        {
-            javax.swing.JMenu menu = ui.getJMenuBar().getMenu(i);
-
-            if (menu != null && I18n.t("autosetup.ui.menuAutonomy").equals(menu.getText())) return menu;
-        }
-
-        throw new AssertionError("no Autonomy menu");
     }
 
     /** The Autonomy menu's items by text, opened as the operator opens it. */
     private static Map<String, JMenuItem> autonomyMenuItems(final TrainControlUI ui) throws Exception
     {
-        final javax.swing.JMenu autonomy = (javax.swing.JMenu) autonomyMenu(ui);
+        final JMenu autonomy = MainWindow.menu(ui, "autosetup.ui.menuAutonomy");
 
-        final Map<String, JMenuItem> items = new java.util.LinkedHashMap<>();
+        final Map<String, JMenuItem> items = new LinkedHashMap<>();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             autonomy.setSelected(true);
 
@@ -2385,9 +1821,9 @@ public class testNoSetupEditWhileARouteRuns
     /** The Layout menu opened as the operator opens it: of each item named, whether it is live and its tooltip. */
     private static Map<String, Object[]> layoutMenuAsOpened(final TrainControlUI ui, String[] names) throws Exception
     {
-        final javax.swing.JMenu layout = (javax.swing.JMenu) Reflect.get(TrainControlUI.class, ui, "layoutMenu");
+        final JMenu layout = MainWindow.part(ui, "layoutMenu");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             layout.setSelected(true);
             layout.setSelected(false);
@@ -2395,11 +1831,11 @@ public class testNoSetupEditWhileARouteRuns
 
         Components.drain(6);
 
-        Map<String, Object[]> out = new java.util.LinkedHashMap<>();
+        Map<String, Object[]> out = new LinkedHashMap<>();
 
         for (String name : names)
         {
-            JMenuItem item = (JMenuItem) Reflect.get(TrainControlUI.class, ui, name);
+            JMenuItem item = MainWindow.part(ui, name);
 
             assertNotNull(item, "precondition: the window has no " + name);
 
@@ -2409,57 +1845,10 @@ public class testNoSetupEditWhileARouteRuns
         return out;
     }
 
-    private static void call(Object on, String method)
+    /** The page's rename, as the window's page menu calls it outside any editor. */
+    private static void renameThroughTheFile(TrainControlUI ui, String name)
     {
-        try
-        {
-            on.getClass().getMethod(method).invoke(on);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
-    }
-
-    private static void invoke(java.lang.reflect.Method method, Object on, Object... args)
-    {
-        try
-        {
-            method.invoke(on, args);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
-    }
-
-    /** The Layout file actions' rename or duplicate, as the window's page menu calls it outside any editor. */
-    private static void renameThroughTheFile(TrainControlUI ui, String name, boolean rename, boolean duplicate,
-        boolean blank)
-    {
-        try
-        {
-            Object actions = ui.layoutFileActions();
-            Reflect.method(actions.getClass(), "duplicateOrRenameCurrentLayout", String.class, boolean.class,
-                boolean.class, boolean.class, org.traincontrol.gui.layout.DiagramEditing.class)
-                .invoke(actions, name, rename, duplicate, blank, null);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
-    }
-
-    private static void callUi(TrainControlUI ui, String method, Class<?>[] types, Object... args)
-    {
-        try
-        {
-            Reflect.method(TrainControlUI.class, method, types).invoke(ui, args);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
-        }
+        ui.layoutFileActions().duplicateOrRenameCurrentLayout(name, true, false, false, null);
     }
 
     /** The Layouts menu items whose doors refuse a run with the edit sentence before they ask anything (OB-370). */
@@ -2469,31 +1858,12 @@ public class testNoSetupEditWhileARouteRuns
         "layout.ui.menuCombineLinkedPages", "ui.main.toolbar.deleteCurrentPage"
     };
 
-    private static javax.swing.JMenu layoutsMenu(final TrainControlUI ui)
-    {
-        javax.swing.JMenu found = support.Components.onTheEventThread(() ->
-        {
-            for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++)
-            {
-                javax.swing.JMenu menu = ui.getJMenuBar().getMenu(i);
-
-                if (menu != null && I18n.t("ui.main.toolbar.layouts").equals(menu.getText())) return menu;
-            }
-
-            return null;
-        });
-
-        assertNotNull(found, "the window has no Layouts menu");
-
-        return found;
-    }
-
-    /** Closes every question as it is asked - No, Cancel, or the file chooser's Cancel - and keeps what each said. */
-    private static final class Answering
+    /** What doors said: every question closed as it is asked - No, Cancel, or the file chooser's Cancel - and kept. */
+    private static final class Heard
     {
         private final List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        private final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean();
+        private final AtomicBoolean going = new AtomicBoolean();
 
         private volatile boolean first;
 
@@ -2529,8 +1899,8 @@ public class testNoSetupEditWhileARouteRuns
                         SwingUtilities.invokeLater(() -> pane.setValue(answer));
                     }
 
-                    final javax.swing.JFileChooser chooser = Components.inside(dialog.getContentPane(),
-                        javax.swing.JFileChooser.class);
+                    final JFileChooser chooser = Components.inside(dialog.getContentPane(),
+                        JFileChooser.class);
 
                     if (chooser != null && handled.add(chooser))
                     {
@@ -2551,26 +1921,32 @@ public class testNoSetupEditWhileARouteRuns
             Components.settle();
 
             Components.waitFor(() -> Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
-                .noneMatch(window -> window instanceof javax.swing.JDialog && window.isShowing()
-                    && (Components.inside(((javax.swing.JDialog) window).getContentPane(), JOptionPane.class) != null
-                    || Components.inside(((javax.swing.JDialog) window).getContentPane(),
-                    javax.swing.JFileChooser.class) != null))), 5000);
+                .noneMatch(window -> window instanceof JDialog && window.isShowing()
+                    && (Components.inside(((JDialog) window).getContentPane(), JOptionPane.class) != null
+                    || Components.inside(((JDialog) window).getContentPane(),
+                    JFileChooser.class) != null))), 5000);
         }
 
-        /** How many questions have been asked so far, every one on screen having been seen. */
-        int count() throws Exception
+        /** Presses a door on the event thread; what was asked. */
+        List<String> by(Action door) throws Exception
         {
-            quiet();
-
-            return said.size();
+            return during(() -> Components.run(door));
         }
 
         /**
-         * What was asked since then: every question on screen is seen and closed, then a short wait for one a worker
-         * thread posts late.
+         * What was asked while this ran, on the calling thread: every question on screen seen and closed, then a short
+         * wait for one a worker thread posts late.
          */
-        List<String> since(int from) throws Exception
+        List<String> during(Action work) throws Exception
         {
+            quiet();
+
+            final int from = said.size();
+
+            work.run();
+
+            Components.drain(6);
+
             quiet();
 
             Thread.sleep(150);

@@ -1,13 +1,22 @@
 package core;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -18,17 +27,23 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
 import support.Diagrams;
-import support.Reflect;
+import support.Menus;
+import support.Pixels;
+import support.Trees;
 
 /**
  * Two permanent Y turnouts drawn toe to toe are one crossing (OB-320), as are two permanent lefts or two rights toe
@@ -39,6 +54,9 @@ import support.Reflect;
  */
 public class testTwoYsMakeACrossing
 {
+    /** The edges over a vertical pair whose two tracks are both open both ways. */
+    private static final Set<String> BOTH_TRACKS_BOTH_WAYS = setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5");
+
     private File layout;
     private AutonomySession session;
 
@@ -52,7 +70,7 @@ public class testTwoYsMakeACrossing
     @AfterMethod
     public void tearDown()
     {
-        delete(layout);
+        Trees.delete(layout);
     }
 
     /**
@@ -66,10 +84,10 @@ public class testTwoYsMakeACrossing
     {
         open(verticalPair(), "OB-320 vertical");
 
-        assertEquals(session.getGraph().crossingPartner(key(5, 5)), key(5, 6), "the Y at 5,5 is not half of a crossing");
-        assertEquals(session.getGraph().crossingPartner(key(5, 6)), key(5, 5), "the Y at 5,6 is not half of a crossing");
+        assertEquals(partnerOf(key(5, 5)), key(5, 6), "the Y at 5,5 is not half of a crossing");
+        assertEquals(partnerOf(key(5, 6)), key(5, 5), "the Y at 5,6 is not half of a crossing");
 
-        assertEquals(edges(), setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5"), "two Ys drawn toe to toe do not carry"
+        assertEquals(edges(), BOTH_TRACKS_BOTH_WAYS, "two Ys drawn toe to toe do not carry"
             + " the crossing's two tracks, corner to corner both ways, and only them (OB-320)");
     }
 
@@ -77,10 +95,7 @@ public class testTwoYsMakeACrossing
     @Test
     public void testTheHorizontalPairCarriesBothTracksBothWays() throws Exception
     {
-        LayoutDiagram page = page();
-
-        y(page, 5, 5, 1);
-        y(page, 6, 5, 3);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_Y, 1, componentType.CUSTOM_PERM_Y, 6, 5, 3);
 
         sensor(page, 5, 4, 1, 1);
         sensor(page, 5, 6, 1, 2);
@@ -89,7 +104,7 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 horizontal");
 
-        assertEquals(session.getGraph().crossingPartner(key(5, 5)), key(6, 5), "the Y at 5,5 is not half of a crossing");
+        assertEquals(partnerOf(key(5, 5)), key(6, 5), "the Y at 5,5 is not half of a crossing");
 
         assertEquals(edges(), setOf("5,4>6,6", "6,6>5,4", "5,6>6,4", "6,4>5,6"), "two Ys drawn toe to toe across the"
             + " page do not carry the crossing's two tracks, corner to corner both ways, and only them (OB-320)");
@@ -103,11 +118,9 @@ public class testTwoYsMakeACrossing
     @Test
     public void testAPermanentYAloneIsStillOnlyTrailed() throws Exception
     {
-        LayoutDiagram page = aloneY();
+        open(aloneY(), "OB-320 alone");
 
-        open(page, "OB-320 alone");
-
-        assertNull(session.getGraph().crossingPartner(key(5, 5)), "a Y on its own is half of a crossing");
+        assertNull(partnerOf(key(5, 5)), "a Y on its own is half of a crossing");
 
         assertEquals(edges(), setOf("4,5>5,6", "6,5>5,6"), "a permanent Y on its own is not trailed into its toe, and"
             + " only that");
@@ -143,10 +156,7 @@ public class testTwoYsMakeACrossing
     @Test
     public void testAYWhoseToeMeetsALegIsNoCrossing() throws Exception
     {
-        LayoutDiagram page = page();
-
-        y(page, 5, 5, 0);
-        y(page, 5, 6, 1);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_Y, 0, componentType.CUSTOM_PERM_Y, 5, 6, 1);
 
         sensor(page, 4, 5, 0, 1);
         sensor(page, 6, 5, 0, 2);
@@ -155,8 +165,8 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 toe to leg");
 
-        assertNull(session.getGraph().crossingPartner(key(5, 5)), "a Y whose toe meets a leg is half of a crossing");
-        assertNull(session.getGraph().crossingPartner(key(5, 6)), "a Y whose leg meets a toe is half of a crossing");
+        assertNull(partnerOf(key(5, 5)), "a Y whose toe meets a leg is half of a crossing");
+        assertNull(partnerOf(key(5, 6)), "a Y whose leg meets a toe is half of a crossing");
 
         assertEquals(edges(), setOf("4,5>6,6", "6,5>6,6", "5,7>6,6"), "two Ys toe to leg are not trailed through as the"
             + " turnouts they are");
@@ -173,15 +183,15 @@ public class testTwoYsMakeACrossing
         LayoutDiagram page = page();
 
         // side by side, both toes south
-        y(page, 2, 2, 0);
-        y(page, 3, 2, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 2, 2, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 3, 2, 0);
 
         // back to back: toes north and south, away from each other
-        y(page, 8, 2, 2);
-        y(page, 8, 3, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 8, 2, 2);
+        turnout(page, componentType.CUSTOM_PERM_Y, 8, 3, 0);
 
         // toe to toe with a Y switch that has an address
-        y(page, 5, 7, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 5, 7, 0);
         Diagrams.put(page, componentType.SWITCH_Y, 5, 8, 2, 5, 5);
 
         open(page, "OB-320 not pairs");
@@ -197,10 +207,7 @@ public class testTwoYsMakeACrossing
     @Test
     public void testACrossingCrossedTwiceInOneRunIsNotACircle() throws Exception
     {
-        LayoutDiagram page = page();
-
-        y(page, 5, 5, 0);
-        y(page, 5, 6, 2);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_Y, 0, componentType.CUSTOM_PERM_Y, 5, 6, 2);
 
         // a loop from the lower Y's east leg up to the upper Y's east leg
         Diagrams.put(page, componentType.CURVE, 6, 6, 2, 0, 0);
@@ -245,13 +252,13 @@ public class testTwoYsMakeACrossing
         Route road = session.getGraph().getRoutes(upper).get(fromTheWest);
 
         // ONTO THE OTHER SQUARE: the north-west to south-east track, that way only
-        session.directions().setDirection(upper, fromTheWest, road.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B);
+        session.directions().setDirection(upper, fromTheWest, toward(road, Side.S));
 
         RouteId toTheEast = roadTouching(lower, Side.E);
         Route lowerRoad = session.getGraph().getRoutes(lower).get(toTheEast);
 
-        assertEquals(session.getGraph().getDirection(lower, toTheEast), lowerRoad.getA() == Side.E ? Direction.TOWARD_A
-            : Direction.TOWARD_B, "the other square's half of the track does not run the same way (OB-320)");
+        assertEquals(session.getGraph().getDirection(lower, toTheEast), toward(lowerRoad, Side.E),
+            "the other square's half of the track does not run the same way (OB-320)");
 
         assertEquals(edges(), setOf("4,5>6,6", "6,5>4,6", "4,6>6,5"), "one track made one-way does not run one way over"
             + " the crossing, with the other track both ways");
@@ -284,12 +291,10 @@ public class testTwoYsMakeACrossing
         RouteId fromTheWest = roadTouching(upper, Side.W);
         Route road = session.getGraph().getRoutes(upper).get(fromTheWest);
 
-        Direction toTheToe = road.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B;
+        Direction toTheToe = toward(road, Side.S);
         Direction toTheLeg = toTheToe == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A;
 
         RouteId toTheEast = roadTouching(lower, Side.E);
-
-        Set<String> bothTracksBothWays = setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5");
 
         // THROUGH A DOOR, ONE WAY: both squares, and it stays so over a rebuild
         session.directions().setDirection(upper, fromTheWest, toTheToe);
@@ -301,7 +306,7 @@ public class testTwoYsMakeACrossing
         session.directions().setDirection(upper, fromTheWest, Direction.BOTH);
         session.rebuild();
 
-        assertEquals(edges(), bothTracksBothWays, "precondition: the crossing does not carry both tracks both ways");
+        assertEquals(edges(), BOTH_TRACKS_BOTH_WAYS, "precondition: the crossing does not carry both tracks both ways");
 
         // TOWARDS THE TOE, on one square only, as a permanent turnout's setting was stored
         session.getStore().setTileDirection(upper, fromTheWest, toTheToe);
@@ -313,7 +318,7 @@ public class testTwoYsMakeACrossing
         assertEquals(session.getGraph().getDirection(lower, toTheEast), Direction.BOTH, "the other square's half of the"
             + " track does not run as the first does (RSA37-C1)");
 
-        assertEquals(edges(), bothTracksBothWays, "a permanent turnout's own way runs its track one way over the crossing"
+        assertEquals(edges(), BOTH_TRACKS_BOTH_WAYS, "a permanent turnout's own way runs its track one way over the crossing"
             + " (RSA37-C1)");
 
         // TOWARDS A LEG: how a permanent turnout was closed
@@ -346,7 +351,7 @@ public class testTwoYsMakeACrossing
     {
         open(verticalPair(), "OB-320 click");
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editorPanel();
+        final AutonomyEditorPanel panel = editorPanel();
 
         List<Set<String>> expected = Arrays.asList(
             // ONE TRACK ONE WAY, the other both ways (MT-688)
@@ -360,14 +365,14 @@ public class testTwoYsMakeACrossing
             setOf("6,6>4,5", "6,5>4,6"),
             setOf("6,6>4,5", "4,6>6,5"),
             setOf(),
-            setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5"));
+            BOTH_TRACKS_BOTH_WAYS);
 
         for (int click = 0; click < expected.size(); click++)
         {
             // THE UPPER SQUARE AND THE LOWER IN TURN
             final TileKey square = click % 2 == 0 ? key(5, 5) : key(5, 6);
 
-            clickOn(panel, square);
+            AutonomyPanel.click(panel, square);
 
             assertEquals(edges(), expected.get(click), "click " + (click + 1) + ", on " + square + ", does not leave the"
                 + " crossing's tracks running the next of both ways, each one way with the other open (MT-688), the four"
@@ -398,7 +403,7 @@ public class testTwoYsMakeACrossing
 
         assertEquals(session.directions().allowEveryPath(), 2, "Allow Every Path does not open both squares of the crossing");
 
-        assertEquals(edges(), setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5"), "Allow Every Path does not open the"
+        assertEquals(edges(), BOTH_TRACKS_BOTH_WAYS, "Allow Every Path does not open the"
             + " crossing's two tracks both ways");
     }
 
@@ -419,8 +424,8 @@ public class testTwoYsMakeACrossing
         Diagrams.put(page, componentType.CUSTOM_PERM_LEFT, 2, 5, 1, 0, 0);
         Diagrams.straight(page, 3, 5);
 
-        y(page, 4, 5, 0);
-        y(page, 4, 6, 2);
+        turnout(page, componentType.CUSTOM_PERM_Y, 4, 5, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 4, 6, 2);
 
         Diagrams.straight(page, 5, 6);
 
@@ -428,7 +433,7 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 room");
 
-        java.util.Map<TileKey, Integer> lengths = new java.util.LinkedHashMap<>();
+        Map<TileKey, Integer> lengths = new LinkedHashMap<>();
 
         lengths.put(key(3, 5), 5);
         lengths.put(key(4, 5), 2);
@@ -482,11 +487,8 @@ public class testTwoYsMakeACrossing
     @Test
     public void testTwoRightTurnoutsToeToToeAreACrossing() throws Exception
     {
-        LayoutDiagram page = page();
-
         // toe east, straight leg west, diverging north; and toe west, straight leg east, diverging south
-        turnout(page, componentType.CUSTOM_PERM_RIGHT, 5, 5, 1);
-        turnout(page, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_RIGHT, 1, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
 
         sensor(page, 4, 5, 0, 1);
         sensor(page, 5, 4, 1, 2);
@@ -495,7 +497,7 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 two rights");
 
-        assertEquals(session.getGraph().crossingPartner(key(5, 5)), key(6, 5), "two permanent rights toe to toe are not a"
+        assertEquals(partnerOf(key(5, 5)), key(6, 5), "two permanent rights toe to toe are not a"
             + " crossing (OB-320)");
 
         assertEquals(edges(), setOf("4,5>7,5", "7,5>4,5", "5,4>6,6", "6,6>5,4"), "two permanent rights toe to toe do not"
@@ -510,11 +512,8 @@ public class testTwoYsMakeACrossing
     @Test
     public void testTwoLeftTurnoutsToeToToeAreACrossing() throws Exception
     {
-        LayoutDiagram page = page();
-
         // toe south, straight leg north, diverging west; and toe north, straight leg south, diverging east
-        turnout(page, componentType.CUSTOM_PERM_LEFT, 5, 5, 0);
-        turnout(page, componentType.CUSTOM_PERM_LEFT, 5, 6, 2);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_LEFT, 0, componentType.CUSTOM_PERM_LEFT, 5, 6, 2);
 
         sensor(page, 5, 4, 1, 1);
         sensor(page, 4, 5, 0, 2);
@@ -523,7 +522,7 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 two lefts");
 
-        assertEquals(session.getGraph().crossingPartner(key(5, 5)), key(5, 6), "two permanent lefts toe to toe are not a"
+        assertEquals(partnerOf(key(5, 5)), key(5, 6), "two permanent lefts toe to toe are not a"
             + " crossing (OB-320)");
 
         assertEquals(edges(), setOf("5,4>5,7", "5,7>5,4", "4,5>6,6", "6,6>4,5"), "two permanent lefts toe to toe do not"
@@ -539,11 +538,8 @@ public class testTwoYsMakeACrossing
     @Test
     public void testALeftAndARightToeToToeStayTurnouts() throws Exception
     {
-        LayoutDiagram page = page();
-
         // toe east, legs west and south; and toe west, legs east and south
-        turnout(page, componentType.CUSTOM_PERM_LEFT, 5, 5, 1);
-        turnout(page, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_LEFT, 1, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
 
         sensor(page, 4, 5, 0, 1);
         sensor(page, 5, 6, 1, 2);
@@ -552,7 +548,7 @@ public class testTwoYsMakeACrossing
 
         open(page, "OB-320 left and right");
 
-        assertNull(session.getGraph().crossingPartner(key(5, 5)), "a left and a right with both diverging legs on one side"
+        assertNull(partnerOf(key(5, 5)), "a left and a right with both diverging legs on one side"
             + " are a crossing");
 
         for (TileKey square : Arrays.asList(key(5, 5), key(6, 5)))
@@ -578,7 +574,7 @@ public class testTwoYsMakeACrossing
     {
         LayoutDiagram page = page();
 
-        y(page, 2, 2, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 2, 2, 0);
         turnout(page, componentType.CUSTOM_PERM_RIGHT, 2, 3, 2);
 
         turnout(page, componentType.CUSTOM_PERM_THREEWAY, 8, 2, 0);
@@ -601,8 +597,8 @@ public class testTwoYsMakeACrossing
         String said = crossingClickSays();
 
         // WHOLE NAMES: "WW-EE" holds "W-E"
-        assertTrue(said != null && java.util.regex.Pattern.compile("(?<![A-Z])W-E(?![A-Z])").matcher(said).find()
-            && java.util.regex.Pattern.compile("(?<![A-Z])NW-SE(?![A-Z])").matcher(said).find(), "the click does not"
+        assertTrue(said != null && Pattern.compile("(?<![A-Z])W-E(?![A-Z])").matcher(said).find()
+            && Pattern.compile("(?<![A-Z])NW-SE(?![A-Z])").matcher(said).find(), "the click does not"
             + " name the straight track W-E and the diagonal NW-SE: " + said);
     }
 
@@ -615,17 +611,17 @@ public class testTwoYsMakeACrossing
     @Test
     public void testTheClickNamesTheEndsInTheLanguageOnShow() throws Exception
     {
-        java.util.Locale was = org.traincontrol.util.I18n.getLocale();
+        Locale was = I18n.getLocale();
         String said;
 
         try
         {
-            org.traincontrol.util.I18n.setLocale(new java.util.Locale("sv"));
+            I18n.setLocale(new Locale("sv"));
             said = crossingClickSays();
         }
         finally
         {
-            org.traincontrol.util.I18n.setLocale(was);
+            I18n.setLocale(was);
         }
 
         assertTrue(said != null && said.contains("V-\u00d6") && said.contains("NV-S\u00d6") && !said.contains("W-E"),
@@ -635,40 +631,15 @@ public class testTwoYsMakeACrossing
     /** Builds two rights toe to toe, clicks one, and returns what the hint then says. */
     private String crossingClickSays() throws Exception
     {
-        LayoutDiagram page = page();
-
-        turnout(page, componentType.CUSTOM_PERM_RIGHT, 5, 5, 1);
-        turnout(page, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_RIGHT, 1, componentType.CUSTOM_PERM_RIGHT, 6, 5, 3);
 
         open(page, "OB-320 naming");
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
+        AutonomyEditorPanel panel = editorPanel();
 
-        final String[] said = new String[1];
+        AutonomyPanel.click(panel, key(5, 5));
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
-
-                java.lang.reflect.Method cycle =
-                    Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"),
-                        "cycle", TileKey.class);
-                cycle.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "clicks"), key(5, 5));
-
-                java.lang.reflect.Field hint =
-                    Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
-
-                said[0] = ((javax.swing.JLabel) hint.get(panel[0])).getText();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
-
-        return said[0];
+        return AutonomyPanel.hintMarkup(panel);
     }
 
     /**
@@ -685,32 +656,12 @@ public class testTwoYsMakeACrossing
         TileKey upper = key(5, 5);
         TileKey lower = key(5, 6);
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editorPanel();
+        final AutonomyEditorPanel panel = editorPanel();
 
         // ON SHOW ALL, which draws the open track's arrows too; the view it opened on is put back
-        final java.lang.reflect.Method view =
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class.getDeclaredMethod("directionsView");
-        final java.lang.reflect.Method show =
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class.getDeclaredMethod("showDirectionsView", int.class);
+        final int was = AutonomyPanel.call(panel, "directionsView");
 
-        view.setAccessible(true);
-        show.setAccessible(true);
-
-        final int[] was = new int[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                was[0] = (Integer) view.invoke(panel);
-
-                show.invoke(panel, 0);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> AutonomyPanel.call(panel, "showDirectionsView", 0));
 
         try
         {
@@ -719,18 +670,16 @@ public class testTwoYsMakeACrossing
                 // the toe is the side facing the other square: the upper's south, the lower's north
                 boolean toeSouth = square.equals(upper);
 
-                org.traincontrol.automationui.TileAnnotation diagram = session.directions().staticAnnotationFor(square, true, true)
+                TileAnnotation diagram = session.directions().staticAnnotationFor(square, true, true)
                     .withAllowedDirections();
 
-                org.traincontrol.automationui.TileAnnotation[] editor = new org.traincontrol.automationui.TileAnnotation[1];
+                TileAnnotation editor = Components.onTheEventThread(() -> panel.annotationFor(square));
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> editor[0] = panel.annotationFor(square));
-
-                for (org.traincontrol.automationui.TileAnnotation annotation : Arrays.asList(diagram, editor[0]))
+                for (TileAnnotation annotation : Arrays.asList(diagram, editor))
                 {
                     String which = (annotation == diagram ? "the track diagram" : "the autonomy editor") + " at " + at(square);
 
-                    java.awt.image.BufferedImage shot = paintedOnBlack(annotation);
+                    BufferedImage shot = paintedOnBlack(annotation);
 
                     assertTrue(colouredIn(shot, 0, 8, 6, 24) > 0 && colouredIn(shot, 22, 30, 6, 24) > 0, "precondition: "
                         + which + " draws no arrows at the crossing's outer ends");
@@ -742,72 +691,34 @@ public class testTwoYsMakeACrossing
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    show.invoke(panel, was[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> AutonomyPanel.call(panel, "showDirectionsView", was));
         }
 
         // A PERMANENT Y ON ITS OWN keeps its toe's arrow: the pair taken apart
-        LayoutDiagram alone = aloneY();
+        open(aloneY(), "OB-322 alone");
 
-        open(alone, "OB-322 alone");
-
-        java.awt.image.BufferedImage single = paintedOnBlack(session.directions().staticAnnotationFor(upper, true, true)
+        BufferedImage single = paintedOnBlack(session.directions().staticAnnotationFor(upper, true, true)
             .withAllowedDirections());
 
         assertTrue(colouredIn(single, 10, 20, 22, 30) > 0, "a permanent Y on its own lost the arrow at its toe");
     }
 
     /** An annotation painted on a black 30-pixel square. */
-    private static java.awt.image.BufferedImage paintedOnBlack(org.traincontrol.automationui.TileAnnotation annotation)
+    private static BufferedImage paintedOnBlack(TileAnnotation annotation)
     {
-        java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(30, 30,
-            java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        try
-        {
-            g.setColor(java.awt.Color.BLACK);
-            g.fillRect(0, 0, 30, 30);
-
-            annotation.paint(g, 30, 30, false);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return shot;
+        return Pixels.on(Color.BLACK, 30, 30, g -> annotation.paint(g, 30, 30, false));
     }
 
-    /** The red or green pixels in a window of a painted square: x from x0 to x1, y from y0 to y1, ends excluded. */
-    private static int colouredIn(java.awt.image.BufferedImage shot, int x0, int x1, int y0, int y1)
+    /** How many pixels of the green and the red of the arrows there are from (x0, y0) up to (x1, y1). */
+    private static int colouredIn(BufferedImage shot, int x0, int x1, int y0, int y1)
     {
-        int count = 0;
-
-        for (int x = x0; x < x1; x++)
+        return Pixels.count(shot.getSubimage(x0, y0, x1 - x0, y1 - y0), rgb ->
         {
-            for (int y = y0; y < y1; y++)
-            {
-                java.awt.Color c = new java.awt.Color(shot.getRGB(x, y));
+            Color c = new Color(rgb);
 
-                boolean green = c.getGreen() > 150 && c.getRed() < 120 && c.getBlue() < 140;
-                boolean red = c.getRed() > 150 && c.getGreen() < 80 && c.getBlue() < 80;
-
-                if (green || red) count++;
-            }
-        }
-
-        return count;
+            return c.getGreen() > 150 && c.getRed() < 120 && c.getBlue() < 140
+                || c.getRed() > 150 && c.getGreen() < 80 && c.getBlue() < 80;
+        });
     }
 
     /**
@@ -826,7 +737,7 @@ public class testTwoYsMakeACrossing
 
         final TileKey turnout = key(5, 5);
 
-        assertNull(session.getGraph().crossingPartner(turnout), "precondition: the turnout is half of a crossing");
+        assertNull(partnerOf(turnout), "precondition: the turnout is half of a crossing");
 
         Side toe = toeOf(turnout);
 
@@ -840,21 +751,17 @@ public class testTwoYsMakeACrossing
 
         assertEquals(arms.size(), 3, "precondition: a permanent left does not have three arms: " + arms);
 
-        final java.util.Map<String, Boolean> boxes = new java.util.LinkedHashMap<>();
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            boxes.putAll(ticks(new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { })
-                .buildTileMenu(turnout, null))));
+        JPopupMenu menu = AutonomyPanel.menuOn(editorPanel(), turnout);
 
         for (Side arm : arms)
         {
-            String box = org.traincontrol.util.I18n.f("autosetup.ui.menuArm", String.valueOf(arm));
+            JMenuItem box = Menus.find(menu, I18n.f("autosetup.ui.menuArm", String.valueOf(arm)));
 
-            assertTrue(boxes.containsKey(box), "precondition: the menu has no box for the " + arm + " arm: "
-                + boxes.keySet());
+            assertTrue(box instanceof JCheckBoxMenuItem, "precondition: the menu has no box for the " + arm + " arm: "
+                + Menus.texts(menu));
 
-            assertEquals(boxes.get(box), Boolean.valueOf(arm == toe), "the box for the " + arm + " arm of an untouched"
-                + " permanent turnout is " + (boxes.get(box) ? "ticked" : "clear") + " - only its toe, " + toe
+            assertEquals(box.isSelected(), arm == toe, "the box for the " + arm + " arm of an untouched"
+                + " permanent turnout is " + (box.isSelected() ? "ticked" : "clear") + " - only its toe, " + toe
                 + ", is an arm a train leaves it by, and the branch submenus beside the boxes tick that way alone"
                 + " (VD18-C2)");
         }
@@ -876,18 +783,18 @@ public class testTwoYsMakeACrossing
 
         final TileKey turnout = key(5, 5);
 
-        assertNull(session.getGraph().crossingPartner(turnout), "precondition: the turnout is half of a crossing");
+        assertNull(partnerOf(turnout), "precondition: the turnout is half of a crossing");
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editorPanel();
+        final AutonomyEditorPanel panel = editorPanel();
 
         boolean opened = false;
         boolean shut = false;
 
         for (int click = 1; click <= 10; click++)
         {
-            clickOn(panel, turnout);
+            AutonomyPanel.click(panel, turnout);
 
-            for (java.util.Map.Entry<RouteId, Route> road : session.getGraph().getRoutes(turnout).entrySet())
+            for (Map.Entry<RouteId, Route> road : session.getGraph().getRoutes(turnout).entrySet())
             {
                 Direction left = session.getGraph().getDirection(turnout, road.getKey());
 
@@ -923,7 +830,7 @@ public class testTwoYsMakeACrossing
     {
         LayoutDiagram page = page();
 
-        y(page, 5, 5, 0);
+        turnout(page, componentType.CUSTOM_PERM_Y, 5, 5, 0);
 
         sensor(page, 4, 5, 0, 1);
         sensor(page, 6, 5, 0, 2);
@@ -933,22 +840,9 @@ public class testTwoYsMakeACrossing
     }
 
     /** The autonomy editor's panel over the session, made on the event thread. */
-    private org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel editorPanel() throws Exception
+    private AutonomyEditorPanel editorPanel()
     {
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel =
-            new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { }));
-
-        return panel[0];
-    }
-
-    /** A click on a square in the editor's panel: its private `cycle` called on the event thread. */
-    private static void clickOn(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square)
-        throws Exception
-    {
-        AutonomySessionFixture.leftClick(panel, square);
+        return Components.onTheEventThread(() -> new AutonomyEditorPanel(session, "main", () -> { }));
     }
 
     /** Asserts that none of the squares is half of a crossing. */
@@ -956,7 +850,7 @@ public class testTwoYsMakeACrossing
     {
         for (TileKey square : squares)
         {
-            assertNull(session.getGraph().crossingPartner(square), square + " is half of a crossing");
+            assertNull(partnerOf(square), square + " is half of a crossing");
         }
     }
 
@@ -981,33 +875,12 @@ public class testTwoYsMakeACrossing
         return toe;
     }
 
-    /** Every checkbox on a menu and its submenus, by its text, and whether it is ticked. */
-    private static java.util.Map<String, Boolean> ticks(java.awt.Component in)
-    {
-        java.util.Map<String, Boolean> out = new java.util.LinkedHashMap<>();
-
-        if (in instanceof javax.swing.JCheckBoxMenuItem)
-        {
-            out.put(((javax.swing.JCheckBoxMenuItem) in).getText(), ((javax.swing.JCheckBoxMenuItem) in).isSelected());
-        }
-
-        java.awt.Component[] inside = in instanceof javax.swing.JMenu ? ((javax.swing.JMenu) in).getMenuComponents()
-            : in instanceof java.awt.Container ? ((java.awt.Container) in).getComponents() : new java.awt.Component[0];
-
-        for (java.awt.Component child : inside) out.putAll(ticks(child));
-
-        return out;
-    }
-
     // ---------------------------------------------------------------- the railway
 
     /** The vertical pair: Ys at 5,5 (toe south) and 5,6 (toe north), and a sensor at each of the four ends. */
     private static LayoutDiagram verticalPair() throws IOException
     {
-        LayoutDiagram page = page();
-
-        y(page, 5, 5, 0);
-        y(page, 5, 6, 2);
+        LayoutDiagram page = twoTurnouts(componentType.CUSTOM_PERM_Y, 0, componentType.CUSTOM_PERM_Y, 5, 6, 2);
 
         sensor(page, 4, 5, 0, 1);
         sensor(page, 6, 5, 0, 2);
@@ -1026,16 +899,22 @@ public class testTwoYsMakeACrossing
         return page;
     }
 
-    /** A permanent Y: toe south at orientation 0, east at 1, north at 2, west at 3. */
-    private static void y(LayoutDiagram page, int x, int y, int orientation) throws IOException
+    /** A page with one permanent turnout at 5,5 and another at (x, y), each lying the way given. */
+    private static LayoutDiagram twoTurnouts(componentType one, int itsWay, componentType other, int x, int y, int otherWay)
+        throws IOException
     {
-        Diagrams.put(page, componentType.CUSTOM_PERM_Y, x, y, orientation, 0, 0);
+        LayoutDiagram page = page();
+
+        turnout(page, one, 5, 5, itsWay);
+        turnout(page, other, x, y, otherWay);
+
+        return page;
     }
 
     /** A turnout with no address, of the type given, at the orientation given. */
     private static void turnout(LayoutDiagram page, componentType type, int x, int y, int orientation) throws IOException
     {
-        page.addComponent(type, x, y, orientation, 0, 0, 0, accessoryDecoderType.MM2, null);
+        Diagrams.put(page, type, x, y, orientation, 0, 0);
     }
 
     /** A sensor: east-west at orientation 0, north-south at 1. */
@@ -1063,10 +942,22 @@ public class testTwoYsMakeACrossing
         return out;
     }
 
+    /** The way over a road that leads to its end on this side. */
+    private static Direction toward(Route road, Side side)
+    {
+        return road.getA() == side ? Direction.TOWARD_A : Direction.TOWARD_B;
+    }
+
+    /** The square this one is a crossing with, or null. */
+    private TileKey partnerOf(TileKey square)
+    {
+        return session.getGraph().crossingPartner(square);
+    }
+
     /** The road of a square that touches this side. */
     private RouteId roadTouching(TileKey square, Side side)
     {
-        for (java.util.Map.Entry<RouteId, Route> road : session.getGraph().getRoutes(square).entrySet())
+        for (Map.Entry<RouteId, Route> road : session.getGraph().getRoutes(square).entrySet())
         {
             if (road.getValue().touches(side)) return road.getKey();
         }
@@ -1101,14 +992,5 @@ public class testTwoYsMakeACrossing
     private static Set<String> setOf(String... edges)
     {
         return new TreeSet<>(Arrays.asList(edges));
-    }
-
-    private static void delete(File file)
-    {
-        File[] inside = file.listFiles();
-
-        if (inside != null) for (File f : inside) delete(f);
-
-        if (!file.delete()) file.deleteOnExit();
     }
 }

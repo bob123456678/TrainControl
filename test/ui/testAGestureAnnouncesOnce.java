@@ -151,11 +151,7 @@ public class testAGestureAnnouncesOnce
 
     private void onTheEditor(Runnable door)
     {
-        Components.onTheEventThread(() ->
-        {
-            door.run();
-            return null;
-        });
+        Components.run(() -> door.run());
     }
 
     /** The same, with its question answered. */
@@ -382,7 +378,7 @@ public class testAGestureAnnouncesOnce
     /** Clicks the box that reads so in the question now showing. */
     private static void tick(String text)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window each : Window.getWindows())
             {
@@ -392,7 +388,6 @@ public class testAGestureAnnouncesOnce
 
                 if (box != null) box.doClick();
             }
-            return null;
         });
     }
 

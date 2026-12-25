@@ -1,20 +1,30 @@
 package ui;
 
-import org.traincontrol.gui.TrainControlUI;
-import support.Reflect;
-import support.ProgramConstants;
-import support.Display;
-import support.TestStationAddress;
-
-import java.awt.GraphicsEnvironment;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.file.CS2File;
+import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.ProgramConstants;
+import support.SandboxedWindow;
+import support.StandInStation;
+import support.StationRig;
+import support.TestStation;
+import support.TestStationAddress;
 
 /**
  * The spinner in front of a Central Station sync (TrainControlUI.syncWithCS2's BusyDialog) and the ways it could go
@@ -28,34 +38,41 @@ import org.traincontrol.gui.widgets.BusyDialog;
  */
 public class testBusyDialogInteraction
 {
-    /**
-     * One model for the whole class.
-     *
-     * init() binds the Central Station's UDP port, and stop() does not give it back promptly - so three
-     * tests each building their own model meant two of them failing on "Address already in use", which
-     * looks exactly like a product fault and is not one.
-     */
-    private static org.traincontrol.marklin.MarklinControlStation model;
+    /** One model for the class: stop() gives the Central Station's UDP port back too late for a second. */
+    private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
+    private static String addressWas;
+
+    /** The window of a claim that needs one. */
+    private TrainControlUI ui;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         Display.needed("BusyDialog is a window - this needs a display");
 
-        // THE OPERATOR'S RAILWAY IS NOT THIS TEST'S TO OPEN (OB-111): `init` loads the layout his preference names.
-        sandbox = support.LayoutSandbox.open();
-
-        model = org.traincontrol.marklin.MarklinControlStation.init(null, true, false, false, true);
-
+        sandbox = LayoutSandbox.open();
+        addressWas = TestStationAddress.get();
+        model = TestStation.simulatedInDebug();
         model.stop();
     }
 
-    @org.testng.annotations.AfterClass
+    @AfterClass(alwaysRun = true)
     public static void putTheLayoutPreferenceBack()
     {
         if (sandbox != null) sandbox.close();
+    }
+
+    /** The address, and the window without its closing handler, which would write the locomotive database. */
+    @AfterMethod(alwaysRun = true)
+    public void closeWhatIsLeft() throws Exception
+    {
+        TestStationAddress.set(addressWas);
+
+        if (ui != null) Components.run(ui::dispose);
+
+        ui = null;
     }
 
     /** The work happens off the event thread, the finishing on it, and run() waits for both. */
@@ -64,42 +81,30 @@ public class testBusyDialogInteraction
     {
         final AtomicBoolean workOnEDT = new AtomicBoolean(true);
         final AtomicBoolean doneOnEDT = new AtomicBoolean(false);
+
         final AtomicInteger order = new AtomicInteger();
         final AtomicInteger workFinishedAt = new AtomicInteger();
         final AtomicInteger doneRanAt = new AtomicInteger();
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            BusyDialog.run(null, "working",
-                () ->
-                {
-                    workOnEDT.set(SwingUtilities.isEventDispatchThread());
+        Components.run(() -> BusyDialog.run(null, "working",
+            () ->
+            {
+                workOnEDT.set(SwingUtilities.isEventDispatchThread());
 
-                    // Long enough that a run() which did not wait would be caught out
-                    try
-                    {
-                        Thread.sleep(300);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
-
-                    workFinishedAt.set(order.incrementAndGet());
-                },
-                () ->
-                {
-                    doneOnEDT.set(SwingUtilities.isEventDispatchThread());
-                    doneRanAt.set(order.incrementAndGet());
-                });
-        });
+                // Long enough that a run() which did not wait would be caught out
+                workFor(300);
+                workFinishedAt.set(order.incrementAndGet());
+            },
+            () ->
+            {
+                doneOnEDT.set(SwingUtilities.isEventDispatchThread());
+                doneRanAt.set(order.incrementAndGet());
+            }));
 
         assertFalse(workOnEDT.get(),
             "the slow half ran on the event thread, which is the freeze this exists to remove");
-
         assertTrue(doneOnEDT.get(),
             "the finishing half ran off the event thread, where Swing must not be touched");
-
         assertTrue(workFinishedAt.get() > 0 && doneRanAt.get() > workFinishedAt.get(),
             "the finishing work ran before the slow work had finished");
     }
@@ -111,22 +116,13 @@ public class testBusyDialogInteraction
         final AtomicReference<String> result = new AtomicReference<>();
         final AtomicReference<String> readAfterwards = new AtomicReference<>();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            BusyDialog.run(null, "working",
-                () ->
-                {
-                    try
-                    {
-                        Thread.sleep(200);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
-
-                    result.set("answered");
-                }, null);
+            BusyDialog.run(null, "working", () ->
+            {
+                workFor(200);
+                result.set("answered");
+            }, null);
 
             // Read the moment run() returns, which is the same thing the sync wrapper does
             readAfterwards.set(result.get());
@@ -135,6 +131,11 @@ public class testBusyDialogInteraction
         assertEquals(readAfterwards.get(), "answered",
             "run() returned before the work had finished, so every caller that reads a result after it "
             + "- which is all of them - would read nothing");
+    }
+
+    private static void workFor(long millis)
+    {
+        Components.waitFor(() -> false, millis);
     }
 
     /**
@@ -148,142 +149,31 @@ public class testBusyDialogInteraction
     public void testWorkThatThrowsStillDismissesTheDialog() throws Exception
     {
         final AtomicBoolean finished = new AtomicBoolean(false);
-        final java.util.concurrent.atomic.AtomicReference<org.traincontrol.gui.widgets.BusyDialog> captured =
-            new java.util.concurrent.atomic.AtomicReference<>();
+        final AtomicReference<BusyDialog> captured = new AtomicReference<>();
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            BusyDialog.run(null, "about to fail",
-                () ->
-                {
-                    // WAITED FOR, not sampled: BusyDialog.run starts this worker before setVisible has shown the
-                    // dialog.  Bounded, so if it never appears the assertion says exactly that.
-                    org.traincontrol.gui.widgets.BusyDialog seen = null;
+        Components.run(() -> BusyDialog.run(null, "about to fail",
+            () ->
+            {
+                // Waited for: run() starts this worker before the dialog shows
+                Components.waitFor(() -> StationRig.busyWindow() != null, 5000);
+                captured.set(StationRig.busyWindow());
 
-                    long until = System.currentTimeMillis() + 5000;
-
-                    while (seen == null && System.currentTimeMillis() < until)
-                    {
-                        seen = findShowingBusyDialog();
-
-                        if (seen == null)
-                        {
-                            try
-                            {
-                                Thread.sleep(20);
-                            }
-                            catch (InterruptedException stop)
-                            {
-                                Thread.currentThread().interrupt();
-                                break;
-                            }
-                        }
-                    }
-
-                    captured.set(seen);
-
-                    throw new RuntimeException("the station fell over");
-                },
-                () -> finished.set(true));
-        });
+                throw new RuntimeException("the station fell over");
+            },
+            () -> finished.set(true)));
 
         assertTrue(finished.get(),
             "work that threw left the dialog up - it is undecorated and application modal, so that is "
             + "a frozen program with no way out");
 
-        org.traincontrol.gui.widgets.BusyDialog dialog = captured.get();
+        BusyDialog dialog = captured.get();
 
         assertNotNull(dialog, "no BusyDialog was showing while the work ran, so this proves nothing "
             + "about whether one was ever dismissed");
-
         assertFalse(dialog.isDisplayable(),
             "the BusyDialog that was showing while the work ran is still displayable afterwards - "
             + "work that threw left it up, which since it is undecorated and application modal with "
             + "no close button is a frozen program");
-    }
-
-    /** The BusyDialog currently on screen, if any: run() builds it as a local. */
-    private static org.traincontrol.gui.widgets.BusyDialog findShowingBusyDialog()
-    {
-        for (java.awt.Window w : java.awt.Window.getWindows())
-        {
-            if (w instanceof org.traincontrol.gui.widgets.BusyDialog && w.isShowing())
-            {
-                return (org.traincontrol.gui.widgets.BusyDialog) w;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * A Central Station sync run in the ARRANGEMENT the sync wrapper uses.
-     *
-     * Worth being exact about what this does and does not prove, because an earlier version of this
-     * comment was not.  It builds the same shape TrainControlUI.syncWithCS2 builds - a station served
-     * over HTTP, the sync inside BusyDialog, the result read the moment run() returns - and shows that
-     * the shape works: the databases are replaced off the event thread, the caller still gets its
-     * answer, and no dialog is left standing.
-     *
-     * What it does NOT do is call the wrapper.  It restates the wrapper's intent in the test, so it
-     * passed while the shipped method called itself instead of the model and every sync was a
-     * StackOverflowError.  testTheWrapperItselfSyncs below is the one that drives the real method, and
-     * testNoSelfRecursiveWrappers covers the textual mistake that caused it.
-     */
-    @Test(timeOut = 120000)
-    public void testASyncRunsInsideTheDialogAndStillAnswers() throws Exception
-    {
-        com.sun.net.httpserver.HttpServer station = servingTheSampleFiles();
-
-        station.start();
-
-        String was = TestStationAddress.get();
-
-        TestStationAddress.set("127.0.0.1:" + station.getAddress().getPort());
-
-        final int[] result = {-1};
-        final AtomicBoolean syncOnEDT = new AtomicBoolean(true);
-
-        // `model` is shared across this class's tests, so "the fixture's name is here" would be vacuously true after a
-        // sibling ran; removing one fixture locomotive first gives a known-absent name for the sync to bring back.
-        String probe = fixtureLocomotiveNames().get(0);
-
-        model.deleteLoc(probe);
-
-        assertFalse(model.getLocList().contains(probe),
-            "precondition: \"" + probe + "\" should have just been removed");
-
-        try
-        {
-            // Exactly the shape TrainControlUI.syncWithCS2 uses
-            SwingUtilities.invokeAndWait(() ->
-            {
-                BusyDialog.run(null, "reading from the station",
-                    () ->
-                    {
-                        syncOnEDT.set(SwingUtilities.isEventDispatchThread());
-                        result[0] = model.syncWithCS2();
-                    }, null);
-            });
-
-            assertFalse(syncOnEDT.get(),
-                "the sync ran on the event thread, so the interface froze for the whole fetch - which "
-                + "is the thing this arrangement exists to prevent");
-
-            assertTrue(result[0] >= 0,
-                "the sync reported failure against a station that was answering, got " + result[0]);
-
-            assertTrue(model.getLocList().contains(probe),
-                "\"" + probe + "\", one of the fixture's own locomotives just removed above, did not "
-                + "come back after the sync - \"the list is not empty\" would have passed whether or "
-                + "not the wrapper had done any work at all, since it reads the operator's own, "
-                + "already-populated database");
-        }
-        finally
-        {
-            TestStationAddress.set(was);
-            station.stop(0);
-        }
     }
 
     /**
@@ -301,69 +191,66 @@ public class testBusyDialogInteraction
 
         BusyDialog.run(null, "from a worker", () -> { }, () -> done.set(true));
 
-        // Bounced to the event thread, so it completes there rather than here - wait for it
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (!done.get() && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(50);
-        }
-
-        assertTrue(done.get(),
+        // Bounced to the event thread, so it completes there rather than here
+        assertTrue(Components.waitFor(done::get, 10000),
             "a call from a worker thread never completed, which off the event thread is a deadlock "
             + "rather than a slow answer");
     }
 
     /**
-     * The wrapper itself: it syncs, and it does not call itself.
-     *
-     * The one test in this class that touches TrainControlUI.syncWithCS2.  Everything else here builds
-     * the same arrangement by hand and therefore could not tell the difference between a wrapper that
-     * forwards to the model and one that forwards to itself - which is what shipped, and what turned
-     * every Central Station sync into a StackOverflowError.
-     *
-     * A StackOverflowError is an Error rather than an Exception, so it would not fail a test that only
-     * catches Exception.  Caught explicitly here.
+     * A Central Station sync inside BusyDialog, in the arrangement `TrainControlUI.syncWithCS2` builds, replaces the
+     * databases off the event thread and gives the caller its answer.  It restates the wrapper rather than calling it:
+     * `testTheWrapperItselfSyncs` drives the real one.
+     */
+    @Test(timeOut = 120000)
+    public void testASyncRunsInsideTheDialogAndStillAnswers() throws Exception
+    {
+        try (StandInStation station = servingTheSampleFiles())
+        {
+            String probe = aLocomotiveOnlyTheStationHas();
+            final int[] result = {-1};
+            final AtomicBoolean syncOnEDT = new AtomicBoolean(true);
+
+            Components.run(() -> BusyDialog.run(null, "reading from the station",
+                () ->
+                {
+                    syncOnEDT.set(SwingUtilities.isEventDispatchThread());
+                    result[0] = model.syncWithCS2();
+                }, null));
+
+            assertFalse(syncOnEDT.get(),
+                "the sync ran on the event thread, so the interface froze for the whole fetch - which "
+                + "is the thing this arrangement exists to prevent");
+            assertTrue(result[0] >= 0,
+                "the sync reported failure against a station that was answering, got " + result[0]);
+            assertTrue(model.getLocList().contains(probe),
+                "\"" + probe + "\", one of the fixture's own locomotives just removed above, did not "
+                + "come back after the sync - \"the list is not empty\" would have passed whether or "
+                + "not the wrapper had done any work at all, since it reads the operator's own, "
+                + "already-populated database");
+        }
+    }
+
+    /**
+     * The wrapper itself, off the event thread as the Sync menu item calls it: it syncs, and it does not call itself.
+     * Forwarding to itself once made every sync a StackOverflowError, which is an Error, so any Throwable is caught.
      */
     @Test(timeOut = 180000)
     public void testTheWrapperItselfSyncs() throws Exception
     {
-        Display.needed("the wrapper puts a dialog on screen - this needs a display");
-
-        com.sun.net.httpserver.HttpServer station = servingTheSampleFiles();
-
-        station.start();
-
-        String was = TestStationAddress.get();
-
-        TestStationAddress.set("127.0.0.1:" + station.getAddress().getPort());
-
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        // A removed fixture locomotive as above, since `model` is shared.
-        String probe = fixtureLocomotiveNames().get(0);
-
-        model.deleteLoc(probe);
-
-        assertFalse(model.getLocList().contains(probe),
-            "precondition: \"" + probe + "\" should have just been removed");
-
-        try
+        try (StandInStation station = servingTheSampleFiles())
         {
-            SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-            support.SandboxedWindow.wire(ui[0], model);
-
+            String probe = aLocomotiveOnlyTheStationHas();
             final int[] answer = {-2};
             final Throwable[] threw = {null};
 
-            // Off the event thread, which is the branch the Sync menu item takes, and the one that
-            // recursed immediately
+            openAWindow();
+
             Thread caller = new Thread(() ->
             {
                 try
                 {
-                    answer[0] = Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2");
+                    answer[0] = syncThroughTheWindow();
                 }
                 catch (Throwable t)
                 {
@@ -376,191 +263,91 @@ public class testBusyDialogInteraction
 
             assertNull(threw[0], "the wrapper threw " + threw[0] + " - a wrapper that forwards to "
                 + "itself rather than to the model recurses until the stack runs out");
-
             assertTrue(answer[0] >= 0,
                 "the wrapper reported failure against a station that was answering, got " + answer[0]);
-
             assertTrue(model.getLocList().contains(probe),
                 "\"" + probe + "\", one of the fixture's own locomotives just removed above, did not "
                 + "come back - the wrapper returned without the sync having brought anything in");
         }
-        finally
-        {
-            TestStationAddress.set(was);
-
-            closeQuietly(ui[0]);
-
-            station.stop(0);
-        }
     }
 
     /**
-     * A second sync while one is running is turned away rather than run alongside it.
-     *
-     * Moving the sync off the event thread created a hazard the old code could not have: the event
-     * thread WAS the swap, so a second sync could not begin until the first returned.  A modal dialog
-     * runs a nested event loop, which blocks input but still dequeues runnables already posted - and
-     * three call sites reach the wrapper from invokeLater or a raw thread.  Two workers inside the same
-     * two hundred lines of database reconciliation is worse than the freeze the dialog removed.
+     * A second sync while one is running is turned away rather than run alongside it: the busy dialog's nested event loop
+     * still runs what was posted, and three call sites reach the wrapper from invokeLater or a thread of their own.
      */
     @Test(timeOut = 180000)
     public void testASecondSyncIsTurnedAway() throws Exception
     {
-        Display.needed("the wrapper puts a dialog on screen - this needs a display");
-
-        final java.util.concurrent.CountDownLatch holdTheFirst =
-            new java.util.concurrent.CountDownLatch(1);
-
-        com.sun.net.httpserver.HttpServer station =
-            com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-
-        // The station answers slowly, so the two calls genuinely overlap rather than happening to miss
-        station.createContext("/", exchange ->
+        try (StandInStation station = new StandInStation((path, n) -> null))
         {
-            try
-            {
-                holdTheFirst.await(30, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            TestStationAddress.set(station.address());
+            openAWindow();
+            station.hold("/");
 
-            exchange.sendResponseHeaders(404, -1);
-            exchange.close();
-        });
-
-        station.start();
-
-        String was = TestStationAddress.get();
-
-        TestStationAddress.set("127.0.0.1:" + station.getAddress().getPort());
-
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
-        {
-            SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-            support.SandboxedWindow.wire(ui[0], model);
-
-            final java.util.concurrent.CountDownLatch firstIsInside =
-                new java.util.concurrent.CountDownLatch(1);
-
-            Thread first = new Thread(() ->
-            {
-                firstIsInside.countDown();
-                Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2");
-            });
+            Thread first = new Thread(this::syncThroughTheWindow);
 
             first.start();
-
-            assertTrue(firstIsInside.await(30, java.util.concurrent.TimeUnit.SECONDS));
-
-            // Long enough for the first to be genuinely inside the sync before the second arrives
-            Thread.sleep(3000);
+            assertTrue(station.awaitHeld(), "precondition: the first sync never asked the station");
 
             final int[] second = {0};
-
-            Thread other = new Thread(() -> second[0] = Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2"));
+            Thread other = new Thread(() -> second[0] = syncThroughTheWindow());
 
             other.start();
             other.join(30000);
 
-            // The CONSTANT, not a literal.  A refusal has a value of its own precisely because -1
-            // already means "the sync failed" to every caller - so a test written against -1 would go
-            // on passing if the two were ever confused again.
+            // The constant, not a literal: -1 already means "the sync failed" to every caller
             assertEquals(second[0], ProgramConstants.integer(TrainControlUI.class, "SYNC_ALREADY_RUNNING"),
                 "a second sync ran while the first was still inside the reconciliation - two workers "
                 + "replacing the same databases at once, which the event thread used to make "
                 + "impossible");
-
             assertNotEquals(second[0], -1,
                 "a refusal must not look like a failure: every caller reads -1 as one, and the Sync "
                 + "menu reports it as such");
 
-            holdTheFirst.countDown();
-
+            station.release();
             first.join(60000);
         }
-        finally
+    }
+
+    private void openAWindow() throws Exception
+    {
+        ui = Components.onTheEventThread(() -> new TrainControlUI());
+        SandboxedWindow.wire(ui, model);
+    }
+
+    private int syncThroughTheWindow()
+    {
+        return MainWindow.<Integer>call(ui, "syncWithCS2");
+    }
+
+    /**
+     * Removes one of test/lokomotive.cs2's locomotives from the model, which the claims share, for the sync to bring
+     * back; its name.
+     */
+    private static String aLocomotiveOnlyTheStationHas() throws Exception
+    {
+        String name = new CS2File(null, null).parseLocomotives(CS2File.parseFile(Files.newBufferedReader(
+            Paths.get("test/lokomotive.cs2")))).get(0).getName();
+
+        model.deleteLoc(name);
+
+        assertFalse(model.getLocList().contains(name),
+            "precondition: \"" + name + "\" should have just been removed");
+
+        return name;
+    }
+
+    /** The station the model syncs with, serving the sample files this suite keeps. */
+    private static StandInStation servingTheSampleFiles() throws Exception
+    {
+        StandInStation station = new StandInStation((path, n) ->
         {
-            holdTheFirst.countDown();
+            String name = String.valueOf(Paths.get(path).getFileName());
 
-            TestStationAddress.set(was);
-
-            closeQuietly(ui[0]);
-
-            station.stop(0);
-        }
-    }
-
-    /**
-     * Disposes the window WITHOUT the closing handler, which calls saveState and would write the
-     * operator's own locomotive database.
-     */
-    private static void closeQuietly(org.traincontrol.gui.TrainControlUI ui) throws Exception
-    {
-        if (ui == null) return;
-
-        SwingUtilities.invokeAndWait(() -> ui.dispose());
-    }
-
-    /**
-     * The locomotives test/lokomotive.cs2 actually holds, read directly: a fixed count would not notice a changed
-     * fixture.
-     */
-    private static java.util.List<String> fixtureLocomotiveNames() throws Exception
-    {
-        java.util.List<org.traincontrol.marklin.MarklinLocomotive> fromFixture =
-            new org.traincontrol.marklin.file.CS2File(null, null).parseLocomotives(
-                org.traincontrol.marklin.file.CS2File.parseFile(new java.io.BufferedReader(
-                    new java.io.InputStreamReader(new java.io.FileInputStream("test/lokomotive.cs2"),
-                        java.nio.charset.StandardCharsets.UTF_8))));
-
-        assertFalse(fromFixture.isEmpty(),
-            "the fixture should contain locomotives, or this proves nothing");
-
-        java.util.List<String> names = new java.util.ArrayList<>();
-
-        for (org.traincontrol.marklin.MarklinLocomotive l : fromFixture) names.add(l.getName());
-
-        return names;
-    }
-
-    /**
-     * The mock station, serving the sample files this suite keeps.
-     */
-    private static com.sun.net.httpserver.HttpServer servingTheSampleFiles() throws Exception
-    {
-        com.sun.net.httpserver.HttpServer station =
-            com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-
-        station.createContext("/", exchange ->
-        {
-            java.io.File file = exchange.getRequestURI().getPath().endsWith("/lokomotive.cs2")
-                ? new java.io.File("test/lokomotive.cs2")
-                : exchange.getRequestURI().getPath().endsWith("/fahrstrassen.cs2")
-                    ? new java.io.File("test/fahrstrassen.cs2")
-                    : exchange.getRequestURI().getPath().endsWith("/magnetartikel.cs2")
-                        ? new java.io.File("test/magnetartikel.cs2") : null;
-
-            if (file == null || !file.isFile())
-            {
-                exchange.sendResponseHeaders(404, -1);
-                exchange.close();
-                return;
-            }
-
-            byte[] body = java.nio.file.Files.readAllBytes(file.toPath());
-
-            exchange.sendResponseHeaders(200, body.length);
-
-            try (java.io.OutputStream out = exchange.getResponseBody())
-            {
-                out.write(body);
-            }
+            return name.matches("(lokomotive|fahrstrassen|magnetartikel)\\.cs2") ? StandInStation.file("test/" + name) : null;
         });
+
+        TestStationAddress.set(station.address());
 
         return station;
     }

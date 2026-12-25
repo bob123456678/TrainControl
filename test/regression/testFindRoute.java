@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.route.RouteListPanel;
 import support.SourceOf;
 

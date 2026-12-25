@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
@@ -29,7 +28,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import support.Reflect;
+import support.AutonomyPanel;
 
 /**
  * The sample layout Create New Layout unpacks says nothing about moves no train can make (OB-361): "it is impossible
@@ -422,7 +421,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     /** A click on a square in the editor, as the mouse gives it. */
     private static void click(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
     {
-        AutonomySessionFixture.leftClick(panel, square);
+        AutonomyPanel.click(panel, square);
     }
 
     /** A session on a folder of the sample, opened on the model's pages. */

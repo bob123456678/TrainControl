@@ -24,6 +24,7 @@ import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.Reflect;
 
 /**
@@ -92,8 +93,8 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
 
             layout.getPoint(PLATFORM).setProtectingSignal(accessory(PROTECTING).getName());
 
-            press(window("MM2"));
-            press(((AccessoryKeyboard) window("keyboardKeys")).tab(1));
+            press(MainWindow.part(ui, "MM2"));
+            press(((AccessoryKeyboard) MainWindow.part(ui, "keyboardKeys")).tab(1));
         }
         catch (Throwable failed)
         {
@@ -126,12 +127,10 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     @AfterMethod(alwaysRun = true)
     public void putTheRailwayBack() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             java.util.Arrays.stream(java.awt.Window.getWindows())
                 .filter(w -> w instanceof JDialog && w.isShowing()).forEach(java.awt.Window::dispose);
-
-            return null;
         });
 
         Layout layout = model.getAutoLayoutIfLoaded();
@@ -352,7 +351,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
 
         try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.cancel"))))
         {
-            AccessoryKeyboard keys = window("keyboardKeys");
+            AccessoryKeyboard keys = MainWindow.part(ui, "keyboardKeys");
             int key = Components.onTheEventThread(() -> keys.keyOf(ON_A_PATH));
 
             support.Mouse.click(keys.number(key));
@@ -397,14 +396,9 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
 
     // ---------------------------------------------------------------- the keyboard
 
-    private static <T> T window(String name)
-    {
-        return support.WindowField.of(ui, name);
-    }
-
     private static void click(int address, boolean red)
     {
-        AccessoryKeyboard keys = window("keyboardKeys");
+        AccessoryKeyboard keys = MainWindow.part(ui, "keyboardKeys");
         int key = Components.onTheEventThread(() -> keys.keyOf(address));
 
         press(keys.half(key, red));
@@ -412,7 +406,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
 
     private static boolean lit(int address, boolean red)
     {
-        AccessoryKeyboard keys = window("keyboardKeys");
+        AccessoryKeyboard keys = MainWindow.part(ui, "keyboardKeys");
 
         return Components.onTheEventThread(() -> keys.isLit(keys.keyOf(address), red));
     }

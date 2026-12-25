@@ -1,17 +1,22 @@
 package ui;
 
-import support.Reflect;
-import support.ProgramConstants;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,8 +24,10 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -42,13 +49,16 @@ import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
+import support.ProgramConstants;
+import support.Questions;
+import support.Reflect;
 import support.SettingsWindow;
 import support.StandInStation;
 import support.StationRig;
 import support.SyncTable;
-import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded;
+import static support.Settle.syncEnded;
 
 /**
  * The manual Sync's table (FR-249): one row per locomotive the Central Station differs on, answered before anything
@@ -79,7 +89,7 @@ public class testTheSyncDifferencesWindow
             here(rig, "SW Shunter", 20, "SW Uri", 21, "SW Both", 23, "SW Ignored", 25, "SW Head", 26,
                 "SW Member", 27);
             rig.model.getLocByName("SW Ignored").setSyncIgnored(true);
-            rig.model.getLocByName("SW Head").setLinkedLocomotives(java.util.Collections.singletonMap("SW Member", 1.0));
+            rig.model.getLocByName("SW Head").setLinkedLocomotives(Collections.singletonMap("SW Member", 1.0));
             list.set(station("SW V 60", 20, "SW Uri", 22, "SW Other", 23, "SW Both", 24, "SW Ign2", 25,
                 "SW Head2", 26, "SW Member", 27));
 
@@ -94,10 +104,10 @@ public class testTheSyncDifferencesWindow
                 check(problems, Arrays.asList(text(t, "SW Both", "RENAME"), text(t, "SW Both", "ADDRESS")), Arrays.asList(
                     null, null), "the by-hand row's Apply");
                 check(problems, labels(t).contains("SW Head +1"), true, "head's +N");
-                check(problems, Arrays.asList(java.util.Collections.frequency(labels(t), I18n.f("loc.multiUnitLinked",
+                check(problems, Arrays.asList(Collections.frequency(labels(t), I18n.f("loc.multiUnitLinked",
                     "MM2") + " 26"), labels(t).contains("MM2 26")), Arrays.asList(1, true), "the station's decoder type");
                 check(problems, at(t, Components.find(t.dialog, JLabel.class, l -> t.heading.equals(l.getText()))).x,
-                    at(t, Components.find(t.dialog, ChoiceTable.class, c -> true)).x, "the heading's indent");
+                    at(t, table(t)).x, "the heading's indent");
                 check(problems, Arrays.asList(t.in("SW Shunter", "BOTH", AbstractButton.class).isEnabled(),
                     t.in("SW Uri", "BOTH", AbstractButton.class).isEnabled()), Arrays.asList(true, false), "Keep Both lit");
                 check(problems, labels(t).contains("MM2 20"), true, "decoder address");
@@ -108,10 +118,10 @@ public class testTheSyncDifferencesWindow
                 for (String key : new String[] {"sync.ui.thisComputer", "sync.ui.centralStation", "sync.ui.keepBoth",
                     "sync.ui.ignore", "sync.ui.askAgain"}) across.add(x(t, key));
                 List<Integer> sorted = new ArrayList<>(across);
-                java.util.Collections.sort(sorted);
+                Collections.sort(sorted);
                 check(problems, across, sorted, "the columns' order");
                 JLabel kind = Components.find(t.dialog, JLabel.class, l -> I18n.t("sync.ui.name").equals(l.getText()));
-                check(problems, kind != null && !java.awt.Color.BLACK.equals(kind.getForeground()), true, "gray kind");
+                check(problems, kind != null && !Color.BLACK.equals(kind.getForeground()), true, "gray kind");
             }), null);
 
             assertNotNull(s, "the table did not open");
@@ -337,7 +347,7 @@ public class testTheSyncDifferencesWindow
                 assertTrue(syncEnded(ui), "a sync never ended");
                 assertTrue(Components.waitFor(() -> answering.asked().contains(I18n.t("ui.infoSyncAlreadyRunning")),
                     30000), "the second Sync was not turned away: " + answering.asked());
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 Components.settle();
 
                 assertEquals(table.shown().size(), 1, "a second table opened");
@@ -406,7 +416,7 @@ public class testTheSyncDifferencesWindow
                 assertTrue(Components.waitFor(() -> answering.asked().stream().anyMatch(m -> m.matches("(?s)" + retry)),
                     60000), "no Retry was offered: " + answering.asked());
                 assertTrue(syncEnded(ui), "a sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(table.shown().size(), 1, "precondition: the table did not open");
             }
             finally
@@ -433,7 +443,7 @@ public class testTheSyncDifferencesWindow
             here(rig, "SW Gone", 52);
             list.set(station("SW Gone2", 52));
             JDialog[] asking = new JDialog[1];
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 ApplicationLook.installLookAndFeel();
                 asking[0] = new JDialog(ui, "asking");
@@ -444,14 +454,14 @@ public class testTheSyncDifferencesWindow
                 SyncTable.Shown open = pressSync(rig, ui, asking[0], SyncTable.canceling(null), null);
                 assertNotNull(open, "the table did not open");
                 assertTrue(open.dialog.getOwner() == asking[0], "the table does not hang off the window that asked");
-                SwingUtilities.invokeAndWait(asking[0]::dispose);
+                Components.run(asking[0]::dispose);
                 SyncTable.Shown gone = pressSync(rig, ui, asking[0], SyncTable.canceling(null), null);
                 assertNotNull(gone, "the table did not open for a closed window");
                 assertTrue(gone.dialog.getOwner() == ui, "the table for a closed window hangs off " + gone.dialog.getOwner());
             }
             finally
             {
-                SwingUtilities.invokeAndWait(asking[0]::dispose);
+                Components.run(asking[0]::dispose);
             }
         });
     }
@@ -516,7 +526,7 @@ public class testTheSyncDifferencesWindow
             {
                 opened.set(System.nanoTime() - started);
                 Rectangle screen = t.dialog.getGraphicsConfiguration().getBounds();
-                JScrollPane scrolling = Components.find(t.dialog, ChoiceTable.class, c -> true);
+                JScrollPane scrolling = table(t);
                 check(problems, screen.contains(t.dialog.getBounds()), true, "window inside the screen");
                 check(problems, scrolling.getVerticalScrollBar().isVisible(), true, "the list scrolls");
                 for (Component c : new Component[] {Components.withText(t.dialog, I18n.t("sync.ui.continue")),
@@ -554,7 +564,7 @@ public class testTheSyncDifferencesWindow
                 for (String key : new String[] {"sync.ui.centralStation", "sync.ui.thisComputer", "sync.ui.askAgain"})
                 {
                     long started = System.nanoTime();
-                    Components.withText(t.dialog, I18n.t(key)).doClick(0);
+                    clickHeading(t, key);
                     took.add((System.nanoTime() - started) / 1_000_000);
                     if (moved.get() == 0)
                         moved.set((int) selected(t).stream().filter(s -> s.endsWith(":ADDRESS")).count());
@@ -583,7 +593,7 @@ public class testTheSyncDifferencesWindow
             here(rig, "SW Q", 81, "SW D", 82, "SW Held", 83, "SW Member", 84);
             rig.model.newDCCLocomotive("SW P", 80);
             rig.model.getLocByName("SW Held").setLinkedLocomotives(
-                java.util.Collections.singletonMap("SW Member", 1.0));
+                Collections.singletonMap("SW Member", 1.0));
             Locomotive p = rig.model.getLocByName("SW P"), q = rig.model.getLocByName("SW Q"),
                 d = rig.model.getLocByName("SW D"), held = rig.model.getLocByName("SW Held");
             // The station renamed P to Q, Q to R and D to Held; P is DCC, so Q has no other address of its own there
@@ -624,10 +634,10 @@ public class testTheSyncDifferencesWindow
         inAWindow((rig, ui, list) ->
         {
             List<String> problems = new ArrayList<>();
-            showing(ui, made(rig, 10, false, String.join(" ", java.util.Collections.nCopies(150, "Wide"))), t ->
+            showing(ui, made(rig, 10, false, String.join(" ", Collections.nCopies(150, "Wide"))), t ->
             {
                 Rectangle screen = t.dialog.getGraphicsConfiguration().getBounds();
-                JScrollPane scrolling = Components.find(t.dialog, ChoiceTable.class, c -> true);
+                JScrollPane scrolling = table(t);
                 check(problems, Arrays.asList(screen.contains(t.dialog.getBounds()),
                     scrolling.getHorizontalScrollBar().isVisible(), t.dialog.isResizable()),
                     Arrays.asList(true, true, true), "a wide row: inside the screen, scrolling sideways, resizable");
@@ -676,14 +686,14 @@ public class testTheSyncDifferencesWindow
                 "what each row starts on");
             assertEquals(problems, new ArrayList<String>(), "the marks");
 
-            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            CountDownLatch done = new CountDownLatch(1);
             try (Answering answering = Answering.start(m -> Answering.pressAt(0));
                 SyncTable own = SyncTable.canceling(null))
             {
                 SwingUtilities.invokeLater(() -> ui.syncLocomotiveFrom(rig.model.getLocByName("SW Ign"), ui,
                     done::countDown));
                 assertTrue(done.await(60, java.util.concurrent.TimeUnit.SECONDS), "its own Sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(own.shown().size(), 1, "its own Sync's tables");
                 assertEquals(own.shown().get(0).startsOn.toString(), "{SW Ign=IGNORE}", "its own Sync's row");
             }
@@ -710,7 +720,7 @@ public class testTheSyncDifferencesWindow
             {
                 // As a route edit syncs after its write, off the event thread
                 assertTrue(ui.syncAfterAnEdit() >= 0, "precondition: the route edit's sync failed");
-                ((AtomicBoolean) support.Reflect.field(TrainControlUI.class, "syncOwed").get(ui)).set(true);
+                MainWindow.<AtomicBoolean>part(ui, "syncOwed").set(true);
                 int syncs = rig.station.requests("/config/geraet.vrs");
                 SwingUtilities.invokeLater(() -> ui.doSync(null));
                 assertTrue(Components.waitFor(() -> rig.station.requests("/config/geraet.vrs") > syncs, 60000),
@@ -727,13 +737,11 @@ public class testTheSyncDifferencesWindow
             try (Answering answering = Answering.start(m -> Answering.pressAt(0));
                 SyncTable table = SyncTable.canceling(null))
             {
-                AbstractButton sync = (AbstractButton) support.Reflect.get(LocomotiveSelector.class,
-                    ui.getLocSelector(), "SyncWithCS");
-                SwingUtilities.invokeLater(sync::doClick);
+                Components.press((AbstractButton) Reflect.get(LocomotiveSelector.class, ui.getLocSelector(), "SyncWithCS"));
                 assertTrue(Components.waitFor(() -> !table.shown().isEmpty(), 60000),
                     "the Locomotive Selector's Sync opened no table");
                 assertTrue(syncEnded(ui), "the pressed sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(table.shown().get(0).rows, Arrays.asList("SW Auto", "SW Far"), "the selector's table");
             }
         });
@@ -826,8 +834,8 @@ public class testTheSyncDifferencesWindow
                     links.add(mark != null && mark.getToolTipText() != null && HandPointer.isHand(link.getCursor()));
                 }
                 check(problems, links, Arrays.asList(true, true, true, true, true), "the linked headings and their (i)");
-                ((AbstractButton) heading(t, "sync.ui.askAgain")).doClick();
-                ((AbstractButton) heading(t, "sync.ui.ignore")).doClick();
+                clickHeading(t, "sync.ui.askAgain");
+                clickHeading(t, "sync.ui.ignore");
                 check(problems, selected(t), Arrays.asList("SW Shunter:IGNORE", "SW Uri:IGNORE"), "Ignore's heading");
             }), null), "the table did not open");
         });
@@ -846,11 +854,11 @@ public class testTheSyncDifferencesWindow
         List<String> problems = new ArrayList<>();
         inAWindow((rig, ui, list) -> showing(ui, made(rig, 4, false, ""), t ->
             {
-                ChoiceTable table = Components.find(t.dialog, ChoiceTable.class, c -> true);
-                java.awt.Container grid = (java.awt.Container) ((java.awt.Container) table.getViewport().getView())
+                ChoiceTable table = table(t);
+                Container grid = (Container) ((Container) table.getViewport().getView())
                     .getComponent(0);
                 Component top = table.getColumnHeader().getView();
-                java.awt.image.BufferedImage img = image(grid), heads = image(top);
+                BufferedImage img = image(grid), heads = image(top);
                 // Down the right edge, clear of every cell: from the headings to their foot, and the middle of each row
                 int edge = grid.getWidth() - 3;
                 Component head = heading(t, "sync.ui.askAgain");
@@ -915,9 +923,9 @@ public class testTheSyncDifferencesWindow
             {
                 moving.setSpeed(0);
             }
-            showing(ui, made(rig, 3, false, String.join(" ", java.util.Collections.nCopies(150, "Wide"))), t ->
+            showing(ui, made(rig, 3, false, String.join(" ", Collections.nCopies(150, "Wide"))), t ->
             {
-                JScrollPane scrolling = Components.find(t.dialog, ChoiceTable.class, c -> true);
+                JScrollPane scrolling = table(t);
                 check(problems, Arrays.asList(scrolling.getHorizontalScrollBar().isVisible(),
                     scrolling.getVerticalScrollBar().isVisible()), Arrays.asList(true, false),
                     "a wide row: scrolling sideways, every row in view");
@@ -950,17 +958,17 @@ public class testTheSyncDifferencesWindow
             assertNotNull(pressSync(rig, ui, SyncTable.answering(SyncTable.answer("SW Shunter", "RENAME"), t ->
             {
                 check(problems, t.rows, Arrays.asList("SW A", "SW B", "SW Shunter", "SW X"), "the rows");
-                ((AbstractButton) heading(t, "sync.ui.centralStation")).doClick();
+                clickHeading(t, "sync.ui.centralStation");
                 check(problems, selected(t), Arrays.asList("SW Shunter:RENAME"), "Set all to Apply");
                 for (String[] each : rows)
                 {
-                    check(problems, Components.all(t.dialog, javax.swing.JComponent.class, c -> c.getName() != null
+                    check(problems, Components.all(t.dialog, JComponent.class, c -> c.getName() != null
                         && c.getName().startsWith(each[0] + ":") && !c.getName().endsWith(":byHand")).size(), 0,
                         each[0] + "'s controls");
                     check(problems, t.in(each[0], "byHand", JLabel.class).getText(), I18n.f("sync.ui.byHandWhere",
                         each[1], each[2], each[0], each[3]), each[0] + "'s station locomotives");
                 }
-                check(problems, java.util.Collections.frequency(labels(t), I18n.t("sync.ui.byHand")), 3, "fix by hand");
+                check(problems, Collections.frequency(labels(t), I18n.t("sync.ui.byHand")), 3, "fix by hand");
                 JLabel x = t.in("SW X", "byHand", JLabel.class);
                 check(problems, Arrays.asList(x.getHorizontalTextPosition(), x.getToolTipText(), red(x)), Arrays.asList(
                     JLabel.LEADING, I18n.t("sync.ui.byHandTip"), true), "X's red triangle after its text");
@@ -970,7 +978,7 @@ public class testTheSyncDifferencesWindow
                     names.add(at(t, l).x);
                 check(problems, names.size(), 2, "Name labels' columns " + names);
                 check(problems, at(t, Components.find(t.dialog, JLabel.class, l -> I18n.t("sync.ui.byHand").equals(
-                    l.getText()))).x, java.util.Collections.max(names), "the by-hand text under the station's Name");
+                    l.getText()))).x, Collections.max(names), "the by-hand text under the station's Name");
             }), said), "the table did not open");
             List<String> log = rig.takeLog();
             for (String[] each : rows)
@@ -978,7 +986,7 @@ public class testTheSyncDifferencesWindow
                 Locomotive l = rig.model.getLocByName(each[0]);
                 check(problems, l == null ? null : l.getDecoderTypeLabel() + " " + l.getAddress(), each[2], each[0]
                     + " changed");
-                check(problems, java.util.Collections.frequency(log, I18n.f("loc.syncByHand", each[0], each[1],
+                check(problems, Collections.frequency(log, I18n.f("loc.syncByHand", each[0], each[1],
                     Integer.valueOf(each[2].substring(4)), Integer.valueOf(each[3].substring(4)))), 1, each[0]
                     + "'s log line " + log);
             }
@@ -1017,11 +1025,11 @@ public class testTheSyncDifferencesWindow
                 picked.add(selected(t).stream().filter(n -> n.endsWith(":BOTH")).count());
                 for (String key : new String[] {"sync.ui.thisComputer", "sync.ui.centralStation", "sync.ui.askAgain"})
                 {
-                    ((AbstractButton) heading(t, key)).doClick();
+                    clickHeading(t, key);
                     picked.add(selected(t).stream().filter(n -> n.endsWith(":BOTH")).count());
                 }
                 check(problems, picked, Arrays.asList(0L, 0L, 0L, 0L), "Keep Both picked by a click or a Set all");
-                ((AbstractButton) heading(t, "sync.ui.keepBoth")).doClick();
+                clickHeading(t, "sync.ui.keepBoth");
                 check(problems, selected(t).stream().filter(n -> n.endsWith(":BOTH")).collect(java.util.stream
                     .Collectors.toList()), Arrays.asList("SW Shunter:BOTH"), "Keep Both's heading, only where lit");
             }), null), "the table did not open");
@@ -1064,33 +1072,33 @@ public class testTheSyncDifferencesWindow
     {
         javax.swing.Icon icon = l.getIcon();
         if (icon == null) return false;
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = img.createGraphics();
+        BufferedImage img = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
+            BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
         icon.paintIcon(l, g, 0, 0);
         g.dispose();
         for (int x = 0; x < img.getWidth(); x++)
             for (int y = 0; y < img.getHeight(); y++)
             {
-                java.awt.Color c = new java.awt.Color(img.getRGB(x, y), true);
+                Color c = new Color(img.getRGB(x, y), true);
                 if (c.getAlpha() > 200 && c.getRed() > 180 && c.getGreen() < 80 && c.getBlue() < 80) return true;
             }
         return false;
     }
 
     /** c as it paints. */
-    private static java.awt.image.BufferedImage image(Component c)
+    private static BufferedImage image(Component c)
     {
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(c.getWidth(), c.getHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_RGB);
-        java.awt.Graphics2D g = img.createGraphics();
+        BufferedImage img = new BufferedImage(c.getWidth(), c.getHeight(),
+            BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
         c.printAll(g);
         g.dispose();
         return img;
     }
 
     /** The darkest blue level down column x of img, from `from` to just above `to`. */
-    private static int darkest(java.awt.image.BufferedImage img, int x, int from, int to)
+    private static int darkest(BufferedImage img, int x, int from, int to)
     {
         int dark = 255;
         for (int y = from; y < to; y++) dark = Math.min(dark, img.getRGB(x, y) & 0xff);
@@ -1143,17 +1151,29 @@ public class testTheSyncDifferencesWindow
         return at(t, heading(t, key)).x;
     }
 
+    /** Clicks the linked heading reading key's text: Set all. */
+    private static void clickHeading(SyncTable.Shown t, String key)
+    {
+        ((AbstractButton) heading(t, key)).doClick();
+    }
+
+    /** The table's list, which scrolls. */
+    private static ChoiceTable table(SyncTable.Shown t)
+    {
+        return Components.find(t.dialog, ChoiceTable.class, c -> true);
+    }
+
     /** The heading reading key's text: a label, or a link. */
     private static Component heading(SyncTable.Shown t, String key)
     {
-        return Components.find(t.dialog, javax.swing.JComponent.class, c -> I18n.t(key).equals(c instanceof JLabel
+        return Components.find(t.dialog, JComponent.class, c -> I18n.t(key).equals(c instanceof JLabel
             ? ((JLabel) c).getText() : c instanceof AbstractButton ? ((AbstractButton) c).getText() : null));
     }
 
     /** Every row's Ask Again on screen without scrolling sideways, and the last row in full, as the table opens. */
     private static void fitsWhole(List<String> problems, SyncTable.Shown t)
     {
-        JScrollPane scrolling = Components.find(t.dialog, ChoiceTable.class, c -> true);
+        JScrollPane scrolling = table(t);
         Component rows = scrolling.getViewport().getView();
         Rectangle seen = scrolling.getViewport().getViewRect();
         for (String row : t.rows)
@@ -1290,14 +1310,12 @@ public class testTheSyncDifferencesWindow
             autoSync(ui);
             assertEquals(mark(ui), mark(1), "the sync after the typed address");
 
-            java.io.File file = java.io.File.createTempFile("tc-mark", ".csv");
+            File file = File.createTempFile("tc-mark", ".csv");
             Files.write(file.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,Start Year,"
                 + "End Year,RailwayName,Notes\nSW Csv,,MM2,51,0,0:00:00,0,0,,\n").getBytes(StandardCharsets.UTF_8));
             try (Answering answering = Answering.start(m -> Answering.pressAt(0)).choosing(file))
             {
-                javax.swing.JMenuItem door = (javax.swing.JMenuItem) support.Reflect.get(TrainControlUI.class, ui,
-                    "importLocsFromCSVMenuItem");
-                SwingUtilities.invokeLater(door::doClick);
+                Components.press(MainWindow.part(ui, "importLocsFromCSVMenuItem"));
                 assertTrue(answering.awaitAsked(2, 60000), "the import did not ask and tell: " + answering.asked());
                 Components.settle();
             }
@@ -1316,10 +1334,8 @@ public class testTheSyncDifferencesWindow
     /** The Locomotives menu's title, its Sync item's and the item's tooltip. */
     private static List<String> mark(TrainControlUI ui)
     {
-        return Components.onTheEventThread(() -> Arrays.asList(((javax.swing.JMenu) support.Reflect.get(
-            TrainControlUI.class, ui, "locomotiveMenu")).getText(), ((javax.swing.JMenuItem) support.Reflect.get(
-            TrainControlUI.class, ui, "syncMenuItem")).getText(), ((javax.swing.JMenuItem) support.Reflect.get(
-            TrainControlUI.class, ui, "syncMenuItem")).getToolTipText()));
+        JMenuItem menu = MainWindow.part(ui, "locomotiveMenu"), sync = MainWindow.part(ui, "syncMenuItem");
+        return Components.onTheEventThread(() -> Arrays.asList(menu.getText(), sync.getText(), sync.getToolTipText()));
     }
 
     /** What `mark` reads with this many locomotives unsettled. */
@@ -1333,7 +1349,7 @@ public class testTheSyncDifferencesWindow
     /** An automatic sync, as a door's own edit runs, until it has ended. */
     private static void autoSync(TrainControlUI ui) throws Exception
     {
-        assertTrue(Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2") >= 0, "the sync failed");
+        assertTrue(MainWindow.<Integer>call(ui, "syncWithCS2") >= 0, "the sync failed");
         assertTrue(syncEnded(ui), "a sync never ended");
     }
 
@@ -1383,7 +1399,7 @@ public class testTheSyncDifferencesWindow
             assertTrue(Components.waitFor(() -> rig.station.requests("/app/api/locos") > syncs, 60000),
                 "the Sync never read the station");
             assertTrue(syncEnded(ui), "a sync never ended");
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
             Components.settle();
             if (said != null) said.addAll(answering.asked());
             List<SyncTable.Shown> shown = t.shown();
@@ -1425,7 +1441,7 @@ public class testTheSyncDifferencesWindow
             }
             finally
             {
-                SwingUtilities.invokeAndWait(ui::dispose);
+                Components.run(ui::dispose);
             }
         }
     }

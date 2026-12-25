@@ -6,27 +6,30 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileAnnotation;
-import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
+import support.LayoutSandbox;
 import support.ProgramConstants;
-import support.Reflect;
+import support.TestStation;
 
 /**
  * A simulated path to a station autonomy will never choose is drawn in a color of its own (Adam: "just use a different
@@ -60,7 +63,7 @@ public class testManualOnlyPathsAreADifferentColour
     private static TileKey parked;
 
     /** The copy of the fixture the layout preference is pointed at, opened before the model. */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -68,9 +71,9 @@ public class testManualOnlyPathsAreADifferentColour
         // BEFORE init (OB-111): `MarklinControlStation.init` reads the machine-global layout preference, which names
         // the operator's real railway, so the redirection has to happen before the call that reads it.
         // `testSwitchingToACentralStationLayout.testNoTestOpensTheOperatorsRailway` counts models built without one.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
 
         // THE SANDBOX'S COPY, not the checked-in fixture: the session writes, and can then only reach the copy.
         File folder = sandbox.getFolder();
@@ -82,7 +85,7 @@ public class testManualOnlyPathsAreADifferentColour
         CS2File parser = new CS2File(path, model);
         parser.setLayoutDataLoc(path);
 
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = LayoutSandbox.wired(model, parser);
 
         session = new AutonomySession(folder);
         session.open(pages);
@@ -189,7 +192,7 @@ public class testManualOnlyPathsAreADifferentColour
         assertFalse(session.stations().stationsAutonomyWillNotChoose().contains(from),
             "and the other end must be an ordinary one, or the two legs cannot be told apart");
 
-        Map<TileKey, List<TileAnnotation.Trace>> traces = traceBetween(from, to);
+        Map<TileKey, List<TileAnnotation.Trace>> traces = AutonomyPanel.routesDrawn(tested(pair));
 
         assertFalse(traces.isEmpty(),
             "the path test drew nothing at all between " + from + " and " + to
@@ -227,13 +230,11 @@ public class testManualOnlyPathsAreADifferentColour
     {
         TileKey[] pair = aConnectedPairOfStations();
 
-        AutonomyEditorPanel panel = testedToAParkedStation(pair);
+        String said = said(testedToAParkedStation(pair));
 
-        String said = said(panel);
-
-        String purple = "(" + org.traincontrol.util.I18n.t("autosetup.ui.testColorPurple") + ")";
-        String amber = "(" + org.traincontrol.util.I18n.t("autosetup.ui.testColorAmber") + ")";
-        String yellow = "(" + org.traincontrol.util.I18n.t("autosetup.ui.testColorYellow") + ")";
+        String purple = "(" + I18n.t("autosetup.ui.testColorPurple") + ")";
+        String amber = "(" + I18n.t("autosetup.ui.testColorAmber") + ")";
+        String yellow = "(" + I18n.t("autosetup.ui.testColorYellow") + ")";
 
         assertTrue(said.contains(purple) && !said.contains(yellow), "the leg to " + pair[1] + ", drawn purple,"
             + " is not called purple: " + said);
@@ -247,7 +248,7 @@ public class testManualOnlyPathsAreADifferentColour
     /**
      * The second station of the pair parked (autonomy never chooses it, restored after the claim), then the pair tested.
      */
-    private static AutonomyEditorPanel testedToAParkedStation(TileKey[] pair) throws Exception
+    private static AutonomyEditorPanel testedToAParkedStation(TileKey[] pair)
     {
         parked = pair[1];
 
@@ -256,24 +257,23 @@ public class testManualOnlyPathsAreADifferentColour
         return tested(pair);
     }
 
-    /** Test a Path armed as a person arms it, with its button, and the two squares clicked. */
-    private static AutonomyEditorPanel tested(TileKey[] pair) throws Exception
+    /**
+     * Test a Path armed as a person arms it, with its button, and the two squares clicked, on a panel of no page, as the
+     * main window builds one for its menus.
+     */
+    private static AutonomyEditorPanel tested(TileKey[] pair)
     {
         AutonomyEditorPanel panel = new AutonomyEditorPanel(session, null, () -> { });
 
-        ((javax.swing.AbstractButton) field(panel, "testButton")).doClick();
+        Components.run(AutonomyPanel.toolButton(panel, AutonomyEditorPanel.Tool.TEST)::doClick);
 
-        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
-            "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
-
-        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[0], graph.getTiles().get(pair[0]));
-        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[1], graph.getTiles().get(pair[1]));
+        for (TileKey square : pair) AutonomyPanel.testClick(panel, square);
 
         return panel;
     }
 
     /** A station parked by one claim is an ordinary one again for the next, whichever order they run in. */
-    @org.testng.annotations.AfterMethod(alwaysRun = true)
+    @AfterMethod(alwaysRun = true)
     public void unpark()
     {
         if (session != null && parked != null) session.stations().setAutoDestination(parked, true);
@@ -362,8 +362,8 @@ public class testManualOnlyPathsAreADifferentColour
     {
         TileKey[] pair = aConnectedPairOfStations();
 
-        String legend = escaped(org.traincontrol.util.I18n.t("autosetup.ui.testColorLegend"));
-        String why = escaped(org.traincontrol.util.I18n.f("autosetup.ui.testNotAnAutoDestination",
+        String legend = escaped(I18n.t("autosetup.ui.testColorLegend"));
+        String why = escaped(I18n.f("autosetup.ui.testNotAnAutoDestination",
             session.stations().describeTile(pair[1])));
 
         String ordinary = said(tested(pair));
@@ -385,17 +385,12 @@ public class testManualOnlyPathsAreADifferentColour
         return text.replace("&", "&amp;").replace("<", "&lt;");
     }
 
-    /** What the panel's hint line says, mark-up included. */
-    private static String said(AutonomyEditorPanel panel) throws Exception
+    /** What the panel says of the test, mark-up included: on its message line, as it has no strip. */
+    private static String said(AutonomyEditorPanel panel)
     {
-        String text = ((javax.swing.JLabel) field(panel, "hint")).getText();
+        String text = AutonomyPanel.hintMarkup(panel);
 
         return text == null ? "" : text;
-    }
-
-    private static Object field(AutonomyEditorPanel panel, String name) throws Exception
-    {
-        return Reflect.get(AutonomyEditorPanel.class, panel, name);
     }
 
     /**
@@ -437,35 +432,5 @@ public class testManualOnlyPathsAreADifferentColour
     private static boolean pathExists(TileKey from, TileKey to)
     {
         return session.testPathForAutonomy(from, to) != null;
-    }
-
-    /**
-     * Runs the editor's "test a path" tool over two squares and hands back what it drew, by reflection: a hook in
-     * production code would be a second entrance to the thing under test.
-     */
-    @SuppressWarnings("unchecked")
-    private static Map<TileKey, List<TileAnnotation.Trace>> traceBetween(TileKey from, TileKey to)
-        throws Exception
-    {
-        // A null page, as TrainControlUI builds this panel for the tile menus; the squares go straight to the tool.
-        AutonomyEditorPanel panel = new AutonomyEditorPanel(session, null, new Runnable()
-        {
-            @Override
-            public void run()
-            {
-                // The editor redraws its diagram here.  There is no diagram in this test.
-            }
-        });
-
-        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
-            "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
-
-        // The first click names the origin and draws nothing; the second runs the test.
-        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), from, graph.getTiles().get(from));
-        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), to, graph.getTiles().get(to));
-
-        java.lang.reflect.Field traces = Reflect.field(AutonomyEditorPanel.class, "traces");
-
-        return new HashMap<>((Map<TileKey, List<TileAnnotation.Trace>>) traces.get(panel));
     }
 }

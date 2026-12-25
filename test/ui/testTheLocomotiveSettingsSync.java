@@ -1,9 +1,16 @@
 package ui;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Rectangle;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.JTable;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -11,17 +18,27 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import javax.swing.JTextArea;
+import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.widgets.InfoMark;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
+import support.LogTap;
+import support.MainWindow;
+import support.Mouse;
 import support.Reflect;
+import support.SettingsClass;
 import support.SettingsWindow;
+import support.TestStationAddress;
 
 /**
  * The Sync button on a locomotive's Basic Settings (FR-182): it replaced the key menu's Sync w/ Central Station, runs
@@ -32,7 +49,7 @@ import support.SettingsWindow;
  * The station is never reached: the address is pointed at nowhere, so the sync fails at once, and the claims read
  * what the window does with the locomotive afterwards.
  */
-public class testTheLocomotiveSettingsSync extends support.SettingsClass
+public class testTheLocomotiveSettingsSync extends SettingsClass
 {
     private static final String NAME = "SY train";
     private static final String TWIN = "SY twin";
@@ -50,15 +67,15 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     @org.testng.annotations.BeforeClass(dependsOnMethods = "openTheRailway")
     public void pointAtNowhere() throws Exception
     {
-        stationWasUnset = support.TestStationAddress.get() == null;
+        stationWasUnset = TestStationAddress.get() == null;
 
-        if (stationWasUnset) support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
+        if (stationWasUnset) TestStationAddress.set(TestStationAddress.NOWHERE);
     }
 
     @org.testng.annotations.AfterClass(alwaysRun = true, dependsOnMethods = "closeTheRailway")
     public void putTheAddressBack() throws Exception
     {
-        if (stationWasUnset) support.TestStationAddress.set(null);
+        if (stationWasUnset) TestStationAddress.set(null);
     }
 
     @BeforeMethod
@@ -70,7 +87,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         fixture.forget(NAME, TWIN);
 
-        SettingsWindow.power(ui, fixture.model, false);
+        MainWindow.power(ui, fixture.model, false);
 
         loc = fixture.model.newDCCLocomotive(NAME, 1931);
 
@@ -82,7 +99,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         loc.setSpeed(0);
 
-        SettingsWindow.power(ui, fixture.model, false);
+        MainWindow.power(ui, fixture.model, false);
 
         connected(false);
 
@@ -92,19 +109,26 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     /** Makes the model read as having a real Central Station on the wire, or as a simulation again. */
     private static void connected(boolean on) throws Exception
     {
-        Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, fixture.model, "simulation", !on);
+        Reflect.set(MarklinControlStation.class, fixture.model, "simulation", !on);
 
         fixture.model.setNetworkCommState(on);
-    }
-
-    private static java.awt.Rectangle inWindow(java.awt.Container pane, java.awt.Component c)
-    {
-        return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), pane));
     }
 
     private static JButton sync()
     {
         return SettingsWindow.part("settings.sync", JButton.class);
+    }
+
+    /** The Sync button, once a station is connected and the window has lit it. */
+    private static JButton syncWithAStation() throws Exception
+    {
+        connected(true);
+
+        JButton button = sync();
+
+        awaitLook(() -> Components.onTheEventThread(button::isEnabled));
+
+        return button;
     }
 
     /** Lets the window's once-a-second look at the rule and the station go by. */
@@ -130,15 +154,15 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         assertEquals(button.getText(), I18n.t("loc.ui.menuSyncCentralStation"));
         assertEquals(SettingsWindow.tabShowing(), 0, "the button is not on the first tab");
 
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        java.awt.Rectangle at = inWindow(pane, button);
-        java.awt.Rectangle picture = inWindow(pane, SettingsWindow.part("settings.picture", JLabel.class));
+        Container pane = SettingsWindow.showing().getContentPane();
+        Rectangle at = SettingsWindow.boundsOf(button);
+        Rectangle picture = SettingsWindow.boundsOf(SettingsWindow.part("settings.picture", JLabel.class));
 
         assertEquals(at.x, picture.x, "the button does not start at the picture's left edge");
         assertTrue(at.y >= picture.y + picture.height && at.y - (picture.y + picture.height) <= 12,
             "the button is not directly under the picture: " + at + " under " + picture);
         assertNotNull(Components.find(SettingsWindow.showing().getContentPane(), JLabel.class,
-            l -> org.traincontrol.gui.widgets.InfoMark.icon() == l.getIcon() && l.getToolTipText() != null
+            l -> InfoMark.icon() == l.getIcon() && l.getToolTipText() != null
                 && l.getToolTipText().contains(I18n.t("loc.ui.settingsSyncHint"))), "the button has no (i)");
 
         assertFalse(Components.onTheEventThread(button::isEnabled), "the button is lit in a simulation");
@@ -178,19 +202,12 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         connected(true);
 
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
+        Components.run(() -> ui.repaintLoc(true, null));
 
-            return null;
-        });
-
-        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
-
-        awaitLook(() -> Components.onTheEventThread(strip::isVisible));
+        awaitLook(SettingsWindow::stripShows);
         assertTrue(Components.onTheEventThread(sync()::isEnabled), "the locked window grayed Sync");
         assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.trash", JButton.class)::isEnabled),
             "precondition: the window is not locked");
@@ -206,18 +223,13 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     @Test
     public void testPressingSyncSyncsAndRefreshesTheWindow() throws Exception
     {
-        connected(true);
-
+        JButton button = syncWithAStation();
         List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).addHandler(tap);
+        java.util.logging.Handler tap = LogTap.messagesInto(logged);
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
         try
         {
-            JButton button = sync();
-
-            awaitLook(() -> Components.onTheEventThread(button::isEnabled));
-
             JTable before = SettingsWindow.part("functions.table", JTable.class);
 
             // What a sync does to a locomotive: a new address
@@ -233,13 +245,11 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
                 "the press did not ask for this locomotive's sync");
             assertNotSame(SettingsWindow.part("functions.table", JTable.class), before,
                 "the Functions tab was not rebuilt from the locomotive");
-            assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
-                "a sync left Save lit: the refresh counts as typing");
+            assertFalse(SettingsWindow.saveIsLit(), "a sync left Save lit: the refresh counts as typing");
         }
         finally
         {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName())
-                .removeHandler(tap);
+            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
     }
 
@@ -252,20 +262,11 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     @Test
     public void testSyncAsksBeforeItDropsTheTyping() throws Exception
     {
-        connected(true);
-
-        JButton button = sync();
-
-        awaitLook(() -> Components.onTheEventThread(button::isEnabled));
+        JButton button = syncWithAStation();
 
         SettingsWindow.type("settings.name", "SY typed name");
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("notes.text", javax.swing.JTextArea.class).setText("SY typed notes");
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("notes.text", JTextArea.class).setText("SY typed notes"));
 
         int address = loc.getAddress();
 
@@ -282,7 +283,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
             assertFalse(Components.waitFor(() -> SettingsWindow.text("settings.address").equals(Integer.toString(loc.getAddress())),
                 2000), "Cancel on the question went on to sync");
             assertEquals(SettingsWindow.text("settings.name"), "SY typed name", "the sync dropped the typed name");
-            assertEquals(Components.onTheEventThread(SettingsWindow.part("notes.text", javax.swing.JTextArea.class)::getText),
+            assertEquals(Components.onTheEventThread(SettingsWindow.part("notes.text", JTextArea.class)::getText),
                 "SY typed notes", "the sync dropped the typed notes");
         }
         finally
@@ -301,32 +302,27 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     @Test(timeOut = 120000)
     public void testASyncThatFailsSaysSoOnTheWindowAndRetries() throws Exception
     {
-        connected(true);
-
-        JButton button = sync();
-
-        awaitLook(() -> Components.onTheEventThread(button::isEnabled));
+        JButton button = syncWithAStation();
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
         String failed = I18n.f("ui.syncFailedRetry", "").split("\n")[0];
-        java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger failures = new AtomicInteger();
 
-        java.util.concurrent.atomic.AtomicBoolean inFlight = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.field(org.traincontrol.gui.TrainControlUI.class, "syncInFlight").get(ui);
+        AtomicBoolean inFlight = MainWindow.part(ui, "syncInFlight");
 
         // Retry for the first failure, Close for the second; one answerer, since a dialog just answered is still
         // showing for a moment and a new answerer would count it again
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(
+        try (Answering answering = Answering.start(message -> Answering.pressAt(
             message.startsWith(failed) && failures.incrementAndGet() > 1 ? 1 : 0)))
         {
             Components.press(button);
 
             assertTrue(answering.awaitAsked(2, 30000), "the failed Sync, then its Retry, said: " + answering.asked());
 
-            for (support.Answering.Question q : answering.questions().subList(0, 2))
+            for (Answering.Question q : answering.questions().subList(0, 2))
             {
                 assertTrue(q.message.startsWith(failed), "not the failed-sync popup: " + q.message);
-                org.testng.Assert.assertSame(q.owner, window, "not on the Settings window");
+                Assert.assertSame(q.owner, window, "not on the Settings window");
             }
 
             assertFalse(answering.awaitAsked(3, 3000), "Close synced again: " + answering.asked());
@@ -337,7 +333,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
             assertTrue(answering.awaitAsked(3, 30000), "a Sync while another runs said nothing");
             assertEquals(answering.asked().get(2), I18n.t("ui.infoSyncAlreadyRunning"));
-            org.testng.Assert.assertSame(answering.questions().get(2).owner, window, "not on the Settings window");
+            Assert.assertSame(answering.questions().get(2).owner, window, "not on the Settings window");
         }
         finally
         {
@@ -356,11 +352,10 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         connected(true);
 
-        java.util.concurrent.atomic.AtomicBoolean inFlight = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.field(org.traincontrol.gui.TrainControlUI.class, "syncInFlight").get(ui);
-        java.util.concurrent.atomic.AtomicInteger reloads = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicBoolean inFlight = MainWindow.part(ui, "syncInFlight");
+        AtomicInteger reloads = new AtomicInteger();
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             inFlight.set(true);
             ui.syncLocomotiveFrom(loc, SettingsWindow.showing(), reloads::incrementAndGet);
@@ -388,12 +383,8 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         boolean hadOne = fixture.model.hasAutoLayout();
         org.traincontrol.automation.Layout auto = fixture.model.getAutoLayout();
         double was = auto.getPreArrivalSpeedReduction();
-        Object tab = Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "autonomySettingsTab");
-        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui,
-            "preArrivalSpeedReduction");
-        java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
-        java.lang.reflect.Method release = Reflect.method(tab.getClass(), "preArrivalSpeedReductionMouseReleased",
-            java.awt.event.MouseEvent.class);
+        Object tab = MainWindow.part(ui, "autonomySettingsTab");
+        javax.swing.JSlider slider = MainWindow.part(ui, "preArrivalSpeedReduction");
 
         try
         {
@@ -403,19 +394,14 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
                 int shown = Components.onTheEventThread(() ->
                 {
-                    load.invoke(tab);
+                    Reflect.call(tab.getClass(), tab, "loadAutoLayoutSettings");
 
                     return slider.getValue();
                 });
 
                 assertEquals(shown, (int) Math.round(set * 100), "a reduction saved at " + set + " opened as " + shown + "%");
 
-                Components.onTheEventThread(() ->
-                {
-                    release.invoke(tab, (Object) null);
-
-                    return null;
-                });
+                Components.run(() -> Reflect.call(tab.getClass(), tab, "preArrivalSpeedReductionMouseReleased", (Object) null));
 
                 assertEquals(auto.getPreArrivalSpeedReduction(), set, 1e-9, "a click on the slider changed " + set);
             }
@@ -452,18 +438,14 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
     private void syncOverTheTyping() throws Exception
     {
-        connected(true);
-
-        JButton button = sync();
-
-        awaitLook(() -> Components.onTheEventThread(button::isEnabled));
+        JButton button = syncWithAStation();
 
         SettingsWindow.type("settings.name", "SY typed name");
         SettingsWindow.pickIcon(0, (loc.getFunctionType(0) + 7) % 100 + 1);
 
         JTable before = SettingsWindow.part("functions.table", JTable.class);
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: nothing is typed");
+        assertTrue(SettingsWindow.saveIsLit(), "precondition: nothing is typed");
         assertTrue(loc.setAddress(loc.getAddress() + 1, decoderType.DCC), "precondition: the address was refused");
 
         SettingsWindow.selectTab(0);
@@ -476,7 +458,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         assertEquals(SettingsWindow.text("settings.name"), NAME, "the typed name survived the sync");
         assertNotSame(SettingsWindow.part("functions.table", JTable.class), before, "the edited Functions tab survived");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit after a reload");
+        assertFalse(SettingsWindow.saveIsLit(), "Save is lit after a reload");
         assertEquals(SettingsWindow.tabShowing(), 0, "the sync changed the tab shown");
         assertEquals(Components.onTheEventThread(() -> SettingsWindow.showing().getLocation()), where,
             "the sync moved the window");
@@ -494,15 +476,10 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         fixture.model.newDCCLocomotive(TWIN, 1931);
 
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         JLabel lock = SettingsWindow.part("settings.strip", JLabel.class);
         JPanel shared = SettingsWindow.part("settings.sharedStrip", JPanel.class);
@@ -513,7 +490,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         SettingsWindow.type("settings.address", "1931");
         Components.settle();
 
-        support.Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
+        Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
         Components.settle();
 
         assertTrue(Components.onTheEventThread(shared::isVisible), "the triangle opened nothing in a locked window");
@@ -544,15 +521,15 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         for (String name : new String[] { "settings.trash", "settings.wrench", "settings.crop", "settings.revert",
             "settings.sameAddress", "functions.resetAll", "functions.clearPreset", "settings.sharedClose" })
         {
-            java.awt.Component c = SettingsWindow.part(name, java.awt.Component.class);
+            Component c = SettingsWindow.part(name, Component.class);
 
             assertNotNull(c, "no " + name);
             assertTrue(Components.onTheEventThread(() -> HandPointer.isHand(c.getCursor())),
                 name + " does not show the hand cursor");
         }
 
-        java.awt.Component info = Components.find(SettingsWindow.showing().getContentPane(), JLabel.class,
-            l -> org.traincontrol.gui.widgets.InfoMark.icon() == l.getIcon());
+        Component info = Components.find(SettingsWindow.showing().getContentPane(), JLabel.class,
+            l -> InfoMark.icon() == l.getIcon());
 
         assertNotNull(info, "no (i)");
         assertEquals((int) Components.onTheEventThread(() -> info.getCursor().getType()), java.awt.Cursor.DEFAULT_CURSOR,
@@ -575,7 +552,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         assertTrue(Math.abs(overhang) <= 1, "the (i) ends " + overhang + " px from where the dropdown ends");
 
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
+        Container pane = SettingsWindow.showing().getContentPane();
 
         String wrapped = org.traincontrol.gui.util.TooltipText.wrapped(I18n.t("loc.ui.settingsPresetSpeedHint"));
 
@@ -587,16 +564,11 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
         fixture.quiet();
         fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
-        javax.swing.JSpinner speed = SettingsWindow.part("settings.speed", javax.swing.JSpinner.class);
+        JSpinner speed = SettingsWindow.part("settings.speed", JSpinner.class);
 
         assertEquals(Components.onTheEventThread(speed::getValue), 30, "the window does not show the preset");
 
-        Components.onTheEventThread(() ->
-        {
-            speed.setValue(0);
-
-            return null;
-        });
+        Components.run(() -> speed.setValue(0));
 
         SettingsWindow.press(SettingsWindow.save());
 

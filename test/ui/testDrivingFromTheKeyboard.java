@@ -1,45 +1,81 @@
 package ui;
 
-import support.ProgramConstants;
+import com.formdev.flatlaf.FlatLightLaf;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JRadioButton;
 import javax.swing.JSlider;
+import javax.swing.JTabbedPane;
 import javax.swing.JToggleButton;
+import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicSliderUI;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.accessory.AccessoryKeyboard;
-import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.accessory.AccessoryKeyboard;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.Util;
+import support.AccessoryCommands;
 import support.Answering;
 import support.Components;
+import support.Display;
+import support.FaultWatch;
 import support.Keys;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Mouse;
+import support.Packets;
+import support.ProgramConstants;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.TestStation;
 import support.WireRecorder;
 import support.WireRecorder.Sent;
 
@@ -68,7 +104,7 @@ public class testDrivingFromTheKeyboard
 
     private static final long WAIT = 5000;
 
-    private static support.LayoutSandbox sandbox;
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static WireRecorder wire;
@@ -77,21 +113,21 @@ public class testDrivingFromTheKeyboard
     private static MarklinLocomotive two;
 
     /** The letters the two locomotives are on. */
-    private static int oneKey;
-    private static int twoKey;
+    private static final int ONE_KEY = KeyEvent.VK_A;
+    private static final int TWO_KEY = KeyEvent.VK_S;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the keyboard tab is on a window");
+        Display.needed("the keyboard tab is on a window");
 
-        sandbox = support.LayoutSandbox.open();
+        WINDOW.hold(LayoutSandbox.open());
 
         // In debug, so that what the station would have been sent is logged (WireRecorder); the window is the model's own,
         // so the power's echo reaches it as it does in the application
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
 
-        ui = (TrainControlUI) model.getGUI();
+        ui = WINDOW.hold((TrainControlUI) model.getGUI());
 
         assertNotNull(ui, "the model has no window");
 
@@ -99,24 +135,16 @@ public class testDrivingFromTheKeyboard
 
         wire = WireRecorder.open();
 
-        for (String name : new String[] {ONE, TWO})
-        {
-            if (model.getLocByName(name) != null) model.deleteLoc(name);
-        }
+        deleteOurLocomotives();
 
         one = model.newMFXLocomotive(ONE, ONE_ADDRESS);
         two = model.newMFXLocomotive(TWO, TWO_ADDRESS);
 
-        Map<Integer, JButton> letters = letters();
+        assertNotNull(MainWindow.key(ui, ONE_KEY), "precondition: A is not a locomotive key");
+        assertNotNull(MainWindow.key(ui, TWO_KEY), "precondition: S is not a locomotive key");
 
-        oneKey = KeyEvent.VK_A;
-        twoKey = KeyEvent.VK_S;
-
-        assertNotNull(letters.get(oneKey), "precondition: A is not a locomotive key");
-        assertNotNull(letters.get(twoKey), "precondition: S is not a locomotive key");
-
-        put(oneKey, one);
-        put(twoKey, two);
+        put(ONE_KEY, one);
+        put(TWO_KEY, two);
     }
 
     @AfterClass(alwaysRun = true)
@@ -126,30 +154,21 @@ public class testDrivingFromTheKeyboard
         {
             if (wire != null) wire.close();
 
-            if (model != null)
-            {
-                for (String name : new String[] {ONE, TWO})
-                {
-                    if (model.getLocByName(name) != null) model.deleteLoc(name);
-                }
-            }
+            if (model != null) deleteOurLocomotives();
 
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null) model.stop();
+            if (ui != null) MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            WINDOW.close();
+        }
+    }
+
+    private static void deleteOurLocomotives()
+    {
+        for (String name : new String[] {ONE, TWO})
+        {
+            if (model.getLocByName(name) != null) model.deleteLoc(name);
         }
     }
 
@@ -168,7 +187,7 @@ public class testDrivingFromTheKeyboard
             loc.functionsOff();
         }
 
-        show(oneKey, one);
+        show(ONE_KEY, one);
     }
 
     // Direction
@@ -181,8 +200,8 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testReverseAndForwardTurnTheTrain() throws Exception
     {
-        JToggleButton reverse = (JToggleButton) field("Backward");
-        JToggleButton forward = (JToggleButton) field("Forward");
+        JToggleButton reverse = MainWindow.part(ui, "Backward");
+        JToggleButton forward = MainWindow.part(ui, "Forward");
 
         int mark = wire.mark();
 
@@ -248,7 +267,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAFunctionButtonSwitchesItsFunction() throws Exception
     {
-        JToggleButton f1 = (JToggleButton) field("F1");
+        JToggleButton f1 = MainWindow.part(ui, "F1");
 
         assertTrue(f1.isEnabled(), "precondition: F1 is greyed for an MFX locomotive");
         assertFalse(f1.isSelected(), "precondition: F1 is shown on with every function off");
@@ -344,7 +363,7 @@ public class testDrivingFromTheKeyboard
 
         for (int digit = 0; digit <= 9; digit++)
         {
-            JButton button = (JButton) field(buttons[digit]);
+            JButton button = MainWindow.part(ui, buttons[digit]);
 
             assertEquals(button.getText(), String.valueOf(digit), "precondition: the digit buttons are not where this expects");
 
@@ -401,7 +420,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testUpAndDownStepTheSpeed() throws Exception
     {
-        int step = support.ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP");
+        int step = ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP");
 
         one.setSpeed(50);
 
@@ -494,7 +513,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheEmergencyStopButtonStopsEveryTrain() throws Exception
     {
-        JButton stop = (JButton) field("AltEmergencyStop");
+        JButton stop = MainWindow.part(ui, "AltEmergencyStop");
 
         assertEquals(stop.getText(), I18n.t("ui.main.enterButton"), "precondition: this is not the emergency stop");
 
@@ -530,8 +549,8 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testPowerOffAndOnReachTheRailway() throws Exception
     {
-        JButton off = (JButton) field("PowerOff");
-        JButton on = (JButton) field("OnButton");
+        JButton off = MainWindow.part(ui, "PowerOff");
+        JButton on = MainWindow.part(ui, "OnButton");
 
         assertTrue(waitFor(off::isEnabled), "precondition: Power OFF is greyed with the power on");
 
@@ -600,7 +619,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheMainSliderSetsTheSpeedWhereItIsLetGo() throws Exception
     {
-        JSlider slider = (JSlider) field("SpeedSlider");
+        JSlider slider = MainWindow.part(ui, "SpeedSlider");
 
         int mark = wire.mark();
 
@@ -624,7 +643,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testADoubleRightClickOnTheMainSliderTurnsTheTrain() throws Exception
     {
-        JSlider slider = (JSlider) field("SpeedSlider");
+        JSlider slider = MainWindow.part(ui, "SpeedSlider");
 
         showing(slider);
 
@@ -644,7 +663,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAKeysSliderDrivesItsOwnTrain() throws Exception
     {
-        JSlider slider = sliderOf(twoKey);
+        JSlider slider = MainWindow.sliderOf(ui, TWO_KEY);
 
         int mark = wire.mark();
 
@@ -672,7 +691,7 @@ public class testDrivingFromTheKeyboard
     {
         two.setSpeed(44);
 
-        JSlider slider = sliderOf(twoKey);
+        JSlider slider = MainWindow.sliderOf(ui, TWO_KEY);
 
         showing(slider);
 
@@ -697,14 +716,14 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testClickingALetterKeyShowsItsTrain() throws Exception
     {
-        JButton s = letters().get(twoKey);
+        JButton s = MainWindow.key(ui, TWO_KEY);
 
         Components.press(s);
 
         assertTrue(waitFor(() -> ui.getActiveLoc() == two), "clicking S did not show the train on it");
         assertTrue(waitFor(() -> !s.isEnabled()), "the key clicked is not marked as the one in use");
 
-        JButton a = letters().get(oneKey);
+        JButton a = MainWindow.key(ui, ONE_KEY);
 
         Components.press(a);
 
@@ -728,7 +747,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheAccessoryTabsAreRangesOfAddresses() throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         assertEquals(keys.tab(1).getText(), "1-128", "the first tab is not named for its range");
         assertEquals(keys.tab(2).getText(), "129-256", "the second tab is not named for its range");
@@ -747,15 +766,10 @@ public class testDrivingFromTheKeyboard
         assertEquals(Components.onTheEventThread(() -> keys.numberOf(128)), "2048", "2048 is not on the last tab");
 
         // On the first tab, where + and - mean pages: on the diagram tab they step through its layouts
-        javax.swing.JTabbedPane main = (javax.swing.JTabbedPane) keyboard();
+        JTabbedPane main = MainWindow.keyboard(ui);
         int was = Components.onTheEventThread(main::getSelectedIndex);
 
-        Components.onTheEventThread(() ->
-        {
-            main.setSelectedIndex(0);
-
-            return null;
-        });
+        Components.run(() -> main.setSelectedIndex(0));
 
         try
         {
@@ -785,12 +799,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                main.setSelectedIndex(was);
-
-                return null;
-            });
+            Components.run(() -> main.setSelectedIndex(was));
         }
     }
 
@@ -805,9 +814,7 @@ public class testDrivingFromTheKeyboard
         one.setF(1, true);
         two.setF(2, true);
 
-        AbstractButton item = Components.withText(ui, I18n.t("ui.main.toolbar.turnOffFunctions"));
-
-        assertNotNull(item, "there is no Turn Off All Functions in the menus");
+        AbstractButton item = MainWindow.menuItem(ui, "ui.main.toolbar.locomotives", "ui.main.toolbar.turnOffFunctions");
 
         int mark = wire.mark();
 
@@ -828,9 +835,8 @@ public class testDrivingFromTheKeyboard
     public void testTheItemsComeBackWhenAListFailsAfterASync() throws Exception
     {
         AbstractButton[] waiting = waiting();
-        final Object real = field0("model");
-        final java.util.concurrent.atomic.AtomicBoolean synced = new java.util.concurrent.atomic.AtomicBoolean(),
-            failed = new java.util.concurrent.atomic.AtomicBoolean();
+        final ViewListener real = ui.getModel();
+        final AtomicBoolean synced = new AtomicBoolean(), failed = new AtomicBoolean();
 
         failing(asked ->
         {
@@ -845,7 +851,7 @@ public class testDrivingFromTheKeyboard
 
         try
         {
-            ((java.util.concurrent.atomic.AtomicBoolean) field0("syncOwed")).set(true);
+            MainWindow.<AtomicBoolean>part(ui, "syncOwed").set(true);
             SwingUtilities.invokeLater(() -> ui.doSync(null));
 
             assertTrue(waitFor(failed::get), "precondition: the route list was not refreshed");
@@ -854,8 +860,8 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "model", real);
-            support.FaultWatch.takeExpected("as a failure would");
+            MainWindow.set(ui, "model", real);
+            FaultWatch.takeExpected("as a failure would");
         }
     }
 
@@ -870,11 +876,11 @@ public class testDrivingFromTheKeyboard
     public void testTheLightsGoOnPastAClearedKeyAndTheItemsComeBack() throws Exception
     {
         AbstractButton[] waiting = waiting();
-        final Object real = field0("model");
-        final JButton cleared = letters().get(twoKey);
+        final ViewListener real = ui.getModel();
+        final JButton cleared = MainWindow.key(ui, TWO_KEY);
 
         // Cleared as Delete clears it
-        Keys.press(keyboard(), twoKey);
+        Keys.press(keyboard(), TWO_KEY);
         Keys.press(keyboard(), KeyEvent.VK_DELETE);
 
         try
@@ -894,7 +900,7 @@ public class testDrivingFromTheKeyboard
 
             Thread failing = Components.onTheEventThread(() ->
             {
-                java.util.Set<Thread> before = Thread.getAllStackTraces().keySet();
+                Set<Thread> before = Thread.getAllStackTraces().keySet();
                 waiting[2].doClick();
                 for (Thread each : Thread.getAllStackTraces().keySet()) if (!before.contains(each)) return each;
                 return null;
@@ -906,25 +912,25 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "model", real);
-            put(twoKey, two);
+            MainWindow.set(ui, "model", real);
+            put(TWO_KEY, two);
         }
     }
 
     /** The menu items grayed while the locomotives are read or switched. */
     private static AbstractButton[] waiting()
     {
-        return new AbstractButton[] {(AbstractButton) field0("syncMenuItem"), (AbstractButton) field0("turnOnLightsMenuItem"),
-            (AbstractButton) field0("turnOffFunctionsMenuItem"), (AbstractButton) field0("syncFullLocStateMenuItem")};
+        return new AbstractButton[] {MainWindow.part(ui, "syncMenuItem"), MainWindow.part(ui, "turnOnLightsMenuItem"),
+            MainWindow.part(ui, "turnOffFunctionsMenuItem"), MainWindow.part(ui, "syncFullLocStateMenuItem")};
     }
 
     /** Has the window's model throw at each method the test says yes to. */
-    private static void failing(java.util.function.Predicate<String> fails) throws Exception
+    private static void failing(Predicate<String> fails)
     {
-        final Object real = field0("model");
+        final ViewListener real = ui.getModel();
 
-        Reflect.set(TrainControlUI.class, ui, "model", java.lang.reflect.Proxy.newProxyInstance(
-            testDrivingFromTheKeyboard.class.getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class},
+        MainWindow.set(ui, "model", Proxy.newProxyInstance(
+            testDrivingFromTheKeyboard.class.getClassLoader(), new Class<?>[] {ViewListener.class},
             (proxy, method, args) ->
             {
                 if (fails.test(method.getName())) throw new IllegalStateException("as a failure would");
@@ -963,7 +969,7 @@ public class testDrivingFromTheKeyboard
         {
             for (boolean dcc : new boolean[] {false, true})
             {
-                chooseProtocol(dcc);
+                MainWindow.chooseAccessoryProtocol(ui, dcc);
 
                 int address = 5;
 
@@ -971,19 +977,19 @@ public class testDrivingFromTheKeyboard
                 {
                     List<Integer> sent = sentWhile(address, () -> click(address, red));
 
-                    assertEquals(sent, java.util.Collections.singletonList(red ? 0 : 1),
+                    assertEquals(sent, Collections.singletonList(positionOf(red)),
                         (dcc ? "DCC" : "MM2") + ": a click on the " + (red ? "red" : "green")
                         + " half did not send exactly " + (red ? "red" : "green"));
                     assertTrue(waitFor(() -> lit(address, red) && !lit(address, !red)),
                         "the half clicked is not the one lit");
-                    assertEquals(model.getAccessoryState(address, keyboardProtocol()), red,
+                    assertEquals(model.getAccessoryState(address, MainWindow.accessoryProtocol(ui)), red,
                         "the accessory is not in the position clicked");
                 }
             }
         }
         finally
         {
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
         }
     }
 
@@ -1001,17 +1007,15 @@ public class testDrivingFromTheKeyboard
 
         int address = 7;
 
-        assertEquals(sentWhile(address, () -> click(address, true)), java.util.Collections.singletonList(0),
+        assertEquals(sentWhile(address, () -> click(address, true)), Collections.singletonList(0),
             "precondition: the first click did not send red");
         assertTrue(waitFor(() -> lit(address, true)), "precondition: red is not lit");
 
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address, keyboardProtocol());
-
-        assertNotNull(acc, "precondition: the click made no accessory");
+        MarklinAccessory acc = accessoryAt(address);
 
         int before = acc.getNumActuations();
 
-        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
+        model.receiveMessage(Packets.accessoryEcho(acc, true));
 
         // The station's echo is read on its own thread: wait for it to count before counting again
         assertTrue(waitFor(() -> acc.getNumActuations() > before), "precondition: the first echo did not count");
@@ -1022,10 +1026,10 @@ public class testDrivingFromTheKeyboard
 
         List<Integer> sent = sentWhile(address, () -> click(address, true));
 
-        assertEquals(sent, java.util.Collections.singletonList(0),
+        assertEquals(sent, Collections.singletonList(0),
             "re-firing red did not send exactly one red command, and no other color");
 
-        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
+        model.receiveMessage(Packets.accessoryEcho(acc, true));
 
         keySendingHasFinished();
 
@@ -1054,18 +1058,18 @@ public class testDrivingFromTheKeyboard
 
         for (boolean red : new boolean[] {true, false})
         {
-            assertEquals(sentWhile(address, () -> clickNumber(address)), java.util.Collections.singletonList(red ? 0 : 1),
+            assertEquals(sentWhile(address, () -> clickNumber(address)), Collections.singletonList(positionOf(red)),
                 "a click on the number of a " + (red ? "green" : "red") + " key did not send exactly " + (red ? "red" : "green"));
             assertTrue(waitFor(() -> lit(address, red) && !lit(address, !red)), "the key did not turn " + (red ? "red" : "green"));
         }
 
-        AccessoryKeyboard keys = keys();
-        int key = Components.onTheEventThread(() -> keys.keyOf(address));
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
+        int key = keyOf(address);
         int mark = wire.mark();
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> keys.setKey(key, false, false));
+            Components.run(() -> keys.setKey(key, false, false));
 
             clickNumber(address);
             keySendingHasFinished();
@@ -1074,7 +1078,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> keys.setKey(key, false, true));
+            Components.run(() -> keys.setKey(key, false, true));
         }
     }
 
@@ -1087,20 +1091,20 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testASwitchReportedBeforeTheWindowHasTheRailwayThrowsNothing() throws Exception
     {
-        java.util.concurrent.atomic.AtomicReference<Throwable> thrown = new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
         Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
-        TrainControlUI[] bare = new TrainControlUI[1];
+        TrainControlUI bare = null;
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> bare[0] = new TrainControlUI());
+            bare = Components.onTheEventThread(TrainControlUI::new);
 
             Thread.setDefaultUncaughtExceptionHandler((thread, error) -> thrown.compareAndSet(null, error));
 
-            bare[0].repaintSwitch(1, Accessory.accessoryDecoderType.MM2);
+            bare.repaintSwitch(1, accessoryDecoderType.MM2);
 
             // After the repaint it posted
-            SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(1);
 
             assertEquals(thrown.get(), null, "a switch reported before the window had the railway threw on the event thread");
         }
@@ -1108,7 +1112,7 @@ public class testDrivingFromTheKeyboard
         {
             Thread.setDefaultUncaughtExceptionHandler(was);
 
-            if (bare[0] != null) SwingUtilities.invokeAndWait(bare[0]::dispose);
+            if (bare != null) Components.run(bare::dispose);
         }
     }
 
@@ -1123,14 +1127,14 @@ public class testDrivingFromTheKeyboard
     {
         goToPage(1);
 
-        AccessoryKeyboard keys = keys();
-        int key = Components.onTheEventThread(() -> keys.keyOf(11));
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
+        int key = keyOf(11);
 
         try
         {
             for (boolean usable : new boolean[] {true, false, true})
             {
-                javax.swing.SwingUtilities.invokeAndWait(() -> keys.setKey(key, false, usable));
+                Components.run(() -> keys.setKey(key, false, usable));
 
                 boolean[] shows = Components.onTheEventThread(() -> new boolean[] {
                     HandPointer.isHand(keys.number(key).getCursor()),
@@ -1144,7 +1148,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> keys.setKey(key, false, true));
+            Components.run(() -> keys.setKey(key, false, true));
         }
     }
 
@@ -1193,17 +1197,15 @@ public class testDrivingFromTheKeyboard
 
         assertTrue(waitFor(() -> lit(address, true)), "precondition: red is not lit");
 
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address, keyboardProtocol());
+        MarklinAccessory acc = accessoryAt(address);
 
-        assertNotNull(acc, "precondition: the click made no accessory");
-
-        model.receiveMessage(support.Packets.accessoryEcho(acc, false));
+        model.receiveMessage(Packets.accessoryEcho(acc, false));
 
         assertTrue(waitFor(() -> lit(address, false)), "the station put it green and its key still shows red");
 
         goToPage(1);
 
-        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
+        model.receiveMessage(Packets.accessoryEcho(acc, true));
 
         Components.settle();
 
@@ -1224,13 +1226,13 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAddress2048IsOnTheLastTabAndMM2StopsAt320() throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         try
         {
             goToPage(16);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.DCC),
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.DCC),
                 "a tab past the MM2 addresses is not DCC");
 
             int mark = wire.mark();
@@ -1243,15 +1245,15 @@ public class testDrivingFromTheKeyboard
             click(2048, false);
 
             goToPage(3);
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2), "MM2 was not chosen");
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2), "MM2 was not chosen");
             assertTrue(Components.onTheEventThread(() -> keys.half(64, true).isEnabled()), "MM2 320 is not usable");
             assertTrue(Components.onTheEventThread(() -> keys.half(65, true).isEnabled()), "321 is not usable with MM2");
         }
         finally
         {
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
         }
     }
 
@@ -1267,15 +1269,15 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAKeyPastMM2OnTheThirdTabFlipsTheRadioToDCCForAWhile() throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         try
         {
             goToPage(1);
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
             goToPage(3);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2), "MM2 was not chosen");
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2), "MM2 was not chosen");
 
             // 330 is the 74th key of the tab
             assertTrue(Components.onTheEventThread(() -> keys.half(74, true).isEnabled()), "330 is gray with MM2 chosen");
@@ -1284,7 +1286,7 @@ public class testDrivingFromTheKeyboard
 
             click(330, true);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.DCC),
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.DCC),
                 "a click on 330 did not turn the radio to DCC");
 
             int uid = uidOf(330);
@@ -1299,15 +1301,15 @@ public class testDrivingFromTheKeyboard
 
             // A key within MM2's range sends MM2, and the radio goes back to the user's MM2
             int back = wire.mark();
-            int mm2 = MarklinAccessory.UIDfromAddress(299, Accessory.accessoryDecoderType.MM2);
+            int mm2 = MarklinAccessory.UIDfromAddress(299, accessoryDecoderType.MM2);
 
             click(300, true);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2),
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2),
                 "a click on 300 did not turn the radio back to MM2");
             assertTrue(waitFor(() -> !wire.accessoryCommandsSince(back, mm2).isEmpty()),
                 "a click on 300 did not send the MM2 command: " + wire.since(back));
-            int dcc = MarklinAccessory.UIDfromAddress(299, Accessory.accessoryDecoderType.DCC);
+            int dcc = MarklinAccessory.UIDfromAddress(299, accessoryDecoderType.DCC);
 
             assertTrue(wire.accessoryCommandsSince(back, dcc).isEmpty(), "a click on 300 sent DCC");
 
@@ -1315,17 +1317,17 @@ public class testDrivingFromTheKeyboard
 
             goToPage(1);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2), "tab 1 is not MM2");
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2), "tab 1 is not MM2");
 
             goToPage(3);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2),
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2),
                 "tab 3 did not come back as MM2");
         }
         finally
         {
             goToPage(1);
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
         }
     }
 
@@ -1339,20 +1341,20 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testEveryTabPastTheMM2AddressesForcesDCCWithoutSavingIt() throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         try
         {
             goToPage(1);
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2), "MM2 was not chosen");
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2), "MM2 was not chosen");
 
             for (int page = 4; page <= 16; page++)
             {
                 goToPage(page);
 
-                assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.DCC),
+                assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.DCC),
                     "tab " + page + " is not DCC with MM2 chosen");
 
                 assertTrue(Components.onTheEventThread(() -> keys.half(1, true).isEnabled() && keys.half(128, false).isEnabled()),
@@ -1371,13 +1373,13 @@ public class testDrivingFromTheKeyboard
 
             goToPage(1);
 
-            assertTrue(waitFor(() -> keyboardProtocol() == Accessory.accessoryDecoderType.MM2),
+            assertTrue(waitFor(() -> MainWindow.accessoryProtocol(ui) == accessoryDecoderType.MM2),
                 "reaching the DCC tabs saved DCC as the choice");
         }
         finally
         {
             goToPage(1);
-            chooseProtocol(false);
+            MainWindow.chooseAccessoryProtocol(ui, false);
         }
     }
 
@@ -1389,25 +1391,13 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAPagePastTheLastTabLandsOnTheLast() throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
-        Components.onTheEventThread(() ->
-        {
-            try
-            {
-                Reflect.method(TrainControlUI.class, "switchKeyboard", int.class).invoke(ui, 32);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-
-            return null;
-        });
+        Components.run(() -> MainWindow.call(ui, "switchKeyboard", 32));
 
         assertTrue(waitFor(() -> keys.getPage() == 16), "page 32 did not land on the last tab");
         assertEquals(Components.onTheEventThread(() -> keys.numberOf(128)), "2048", "the last tab does not end at 2048");
-        assertEquals((int) (Integer) field("keyboardNumber"), 16, "the window's page is not the last tab");
+        assertEquals(MainWindow.<Integer>part(ui, "keyboardNumber").intValue(), 16, "the window's page is not the last tab");
 
         goToPage(1);
     }
@@ -1425,22 +1415,22 @@ public class testDrivingFromTheKeyboard
     {
         goToPage(1);
 
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
         showing(keys);
         Component grid = Components.onTheEventThread(() -> keys.number(1).getParent().getParent());
-        List<Long> passes = new java.util.ArrayList<>();
-        javax.swing.RepaintManager before = Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(keys));
+        List<Long> passes = new ArrayList<>();
+        RepaintManager before = Components.onTheEventThread(() -> RepaintManager.currentManager(keys));
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                RepaintManager.setCurrentManager(new RepaintManager()
                 {
-                    private final java.util.Set<Component> asked = new java.util.HashSet<>();
+                    private final Set<Component> asked = new HashSet<>();
 
                     @Override
-                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
                     {
                         if (SwingUtilities.isDescendingFrom(c, grid)) this.asked.add(c);
 
@@ -1457,8 +1447,6 @@ public class testDrivingFromTheKeyboard
                         super.paintDirtyRegions();
                     }
                 });
-
-                return null;
             });
 
             Keys.press(keyboard(), KeyEvent.VK_EQUALS);
@@ -1469,17 +1457,12 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(before);
-
-                return null;
-            });
+            Components.run(() -> RepaintManager.setCurrentManager(before));
         }
 
         goToPage(1);
 
-        assertEquals(passes, java.util.Collections.singletonList(1L),
+        assertEquals(passes, Collections.singletonList(1L),
             "a page switch painted its keys in these passes, each from this many places");
     }
 
@@ -1494,74 +1477,88 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheRangeButtonsLineUpWithTheKeys() throws Exception
     {
-        int width = Components.onTheEventThread(() -> keys0().getPreferredSize().width);
-        String was = System.getProperty("flatlaf.uiScale");
+        int width = Components.onTheEventThread(() -> MainWindow.accessoryKeys(ui).getPreferredSize().width);
+
+        atEachScale(scale ->
+        {
+            int allowed = scale.equals("1.0") ? 0 : 1;
+            AccessoryKeyboard built = keyboardOfWidth(width);
+            int[] out = new int[2];
+
+            Components.run(() ->
+            {
+                Rectangle first = edges(built, built.tab(1));
+                Rectangle last = edges(built, built.tab(RANGE_BUTTONS_A_ROW));
+                Rectangle key1 = edges(built, built.half(1, true).getParent().getParent());
+                Rectangle key16 = edges(built, built.half(16, false).getParent().getParent());
+
+                out[0] = Math.max(Math.abs(first.x - key1.x), Math.abs(last.x + last.width - key16.x - key16.width));
+
+                for (int t = 1; t <= RANGE_BUTTONS_A_ROW; t++)
+                {
+                    Rectangle tab = edges(built, built.tab(t));
+                    Rectangle a = edges(built, built.half(2 * t - 1, true).getParent().getParent());
+                    Rectangle b = edges(built, built.half(2 * t, false).getParent().getParent());
+
+                    out[1] = Math.max(out[1], Math.max(Math.abs(tab.x - a.x), Math.abs(tab.x + tab.width - b.x - b.width)));
+                }
+            });
+
+            assertTrue(out[0] <= allowed, "at " + scale + " the range buttons' row and the keys' grid have outer edges "
+                + out[0] + " pixels apart (at most " + allowed + ")");
+            assertTrue(out[1] <= allowed, "at " + scale + " a range button's edges are " + out[1]
+                + " pixels from those of the two key columns under it (at most " + allowed + ")");
+        });
+    }
+
+    private interface AtAScale
+    {
+        void run(String scale) throws Exception;
+    }
+
+    /** Runs this with the interface at 100% and at 150%, and puts the scale back. */
+    private static void atEachScale(AtAScale claim) throws Exception
+    {
+        final String was = System.getProperty("flatlaf.uiScale");
 
         try
         {
             for (String scale : new String[] {"1.0", "1.5"})
             {
-                int allowed = scale.equals("1.0") ? 0 : 1;
-
-                Components.onTheEventThread(() ->
-                {
-                    System.setProperty("flatlaf.uiScale", scale);
-                    com.formdev.flatlaf.FlatLightLaf.setup();
-
-                    return null;
-                });
-
-                AccessoryKeyboard built = Components.onTheEventThread(() ->
-                {
-                    AccessoryKeyboard k = new AccessoryKeyboard(NO_LISTENER, width);
-
-                    k.setSize(k.getPreferredSize());
-                    layOut(k);
-
-                    return k;
-                });
-
-                int[] out = new int[2];
-
-                Components.onTheEventThread(() ->
-                {
-                    java.awt.Rectangle first = edges(built, built.tab(1));
-                    java.awt.Rectangle last = edges(built, built.tab(RANGE_BUTTONS_A_ROW));
-                    java.awt.Rectangle key1 = edges(built, built.half(1, true).getParent().getParent());
-                    java.awt.Rectangle key16 = edges(built, built.half(16, false).getParent().getParent());
-
-                    out[0] = Math.max(Math.abs(first.x - key1.x), Math.abs(last.x + last.width - key16.x - key16.width));
-
-                    for (int t = 1; t <= RANGE_BUTTONS_A_ROW; t++)
-                    {
-                        java.awt.Rectangle tab = edges(built, built.tab(t));
-                        java.awt.Rectangle a = edges(built, built.half(2 * t - 1, true).getParent().getParent());
-                        java.awt.Rectangle b = edges(built, built.half(2 * t, false).getParent().getParent());
-
-                        out[1] = Math.max(out[1], Math.max(Math.abs(tab.x - a.x), Math.abs(tab.x + tab.width - b.x - b.width)));
-                    }
-
-                    return null;
-                });
-
-                assertTrue(out[0] <= allowed, "at " + scale + " the range buttons' row and the keys' grid have outer edges "
-                    + out[0] + " pixels apart (at most " + allowed + ")");
-                assertTrue(out[1] <= allowed, "at " + scale + " a range button's edges are " + out[1]
-                    + " pixels from those of the two key columns under it (at most " + allowed + ")");
+                scaleIs(scale);
+                claim.run(scale);
             }
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                if (was == null) System.clearProperty("flatlaf.uiScale");
-                else System.setProperty("flatlaf.uiScale", was);
-
-                com.formdev.flatlaf.FlatLightLaf.setup();
-
-                return null;
-            });
+            scaleIs(was);
         }
+    }
+
+    /** Sets the interface scale, null for the program's own, on the event thread. */
+    private static void scaleIs(String scale)
+    {
+        Components.run(() ->
+        {
+            if (scale == null) System.clearProperty("flatlaf.uiScale");
+            else System.setProperty("flatlaf.uiScale", scale);
+
+            FlatLightLaf.setup();
+        });
+    }
+
+    /** An accessory keyboard of its own, laid out for this width at the scale now. */
+    private static AccessoryKeyboard keyboardOfWidth(int width)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            AccessoryKeyboard keys = new AccessoryKeyboard(NO_LISTENER, width);
+
+            keys.setSize(keys.getPreferredSize());
+            layOut(keys);
+
+            return keys;
+        });
     }
 
     /** A keyboard's listener that does nothing, for one built apart from the window. */
@@ -1587,79 +1584,59 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testEveryCountFitsItsKey() throws Exception
     {
-        int width = Components.onTheEventThread(() -> keys0().getPreferredSize().width);
-        String was = System.getProperty("flatlaf.uiScale");
+        int width = Components.onTheEventThread(() -> MainWindow.accessoryKeys(ui).getPreferredSize().width);
 
-        try
+        atEachScale(scale ->
         {
-            for (String scale : new String[] {"1.0", "1.5"})
+            AccessoryKeyboard k = keyboardOfWidth(width);
+
+            List<String> cut = Components.onTheEventThread(() ->
             {
-                List<String> cut = Components.onTheEventThread(() ->
+                List<String> out = new ArrayList<>();
+
+                k.showCounts(true);
+
+                for (int count : new int[] {99999, 999999, Integer.MAX_VALUE})
                 {
-                    System.setProperty("flatlaf.uiScale", scale);
-                    com.formdev.flatlaf.FlatLightLaf.setup();
-
-                    AccessoryKeyboard k = new AccessoryKeyboard(NO_LISTENER, width);
-                    List<String> out = new java.util.ArrayList<>();
-
-                    k.setSize(k.getPreferredSize());
-                    layOut(k);
-                    k.showCounts(true);
-
-                    for (int count : new int[] {99999, 999999, Integer.MAX_VALUE})
+                    for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
                     {
-                        for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
+                        k.setCount(i, count);
+
+                        Component halves = k.half(i, true).getParent();
+                        FontMetrics fm = halves.getFontMetrics(AccessoryKeyboard.COUNT_FONT);
+                        String text = k.countShown(i);
+
+                        if (fm.stringWidth(text) + 4 > halves.getWidth() || fm.getAscent() + 1 > halves.getHeight())
                         {
-                            k.setCount(i, count);
-
-                            Component halves = k.half(i, true).getParent();
-                            java.awt.FontMetrics fm = halves.getFontMetrics(AccessoryKeyboard.COUNT_FONT);
-                            String text = k.countShown(i);
-
-                            if (fm.stringWidth(text) + 4 > halves.getWidth() || fm.getAscent() + 1 > halves.getHeight())
-                            {
-                                out.add("key " + i + " shows " + text + " " + fm.stringWidth(text) + " wide in "
-                                    + halves.getWidth() + "x" + halves.getHeight());
-                            }
+                            out.add("key " + i + " shows " + text + " " + fm.stringWidth(text) + " wide in "
+                                + halves.getWidth() + "x" + halves.getHeight());
                         }
                     }
+                }
 
-                    return out;
-                });
-
-                assertTrue(cut.isEmpty(), "at " + scale + " a count runs past its key: " + cut);
-            }
-        }
-        finally
-        {
-            Components.onTheEventThread(() ->
-            {
-                if (was == null) System.clearProperty("flatlaf.uiScale");
-                else System.setProperty("flatlaf.uiScale", was);
-
-                com.formdev.flatlaf.FlatLightLaf.setup();
-
-                return null;
+                return out;
             });
-        }
+
+            assertTrue(cut.isEmpty(), "at " + scale + " a count runs past its key: " + cut);
+        });
     }
 
     /** Range buttons in the first row of the keyboard. */
     private static final int RANGE_BUTTONS_A_ROW = 8;
 
     /** A component's bounds in the keyboard's own coordinates. */
-    private static java.awt.Rectangle edges(Component keyboard, Component c)
+    private static Rectangle edges(Component keyboard, Component c)
     {
         return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), keyboard);
     }
 
-    private static void layOut(java.awt.Container c)
+    private static void layOut(Container c)
     {
         c.doLayout();
 
         for (Component child : c.getComponents())
         {
-            if (child instanceof java.awt.Container) layOut((java.awt.Container) child);
+            if (child instanceof Container) layOut((Container) child);
         }
     }
 
@@ -1672,17 +1649,17 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testExportCountsEndsTheProtocolRowUnderTheLastKey() throws Exception
     {
-        AccessoryKeyboard keys = keys();
-        JButton export = (JButton) field("exportActuationsButton");
-        JRadioButton mm2 = (JRadioButton) field("MM2");
-        java.awt.Container panel = (java.awt.Container) field("KeyboardPanel");
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
+        JButton export = MainWindow.part(ui, "exportActuationsButton");
+        JRadioButton mm2 = MainWindow.part(ui, "MM2");
+        Container panel = MainWindow.part(ui, "KeyboardPanel");
 
         int[] at = Components.onTheEventThread(() ->
         {
             Component lastKey = keys.half(AccessoryKeyboard.COLUMNS, false).getParent().getParent();
-            java.awt.Rectangle button = SwingUtilities.convertRectangle(export.getParent(), export.getBounds(), panel);
-            java.awt.Rectangle key = SwingUtilities.convertRectangle(lastKey.getParent(), lastKey.getBounds(), panel);
-            java.awt.Rectangle radio = SwingUtilities.convertRectangle(mm2.getParent(), mm2.getBounds(), panel);
+            Rectangle button = SwingUtilities.convertRectangle(export.getParent(), export.getBounds(), panel);
+            Rectangle key = SwingUtilities.convertRectangle(lastKey.getParent(), lastKey.getBounds(), panel);
+            Rectangle radio = SwingUtilities.convertRectangle(mm2.getParent(), mm2.getBounds(), panel);
 
             return new int[] {button.x + button.width, key.x + key.width, button.y + button.height / 2, radio.y,
                 radio.y + radio.height, button.width};
@@ -1692,7 +1669,7 @@ public class testDrivingFromTheKeyboard
         assertEquals(at[0], at[1], "Export Counts ends at x " + at[0] + ", the last key column at x " + at[1]);
         assertTrue(at[2] >= at[3] && at[2] <= at[4], "Export Counts is not on the MM2/DCC row: its middle is at y "
             + at[2] + ", MM2 from " + at[3] + " to " + at[4]);
-        assertEquals(export.getFont().getStyle(), java.awt.Font.BOLD, "Export Counts is not bold, as buttons are");
+        assertEquals(export.getFont().getStyle(), Font.BOLD, "Export Counts is not bold, as buttons are");
         assertEquals(export.getFont().getSize(), 12, "Export Counts is not 12 point, as buttons are");
     }
 
@@ -1707,12 +1684,12 @@ public class testDrivingFromTheKeyboard
     public void testExportCountsSavesEachAccessorysCount() throws Exception
     {
         goToPage(1);
-        chooseProtocol(false);
+        MainWindow.chooseAccessoryProtocol(ui, false);
 
         int address = 9;
         MarklinAccessory acc = clickedAndCounted(address);
 
-        java.io.File chosen = java.io.File.createTempFile("tc-actuations", ".csv");
+        File chosen = File.createTempFile("tc-actuations", ".csv");
 
         assertTrue(chosen.delete(), "precondition: the temporary file could not be cleared");
 
@@ -1720,7 +1697,7 @@ public class testDrivingFromTheKeyboard
 
         try (Answering answering = Answering.start(message -> null).choosing(chosen))
         {
-            JButton export = (JButton) field("exportActuationsButton");
+            JButton export = MainWindow.part(ui, "exportActuationsButton");
 
             SwingUtilities.invokeLater(export::doClick);
 
@@ -1730,13 +1707,12 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            if (folder == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folder);
+            SandboxedWindow.putTheFolderBack(folder);
         }
 
         try
         {
-            List<String> lines = java.nio.file.Files.readAllLines(chosen.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            List<String> lines = Files.readAllLines(chosen.toPath(), StandardCharsets.UTF_8);
 
             assertEquals(lines.get(0), "Name,Address,Protocol,Type,Actuations", "the file's header");
 
@@ -1762,25 +1738,24 @@ public class testDrivingFromTheKeyboard
     public void testAKeyHasNoCountTooltip() throws Exception
     {
         goToPage(1);
-        chooseProtocol(false);
+        MainWindow.chooseAccessoryProtocol(ui, false);
 
         int address = 11;
 
         click(address, true);
 
-        assertNotNull(model.getAccessoryByAddressIfPresent(address, Accessory.accessoryDecoderType.MM2),
-            "precondition: the click made no accessory");
+        accessoryAt(address);
 
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         try
         {
             List<String> said = Components.onTheEventThread(() ->
             {
                 int key = keys.keyOf(address);
-                List<String> out = new java.util.ArrayList<>();
+                List<String> out = new ArrayList<>();
 
-                for (javax.swing.JComponent c : new javax.swing.JComponent[] {keys.half(key, true), keys.half(key, false),
+                for (JComponent c : new JComponent[] {keys.half(key, true), keys.half(key, false),
                     keys.number(key)})
                 {
                     String tip = c.getToolTipText(new MouseEvent(c, MouseEvent.MOUSE_MOVED, 0, 0, 2, 2, 0, false));
@@ -1810,25 +1785,22 @@ public class testDrivingFromTheKeyboard
     public void testShowCountsPutsEachKeysCountOnIt() throws Exception
     {
         goToPage(1);
-        chooseProtocol(false);
+        MainWindow.chooseAccessoryProtocol(ui, false);
 
         int address = 13;
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
-        AccessoryKeyboard keys = keys();
+        JCheckBox box = MainWindow.part(ui, "showCountsBox");
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         assertFalse(box.isSelected(), "Show Counts is ticked before anyone ticked it");
 
         click(address, true);
 
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
-            Accessory.accessoryDecoderType.MM2);
+        MarklinAccessory acc = accessoryAt(address);
 
-        assertNotNull(acc, "precondition: the click made no accessory");
+        int key = keyOf(address);
+        BufferedImage unticked = paintedKey(keys, key);
 
-        int key = Components.onTheEventThread(() -> keys.keyOf(address));
-        java.awt.image.BufferedImage unticked = paintedKey(keys, key);
-
-        assertEquals(countsShown(keys), new java.util.HashMap<>(), "unticked, keys show counts");
+        assertEquals(countsShown(keys), new HashMap<>(), "unticked, keys show counts");
 
         try
         {
@@ -1838,17 +1810,17 @@ public class testDrivingFromTheKeyboard
             assertTrue(TrainControlUI.getPrefs().getBoolean(Preference.KEYBOARD_COUNTS.key, false),
                 "ticking Show Counts was not kept");
 
-            Map<Integer, String> stored = new java.util.HashMap<>();
+            Map<Integer, String> stored = new HashMap<>();
 
             for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
             {
-                Accessory a = model.getAccessoryByAddressIfPresent(i, Accessory.accessoryDecoderType.MM2);
+                Accessory a = model.getAccessoryByAddressIfPresent(i, accessoryDecoderType.MM2);
 
                 stored.put(i, String.valueOf(a == null ? 0 : a.getNumActuations()));
             }
 
             assertEquals(countsShown(keys), stored, "ticked, the keys do not show the stored counts");
-            assertFalse(java.util.Arrays.equals(pixels(unticked), pixels(paintedKey(keys, key))),
+            assertFalse(Arrays.equals(pixels(unticked), pixels(paintedKey(keys, key))),
                 "ticked, nothing new is painted on the key for " + address);
 
             echoed(acc);
@@ -1859,7 +1831,7 @@ public class testDrivingFromTheKeyboard
             assertTrue(repaintedByPress(keys, box), "unticking Show Counts did not repaint the keys");
             Components.settle();
 
-            assertEquals(countsShown(keys), new java.util.HashMap<>(), "unticked again, keys still show counts");
+            assertEquals(countsShown(keys), new HashMap<>(), "unticked again, keys still show counts");
         }
         finally
         {
@@ -1871,21 +1843,21 @@ public class testDrivingFromTheKeyboard
     }
 
     /** Presses the box on the event thread and tells whether the keyboard was asked to repaint, as a user's click does. */
-    private static boolean repaintedByPress(AccessoryKeyboard keys, javax.swing.JCheckBox box) throws Exception
+    private static boolean repaintedByPress(AccessoryKeyboard keys, JCheckBox box) throws Exception
     {
         Components.settle();
 
         final boolean[] asked = new boolean[1];
-        javax.swing.RepaintManager before = javax.swing.RepaintManager.currentManager(keys);
+        RepaintManager before = RepaintManager.currentManager(keys);
 
         try
         {
             return Components.onTheEventThread(() ->
             {
-                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                RepaintManager.setCurrentManager(new RepaintManager()
                 {
                     @Override
-                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
                     {
                         if (c == keys) asked[0] = true;
 
@@ -1899,12 +1871,7 @@ public class testDrivingFromTheKeyboard
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(before);
-
-                return null;
-            });
+            Components.run(() -> RepaintManager.setCurrentManager(before));
         }
     }
 
@@ -1919,16 +1886,16 @@ public class testDrivingFromTheKeyboard
     public void testResetCountsAsksAndYesClears() throws Exception
     {
         goToPage(1);
-        chooseProtocol(false);
+        MainWindow.chooseAccessoryProtocol(ui, false);
 
         int address = 15;
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
-        JButton reset = (JButton) field("resetActuationsButton");
-        AccessoryKeyboard keys = keys();
+        JCheckBox box = MainWindow.part(ui, "showCountsBox");
+        JButton reset = MainWindow.part(ui, "resetActuationsButton");
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         MarklinAccessory acc = clickedAndCounted(address);
         int counted = acc.getNumActuations();
-        int key = Components.onTheEventThread(() -> keys.keyOf(address));
+        int key = keyOf(address);
 
         try
         {
@@ -1967,7 +1934,7 @@ public class testDrivingFromTheKeyboard
             String row = acc.getName() + "," + address + ",MM2," + Accessory.accessoryTypeToPrettyString(acc.getType())
                 + ",0";
 
-            assertTrue(java.util.Arrays.asList(model.exportAccessoryActuationsToCSV().split("\n")).contains(row),
+            assertTrue(Arrays.asList(model.exportAccessoryActuationsToCSV().split("\n")).contains(row),
                 "after Yes, Export Counts has no row " + row);
         }
         finally
@@ -1988,9 +1955,9 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception
     {
-        int standard = (Integer) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
-        JButton export = (JButton) field("exportActuationsButton");
-        JButton reset = (JButton) field("resetActuationsButton");
+        int standard = (Integer) Reflect.get(AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
+        JButton export = MainWindow.part(ui, "exportActuationsButton");
+        JButton reset = MainWindow.part(ui, "resetActuationsButton");
 
         showing(export);
 
@@ -2000,15 +1967,22 @@ public class testDrivingFromTheKeyboard
         assertEquals(tall[1], standard, "Reset Counts' height");
     }
 
+    /** The accessory a click made at an address of the tab showing, of the protocol chosen. */
+    private static MarklinAccessory accessoryAt(int address)
+    {
+        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address, MainWindow.accessoryProtocol(ui));
+
+        assertNotNull(acc, "precondition: the click made no accessory");
+
+        return acc;
+    }
+
     /** The accessory a click on red makes at an address of the tab showing, once the station's echoes count it. */
     private static MarklinAccessory clickedAndCounted(int address) throws Exception
     {
         click(address, true);
 
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
-            Accessory.accessoryDecoderType.MM2);
-
-        assertNotNull(acc, "precondition: the click made no accessory");
+        MarklinAccessory acc = accessoryAt(address);
         echoed(acc);
 
         return acc;
@@ -2019,8 +1993,8 @@ public class testDrivingFromTheKeyboard
     {
         int before = acc.getNumActuations();
 
-        model.receiveMessage(support.Packets.accessoryEcho(acc, false));
-        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
+        model.receiveMessage(Packets.accessoryEcho(acc, false));
+        model.receiveMessage(Packets.accessoryEcho(acc, true));
 
         assertTrue(waitFor(() -> acc.getNumActuations() > before), "precondition: the echoes did not count");
     }
@@ -2030,7 +2004,7 @@ public class testDrivingFromTheKeyboard
     {
         return Components.onTheEventThread(() ->
         {
-            Map<Integer, String> out = new java.util.HashMap<>();
+            Map<Integer, String> out = new HashMap<>();
 
             for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
             {
@@ -2042,13 +2016,12 @@ public class testDrivingFromTheKeyboard
     }
 
     /** A key as it paints. */
-    private static java.awt.image.BufferedImage paintedKey(AccessoryKeyboard keys, int key)
+    private static BufferedImage paintedKey(AccessoryKeyboard keys, int key)
     {
         return Components.onTheEventThread(() ->
         {
             Component c = keys.half(key, true).getParent().getParent();
-            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(c.getWidth(), c.getHeight(),
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
+            BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
 
             c.paint(image.getGraphics());
 
@@ -2056,7 +2029,7 @@ public class testDrivingFromTheKeyboard
         });
     }
 
-    private static int[] pixels(java.awt.image.BufferedImage image)
+    private static int[] pixels(BufferedImage image)
     {
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
@@ -2075,47 +2048,48 @@ public class testDrivingFromTheKeyboard
 
         assertTrue(waitFor(() -> lit(9, true)), "precondition: red is not lit");
 
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
-        java.awt.Color lightGray = new java.awt.Color(0xF0F0F0);
+        Color lightGray = new Color(0xF0F0F0);
 
-        assertEquals(paintedColor(keys.half(9, true)), new java.awt.Color(0xFF6666), "the lit red half is not the mockup's red");
+        assertEquals(paintedColor(keys.half(9, true)), new Color(0xFF6666), "the lit red half is not the mockup's red");
         assertEquals(paintedColor(keys.half(9, false)), lightGray, "the half not lit is not very light gray");
 
-        support.Mouse.enter(keys.half(9, false));
+        Mouse.enter(keys.half(9, false));
 
-        assertEquals(paintedColor(keys.half(9, false)), new java.awt.Color(0xC8EFC8),
+        assertEquals(paintedColor(keys.half(9, false)), new Color(0xC8EFC8),
             "pointing at the gray half shows no pale hint of green");
 
-        support.Mouse.exit(keys.half(9, false));
+        Mouse.exit(keys.half(9, false));
 
         assertEquals(paintedColor(keys.half(9, false)), lightGray, "the hint stayed after the pointer left");
 
         click(9, false);
 
         assertTrue(waitFor(() -> lit(9, false)), "green is not lit");
-        assertEquals(paintedColor(keys.half(9, false)), new java.awt.Color(0x58C858), "the lit green half is not the mockup's green");
+        assertEquals(paintedColor(keys.half(9, false)), new Color(0x58C858), "the lit green half is not the mockup's green");
         assertEquals(paintedColor(keys.half(9, true)), lightGray, "the red half stayed lit after green was clicked");
 
-        support.Mouse.enter(keys.half(9, true));
+        Mouse.enter(keys.half(9, true));
 
-        assertEquals(paintedColor(keys.half(9, true)), new java.awt.Color(0xFBCACA), "pointing at the gray half shows no pale hint of red");
+        assertEquals(paintedColor(keys.half(9, true)), new Color(0xFBCACA),
+            "pointing at the gray half shows no pale hint of red");
 
-        support.Mouse.exit(keys.half(9, true));
+        Mouse.exit(keys.half(9, true));
     }
 
     /** The color at the middle of a half as it paints. */
-    private static java.awt.Color paintedColor(AbstractButton half) throws Exception
+    private static Color paintedColor(AbstractButton half) throws Exception
     {
         return Components.onTheEventThread(() ->
         {
             half.setSize(22, 26);
 
-            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(22, 26, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            BufferedImage image = new BufferedImage(22, 26, BufferedImage.TYPE_INT_RGB);
 
             half.paint(image.getGraphics());
 
-            return new java.awt.Color(image.getRGB(11, 13));
+            return new Color(image.getRGB(11, 13));
         });
     }
 
@@ -2130,7 +2104,7 @@ public class testDrivingFromTheKeyboard
         int address = powerOffOnTheFirstTab();
 
         boolean was = lit(address, true);
-        boolean state = model.getAccessoryState(address, keyboardProtocol());
+        boolean state = model.getAccessoryState(address, MainWindow.accessoryProtocol(ui));
 
         int mark = wire.mark();
 
@@ -2147,7 +2121,7 @@ public class testDrivingFromTheKeyboard
 
         assertEquals(lit(address, true), was, "Cancel changed the red half");
         assertEquals(lit(address, false), !was, "Cancel changed the green half");
-        assertEquals(model.getAccessoryState(address, keyboardProtocol()), state, "Cancel switched the accessory");
+        assertEquals(model.getAccessoryState(address, MainWindow.accessoryProtocol(ui)), state, "Cancel switched the accessory");
 
         assertTrue(wire.accessoryCommandsSince(mark, uidOf(address)).isEmpty(), "Cancel sent the accessory's command");
         assertTrue(wire.systemCommandsSince(mark, CS2Message.CMD_SYSSUB_GO).isEmpty(), "Cancel turned the power on");
@@ -2169,9 +2143,10 @@ public class testDrivingFromTheKeyboard
 
         pressAnsweringWith(address, !was, I18n.t("layout.ui.optionProceed"));
 
-        assertTrue(waitFor(() -> model.getAccessoryState(address, keyboardProtocol()) == !was),
+        assertTrue(waitFor(() -> model.getAccessoryState(address, MainWindow.accessoryProtocol(ui)) == !was),
             "Proceed did not switch the accessory");
-        assertTrue(waitFor(() -> lastAccessory(mark, address) == (was ? 1 : 0)), "Proceed sent no command: " + wire.since(mark));
+        assertTrue(waitFor(() -> lastAccessory(mark, address) == positionOf(!was)),
+            "Proceed sent no command: " + wire.since(mark));
         assertTrue(wire.systemCommandsSince(mark, CS2Message.CMD_SYSSUB_GO).isEmpty(), "Proceed turned the power on");
     }
 
@@ -2191,7 +2166,7 @@ public class testDrivingFromTheKeyboard
 
         pressAnsweringWith(address, !was, I18n.t("layout.ui.optionTurnPowerOnAndProceed"));
 
-        assertTrue(waitFor(() -> lastAccessory(mark, address) == (was ? 1 : 0)), "the accessory's command was not sent");
+        assertTrue(waitFor(() -> lastAccessory(mark, address) == positionOf(!was)), "the accessory's command was not sent");
 
         List<Sent> sent = wire.sentSince(mark);
 
@@ -2215,9 +2190,9 @@ public class testDrivingFromTheKeyboard
      * What an action sends to one accessory, as the station would be sent it, read at `exec`: the log collapses a line
      * repeated twice running, so it cannot count a re-fire.  Waits for the first command, then a moment for any more.
      */
-    private static List<Integer> sentWhile(int address, ThrowingRunnable action) throws Exception
+    private static List<Integer> sentWhile(int address, Components.Action action) throws Exception
     {
-        final List<CS2Message> seen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final List<CS2Message> seen = Collections.synchronizedList(new ArrayList<>());
 
         model.setSentMessageObserver(seen::add);
 
@@ -2225,7 +2200,7 @@ public class testDrivingFromTheKeyboard
         {
             action.run();
 
-            waitFor(() -> !support.AccessoryCommands.positionsTo(seen, uidOf(address)).isEmpty());
+            waitFor(() -> !AccessoryCommands.positionsTo(seen, uidOf(address)).isEmpty());
 
             keySendingHasFinished();
         }
@@ -2234,12 +2209,7 @@ public class testDrivingFromTheKeyboard
             model.setSentMessageObserver(null);
         }
 
-        return support.AccessoryCommands.positionsTo(seen, uidOf(address));
-    }
-
-    private interface ThrowingRunnable
-    {
-        void run() throws Exception;
+        return AccessoryCommands.positionsTo(seen, uidOf(address));
     }
 
     /** Lets the event thread finish, then waits for the thread a key click hands its command to. */
@@ -2251,63 +2221,54 @@ public class testDrivingFromTheKeyboard
             "the key's sending thread did not finish");
     }
 
-    /** A click on a half of the key for an address on the tab showing, as the operator's click does. */
-    private static void click(int address, boolean red) throws Exception
+    /** What the railway is sent for a color: 0 for red, the turned position, and 1 for green. */
+    private static int positionOf(boolean red)
     {
-        AccessoryKeyboard keys = keys();
+        return red ? 0 : 1;
+    }
+
+    /** The key for an address on the tab showing. */
+    private static int keyOf(int address)
+    {
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
         int key = Components.onTheEventThread(() -> keys.keyOf(address));
 
         assertTrue(key > 0, "address " + address + " is not on the tab showing");
 
-        Components.press(keys.half(key, red));
+        return key;
+    }
+
+    /** A click on a half of the key for an address on the tab showing, as the operator's click does. */
+    private static void click(int address, boolean red) throws Exception
+    {
+        Components.press(MainWindow.accessoryKeys(ui).half(keyOf(address), red));
         Components.settle();
     }
 
     /** A real click on the number of the key for an address on the tab showing. */
     private static void clickNumber(int address) throws Exception
     {
-        AccessoryKeyboard keys = keys();
-        int key = Components.onTheEventThread(() -> keys.keyOf(address));
-
-        assertTrue(key > 0, "address " + address + " is not on the tab showing");
-
-        support.Mouse.click(keys.number(key));
+        Mouse.click(MainWindow.accessoryKeys(ui).number(keyOf(address)));
         Components.settle();
     }
 
     /** Whether the red or the green half of an address's key is the lit one. */
     private static boolean lit(int address, boolean red)
     {
-        AccessoryKeyboard keys = keys0();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         return Components.onTheEventThread(() -> keys.isLit(keys.keyOf(address), red));
     }
 
     private static void goToPage(int page) throws Exception
     {
-        AccessoryKeyboard keys = keys();
+        AccessoryKeyboard keys = MainWindow.accessoryKeys(ui);
 
         Components.press(keys.tab(page));
 
         assertTrue(waitFor(() -> keys.getPage() == page), "tab " + page + " did not come forward");
 
         Components.settle();
-    }
-
-    private static void chooseProtocol(boolean dcc) throws Exception
-    {
-        Components.press((AbstractButton) field(dcc ? "DCC" : "MM2"));
-        Components.settle();
-    }
-
-    private static AccessoryKeyboard keys() throws Exception
-    {
-        return (AccessoryKeyboard) field("keyboardKeys");
-    }
-
-    private static AccessoryKeyboard keys0()
-    {
-        return (AccessoryKeyboard) field0("keyboardKeys");
     }
 
     /** The key clicked and the question it asks answered by pressing the named option; fails when nothing is asked. */
@@ -2343,40 +2304,36 @@ public class testDrivingFromTheKeyboard
         model.receiveMessage(new CS2Message(command.getCommand(), command.getHash(), true, command.getData()));
     }
 
-    /** The accessory keyboard's protocol, as its radio buttons show it. */
-    private static Accessory.accessoryDecoderType keyboardProtocol()
-    {
-        JRadioButton dcc = (JRadioButton) field0("DCC");
-        JRadioButton mm2 = (JRadioButton) field0("MM2");
-
-        return Accessory.stringToAccessoryDecoderType(dcc.isSelected() ? dcc.getText() : mm2.getText());
-    }
-
     private static int uidOf(int address)
     {
-        return MarklinAccessory.UIDfromAddress(address - 1, keyboardProtocol());
+        return MarklinAccessory.UIDfromAddress(address - 1, MainWindow.accessoryProtocol(ui));
     }
 
     /** The last position sent to an accessory since a mark: 0 turned, 1 straight, -1 none. */
     private static int lastAccessory(int mark, int address)
     {
-        List<Sent> sent = wire.accessoryCommandsSince(mark, uidOf(address));
+        Sent last = last(wire.accessoryCommandsSince(mark, uidOf(address)));
 
-        return sent.isEmpty() ? -1 : sent.get(sent.size() - 1).fifth();
+        return last == null ? -1 : last.fifth();
     }
 
     private static int lastDirection(int mark, MarklinLocomotive loc)
     {
-        List<Sent> sent = wire.directionCommandsSince(mark, loc.getIntUID());
+        Sent last = last(wire.directionCommandsSince(mark, loc.getIntUID()));
 
-        return sent.isEmpty() ? -1 : sent.get(sent.size() - 1).fifth();
+        return last == null ? -1 : last.fifth();
     }
 
     private static int lastSpeed(int mark, MarklinLocomotive loc)
     {
-        List<Sent> sent = wire.speedCommandsSince(mark, loc.getIntUID());
+        Sent last = last(wire.speedCommandsSince(mark, loc.getIntUID()));
 
-        return sent.isEmpty() ? -1 : sent.get(sent.size() - 1).speed();
+        return last == null ? -1 : last.speed();
+    }
+
+    private static Sent last(List<Sent> sent)
+    {
+        return sent.isEmpty() ? null : sent.get(sent.size() - 1);
     }
 
     /** The last state sent for one function since a mark: 1 on, 0 off, -1 none. */
@@ -2412,38 +2369,37 @@ public class testDrivingFromTheKeyboard
      * MUTATION: swap Y and Z in the TrainControlUI constructor's QWERTY order, and the keys and labels lie out of order.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testEveryLetterAndFunctionKeepsItsOwnButtonsSliderAndLabel() throws Exception
     {
-        Map<JToggleButton, Integer> functions = (Map<JToggleButton, Integer>) field("functionMapping");
-        Map<Integer, JToggleButton> numbers = (Map<Integer, JToggleButton>) field("rFunctionMapping");
+        Map<JToggleButton, Integer> functions = MainWindow.part(ui, "functionMapping");
+        Map<Integer, JToggleButton> numbers = MainWindow.part(ui, "rFunctionMapping");
 
         assertEquals(functions.size(), 32, "the function buttons");
         assertEquals(numbers.size(), 32, "the function numbers");
 
         for (int i = 0; i < 32; i++)
         {
-            assertEquals(functions.get(field("F" + i)), Integer.valueOf(i), "F" + i + "'s number");
-            assertTrue(numbers.get(i) == field("F" + i), "function " + i + "'s button");
+            assertEquals(functions.get(MainWindow.<Object>part(ui, "F" + i)), Integer.valueOf(i), "F" + i + "'s number");
+            assertTrue(numbers.get(i) == MainWindow.part(ui, "F" + i), "function " + i + "'s button");
         }
 
-        Map<JButton, JSlider> sliders = (Map<JButton, JSlider>) field("sliderMapping");
-        Map<JSlider, JButton> keysOf = (Map<JSlider, JButton>) field("rSliderMapping");
-        Map<JButton, ?> labels = (Map<JButton, ?>) field("labelMapping");
+        Map<JButton, JSlider> sliders = MainWindow.part(ui, "sliderMapping");
+        Map<JSlider, JButton> keysOf = MainWindow.part(ui, "rSliderMapping");
+        Map<JButton, ?> labels = MainWindow.part(ui, "labelMapping");
 
-        assertEquals(letters().size(), 26, "the key codes");
+        assertEquals(MainWindow.<Map<Integer, JButton>>part(ui, "buttonMapping").size(), 26, "the key codes");
         assertEquals(sliders.size(), 26, "the sliders");
         assertEquals(keysOf.size(), 26, "the sliders' keys");
         assertEquals(labels.size(), 26, "the labels");
 
         for (char c = 'A'; c <= 'Z'; c++)
         {
-            Object button = field(c + "Button");
+            Object button = MainWindow.part(ui, c + "Button");
 
-            assertTrue(letters().get(KeyEvent.VK_A + c - 'A') == button, c + "'s key code");
-            assertTrue(sliders.get(button) == field(c + "Slider"), c + "'s slider");
-            assertTrue(keysOf.get(field(c + "Slider")) == button, c + "'s slider's key");
-            assertTrue(labels.get(button) == field(c + "Label"), c + "'s label");
+            assertTrue(MainWindow.key(ui, KeyEvent.VK_A + c - 'A') == button, c + "'s key code");
+            assertTrue(sliders.get(button) == MainWindow.part(ui, c + "Slider"), c + "'s slider");
+            assertTrue(keysOf.get(MainWindow.<Object>part(ui, c + "Slider")) == button, c + "'s slider's key");
+            assertTrue(labels.get(button) == MainWindow.part(ui, c + "Label"), c + "'s label");
         }
 
         StringBuilder order = new StringBuilder();
@@ -2458,7 +2414,7 @@ public class testDrivingFromTheKeyboard
     {
         for (char c = 'A'; c <= 'Z'; c++)
         {
-            if (field(c + "Button") == key) return c - 'A';
+            if (MainWindow.<Object>part(ui, c + "Button") == key) return c - 'A';
         }
 
         return -1;
@@ -2467,40 +2423,21 @@ public class testDrivingFromTheKeyboard
     /** The tabbed pane that holds the keyboard, where the window's key map listens. */
     private static Component keyboard()
     {
-        return (Component) field0("KeyboardTab");
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Integer, JButton> letters() throws Exception
-    {
-        return (Map<Integer, JButton>) field("buttonMapping");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static JSlider sliderOf(int key) throws Exception
-    {
-        return ((Map<JButton, JSlider>) field("sliderMapping")).get(letters().get(key));
+        return MainWindow.keyboard(ui);
     }
 
     /** Puts a locomotive on a letter of the page showing, as the selector does once the letter is chosen. */
     private static void put(int key, Locomotive loc) throws Exception
     {
-        JButton button = letters().get(key);
+        JButton button = MainWindow.key(ui, key);
 
         Keys.press(keyboard(), key);
 
-        assertTrue(waitFor(() -> field0("currentButton") == button), "precondition: the letter did not choose its key");
+        assertTrue(waitFor(() -> MainWindow.chosenKey(ui) == button), "precondition: the letter did not choose its key");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getButtonLocomotive(button) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
         });
 
         assertTrue(waitFor(() -> ui.getButtonLocomotive(button) == loc), "precondition: the locomotive is not on its key");
@@ -2514,18 +2451,6 @@ public class testDrivingFromTheKeyboard
         assertTrue(waitFor(() -> ui.getActiveLoc() == loc), "precondition: pressing the letter did not show its train");
 
         Components.settle();
-    }
-
-    private static Object field0(String name)
-    {
-        try
-        {
-            return field(name);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static boolean waitFor(BooleanSupplier condition)
@@ -2550,11 +2475,11 @@ public class testDrivingFromTheKeyboard
     {
         showing(slider);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             BasicSliderUI look = (BasicSliderUI) slider.getUI();
 
-            java.awt.Rectangle thumb = (java.awt.Rectangle) Reflect.get(BasicSliderUI.class, look, "thumbRect");
+            Rectangle thumb = (Rectangle) Reflect.get(BasicSliderUI.class, look, "thumbRect");
 
             boolean across = slider.getOrientation() == JSlider.HORIZONTAL;
 
@@ -2562,7 +2487,7 @@ public class testDrivingFromTheKeyboard
             int fromY = thumb.y + thumb.height / 2;
 
             // Protected in BasicSliderUI: where the look and feel itself puts a value
-            java.lang.reflect.Method at =
+            Method at =
                 Reflect.method(BasicSliderUI.class, across ? "xPositionForValue" : "yPositionForValue", int.class);
 
             int toX = across ? (Integer) at.invoke(look, toValue) : fromX;
@@ -2578,8 +2503,6 @@ public class testDrivingFromTheKeyboard
                 toX, toY, 0, false, MouseEvent.NOBUTTON));
             slider.dispatchEvent(new MouseEvent(slider, MouseEvent.MOUSE_RELEASED, now + 60, 0,
                 toX, toY, 1, false, MouseEvent.BUTTON1));
-
-            return null;
         });
 
         Components.settle();
@@ -2591,12 +2514,10 @@ public class testDrivingFromTheKeyboard
      */
     private static void doubleRightClick(final Component on)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
                 on.getWidth() / 2, on.getHeight() / 2, 2, false, MouseEvent.BUTTON3));
-
-            return null;
         });
 
         Components.settle();

@@ -10,13 +10,12 @@ import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.Util;
-import support.Reflect;
 
 /**
- * The jar still built for Java 8 looks and remembers the same on Java 9 and later (FR-236): the window is scaled once,
- * not by Java and again by the application, and what Java 8 read in the machine's own code page (the folder key the
- * settings are saved under, a CSV that is not UTF-8) is still read in it where Java 18 and later default to UTF-8.
- * Java 18 is stood in for by setting `native.encoding`, the property it names the machine's code page in.
+ * The jar still built for Java 8 remembers the same on Java 9 and later (FR-236): what Java 8 read in the machine's own
+ * code page (the folder key the settings are saved under, a CSV that is not UTF-8) is still read in it where Java 18 and
+ * later default to UTF-8.  Java 18 is stood in for by setting `native.encoding`, the property it names the machine's
+ * code page in.  That the window is scaled once is `testApplicationLook`'s.
  */
 public class testANewerJavaKeepsWhatJava8Had
 {
@@ -29,34 +28,6 @@ public class testANewerJavaKeepsWhatJava8Had
     private static final String HERE = new File("").getAbsolutePath();
     private static final String IN_UTF8 = key(HERE, StandardCharsets.UTF_8);
     private static final String IN_NATIVE = key(HERE, StandardCharsets.UTF_16LE);
-
-    /**
-     * On Java 8 the scale is the display's, as before; on Windows, where Java 9 and later scale the window themselves,
-     * it is 1, so 125% is drawn at 125% and not at about 156%.  On a Mac or Linux the dpi is not the display's scale,
-     * so Java 9 and later keep 3.1.0's dpi / 96 there.
-     *
-     * MUTATION: `!javaScales` for `!(javaScales && windows)` in `ApplicationLook.uiScaleFor`, and a Mac's scale
-     * changes.
-     */
-    @Test(timeOut = 60000)
-    public void testTheWindowIsScaledOnceOnEveryJava() throws Exception
-    {
-        java.lang.reflect.Method scale = Reflect.method(org.traincontrol.gui.widgets.ApplicationLook.class,
-            "uiScaleFor", int.class, boolean.class, boolean.class);
-
-        int[] dpis = {96, 120, 144, 0};
-        String[] display = {"1.0", "1.25", "1.5", "1.0"};
-
-        for (int i = 0; i < dpis.length; i++)
-        {
-            assertEquals(scale.invoke(null, dpis[i], false, true), display[i], "Java 8's scale at " + dpis[i] + " dpi");
-            assertEquals(scale.invoke(null, dpis[i], false, false), display[i], "Java 8's scale off Windows");
-            assertEquals(scale.invoke(null, dpis[i], true, false), display[i],
-                "off Windows, Java 9 and later no longer get 3.1.0's scale at " + dpis[i] + " dpi");
-            assertEquals(scale.invoke(null, dpis[i], true, true), "1.0",
-                "where Java scales the window itself, the application adds a scale of its own at " + dpis[i] + " dpi");
-        }
-    }
 
     /**
      * A folder is keyed by its path in the machine's code page, as on Java 8: Java 21 hashed the Danish folder in UTF-8,

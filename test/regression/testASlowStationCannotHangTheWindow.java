@@ -178,8 +178,8 @@ public class testASlowStationCannotHangTheWindow
 
             while (call.find())
             {
-                String line = testNothingOnTheEventThreadTakesTheRailwaysMonitor.lineAround(text, call.start());
-                String member = testNothingOnTheEventThreadTakesTheRailwaysMonitor.memberAround(text, call.start());
+                String line = SourceOf.lineAround(text, call.start());
+                String member = SourceOf.memberAround(text, call.start());
                 String before = text.substring(text.lastIndexOf('\n', call.start()) + 1, call.start());
 
                 // A declaration of a reaching method is not a call, and its own body is checked at its callers
@@ -214,7 +214,7 @@ public class testASlowStationCannotHangTheWindow
             {
                 String body = memberText(text, read.start());
                 String key = fileName(file.getKey()) + "#"
-                    + testNothingOnTheEventThreadTakesTheRailwaysMonitor.memberAround(text, read.start());
+                    + SourceOf.memberAround(text, read.start());
                 String what = read.group();
                 boolean timed;
 
@@ -222,7 +222,7 @@ public class testASlowStationCannotHangTheWindow
                 else if (what.contains("Socket")) timed = body.matches("(?s).*\\.connect\\s*\\([^;]*,.*")
                     && sets(body, "setSoTimeout");
                 else if (what.contains("receive")) timed = sets(body, "setSoTimeout");
-                else if (what.contains("openStream")) timed = testNothingOnTheEventThreadTakesTheRailwaysMonitor
+                else if (what.contains("openStream")) timed = SourceOf
                     .lineAround(text, read.start()).contains("getResource(");
                 else timed = body.contains("openWithTimeouts(");
 
@@ -257,7 +257,7 @@ public class testASlowStationCannotHangTheWindow
     {
         int from = code.lastIndexOf('\n', at) + 1;
 
-        while (from > 0 && testNothingOnTheEventThreadTakesTheRailwaysMonitor.declaredName(lineFrom(code, from)) == null)
+        while (from > 0 && SourceOf.declaredName(lineFrom(code, from)) == null)
         {
             from = code.lastIndexOf('\n', from - 2) + 1;
         }
@@ -265,7 +265,7 @@ public class testASlowStationCannotHangTheWindow
         int to = code.indexOf('\n', at) + 1;
 
         while (to > 0 && to < code.length()
-            && testNothingOnTheEventThreadTakesTheRailwaysMonitor.declaredName(lineFrom(code, to)) == null)
+            && SourceOf.declaredName(lineFrom(code, to)) == null)
         {
             to = code.indexOf('\n', to) + 1;
         }

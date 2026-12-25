@@ -1,22 +1,26 @@
 package core;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import java.util.Set;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
+import support.LayoutSandbox;
+import support.TestStation;
+import static org.testng.Assert.*;
 
 /**
  * Where a train actually goes, counted, against the operator's own railway (MT-231, OB-156).  This counts DECISIONS,
@@ -33,6 +37,8 @@ public class testStationPriorityDistribution
     private static final String A = "BottomMainA";
     private static final String B = "BottomMainB";
     private static final String C = "BottomMainC";
+
+    private static final String[] THE_THREE = {A, B, C};
 
     /** Where the train stands for every sample. */
     private static final String FROM = "Tunnel";
@@ -52,7 +58,11 @@ public class testStationPriorityDistribution
     private static MarklinControlStation model;
 
     /** A throwaway copy of the fixture layout, so building a model cannot open the real railway. */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
+
+    /** The train the snapshot stands at FROM, one of Adam's own, and its length before this class wrote over it. */
+    private static Locomotive borrowed;
+    private static Integer lengthWas;
 
     /**
      * BEFORE THE MODEL, not just before a window (OB-111): `MarklinControlStation.init` reads the saved layout-path
@@ -61,61 +71,26 @@ public class testStationPriorityDistribution
     @BeforeClass
     public void connect() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
     }
 
     @AfterClass(alwaysRun = true)
     public void disconnect() throws Exception
     {
-        // PUT BACK: `init()` opens Adam's own locomotive database, so a length set on whatever the snapshot parks at
-        // FROM would outlive the run.
-        giveTheLengthsBack();
-
         if (model != null) model.stop();
 
         if (sandbox != null) sandbox.close();
     }
-    /**
-     * The lengths this class has changed on Adam's own locomotives, and what they were: `init` opens his real
-     * locomotive database and the sandbox does not freeze it.
-     */
-    private static final java.util.Map<org.traincontrol.base.Locomotive, Integer> LENGTHS_WE_CHANGED =
-        new java.util.LinkedHashMap<>();
-
-    /**
-     * Remembers a borrowed train's length before this class writes over it; the FIRST value wins, so a train measured
-     * twice goes back to what it was before the first change.
-     */
-    private static void borrowTheLengthOf(org.traincontrol.base.Locomotive loc)
+    /** `init()` opens Adam's own locomotive database, which the sandbox does not freeze: a length would outlive the run. */
+    @AfterMethod(alwaysRun = true)
+    public void giveTheLengthBack()
     {
-        if (loc == null || LENGTHS_WE_CHANGED.containsKey(loc)) return;
+        if (borrowed != null) borrowed.setTrainLength(lengthWas == null ? 0 : lengthWas);
 
-        LENGTHS_WE_CHANGED.put(loc, loc.getTrainLength());
+        borrowed = null;
     }
-
-    /**
-     * Puts every borrowed length back, each on its own so one failure does not keep the others borrowed (a length left
-     * behind is silent).
-     */
-    private static void giveTheLengthsBack()
-    {
-        for (java.util.Map.Entry<org.traincontrol.base.Locomotive, Integer> was
-             : LENGTHS_WE_CHANGED.entrySet())
-        {
-            try
-            {
-                was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
-            }
-            catch (Exception cannotPutItBack)
-            {
-            }
-        }
-
-        LENGTHS_WE_CHANGED.clear();
-    }
-
 
     /**
      * A rule that respects priority never leaves the highest band that has somewhere to go (OB-156): twelve
@@ -154,21 +129,21 @@ public class testStationPriorityDistribution
 
             Map<String, Integer> seen = sample(layout, loc);
 
-            String where = "priorities A=" + one[0] + " B=" + one[1] + " C=" + one[2]
-                + ", counted " + seen;
+            String where = whatWasCounted(one[0], one[1], one[2], seen);
 
             for (String station : expected)
             {
-                // A TENTH, as the class javadoc promises and the sibling asserts: a 399-to-1 split is the fixed order
-                // this rules out.
-                assertTrue(seen.getOrDefault(station, 0) >= SAMPLES / 10,
+                int chosen = seen.getOrDefault(station, 0);
+
+                // A tenth: a 399-to-1 split is the fixed order this rules out.
+                assertTrue(chosen >= SAMPLES / 10,
                     station + " shares the highest priority and was chosen "
-                    + seen.getOrDefault(station, 0) + " times in " + SAMPLES + " - so the band is not "
+                    + chosen + " times in " + SAMPLES + " - so the band is not "
                     + "being picked from at random, it is being picked from in some fixed order.  "
                     + where);
             }
 
-            for (String station : new String[] {A, B, C})
+            for (String station : THE_THREE)
             {
                 if (Arrays.asList(expected).contains(station)) continue;
 
@@ -204,10 +179,9 @@ public class testStationPriorityDistribution
 
             Map<String, Integer> seen = sample(layout, loc);
 
-            String where = "priorities A=" + one[0] + " B=" + one[1] + " C=" + one[2]
-                + ", counted " + seen;
+            String where = whatWasCounted(one[0], one[1], one[2], seen);
 
-            for (String station : new String[] {A, B, C})
+            for (String station : THE_THREE)
             {
                 assertTrue(seen.getOrDefault(station, 0) >= SAMPLES / 10,
                     station + " came up fewer than one time in ten, so this rule is still steering by "
@@ -244,6 +218,11 @@ public class testStationPriorityDistribution
             + "under two names: " + blind);
     }
 
+    private static String whatWasCounted(Object a, Object b, Object c, Map<String, Integer> seen)
+    {
+        return "priorities A=" + a + " B=" + b + " C=" + c + ", counted " + seen;
+    }
+
     /** The operator's railway as it was frozen, loaded fresh so no case can leak into the next. */
     private static Layout snapshot() throws Exception
     {
@@ -252,7 +231,7 @@ public class testStationPriorityDistribution
         assertTrue(json.exists(), "the frozen snapshot of the railway is missing: " + json);
 
         Layout layout = Layout.fromJSON(
-            new String(Files.readAllBytes(json.toPath()), java.nio.charset.StandardCharsets.UTF_8),
+            new String(Files.readAllBytes(json.toPath()), StandardCharsets.UTF_8),
             model);
 
         assertTrue(layout.isValid(), "the snapshot did not build into a valid layout");
@@ -266,7 +245,7 @@ public class testStationPriorityDistribution
         // EVERY OTHER TRAIN IS TAKEN OFF THE RAILWAY FIRST: the snapshot has locomotives parked all over it, and a
         // train standing anywhere along the way makes isPathClear refuse the route whatever the priorities say.  The
         // train under test keeps its place.
-        for (org.traincontrol.automation.Point point : layout.getPoints())
+        for (Point point : layout.getPoints())
         {
             if (!FROM.equals(point.getName())) point.setLocomotive(null);
         }
@@ -274,9 +253,9 @@ public class testStationPriorityDistribution
         // WHY A STATION MIGHT NOT COUNT: pickPath skips a destination that is not a station, is switched off, is a
         // reversing point, is not an automatic destination, or has a train standing anywhere on its block.  Any of
         // those makes a station invisible to every rule at once, which reads downstream as "priority is being ignored".
-        for (String name : new String[] {A, B, C})
+        for (String name : THE_THREE)
         {
-            org.traincontrol.automation.Point point = layout.getPoint(name);
+            Point point = layout.getPoint(name);
 
             assertTrue(point.isDestination() && point.isActive() && !point.isReversing()
                     && point.isAutoDestination() && point.getBlockLocomotive() == null,
@@ -291,22 +270,19 @@ public class testStationPriorityDistribution
         // AND THAT A TRAIN LEAVING FROM HERE CAN ACTUALLY GET THERE: Adam named these three because "these are all
         // reachable by a train arriving from tunnel".  If the frozen graph disagrees, every distribution below measures
         // the graph rather than the rule.
-        StringBuilder reach = new StringBuilder();
+        Set<String> reach = new LinkedHashSet<>();
 
         for (String name : new String[] {A, B, C, "BottomMainCPre", "BottomMainCTerm"})
         {
-            if (layout.getPoint(name) == null) continue;
-
-            List<Edge> route = layout.bfs(layout.getPoint(FROM), layout.getPoint(name), null);
-
-            reach.append(name).append(route == null ? "=unreachable " : "=reachable ");
+            if (layout.getPoint(name) != null && layout.bfs(layout.getPoint(FROM), layout.getPoint(name), null) != null)
+                reach.add(name);
         }
 
-        for (String name : new String[] {A, B, C})
+        for (String name : THE_THREE)
         {
-            assertNotNull(layout.bfs(layout.getPoint(FROM), layout.getPoint(name), null),
+            assertTrue(reach.contains(name),
                 name + " cannot be reached from " + FROM + " on the frozen railway, so no rule can "
-                + "ever choose it and the distribution says nothing about priority.  " + reach);
+                + "ever choose it and the distribution says nothing about priority.  Reachable: " + reach);
         }
 
         return layout;
@@ -326,7 +302,8 @@ public class testStationPriorityDistribution
         // isPathClear refused every route to C on length, which has its own tests.  One, not zero: zero means "unknown
         // length", which the rule waves through entirely, and a fixture that turns a rule off tests less than one that
         // satisfies it.
-        borrowTheLengthOf(standing);
+        borrowed = standing;
+        lengthWas = standing.getTrainLength();
 
         standing.setTrainLength(1);
 
@@ -366,7 +343,7 @@ public class testStationPriorityDistribution
 
             String end = path.get(path.size() - 1).getEnd().getName();
 
-            counts.put(end, counts.getOrDefault(end, 0) + 1);
+            counts.merge(end, 1, Integer::sum);
         }
 
         assertFalse(counts.isEmpty(),

@@ -11,8 +11,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.MainWindow;
 import support.Reflect;
 import support.SourceOf;
 
@@ -126,8 +126,8 @@ public class testTheDebugMenuSwitchesTheEcho
     @Test
     public void testAPowerCutAtTheStationShowsInTheWindow() throws Exception
     {
-        final javax.swing.AbstractButton off = (javax.swing.AbstractButton) windowField("PowerOff");
-        final javax.swing.AbstractButton on = (javax.swing.AbstractButton) windowField("OnButton");
+        final javax.swing.AbstractButton off = (javax.swing.AbstractButton) MainWindow.part(ui, "PowerOff");
+        final javax.swing.AbstractButton on = (javax.swing.AbstractButton) MainWindow.part(ui, "OnButton");
 
         try
         {
@@ -170,7 +170,7 @@ public class testTheDebugMenuSwitchesTheEcho
 
         assertNotNull(turnout, "precondition: the scenario's turnout, accessory 1, is not in the model");
 
-        final org.traincontrol.gui.accessory.AccessoryKeyboard key = (org.traincontrol.gui.accessory.AccessoryKeyboard) windowField("keyboardKeys");
+        final org.traincontrol.gui.accessory.AccessoryKeyboard key = (org.traincontrol.gui.accessory.AccessoryKeyboard) MainWindow.part(ui, "keyboardKeys");
 
         assertEquals(support.Components.onTheEventThread(() -> key.numberOf(1)), "1", "precondition: the keyboard does not show"
             + " accessory 1 on its first key");
@@ -363,11 +363,6 @@ public class testTheDebugMenuSwitchesTheEcho
         }
 
         return false;
-    }
-
-    private static Object windowField(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 
     private static boolean enabled(javax.swing.AbstractButton button)

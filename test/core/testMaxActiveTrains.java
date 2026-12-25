@@ -9,7 +9,6 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
 
 /**
@@ -39,42 +38,8 @@ public class testMaxActiveTrains
     }
 
     /**
-     * A second train is refused while the first has locked a route but has not yet set off; the routes do not touch, so
-     * only the cap can say no.
-     */
-    @Test
-    public void testATrainThatHasClaimedARouteCounts() throws Exception
-    {
-        Layout layout = twoSeparateRoutes();
-
-        layout.setMaxActiveTrains(1);
-
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
-
-        // running, with nothing to run: the cap is only enforced during autonomous operation, and
-        // this layout has no locomotives assigned, so no threads start
-        layout.runLocomotives();
-
-        try
-        {
-            assertTrue(layout.configureAndLockPath(routeOne(layout), first),
-                "the first train's route should lock - if this fails the rest proves nothing");
-
-            assertFalse(layout.isPathClear(routeTwo(layout), second, false),
-                "a second train was allowed out under a cap of one, because the first had locked its "
-                + "route and was still waiting for its accessories to confirm - which is seconds, not "
-                + "microseconds.  The cap counted only trains already registered as running");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
-    }
-
-    /**
-     * And a cap of two still lets the second train out: a fix that simply refused the second train would pass the test
-     * above and halve the railway.
+     * A cap of two still lets the second train out: a fix that simply refused the second train would pass a claim that
+     * asks only for the refusal, and halve the railway.
      */
     @Test
     public void testTheCapStillAllowsWhatItAllows() throws Exception
@@ -157,11 +122,11 @@ public class testMaxActiveTrains
         Locomotive first = model.getLocByName(model.getLocList().get(0));
         Locomotive second = model.getLocByName(model.getLocList().get(1));
 
-        // NOT RUNNING is the whole fixture: nothing else differs from testATrainThatHasClaimedARouteCounts, which
-        // asserts the opposite answer.
+        // NOT RUNNING is the whole fixture: during a run the same second train is refused, as
+        // testAHandSendDuringARunIsNotRefusedByTheCap asserts.
         assertFalse(layout.isAutoRunning(),
             "the layout came up already running, so this is the autonomy case again and the claim"
-            + " below is a copy of testATrainThatHasClaimedARouteCounts asserting the reverse");
+            + " below is the reverse of what testAHandSendDuringARunIsNotRefusedByTheCap asserts");
 
         try
         {
@@ -187,7 +152,8 @@ public class testMaxActiveTrains
      * one reached by the first train's claim, and the second sent by hand down a route that touches nothing: it
      * arrives.
      *
-     * MUTATION: let the cap refuse a train on a hand send again, and this fails.
+     * MUTATION: let the cap refuse a train on a hand send again, and this fails; or leave the routes claimed but not
+     * yet driven out of `trainsUnderway`, and the cap refuses nothing.
      */
     @Test
     public void testAHandSendDuringARunIsNotRefusedByTheCap() throws Exception
@@ -326,8 +292,8 @@ public class testMaxActiveTrains
     private static Layout twoSeparateRoutes() throws Exception
     {
         // The four sensors clear first: the tests share them, and a train an earlier test sent clears its arrival's
-        // sensor from its own thread a moment after that test has ended.
-        long until = System.currentTimeMillis() + 5000;
+        // sensor from its own thread up to 5 seconds after it arrived.
+        long until = System.currentTimeMillis() + 15000;
 
         for (int sensor = 190; sensor <= 193; sensor++)
         {

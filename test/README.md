@@ -4,14 +4,29 @@ The folders, by what a test is FOR rather than by what it happens to import.
 
 | Folder | What lives there | Files |
 |---|---|---|
-| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 201 |
-| `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 150 |
-| `regression/` | Written for one named defect, to stop it coming back. | 165 |
-| `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 19 |
-| `support/` | Not tests. Fixtures the others use. | 80 |
+| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 206 |
+| `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 163 |
+| `regression/` | Written for one named defect, to stop it coming back. | 172 |
+| `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 81 |
+| `support/` | Not tests. Fixtures the others use. | 96 |
 | `examples/` | Not tests. Sample programs for the Java API, which `core/testTheApiExamplesRun` runs and AutomationAPI.md points to. | 8 |
-| `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 8 |
+| `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 9 |
 | `fixtures/` | Not tests. `tiles/` holds today's tile pictures, which `support.TileMatch` reads. | 150 |
+
+---
+
+## The layers of `support/`
+
+Look here before writing a helper; the rules are in `docs/refactoring.md`, "Tests".  Nothing in `support/` names a test
+class, and no test class calls another one.
+
+| Layer | Its job | Where to look |
+|---|---|---|
+| Scenarios | Which railway, on which disk | `Scenario`, `LayoutSandbox`, `TestStation`, `Diagrams`, `SetupPages`, `TrackPlan` |
+| Fixtures | Open it, hold it, close it | `Railway` (the window, shown), `FrozenEditor` with `FrozenWindowTest` (hidden, one for the class), `WindowPerClaimTest`, `SandboxedWindow.with` (hidden, for one claim), `AutonomySessionFixture` (a setup without a window), `PageWindowTest`, `MenuPage`, `StationRig`, `StandInStation`, `TcpStation`, `CS3TestServer`, `Restart`, `SettingsFixture` |
+| The track | Lay it, measure it, put a train on it, drive it | `TrackPlan` (rails by hand), `TileLengths`, `TrackTrain`, `StandingTrain`, `CoveredMarks` (what a train covers on the diagram), `TrackRun` (the test throws the sensors), `Trips`, `TrackWatch` (no two trains on one rail), `FastSimulation` |
+| Drivers | Press, type, open and read one window | `MainWindow`, `EditorWindow`, `AutonomyPanel`, `PageWindow`, `StationDoors`, `SettingsWindow`, `RouteEditing`, `RouteListDoors`, `SyncTable`, `SetupImport`; `Questions` and `Answering` (dialogs), `Menus`, `Mouse`, `Keys`, `Components`, `Settle` (waiting) |
+| Checks | Compare what came of it | `DiskState`, `HeldState`, `SetupDump`, `GoldenCheck`, `Pixels`, `Rendered`, `TileMatch`, `Contrast`, `Looks`, `LanguageFit`, `SourceOf`, `LogTap`, `WireRecorder` (what went to the station) |
 
 ---
 

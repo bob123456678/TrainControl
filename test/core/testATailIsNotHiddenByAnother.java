@@ -1,10 +1,12 @@
 package core;
 
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import static org.testng.Assert.*;
+import java.util.Set;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -14,8 +16,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
+import support.TrackPlan;
 
 /**
  * One train's tail claim does not hide another train's on the same place.  The walk that claims the track behind every
@@ -39,25 +41,19 @@ import support.Reflect;
  */
 public class testATailIsNotHiddenByAnother
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static int addresses = 2600;
-
     private static final String ONE = "TDD-A1 one";
     private static final String TWO = "TDD-A1 two";
     private static final String THREE = "TDD-A1 three";
 
+    private static support.LayoutSandbox sandbox;
+    private static MarklinControlStation model;
     private static Layout layout;
+
     private static Locomotive one;
     private static Locomotive two;
-    private static Locomotive three;
-    private static Point junction;
+
     private static Point berthOne;
     private static Point berthTwo;
-    private static Point berthThree;
-    private static Edge inTwo;
-    private static Edge outOne;
-    private static Edge outTwo;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -68,121 +64,45 @@ public class testATailIsNotHiddenByAnother
 
         one = model.newMM2Locomotive(ONE, 2298);
         two = model.newMM2Locomotive(TWO, 2299);
-        three = model.newMM2Locomotive(THREE, 2297);
 
-        assertNotNull(one, "could not create this class's first train");
-        assertNotNull(two, "could not create this class's second train");
-        assertNotNull(three, "could not create this class's third train");
+        // J is the switch, with a berth behind each leg; its square S is on both, and each leg has a square of its own.
+        // Each train came in over S and lies back across it, and leaves the way it came, over its own tail.  The third
+        // is nowhere near the switch, and never moved.
+        layout = TrackPlan.on(model, 2600).plain("J", "K").stations("BERTH ONE", "BERTH TWO", "BERTH THREE")
+            .over("J", "BERTH ONE", "N", "S", 1, "a", 1).over("BERTH ONE", "J", null, "a", 1, "S", 1)
+            .over("J", "BERTH TWO", "N", "S", 1, "b", 1).over("BERTH TWO", "J", null, "b", 1, "S", 1)
+            .over("K", "BERTH THREE", "N", "T", 1, "c", 1).over("BERTH THREE", "K", null, "c", 1, "T", 1)
+            .arrived(one, 2, "N", "J", "BERTH ONE")
+            .arrived(two, 2, "N", "J", "BERTH TWO")
+            .arrived(model.newMM2Locomotive(THREE, 2297), 2, "N", "K", "BERTH THREE").layout();
 
-        layout = new Layout(model);
-
-        // J - the switch - with a berth behind each leg; S is on both legs, each leg has a square of its own, a and b.
-        junction = point("A1_J", false);
-        berthOne = point("A1_BERTH_ONE", true);
-        berthTwo = point("A1_BERTH_TWO", true);
-
-        Edge inOne = layout.createEdge(junction.getName(), berthOne.getName());
-        outOne = layout.createEdge(berthOne.getName(), junction.getName());
-        inTwo = layout.createEdge(junction.getName(), berthTwo.getName());
-        outTwo = layout.createEdge(berthTwo.getName(), junction.getName());
-
-        // AND A THIRD, on a rail of its own from K: nowhere near the switch, and never moved.
-        Point elsewhere = point("A1_K", false);
-        berthThree = point("A1_BERTH_THREE", true);
-
-        Edge inThree = layout.createEdge(elsewhere.getName(), berthThree.getName());
-        Edge outThree = layout.createEdge(berthThree.getName(), elsewhere.getName());
-
-        inThree.setPlaces(Arrays.asList("A1:T", "A1:c"), Arrays.asList(1, 1));
-        outThree.setPlaces(Arrays.asList("A1:c", "A1:T"), Arrays.asList(1, 1));
-        inThree.setLength(2);
-        outThree.setLength(2);
-        inThree.setEntrySide("N");
-        three.setTrainLength(2);
-
-        inOne.setPlaces(Arrays.asList("A1:S", "A1:a"), Arrays.asList(1, 1));
-        outOne.setPlaces(Arrays.asList("A1:a", "A1:S"), Arrays.asList(1, 1));
-        inTwo.setPlaces(Arrays.asList("A1:S", "A1:b"), Arrays.asList(1, 1));
-        outTwo.setPlaces(Arrays.asList("A1:b", "A1:S"), Arrays.asList(1, 1));
-
-        for (Edge e : new Edge[] {inOne, outOne, inTwo, outTwo}) e.setLength(2);
-
-        inOne.setEntrySide("N");
-        inTwo.setEntrySide("N");
-
-        one.setTrainLength(2);
-        two.setTrainLength(2);
-
-        // Each came in over S and lies back across it; each leaves by the way it came, over its own tail.
-        berthOne.setLocomotive(one);
-        berthOne.setArrivedFrom("N");
-        berthOne.setArrivedAlong(Arrays.asList(inOne));
-
-        berthTwo.setLocomotive(two);
-        berthTwo.setArrivedFrom("N");
-        berthTwo.setArrivedAlong(Arrays.asList(inTwo));
-
-        berthThree.setLocomotive(three);
-        berthThree.setArrivedFrom("N");
-        berthThree.setArrivedAlong(Arrays.asList(inThree));
+        berthOne = layout.getPoint("BERTH ONE");
+        berthTwo = layout.getPoint("BERTH TWO");
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public static void tearDownClass() throws Exception
     {
         try
         {
-            if (berthOne != null) berthOne.setLocomotive(null);
-            if (berthTwo != null) berthTwo.setLocomotive(null);
-            if (berthThree != null) berthThree.setLocomotive(null);
-
-            if (model != null)
-            {
-                model.deleteLoc(ONE);
-                model.deleteLoc(TWO);
-                model.deleteLoc(THREE);
-            }
-        }
-        catch (Exception alreadyGone)
-        {
+            if (model != null) for (String train : new String[] {ONE, TWO, THREE}) model.deleteLoc(train);
         }
         finally
         {
-            try
-            {
-                if (model != null) model.stop();
-            }
-            catch (Exception stopping)
-            {
-            }
-            finally
-            {
-                if (sandbox != null) sandbox.close();
-            }
+            support.Teardown.close(sandbox, model);
         }
     }
 
-    private static Point point(String name, boolean destination) throws Exception
-    {
-        org.traincontrol.marklin.MarklinFeedback sensor = model.newFeedback(addresses++, null);
-
-        model.setFeedbackState(sensor.getName(), false);
-
-        layout.createPoint(name, destination, sensor.getName());
-
-        return layout.getPoint(name);
-    }
-
-    /** Each train, walked alone, claims S - the premise of both claims. */
+    /** Each train, walked alone, claims S - the premise of every claim here. */
     private static void bothTailsClaimTheSwitch()
     {
         berthTwo.setLocomotive(null);
-        assertEquals(layout.placesCoveredByStandingTrains().get("A1:S"), one, "precondition: the first train's tail does"
+        assertEquals(layout.placesCoveredByStandingTrains().get("S"), one, "precondition: the first train's tail does"
             + " not reach the switch square");
 
         berthTwo.setLocomotive(two);
         berthOne.setLocomotive(null);
-        assertEquals(layout.placesCoveredByStandingTrains().get("A1:S"), two, "precondition: the second train's tail does"
+        assertEquals(layout.placesCoveredByStandingTrains().get("S"), two, "precondition: the second train's tail does"
             + " not reach the switch square");
 
         berthOne.setLocomotive(one);
@@ -194,10 +114,10 @@ public class testATailIsNotHiddenByAnother
     {
         bothTailsClaimTheSwitch();
 
-        assertFalse(layout.isPathClear(Arrays.asList(outOne), one, false), "the first train was cleared out through the"
+        assertFalse(mayLeave(berthOne, one), "the first train was cleared out through the"
             + " switch the second train's tail lies across - its own claim on the switch square hid the other's (TDD-A1)");
 
-        assertFalse(layout.isPathClear(Arrays.asList(outTwo), two, false), "the second train was cleared out through the"
+        assertFalse(mayLeave(berthTwo, two), "the second train was cleared out through the"
             + " switch the first train's tail lies across - its own claim on the switch square hid the other's (TDD-A1)");
 
         // THE CONTROL: with the other train gone, each way out is clear.
@@ -205,7 +125,7 @@ public class testATailIsNotHiddenByAnother
 
         try
         {
-            assertTrue(layout.isPathClear(Arrays.asList(outOne), one, false), "control: with the second train gone the"
+            assertTrue(mayLeave(berthOne, one), "control: with the second train gone the"
                 + " first is still refused, so the claims above are not about the second train's tail - " + Layout.getLastError());
         }
         finally
@@ -214,39 +134,39 @@ public class testATailIsNotHiddenByAnother
         }
     }
 
+    private static boolean mayLeave(Point berth, Locomotive train)
+    {
+        return layout.isPathClear(Arrays.asList(outOf(berth)), train, false);
+    }
+
+    private static Edge outOf(Point berth)
+    {
+        return layout.getEdge(berth.getName(), "J");
+    }
+
     /** Return Home asks the same: its record of the tails at the start of a plan keeps every train on a place. */
     @Test
-    @SuppressWarnings("unchecked")
     public void testReturnHomeAsksAboutEveryTailOnThePlace() throws Exception
     {
         bothTailsClaimTheSwitch();
 
-        HomeStaging staging = HomeStaging.snapshot(layout);
+        ReturnHome plan = new ReturnHome();
 
-        Method passes = Reflect.method(HomeStaging.class,
-            "passesTheTailsOfTrainsThatHaveNotMoved", Edge.class, Locomotive.class, Map.class);
-
-        Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.get(HomeStaging.class, staging, "start");
-
-        assertFalse((Boolean) passes.invoke(staging, outOne, one, start), "Return Home let the first train out through"
+        assertFalse(plan.letsOver(outOf(berthOne), one), "Return Home let the first train out through"
             + " the switch the second train's tail lies across - its own claim on the switch square hid the other's"
             + " (TDD-A1)");
 
-        assertFalse((Boolean) passes.invoke(staging, outTwo, two, start), "Return Home let the second train out through"
+        assertFalse(plan.letsOver(outOf(berthTwo), two), "Return Home let the second train out through"
             + " the switch the first train's tail lies across - its own claim on the switch square hid the other's"
             + " (TDD-A1)");
 
         // THE CONTROL: once the other train has moved, its tail is not where it was.
-        Map<Point, Locomotive> twoGone = new LinkedHashMap<>(start);
-
-        twoGone.remove(berthTwo);
-
-        assertTrue((Boolean) passes.invoke(staging, outOne, one, twoGone), "control: with the second train moved, Return"
+        assertTrue(plan.letsOver(outOf(berthOne), one, berthTwo), "control: with the second train moved, Return"
             + " Home still refuses the first train's way out, so the claims above are not about the second train's tail");
 
         // AND THE RAIL THE SECOND TRAIN'S TAIL LAY ALONG IS FREE, though the third train has not moved:
         // each train answers only for its own tail.
-        assertTrue((Boolean) passes.invoke(staging, inTwo, one, twoGone), "with the second train moved, the rail its tail"
+        assertTrue(plan.letsOver(layout.getEdge("J", "BERTH TWO"), one, berthTwo), "with the second train moved, the rail its tail"
             + " lay along is still refused - blamed on the third train, which stands unmoved on a rail of its own: each"
             + " train's record holds every train's tail (TDA2-C2)");
     }
@@ -256,55 +176,70 @@ public class testATailIsNotHiddenByAnother
      * train standing on its square): the first to move does not free the sensor under the other.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testReturnHomeKeepsTheSensorShutWhileEitherTailIsOnIt() throws Exception
     {
         bothTailsClaimTheSwitch();
 
-        model.setFeedbackState(junction.getS88(), true);
+        String sensor = layout.getPoint("J").getS88();
+
+        model.setFeedbackState(sensor, true);
 
         try
         {
-            assertTrue(layout.isFeedbackOccupied(junction.getS88()), "precondition: the switch's sensor does not read"
+            assertTrue(layout.isFeedbackOccupied(sensor), "precondition: the switch's sensor does not read"
                 + " occupied");
 
-            HomeStaging staging = HomeStaging.snapshot(layout);
+            ReturnHome plan = new ReturnHome();
 
-            Method blocked = Reflect.method(HomeStaging.class, "blockedSensors", Map.class);
-
-            Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.get(HomeStaging.class, staging, "start");
-
-            assertTrue(((java.util.Set<String>) blocked.invoke(staging, start)).contains(junction.getS88()),
+            assertTrue(plan.shuts(sensor),
                 "precondition: with both trains where they started, the switch's sensor is not shut");
 
-            Map<Point, Locomotive> oneGone = new LinkedHashMap<>(start);
-
-            oneGone.remove(berthOne);
-
-            assertTrue(((java.util.Set<String>) blocked.invoke(staging, oneGone)).contains(junction.getS88()),
+            assertTrue(plan.shuts(sensor, berthOne),
                 "with the first train moved, the switch's sensor was freed though the second train's tail still lies on"
                 + " it - the planner offers a leg the railway refuses (TDD2-C5, OB-073)");
 
-            Map<Point, Locomotive> twoGone = new LinkedHashMap<>(start);
-
-            twoGone.remove(berthTwo);
-
-            assertTrue(((java.util.Set<String>) blocked.invoke(staging, twoGone)).contains(junction.getS88()),
+            assertTrue(plan.shuts(sensor, berthTwo),
                 "with the second train moved, the switch's sensor was freed though the first train's tail still lies on"
                 + " it - the planner offers a leg the railway refuses (TDD2-C5, OB-073)");
 
             // THE CONTROL: with both gone, nothing explains it any more but the tails that have left - it is free.
-            Map<Point, Locomotive> bothGone = new LinkedHashMap<>(twoGone);
-
-            bothGone.remove(berthOne);
-
-            assertFalse(((java.util.Set<String>) blocked.invoke(staging, bothGone)).contains(junction.getS88()),
+            assertFalse(plan.shuts(sensor, berthOne, berthTwo),
                 "control: with both trains moved the switch's sensor is still shut, so the claims above are not about"
                 + " the tails");
         }
         finally
         {
-            model.setFeedbackState(junction.getS88(), false);
+            model.setFeedbackState(sensor, false);
+        }
+    }
+
+    /** A plan of Return Home begun on this railway, asked with the trains where they started but for those of `moved`. */
+    private static final class ReturnHome
+    {
+        private final HomeStaging staging = HomeStaging.snapshot(layout);
+
+        /** Whether the tails of the trains that have not moved leave this rail to a train. */
+        private boolean letsOver(Edge rail, Locomotive train, Point... moved) throws Exception
+        {
+            return Reflect.<Boolean>call(HomeStaging.class, staging, "passesTheTailsOfTrainsThatHaveNotMoved", rail, train,
+                standingAfter(moved));
+        }
+
+        /** Whether a sensor counts as occupied. */
+        private boolean shuts(String sensor, Point... moved) throws Exception
+        {
+            return Reflect.<Set<String>>call(HomeStaging.class, staging, "blockedSensors", standingAfter(moved)).contains(sensor);
+        }
+
+        @SuppressWarnings("unchecked")
+        private Map<Point, Locomotive> standingAfter(Point... moved) throws Exception
+        {
+            Map<Point, Locomotive> standing =
+                new LinkedHashMap<>((Map<Point, Locomotive>) Reflect.get(HomeStaging.class, staging, "start"));
+
+            standing.keySet().removeAll(Arrays.asList(moved));
+
+            return standing;
         }
     }
 }

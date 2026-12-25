@@ -1,16 +1,23 @@
 package support;
 
 import java.lang.reflect.Method;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import javax.swing.JPanel;
+import org.testng.Assert;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 
 /**
@@ -111,11 +118,17 @@ public final class CoveredMarks
      */
     public static Locomotive leaveOneTrainThatCovers(Layout layout, int length)
     {
+        return leaveOneTrainThatCovers(layout, length, point -> true);
+    }
+
+    /** The same, of the trains that stand at such a point. */
+    public static Locomotive leaveOneTrainThatCovers(Layout layout, int length, Predicate<Point> where)
+    {
         Point keep = null;
 
         for (Point point : layout.getPoints())
         {
-            if (point.getCurrentLocomotive() == null || point.getArrivedFrom() == null) continue;
+            if (point.getCurrentLocomotive() == null || point.getArrivedFrom() == null || !where.test(point)) continue;
 
             Locomotive candidate = point.getCurrentLocomotive();
 
@@ -145,5 +158,50 @@ public final class CoveredMarks
         }
 
         return keep.getCurrentLocomotive();
+    }
+
+    /** Whether the window draws a standing train across this square. */
+    public static boolean covers(TrainControlUI ui, TileKey square)
+    {
+        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
+    }
+
+    /**
+     * A real tile of the diagram on each of these squares, registered with the window, its image drawn and its mark put
+     * on; a caption is no track and has none.  They evict neither each other nor the window's own.
+     */
+    public static Map<TileKey, LayoutLabel> tilesOn(TrainControlUI ui, Set<TileKey> squares) throws Exception
+    {
+        Map<TileKey, LayoutLabel> out = new LinkedHashMap<>();
+
+        for (TileKey square : squares)
+        {
+            LayoutDiagramComponent art = ui.getAutonomySession().getGraph().getTiles().get(square);
+
+            if (art == null || art.isText()) continue;
+
+            LayoutLabel tile = Components.onTheEventThread(() ->
+            {
+                LayoutLabel made = new LayoutLabel(art, new JPanel(), 30, ui, false);
+
+                made.setSquare(square);
+
+                return made;
+            });
+
+            ui.getDiagramTileRegistry().register(square, tile);
+
+            // The image is decoded off the event thread, and a tile without one takes no mark
+            Assert.assertTrue(Components.waitFor(() -> tile.getIcon() != null, 30000), "the tile on " + square
+                + " never drew its image, so nothing asked of it below is about the mark");
+
+            Components.run(tile::refreshCoveredMark);
+
+            out.put(square, tile);
+        }
+
+        Components.drain(1);
+
+        return out;
     }
 }

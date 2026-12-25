@@ -188,12 +188,7 @@ public final class LanguageFit
     /** Disposes a window on the event thread, for {@link #measureBuilt}. */
     public static void dispose(RootPaneContainer window)
     {
-        Components.onTheEventThread(() ->
-        {
-            ((Window) window).dispose();
-
-            return null;
-        });
+        support.Components.run(() -> ((Window) window).dispose());
     }
 
     /**
@@ -203,13 +198,13 @@ public final class LanguageFit
     public static final class Railway
     {
         private final String before;
-        public final AskingWindows.Railway opened;
+        public final support.Railway opened;
         public final org.traincontrol.marklin.MarklinControlStation model;
         public final org.traincontrol.gui.TrainControlUI ui;
         public final org.traincontrol.automationui.AutonomySession session;
         public final org.json.JSONObject asOpened;
 
-        private Railway(String before, AskingWindows.Railway opened)
+        private Railway(String before, support.Railway opened)
         {
             this.before = before;
             this.opened = opened;
@@ -222,7 +217,7 @@ public final class LanguageFit
         public static Railway open(String scenario) throws Exception
         {
             String before = fingerprint(LIVE);
-            Railway out = new Railway(before, AskingWindows.openRailway(scenario, null));
+            Railway out = new Railway(before, support.Railway.open(scenario));
 
             Components.settle();
 

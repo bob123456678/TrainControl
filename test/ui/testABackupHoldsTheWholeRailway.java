@@ -32,6 +32,8 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.StandingTrain;
 import support.Teardown;
 
 /**
@@ -213,18 +215,18 @@ public class testABackupHoldsTheWholeRailway
     @Test
     public void testTheBackupHoldsWhereAStoppedRunLeftTheTrains() throws Exception
     {
-        String[] where = testRestoreFromBackup.leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
+        String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
 
         try
         {
             File archive = backUp(Answering.press(I18n.t("ui.ok")), new ArrayList<>());
 
-            assertEquals(testRestoreFromBackup.trainOn(entriesOf(archive), sandbox.getFolder().getName(), where),
+            assertEquals(DiskState.trainOn(entriesOf(archive), sandbox.getFolder().getName(), where),
                 RUN_TRAIN, "the backup does not have " + RUN_TRAIN + " on " + where[1] + ", where the run left it");
         }
         finally
         {
-            testRestoreFromBackup.takeTheTrainAway(model, RUN_TRAIN);
+            StandingTrain.takeTheTrainAway(model, RUN_TRAIN);
         }
     }
 
@@ -236,7 +238,7 @@ public class testABackupHoldsTheWholeRailway
     @Test
     public void testAFoldThatCannotBeWrittenLeavesTheBackupIncomplete() throws Exception
     {
-        String[] where = testRestoreFromBackup.leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
+        String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
 
         // Read-only, so the fold's write fails while the backup can still read it
         File setup = new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0] + ".json");
@@ -256,7 +258,7 @@ public class testABackupHoldsTheWholeRailway
         {
             setup.setWritable(true);
 
-            testRestoreFromBackup.takeTheTrainAway(model, RUN_TRAIN);
+            StandingTrain.takeTheTrainAway(model, RUN_TRAIN);
         }
     }
 

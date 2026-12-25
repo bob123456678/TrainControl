@@ -1,14 +1,27 @@
 package org.traincontrol.gui.app;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Font;
+import java.awt.Rectangle;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import support.Components;
 
@@ -21,13 +34,17 @@ public class testLogPanel
 {
     private static final String STAMP = "\\d\\d:\\d\\d:\\d\\d ";
 
-    /** What the panel shows once everything logged so far has reached it. */
-    private static LogPanel settled(LogPanel panel) throws Exception
+    private static LogPanel panel()
     {
-        SwingUtilities.invokeAndWait(() -> { });
-        SwingUtilities.invokeAndWait(() -> { });
+        return Components.onTheEventThread(LogPanel::new);
+    }
 
-        return panel;
+    /** What the panel shows once everything logged so far has reached it. */
+    private static String textOf(LogPanel panel) throws Exception
+    {
+        Components.drain(2);
+
+        return Components.onTheEventThread(panel::text);
     }
 
     private static Level[] levels(LogPanel panel, int lines) throws Exception
@@ -50,8 +67,8 @@ public class testLogPanel
     @Test
     public void testAnErrorKeyLogsAnError()
     {
-        assertEquals(org.traincontrol.util.I18n.levelOf("ui.errorSavingUiState"), Level.SEVERE);
-        assertEquals(org.traincontrol.util.I18n.levelOf("layout.ui.errorLinkedPageGone"), Level.SEVERE);
+        assertEquals(I18n.levelOf("ui.errorSavingUiState"), Level.SEVERE);
+        assertEquals(I18n.levelOf("layout.ui.errorLinkedPageGone"), Level.SEVERE);
     }
 
     /**
@@ -62,7 +79,7 @@ public class testLogPanel
     @Test
     public void testAFatalErrorKeyLogsAnError()
     {
-        assertEquals(org.traincontrol.util.I18n.levelOf("ui.fatalErrorInitializing"), Level.SEVERE);
+        assertEquals(I18n.levelOf("ui.fatalErrorInitializing"), Level.SEVERE);
     }
 
     /**
@@ -73,8 +90,8 @@ public class testLogPanel
     @Test
     public void testAWarnKeyLogsAWarning()
     {
-        assertEquals(org.traincontrol.util.I18n.levelOf("autolayout.warnAtomicRoutesKeptOn"), Level.WARNING);
-        assertEquals(org.traincontrol.util.I18n.levelOf("route.warningRouteNotExistCalledFrom"), Level.WARNING);
+        assertEquals(I18n.levelOf("autolayout.warnAtomicRoutesKeptOn"), Level.WARNING);
+        assertEquals(I18n.levelOf("route.warningRouteNotExistCalledFrom"), Level.WARNING);
     }
 
     /**
@@ -87,9 +104,9 @@ public class testLogPanel
     @Test
     public void testAnyOtherKeyLogsANotice()
     {
-        assertEquals(org.traincontrol.util.I18n.levelOf("route.ui.autolayoutErrorS88RequiredForAutoFire"), Level.INFO);
-        assertEquals(org.traincontrol.util.I18n.levelOf("error.prefLoadAdminHint"), Level.INFO);
-        assertEquals(org.traincontrol.util.I18n.levelOf("ui.infoLogSaved"), Level.INFO);
+        assertEquals(I18n.levelOf("route.ui.autolayoutErrorS88RequiredForAutoFire"), Level.INFO);
+        assertEquals(I18n.levelOf("error.prefLoadAdminHint"), Level.INFO);
+        assertEquals(I18n.levelOf("ui.infoLogSaved"), Level.INFO);
     }
 
     /**
@@ -100,12 +117,12 @@ public class testLogPanel
     @Test
     public void testTheNewestEntryIsOnTop() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("first", Level.INFO);
         panel.log("second\nmore", Level.INFO);
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertTrue(Pattern.matches(STAMP + "second\nmore\n" + STAMP + "first\n", text), text);
     }
@@ -119,13 +136,13 @@ public class testLogPanel
     @Test
     public void testTheTextIsPlainAtEveryLevel() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("same words", Level.INFO);
         panel.log("same words", Level.WARNING);
         panel.log("same words", Level.SEVERE);
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertTrue(Pattern.matches("(" + STAMP + "same words\n){3}", text), text);
     }
@@ -140,12 +157,12 @@ public class testLogPanel
     @Test
     public void testWarningsAndErrorsAreMarkedOnTheirFirstLine() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("an error", Level.SEVERE);
         panel.log("a warning\nits detail", Level.WARNING);
         panel.log("a notice", Level.INFO);
-        settled(panel);
+        Components.drain(2);
 
         assertEquals(levels(panel, 4), new Level[] {Level.INFO, Level.WARNING, Level.INFO, Level.SEVERE});
 
@@ -192,13 +209,13 @@ public class testLogPanel
     @Test
     public void testTheCapKeepsTheNewestAndForgetsWhatWasCut() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("older warning", Level.WARNING);
         panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
         hundreds(panel, FULL - 1);
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertEquals(text.length(), LogPanel.MAX_CHARS, "the text is not cut at the cap");
         assertTrue(Pattern.compile("^" + STAMP + String.format("%090d", FULL - 2) + "\n").matcher(text).find(),
@@ -216,11 +233,11 @@ public class testLogPanel
     @Test
     public void testTheLogKeepsFiveTimesAsMuchAsBefore() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         hundreds(panel, 1500);
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertEquals(text.length(), 150000, "the log cut lines short of half a million characters");
         assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the oldest line is gone");
@@ -235,12 +252,12 @@ public class testLogPanel
     @Test
     public void testACutAtALineBreakLeavesNoMarkOnTheEmptyLine() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("cut warning", Level.WARNING);
         hundreds(panel, FULL);
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the cut is not at a line break");
         assertEquals(levels(panel, FULL + 1)[FULL], Level.INFO, "the empty line left by the cut is marked");
@@ -248,17 +265,15 @@ public class testLogPanel
 
     private static void tick(JCheckBox box, boolean on) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (box.isSelected() != on) box.doClick();
-
-            return null;
         });
     }
 
     private static String shown(LogPanel panel) throws Exception
     {
-        return Components.onTheEventThread(settled(panel)::text).replaceAll(STAMP, "").replace('\n', '|');
+        return textOf(panel).replaceAll(STAMP, "").replace('\n', '|');
     }
 
     /**
@@ -270,7 +285,7 @@ public class testLogPanel
     @Test
     public void testEachBoxHidesItsTypeAndTickingShowsItInOrder() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("n1", Level.INFO);
         panel.log("w1", Level.WARNING);
@@ -304,7 +319,7 @@ public class testLogPanel
     @Test
     public void testALineArrivingWhileHiddenAppearsOnTick() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("w1", Level.WARNING);
         tick(panel.warningBox, false);
@@ -323,13 +338,13 @@ public class testLogPanel
     @Test
     public void testTheMarksFollowTheLinesShown() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("a warning", Level.WARNING);
         panel.log("a notice\nmore", Level.INFO);
         panel.log("an error", Level.SEVERE);
         tick(panel.infoBox, false);
-        settled(panel);
+        Components.drain(2);
 
         assertEquals(levels(panel, 2), new Level[] {Level.SEVERE, Level.WARNING});
     }
@@ -343,7 +358,7 @@ public class testLogPanel
     @Test
     public void testTheCapHoldsWithAFilterOn() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("older warning", Level.WARNING);
         tick(panel.infoBox, false);
@@ -351,7 +366,7 @@ public class testLogPanel
         assertEquals(shown(panel), "", "the warning outlived the cap");
 
         tick(panel.infoBox, true);
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+        assertEquals(textOf(panel).length(), LogPanel.MAX_CHARS);
     }
 
     /**
@@ -366,7 +381,7 @@ public class testLogPanel
     {
         for (boolean bySearch : new boolean[] {false, true})
         {
-            LogPanel panel = Components.onTheEventThread(LogPanel::new);
+            LogPanel panel = panel();
 
             panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
             if (bySearch) search(panel, "0000");
@@ -374,12 +389,12 @@ public class testLogPanel
             hundreds(panel, FULL - 1);
 
             // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
-            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
+            assertEquals(textOf(panel).length(), LogPanel.MAX_CHARS - 100,
                 "the shown text was cut" + (bySearch ? " for a line the search hides" : ""));
 
             if (bySearch) search(panel, "");
             else tick(panel.warningBox, true);
-            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+            assertEquals(textOf(panel).length(), LogPanel.MAX_CHARS);
         }
     }
 
@@ -398,13 +413,13 @@ public class testLogPanel
             LogPanel panel = new LogPanel();
             panel.setSize(800, 400);
             laidOut(panel);
-            java.awt.Container row = panel.warningBox.getParent();
+            Container row = panel.warningBox.getParent();
 
-            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
-            java.awt.Component triangle = null;
-            for (java.awt.Component part : row.getComponents())
+            Component log = SwingUtilities.getAncestorOfClass(JScrollPane.class, panel.area);
+            Component triangle = null;
+            for (Component part : row.getComponents())
             {
-                if (triangle == null && part instanceof javax.swing.JLabel && part.getX() > panel.warningBox.getX())
+                if (triangle == null && part instanceof JLabel && part.getX() > panel.warningBox.getX())
                 {
                     triangle = part;
                 }
@@ -439,19 +454,19 @@ public class testLogPanel
             LogPanel panel = new LogPanel();
             panel.setSize(800, 400);
             laidOut(panel);
-            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
-            java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(),
+            Component log = SwingUtilities.getAncestorOfClass(JScrollPane.class, panel.area);
+            Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(),
                 panel.search.getBounds(), panel);
-            javax.swing.JLabel label = Components.find(panel, javax.swing.JLabel.class,
+            JLabel label = Components.find(panel, JLabel.class,
                 l -> I18n.t("ui.log.search").equals(l.getText()));
             return new Object[] {log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
-                Components.find(panel, javax.swing.JLabel.class,
+                Components.find(panel, JLabel.class,
                     l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.widgets.InfoMark.icon())};
         });
 
         assertEquals(measured[0], 0, "pixels between the search's right edge and the log's");
-        assertEquals(measured[1], org.traincontrol.gui.util.UiStyle.LABEL_FONT, "the search label's font");
-        assertEquals(measured[2], org.traincontrol.gui.util.UiStyle.BLUE, "the search label's color");
+        assertEquals(measured[1], UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[2], UiStyle.BLUE, "the search label's color");
         assertNull(measured[3], "an (i) mark on the search");
     }
 
@@ -489,10 +504,10 @@ public class testLogPanel
     {
         for (Object[] at : new Object[][] {{"en", "1", 500}, {"fr", "1.5", 600}})
         {
-            java.util.Locale was = I18n.getLocale();
+            Locale was = I18n.getLocale();
             try
             {
-                I18n.setLocale(new java.util.Locale((String) at[0]));
+                I18n.setLocale(new Locale((String) at[0]));
                 assertNull(atScale((String) at[1], () -> narrow((Integer) at[2])), at[0] + " at " + at[1]);
             }
             finally
@@ -507,17 +522,17 @@ public class testLogPanel
     {
         LogPanel panel = new LogPanel();
         int tall = panel.search.getPreferredSize().height;
-        java.awt.Container row = panel.infoBox.getParent();
+        Container row = panel.infoBox.getParent();
         panel.setSize(Math.min(width, row.getPreferredSize().width - 1), 400);
         laidOut(panel);
         if (row.getWidth() >= row.getPreferredSize().width) return "precondition: the row has its preferred width";
-        java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(),
+        Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(),
             row);
-        if (field.width < 1 || field.height != tall || !new java.awt.Rectangle(row.getSize()).contains(field))
+        if (field.width < 1 || field.height != tall || !new Rectangle(row.getSize()).contains(field))
         {
             return "the search at " + field + " is not whole, " + tall + " px tall, inside the row " + row.getSize();
         }
-        for (java.awt.Component part : row.getComponents())
+        for (Component part : row.getComponents())
         {
             if (!SwingUtilities.isDescendingFrom(panel.search, part) && part.getBounds().intersects(field))
             {
@@ -554,7 +569,7 @@ public class testLogPanel
             int room = panel.search.getHeight() - insets.top - insets.bottom;
             int need = panel.search.getFontMetrics(panel.search.getFont()).getHeight();
             double centered = offCenter(panel);
-            java.awt.Font larger = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 20);
+            Font larger = new Font("Dialog", Font.PLAIN, 20);
             for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
             {
                 box.setFont(larger);
@@ -583,33 +598,27 @@ public class testLogPanel
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (was == null) System.clearProperty("flatlaf.uiScale");
                 else System.setProperty("flatlaf.uiScale", was);
                 javax.swing.UIManager.setLookAndFeel(look);
-                return null;
             });
         }
     }
 
-    private static void laidOut(java.awt.Container part)
+    private static void laidOut(Container part)
     {
         part.doLayout();
-        for (java.awt.Component child : part.getComponents())
+        for (Component child : part.getComponents())
         {
-            if (child instanceof java.awt.Container) laidOut((java.awt.Container) child);
+            if (child instanceof Container) laidOut((Container) child);
         }
     }
 
     private static void search(LogPanel panel, String text) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            panel.search.setText(text);
-
-            return null;
-        });
+        Components.run(() -> panel.search.setText(text));
     }
 
     /**
@@ -624,7 +633,7 @@ public class testLogPanel
     @Test
     public void testTheSearchShowsOnlyTheLinesWithItsText() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("gamma w\nan alpha too", Level.WARNING);
         panel.log("Alpha n", Level.INFO);
@@ -657,7 +666,7 @@ public class testLogPanel
     @Test
     public void testALineArrivingWhileSearchingShowsOnlyIfItMatches() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("old match", Level.INFO);
         search(panel, "match");
@@ -676,7 +685,7 @@ public class testLogPanel
     @Test
     public void testANoBreakSpaceIsASpaceToTheSearch() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("Not placed: 75\u00A0407\u00A0DB, EN57-203.", Level.INFO);
         panel.log("Left out: 75 407 DB.", Level.INFO);
@@ -700,7 +709,7 @@ public class testLogPanel
     @Test
     public void testTheSearchTakesTheKeyboardOnlyWhenClicked() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         panel.log("one", Level.INFO);
         panel.log("two", Level.INFO);
@@ -741,29 +750,29 @@ public class testLogPanel
     @Test
     public void testABurstIsDrawnInOneEdit() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
-        hundreds(settled(panel), FULL);
-        settled(panel);
+        hundreds(panel, FULL);
+        Components.drain(2);
 
         int[] edits = new int[2];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            panel.area.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+            panel.area.getDocument().addDocumentListener(new DocumentListener()
             {
                 @Override
-                public void insertUpdate(javax.swing.event.DocumentEvent e)
+                public void insertUpdate(DocumentEvent e)
                 {
                     edits[0]++;
                 }
                 @Override
-                public void removeUpdate(javax.swing.event.DocumentEvent e)
+                public void removeUpdate(DocumentEvent e)
                 {
                     edits[1]++;
                 }
                 @Override
-                public void changedUpdate(javax.swing.event.DocumentEvent e)
+                public void changedUpdate(DocumentEvent e)
                 {
                 }
             });
@@ -773,7 +782,7 @@ public class testLogPanel
             panel.log("last", Level.INFO);
         });
 
-        String text = Components.onTheEventThread(settled(panel)::text);
+        String text = textOf(panel);
 
         assertTrue(Pattern.compile("^" + STAMP + "last\n" + STAMP + "last but one\n" + STAMP
             + String.format("%090d", 499) + "\n").matcher(text).find(), "the burst is not newest first");
@@ -783,11 +792,11 @@ public class testLogPanel
     }
 
     /** A focus loss as the focus manager reports one; dispatched, it is dropped while nothing holds the keyboard. */
-    private static void lose(java.awt.Component box, boolean temporary)
+    private static void lose(Component box, boolean temporary)
     {
-        java.awt.event.FocusEvent lost = new java.awt.event.FocusEvent(box, java.awt.event.FocusEvent.FOCUS_LOST,
+        FocusEvent lost = new FocusEvent(box, FocusEvent.FOCUS_LOST,
             temporary);
-        for (java.awt.event.FocusListener each : box.getFocusListeners()) each.focusLost(lost);
+        for (FocusListener each : box.getFocusListeners()) each.focusLost(lost);
     }
 
     /**
@@ -800,17 +809,17 @@ public class testLogPanel
     @Test
     public void testAKeystrokeAtTheCapIsQuick() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        LogPanel panel = panel();
 
         hundreds(panel, FULL);
-        settled(panel);
+        Components.drain(2);
 
         long slowest = Components.onTheEventThread(() ->
         {
             panel.setSize(800, 400);
             panel.validate();
-            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(800, 400,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
+            BufferedImage image = new BufferedImage(800, 400,
+                BufferedImage.TYPE_INT_RGB);
             long worst = 0;
             String typed = "000123";
             for (int i = 0; i < typed.length(); i++)

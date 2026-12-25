@@ -1,26 +1,111 @@
 package ui;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import support.ProgramConstants;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Image;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Window;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.font.FontRenderContext;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
+import java.util.prefs.Preferences;
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicComboPopup;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.layout.DiagramExport;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.DiagramColours;
+import org.traincontrol.automationui.DiagramMonitor;
+import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileAnnotation;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
+import org.traincontrol.gui.autonomy.CoveredTrackView;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.layout.AddressLabel;
+import org.traincontrol.gui.layout.DiagramExport;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.marklin.MarklinControlStation;
+import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Components;
 import support.Diagrams;
 import support.Display;
+import support.FrozenEditor;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.PageWindow;
+import support.Pixels;
+import support.ProgramConstants;
 import support.Reflect;
+import support.Rendered;
+import support.SandboxedWindow;
+import support.Settle;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.StationDoors;
+import support.TestStation;
 
 /**
  * Renders the real diagram to a picture (`DiagramExport.render`, the export feature's own path, through the same
@@ -41,7 +126,7 @@ public class testDiagramLooksRight
      * The operator's railway is not this test's to open (OB-111): the sandbox points the layout preference at a copy
      * of the fixture and puts it back afterwards.
      */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     /** Where the pictures land, for anybody who wants to look at them */
     private static final File OUT = new File(System.getProperty("java.io.tmpdir"), "tc-diagram-shots");
@@ -53,13 +138,13 @@ public class testDiagramLooksRight
 
         // BEFORE THE MODEL, not just before the window (OB-111): MarklinControlStation.init reads the layout
         // preference too, so the model would stay on the operator's real railway.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
+        Components.run(() -> ui = new TrainControlUI());
 
-        support.SandboxedWindow.wire(ui, model);
+        SandboxedWindow.wire(ui, model);
 
         OUT.mkdirs();
     }
@@ -72,7 +157,7 @@ public class testDiagramLooksRight
         {
             final TrainControlUI closing = ui;
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
+            Components.run(() -> closing.dispose());
         }
 
         if (model != null) model.stop();
@@ -88,10 +173,10 @@ public class testDiagramLooksRight
     public void testEveryPageRendersToAPictureWorthLooking()
     throws Exception
     {
-        assertFalse(javax.swing.SwingUtilities.isEventDispatchThread(),
+        assertFalse(SwingUtilities.isEventDispatchThread(),
             "the export waits for tile images, so it cannot run on the event thread");
 
-        java.util.List<String> pages = model.getLayoutList();
+        List<String> pages = model.getLayoutList();
 
         assertFalse(pages.isEmpty(), "no pages to render - is test/test_layout present?");
 
@@ -119,7 +204,7 @@ public class testDiagramLooksRight
                 File to = new File(OUT,
                     name.replaceAll("[^A-Za-z0-9]+", "-") + "-" + size + ".png");
 
-                javax.imageio.ImageIO.write(shot, "png", to);
+                ImageIO.write(shot, "png", to);
 
                 written++;
             }
@@ -139,7 +224,7 @@ public class testDiagramLooksRight
     @Test
     public void testARealPathToACurvedStationIsDrawn() throws Exception
     {
-        java.util.List<org.traincontrol.automationui.TileGraph.TileKey> run = realRunEndingOnACurve();
+        List<TileGraph.TileKey> run = realRunEndingOnACurve();
 
         System.out.println("placed " + runLocomotive.getName() + " for a run of " + run.size()
             + " squares ending at " + run.get(run.size() - 1));
@@ -158,11 +243,14 @@ public class testDiagramLooksRight
     @Test
     public void testEveryPixelOfARunLandsOnTrack() throws Exception
     {
-        java.util.List<org.traincontrol.automationui.TileGraph.TileKey> run = realRunEndingOnACurve();
+        List<TileGraph.TileKey> run = realRunEndingOnACurve();
 
         LayoutDiagram page = model.getLayout(run.get(0).getPage());
 
         assertNotNull(page, "the run is on a page that is not loaded");
+
+        final BufferedImage bare;
+        final BufferedImage drawn;
 
         // ADDRESSES OFF, whatever the operator's Show Addresses says: an address label covers the line in front of
         // its square (OB-259), which is not what this measures
@@ -172,167 +260,156 @@ public class testDiagramLooksRight
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.getDiagramTileRegistry().publish(
-                new java.util.LinkedHashMap<org.traincontrol.automationui.TileGraph.TileKey,
-                    org.traincontrol.automationui.TileOverlay>()));
+            publish(new LinkedHashMap<TileGraph.TileKey, TileOverlay>());
 
-            BufferedImage bare = DiagramExport.render(page, 60, ui);
+            bare = DiagramExport.render(page, 60, ui);
 
-            java.util.List<org.traincontrol.automationui.TileOverlay.State> states =
-                new java.util.ArrayList<>();
+            publish(halfDriven(run));
 
-            for (int i = 0; i < run.size(); i++)
-            {
-                states.add(i < run.size() / 2
-                    ? org.traincontrol.automationui.TileOverlay.State.REACHED
-                    : org.traincontrol.automationui.TileOverlay.State.ACTIVE);
-            }
-
-            final java.util.Map<org.traincontrol.automationui.TileGraph.TileKey,
-                org.traincontrol.automationui.TileOverlay> overlays = new java.util.LinkedHashMap<>();
-
-            org.traincontrol.automationui.DiagramMonitor.lay(overlays, run, states);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.getDiagramTileRegistry().publish(overlays));
-
-            BufferedImage drawn = DiagramExport.render(page, 60, ui);
-
-            // Both pictures kept, always: when this fails the first question is "show me".
-            javax.imageio.ImageIO.write(bare, "png", new File(OUT, "run-bare.png"));
-            javax.imageio.ImageIO.write(drawn, "png", new File(OUT, "run-drawn.png"));
-
-            assertEquals(drawn.getWidth(), bare.getWidth(), "the two renders are different sizes");
-            assertEquals(drawn.getHeight(), bare.getHeight(), "the two renders are different sizes");
-
-            java.util.Map<String, Integer> inkPerSquare = new java.util.LinkedHashMap<>();
-
-            int offArt = 0;
-            int strayed = 0;
-
-            java.util.Set<String> onTheRun = new java.util.HashSet<>();
-
-            for (org.traincontrol.automationui.TileGraph.TileKey tile : run)
-            {
-                onTheRun.add(tile.getX() + "," + tile.getY());
-            }
-
-            // The export lays its grid out in a plain panel, whose flow layout sets it in by its gaps (OB-607)
-            java.awt.FlowLayout flow = (java.awt.FlowLayout) new javax.swing.JPanel().getLayout();
-
-            for (int y = 0; y < drawn.getHeight(); y++)
-            {
-                for (int x = 0; x < drawn.getWidth(); x++)
-                {
-                    int now = drawn.getRGB(x, y);
-
-                    if (now == bare.getRGB(x, y) || !isRunInk(now)) continue;
-
-                    String square = Math.floorDiv(x - flow.getHgap(), 60) + "," + Math.floorDiv(y - flow.getVgap(), 60);
-
-                    if (!onTheRun.contains(square)) strayed++;
-
-                    Integer had = inkPerSquare.get(square);
-                    inkPerSquare.put(square, had == null ? 1 : had + 1);
-
-                    if (!nearTrack(bare, x, y)) offArt++;
-                }
-            }
-
-            // 1. It was drawn at all.
-            int total = 0;
-
-            for (int count : inkPerSquare.values()) total += count;
-
-            assertTrue(total > 200, "only " + total + " pixels of route ink over " + run.size()
-                + " squares - the run was barely drawn, so nothing below would mean anything");
-
-            // 2. Every square of the run carries some: a square the line skips is a gap in a route.
-            java.util.List<String> blank = new java.util.ArrayList<>();
-
-            // A STATION'S SQUARE ANYWHERE ON THE RUN, as the run's ends below: its icon is painted over the line there
-            // (MT-076), covering most of a curve's short chord.
-            java.util.Set<String> stations = new java.util.HashSet<>();
-
-            for (org.traincontrol.automationui.TileGraph.TileKey tile : run)
-            {
-                int blue = 0;
-
-                for (int y = tile.getY() * 60; y < tile.getY() * 60 + 60 && y < bare.getHeight(); y++)
-                {
-                    for (int x = tile.getX() * 60; x < tile.getX() * 60 + 60 && x < bare.getWidth(); x++)
-                    {
-                        int rgb = bare.getRGB(x, y);
-
-                        if ((rgb & 0xFF) > 150 && ((rgb >> 16) & 0xFF) < 90 && ((rgb >> 8) & 0xFF) < 90) blue++;
-                    }
-                }
-
-                if (blue >= 20) stations.add(tile.getX() + "," + tile.getY());
-            }
-
-            for (org.traincontrol.automationui.TileGraph.TileKey tile : run)
-            {
-                String square = tile.getX() + "," + tile.getY();
-
-                // The two ENDS may be hidden: a station's badge is painted over the line there (MT-076).
-                if (tile.equals(run.get(0)) || tile.equals(run.get(run.size() - 1))) continue;
-
-                if (stations.contains(square)) continue;
-
-                Integer here = inkPerSquare.get(square);
-
-                // A REAL segment's worth, not a few pixels: a neighbor's segment bleeds single figures over the
-                // shared edge, a full segment is several hundred.
-                if (here == null || here < MINIMUM_INK_PER_SQUARE) blank.add(square + "=" + here);
-            }
-
-            assertEquals(blank, new java.util.ArrayList<String>(),
-                "the route line is missing from squares it runs over: " + blank);
-
-            // 3. And none of it landed anywhere else: ink outside the run is a line drawn where no train is going.
-            assertEquals(strayed, 0,
-                strayed + " pixels of route ink were painted on squares the run does not use");
-
-            // NOT asserted: "every pixel lies on track art".  The line is a straight chord between edge midpoints on
-            // purpose, so on switches, crossings and scissors it legitimately cuts across the art, and rails are
-            // outlines with a pale interior.  That leaves only a tolerance, and one tuned until green checks nothing,
-            // so the number is REPORTED, not asserted: a few hundred pixels of sixteen thousand, all on multi-road
-            // squares.
-            System.out.println("run ink: " + total + " pixels over " + inkPerSquare.size()
-                + " squares, " + offArt + " of them not within " + TOLERANCE + "px of tile art");
+            drawn = DiagramExport.render(page, 60, ui);
         }
         finally
         {
             page.setShowAddress(addressesWere);
         }
+
+        // Both pictures kept, always: when this fails the first question is "show me".
+        ImageIO.write(bare, "png", new File(OUT, "run-bare.png"));
+        ImageIO.write(drawn, "png", new File(OUT, "run-drawn.png"));
+
+        assertEquals(drawn.getWidth(), bare.getWidth(), "the two renders are different sizes");
+        assertEquals(drawn.getHeight(), bare.getHeight(), "the two renders are different sizes");
+
+        Map<String, Integer> inkPerSquare = new LinkedHashMap<>();
+
+        int offArt = 0;
+        int strayed = 0;
+
+        Set<String> onTheRun = new HashSet<>();
+
+        for (TileGraph.TileKey tile : run)
+        {
+            onTheRun.add(tile.getX() + "," + tile.getY());
+        }
+
+        // The export lays its grid out in a plain panel, whose flow layout sets it in by its gaps (OB-607)
+        FlowLayout flow = (FlowLayout) new JPanel().getLayout();
+
+        for (int y = 0; y < drawn.getHeight(); y++)
+        {
+            for (int x = 0; x < drawn.getWidth(); x++)
+            {
+                int now = drawn.getRGB(x, y);
+
+                if (now == bare.getRGB(x, y) || !isRunInk(now)) continue;
+
+                String square = Math.floorDiv(x - flow.getHgap(), 60) + "," + Math.floorDiv(y - flow.getVgap(), 60);
+
+                if (!onTheRun.contains(square)) strayed++;
+
+                Integer had = inkPerSquare.get(square);
+                inkPerSquare.put(square, had == null ? 1 : had + 1);
+
+                if (!nearTrack(bare, x, y)) offArt++;
+            }
+        }
+
+        // 1. It was drawn at all.
+        int total = 0;
+
+        for (int count : inkPerSquare.values()) total += count;
+
+        assertTrue(total > 200, "only " + total + " pixels of route ink over " + run.size()
+            + " squares - the run was barely drawn, so nothing below would mean anything");
+
+        // 2. Every square of the run carries some: a square the line skips is a gap in a route.
+        List<String> blank = new ArrayList<>();
+
+        // A STATION'S SQUARE ANYWHERE ON THE RUN, as the run's ends below: its icon is painted over the line there
+        // (MT-076), covering most of a curve's short chord.
+        Set<String> stations = new HashSet<>();
+
+        for (TileGraph.TileKey tile : run)
+        {
+            BufferedImage square = bare.getSubimage(tile.getX() * 60, tile.getY() * 60, 60, 60);
+
+            int blue = Pixels.count(square, rgb -> blue(rgb) > 150 && red(rgb) < 90 && green(rgb) < 90);
+
+            if (blue >= 20) stations.add(tile.getX() + "," + tile.getY());
+        }
+
+        for (TileGraph.TileKey tile : run)
+        {
+            String square = tile.getX() + "," + tile.getY();
+
+            // The two ENDS may be hidden: a station's badge is painted over the line there (MT-076).
+            if (tile.equals(run.get(0)) || tile.equals(run.get(run.size() - 1))) continue;
+
+            if (stations.contains(square)) continue;
+
+            Integer here = inkPerSquare.get(square);
+
+            // A REAL segment's worth, not a few pixels: a neighbor's segment bleeds single figures over the
+            // shared edge, a full segment is several hundred.
+            if (here == null || here < MINIMUM_INK_PER_SQUARE) blank.add(square + "=" + here);
+        }
+
+        assertEquals(blank, new ArrayList<String>(),
+            "the route line is missing from squares it runs over: " + blank);
+
+        // 3. And none of it landed anywhere else: ink outside the run is a line drawn where no train is going.
+        assertEquals(strayed, 0,
+            strayed + " pixels of route ink were painted on squares the run does not use");
+
+        // NOT asserted: "every pixel lies on track art".  The line is a straight chord between edge midpoints on
+        // purpose, so on switches, crossings and scissors it legitimately cuts across the art, and rails are
+        // outlines with a pale interior.  That leaves only a tolerance, and one tuned until green checks nothing,
+        // so the number is REPORTED, not asserted: a few hundred pixels of sixteen thousand, all on multi-road
+        // squares.
+        System.out.println("run ink: " + total + " pixels over " + inkPerSquare.size()
+            + " squares, " + offArt + " of them not within " + TOLERANCE + "px of tile art");
     }
 
     /** The window's session, for asking a square how many roads it has */
-    private org.traincontrol.automationui.AutonomySession session()
+    private AutonomySession session()
     {
         return ui.getAutonomySession();
+    }
+
+    /** The run as the monitor lays it for a train half way along: the first half reached, the rest still claimed. */
+    private static Map<TileGraph.TileKey, TileOverlay> halfDriven(List<TileGraph.TileKey> run)
+    {
+        List<TileOverlay.State> states = new ArrayList<>();
+
+        for (int i = 0; i < run.size(); i++)
+        {
+            states.add(i < run.size() / 2 ? TileOverlay.State.REACHED : TileOverlay.State.ACTIVE);
+        }
+
+        Map<TileGraph.TileKey, TileOverlay> overlays = new LinkedHashMap<>();
+
+        DiagramMonitor.lay(overlays, run, states);
+
+        return overlays;
+    }
+
+    private static void publish(Map<TileGraph.TileKey, TileOverlay> overlays)
+    {
+        Components.run(() -> ui.getDiagramTileRegistry().publish(overlays));
     }
 
     /**
      * Whether this pixel is a run color (the path ahead or the track driven, from `DiagramColours`, FR-106): loose,
      * since stroke edges blend, but tight enough to exclude the white chevrons and the black and white train dot.
      */
-    private boolean isRunInk(int rgb)
+    private static boolean isRunInk(int rgb)
     {
-        return near(rgb, org.traincontrol.automationui.DiagramColours.PATH_AHEAD)
-            || near(rgb, org.traincontrol.automationui.DiagramColours.PATH_DRIVEN);
-    }
-
-    /** Whether a pixel is within a blend's reach of a color. */
-    private static boolean near(int rgb, java.awt.Color colour)
-    {
-        return Math.abs(((rgb >> 16) & 0xFF) - colour.getRed()) < 60
-            && Math.abs(((rgb >> 8) & 0xFF) - colour.getGreen()) < 60
-            && Math.abs((rgb & 0xFF) - colour.getBlue()) < 60;
+        return Pixels.within(rgb, DiagramColours.PATH_AHEAD.getRGB(), 59)
+            || Pixels.within(rgb, DiagramColours.PATH_DRIVEN.getRGB(), 59);
     }
 
     /** Whether the UNDRAWN page has track ink within a few pixels of here. */
-    private boolean nearTrack(BufferedImage bare, int atX, int atY)
+    private static boolean nearTrack(BufferedImage bare, int atX, int atY)
     {
         for (int y = Math.max(0, atY - TOLERANCE); y <= Math.min(bare.getHeight() - 1, atY + TOLERANCE); y++)
         {
@@ -340,13 +417,9 @@ public class testDiagramLooksRight
             {
                 int rgb = bare.getRGB(x, y);
 
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-
                 // Any art at all, not just the black rails: a switch draws its other road in pale gray,
                 // and gray is still track. The background is what the line must not be drawn on.
-                if (r < 236 || g < 236 || b < 236) return true;
+                if (red(rgb) < 236 || green(rgb) < 236 || blue(rgb) < 236) return true;
             }
         }
 
@@ -366,7 +439,7 @@ public class testDiagramLooksRight
     private static final int MINIMUM_INK_PER_SQUARE = 50;
 
     /** The locomotive the last call to realRunEndingOnACurve placed, for messages */
-    private org.traincontrol.base.Locomotive runLocomotive;
+    private Locomotive runLocomotive;
 
     /**
      * A real autonomy path, over real track, ending on a curved square; shared so two copies cannot conclude different
@@ -374,27 +447,26 @@ public class testDiagramLooksRight
      *
      * @return the squares of the run, never empty
      */
-    private java.util.List<org.traincontrol.automationui.TileGraph.TileKey> realRunEndingOnACurve()
+    private List<TileGraph.TileKey> realRunEndingOnACurve()
         throws Exception
     {
         // THE START-UP RESUME AND THE CAPTION ANSWER IT ASKS FOR, waited out (OB-608): a claim run on its own reached
         // them first, and the captions vanished between its two renders, uncovering art counted as stray route ink.
         assertNotNull(theResumedConfiguration(), "precondition: the start-up resume loaded no configuration");
 
-        java.util.concurrent.ExecutorService captions = (java.util.concurrent.ExecutorService) Reflect.get(
-            org.traincontrol.gui.autonomy.CoveredTrackView.class, Reflect.get(TrainControlUI.class, ui, "coveredTrackView"),
-            "CoveredTrackRenderer");
+        ExecutorService captions = (ExecutorService) Reflect.get(
+            CoveredTrackView.class, MainWindow.part(ui, "coveredTrackView"), "CoveredTrackRenderer");
 
         for (int round = 0; round < 3; round++)
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(1);
 
-            captions.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
+            captions.submit(() -> { }).get(30, TimeUnit.SECONDS);
         }
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(1);
 
-        org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        AutonomySession session = ui.getAutonomySession();
 
         if (session == null || session.getStore().getActiveConfiguration() == null)
         {
@@ -404,24 +476,23 @@ public class testDiagramLooksRight
         // The diagram's graph has to be PARSED before it is a railway: `getAutoLayout` stays empty until then.
         model.parseAuto(session.buildConfiguration());
 
-        org.traincontrol.automation.Layout auto = model.getAutoLayout();
+        Layout auto = model.getAutoLayout();
 
         if (auto == null) throw new AssertionError("no autonomy configuration on this layout");
 
         // The squares each edge covers, which turns a path between STATIONS into a line along TRACK; read through
         // the session as DiagramMonitorDriver reads it.
-        java.util.Map<String, org.traincontrol.automationui.GraphReducer.ReducedEdge> edges =
-            session.builder(null).edgesByName();
+        Map<String, GraphReducer.ReducedEdge> edges = session.builder(null).edgesByName();
 
         assertFalse(auto.getPoints().isEmpty(), "the diagram produced a graph with no points");
 
-        java.util.Map<String, org.traincontrol.automationui.TileGraph.TileKey> tiles = pointTiles();
+        Map<String, TileGraph.TileKey> tiles = pointTiles();
 
         assertFalse(tiles.isEmpty(), "no derived graph to map Points onto tiles");
 
-        java.util.Set<String> curved = new java.util.HashSet<>();
+        Set<String> curved = new HashSet<>();
 
-        for (java.util.Map.Entry<String, org.traincontrol.automationui.TileGraph.TileKey> e
+        for (Map.Entry<String, TileGraph.TileKey> e
             : tiles.entrySet())
         {
             if (isCurveAt(e.getValue())) curved.add(e.getKey());
@@ -435,15 +506,14 @@ public class testDiagramLooksRight
 
         // Every train taken off first, and put back afterwards: a start with a locomotive on it is skipped and an
         // occupied destination is not offered, so parked trains would silently decide whether this test runs.
-        java.util.Map<org.traincontrol.automation.Point, org.traincontrol.base.Locomotive> parked =
-            new java.util.LinkedHashMap<>();
+        Map<Point, Locomotive> parked = new LinkedHashMap<>();
 
-        for (org.traincontrol.automation.Point p : auto.getPoints())
+        for (Point p : auto.getPoints())
         {
             if (p.getCurrentLocomotive() != null) parked.put(p, p.getCurrentLocomotive());
         }
 
-        for (org.traincontrol.automation.Point p : parked.keySet()) p.setLocomotive(null);
+        for (Point p : parked.keySet()) p.setLocomotive(null);
 
         try
         {
@@ -451,8 +521,8 @@ public class testDiagramLooksRight
         }
         finally
         {
-            for (java.util.Map.Entry<org.traincontrol.automation.Point,
-                org.traincontrol.base.Locomotive> was : parked.entrySet())
+            for (Map.Entry<Point,
+                Locomotive> was : parked.entrySet())
             {
                 was.getKey().setLocomotive(was.getValue());
             }
@@ -460,15 +530,15 @@ public class testDiagramLooksRight
     }
 
     /** The search itself, on a railway with nothing standing on it. */
-    private java.util.List<org.traincontrol.automationui.TileGraph.TileKey> searchForARun(
-        org.traincontrol.automation.Layout auto,
-        java.util.Map<String, org.traincontrol.automationui.GraphReducer.ReducedEdge> edges,
-        java.util.Map<String, org.traincontrol.automationui.TileGraph.TileKey> tiles,
-        java.util.Set<String> curved)
+    private List<TileGraph.TileKey> searchForARun(
+        Layout auto,
+        Map<String, GraphReducer.ReducedEdge> edges,
+        Map<String, TileGraph.TileKey> tiles,
+        Set<String> curved)
     {
         int busy = 0, unmapped = 0;
 
-        for (org.traincontrol.automation.Point from : starts(auto))
+        for (Point from : starts(auto))
         {
             if (from.isOccupied()) { busy++; continue; }
 
@@ -480,15 +550,14 @@ public class testDiagramLooksRight
             {
                 from.setLocomotive(runLocomotive);
 
-                for (java.util.List<org.traincontrol.automation.Edge> path
+                for (List<Edge> path
                     : auto.getPossiblePaths(runLocomotive, true))
                 {
                     if (path.isEmpty()) continue;
 
                     if (!curved.contains(path.get(path.size() - 1).getEnd().getName())) continue;
 
-                    java.util.List<org.traincontrol.automationui.TileGraph.TileKey> run =
-                        asTiles(path, edges);
+                    List<TileGraph.TileKey> run = asTiles(path, edges);
 
                     if (run.size() >= 2) return run;
                 }
@@ -505,17 +574,17 @@ public class testDiagramLooksRight
     }
 
     /** Candidate starting squares, the BottomMain ones first: they are known to reach the curved stations. */
-    private java.util.List<org.traincontrol.automation.Point> starts(
-        org.traincontrol.automation.Layout auto)
+    private List<Point> starts(
+        Layout auto)
     {
-        java.util.List<org.traincontrol.automation.Point> out = new java.util.ArrayList<>();
+        List<Point> out = new ArrayList<>();
 
-        for (org.traincontrol.automation.Point p : auto.getPoints())
+        for (Point p : auto.getPoints())
         {
             if (p.getName().startsWith("BottomMain")) out.add(p);
         }
 
-        for (org.traincontrol.automation.Point p : auto.getPoints())
+        for (Point p : auto.getPoints())
         {
             if (!out.contains(p)) out.add(p);
         }
@@ -524,31 +593,17 @@ public class testDiagramLooksRight
     }
 
     /** Lays the run, publishes it, renders the page and says where the picture went. */
-    private void draw(org.traincontrol.base.Locomotive loc,
-        java.util.List<org.traincontrol.automationui.TileGraph.TileKey> run,
-        org.traincontrol.automationui.TileGraph.TileKey last, String called) throws Exception
+    private void draw(Locomotive loc,
+        List<TileGraph.TileKey> run,
+        TileGraph.TileKey last, String called) throws Exception
     {
-        java.util.List<org.traincontrol.automationui.TileOverlay.State> states =
-            new java.util.ArrayList<>();
-
-        // The first half reached, the rest still claimed: a train part way along, with a color change to see.
-        for (int i = 0; i < run.size(); i++)
-        {
-            states.add(i < run.size() / 2
-                ? org.traincontrol.automationui.TileOverlay.State.REACHED
-                : org.traincontrol.automationui.TileOverlay.State.ACTIVE);
-        }
-
-        java.util.Map<org.traincontrol.automationui.TileGraph.TileKey,
-            org.traincontrol.automationui.TileOverlay> overlays = new java.util.LinkedHashMap<>();
-
-        org.traincontrol.automationui.DiagramMonitor.lay(overlays, run, states);
+        Map<TileGraph.TileKey, TileOverlay> overlays = halfDriven(run);
 
         // Neighbors, or the line has nothing to be drawn along: a run mapped from Points to squares gives scattered
         // marks that look healthy in everything but the picture.
         for (int i = 1; i < run.size(); i++)
         {
-            org.traincontrol.automationui.TileGraph.TileKey a = run.get(i - 1), b = run.get(i);
+            TileGraph.TileKey a = run.get(i - 1), b = run.get(i);
 
             assertEquals(a.getPage(), b.getPage(), "the run steps between pages at " + i);
 
@@ -558,7 +613,7 @@ public class testDiagramLooksRight
 
         int blank = 0;
 
-        for (org.traincontrol.automationui.TileOverlay o : overlays.values())
+        for (TileOverlay o : overlays.values())
         {
             if (o.isBlank()) blank++;
         }
@@ -568,7 +623,7 @@ public class testDiagramLooksRight
 
         assertEquals(overlays.size(), run.size(), "a square of the run was not laid");
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.getDiagramTileRegistry().publish(overlays));
+        publish(overlays);
 
         LayoutDiagram page = model.getLayout(last.getPage());
 
@@ -578,7 +633,7 @@ public class testDiagramLooksRight
 
         File to = new File(OUT, called + ".png");
 
-        javax.imageio.ImageIO.write(shot, "png", to);
+        ImageIO.write(shot, "png", to);
 
         System.out.println("REAL path: " + loc.getName() + " over " + run.size()
             + " squares, ending on the curve at " + last + " -> " + to);
@@ -587,16 +642,15 @@ public class testDiagramLooksRight
     /**
      * Which tile each Point of the derived graph sits on: the station index inverted, apart from the running monitor.
      */
-    private java.util.Map<String, org.traincontrol.automationui.TileGraph.TileKey> pointTiles()
+    private Map<String, TileGraph.TileKey> pointTiles()
     {
-        java.util.Map<String, org.traincontrol.automationui.TileGraph.TileKey> out =
-            new java.util.LinkedHashMap<>();
+        Map<String, TileGraph.TileKey> out = new LinkedHashMap<>();
 
-        org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        AutonomySession session = ui.getAutonomySession();
 
         if (session == null || session.getReducer() == null) return out;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey tile
+        for (TileGraph.TileKey tile
             : session.getReducer().getPoints().keySet())
         {
             for (String name : session.getStationIndex().pointNamesAt(tile))
@@ -615,58 +669,54 @@ public class testDiagramLooksRight
      * everything the edge steps over, and a line needs neighbors.  This walks the reduced edges as
      * `DiagramMonitor.append` does: start Point, every step, end Point.
      */
-    private java.util.List<org.traincontrol.automationui.TileGraph.TileKey> asTiles(
-        java.util.List<org.traincontrol.automation.Edge> path,
-        java.util.Map<String, org.traincontrol.automationui.GraphReducer.ReducedEdge> edges)
+    private List<TileGraph.TileKey> asTiles(
+        List<Edge> path,
+        Map<String, GraphReducer.ReducedEdge> edges)
     {
-        java.util.List<org.traincontrol.automationui.TileGraph.TileKey> out = new java.util.ArrayList<>();
+        List<TileGraph.TileKey> out = new ArrayList<>();
 
         // append() colors as it goes; this test decides the states later, by position
-        java.util.List<org.traincontrol.automationui.TileOverlay.State> ignored =
-            new java.util.ArrayList<>();
+        List<TileOverlay.State> ignored = new ArrayList<>();
 
-        for (org.traincontrol.automation.Edge edge : path)
+        for (Edge edge : path)
         {
             if (edge == null) continue;
 
-            org.traincontrol.automationui.GraphReducer.ReducedEdge reduced = edges.get(edge.getName());
+            GraphReducer.ReducedEdge reduced = edges.get(edge.getName());
 
             if (reduced == null) continue;
 
-            org.traincontrol.automationui.DiagramMonitor.append(out, ignored, reduced.getStart(),
-                org.traincontrol.automationui.TileOverlay.State.ACTIVE);
+            DiagramMonitor.append(out, ignored, reduced.getStart(), TileOverlay.State.ACTIVE);
 
-            for (org.traincontrol.automationui.GraphReducer.TileStep step : reduced.getPath())
+            for (GraphReducer.TileStep step : reduced.getPath())
             {
-                org.traincontrol.automationui.DiagramMonitor.append(out, ignored, step.getTile(),
-                    org.traincontrol.automationui.TileOverlay.State.ACTIVE);
+                DiagramMonitor.append(out, ignored, step.getTile(), TileOverlay.State.ACTIVE);
             }
 
-            org.traincontrol.automationui.DiagramMonitor.append(out, ignored, reduced.getEnd(),
-                org.traincontrol.automationui.TileOverlay.State.ACTIVE);
+            DiagramMonitor.append(out, ignored, reduced.getEnd(), TileOverlay.State.ACTIVE);
         }
 
         return out;
     }
 
     /** Whether the square carries curved track. */
-    private boolean isCurveAt(org.traincontrol.automationui.TileGraph.TileKey tile)
+    private boolean isCurveAt(TileGraph.TileKey tile)
     {
         LayoutDiagram page = model.getLayout(tile.getPage());
 
         if (page == null) return false;
 
-        org.traincontrol.base.LayoutDiagramComponent c = page.getComponent(tile.getX(), tile.getY());
+        LayoutDiagramComponent c = page.getComponent(tile.getX(), tile.getY());
 
         return c != null && isCurve(c.getType());
     }
 
-    private boolean isCurve(org.traincontrol.base.LayoutDiagramComponent.componentType type)
+    private boolean isCurve(LayoutDiagramComponent.componentType type)
     {
-        return type == org.traincontrol.base.LayoutDiagramComponent.componentType.CURVE
-            || type == org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK_CURVE
-            || type == org.traincontrol.base.LayoutDiagramComponent.componentType.DOUBLE_CURVE
-            || type == org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK_DOUBLE_CURVE;
+        return type == LayoutDiagramComponent.componentType.CURVE
+            || type == LayoutDiagramComponent.componentType.FEEDBACK_CURVE
+            || type == LayoutDiagramComponent.componentType.DOUBLE_CURVE
+            || type == LayoutDiagramComponent.componentType.FEEDBACK_DOUBLE_CURVE;
     }
 
     /**
@@ -681,50 +731,50 @@ public class testDiagramLooksRight
     {
         // WHETHER IT WAS STORED, not what the accessor answers: writing back a captured default would materialize the
         // preference on a machine that never set it.
-        boolean had = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, null) != null;
+        boolean had = TrainControlUI.getPrefs().get(Preference.GRAY_STATION_LABELS.key, null) != null;
 
-        boolean was = org.traincontrol.util.Preference.GRAY_STATION_LABELS.flag();
+        boolean was = Preference.GRAY_STATION_LABELS.flag();
 
         try
         {
             // GRAY WHEN NOTHING HAS BEEN CHOSEN, blue being the optional setting via the existing preference
-            TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key);
+            TrainControlUI.getPrefs().remove(Preference.GRAY_STATION_LABELS.key);
 
-            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
-                org.traincontrol.gui.layout.StationCaption.PILL_GREY,
+            assertEquals(StationCaption.restingFill(),
+                StationCaption.PILL_GREY,
                 "with nothing chosen the station labels are not grey, which is the default now");
 
-            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, false);
+            TrainControlUI.getPrefs().putBoolean(Preference.GRAY_STATION_LABELS.key, false);
 
-            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
-                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST,
+            assertEquals(StationCaption.restingFill(),
+                StationCaption.PILL_AT_REST,
                 "the preference switched off and the captions are not blue, so blue cannot be chosen");
 
-            assertEquals(org.traincontrol.gui.layout.StationCaption.readableOn(
-                org.traincontrol.gui.layout.StationCaption.restingFill()), java.awt.Color.WHITE,
+            assertEquals(StationCaption.readableOn(
+                StationCaption.restingFill()), Color.WHITE,
                 "white text on the blue is the look that was asked for");
 
-            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, true);
+            TrainControlUI.getPrefs().putBoolean(Preference.GRAY_STATION_LABELS.key, true);
 
-            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
-                org.traincontrol.gui.layout.StationCaption.PILL_GREY,
+            assertEquals(StationCaption.restingFill(),
+                StationCaption.PILL_GREY,
                 "the preference was set and the captions are still blue, so the menu switch changes a "
                 + "stored value and nothing on the diagram");
 
-            assertEquals(org.traincontrol.gui.layout.StationCaption.readableOn(
-                org.traincontrol.gui.layout.StationCaption.restingFill()), java.awt.Color.BLACK,
+            assertEquals(StationCaption.readableOn(
+                StationCaption.restingFill()), Color.BLACK,
                 "white text on the light grey, which cannot be read. The text colour is worked out "
                 + "from the fill for exactly this reason, and a grey this light has to take black");
         }
         finally
         {
             // Put back as it was, INCLUDING never having been set.
-            if (had) TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, was);
-            else TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key);
+            if (had) TrainControlUI.getPrefs().putBoolean(Preference.GRAY_STATION_LABELS.key, was);
+            else TrainControlUI.getPrefs().remove(Preference.GRAY_STATION_LABELS.key);
         }
 
         // The finally above has just written this, so this guards only that the RESTORE ran.
-        assertEquals(org.traincontrol.util.Preference.GRAY_STATION_LABELS.flag(), was,
+        assertEquals(Preference.GRAY_STATION_LABELS.flag(), was,
             "this test left the operator's own preference changed");
     }
 
@@ -738,16 +788,15 @@ public class testDiagramLooksRight
     public void testAPlaceholderStaysDimmerThanAName()
     {
         // The gray LayoutGrid writes out longhand wherever it means "placeholder".
-        java.awt.Color placeholder = new java.awt.Color(150, 150, 150);
+        Color placeholder = new Color(150, 150, 150);
 
-        for (java.awt.Color fill : new java.awt.Color[] {
-            org.traincontrol.gui.layout.StationCaption.PILL_AT_REST,
-            org.traincontrol.gui.layout.StationCaption.PILL_GREY })
+        for (Color fill : new Color[] {
+            StationCaption.PILL_AT_REST,
+            StationCaption.PILL_GREY })
         {
-            java.awt.Color name = org.traincontrol.gui.layout.StationCaption.onPill(
-                fill, java.awt.Color.BLACK);
+            Color name = StationCaption.onPill(fill, Color.BLACK);
 
-            java.awt.Color dim = org.traincontrol.gui.layout.StationCaption.onPill(fill, placeholder);
+            Color dim = StationCaption.onPill(fill, placeholder);
 
             assertNotEquals(dim, name,
                 "a placeholder and a name came back the same colour on " + fill + ", so the two "
@@ -767,15 +816,14 @@ public class testDiagramLooksRight
 
         // The ANSWER colors are not dimmed: a rule keyed on "all three channels equal" catches black and white too.
         assertEquals(
-            org.traincontrol.gui.layout.StationCaption.onPill(
-                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST, java.awt.Color.BLACK),
-            org.traincontrol.gui.layout.StationCaption.readableOn(
-                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST),
+            StationCaption.onPill(
+                StationCaption.PILL_AT_REST, Color.BLACK),
+            StationCaption.readableOn(
+                StationCaption.PILL_AT_REST),
             "a plain caption was dimmed, so every station name on the diagram is now a placeholder");
 
         // And red still means red, which is the distinction that already worked.
-        java.awt.Color notReached = org.traincontrol.gui.layout.StationCaption.onPill(
-            org.traincontrol.gui.layout.StationCaption.PILL_AT_REST, new java.awt.Color(255, 0, 0));
+        Color notReached = StationCaption.onPill(StationCaption.PILL_AT_REST, new Color(255, 0, 0));
 
         assertTrue(notReached.getRed() > notReached.getGreen() + 60,
             "red stopped being red on the pill - that is the timetable's \"not reached yet\", and it "
@@ -792,31 +840,23 @@ public class testDiagramLooksRight
     {
         final String written = "Point:Bahnhof";
 
-        org.traincontrol.base.LayoutDiagram page =
-            new org.traincontrol.base.LayoutDiagram("OB-344 scratch page", 1, 1, null, null);
+        LayoutDiagram page = new LayoutDiagram("OB-344 scratch page", 1, 1, null, null);
 
-        org.traincontrol.base.LayoutDiagramComponent label =
-            new org.traincontrol.base.LayoutDiagramComponent(
-                org.traincontrol.base.LayoutDiagramComponent.componentType.TEXT, 0, 0, 0, 0, 0, 0, null);
+        LayoutDiagramComponent label =
+            new LayoutDiagramComponent(LayoutDiagramComponent.componentType.TEXT, 0, 0, 0, 0, 0, 0, null);
 
         label.setLabel(written);
 
         page.addComponent(label, 0, 0);
 
-        assertNull(ui.stationCaptions().autonomyCaptionAt(new org.traincontrol.automationui.TileGraph.TileKey(page.getName(), 0, 0)),
+        assertNull(ui.stationCaptions().autonomyCaptionAt(new TileGraph.TileKey(page.getName(), 0, 0)),
             "the square has an autonomy caption, so this is not the case the claim is about");
 
-        java.awt.Container box = laidOut(page, 30);
+        Container box = laidOut(page, 30);
 
-        java.util.List<String> drawn = new java.util.ArrayList<>();
+        List<String> drawn = new ArrayList<>();
 
-        for (java.awt.Component one : box.getComponents())
-        {
-            if (one instanceof org.traincontrol.gui.layout.StationCaption)
-            {
-                drawn.add(((org.traincontrol.gui.layout.StationCaption) one).getText());
-            }
-        }
+        for (StationCaption one : Components.all(box, StationCaption.class, null)) drawn.add(one.getText());
 
         assertEquals(drawn.size() == 1 ? drawn.get(0) : String.valueOf(drawn), written,
             "an old Point: label is drawn without its prefix (OB-344)");
@@ -829,7 +869,7 @@ public class testDiagramLooksRight
      * @param other another
      * @return the straight-line distance between them in RGB
      */
-    private double distance(java.awt.Color one, java.awt.Color other)
+    private double distance(Color one, Color other)
     {
         int r = one.getRed() - other.getRed();
         int g = one.getGreen() - other.getGreen();
@@ -848,22 +888,20 @@ public class testDiagramLooksRight
     @Test
     public void testTheFourFacingArrowsAreOneMatchedSet()
     {
-        if (!"Segoe UI Symbol".equals(org.traincontrol.gui.layout.StationCaption.LABEL_FONT))
+        if (!"Segoe UI Symbol".equals(StationCaption.LABEL_FONT))
         {
             throw new SkipException("Segoe UI Symbol is not installed, so the pointers are correct "
                 + "here - the arrows only have to match on a machine that can draw the triangles");
         }
 
-        java.awt.Font font = new java.awt.Font(
-            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 100);
+        Font font = new Font(StationCaption.LABEL_FONT, Font.PLAIN, 100);
 
-        java.awt.font.FontRenderContext frc =
-            new java.awt.font.FontRenderContext(null, true, true);
+        FontRenderContext frc = new FontRenderContext(null, true, true);
 
-        double up = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_N);
-        double down = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_S);
-        double east = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_E);
-        double west = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_W);
+        double up = height(font, frc, StationCaption.ARROW_N);
+        double down = height(font, frc, StationCaption.ARROW_S);
+        double east = height(font, frc, StationCaption.ARROW_E);
+        double west = height(font, frc, StationCaption.ARROW_W);
 
         assertTrue(up > 1 && down > 1 && east > 1 && west > 1,
             "one of the arrows has no shape at all, which is what an empty box measures as: "
@@ -880,47 +918,9 @@ public class testDiagramLooksRight
     }
 
     /** How tall a string is drawn, ignoring the space the font reserves around it. */
-    private double height(java.awt.Font font, java.awt.font.FontRenderContext frc, String text)
+    private double height(Font font, FontRenderContext frc, String text)
     {
         return font.createGlyphVector(frc, text.trim()).getVisualBounds().getHeight();
-    }
-
-    /** Java source with its comments stripped, so a scan passes on the call and not on a comment describing it. */
-    private String withoutComments(String body)
-    {
-        StringBuilder out = new StringBuilder();
-
-        boolean inLine = false, inBlock = false;
-
-        for (int i = 0; i < body.length(); i++)
-        {
-            char c = body.charAt(i);
-            char next = i + 1 < body.length() ? body.charAt(i + 1) : ' ';
-
-            if (inLine)
-            {
-                if (c == '\n') { inLine = false; out.append(c); }
-            }
-            else if (inBlock)
-            {
-                if (c == '*' && next == '/') { inBlock = false; i++; }
-            }
-            else if (c == '/' && next == '/')
-            {
-                inLine = true;
-            }
-            else if (c == '/' && next == '*')
-            {
-                inBlock = true;
-                i++;
-            }
-            else
-            {
-                out.append(c);
-            }
-        }
-
-        return out.toString();
     }
 
     /**
@@ -933,15 +933,15 @@ public class testDiagramLooksRight
     @Test
     public void testTheTrainIconDoesNotPaintOutACaption() throws Exception
     {
-        javax.swing.JPanel grid = new javax.swing.JPanel(null);
+        JPanel grid = new JPanel(null);
 
         // THREE captions, so an order among them that changed would show
-        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
-        org.traincontrol.gui.layout.StationCaption second = new org.traincontrol.gui.layout.StationCaption();
-        org.traincontrol.gui.layout.StationCaption third = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption caption = new StationCaption();
+        StationCaption second = new StationCaption();
+        StationCaption third = new StationCaption();
 
-        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, 30, null, false);
-        javax.swing.JLabel address = new javax.swing.JLabel("86");
+        LayoutLabel tile = new LayoutLabel(null, null, 30, null, false);
+        JLabel address = new JLabel("86");
 
         grid.add(caption);
         grid.add(tile);
@@ -954,10 +954,9 @@ public class testDiagramLooksRight
         grid.setComponentZOrder(third, 2);
         grid.setComponentZOrder(address, 3);
 
-        tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-            org.traincontrol.automationui.TileOverlay.State.IDLE, true, true, null));
+        tile.setAutonomyOverlay(new TileOverlay(TileOverlay.State.IDLE, true, true, null));
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(1);
 
         assertTrue(grid.getComponentZOrder(caption) < grid.getComponentZOrder(tile)
                 && grid.getComponentZOrder(second) < grid.getComponentZOrder(tile)
@@ -986,13 +985,12 @@ public class testDiagramLooksRight
         int tile = 60;
         int backShift = tile;
 
-        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption caption = new StationCaption();
 
         caption.setPill(true);
-        caption.setFont(new java.awt.Font(
-            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2));
+        caption.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, tile / 2));
 
-        caption.setText(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY);
+        caption.setText(LayoutGrid.LAYOUT_STATION_EMPTY);
         caption.setTileGeometry(tile, backShift, 0, 0);
 
         int dash = caption.getBorder().getBorderInsets(caption).left;
@@ -1021,18 +1019,18 @@ public class testDiagramLooksRight
     @Test
     public void testCaptionsAreHiddenOnlyInTheTrackEditor()
     {
-        assertTrue(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(true, false, false),
+        assertTrue(LayoutGrid.hidesStationCaptions(true, false, false),
             "the track diagram editor still draws station captions over the track being edited, "
             + "which is the window they are most in the way of");
 
-        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(true, true, false),
+        assertFalse(LayoutGrid.hidesStationCaptions(true, true, false),
             "the AUTONOMY editor lost its captions. That is the window where stations are named, so "
             + "hiding them there removes the thing being worked on");
 
-        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(false, false, false),
+        assertFalse(LayoutGrid.hidesStationCaptions(false, false, false),
             "the running diagram lost its captions, which is where they say what is standing where");
 
-        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(false, true, false),
+        assertFalse(LayoutGrid.hidesStationCaptions(false, true, false),
             "a diagram outside any editor lost its captions");
 
         // And a page left out of autonomy overrides all of the above: it has no Point behind its caption, and neither
@@ -1043,7 +1041,7 @@ public class testDiagramLooksRight
             for (boolean autonomyMode : new boolean[] { true, false })
             {
                 assertTrue(
-                    org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(inEditor, autonomyMode, true),
+                    LayoutGrid.hidesStationCaptions(inEditor, autonomyMode, true),
                     "a page excluded from autonomy still draws captions (inEditor=" + inEditor
                     + ", autonomyMode=" + autonomyMode + "). There is no Point behind them and no "
                     + "switch that can reach them");
@@ -1061,42 +1059,39 @@ public class testDiagramLooksRight
     @Test
     public void testTheCaptionChoiceRemembersItselfAndRebuilds() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        AutonomySession session = ui.getAutonomySession();
 
         if (session == null) throw new AssertionError("no autonomy setup in the fixture layout");
 
         final int[] rebuilds = {0};
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel =
-            new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
+        final AutonomyEditorPanel panel = Components.onTheEventThread(
+            () -> new AutonomyEditorPanel(session, null, () -> {}));
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, null, () -> {}));
-
-        panel[0].setOnDiagramChanged(() -> rebuilds[0]++);
+        panel.setOnDiagramChanged(() -> rebuilds[0]++);
 
         // WHETHER IT WAS STORED, not what the accessor answers: putting the old value back writes the default, which
         // is not the same as leaving it alone.  The key lives in the panel's own node.
-        java.util.prefs.Preferences viewPrefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        Preferences viewPrefs = TrainControlUI.getPrefs();
 
         boolean modeStored = viewPrefs.get("autonomyEditorCaptionMode", null) != null;
 
-        final javax.swing.JComboBox<String> choice = panel[0].getCaptionChoice();
+        final JComboBox<String> choice = panel.getCaptionChoice();
 
         final int was = choice.getSelectedIndex();
 
         // Any option but the current one; Parked rather than None, so the box the drawing code reads changes too.
-        final int wanted = was == org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_PARKED
-            ? org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_HOMES
-            : org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_PARKED;
+        final int wanted = was == AutonomyEditorPanel.CAPTIONS_PARKED
+            ? AutonomyEditorPanel.CAPTIONS_HOMES
+            : AutonomyEditorPanel.CAPTIONS_PARKED;
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> choice.setSelectedIndex(wanted));
+        Components.run(() -> choice.setSelectedIndex(wanted));
 
         assertEquals(choice.getSelectedIndex(), wanted,
             "selecting a caption option did not take");
 
-        assertEquals(panel[0].isShowingParkedTrains(),
-            wanted == org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_PARKED,
+        assertEquals(panel.isShowingParkedTrains(),
+            wanted == AutonomyEditorPanel.CAPTIONS_PARKED,
             "the choice did not reach the flag the drawing code reads, so the menu says one thing and"
             + " the captions draw another");
 
@@ -1105,16 +1100,13 @@ public class testDiagramLooksRight
             + " decided when the grid is built, so it would appear to do nothing at all until"
             + " something else happened to rebuild it");
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] again =
-            new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
+        final AutonomyEditorPanel again = Components.onTheEventThread(
+            () -> new AutonomyEditorPanel(session, null, () -> {}));
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            again[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, null, () -> {}));
-
-        int remembered = again[0].getCaptionChoice().getSelectedIndex();
+        int remembered = again.getCaptionChoice().getSelectedIndex();
 
         // Put it back before asserting, so a failure here does not leave the operator's setting changed.
-        javax.swing.SwingUtilities.invokeAndWait(() -> choice.setSelectedIndex(was));
+        Components.run(() -> choice.setSelectedIndex(was));
 
         if (!modeStored) viewPrefs.remove("autonomyEditorCaptionMode");
 
@@ -1131,13 +1123,13 @@ public class testDiagramLooksRight
     @Test
     public void testParkedLocsLabelsOnlyWhereATrainIsParked() throws Exception
     {
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
         assertNotNull(session, "precondition: no autonomy setup in the fixture layout");
 
         String pageName = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
+        for (TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (pageName == null && session.trains().getLocomotiveNameAt(station) == null) pageName = station.getPage();
         }
@@ -1146,57 +1138,39 @@ public class testDiagramLooksRight
 
         final LayoutDiagram page = model.getLayout(pageName);
 
-        java.util.prefs.Preferences viewPrefs = TrainControlUI.getPrefs();
+        Preferences viewPrefs = TrainControlUI.getPrefs();
 
         final boolean modeStored = viewPrefs.get("autonomyEditorCaptionMode", null) != null;
 
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-            editor[0].setAutonomyMode(session);
-        });
-
-        int was = -1;
-
-        final javax.swing.JComboBox<String>[] choice = new javax.swing.JComboBox[1];
+        final LayoutEditor editor = aSettledEditorOn(page);
+        final JComboBox<String> choice = AutonomyEditorPanel.of(editor).getCaptionChoice();
+        final int was = choice.getSelectedIndex();
 
         try
         {
-            settleTheEditor();
-
-            choice[0] = AutonomyEditorPanel.of(editor[0]).getCaptionChoice();
-
-            was = choice[0].getSelectedIndex();
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                choice[0].setSelectedIndex(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_PARKED));
+            Components.run(() -> choice.setSelectedIndex(AutonomyEditorPanel.CAPTIONS_PARKED));
 
             settleTheEditor();
 
-            final java.util.List<String> drawn = new java.util.ArrayList<>();
+            final List<String> drawn = new ArrayList<>();
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> collectPills(editor[0].getContentPane(), drawn));
+            for (StationCaption pill : Components.all(editor.getContentPane(), StationCaption.class,
+                StationCaption::isPill))
+            {
+                drawn.add(pill.getText());
+            }
 
             assertFalse(drawn.isEmpty(), "precondition: the editor drew no station labels at all");
-
-            assertFalse(drawn.contains(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
+            assertFalse(drawn.contains(LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
                 + " with no locomotive parked at it (OB-312): " + drawn);
         }
         finally
         {
-            if (was >= 0)
-            {
-                final int back = was;
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> choice[0].setSelectedIndex(back));
-            }
+            Components.run(() -> choice.setSelectedIndex(was));
 
             if (!modeStored) viewPrefs.remove("autonomyEditorCaptionMode");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> editor[0].dispose());
+            FrozenEditor.dispose(editor);
         }
     }
 
@@ -1209,24 +1183,20 @@ public class testDiagramLooksRight
     @Test
     public void testTheDirectionsBoxKeepsTheLabelsBoxWidthInEveryLanguage() throws Exception
     {
-        final LayoutDiagram page = theFirstStationsPage();
-
-        final java.util.Locale was = java.util.Locale.getDefault();
-
-        final int[] english = editorWidths(page, new java.util.Locale("en"));
+        final Locale was = Locale.getDefault();
 
         try
         {
-            final int[] danish = editorWidths(page, new java.util.Locale("da"));
+            final EditorWidths english = editorWidths(new Locale("en"));
+            final EditorWidths danish = editorWidths(new Locale("da"));
 
-            assertEquals(english[1], english[0], "precondition: the two boxes differ in English");
-
-            assertEquals(danish[1], danish[0], "the Track Directions box is not as wide as the Station Labels"
+            assertEquals(english.directions, english.labels, "precondition: the two boxes differ in English");
+            assertEquals(danish.directions, danish.labels,
+                "the Track Directions box is not as wide as the Station Labels"
                 + " box above it in Danish, so its widest phrase stretches the column");
-
-            assertEquals(danish[2], english[2], "the editor window is wider in Danish than in English");
-
-            assertTrue(danish[3] > danish[1], "the opened popup's list is no wider than the box, so a long phrase cannot be read in full");
+            assertEquals(danish.window, english.window, "the editor window is wider in Danish than in English");
+            assertTrue(danish.list > danish.directions, "the opened popup's list is no wider than the box, so a long"
+                + " phrase cannot be read in full");
         }
         finally
         {
@@ -1235,85 +1205,53 @@ public class testDiagramLooksRight
     }
 
     /** Presses the Medium pop-up button and returns the window it opens, or fails with the message. */
-    private org.traincontrol.gui.layout.LayoutPopupWindow openedByTheMediumButton(String notOpened) throws Exception
+    private static LayoutPopupWindow openedByTheMediumButton(String notOpened) throws Exception
     {
-        final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
+        Set<Window> before = new HashSet<>(Arrays.asList(Window.getWindows()));
 
-        java.util.Set<java.awt.Window> before = new java.util.HashSet<>(java.util.Arrays.asList(java.awt.Window.getWindows()));
+        Components.press(MainWindow.part(ui, "mediumButton"));
 
-        javax.swing.SwingUtilities.invokeAndWait(medium::doClick);
-
-        org.traincontrol.gui.layout.LayoutPopupWindow opened = null;
-
-        for (long end = System.currentTimeMillis() + 15000; opened == null && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
-                {
-                    opened = (org.traincontrol.gui.layout.LayoutPopupWindow) w;
-                }
-            }
-        }
-
-        assertNotNull(opened, notOpened);
-
-        return opened;
+        return PageWindow.opened(before, notOpened);
     }
 
     /** A diagram container of the side on white, laid out by hand. */
-    private static javax.swing.JPanel aWhiteDiagramContainer(int side)
+    private static JPanel aWhiteDiagramContainer(int side)
     {
-        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
+        JPanel grid = aDiagramContainer(side);
 
-        grid.setLayout(null);
-        grid.setSize(side, side);
-        grid.setBackground(java.awt.Color.WHITE);
+        grid.setBackground(Color.WHITE);
 
         return grid;
     }
 
-    /** The component painted onto a new picture of the size, which is first filled with the background. */
-    private static BufferedImage paintedOn(java.awt.Color background, java.awt.Component what, int width, int height)
+    /** The container the grid itself builds its squares in, of the side, laid out by hand. */
+    private static JPanel aDiagramContainer(int side)
     {
-        BufferedImage shot = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        JPanel grid = LayoutGrid.newDiagramContainer();
 
-        java.awt.Graphics2D g = shot.createGraphics();
+        grid.setLayout(null);
+        grid.setSize(side, side);
 
-        try
-        {
-            g.setColor(background);
-            g.fillRect(0, 0, width, height);
-
-            what.paint(g);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return shot;
+        return grid;
     }
 
     /** Switches the default locale and the program's language to the locale. */
-    private static void useLanguage(java.util.Locale locale)
+    private static void useLanguage(Locale locale)
     {
-        java.util.Locale.setDefault(locale);
-        org.traincontrol.util.I18n.setLocale(locale);
+        Locale.setDefault(locale);
+        I18n.setLocale(locale);
     }
 
     /** The page of the first captioned station of the fixture's autonomy setup. */
     private LayoutDiagram theFirstStationsPage()
     {
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
         assertNotNull(session, "precondition: no autonomy setup in the fixture layout");
 
         String pageName = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
+        for (TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (pageName == null) pageName = station.getPage();
         }
@@ -1323,66 +1261,58 @@ public class testDiagramLooksRight
         return model.getLayout(pageName);
     }
 
-    /**
-     * Opens the autonomy editor in a language and returns the Station Labels box width, the Track Directions box
-     * width, the packed window width and the width the Track Directions popup's list shows once opened.
-     */
-    private int[] editorWidths(LayoutDiagram page, java.util.Locale locale) throws Exception
+    /** The autonomy editor's widths in a language. */
+    private EditorWidths editorWidths(Locale locale) throws Exception
     {
         useLanguage(locale);
 
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-        final int[] widths = new int[4];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-            editor[0].setAutonomyMode(session);
-        });
+        final LayoutEditor editor = aSettledEditorOn(theFirstStationsPage());
 
         try
         {
-            settleTheEditor();
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                editor[0].pack();
-                editor[0].validate();
-
-                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
-
-                widths[0] = panel.getCaptionChoice().getWidth();
-                widths[1] = panel.getShowDirections().getWidth();
-                widths[2] = editor[0].getWidth();
-                javax.swing.JComboBox<String> directions = panel.getShowDirections();
-
-                directions.showPopup();
-
-                try
-                {
-                    javax.swing.plaf.basic.BasicComboPopup popup =
-                        (javax.swing.plaf.basic.BasicComboPopup) directions.getAccessibleContext().getAccessibleChild(0);
-
-                    popup.validate();
-
-                    // The list's own width follows its widest phrase; the user sees the window it scrolls in
-                    widths[3] = popup.getList().getParent().getWidth();
-                }
-                finally
-                {
-                    directions.hidePopup();
-                }
-            });
-
-            return widths;
+            return Components.onTheEventThread(() -> new EditorWidths(editor));
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> editor[0].dispose());
+            FrozenEditor.dispose(editor);
+        }
+    }
+
+    /** How wide the packed editor window is, its two boxes, and the list the Track Directions box opens. */
+    private static final class EditorWidths
+    {
+        private final int labels;
+        private final int directions;
+        private final int window;
+        private final int list;
+
+        private EditorWidths(LayoutEditor editor)
+        {
+            editor.pack();
+            editor.validate();
+
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+            JComboBox<String> box = panel.getShowDirections();
+
+            labels = panel.getCaptionChoice().getWidth();
+            directions = box.getWidth();
+            window = editor.getWidth();
+
+            box.showPopup();
+
+            try
+            {
+                BasicComboPopup popup = (BasicComboPopup) box.getAccessibleContext().getAccessibleChild(0);
+
+                popup.validate();
+
+                // The list's own width follows its widest phrase; the user sees the window it scrolls in
+                list = popup.getList().getParent().getWidth();
+            }
+            finally
+            {
+                box.hidePopup();
+            }
         }
     }
 
@@ -1395,39 +1325,25 @@ public class testDiagramLooksRight
     @Test
     public void testTheRightColumnIsAsWideAsItsDropdowns() throws Exception
     {
-        final LayoutDiagram page = theFirstStationsPage();
-
-        final java.util.Locale was = java.util.Locale.getDefault();
-
-        try
+        inEnglishAndDanish((language, column) ->
         {
-            for (String language : new String[] {"en", "da"})
+            Rectangle labels = column.places.get("Station Labels");
+
+            assertTrue(column.places.size() >= 6,
+                "precondition: the column holds the two boxes, Save, Cancel and the tool"
+                + " buttons, found " + column.places.keySet() + " in " + language);
+
+            for (Map.Entry<String, Rectangle> control : column.places.entrySet())
             {
-                java.util.Map<String, java.awt.Rectangle> column = rightColumn(page, new java.util.Locale(language),
-                    new java.util.HashMap<String, Integer>());
+                Rectangle r = control.getValue();
 
-                java.awt.Rectangle labels = column.get("Station Labels");
-
-                assertTrue(column.size() >= 6, "precondition: the column holds the two boxes, Save, Cancel and the tool"
-                    + " buttons, found " + column.keySet() + " in " + language);
-
-                for (java.util.Map.Entry<String, java.awt.Rectangle> control : column.entrySet())
-                {
-                    java.awt.Rectangle r = control.getValue();
-
-                    assertEquals(r.x, labels.x, control.getKey() + " starts at " + r.x + ", not at the Station Labels"
-                        + " box's left edge " + labels.x + ", in " + language + ": " + column);
-
-                    assertEquals(r.x + r.width, labels.x + labels.width, control.getKey() + " ends at "
-                        + (r.x + r.width) + ", not at the Station Labels box's right edge " + (labels.x + labels.width)
-                        + ", in " + language + ", so the column is wider than its dropdowns: " + column);
-                }
+                assertEquals(r.x, labels.x, control.getKey() + " starts at " + r.x + ", not at the Station Labels"
+                    + " box's left edge " + labels.x + ", in " + language + ": " + column.places);
+                assertEquals(r.x + r.width, labels.x + labels.width, control.getKey() + " ends at "
+                    + (r.x + r.width) + ", not at the Station Labels box's right edge " + (labels.x + labels.width)
+                    + ", in " + language + ", so the column is wider than its dropdowns: " + column.places);
             }
-        }
-        finally
-        {
-            useLanguage(was);
-        }
+        });
     }
 
     /**
@@ -1440,32 +1356,19 @@ public class testDiagramLooksRight
     @Test
     public void testTheRightColumnsButtonsReadInFull() throws Exception
     {
-        final LayoutDiagram page = theFirstStationsPage();
-
-        final java.util.Locale was = java.util.Locale.getDefault();
-
-        try
+        inEnglishAndDanish((language, column) ->
         {
-            for (String language : new String[] {"en", "da"})
+            assertTrue(column.needs.size() >= 4, "precondition: Save, Cancel and the tool buttons were not found in "
+                + language + ": " + column.needs.keySet());
+
+            for (Map.Entry<String, Integer> button : column.needs.entrySet())
             {
-                java.util.Map<String, Integer> needs = new java.util.LinkedHashMap<>();
-                java.util.Map<String, java.awt.Rectangle> column = rightColumn(page, new java.util.Locale(language), needs);
+                int has = column.places.get(button.getKey()).width;
 
-                assertTrue(needs.size() >= 4, "precondition: Save, Cancel and the tool buttons were not found in "
-                    + language + ": " + needs.keySet());
-
-                for (java.util.Map.Entry<String, Integer> button : needs.entrySet())
-                {
-                    assertTrue(button.getValue() <= column.get(button.getKey()).width, "\"" + button.getKey()
-                        + "\" needs " + button.getValue() + " pixels and has " + column.get(button.getKey()).width
-                        + " in " + language + ", so it is cut short with \"...\"");
-                }
+                assertTrue(button.getValue() <= has, "\"" + button.getKey() + "\" needs " + button.getValue()
+                    + " pixels and has " + has + " in " + language + ", so it is cut short with \"...\"");
             }
-        }
-        finally
-        {
-            useLanguage(was);
-        }
+        });
     }
 
     /**
@@ -1477,27 +1380,46 @@ public class testDiagramLooksRight
     @Test
     public void testTheRightColumnEndsWhereItsTextEnds() throws Exception
     {
-        final LayoutDiagram page = theFirstStationsPage();
+        inEnglishAndDanish((language, column) ->
+        {
+            assertTrue(column.texts.size() >= 12, "precondition: the column's headings, check boxes, radio buttons and"
+                + " buttons were not found in " + language + ": " + column.texts.keySet());
 
-        final java.util.Locale was = java.util.Locale.getDefault();
+            int widest = Collections.max(column.texts.values());
+            int width = column.places.get("Station Labels").width;
+
+            assertTrue(width <= widest + TEXT_ALLOWANCE, "the right column is " + width + " pixels wide in "
+                + language + " and its widest text needs " + widest + ", so it runs past its words: " + column.texts);
+        });
+    }
+
+    /** How far past its widest text the right column may run: a border's rounding, not a gap anyone sees. */
+    private static final int TEXT_ALLOWANCE = 4;
+
+    /** Opens the autonomy editor in each language and makes the claim of its right column; the language is put back. */
+    private void inEnglishAndDanish(ColumnClaim claim) throws Exception
+    {
+        final Locale was = Locale.getDefault();
 
         try
         {
             for (String language : new String[] {"en", "da"})
             {
-                java.util.Map<String, Integer> texts = new java.util.LinkedHashMap<>();
-                java.util.Map<String, java.awt.Rectangle> column = rightColumn(page, new java.util.Locale(language),
-                    new java.util.HashMap<String, Integer>(), texts);
+                useLanguage(new Locale(language));
 
-                assertTrue(texts.size() >= 12, "precondition: the column's headings, check boxes, radio buttons and"
-                    + " buttons were not found in " + language + ": " + texts.keySet());
+                LayoutEditor editor = aSettledEditorOn(theFirstStationsPage());
+                RightColumn column;
 
-                int widest = java.util.Collections.max(texts.values());
+                try
+                {
+                    column = Components.onTheEventThread(() -> new RightColumn(editor));
+                }
+                finally
+                {
+                    FrozenEditor.dispose(editor);
+                }
 
-                int width = column.get("Station Labels").width;
-
-                assertTrue(width <= widest + TEXT_ALLOWANCE, "the right column is " + width + " pixels wide in "
-                    + language + " and its widest text needs " + widest + ", so it runs past its words: " + texts);
+                claim.of(language, column);
             }
         }
         finally
@@ -1506,151 +1428,106 @@ public class testDiagramLooksRight
         }
     }
 
-    /** How far past its widest text the right column may run: a border's rounding, not a gap anyone sees. */
-    private static final int TEXT_ALLOWANCE = 4;
-
-    /**
-     * Opens the autonomy editor in a language, packed, and returns the bounds of the right column's dropdowns and
-     * buttons; each button's minimum width, what its text needs, goes into {@code needs}.
-     */
-    private java.util.Map<String, java.awt.Rectangle> rightColumn(LayoutDiagram page, java.util.Locale locale,
-        final java.util.Map<String, Integer> needs) throws Exception
+    private interface ColumnClaim
     {
-        return rightColumn(page, locale, needs, new java.util.HashMap<String, Integer>());
+        void of(String language, RightColumn column);
     }
 
-    /** The same, and what each visible label, check box, radio and button needs into {@code texts}. */
-    private java.util.Map<String, java.awt.Rectangle> rightColumn(LayoutDiagram page, java.util.Locale locale,
-        final java.util.Map<String, Integer> needs, final java.util.Map<String, Integer> texts) throws Exception
+    /** What stands in the packed editor's right column, by what each thing says. */
+    private static final class RightColumn
     {
-        useLanguage(locale);
+        /** Where the two dropdowns, Save, Cancel and the tool buttons are in the window. */
+        private final Map<String, Rectangle> places = new LinkedHashMap<>();
 
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        /** How wide each button has to be for its text. */
+        private final Map<String, Integer> needs = new LinkedHashMap<>();
 
-        final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
+        /** How wide each heading, box and button has to be for its text. */
+        private final Map<String, Integer> texts = new LinkedHashMap<>();
 
-        final java.util.Map<String, java.awt.Rectangle> column = new java.util.LinkedHashMap<>();
+        private final Container pane;
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        private RightColumn(LayoutEditor editor)
         {
-            editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-            editor[0].setAutonomyMode(session);
-        });
+            editor.pack();
+            editor.validate();
 
-        try
-        {
-            settleTheEditor();
+            pane = editor.getContentPane();
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+            Container column = panel.getCaptionChoice().getParent();
+            Container form = column.getParent();
+
+            places.put("Station Labels", inPane(panel.getCaptionChoice()));
+            places.put("Track Directions", inPane(panel.getShowDirections()));
+
+            // Save and Cancel: the visible push buttons of the form that holds the boxes' column
+            for (Component c : form.getComponents())
             {
-                editor[0].pack();
-                editor[0].validate();
-
-                java.awt.Container pane = editor[0].getContentPane();
-                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
-
-                column.put("Station Labels", inPane(panel.getCaptionChoice(), pane));
-                column.put("Track Directions", inPane(panel.getShowDirections(), pane));
-
-                // Save and Cancel: the visible push buttons of the form that holds the boxes' column
-                java.awt.Container form = panel.getCaptionChoice().getParent().getParent();
-
-                for (java.awt.Component c : form.getComponents())
-                {
-                    if (c instanceof javax.swing.JButton && c.isVisible())
-                    {
-                        column.put(((javax.swing.JButton) c).getText(), inPane(c, pane));
-                        needs.put(((javax.swing.JButton) c).getText(), c.getMinimumSize().width);
-                    }
-                }
-
-                collectToolButtons(panel, pane, column, needs);
-
-                int columnX = panel.getCaptionChoice().getParent().getX();
-
-                for (java.awt.Component c : form.getComponents())
-                {
-                    if (c.getX() >= columnX - 2) collectTexts(c, texts);
-                }
-            });
-
-            return column;
-        }
-        finally
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> editor[0].dispose());
-        }
-    }
-
-    private static java.awt.Rectangle inPane(java.awt.Component c, java.awt.Container pane)
-    {
-        return javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), pane);
-    }
-
-    /** The panel's visible push and toggle buttons (not its check boxes or radio buttons). */
-    private static void collectToolButtons(java.awt.Container in, java.awt.Container pane,
-        java.util.Map<String, java.awt.Rectangle> out, java.util.Map<String, Integer> needs)
-    {
-        for (java.awt.Component c : in.getComponents())
-        {
-            if (!c.isVisible()) continue;
-
-            if (c instanceof javax.swing.JButton || c.getClass() == javax.swing.JToggleButton.class)
-            {
-                out.put(((javax.swing.AbstractButton) c).getText(), inPane(c, pane));
-                needs.put(((javax.swing.AbstractButton) c).getText(), c.getMinimumSize().width);
+                if (c instanceof JButton && c.isVisible()) add((JButton) c);
             }
-            else if (c instanceof java.awt.Container && !(c instanceof javax.swing.JComboBox))
+
+            addTheToolButtonsIn(panel);
+
+            for (Component c : form.getComponents())
             {
-                collectToolButtons((java.awt.Container) c, pane, out, needs);
+                if (c.getX() >= column.getX() - 2) addTheTextsIn(c);
+            }
+        }
+
+        private Rectangle inPane(Component c)
+        {
+            return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), pane);
+        }
+
+        private void add(AbstractButton button)
+        {
+            places.put(button.getText(), inPane(button));
+            needs.put(button.getText(), button.getMinimumSize().width);
+        }
+
+        private void addTheToolButtonsIn(Container in)
+        {
+            for (Component c : in.getComponents())
+            {
+                if (!c.isVisible()) continue;
+
+                if (c instanceof JButton || c.getClass() == JToggleButton.class) add((AbstractButton) c);
+                else if (c instanceof Container && !(c instanceof JComboBox)) addTheToolButtonsIn((Container) c);
+            }
+        }
+
+        private void addTheTextsIn(Component c)
+        {
+            if (!c.isVisible() || c instanceof JComboBox) return;
+
+            String text = c instanceof AbstractButton ? ((AbstractButton) c).getText()
+                : c instanceof JLabel ? ((JLabel) c).getText() : null;
+
+            if (text != null && !text.isEmpty()) texts.put(text, c.getMinimumSize().width);
+            else if (c instanceof Container && !(c instanceof JScrollPane))
+            {
+                for (Component child : ((Container) c).getComponents()) addTheTextsIn(child);
             }
         }
     }
 
-    /** Each visible label's and button's text and the width it needs, dropdowns left out. */
-    private static void collectTexts(java.awt.Component c, java.util.Map<String, Integer> out)
+    /** The page's autonomy editor, once its posted builds and its tiles have finished. */
+    private static LayoutEditor aSettledEditorOn(LayoutDiagram page) throws Exception
     {
-        if (!c.isVisible() || c instanceof javax.swing.JComboBox) return;
+        LayoutEditor editor = FrozenEditor.editorOn(model, ui, ui.getAutonomySession(), page.getName());
 
-        String text = c instanceof javax.swing.AbstractButton ? ((javax.swing.AbstractButton) c).getText()
-            : c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText() : null;
+        settleTheEditor();
 
-        if (text != null && !text.isEmpty()) out.put(text, c.getMinimumSize().width);
-        else if (c instanceof java.awt.Container && !(c instanceof javax.swing.JScrollPane))
-        {
-            for (java.awt.Component child : ((java.awt.Container) c).getComponents()) collectTexts(child, out);
-        }
+        return editor;
     }
 
-    /** Lets an editor's posted builds and its tiles finish. */
-    private void settleTheEditor() throws Exception
+    private static void settleTheEditor() throws Exception
     {
-        for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-        final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-        javax.swing.SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
+        Components.drain(10);
+        Rendered.tilesSettled(ui);
         Thread.sleep(500);
-
-        for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-    }
-
-    /** The text of every station label drawn as a pill under a container. */
-    private static void collectPills(java.awt.Container in, java.util.List<String> out)
-    {
-        for (java.awt.Component c : in.getComponents())
-        {
-            if (c instanceof org.traincontrol.gui.layout.StationCaption && ((org.traincontrol.gui.layout.StationCaption) c).isPill())
-            {
-                out.add(((org.traincontrol.gui.layout.StationCaption) c).getText());
-            }
-
-            if (c instanceof java.awt.Container) collectPills((java.awt.Container) c, out);
-        }
+        Components.drain(10);
     }
 
     /**
@@ -1662,47 +1539,31 @@ public class testDiagramLooksRight
     @Test
     public void testACaptionNeverMovesAnythingElse() throws Exception
     {
-        java.util.List<String> pages = model.getLayoutList();
+        List<String> pages = model.getLayoutList();
 
         assertFalse(pages.isEmpty(), "no pages - is test/test_layout present?");
 
-        java.awt.Container box = null;
-        org.traincontrol.gui.layout.StationCaption caption = null;
+        Container box = null;
+        StationCaption caption = null;
 
         // The first page that has a caption on it: a page with none cannot fail this.
         for (String name : pages)
         {
-            java.awt.Container built = laidOut(model.getLayout(name), 30);
-
-            for (java.awt.Component one : built.getComponents())
-            {
-                if (one instanceof org.traincontrol.gui.layout.StationCaption
-                    && ((org.traincontrol.gui.layout.StationCaption) one).isPill())
-                {
-                    box = built;
-                    caption = (org.traincontrol.gui.layout.StationCaption) one;
-                    break;
-                }
-            }
-
             if (caption != null) break;
+
+            box = laidOut(model.getLayout(name), 30);
+            caption = Components.find(box, StationCaption.class, StationCaption::isPill);
         }
 
         assertNotNull(caption,
             "no page in the fixture layout draws a station caption, so this test is not exercising "
             + "the thing it is about");
 
-        java.util.Map<java.awt.Component, java.awt.Rectangle> was = new java.util.LinkedHashMap<>();
+        Map<Component, Rectangle> was = new LinkedHashMap<>();
 
-        for (java.awt.Component one : box.getComponents())
+        for (Component one : box.getComponents())
         {
-            if (one instanceof org.traincontrol.gui.layout.StationCaption
-                && ((org.traincontrol.gui.layout.StationCaption) one).isPill())
-            {
-                continue;
-            }
-
-            was.put(one, one.getBounds());
+            if (!(one instanceof StationCaption && ((StationCaption) one).isPill())) was.put(one, one.getBounds());
         }
 
         assertTrue(was.size() > 10, "only " + was.size() + " components to watch, which is too few "
@@ -1711,10 +1572,10 @@ public class testDiagramLooksRight
         // The dash becomes a train and the caption gets wide, and TALLER, which is the half that matters: OB-115 was a
         // caption whose HEIGHT changed, and with a baseline anchor a height is a vote on where the row sits.  Widening
         // alone passes with the old anchor, so the font changes too.
-        final org.traincontrol.gui.layout.StationCaption changing = caption;
-        final java.awt.Container laid = box;
+        final StationCaption changing = caption;
+        final Container laid = box;
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             changing.setText("065 001-0 \u25BA");
             changing.setFont(changing.getFont().deriveFont(
@@ -1728,7 +1589,7 @@ public class testDiagramLooksRight
 
         StringBuilder detail = new StringBuilder();
 
-        for (java.util.Map.Entry<java.awt.Component, java.awt.Rectangle> one : was.entrySet())
+        for (Map.Entry<Component, Rectangle> one : was.entrySet())
         {
             if (one.getKey().getBounds().equals(one.getValue())) continue;
 
@@ -1736,8 +1597,7 @@ public class testDiagramLooksRight
 
             if (moved <= 5)
             {
-                String text = one.getKey() instanceof javax.swing.JLabel
-                    ? ((javax.swing.JLabel) one.getKey()).getText() : "(a tile)";
+                String text = one.getKey() instanceof JLabel ? ((JLabel) one.getKey()).getText() : "(a tile)";
 
                 detail.append("\n  ").append(text).append(": ").append(one.getValue())
                     .append(" -> ").append(one.getKey().getBounds());
@@ -1759,32 +1619,32 @@ public class testDiagramLooksRight
     @Test
     public void testChangingWhatTrainsMayDoLeavesTheCaptionWhereItIs() throws Exception
     {
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
         assertNotNull(session, "no autonomy session over the fixture layout");
 
         final String neither = "both boxes off";
         final String stop = "both boxes on";
 
-        final org.json.JSONObject asItWas = session.edits().snapshotSetup();
+        final JSONObject asItWas = session.edits().snapshotSetup();
 
-        java.util.List<String> moved = new java.util.ArrayList<>();
-        java.util.List<String> said = new java.util.ArrayList<>();
+        List<String> moved = new ArrayList<>();
+        List<String> said = new ArrayList<>();
 
         int stations = 0;
 
-        org.traincontrol.automationui.TileGraph.TileKey onEnd = null;
-        org.traincontrol.automationui.TileGraph.TileKey onEndCaption = null;
+        TileGraph.TileKey onEnd = null;
+        TileGraph.TileKey onEndCaption = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
+        for (TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (onEnd != null || !session.getStore().isStation(station)) continue;
 
             LayoutDiagram page = model.getLayout(station.getPage());
 
-            for (org.traincontrol.automationui.TileGraph.TileKey where : session.captions().captionsFor(station))
+            for (TileGraph.TileKey where : session.captions().captionsFor(station))
             {
-                if (page != null && !where.equals(station) && org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(
+                if (page != null && !where.equals(station) && LayoutGrid.runsNorthSouth(
                     page.getComponent(where.getX(), where.getY())))
                 {
                     onEnd = station;
@@ -1805,8 +1665,8 @@ public class testDiagramLooksRight
 
         try
         {
-            for (org.traincontrol.automationui.TileGraph.TileKey station
-                : new java.util.ArrayList<>(session.captions().getLabelledStationTiles()))
+            for (TileGraph.TileKey station
+                : new ArrayList<>(session.captions().getLabelledStationTiles()))
             {
                 String name = session.getStore().getPointName(station);
 
@@ -1814,8 +1674,7 @@ public class testDiagramLooksRight
 
                 stations++;
 
-                final java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> was =
-                    new java.util.LinkedHashSet<>(session.captions().captionsFor(station));
+                final Set<TileGraph.TileKey> was = new LinkedHashSet<>(session.captions().captionsFor(station));
 
                 choose(station, false, said);
 
@@ -1841,12 +1700,12 @@ public class testDiagramLooksRight
 
         assertTrue(stations > 5, "precondition: only " + stations + " named stations with a caption in the fixture");
 
-        assertEquals(said, new java.util.ArrayList<String>(), "choosing under Station put up a dialog");
+        assertEquals(said, new ArrayList<String>(), "choosing under Station put up a dialog");
 
         assertEquals(drawnShut, "on end", onEnd + "'s caption is not drawn on end once it is set to " + neither
             + " (OB-310)");
 
-        assertEquals(moved, new java.util.ArrayList<String>(), "changing what trains may do at a station moved its"
+        assertEquals(moved, new ArrayList<String>(), "changing what trains may do at a station moved its"
             + " caption to another square - so a name drawn on end beside north-south rails lies flat on the next"
             + " square, and goes back on the next change (OB-310)");
     }
@@ -1858,17 +1717,17 @@ public class testDiagramLooksRight
      * @param open the boxes' state
      * @param said the text of any dialog that came up, which is closed
      */
-    private void choose(final org.traincontrol.automationui.TileGraph.TileKey station, final boolean open,
-        final java.util.List<String> said) throws Exception
+    private void choose(final TileGraph.TileKey station, final boolean open,
+        final List<String> said) throws Exception
     {
         final String[] missing = new String[1];
 
         final Runnable click = () ->
         {
-            javax.swing.JPopupMenu menu = ui.buildAutonomyTileMenu(station);
+            JPopupMenu menu = ui.buildAutonomyTileMenu(station);
 
-            javax.swing.AbstractButton opens = menu == null ? null : support.Components.withText(menu,
-                org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
+            AbstractButton opens = menu == null ? null : Components.withText(menu,
+                I18n.t("autosetup.ui.menuStationSettings"));
 
             if (opens == null)
             {
@@ -1879,21 +1738,20 @@ public class testDiagramLooksRight
 
             opens.doClick();
 
-            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window =
-                support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+            StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
 
             for (String box : open ? new String[] {"station.stops", "station.runsThrough"}
                 : new String[] {"station.runsThrough", "station.stops"})
             {
-                javax.swing.AbstractButton each = support.StationDoors.part(window, box, javax.swing.AbstractButton.class);
+                AbstractButton each = StationDoors.part(window, box, AbstractButton.class);
 
                 if (each.isSelected() != open) each.doClick();
             }
 
-            support.StationDoors.part(window, "station.close", javax.swing.AbstractButton.class).doClick();
+            StationDoors.part(window, "station.close", AbstractButton.class).doClick();
         };
 
-        final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean done = new AtomicBoolean();
 
         Thread closer = new Thread(() ->
         {
@@ -1908,14 +1766,14 @@ public class testDiagramLooksRight
                     return;
                 }
 
-                for (java.awt.Window w : java.awt.Window.getWindows())
+                for (Window w : Window.getWindows())
                 {
-                    if (w instanceof javax.swing.JDialog && w.isShowing()
-                        && !(w instanceof org.traincontrol.gui.autonomyeditor.StationSettingsWindow))
+                    if (w instanceof JDialog && w.isShowing()
+                        && !(w instanceof StationSettingsWindow))
                     {
-                        said.add(String.valueOf(((javax.swing.JDialog) w).getTitle()));
+                        said.add(String.valueOf(((JDialog) w).getTitle()));
 
-                        javax.swing.SwingUtilities.invokeLater(w::dispose);
+                        SwingUtilities.invokeLater(w::dispose);
                     }
                 }
             }
@@ -1926,7 +1784,7 @@ public class testDiagramLooksRight
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(click);
+            Components.run(click::run);
         }
         finally
         {
@@ -1942,18 +1800,14 @@ public class testDiagramLooksRight
      * @param station the square
      * @return "on end", "flat", or what was found instead
      */
-    private String drawnOnEnd(org.traincontrol.automationui.TileGraph.TileKey station) throws Exception
+    private String drawnOnEnd(TileGraph.TileKey station) throws Exception
     {
-        java.awt.Container box = laidOut(model.getLayout(station.getPage()), 30);
+        List<String> found = new ArrayList<>();
 
-        java.util.List<String> found = new java.util.ArrayList<>();
-
-        for (java.awt.Component one : box.getComponents())
+        for (StationCaption one : Components.all(laidOut(model.getLayout(station.getPage()), 30), StationCaption.class,
+            ui.getLayoutStations(station)::contains))
         {
-            if (one instanceof org.traincontrol.gui.layout.StationCaption && ui.getLayoutStations(station).contains(one))
-            {
-                found.add(((org.traincontrol.gui.layout.StationCaption) one).isRotated() ? "on end" : "flat");
-            }
+            found.add(one.isRotated() ? "on end" : "flat");
         }
 
         return found.size() == 1 ? found.get(0) : String.valueOf(found);
@@ -1963,25 +1817,14 @@ public class testDiagramLooksRight
      * A grid for one page, built and laid out, with its tile images waited for: a tile's preferred size depends on
      * whether its icon has arrived, so an unwaited grid measures differently every time.
      */
-    private java.awt.Container laidOut(final LayoutDiagram page, final int size) throws Exception
+    private static Container laidOut(final LayoutDiagram page, final int size) throws Exception
     {
-        final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.layout.LayoutGrid[] grid = new org.traincontrol.gui.layout.LayoutGrid[1];
+        final Container box = Rendered.grid(page, size, new JPanel(), null, ui).getContainer();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            grid[0] = new org.traincontrol.gui.layout.LayoutGrid(page, size, panel, null, true, ui));
-
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        javax.swing.SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
-
-        assertTrue(settled.await(30, java.util.concurrent.TimeUnit.SECONDS),
+        assertTrue(Rendered.tilesSettled(ui),
             "the tiles never finished decoding, so the bounds below are of a half-built grid");
 
-        final java.awt.Container box = grid[0].getContainer();
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             box.setSize(box.getPreferredSize());
             box.doLayout();
@@ -2006,7 +1849,7 @@ public class testDiagramLooksRight
 
             int rail = tile / 2;
 
-            int offset = org.traincontrol.gui.layout.StationCaption.captionOffset(tile, line);
+            int offset = StationCaption.captionOffset(tile, line);
 
             // PAST the rail, so the caption is beside the track rather than on it.
             assertTrue(offset > rail,
@@ -2024,7 +1867,7 @@ public class testDiagramLooksRight
         }
 
         // And the degenerate case: a caption whose font has not been set yet asks this.
-        assertEquals(org.traincontrol.gui.layout.StationCaption.captionOffset(40, 0), 0,
+        assertEquals(StationCaption.captionOffset(40, 0), 0,
             "a caption with no line height is given an offset, which is an opinion about a label "
             + "whose size is not known yet");
     }
@@ -2038,20 +1881,19 @@ public class testDiagramLooksRight
     @Test
     public void testCaptionArrowsCanBeDrawn()
     {
-        java.awt.Font font = new java.awt.Font(
-            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20);
+        Font font = new Font(StationCaption.LABEL_FONT, Font.PLAIN, 20);
 
         String[] arrows = {
-            org.traincontrol.gui.layout.StationCaption.ARROW_N,
-            org.traincontrol.gui.layout.StationCaption.ARROW_S,
-            org.traincontrol.gui.layout.StationCaption.ARROW_E,
-            org.traincontrol.gui.layout.StationCaption.ARROW_W
+            StationCaption.ARROW_N,
+            StationCaption.ARROW_S,
+            StationCaption.ARROW_E,
+            StationCaption.ARROW_W
         };
 
         for (String arrow : arrows)
         {
             assertTrue(font.canDisplay(arrow.codePointAt(0)),
-                "the caption font " + org.traincontrol.gui.layout.StationCaption.LABEL_FONT + " has no glyph "
+                "the caption font " + StationCaption.LABEL_FONT + " has no glyph "
                 + "for U+" + Integer.toHexString(arrow.codePointAt(0)) + ", so every train facing that "
                 + "way draws a tofu box on the diagram");
         }
@@ -2066,8 +1908,8 @@ public class testDiagramLooksRight
     @Test
     public void testARotatedArrowStillPointsWhereTheTrainIsGoing() throws Exception
     {
-        int up = widestInkRow(org.traincontrol.gui.layout.StationCaption.ARROW_N);
-        int down = widestInkRow(org.traincontrol.gui.layout.StationCaption.ARROW_S);
+        int up = widestInkRow(StationCaption.ARROW_N);
+        int down = widestInkRow(StationCaption.ARROW_S);
 
         // 0 is the top of the ink, 100 the bottom.
         assertTrue(up > 55,
@@ -2095,22 +1937,22 @@ public class testDiagramLooksRight
     @Test
     public void testARotatedCaptionStandsOnEnd() throws Exception
     {
-        org.traincontrol.gui.layout.StationCaption pill = onEnd("Ostbahnhof");
+        StationCaption pill = onEnd("Ostbahnhof");
 
-        java.awt.Dimension size = pill.getPreferredSize();
+        Dimension size = pill.getPreferredSize();
 
         assertTrue(size.height > size.width,
             "a rotated caption asks for a box " + size.width + " by " + size.height + ", which is "
             + "wider than it is tall - it is being measured along its text as though it were flat, "
             + "and will draw itself straight out of the bottom of the room it was given");
 
-        org.traincontrol.gui.layout.StationCaption flat = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption flat = new StationCaption();
 
         flat.setPill(true);
         flat.setFont(pill.getFont());
         flat.setText("Ostbahnhof");
 
-        java.awt.Dimension across = flat.getPreferredSize();
+        Dimension across = flat.getPreferredSize();
 
         assertTrue(across.width > across.height,
             "a caption that was NOT rotated is taller than it is wide, so the rotation is being "
@@ -2133,77 +1975,95 @@ public class testDiagramLooksRight
      * @param arrow the direction the caption means
      * @return where the widest row of ink falls, 0 at the top of the ink and 100 at the bottom
      */
-    private int widestInkRow(String arrow) throws Exception
+    private static int widestInkRow(String arrow)
     {
-        org.traincontrol.gui.layout.StationCaption pill = onEnd(arrow);
+        StationCaption pill = onEnd(arrow);
 
-        java.awt.Dimension size = pill.getPreferredSize();
+        pill.setSize(pill.getPreferredSize());
 
-        pill.setBounds(0, 0, size.width, size.height);
+        BufferedImage image = painted(null, pill);
 
-        BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
+        // The TEXT, which is white on a navy pill, not the pill itself.
+        IntPredicate text = argb -> alpha(argb) > 200 && isWhite(argb);
+        Rectangle ink = Pixels.bounds(image, text);
 
-        java.awt.Graphics2D g = image.createGraphics();
-
-        pill.paint(g);
-
-        g.dispose();
-
-        int[] perRow = new int[size.height];
-
-        int first = -1, last = -1;
-
-        for (int y = 0; y < size.height; y++)
-        {
-            for (int x = 0; x < size.width; x++)
-            {
-                int argb = image.getRGB(x, y);
-
-                // The TEXT, which is white on a navy pill, not the pill itself.
-                if (((argb >>> 24) & 0xFF) > 200 && ((argb >> 16) & 0xFF) > 200
-                    && ((argb >> 8) & 0xFF) > 200 && (argb & 0xFF) > 200)
-                {
-                    perRow[y]++;
-                }
-            }
-
-            if (perRow[y] > 0)
-            {
-                if (first < 0) first = y;
-
-                last = y;
-            }
-        }
-
-        assertTrue(first >= 0 && last > first,
+        assertTrue(ink != null && ink.height > 1,
             "nothing was drawn for " + arrow + " at all, so this measures an empty picture");
 
-        int widest = first;
+        int widest = 0;
+        int most = 0;
 
-        for (int y = first; y <= last; y++)
+        for (int row = 0; row < ink.height; row++)
         {
-            if (perRow[y] > perRow[widest]) widest = y;
+            int here = Pixels.count(image.getSubimage(0, ink.y + row, image.getWidth(), 1), text);
+
+            if (here > most)
+            {
+                widest = row;
+                most = here;
+            }
         }
 
-        return (widest - first) * 100 / (last - first);
+        return widest * 100 / (ink.height - 1);
     }
 
     /** A caption stood on end, colored so its text can be told from its pill. */
-    private org.traincontrol.gui.layout.StationCaption onEnd(String text)
+    private static StationCaption onEnd(String text)
     {
-        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption pill = new StationCaption();
 
         pill.setPill(true);
         pill.setRotated(true);
-        pill.setFont(new java.awt.Font(
-            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 24));
-        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL);
-        pill.setForeground(java.awt.Color.WHITE);
+        pill.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, 24));
+        pill.setBackground(StationCaption.PILL);
+        pill.setForeground(Color.WHITE);
         pill.setText(text);
-        pill.setTileGeometry(60, 0, 60,
-            org.traincontrol.gui.layout.StationCaption.captionOffset(60, pill.lineHeight()));
+        pill.setTileGeometry(60, 0, 60, StationCaption.captionOffset(60, pill.lineHeight()));
 
         return pill;
+    }
+
+    /** A pill with black writing in a square of this size as the grid places it, flat or on end, as big as it asks. */
+    private static StationCaption aPill(String text, float points, Color fill, int tile, boolean onEnd)
+    {
+        StationCaption pill = new StationCaption();
+
+        pill.setPill(true);
+        pill.setRotated(onEnd);
+        pill.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, 1).deriveFont(points));
+        pill.setBackground(fill);
+        pill.setForeground(Color.BLACK);
+        pill.setText(text);
+        pill.setTileGeometry(tile, 0, 0, StationCaption.captionOffset(tile, pill.lineHeight()));
+        pill.setSize(pill.getPreferredSize());
+
+        return pill;
+    }
+
+    /** The size of the grid's own captions in a square of this size. */
+    private static float gridPoints(int tile)
+    {
+        return tile / 2 * StationCaption.FONT_SCALE;
+    }
+
+    /** A component as it paints at the size it has. */
+    private static BufferedImage painted(Color background, Component what)
+    {
+        return Pixels.on(background, what, what.getWidth(), what.getHeight());
+    }
+
+    /** A pill as a screen of this scale paints it, with a pixel or two to spare. */
+    private static BufferedImage paintedAtScale(Color background, StationCaption pill, double scale)
+    {
+        return Pixels.on(background, (int) Math.ceil(pill.getWidth() * scale) + 2,
+            (int) Math.ceil(pill.getHeight() * scale) + 2, g ->
+            {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.scale(scale, scale);
+                g.setClip(0, 0, pill.getWidth(), pill.getHeight());
+                pill.paint(g);
+            });
     }
 
     /**
@@ -2215,32 +2075,23 @@ public class testDiagramLooksRight
     @Test
     public void testACaptionIsAnOval() throws Exception
     {
-        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption pill = new StationCaption();
 
         pill.setPill(true);
-        pill.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 20));
+        pill.setFont(new Font("Segoe UI", Font.PLAIN, 20));
         pill.setText("EN57-203");
-        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_AT_REST);
-        pill.setForeground(java.awt.Color.WHITE);
+        pill.setBackground(StationCaption.PILL_AT_REST);
+        pill.setForeground(Color.WHITE);
 
-        java.awt.Dimension size = pill.getPreferredSize();
+        pill.setSize(pill.getPreferredSize());
 
-        pill.setBounds(0, 0, size.width, size.height);
+        BufferedImage image = painted(null, pill);
 
-        BufferedImage image = new BufferedImage(size.width, size.height,
-            BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        pill.paint(g);
-
-        g.dispose();
-
-        assertEquals((image.getRGB(0, 0) >>> 24) & 0xFF, 0,
+        assertEquals(alpha(image.getRGB(0, 0)), 0,
             "the top left corner is painted, so the caption is a rectangle with rounded ends drawn "
             + "inside it rather than an oval - which is what a JLabel does when it is left opaque");
 
-        assertTrue(((image.getRGB(size.width / 2, size.height / 2) >>> 24) & 0xFF) > 0,
+        assertTrue(alpha(image.getRGB(image.getWidth() / 2, image.getHeight() / 2)) > 0,
             "nothing is painted in the middle of the caption, so there is no pill at all");
 
         assertFalse(pill.isOpaque(),
@@ -2263,14 +2114,14 @@ public class testDiagramLooksRight
 
         Diagrams.straight(page, 2, 2, 1);
 
-        boolean flat = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 1));
-        boolean turned = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(2, 2));
+        boolean flat = LayoutGrid.runsNorthSouth(page.getComponent(1, 1));
+        boolean turned = LayoutGrid.runsNorthSouth(page.getComponent(2, 2));
 
         assertNotEquals(flat, turned,
             "a straight rail and the same rail turned a quarter are given the same answer, so the "
             + "caption lands in the same place on both - and one of those two is wrong");
 
-        assertFalse(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(null),
+        assertFalse(LayoutGrid.runsNorthSouth(null),
             "a square with nothing on it is reported as running north to south, which is an opinion "
             + "about a square that has no rails at all");
     }
@@ -2287,28 +2138,26 @@ public class testDiagramLooksRight
     {
         LayoutDiagram page = new LayoutDiagram("occupied", 4, 4, null, null);
 
-        org.traincontrol.base.LayoutDiagramComponent.componentType sensor =
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK;
+        LayoutDiagramComponent.componentType sensor = LayoutDiagramComponent.componentType.FEEDBACK;
 
         for (int o = 0; o < 2; o++)
         {
             for (int state = 0; state < 2; state++)
             {
-                page.addComponent(sensor, o, state, o, state, 0, 0, org.traincontrol.base.Accessory.accessoryDecoderType.MM2,
-                    null);
+                page.addComponent(sensor, o, state, o, state, 0, 0, Accessory.accessoryDecoderType.MM2, null);
             }
         }
 
-        boolean flatFree = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(0, 0));
-        boolean turnedFree = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 0));
+        boolean flatFree = LayoutGrid.runsNorthSouth(page.getComponent(0, 0));
+        boolean turnedFree = LayoutGrid.runsNorthSouth(page.getComponent(1, 0));
 
         assertNotEquals(flatFree, turnedFree, "precondition: a free sensor and the same sensor turned a quarter are given"
             + " the same answer, so this cannot tell the two apart");
 
-        assertEquals(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(0, 1)), flatFree, "a sensor saved"
+        assertEquals(LayoutGrid.runsNorthSouth(page.getComponent(0, 1)), flatFree, "a sensor saved"
             + " occupied is said to run a different way from the same sensor saved free (OB-263)");
 
-        assertEquals(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 1)), turnedFree, "a turned"
+        assertEquals(LayoutGrid.runsNorthSouth(page.getComponent(1, 1)), turnedFree, "a turned"
             + " sensor saved occupied is said to run a different way from the same sensor saved free, so its station's"
             + " caption lies flat (OB-263)");
     }
@@ -2322,17 +2171,17 @@ public class testDiagramLooksRight
     @Test
     public void testTheAutonomyMenuOpensWithTheSquaresName() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        AutonomySession session = ui.getAutonomySession();
 
         if (session == null || session.getReducer() == null)
         {
             throw new AssertionError("the fixture layout has no autonomy setup loaded");
         }
 
-        org.traincontrol.automationui.TileGraph.TileKey point = null;
+        TileGraph.TileKey point = null;
         String expectedName = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey tile
+        for (TileGraph.TileKey tile
             : session.getReducer().getPoints().keySet())
         {
             String name = session.getStore().getPointName(tile);
@@ -2347,21 +2196,19 @@ public class testDiagramLooksRight
 
         assertNotNull(point, "no named point in the fixture, so there is nothing to head a menu with");
 
-        final org.traincontrol.automationui.TileGraph.TileKey square = point;
-        final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
+        final TileGraph.TileKey square = point;
+        final JPopupMenu menu = Components.onTheEventThread(() -> ui.buildAutonomyTileMenu(square));
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> menu[0] = ui.buildAutonomyTileMenu(square));
+        assertNotNull(menu, "no menu at all for a named point");
+        assertTrue(menu.getComponentCount() > 0, "the menu came out empty");
 
-        assertNotNull(menu[0], "no menu at all for a named point");
-        assertTrue(menu[0].getComponentCount() > 0, "the menu came out empty");
+        Component first = menu.getComponent(0);
 
-        java.awt.Component first = menu[0].getComponent(0);
-
-        assertTrue(first instanceof javax.swing.JMenuItem,
+        assertTrue(first instanceof JMenuItem,
             "the first thing on the menu is a " + first.getClass().getSimpleName()
             + ", not an item - so whatever heads this menu, it is not a heading");
 
-        javax.swing.JMenuItem heading = (javax.swing.JMenuItem) first;
+        JMenuItem heading = (JMenuItem) first;
 
         assertFalse(heading.isEnabled(),
             "the first item on the menu is live, so it is a command and not a name. A heading has to "
@@ -2376,18 +2223,17 @@ public class testDiagramLooksRight
 
         // And the shape tidy() is otherwise there for (OB-054): a menu of independent blocks, each leaving its divider
         // behind when it has nothing to offer, reads "a heading, a divider, nothing at all, another divider".
-        java.awt.Component last = menu[0].getComponent(menu[0].getComponentCount() - 1);
+        Component last = menu.getComponent(menu.getComponentCount() - 1);
 
-        assertFalse(menu[0].getComponent(0) instanceof javax.swing.JSeparator,
+        assertFalse(menu.getComponent(0) instanceof JSeparator,
             "the menu starts with a divider, which has nothing above it to separate");
 
-        assertFalse(last instanceof javax.swing.JSeparator,
-            "the menu ends with a divider, which has nothing below it to separate");
+        assertFalse(last instanceof JSeparator, "the menu ends with a divider, which has nothing below it to separate");
 
-        for (int at = 1; at < menu[0].getComponentCount(); at++)
+        for (int at = 1; at < menu.getComponentCount(); at++)
         {
-            boolean two = menu[0].getComponent(at) instanceof javax.swing.JSeparator
-                && menu[0].getComponent(at - 1) instanceof javax.swing.JSeparator;
+            boolean two = menu.getComponent(at) instanceof JSeparator
+                && menu.getComponent(at - 1) instanceof JSeparator;
 
             assertFalse(two, "two dividers in a row at item " + at + " - an empty band between two "
                 + "lines, which is the shape a section with nothing to offer leaves behind");
@@ -2406,17 +2252,11 @@ public class testDiagramLooksRight
     {
         final LayoutDiagram layout = model.getLayout(model.getLayoutList().get(0));
 
-        final javax.swing.JPanel panel = new javax.swing.JPanel();
+        final JPanel panel = new JPanel();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            new org.traincontrol.gui.layout.LayoutGrid(layout, 30, panel, null, true, ui));
+        Rendered.grid(layout, 30, panel, null, ui);
 
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        javax.swing.SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
-
-        assertTrue(settled.await(30, java.util.concurrent.TimeUnit.SECONDS),
+        assertTrue(Rendered.tilesSettled(ui),
             "the tiles never finished decoding, so nothing below is a check");
 
         // Held open for both halves, as a placement does with one tile of a type not yet drawn: it keeps the timer
@@ -2429,37 +2269,29 @@ public class testDiagramLooksRight
 
         try
         {
-            final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                built[0] = new org.traincontrol.gui.layout.LayoutGrid(layout, 30, panel, null, true, ui));
+            final LayoutGrid built = Rendered.grid(layout, 30, panel, null, ui);
 
             // PAST THE GRACE TIMER, which is the whole point: the assertion above reads visibility in the same pass
             // that built the grid, and cannot see this.
             Thread.sleep(400);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                sameSize[0] = built[0].getContainer().isVisible();
+                sameSize[0] = built.getContainer().isVisible();
                 sameSizeChildren[0] = panel.getComponentCount();
             });
 
             // THE CONTROL: a different size IS an arrival and must still be held back; else "never hide anything"
             // passes.
-            final javax.swing.JPanel resized = new javax.swing.JPanel();
+            final JPanel resized = new JPanel();
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                new org.traincontrol.gui.layout.LayoutGrid(layout, 30, resized, null, true, ui));
+            Rendered.grid(layout, 30, resized, null, ui);
 
-            final org.traincontrol.gui.layout.LayoutGrid[] bigger = new org.traincontrol.gui.layout.LayoutGrid[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                bigger[0] = new org.traincontrol.gui.layout.LayoutGrid(layout, 37, resized, null, true, ui));
+            final LayoutGrid bigger = Rendered.grid(layout, 37, resized, null, ui);
 
             Thread.sleep(400);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                newSize[0] = bigger[0].getContainer().isVisible());
+            Components.run(() -> newSize[0] = bigger.getContainer().isVisible());
         }
         finally
         {
@@ -2482,6 +2314,7 @@ public class testDiagramLooksRight
             + "key, so nothing is cached and the page really does arrive square by square - that is "
             + "the case the hold-back exists for, and it must keep it");
     }
+
     /**
      * A diagram already drawn is not taken off the screen to be rebuilt (OB-109): a new grid that hid itself until its
      * tiles decoded would blink.  Nothing pending, nothing to hide; a replacement is not an arrival (MT-194).  Both
@@ -2493,40 +2326,23 @@ public class testDiagramLooksRight
     @Test
     public void testARebuiltDiagramIsNotTakenOffTheScreen() throws Exception
     {
-        java.util.List<String> pages = model.getLayoutList();
+        List<String> pages = model.getLayoutList();
 
         assertFalse(pages.isEmpty(), "no pages to build - is test/test_layout present?");
 
         final LayoutDiagram layout = model.getLayout(pages.get(0));
 
-        final javax.swing.JPanel first = new javax.swing.JPanel();
+        Rendered.grid(layout, 30, new JPanel(), null, ui);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            new org.traincontrol.gui.layout.LayoutGrid(layout, 30, first, null, true, ui));
-
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        javax.swing.SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
-
-        assertTrue(settled.await(30, java.util.concurrent.TimeUnit.SECONDS),
+        assertTrue(Rendered.tilesSettled(ui),
             "the tiles never finished decoding, so nothing below is a check");
 
         assertTrue(ui.tilesAreSettled(), "precondition: the cache is warm at this size");
 
         // One: a fresh panel, warm cache.  Nothing is pending, so nothing may be hidden.
-        final javax.swing.JPanel fresh = new javax.swing.JPanel();
-        final boolean[] visible = {false};
+        final JPanel fresh = new JPanel();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            org.traincontrol.gui.layout.LayoutGrid grid =
-                new org.traincontrol.gui.layout.LayoutGrid(layout, 30, fresh, null, true, ui);
-
-            visible[0] = grid.getContainer().isVisible();
-        });
-
-        assertTrue(visible[0],
+        assertTrue(isUpAsItIsBuilt(layout, 30, fresh),
             "a grid built with no decode outstanding hid itself anyway. It is given back on the next "
             + "event-thread pass, which is a hide and a show one frame apart - the blink OB-109 is "
             + "about, and the commonest case in the editor because every rebuild after the first is "
@@ -2536,52 +2352,45 @@ public class testDiagramLooksRight
         // this holds the grid in the state it asks about for as long as the test wants, not as long as a pool takes.
         ui.tileDecodeStarted();
 
-        final boolean[] onFresh = {false};
+        final boolean replacement;
+        final boolean arrival;
 
         try
         {
             assertFalse(ui.tilesAreSettled(), "precondition: a decode is outstanding");
 
             // The SAME panel, which already has a diagram on it: a replacement, with a genuine wait.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                org.traincontrol.gui.layout.LayoutGrid grid =
-                    new org.traincontrol.gui.layout.LayoutGrid(layout, 37, fresh, null, true, ui);
-
-                visible[0] = grid.getContainer().isVisible();
-            });
+            replacement = isUpAsItIsBuilt(layout, 37, fresh);
 
             // And the control: a BRAND NEW panel, same wait, must still be held back.
-            final javax.swing.JPanel arriving = new javax.swing.JPanel();
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                org.traincontrol.gui.layout.LayoutGrid grid =
-                    new org.traincontrol.gui.layout.LayoutGrid(layout, 37, arriving, null, true, ui);
-
-                onFresh[0] = grid.getContainer().isVisible();
-            });
+            arrival = isUpAsItIsBuilt(layout, 37, new JPanel());
         }
         finally
         {
             ui.tileDecodeFinished();
         }
 
-        assertTrue(visible[0],
+        assertTrue(replacement,
             "a rebuild over a panel that already had a diagram on it took that diagram off the "
             + "screen. The hold-back is for a page ARRIVING; in the editor this is one placement, and "
             + "one uncached tile was blanking the whole page");
 
-        assertFalse(onFresh[0],
+        assertFalse(arrival,
             "a diagram ARRIVING on a panel that had nothing on it was shown while its tiles were "
             + "still decoding. That is the staging the hold-back exists to hide - labels floating on "
             + "nothing - and giving it up would trade OB-109 for the report that came before it");
     }
 
+    /** Whether a page built into this panel is visible in the event that builds it. */
+    private static boolean isUpAsItIsBuilt(LayoutDiagram page, int size, JPanel panel)
+    {
+        return Components.onTheEventThread(() -> Rendered.grid(page, size, panel, null, ui).getContainer().isVisible());
+    }
+
     /** How many distinct colors, up to the point where the answer stops mattering. */
     private int colours(BufferedImage image)
     {
-        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        Set<Integer> seen = new HashSet<>();
 
         for (int x = 0; x < image.getWidth(); x += 2)
         {
@@ -2611,18 +2420,17 @@ public class testDiagramLooksRight
         // 76% of the square and the run outline is on the very edge.
         final int size = 120;
 
-        org.traincontrol.gui.layout.LayoutLabel tile =
-            new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        LayoutLabel tile = new LayoutLabel(null, null, size, null, false);
 
-        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption caption = new StationCaption();
 
         caption.setText("Bottom Main C");
         caption.setOpaque(true);
         // OPAQUE, deliberately: the resting fill has an alpha, so an exact-RGB comparison would find the two pictures
         // different whichever way round they were painted.
-        caption.setBackground(new java.awt.Color(0, 0, 115));
+        caption.setBackground(new Color(0, 0, 115));
 
-        javax.swing.JPanel grid = aWhiteDiagramContainer(size);
+        JPanel grid = aWhiteDiagramContainer(size);
 
         tile.setBounds(0, 0, size, size);
 
@@ -2633,15 +2441,14 @@ public class testDiagramLooksRight
 
         grid.setComponentZOrder(caption, 0);
 
-        BufferedImage empty = shotOf(grid, size);
+        BufferedImage empty = Pixels.paint(grid, size);
 
-        tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-            org.traincontrol.automationui.TileOverlay.State.ACTIVE, true, true, null));
+        tile.setAutonomyOverlay(new TileOverlay(TileOverlay.State.ACTIVE, true, true, null));
 
-        BufferedImage withTrain = shotOf(grid, size);
+        BufferedImage withTrain = Pixels.paint(grid, size);
 
-        javax.imageio.ImageIO.write(empty, "png", new File(OUT, "train-over-caption-empty.png"));
-        javax.imageio.ImageIO.write(withTrain, "png", new File(OUT, "train-over-caption-train.png"));
+        ImageIO.write(empty, "png", new File(OUT, "train-over-caption-empty.png"));
+        ImageIO.write(withTrain, "png", new File(OUT, "train-over-caption-train.png"));
 
         // SAMPLED WHERE THE CAPTION AND THE ICON OVERLAP, the only place the question can be asked: the middle of the
         // square is above the pill, so the pixel would be identical either way.
@@ -2689,35 +2496,26 @@ public class testDiagramLooksRight
      * MUTATION: draw the engine opaque again and its darkest pixel is the icon's own black.
      */
     @Test
-    public void testTheLocomotiveIsTenPerCentClear()
+    public void testTheLocomotiveIsTenPerCentClear() throws Exception
     {
         Display.needed("rendering a diagram needs a display");
 
         final int size = 120;
 
-        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        LayoutLabel tile = new LayoutLabel(null, null, size, null, false);
 
-        javax.swing.JPanel grid = aWhiteDiagramContainer(size);
+        JPanel grid = aWhiteDiagramContainer(size);
 
         tile.setBounds(0, 0, size, size);
         grid.add(tile);
 
-        tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-            org.traincontrol.automationui.TileOverlay.State.IDLE, true, true, null));
-
-        BufferedImage shot = shotOf(grid, size);
+        tile.setAutonomyOverlay(new TileOverlay(TileOverlay.State.IDLE, true, true, null));
 
         int darkest = 255 * 3;
 
-        for (int x = 0; x < size; x++)
+        for (int rgb : Pixels.colors(Pixels.paint(grid, size), rgb -> true).keySet())
         {
-            for (int y = 0; y < size; y++)
-            {
-                int rgb = shot.getRGB(x, y);
-                int sum = ((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF);
-
-                darkest = Math.min(darkest, sum);
-            }
+            darkest = Math.min(darkest, red(rgb) + green(rgb) + blue(rgb));
         }
 
         // THE CONTROL: the engine is there, and dark
@@ -2726,23 +2524,6 @@ public class testDiagramLooksRight
         // ten per cent of white is 25 in every channel
         assertTrue(darkest >= 3 * 20, "the locomotive is drawn solid: its darkest pixel is " + darkest / 3
             + " over a white ground, and a caption under it cannot be seen through it (FR-130)");
-    }
-
-    /**
-     * Lays out a panel and paints it into an image, the only way to ask what a drawing does.
-     *
-     * @param panel the panel
-     * @param size its side in pixels
-     * @return the picture
-     */
-    private BufferedImage shotOf(javax.swing.JPanel panel, int size)
-    {
-        panel.setSize(size, size);
-        panel.doLayout();
-
-        BufferedImage shot = paintedOn(java.awt.Color.WHITE, panel, size, size);
-
-        return shot;
     }
 
     /**
@@ -2755,12 +2536,12 @@ public class testDiagramLooksRight
     @Test
     public void testARouteCaptionStaysInTheRoutesBlueOnEitherPill()
     {
-        java.awt.Color ahead = org.traincontrol.automationui.DiagramColours.PATH_AHEAD;
+        Color ahead = DiagramColours.PATH_AHEAD;
 
-        for (java.awt.Color fill : new java.awt.Color[] {
-            org.traincontrol.gui.layout.StationCaption.PILL_GREY, org.traincontrol.gui.layout.StationCaption.PILL_AT_REST })
+        for (Color fill : new Color[] {
+            StationCaption.PILL_GREY, StationCaption.PILL_AT_REST })
         {
-            java.awt.Color drawn = org.traincontrol.gui.layout.StationCaption.onPill(fill, ahead);
+            Color drawn = StationCaption.onPill(fill, ahead);
 
             assertTrue(drawn.getBlue() > drawn.getRed() + 60 && drawn.getBlue() > drawn.getGreen() + 40,
                 "a caption the train has not reached yet is drawn in " + drawn + " on " + fill + ", not the route's blue");
@@ -2768,7 +2549,7 @@ public class testDiagramLooksRight
             assertTrue(distance(drawn, fill) > 90, "the route's blue cannot be read on " + fill + ": " + drawn);
         }
 
-        assertEquals(org.traincontrol.gui.layout.StationCaption.onPill(org.traincontrol.gui.layout.StationCaption.PILL_GREY, ahead),
+        assertEquals(StationCaption.onPill(StationCaption.PILL_GREY, ahead),
             ahead, "on the pale grey pill the caption is not the route's own blue but a cousin of it");
     }
 
@@ -2781,10 +2562,10 @@ public class testDiagramLooksRight
     @Test
     public void testTheCaptionsAreTheBadgesBlue()
     {
-        assertEquals(org.traincontrol.gui.layout.StationCaption.PILL.getRGB() & 0xFFFFFF,
-            org.traincontrol.automationui.DiagramColours.STATION.getRGB() & 0xFFFFFF,
-            "the blue captions are " + org.traincontrol.gui.layout.StationCaption.PILL + " beside badges of "
-            + org.traincontrol.automationui.DiagramColours.STATION + " - two blues a shade apart");
+        assertEquals(StationCaption.PILL.getRGB() & 0xFFFFFF,
+            DiagramColours.STATION.getRGB() & 0xFFFFFF,
+            "the blue captions are " + StationCaption.PILL + " beside badges of "
+            + DiagramColours.STATION + " - two blues a shade apart");
     }
 
     /**
@@ -2796,59 +2577,22 @@ public class testDiagramLooksRight
     @Test
     public void testADestinationIsRingedInDarkOrange()
     {
-        java.awt.image.BufferedImage shot = destinationPill();
+        BufferedImage shot = destinationPill();
 
-        int ring = 0, blue = 0;
-
-        for (int y = 0; y < shot.getHeight(); y++)
-        {
-            for (int x = 0; x < shot.getWidth(); x++)
-            {
-                java.awt.Color c = new java.awt.Color(shot.getRGB(x, y), true);
-
-                if (c.getAlpha() <= 120) continue;
-
-                if (c.getRed() >= 170 && c.getRed() <= 235 && c.getGreen() >= 55 && c.getGreen() <= 115 && c.getBlue() < 45)
-                {
-                    ring++;
-                }
-
-                if (c.getBlue() > 140 && c.getRed() < 100 && c.getGreen() < 110) blue++;
-            }
-        }
+        int ring = Pixels.count(shot, argb -> alpha(argb) > 120 && red(argb) >= 170 && red(argb) <= 235
+            && green(argb) >= 55 && green(argb) <= 115 && blue(argb) < 45);
+        int blue = Pixels.count(shot, argb -> alpha(argb) > 120 && blue(argb) > 140 && red(argb) < 100
+            && green(argb) < 110);
 
         assertTrue(ring > 60, "a destination caption has " + ring + " pixels of dark orange round it - it is not ringed"
             + " in the dark orange Adam asked for");
-
         assertEquals(blue, 0, "a destination caption still has " + blue + " pixels of the route's blue round it");
     }
 
     /** A destination's pill with a name on it, painted. */
-    private static java.awt.image.BufferedImage destinationPill()
+    private static BufferedImage destinationPill()
     {
-        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
-
-        pill.setPill(true);
-        pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20));
-        pill.setBackground(org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL);
-        pill.setForeground(java.awt.Color.BLACK);
-        pill.setText("Carlton");
-        pill.setTileGeometry(60, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(60, pill.lineHeight()));
-
-        java.awt.Dimension size = pill.getPreferredSize();
-
-        pill.setBounds(0, 0, size.width, size.height);
-
-        java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(
-            size.width, size.height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        pill.paint(g);
-
-        g.dispose();
-
-        return shot;
+        return painted(null, aPill("Carlton", 20, StationCaption.DESTINATION_FILL, 60, false));
     }
 
     /**
@@ -2862,8 +2606,8 @@ public class testDiagramLooksRight
     public void testAPillsTextSitsInTheMiddleOfIt()
     {
         String[] texts = {
-            org.traincontrol.gui.layout.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.layout.StationCaption.ARROW_W),
-            org.traincontrol.gui.layout.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.layout.StationCaption.ARROW_E),
+            StationCaption.withArrow("ICE 3", " " + StationCaption.ARROW_W),
+            StationCaption.withArrow("ICE 3", " " + StationCaption.ARROW_E),
             "Carlton", "75 407 DB" };
 
         for (double scale : new double[] {1.25, 1.5, 2.0})
@@ -2871,76 +2615,20 @@ public class testDiagramLooksRight
         {
             for (String text : texts)
             {
-                org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
+                StationCaption pill = aPill(text, points, StationCaption.PILL_GREY, 30, false);
+                Rectangle drawn = pill.drawnBounds();
+                BufferedImage shot = paintedAtScale(null, pill, scale);
 
-                pill.setPill(true);
-                pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, points));
-                pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
-                pill.setForeground(java.awt.Color.BLACK);
-                pill.setText(text);
-                pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
+                int mid = (int) ((drawn.y + drawn.height / 2.0) * scale);
 
-                java.awt.Dimension size = pill.getPreferredSize();
+                Rectangle ends = Pixels.bounds(shot.getSubimage(0, mid, shot.getWidth(), 1), argb -> alpha(argb) > 100);
+                Rectangle whole = Pixels.bounds(shot, argb -> alpha(argb) > 100);
+                Rectangle ink = Pixels.bounds(shot, argb -> alpha(argb) > 100 && isBlack(argb));
 
-                pill.setBounds(0, 0, size.width, size.height);
+                assertTrue(ends != null && ink != null, "precondition: nothing was drawn for \"" + text + "\"");
 
-                java.awt.Rectangle drawn = pill.drawnBounds();
-
-                java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(
-                    (int) Math.ceil(size.width * scale) + 2, (int) Math.ceil(size.height * scale) + 2,
-                    java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-                java.awt.Graphics2D g = shot.createGraphics();
-
-                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
-                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g.scale(scale, scale);
-                g.setClip(0, 0, size.width, size.height);
-
-                pill.paint(g);
-
-                g.dispose();
-
-                int mid = (int) ((drawn.y + drawn.height / 2.0) * scale), left = -1, right = -1;
-
-                for (int x = 0; x < shot.getWidth(); x++)
-                {
-                    if (((shot.getRGB(x, mid) >>> 24) & 0xFF) > 100)
-                    {
-                        if (left < 0) left = x;
-                        right = x;
-                    }
-                }
-
-                int inkLeft = Integer.MAX_VALUE, inkRight = -1, inkTop = Integer.MAX_VALUE, inkBottom = -1;
-                int pillTop = Integer.MAX_VALUE, pillBottom = -1;
-
-                for (int y = 0; y < shot.getHeight(); y++)
-                {
-                    for (int x = 0; x < shot.getWidth(); x++)
-                    {
-                        java.awt.Color c = new java.awt.Color(shot.getRGB(x, y), true);
-
-                        if (c.getAlpha() > 100)
-                        {
-                            pillTop = Math.min(pillTop, y);
-                            pillBottom = Math.max(pillBottom, y);
-                        }
-
-                        if (c.getAlpha() > 100 && c.getRed() < 90 && c.getGreen() < 90 && c.getBlue() < 90)
-                        {
-                            inkLeft = Math.min(inkLeft, x);
-                            inkRight = Math.max(inkRight, x);
-                            inkTop = Math.min(inkTop, y);
-                            inkBottom = Math.max(inkBottom, y);
-                        }
-                    }
-                }
-
-                assertTrue(left >= 0 && inkRight >= 0, "precondition: nothing was drawn for \"" + text + "\"");
-
-                int before = inkLeft - left, after = right - inkRight;
+                int before = ink.x - ends.x;
+                int after = ends.x + ends.width - (ink.x + ink.width);
 
                 assertTrue(Math.abs(before - after) <= 3, "\"" + text + "\" at " + points + " points, painted at " + scale
                     + "x, has " + before + " pixels of pill before its text and " + after + " after it - the text is not in"
@@ -2948,7 +2636,8 @@ public class testDiagramLooksRight
 
                 // AND UP AND DOWN, asked of the two names without an arrow: neither has a letter that hangs below the
                 // line, so their ink should sit in the middle of the pill.  An arrow comes from another font.
-                int above = inkTop - pillTop, below = pillBottom - inkBottom;
+                int above = ink.y - whole.y;
+                int below = whole.y + whole.height - (ink.y + ink.height);
 
                 if (text.equals("Carlton") || text.equals("75 407 DB"))
                 {
@@ -2972,47 +2661,25 @@ public class testDiagramLooksRight
     @Test
     public void testANamedCaptionHasAnEdgeAndADashHasNone()
     {
-        java.awt.Color fill = org.traincontrol.gui.layout.StationCaption.PILL_GREY;
+        Color fill = StationCaption.PILL_GREY;
 
-        int[] edge = new int[2];
+        int named = edgeOf("Carlton", fill);
+        int empty = edgeOf(LayoutGrid.LAYOUT_STATION_EMPTY, fill);
 
-        String[] texts = {"Carlton", org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY};
+        assertTrue(named > 30,
+            "a caption naming a train has no edge: its top is only " + named + " darker than its fill");
 
-        for (int i = 0; i < texts.length; i++)
-        {
-            org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
-
-            pill.setPill(true);
-            pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
-            pill.setBackground(fill);
-            pill.setForeground(java.awt.Color.BLACK);
-            pill.setText(texts[i]);
-            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
-
-            java.awt.Dimension size = pill.getPreferredSize();
-
-            pill.setBounds(0, 0, size.width, size.height);
-
-            java.awt.Rectangle drawn = pill.drawnBounds();
-
-            java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(
-                size.width, size.height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-            java.awt.Graphics2D g = shot.createGraphics();
-
-            pill.paint(g);
-
-            g.dispose();
-
-            java.awt.Color top = new java.awt.Color(shot.getRGB(drawn.x + drawn.width / 2, drawn.y), true);
-
-            edge[i] = (fill.getRed() + fill.getGreen() + fill.getBlue()) / 3 - (top.getRed() + top.getGreen() + top.getBlue()) / 3;
-        }
-
-        assertTrue(edge[0] > 30, "a caption naming a train has no edge: its top is only " + edge[0] + " darker than its fill");
-
-        assertTrue(edge[1] < 15, "an empty station's dash pill has an edge " + edge[1] + " darker than its fill - it is"
+        assertTrue(empty < 15, "an empty station's dash pill has an edge " + empty + " darker than its fill - it is"
             + " louder, where D1 made it quieter");
+    }
+
+    /** How much darker a pill's top edge is than its fill. */
+    private static int edgeOf(String text, Color fill)
+    {
+        StationCaption pill = aPill(text, 15, fill, 30, false);
+        Rectangle drawn = pill.drawnBounds();
+
+        return grey(fill.getRGB()) - grey(painted(null, pill).getRGB(drawn.x + drawn.width / 2, drawn.y));
     }
 
     /**
@@ -3039,7 +2706,7 @@ public class testDiagramLooksRight
             {"s88", "LR"}, {"s88", "TB"}, {"s88_active", "LR"}, {"s88_active", "TB"}, {"end", "LR"},
             {"decouple", "LR"}, {"turntable", "LR"}, {"turntable", "TB"}};
 
-        java.util.List<String> off = new java.util.ArrayList<>();
+        List<String> off = new ArrayList<>();
 
         for (int size : new int[] {30, 60, 120})
         {
@@ -3064,14 +2731,7 @@ public class testDiagramLooksRight
                             default: mx = n - 1 - x; my = y;
                         }
 
-                        int p = a.getRGB(x, y), q = b.getRGB(mx, my), most = 0;
-
-                        for (int shift = 0; shift <= 16; shift += 8)
-                        {
-                            most = Math.max(most, Math.abs(((p >> shift) & 0xFF) - ((q >> shift) & 0xFF)));
-                        }
-
-                        if (most > 12) wrong++;
+                        if (!Pixels.within(a.getRGB(x, y), b.getRGB(mx, my), 12)) wrong++;
                     }
                 }
 
@@ -3085,11 +2745,12 @@ public class testDiagramLooksRight
     /** A tile's icon, as the diagram loads it. */
     private static BufferedImage icon(int size, String name) throws Exception
     {
-        java.net.URL at = TrainControlUI.class.getResource("/org/traincontrol/gui/resources/icons" + size + "/" + name + (size == 120 ? ".png" : ".gif"));
+        URL at = TrainControlUI.class.getResource("/org/traincontrol/gui/resources/icons" + size + "/" + name
+            + (size == 120 ? ".png" : ".gif"));
 
         assertNotNull(at, "no icon " + name + " at " + size);
 
-        return javax.imageio.ImageIO.read(at);
+        return ImageIO.read(at);
     }
 
     /**
@@ -3102,26 +2763,25 @@ public class testDiagramLooksRight
     @Test
     public void testNoSensorArrowReachesTheEdgeOfItsSquare() throws Exception
     {
-        java.util.List<String> touching = new java.util.ArrayList<>();
+        List<String> touching = new ArrayList<>();
 
         for (String name : new String[] {"s88_active", "s88_curve_active", "s88_double_curve_active"})
         {
             for (int size : new int[] {30, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), 60})
             {
-                BufferedImage art = icon(org.traincontrol.base.LayoutDiagramComponent.artSize(size), name);
-                BufferedImage drawn = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
-                java.awt.Graphics2D g = drawn.createGraphics();
+                BufferedImage art = icon(LayoutDiagramComponent.artSize(size), name);
 
                 // ImageIcon waits for the scaled picture to arrive
-                g.drawImage(size == art.getWidth() ? art : new javax.swing.ImageIcon(
-                    art.getScaledInstance(size, size, java.awt.Image.SCALE_SMOOTH)).getImage(), 0, 0, null);
-                g.dispose();
+                Image scaled = size == art.getWidth() ? art
+                    : new ImageIcon(art.getScaledInstance(size, size, Image.SCALE_SMOOTH)).getImage();
+
+                BufferedImage drawn = Pixels.on(Color.BLACK, size, size, g -> g.drawImage(scaled, 0, 0, null));
 
                 for (int i = 0; i < size; i++)
                 {
                     for (int[] at : new int[][] {{i, 0}, {i, size - 1}, {0, i}, {size - 1, i}})
                     {
-                        java.awt.Color c = new java.awt.Color(drawn.getRGB(at[0], at[1]));
+                        Color c = new Color(drawn.getRGB(at[0], at[1]));
 
                         if (c.getRed() - Math.max(c.getGreen(), c.getBlue()) > 24)
                         {
@@ -3145,39 +2805,13 @@ public class testDiagramLooksRight
     @Test
     public void testAPillsOutlineIsEvenAllRound()
     {
-        java.awt.Color[] fills = {org.traincontrol.gui.layout.StationCaption.PILL_GREY, org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL};
+        Color[] fills = {StationCaption.PILL_GREY, StationCaption.DESTINATION_FILL};
 
-        for (java.awt.Color fill : fills)
+        for (Color fill : fills)
         {
-            org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
-
-            pill.setPill(true);
-            pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
-            pill.setBackground(fill);
-            pill.setForeground(java.awt.Color.BLACK);
-            pill.setText("Carlton");
-            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
-
-            java.awt.Dimension size = pill.getPreferredSize();
-
-            pill.setBounds(0, 0, size.width, size.height);
-
-            java.awt.Rectangle drawn = pill.drawnBounds();
-
-            java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(size.width * 2, size.height * 2,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-            java.awt.Graphics2D g = shot.createGraphics();
-
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, shot.getWidth(), shot.getHeight());
-            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.scale(2, 2);
-            g.setClip(0, 0, size.width, size.height);
-
-            pill.paint(g);
-
-            g.dispose();
+            StationCaption pill = aPill("Carlton", 15, fill, 30, false);
+            Rectangle drawn = pill.drawnBounds();
+            BufferedImage shot = paintedAtScale(Color.WHITE, pill, 2);
 
             int midRow = (drawn.y * 2 + (drawn.y + drawn.height) * 2) / 2;
             int left = drawn.x * 2, right = (drawn.x + drawn.width) * 2 - 1;
@@ -3201,7 +2835,45 @@ public class testDiagramLooksRight
 
     private static int grey(int rgb)
     {
-        return (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF)) / 3;
+        return (red(rgb) + green(rgb) + blue(rgb)) / 3;
+    }
+
+    private static int red(int rgb)
+    {
+        return rgb >> 16 & 0xFF;
+    }
+
+    private static int green(int rgb)
+    {
+        return rgb >> 8 & 0xFF;
+    }
+
+    private static int blue(int rgb)
+    {
+        return rgb & 0xFF;
+    }
+
+    private static int alpha(int argb)
+    {
+        return argb >>> 24;
+    }
+
+    /** Whether a pixel is black writing, or its anti-aliased edge. */
+    private static boolean isBlack(int rgb)
+    {
+        return red(rgb) < 90 && green(rgb) < 90 && blue(rgb) < 90;
+    }
+
+    /** Whether a pixel is white writing or a halo, or its anti-aliased edge. */
+    private static boolean isWhite(int rgb)
+    {
+        return red(rgb) > 200 && green(rgb) > 200 && blue(rgb) > 200;
+    }
+
+    /** A color as the six digits an icon's palette is written in. */
+    private static String hex(int rgb)
+    {
+        return String.format("%06X", rgb & 0xFFFFFF);
     }
 
     /**
@@ -3221,55 +2893,26 @@ public class testDiagramLooksRight
 
         try
         {
-            support.Rendered drawn = support.Rendered.open(page, ui);
+            Rendered drawn = Rendered.open(page, ui);
 
             drawn.snapshot();
 
-            java.util.List<javax.swing.JLabel> addresses = new java.util.ArrayList<>();
-
-            collectAddresses(drawn.host(), addresses);
+            List<JLabel> addresses = Components.all(drawn.host(), JLabel.class, label -> isAnAddress(label));
 
             assertFalse(addresses.isEmpty(), "precondition: no address label on " + page.getName() + " with Show Addresses on");
 
             int checked = 0;
 
-            for (final javax.swing.JLabel label : addresses)
+            for (JLabel label : addresses)
             {
-                final BufferedImage[] shot = new BufferedImage[1];
+                if (label.getWidth() < 4 || label.getHeight() < 4) continue;
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    java.awt.Dimension d = label.getSize();
+                BufferedImage s = painted(Color.BLACK, label);
 
-                    shot[0] = new BufferedImage(Math.max(1, d.width), Math.max(1, d.height), BufferedImage.TYPE_INT_RGB);
-
-                    java.awt.Graphics2D g = shot[0].createGraphics();
-
-                    g.setColor(java.awt.Color.BLACK);
-                    g.fillRect(0, 0, shot[0].getWidth(), shot[0].getHeight());
-
-                    label.paint(g);
-
-                    g.dispose();
-                });
-
-                BufferedImage s = shot[0];
-
-                if (s.getWidth() < 4 || s.getHeight() < 4) continue;
-
-                int red = 0, white = 0;
-
-                for (int y = 0; y < s.getHeight(); y++)
-                {
-                    for (int x = 0; x < s.getWidth(); x++)
-                    {
-                        int rgb = s.getRGB(x, y), r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-
-                        // Red leads green and blue, not pure red: Java 9+ antialiases a thin "1" to pink at every pixel
-                        if (r > 180 && r - g > 60 && r - b > 60) red++;
-                        if (r > 200 && g > 200 && b > 200) white++;
-                    }
-                }
+                // Red leads green and blue, not pure red: Java 9+ antialiases a thin "1" to pink at every pixel
+                int red = Pixels.count(s, rgb -> red(rgb) > 180 && red(rgb) - green(rgb) > 60
+                    && red(rgb) - blue(rgb) > 60);
+                int white = Pixels.count(s, rgb -> isWhite(rgb));
 
                 String what = "the address \"" + label.getText() + "\" on " + page.getName();
 
@@ -3278,7 +2921,7 @@ public class testDiagramLooksRight
                 {
                     int rgb = s.getRGB(corner[0], corner[1]);
 
-                    int brightest = Math.max((rgb >> 16) & 0xFF, Math.max((rgb >> 8) & 0xFF, rgb & 0xFF));
+                    int brightest = Math.max(red(rgb), Math.max(green(rgb), blue(rgb)));
 
                     assertTrue(brightest < 40, what + " paints its corner (" + corner[0] + "," + corner[1] + ") - a box"
                         + " behind the text, where Adam asked for a halo round the letters");
@@ -3300,6 +2943,13 @@ public class testDiagramLooksRight
         }
     }
 
+    /** Whether a label is a square's address: a plain label, not a square's tile or a station's caption. */
+    private static boolean isAnAddress(JLabel label)
+    {
+        return !(label instanceof LayoutLabel) && !(label instanceof StationCaption) && label.getText() != null
+            && label.getText().replaceAll("<[^>]*>", "").trim().matches("\\d+[rg]?(\\s.*)?");
+    }
+
     /**
      * An address never widens its column: a DCC uncoupler's address (2048g) is wider than a square, and the editor
      * and the Layout tab with Show Addresses on drew a blank column after it, shifting the rest of the row right.
@@ -3309,36 +2959,26 @@ public class testDiagramLooksRight
     @Test
     public void testAnAddressNeverWidensItsColumn() throws Exception
     {
-        LayoutDiagram page = model.getLayout("1 - Main");
-
-        assertNotNull(page, "precondition: the fixture layout has no page \"1 - Main\"");
-
-        final boolean addressesWere = page.getShowAddress();
-
-        final Runnable restore = withAWideAddress(page);
-
-        page.setShowAddress(true);
-
-        try
+        withAWideAddress(page ->
         {
-            java.util.List<Integer> noneWide = new java.util.ArrayList<>();
+            List<Integer> noneWide = new ArrayList<>();
 
             for (int size : new int[] {45, 60})
             {
-                final java.awt.Container box = laidOut(page, size);
-                final org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(box);
+                final Container box = laidOut(page, size);
+                final LayoutGrid grid = LayoutGrid.of(box);
 
                 // Only a page whose addresses are wider than a square can fail this.
                 int wide = 0;
 
-                for (java.awt.Component one : box.getComponents())
+                for (Component one : box.getComponents())
                 {
-                    if (!(one instanceof org.traincontrol.gui.layout.AddressLabel) || one.getWidth() <= size) continue;
+                    if (!(one instanceof AddressLabel) || one.getWidth() <= size) continue;
 
                     wide++;
 
                     assertTrue(one.getWidth() >= one.getPreferredSize().width, "the address \""
-                        + ((javax.swing.JLabel) one).getText() + "\" is cut short at size " + size);
+                        + ((JLabel) one).getText() + "\" is cut short at size " + size);
                 }
 
                 // Java 9+ at 125% measures text a little narrower, and at 60 the widest address (2048g) then fits a square
@@ -3355,8 +2995,8 @@ public class testDiagramLooksRight
                 {
                     for (int x = 1; grid.getValueAt(x + 1, y) != null; x++)
                     {
-                        java.awt.Rectangle before = grid.getValueAt(x - 1, y).getBounds();
-                        java.awt.Rectangle here = grid.getValueAt(x, y).getBounds();
+                        Rectangle before = grid.getValueAt(x - 1, y).getBounds();
+                        Rectangle here = grid.getValueAt(x, y).getBounds();
 
                         if (here.x != before.x + before.width && moved.length() < 400)
                         {
@@ -3374,12 +3014,7 @@ public class testDiagramLooksRight
             assertTrue(noneWide.size() < 2, "precondition: no address on " + page.getName() + " is wider than a square"
                 + " at sizes " + noneWide + ", so nothing here could widen a column (one size may be spared: on Java 9+ at"
                 + " 125% text measures narrower, and 2048g fits a square at 60)");
-        }
-        finally
-        {
-            page.setShowAddress(addressesWere);
-            restore.run();
-        }
+        });
     }
 
     /**
@@ -3391,17 +3026,10 @@ public class testDiagramLooksRight
     @Test
     public void testAnAddressTakesNoClicksBeyondItsSquare() throws Exception
     {
-        final LayoutDiagram page = model.getLayout("1 - Main");
-        final boolean shown = page.getShowAddress();
-
-        final Runnable restore = withAWideAddress(page);
-
-        page.setShowAddress(true);
-
-        try
+        withAWideAddress(page ->
         {
-            final java.awt.Container box = laidOut(page, 45);
-            final org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(box);
+            final Container box = laidOut(page, 45);
+            final LayoutGrid grid = LayoutGrid.of(box);
 
             StringBuilder taken = new StringBuilder();
             int across = 0;
@@ -3410,21 +3038,21 @@ public class testDiagramLooksRight
             {
                 for (int x = 0; grid.getValueAt(x + 2, y) != null; x++)
                 {
-                    java.awt.Rectangle square = grid.getValueAt(x, y).getBounds();
-                    java.awt.Rectangle next = grid.getValueAt(x + 1, y).getBounds();
+                    Rectangle square = grid.getValueAt(x, y).getBounds();
+                    Rectangle next = grid.getValueAt(x + 1, y).getBounds();
 
-                    for (java.awt.Component one : box.getComponents())
+                    for (Component one : box.getComponents())
                     {
-                        java.awt.Rectangle over = one.getBounds().intersection(next);
+                        Rectangle over = one.getBounds().intersection(next);
 
-                        if (!(one instanceof org.traincontrol.gui.layout.AddressLabel) || !square.contains(one.getLocation())
+                        if (!(one instanceof AddressLabel) || !square.contains(one.getLocation())
                             || over.isEmpty()) continue;
 
                         across++;
 
                         // The label answers a click at the middle of the overlap, which is the next square's
                         if (one.contains(over.x + over.width / 2 - one.getX(), over.y + over.height / 2 - one.getY()))
-                            taken.append("\n  \"").append(((javax.swing.JLabel) one).getText())
+                            taken.append("\n  \"").append(((JLabel) one).getText())
                                 .append("\" over square ").append(x + 1).append(',').append(y);
                     }
                 }
@@ -3432,58 +3060,50 @@ public class testDiagramLooksRight
 
             assertTrue(across > 0, "precondition: no address on " + page.getName() + " runs on over the next square");
             assertEquals(taken.toString(), "", "an address takes the clicks of the square to its right:" + taken);
+        });
+    }
+
+    /**
+     * Makes a claim of the page "1 - Main" with its addresses shown and its first uncoupler at the DCC address 2048,
+     * whose "2048g" is wider than a square; then puts both back.
+     */
+    private static void withAWideAddress(PageClaim claim) throws Exception
+    {
+        LayoutDiagram page = model.getLayout("1 - Main");
+
+        assertNotNull(page, "precondition: the fixture layout has no page \"1 - Main\"");
+
+        LayoutDiagramComponent uncoupler = null;
+
+        for (LayoutDiagramComponent c : page.getAll())
+        {
+            if (uncoupler == null && c.isUncoupler()) uncoupler = c;
+        }
+
+        assertNotNull(uncoupler, "precondition: " + page.getName() + " has no uncoupler to give a wide address");
+
+        final boolean addressesWere = page.getShowAddress();
+        final int was = uncoupler.getAddress();
+        final Accessory.accessoryDecoderType protocol = uncoupler.getProtocol();
+        final boolean green = uncoupler.isLogicalGreen();
+
+        uncoupler.setLogicalAddress(2048, Accessory.accessoryDecoderType.DCC, true);
+        page.setShowAddress(true);
+
+        try
+        {
+            claim.on(page);
         }
         finally
         {
-            page.setShowAddress(shown);
-            restore.run();
+            page.setShowAddress(addressesWere);
+            uncoupler.setLogicalAddress(was, protocol, green);
         }
     }
 
-    /** Gives the page's first uncoupler the DCC address 2048, whose "2048g" is wider than a square; run the result to undo. */
-    private static Runnable withAWideAddress(LayoutDiagram page) throws Exception
+    private interface PageClaim
     {
-        for (org.traincontrol.base.LayoutDiagramComponent c : page.getAll())
-        {
-            if (!c.isUncoupler()) continue;
-
-            final int was = c.getAddress();
-            final org.traincontrol.base.Accessory.accessoryDecoderType protocol = c.getProtocol();
-            final boolean green = c.isLogicalGreen();
-
-            c.setLogicalAddress(2048, org.traincontrol.base.Accessory.accessoryDecoderType.DCC, true);
-
-            return () ->
-            {
-                try
-                {
-                    c.setLogicalAddress(was, protocol, green);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            };
-        }
-
-        throw new AssertionError("precondition: " + page.getName() + " has no uncoupler to give a wide address");
-    }
-
-    /** Every address label under a component: a plain label, not a square's tile or a station's caption. */
-    private static void collectAddresses(java.awt.Container under, java.util.List<javax.swing.JLabel> into)
-    {
-        for (java.awt.Component c : under.getComponents())
-        {
-            if (c instanceof javax.swing.JLabel && !(c instanceof org.traincontrol.gui.layout.LayoutLabel)
-                && !(c instanceof org.traincontrol.gui.layout.StationCaption))
-            {
-                String text = ((javax.swing.JLabel) c).getText();
-
-                if (text != null && text.replaceAll("<[^>]*>", "").trim().matches("\\d+[rg]?(\\s.*)?")) into.add((javax.swing.JLabel) c);
-            }
-
-            if (c instanceof java.awt.Container) collectAddresses((java.awt.Container) c, into);
-        }
+        void on(LayoutDiagram page) throws Exception;
     }
 
     /**
@@ -3496,10 +3116,9 @@ public class testDiagramLooksRight
     @Test
     public void testABarredArrivalIsTheSameGreyChevronAtBothSizes()
     {
-        org.traincontrol.automationui.TileAnnotation barred = new org.traincontrol.automationui.TileAnnotation(null, 0,
-            false, null, false, false, false, null, false, java.util.Collections.singletonList(
-                new org.traincontrol.automationui.TileAnnotation.Arrival(
-                    org.traincontrol.automationui.TilePorts.Side.N, false)));
+        TileAnnotation barred = new TileAnnotation(null, 0,
+            false, null, false, false, false, null, false, Collections.singletonList(
+                new TileAnnotation.Arrival(TilePorts.Side.N, false)));
 
         BufferedImage small = paintedOnWhite(barred, 30), large = paintedOnWhite(barred, 60);
 
@@ -3509,7 +3128,7 @@ public class testDiagramLooksRight
             {
                 for (int x = 0; x < shot.getWidth(); x++)
                 {
-                    int rgb = shot.getRGB(x, y), r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+                    int rgb = shot.getRGB(x, y), r = red(rgb), g = green(rgb), b = blue(rgb);
                     int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
 
                     // the red direction arrow a barred side also carries is its own mark, not this one
@@ -3531,27 +3150,19 @@ public class testDiagramLooksRight
     }
 
     /** An annotation painted alone on a white square of this size. */
-    private static BufferedImage paintedOnWhite(org.traincontrol.automationui.TileAnnotation annotation, int size)
+    private static BufferedImage paintedOnWhite(TileAnnotation annotation, int size)
     {
-        BufferedImage shot = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, size, size);
-        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-
-        annotation.paint(g, size, size);
-
-        g.dispose();
-
-        return shot;
+        return Pixels.on(Color.WHITE, size, size, g ->
+        {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            annotation.paint(g, size, size);
+        });
     }
 
     /** A pixel of a red direction arrow: more red than green or blue, which are alike. */
     private static boolean isArrowRed(int rgb)
     {
-        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        int r = red(rgb), g = green(rgb), b = blue(rgb);
 
         // by hue, so its anti-aliased pink edge counts too; the old tan, rgb(150,140,100), is not red
         return r - g > 20 && r - b > 20 && Math.abs(g - b) <= 12;
@@ -3562,16 +3173,11 @@ public class testDiagramLooksRight
     {
         double sum = 0;
 
-        for (int y = 0; y < shot.getHeight(); y++)
+        for (Map.Entry<Integer, Integer> each : Pixels.colors(shot, rgb -> !isArrowRed(rgb)).entrySet())
         {
-            for (int x = 0; x < shot.getWidth(); x++)
-            {
-                int rgb = shot.getRGB(x, y);
+            int rgb = each.getKey();
 
-                if (isArrowRed(rgb)) continue;
-
-                sum += 255 - (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF)) / 3.0;
-            }
+            sum += each.getValue() * (255 - (red(rgb) + green(rgb) + blue(rgb)) / 3.0);
         }
 
         return sum;
@@ -3586,52 +3192,29 @@ public class testDiagramLooksRight
     @Test
     public void testAPillOnEndClearsTheStationsBesideIt()
     {
-        String[] texts = {org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY, "75 407 DB",
-            org.traincontrol.gui.layout.StationCaption.withArrow("EN57-947", " " + org.traincontrol.gui.layout.StationCaption.ARROW_W)};
+        String[] texts = {LayoutGrid.LAYOUT_STATION_EMPTY, "75 407 DB",
+            StationCaption.withArrow("EN57-947", " " + StationCaption.ARROW_W)};
 
         for (int tile : new int[] {30, 60})
         {
-            BufferedImage square = paintedOnWhite(new org.traincontrol.automationui.TileAnnotation(null, 0, false,
-                new org.traincontrol.automationui.TileAnnotation.Badge(true, false, false, false, true,
-                    org.traincontrol.automationui.TilePorts.Side.N, org.traincontrol.automationui.TilePorts.Side.S),
+            BufferedImage square = paintedOnWhite(new TileAnnotation(null, 0, false,
+                new TileAnnotation.Badge(true, false, false, false, true,
+                    TilePorts.Side.N, TilePorts.Side.S),
                 false, false, false, null), tile);
 
-            int badgeLeft = -1, badgeRight = -1;
+            // the badge's own ink across the middle of its square
+            Rectangle badge = Pixels.bounds(square.getSubimage(0, tile / 2, tile, 1),
+                rgb -> Math.min(red(rgb), Math.min(green(rgb), blue(rgb))) < 215);
 
-            for (int x = 0; x < tile; x++)
-            {
-                int rgb = square.getRGB(x, tile / 2);
+            assertNotNull(badge, "precondition: no station badge drawn at " + tile + " pixels");
 
-                if (255 - Math.min((rgb >> 16) & 0xFF, Math.min((rgb >> 8) & 0xFF, rgb & 0xFF)) > 40)
-                {
-                    if (badgeLeft < 0) badgeLeft = x;
-                    badgeRight = x;
-                }
-            }
-
-            assertTrue(badgeLeft >= 0, "precondition: no station badge drawn at " + tile + " pixels");
-
+            int badgeLeft = badge.x;
+            int badgeRight = badge.x + badge.width - 1;
             int margin = 1;
 
             for (String text : texts)
             {
-                org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
-
-                java.awt.Font font = new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
-                    tile / 2);
-
-                pill.setPill(true);
-                pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
-                pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
-                pill.setText(text);
-                pill.setRotated(true);
-                pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(tile, pill.lineHeight()));
-
-                java.awt.Dimension size = pill.getPreferredSize();
-
-                pill.setBounds(0, 0, size.width, size.height);
-
-                java.awt.Rectangle drawn = pill.drawnBounds();
+                Rectangle drawn = aPill(text, gridPoints(tile), StationCaption.PILL_GREY, tile, true).drawnBounds();
 
                 int near = drawn.x, far = drawn.x + drawn.width - 1;
 
@@ -3670,50 +3253,11 @@ public class testDiagramLooksRight
     /** How many pixels across its line a caption's letters span, painted flat or stood on end, as the grid builds one. */
     private static int lettersAcross(int tile, boolean rotated)
     {
-        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
+        StationCaption pill = aPill("Hgjy Halt", gridPoints(tile), StationCaption.PILL_GREY, tile, rotated);
 
-        java.awt.Font font = new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2);
+        Rectangle letters = Pixels.bounds(painted(Color.WHITE, pill), rgb -> isBlack(rgb));
 
-        pill.setPill(true);
-        pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
-        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
-        pill.setForeground(java.awt.Color.BLACK);
-        pill.setText("Hgjy Halt");
-        pill.setRotated(rotated);
-        pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(tile, pill.lineHeight()));
-
-        java.awt.Dimension size = pill.getPreferredSize();
-
-        pill.setBounds(0, 0, size.width, size.height);
-
-        BufferedImage shot = new BufferedImage(Math.max(1, size.width), Math.max(1, size.height), BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, shot.getWidth(), shot.getHeight());
-
-        pill.paint(g);
-
-        g.dispose();
-
-        int lo = Integer.MAX_VALUE, hi = -1;
-
-        for (int x = 0; x < shot.getWidth(); x++)
-        {
-            for (int y = 0; y < shot.getHeight(); y++)
-            {
-                int rgb = shot.getRGB(x, y);
-
-                if (((rgb >> 16) & 0xFF) < 90 && ((rgb >> 8) & 0xFF) < 90 && (rgb & 0xFF) < 90)
-                {
-                    lo = Math.min(lo, rotated ? x : y);
-                    hi = Math.max(hi, rotated ? x : y);
-                }
-            }
-        }
-
-        return hi < 0 ? 0 : hi - lo + 1;
+        return letters == null ? 0 : rotated ? letters.width : letters.height;
     }
 
     /**
@@ -3729,19 +3273,19 @@ public class testDiagramLooksRight
 
         final int size = 120;
 
-        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        LayoutLabel tile = new LayoutLabel(null, null, size, null, false);
 
-        org.traincontrol.gui.layout.AddressLabel address = new org.traincontrol.gui.layout.AddressLabel();
+        AddressLabel address = new AddressLabel();
 
-        address.setForeground(java.awt.Color.RED);
-        address.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, size / 3));
+        address.setForeground(Color.RED);
+        address.setFont(new Font("Segoe UI", Font.PLAIN, size / 3));
         address.setLines("88");
 
-        javax.swing.JPanel grid = aWhiteDiagramContainer(size);
+        JPanel grid = aWhiteDiagramContainer(size);
 
         tile.setBounds(0, 0, size, size);
 
-        java.awt.Dimension d = address.getPreferredSize();
+        Dimension d = address.getPreferredSize();
 
         address.setBounds((size - d.width) / 2, (size - d.height) / 2, d.width, d.height);
 
@@ -3750,20 +3294,21 @@ public class testDiagramLooksRight
 
         grid.setComponentZOrder(address, 0);
 
-        BufferedImage alone = shotOf(grid, size);
+        BufferedImage alone = Pixels.paint(grid, size);
 
-        tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-            org.traincontrol.automationui.TileOverlay.State.ACTIVE, true, true, null));
+        tile.setAutonomyOverlay(new TileOverlay(TileOverlay.State.ACTIVE, true, true, null));
 
-        BufferedImage withTrain = shotOf(grid, size);
+        BufferedImage withTrain = Pixels.paint(grid, size);
 
         // CONTROL: the train is drawn where the address is, or nothing below could tell the orders apart
-        assertTrue(differs(alone, withTrain, address.getBounds()), "precondition: the train's icon does not reach the"
+        Rectangle at = address.getBounds();
+
+        assertTrue(Pixels.differing(alone.getSubimage(at.x, at.y, at.width, at.height),
+            withTrain.getSubimage(at.x, at.y, at.width, at.height)) > 0,
+            "precondition: the train's icon does not reach the"
             + " address in the middle of the square, so the order they are drawn in cannot show");
 
         int red = 0, kept = 0;
-
-        java.awt.Rectangle at = address.getBounds();
 
         for (int y = at.y; y < at.y + at.height; y++)
         {
@@ -3786,20 +3331,7 @@ public class testDiagramLooksRight
 
     private static boolean isAddressRed(int rgb)
     {
-        return ((rgb >> 16) & 0xFF) > 200 && ((rgb >> 8) & 0xFF) < 60 && (rgb & 0xFF) < 60;
-    }
-
-    private static boolean differs(BufferedImage a, BufferedImage b, java.awt.Rectangle within)
-    {
-        for (int y = within.y; y < within.y + within.height; y++)
-        {
-            for (int x = within.x; x < within.x + within.width; x++)
-            {
-                if (a.getRGB(x, y) != b.getRGB(x, y)) return true;
-            }
-        }
-
-        return false;
+        return red(rgb) > 200 && green(rgb) < 60 && blue(rgb) < 60;
     }
 
     /**
@@ -3809,25 +3341,12 @@ public class testDiagramLooksRight
     @Test
     public void testTheNoPathsMarkIsTheInfoMarksGray() throws Exception
     {
-        java.lang.reflect.Field field =
-            Reflect.field(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class, "INFO_ICON");
-
-        javax.swing.ImageIcon mark = (javax.swing.ImageIcon) field.get(null);
+        ImageIcon mark = (ImageIcon) Reflect.get(AutonomyLocomotiveStatus.class, null, "INFO_ICON");
 
         assertNotNull(mark, "precondition: the Auto tab has no info mark to draw");
 
-        BufferedImage drawn = new BufferedImage(mark.getIconWidth(), mark.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        g.drawImage(mark.getImage(), 0, 0, null);
-        g.dispose();
-
-        int ink = commonestInk(drawn);
-
-        java.lang.reflect.Field gray = Reflect.field(org.traincontrol.gui.widgets.InfoMark.class, "GRAY");
-
-        int marks = gray.getInt(null) & 0xFFFFFF;
+        int ink = commonestInk(Pixels.of(mark));
+        int marks = ProgramConstants.integer(InfoMark.class, "GRAY") & 0xFFFFFF;
 
         assertEquals(Integer.toHexString(ink & 0xFFFFFF), Integer.toHexString(marks), "the mark beside \"No available"
             + " paths\" is not the (i) marks' gray");
@@ -3836,23 +3355,11 @@ public class testDiagramLooksRight
     /** The commonest opaque color in a picture that is not white. */
     private static int commonestInk(BufferedImage image)
     {
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        Map<Integer, Integer> inks = Pixels.colors(image, argb -> alpha(argb) >= 200 && (argb & 0xFFFFFF) != 0xFFFFFF);
 
-        for (int y = 0; y < image.getHeight(); y++)
-        {
-            for (int x = 0; x < image.getWidth(); x++)
-            {
-                int argb = image.getRGB(x, y);
+        assertFalse(inks.isEmpty(), "precondition: a picture with nothing drawn in it");
 
-                if (((argb >>> 24) & 0xFF) < 200 || (argb & 0xFFFFFF) == 0xFFFFFF) continue;
-
-                counts.merge(argb & 0xFFFFFF, 1, Integer::sum);
-            }
-        }
-
-        assertFalse(counts.isEmpty(), "precondition: a picture with nothing drawn in it");
-
-        return java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+        return Pixels.commonest(inks) & 0xFFFFFF;
     }
 
     /**
@@ -3864,8 +3371,8 @@ public class testDiagramLooksRight
     @Test
     public void testADestinationIsTheLineAsItLooksOnWhite()
     {
-        java.awt.Color fill = org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL;
-        java.awt.Color line = org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH;
+        Color fill = StationCaption.DESTINATION_FILL;
+        Color line = DiagramColours.TRAIN_SEE_THROUGH;
 
         double a = line.getAlpha() / 255.0;
 
@@ -3878,44 +3385,23 @@ public class testDiagramLooksRight
 
         assertEquals(fill.getAlpha(), 255, "a destination is drawn faded, at " + fill.getAlpha() + " of 255");
 
-        java.awt.image.BufferedImage shot = destinationPill();
+        BufferedImage shot = destinationPill();
 
-        java.awt.image.BufferedImage onWhite = new java.awt.image.BufferedImage(shot.getWidth(), shot.getHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = onWhite.createGraphics();
-
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, shot.getWidth(), shot.getHeight());
-        g.drawImage(shot, 0, 0, null);
-        g.dispose();
-
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
-
-        for (int y = 0; y < onWhite.getHeight(); y++)
-        {
-            for (int x = 0; x < onWhite.getWidth(); x++)
-            {
-                int rgb = onWhite.getRGB(x, y) & 0xFFFFFF;
-
-                if (rgb != 0xFFFFFF) counts.merge(rgb, 1, Integer::sum);
-            }
-        }
-
-        int commonest = java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+        int commonest = commonestInk(Pixels.on(Color.WHITE, shot.getWidth(), shot.getHeight(),
+            g -> g.drawImage(shot, 0, 0, null)));
 
         assertEquals(Integer.toHexString(commonest), Integer.toHexString(expected), "a destination's pill painted on white"
-            + " is mostly rgb(" + ((commonest >> 16) & 0xFF) + "," + ((commonest >> 8) & 0xFF) + "," + (commonest & 0xFF)
+            + " is mostly rgb(" + red(commonest) + "," + green(commonest) + "," + blue(commonest)
             + "), not the train's line as it shows on white");
     }
 
     /** An address that counts its paints. */
-    public static final class CountingAddress extends org.traincontrol.gui.layout.AddressLabel
+    public static final class CountingAddress extends AddressLabel
     {
         static int painted;
 
         @Override
-        protected void paintComponent(java.awt.Graphics g)
+        protected void paintComponent(Graphics g)
         {
             painted++;
 
@@ -3933,22 +3419,19 @@ public class testDiagramLooksRight
     @Test
     public void testASmallRepaintPaintsOnlyTheAddressesInIt()
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
+        Display.needed("painting a diagram needs a display");
 
-        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
-
-        grid.setLayout(null);
-        grid.setSize(1200, 1200);
+        JPanel grid = aDiagramContainer(1200);
 
         for (int i = 0; i < 40; i++)
         {
             CountingAddress address = new CountingAddress();
 
-            address.setForeground(java.awt.Color.RED);
-            address.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
+            address.setForeground(Color.RED);
+            address.setFont(new Font("Segoe UI", Font.PLAIN, 12));
             address.setLines(String.valueOf(100 + i));
 
-            java.awt.Dimension d = address.getPreferredSize();
+            Dimension d = address.getPreferredSize();
 
             address.setBounds((i % 8) * 150, (i / 8) * 150, d.width, d.height);
 
@@ -3957,29 +3440,17 @@ public class testDiagramLooksRight
 
         CountingAddress.painted = 0;
 
-        java.awt.image.BufferedImage shot = new java.awt.image.BufferedImage(1200, 1200,
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        g.setClip(0, 0, 60, 60);
-
-        grid.paint(g);
-
-        g.dispose();
+        Pixels.on(null, 1200, 1200, g ->
+        {
+            g.setClip(0, 0, 60, 60);
+            grid.paint(g);
+        });
 
         assertTrue(CountingAddress.painted >= 1, "precondition: the address in the corner repainted was not painted");
 
         assertTrue(CountingAddress.painted <= 2, "a repaint of one corner of the diagram painted addresses "
             + CountingAddress.painted + " times, where one address lies in it - the pass over the trains painted every"
             + " address on the page (RSA60-C1)");
-    }
-
-    /** Whether a pixel is within these margins of a color, channel by channel. */
-    private static boolean near(int r, int g, int b, java.awt.Color colour, int marginR, int marginG, int marginB)
-    {
-        return Math.abs(r - colour.getRed()) < marginR && Math.abs(g - colour.getGreen()) < marginG
-            && Math.abs(b - colour.getBlue()) < marginB;
     }
 
     /**
@@ -3993,17 +3464,17 @@ public class testDiagramLooksRight
     {
         for (int size : new int[] {30, 60})
         {
-            org.traincontrol.gui.layout.StationCaption text = new org.traincontrol.gui.layout.StationCaption();
+            StationCaption text = new StationCaption();
 
             text.setText("Yard");
-            text.setForeground(java.awt.Color.BLACK);
-            text.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
+            text.setForeground(Color.BLACK);
+            text.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, size / 2));
             text.setHalo(true);
             text.setSize(text.getPreferredSize());
 
-            BufferedImage shot = paintedOn(java.awt.Color.BLACK, text, text.getWidth(), text.getHeight());
+            BufferedImage shot = painted(Color.BLACK, text);
 
-            int white = 0, widest = 0;
+            int widest = 0;
 
             for (int y = 0; y < shot.getHeight(); y++)
             {
@@ -4011,16 +3482,12 @@ public class testDiagramLooksRight
 
                 for (int x = 0; x < shot.getWidth(); x++)
                 {
-                    int rgb = shot.getRGB(x, y);
-
-                    boolean light = ((rgb >> 16) & 0xFF) > 200 && ((rgb >> 8) & 0xFF) > 200 && (rgb & 0xFF) > 200;
-
-                    if (light) white++;
-
-                    run = light ? run + 1 : 0;
+                    run = isWhite(shot.getRGB(x, y)) ? run + 1 : 0;
                     widest = Math.max(widest, run);
                 }
             }
+
+            int white = Pixels.count(shot, rgb -> isWhite(rgb));
 
             assertTrue(white > 20, "the diagram's own writing at " + size + " pixels showed " + white + " pixels of white"
                 + " over black - no halo, so it cannot be read over track (Adam: \"Give regular text labels on the track"
@@ -4041,25 +3508,22 @@ public class testDiagramLooksRight
     @Test
     public void testTheMediumSizeIsBetweenSmallAndLarge() throws Exception
     {
-        java.lang.reflect.Field sizesField = Reflect.field(TrainControlUI.class, "layoutSizes");
+        Map<String, Integer> sizes = MainWindow.part(ui, "layoutSizes");
 
-        @SuppressWarnings("unchecked")
-        java.util.Map<String, Integer> sizes = (java.util.Map<String, Integer>) sizesField.get(ui);
+        assertEquals(new ArrayList<>(sizes.keySet()), Arrays.asList(
+            I18n.t("layout.ui.small"), I18n.t("layout.ui.medium"),
+            I18n.t("layout.ui.large")), "the sizes are not Small, Medium and Large, in that order");
 
-        assertEquals(new java.util.ArrayList<>(sizes.keySet()), java.util.Arrays.asList(
-            org.traincontrol.util.I18n.t("layout.ui.small"), org.traincontrol.util.I18n.t("layout.ui.medium"),
-            org.traincontrol.util.I18n.t("layout.ui.large")), "the sizes are not Small, Medium and Large, in that order");
-
-        assertEquals(new java.util.ArrayList<>(sizes.values()), java.util.Arrays.asList(30, 46, 60),
+        assertEquals(new ArrayList<>(sizes.values()), Arrays.asList(30, 46, 60),
             "Small, Medium and Large are not 30, 46 and 60 pixels a square - Adam: \"Let's implement the 46px diagram\"");
 
-        javax.swing.JComboBox<?> list = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "SizeList");
+        JComboBox<?> list = MainWindow.part(ui, "SizeList");
 
-        java.util.List<String> offered = new java.util.ArrayList<>();
+        List<String> offered = new ArrayList<>();
 
         for (int i = 0; i < list.getItemCount(); i++) offered.add(String.valueOf(list.getItemAt(i)));
 
-        assertEquals(offered, new java.util.ArrayList<>(sizes.keySet()), "the size list does not offer the three sizes");
+        assertEquals(offered, new ArrayList<>(sizes.keySet()), "the size list does not offer the three sizes");
     }
 
     /**
@@ -4071,50 +3535,26 @@ public class testDiagramLooksRight
     @Test
     public void testAMediumSquareIsTheLargeArtScaledDown() throws Exception
     {
-        org.traincontrol.base.LayoutDiagramComponent.componentType[] kinds = {
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_LEFT,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.CURVE,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL};
+        LayoutDiagramComponent.componentType[] kinds = {
+            LayoutDiagramComponent.componentType.FEEDBACK,
+            LayoutDiagramComponent.componentType.SWITCH_LEFT,
+            LayoutDiagramComponent.componentType.CURVE,
+            LayoutDiagramComponent.componentType.SIGNAL};
 
-        for (org.traincontrol.base.LayoutDiagramComponent.componentType kind : kinds)
+        for (LayoutDiagramComponent.componentType kind : kinds)
         {
-            org.traincontrol.base.LayoutDiagramComponent c = new org.traincontrol.base.LayoutDiagramComponent(kind, 0, 0,
-                1, 0, kind == org.traincontrol.base.LayoutDiagramComponent.componentType.CURVE ? 0 : 5, 10,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
+            LayoutDiagramComponent c = new LayoutDiagramComponent(kind, 0, 0,
+                1, 0, kind == LayoutDiagramComponent.componentType.CURVE ? 0 : 5, 10,
+                Accessory.accessoryDecoderType.MM2);
 
             // loaded before it is measured: a scaled picture may still be arriving
-            java.awt.Image image = new javax.swing.ImageIcon(c.getImage(46, true)).getImage();
+            Image image = new ImageIcon(c.getImage(46, true)).getImage();
 
-            java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(46, 46, BufferedImage.TYPE_INT_RGB);
-
-            java.awt.Graphics2D g = drawn.createGraphics();
-
-            try
-            {
-                g.setColor(java.awt.Color.WHITE);
-                g.fillRect(0, 0, 46, 46);
-
-                g.drawImage(image, 0, 0, null);
-            }
-            finally
-            {
-                g.dispose();
-            }
+            BufferedImage drawn = Pixels.on(Color.WHITE, 46, 46, g -> g.drawImage(image, 0, 0, null));
 
             assertEquals(image.getWidth(null), 46, kind + " at the Medium size is not 46 pixels across");
 
-            int dark = 0;
-
-            for (int x = 0; x < 46; x++)
-            {
-                for (int y = 0; y < 46; y++)
-                {
-                    int rgb = drawn.getRGB(x, y);
-
-                    if (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF) < 200) dark++;
-                }
-            }
+            int dark = Pixels.count(drawn, rgb -> red(rgb) + green(rgb) + blue(rgb) < 200);
 
             assertTrue(dark > 46, kind + " at the Medium size drew no track: " + dark + " dark pixels");
 
@@ -4134,39 +3574,29 @@ public class testDiagramLooksRight
     @Test
     public void testTheMediumButtonOpensAMediumPopUp() throws Exception
     {
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
+        final LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
 
         try
         {
-            Thread.sleep(1500);
+            Components.waitFor(() -> widthOfASquareOf(popup) > 0, 10000);
 
-            final int[] width = {-1};
+            int width = widthOfASquareOf(popup);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                java.util.Deque<java.awt.Component> todo = new java.util.ArrayDeque<>();
-
-                todo.add(popup.getContentPane());
-
-                while (!todo.isEmpty() && width[0] < 0)
-                {
-                    java.awt.Component c = todo.pop();
-
-                    if (c instanceof org.traincontrol.gui.layout.LayoutLabel && ((org.traincontrol.gui.layout.LayoutLabel) c).getComponent() != null)
-                    {
-                        width[0] = c.getWidth();
-                    }
-
-                    if (c instanceof java.awt.Container) for (java.awt.Component k : ((java.awt.Container) c).getComponents()) todo.add(k);
-                }
-            });
-
-            assertEquals(width[0], 46, "the Medium button's pop-up draws its squares " + width[0] + " pixels across");
+            assertEquals(width, 46, "the Medium button's pop-up draws its squares " + width + " pixels across");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
+            Components.run(popup::dispose);
         }
+    }
+
+    /** How wide a pop-up draws the first square with something on it; 0 while it draws none. */
+    private static int widthOfASquareOf(LayoutPopupWindow popup)
+    {
+        LayoutLabel square = Components.find(popup.getContentPane(), LayoutLabel.class,
+            each -> each.getComponent() != null);
+
+        return square == null ? 0 : square.getWidth();
     }
 
     /**
@@ -4182,7 +3612,7 @@ public class testDiagramLooksRight
 
         assertNotNull(first, "precondition: the start-up resume loaded no configuration, so there is none to name");
 
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
+        final LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
 
         try
         {
@@ -4218,7 +3648,7 @@ public class testDiagramLooksRight
 
             ui.getAutonomySession().getStore().configurationFiles().renameConfiguration(other, renamed);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupRenamed(other, renamed));
+            Components.run(() -> ui.autonomySetupRenamed(other, renamed));
 
             popUpTitleIs(popup, renamed, "after " + other + " was renamed");
 
@@ -4229,7 +3659,7 @@ public class testDiagramLooksRight
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
+            Components.run(popup::dispose);
 
             // As the window started: the configuration loaded
             if (ui.getActiveDiagramConfiguration() == null) loadConfiguration(first);
@@ -4250,41 +3680,30 @@ public class testDiagramLooksRight
 
         assertNotNull(loaded, "precondition: the start-up resume loaded no configuration, so there is none to keep");
 
-        java.lang.reflect.Field activeField = Reflect.field(TrainControlUI.class, "activeLoc");
-
-        java.lang.reflect.Field tickField = Reflect.field(TrainControlUI.class, "activeLocInTitle");
-
-        final javax.swing.JCheckBoxMenuItem tick = (javax.swing.JCheckBoxMenuItem) tickField.get(ui);
-        final org.traincontrol.base.Locomotive was = (org.traincontrol.base.Locomotive) activeField.get(ui);
+        final JCheckBoxMenuItem tick = MainWindow.part(ui, "activeLocInTitle");
+        final Locomotive was = MainWindow.part(ui, "activeLoc");
         final boolean ticked = tick.isSelected();
 
-        org.traincontrol.base.Locomotive shown = was;
+        final Locomotive loc = was != null || model.getLocList().isEmpty() ? was
+            : model.getLocByName(model.getLocList().get(0));
 
-        if (shown == null && !model.getLocList().isEmpty()) shown = model.getLocByName(model.getLocList().get(0));
+        if (loc == null) throw new AssertionError("the fixture has no locomotive to make active");
 
-        if (shown == null) throw new AssertionError("the fixture has no locomotive to make active");
-
-        final org.traincontrol.base.Locomotive loc = shown;
-
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
+        final LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
 
         try
         {
             // The tick set, and not toggled: the setting is the operator's
-            javax.swing.SwingUtilities.invokeAndWait(() -> tick.setSelected(true));
+            Components.run(() -> tick.setSelected(true));
 
             final String page = popup.getLayoutTitle();
 
             // WITH A LOCOMOTIVE: the page, the configuration, then the locomotive's text
-            Components.waitForTheLocRender(ui);
-            activeField.set(ui, loc);
-            javax.swing.SwingUtilities.invokeAndWait(() -> popup.setTitle("stale"));
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            Components.waitForTheLocRender(ui);
+            drawTheLocomotive(loc, popup);
 
             final String[] title = new String[2];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 title[0] = popup.getTitle();
                 title[1] = ui.getWindowTitleString();
@@ -4293,31 +3712,38 @@ public class testDiagramLooksRight
             assertTrue(title[1].contains(loc.getName()), "precondition: the window's title text does not carry the active"
                 + " locomotive " + loc.getName() + ": '" + title[1] + "'");
 
-            assertEquals(title[0], org.traincontrol.util.I18n.f("app.ui.windowPopupTitleConfiguration", page, loaded)
+            assertEquals(title[0], I18n.f("app.ui.windowPopupTitleConfiguration", page, loaded)
                 + title[1], "the pop-up's title after the render with " + loc.getName() + " active");
 
             // WITH NONE: the locomotive's text off, the configuration still in
-            Components.waitForTheLocRender(ui);
-            activeField.set(ui, null);
-            javax.swing.SwingUtilities.invokeAndWait(() -> popup.setTitle("stale"));
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            Components.waitForTheLocRender(ui);
+            drawTheLocomotive(null, popup);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> title[0] = popup.getTitle());
+            Components.run(() -> title[0] = popup.getTitle());
 
-            assertEquals(title[0], org.traincontrol.util.I18n.f("app.ui.windowPopupTitleConfiguration", page, loaded),
+            assertEquals(title[0], I18n.f("app.ui.windowPopupTitleConfiguration", page, loaded),
                 "the pop-up's title after the render with no locomotive active");
         }
         finally
         {
-            Components.waitForTheLocRender(ui);
-            activeField.set(ui, was);
-            javax.swing.SwingUtilities.invokeAndWait(() -> tick.setSelected(ticked));
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            Components.waitForTheLocRender(ui);
-
-            javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
+            Components.run(() -> tick.setSelected(ticked));
+            drawTheLocomotive(was, popup);
+            Components.run(popup::dispose);
         }
+    }
+
+    /** Draws the main window's locomotive again with this one active, or none, over a stale title of the pop-up. */
+    private static void drawTheLocomotive(Locomotive active, LayoutPopupWindow popup) throws Exception
+    {
+        Components.waitForTheLocRender(ui);
+        MainWindow.set(ui, "activeLoc", active);
+
+        Components.run(() ->
+        {
+            popup.setTitle("stale");
+            ui.repaintLoc(true, null);
+        });
+
+        Components.waitForTheLocRender(ui);
     }
 
     /**
@@ -4328,13 +3754,8 @@ public class testDiagramLooksRight
      */
     private static String theResumedConfiguration() throws Exception
     {
-        for (long end = System.currentTimeMillis() + 15000;
-            ui.getActiveDiagramConfiguration() == null && System.currentTimeMillis() < end; )
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            Thread.sleep(100);
-        }
+        Components.waitFor(() -> ui.getActiveDiagramConfiguration() != null, 15000);
+        Components.drain(1);
 
         return ui.getActiveDiagramConfiguration();
     }
@@ -4344,48 +3765,13 @@ public class testDiagramLooksRight
      */
     private void unloadAutonomy() throws Exception
     {
-        final boolean[] unloaded = new boolean[1];
+        final boolean unloaded = Components.onTheEventThread(() -> ui.autonomyLifecycle().unloadAutonomy());
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> unloaded[0] = ui.autonomyLifecycle().unloadAutonomy());
+        Components.drain(10);
 
-        for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-        assertTrue(unloaded[0], "precondition: Stop Using Autonomy was declined");
+        assertTrue(unloaded, "precondition: Stop Using Autonomy was declined");
 
         assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration is still loaded");
-    }
-
-    /**
-     * Opens a pop-up with the Medium button and waits for it.
-     *
-     * @return the window
-     */
-    private org.traincontrol.gui.layout.LayoutPopupWindow openAMediumPopUp() throws Exception
-    {
-        final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
-
-        java.util.Set<java.awt.Window> before = new java.util.HashSet<>(java.util.Arrays.asList(java.awt.Window.getWindows()));
-
-        javax.swing.SwingUtilities.invokeAndWait(medium::doClick);
-
-        for (long end = System.currentTimeMillis() + 15000; System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
-                {
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                    return (org.traincontrol.gui.layout.LayoutPopupWindow) w;
-                }
-            }
-        }
-
-        fail("the Medium button opened no pop-up window");
-
-        return null;
     }
 
     /**
@@ -4395,9 +3781,9 @@ public class testDiagramLooksRight
      */
     private void loadConfiguration(final String name) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(name, false));
+        Components.run(() -> ui.getAutonomyViewerPanel().load(name, false));
 
-        for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(10);
     }
 
     /**
@@ -4407,14 +3793,14 @@ public class testDiagramLooksRight
      * @param configuration the one loaded, or null for none
      * @param when what has just happened, for the message
      */
-    private void popUpTitleIs(final org.traincontrol.gui.layout.LayoutPopupWindow popup, String configuration, String when)
+    private void popUpTitleIs(final LayoutPopupWindow popup, String configuration, String when)
         throws Exception
     {
-        for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(10);
 
         final String[] title = new String[2];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             title[0] = popup.getTitle();
             title[1] = popup.getLayoutTitle();
@@ -4429,7 +3815,7 @@ public class testDiagramLooksRight
         }
 
         String expected = configuration == null ? title[1]
-            : org.traincontrol.util.I18n.f("app.ui.windowPopupTitleConfiguration", title[1], configuration);
+            : I18n.f("app.ui.windowPopupTitleConfiguration", title[1], configuration);
 
         assertEquals(title[0], expected + ui.getWindowTitleString(), "the pop-up's title " + when);
     }
@@ -4445,19 +3831,9 @@ public class testDiagramLooksRight
     @Test
     public void testTheDiagramScrollsHalfASquareAtATime() throws Exception
     {
-        java.lang.reflect.Field listField = Reflect.field(TrainControlUI.class, "SizeList");
-
-        @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> list = (javax.swing.JComboBox<Object>) listField.get(ui);
-
-        java.lang.reflect.Field sizesField = Reflect.field(TrainControlUI.class, "layoutSizes");
-
-        @SuppressWarnings("unchecked")
-        java.util.Map<String, Integer> sizes = (java.util.Map<String, Integer>) sizesField.get(ui);
-
-        java.lang.reflect.Field areaField = Reflect.field(TrainControlUI.class, "LayoutArea");
-
-        final javax.swing.JScrollPane area = (javax.swing.JScrollPane) areaField.get(ui);
+        final JComboBox<Object> list = MainWindow.part(ui, "SizeList");
+        final Map<String, Integer> sizes = MainWindow.part(ui, "layoutSizes");
+        final JScrollPane area = MainWindow.part(ui, "LayoutArea");
 
         final Object was = list.getSelectedItem();
 
@@ -4469,15 +3845,15 @@ public class testDiagramLooksRight
 
                 final int size = sizes.get(String.valueOf(choice));
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> list.setSelectedItem(choice));
+                Components.run(() -> list.setSelectedItem(choice));
 
-                settleTheDiagram();
+                Settle.theDiagram(ui);
 
                 final int[] seen = new int[4];
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
-                    javax.swing.JScrollBar down = area.getVerticalScrollBar();
+                    JScrollBar down = area.getVerticalScrollBar();
 
                     seen[0] = down.getUnitIncrement(1);
                     seen[1] = area.getHorizontalScrollBar().getUnitIncrement(1);
@@ -4489,8 +3865,8 @@ public class testDiagramLooksRight
                     {
                         down.setValue(0);
 
-                        area.dispatchEvent(new java.awt.event.MouseWheelEvent(area, java.awt.event.MouseEvent.MOUSE_WHEEL,
-                            System.currentTimeMillis(), 0, 10, 10, 0, false, java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL,
+                        area.dispatchEvent(new MouseWheelEvent(area, MouseEvent.MOUSE_WHEEL,
+                            System.currentTimeMillis(), 0, 10, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL,
                             3, 1));
 
                         seen[2] = down.getValue();
@@ -4515,9 +3891,9 @@ public class testDiagramLooksRight
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> list.setSelectedItem(was));
+            Components.run(() -> list.setSelectedItem(was));
 
-            settleTheDiagram();
+            Settle.theDiagram(ui);
         }
     }
 
@@ -4530,53 +3906,31 @@ public class testDiagramLooksRight
     @Test
     public void testAPoppedOutDiagramScrollsHalfASquareAtATime() throws Exception
     {
-        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openedByTheMediumButton("precondition: the Medium button opened no pop-up window");
+        final LayoutPopupWindow popup = openedByTheMediumButton(
+            "precondition: the Medium button opened no pop-up window");
 
         try
         {
-            java.lang.reflect.Field paneField = Reflect.field(org.traincontrol.gui.layout.LayoutPopupWindow.class, "jScrollPane1");
-
-            final javax.swing.JScrollPane pane = (javax.swing.JScrollPane) paneField.get(popup);
+            final int half = ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE") / 2;
+            final JScrollPane pane = Components.find(popup.getContentPane(), JScrollPane.class, null);
 
             final int[] seen = new int[2];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 seen[0] = pane.getVerticalScrollBar().getUnitIncrement(1);
                 seen[1] = pane.getHorizontalScrollBar().getUnitIncrement(1);
             });
 
-            assertEquals(seen[0], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE") / 2, "the Medium pop-up scrolls down " + seen[0]
+            assertEquals(seen[0], half, "the Medium pop-up scrolls down " + seen[0]
                 + " pixels a step, not half a square");
 
-            assertEquals(seen[1], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE") / 2, "the Medium pop-up scrolls across " + seen[1]
+            assertEquals(seen[1], half, "the Medium pop-up scrolls across " + seen[1]
                 + " pixels a step, not half a square");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
-        }
-    }
-
-    /**
-     * Lets a size or page change finish on the main window: the posted repaint, the grid renderer's job behind it, and
-     * what that job posts in turn.
-     */
-    private static void settleTheDiagram() throws Exception
-    {
-        java.lang.reflect.Field rendererField = Reflect.field(TrainControlUI.class, "LayoutGridRenderer");
-
-        java.util.concurrent.ExecutorService renderer = (java.util.concurrent.ExecutorService) rendererField.get(ui);
-
-        for (int round = 0; round < 3; round++)
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            renderer.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            Components.run(popup::dispose);
         }
     }
 
@@ -4592,19 +3946,14 @@ public class testDiagramLooksRight
     {
         Display.needed("rendering a diagram needs a display");
 
-        java.lang.reflect.Method shown = org.traincontrol.gui.layout.LayoutLabel.class.getMethod("setTrainsShown",
-            java.util.function.BooleanSupplier.class);
-
         for (int size : new int[] {30, 60})
         {
-            int drawn = trainInk(size, null, shown);
+            int drawn = trainInk(size, null);
 
             assertTrue(drawn > 0, "precondition: a square with a train standing on it at " + size + " pixels drew nothing");
-
-            assertEquals(trainInk(size, (java.util.function.BooleanSupplier) () -> true, shown), drawn, "a square whose"
+            assertEquals(trainInk(size, () -> true), drawn, "a square whose"
                 + " switch says to show the trains drew them differently at " + size + " pixels");
-
-            assertEquals(trainInk(size, (java.util.function.BooleanSupplier) () -> false, shown), 0, "a square whose switch"
+            assertEquals(trainInk(size, () -> false), 0, "a square whose switch"
                 + " says to hide the trains still drew its train at " + size + " pixels - Adam: \"have a \"show trains\""
                 + " checkbox that toggles the locomotive icons\"");
         }
@@ -4613,34 +3962,19 @@ public class testDiagramLooksRight
     /**
      * The non-white pixels of a diagram of one square with a train standing on it, the square given this switch, or none.
      */
-    private static int trainInk(int size, java.util.function.BooleanSupplier switched, java.lang.reflect.Method shown)
-        throws Exception
+    private static int trainInk(int size, BooleanSupplier switched)
     {
-        javax.swing.JPanel grid = aWhiteDiagramContainer(size * 3);
-
-        org.traincontrol.gui.layout.LayoutLabel square = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
+        JPanel grid = aWhiteDiagramContainer(size * 3);
+        LayoutLabel square = new LayoutLabel(null, null, size, null, false);
 
         square.setBounds(size, size, size, size);
-        square.setAutonomyOverlay(org.traincontrol.automationui.TileOverlay.parked(
-            org.traincontrol.automationui.TilePorts.Side.E));
+        square.setAutonomyOverlay(TileOverlay.parked(TilePorts.Side.E));
 
-        if (switched != null) shown.invoke(square, switched);
+        if (switched != null) square.setTrainsShown(switched);
 
         grid.add(square);
 
-        BufferedImage shot = paintedOn(java.awt.Color.WHITE, grid, size * 3, size * 3);
-
-        int ink = 0;
-
-        for (int x = 0; x < size * 3; x++)
-        {
-            for (int y = 0; y < size * 3; y++)
-            {
-                if ((shot.getRGB(x, y) & 0xFFFFFF) != 0xFFFFFF) ink++;
-            }
-        }
-
-        return ink;
+        return Pixels.count(painted(Color.WHITE, grid), rgb -> (rgb & 0xFFFFFF) != 0xFFFFFF);
     }
 
     /**
@@ -4656,47 +3990,26 @@ public class testDiagramLooksRight
     {
         for (int size : new int[] {30, 60})
         {
-            org.traincontrol.gui.layout.StationCaption text = new org.traincontrol.gui.layout.StationCaption();
+            StationCaption text = new StationCaption();
 
             text.setText("<html><br>Yard&nbsp;Two</html>");
-            text.setForeground(java.awt.Color.BLUE);
-            text.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
+            text.setForeground(Color.BLUE);
+            text.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, size / 2));
             text.setHalo(true);
             text.setSize(text.getPreferredSize());
 
-            BufferedImage shot = paintedOn(java.awt.Color.BLACK, text, text.getWidth(), text.getHeight());
+            BufferedImage shot = painted(Color.BLACK, text);
 
-            int white = 0, blue = 0, blueTop = Integer.MAX_VALUE, blueBottom = -1, whiteTop = Integer.MAX_VALUE,
-                whiteBottom = -1, blueLeft = Integer.MAX_VALUE, whiteLeft = Integer.MAX_VALUE;
+            int white = Pixels.count(shot, rgb -> isWhite(rgb));
+            int blue = Pixels.count(shot, rgb -> isBlueWriting(rgb));
 
-            for (int y = 0; y < shot.getHeight(); y++)
-            {
-                for (int x = 0; x < shot.getWidth(); x++)
-                {
-                    int rgb = shot.getRGB(x, y);
-                    int r = (rgb >> 16) & 0xFF, gr = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-
-                    if (r > 200 && gr > 200 && b > 200)
-                    {
-                        white++;
-                        whiteTop = Math.min(whiteTop, y);
-                        whiteBottom = Math.max(whiteBottom, y);
-                        whiteLeft = Math.min(whiteLeft, x);
-                    }
-                    else if (b > 200 && r < 90 && gr < 90)
-                    {
-                        blue++;
-                        blueTop = Math.min(blueTop, y);
-                        blueBottom = Math.max(blueBottom, y);
-                        blueLeft = Math.min(blueLeft, x);
-                    }
-                }
-            }
+            Rectangle halo = Pixels.bounds(shot, rgb -> isWhite(rgb));
+            Rectangle words = Pixels.bounds(shot, rgb -> isBlueWriting(rgb));
 
             assertTrue(blue > 10, "precondition: the writing's own blue does not show at " + size + " pixels");
 
-            assertTrue(blueTop > text.getHeight() / 3, "precondition: the HTML did not put the writing a line down at "
-                + size + " pixels - its top is at " + blueTop + " of " + text.getHeight());
+            assertTrue(words.y > text.getHeight() / 3, "precondition: the HTML did not put the writing a line down at "
+                + size + " pixels - its top is at " + words.y + " of " + text.getHeight());
 
             assertTrue(white > 20, "writing that shares its square with track, at " + size + " pixels, showed " + white
                 + " pixels of white over black - no halo (Adam: \"Check tiles that are not just only text, but have"
@@ -4705,12 +4018,20 @@ public class testDiagramLooksRight
             // round the words where they are drawn: its top and bottom a stroke beyond theirs, its left beside theirs
             int reach = Math.max(2, size / 6) + 2;
 
-            assertTrue(whiteTop <= blueTop && blueTop - whiteTop <= reach && whiteBottom >= blueBottom
-                && whiteBottom - blueBottom <= reach && Math.abs(whiteLeft - blueLeft) <= reach,
-                "the halo at " + size + " pixels is not round the words: white rows " + whiteTop + "-" + whiteBottom
-                + " from column " + whiteLeft + ", the words' rows " + blueTop + "-" + blueBottom + " from column "
-                + blueLeft);
+            int above = words.y - halo.y;
+            int below = halo.y + halo.height - (words.y + words.height);
+
+            assertTrue(above >= 0 && above <= reach && below >= 0 && below <= reach
+                && Math.abs(halo.x - words.x) <= reach,
+                "the halo at " + size + " pixels is not round the words: white rows " + halo.y + "-"
+                + (halo.y + halo.height - 1) + " from column " + halo.x + ", the words' rows " + words.y + "-"
+                + (words.y + words.height - 1) + " from column " + words.x);
         }
+    }
+
+    private static boolean isBlueWriting(int rgb)
+    {
+        return blue(rgb) > 200 && red(rgb) < 90 && green(rgb) < 90;
     }
 
     /**
@@ -4722,14 +4043,11 @@ public class testDiagramLooksRight
     @Test
     public void testATrainAtHomeShowsAHouseNotTeal() throws Exception
     {
-        java.lang.reflect.Method markFor = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class,
-            "markFor", boolean.class, boolean.class);
+        Icon house = markFor(true, false);
+        Icon info = markFor(false, true);
+        Icon both = markFor(true, true);
 
-        javax.swing.Icon house = (javax.swing.Icon) markFor.invoke(null, true, false);
-        javax.swing.Icon info = (javax.swing.Icon) markFor.invoke(null, false, true);
-        javax.swing.Icon both = (javax.swing.Icon) markFor.invoke(null, true, true);
-
-        assertNull(markFor.invoke(null, false, false), "a card with nothing to say carries a mark");
+        assertNull(markFor(false, false), "a card with nothing to say carries a mark");
 
         assertNotNull(house, "a train at its home carries no mark - Adam: \"put a little house icon below it\"");
         assertNotNull(info, "a card with a reason to hover for lost its (i)");
@@ -4742,32 +4060,15 @@ public class testDiagramLooksRight
             + " pixels tall, not the (i)'s size");
 
         // drawn, and in the tab's blue
-        BufferedImage shot = new BufferedImage(house.getIconWidth(), house.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = shot.createGraphics();
-
-        try
-        {
-            house.paintIcon(null, g, 0, 0);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        int ink = 0;
-
-        for (int x = 0; x < shot.getWidth(); x++)
-        {
-            for (int y = 0; y < shot.getHeight(); y++)
-            {
-                int argb = shot.getRGB(x, y);
-
-                if (((argb >>> 24) & 0xFF) > 200 && (argb & 0xFF) > ((argb >> 16) & 0xFF) + 60) ink++;
-            }
-        }
+        int ink = Pixels.count(Pixels.of(house), argb -> alpha(argb) > 200 && blue(argb) > red(argb) + 60);
 
         assertTrue(ink > 20, "the house draws " + ink + " pixels of blue");
+    }
+
+    /** The mark an Auto tab card carries for a train at its home, or with a reason to hover for. */
+    private static Icon markFor(boolean atHome, boolean reason)
+    {
+        return Reflect.call(AutonomyLocomotiveStatus.class, null, "markFor", atHome, reason);
     }
 
     /**
@@ -4799,7 +4100,7 @@ public class testDiagramLooksRight
 
             int row = size >= 60 ? 25 : 12, wall = size >= 60 ? 7 : 3, arch = size >= 60 ? 16 : 8;
 
-            java.util.List<int[]> runs = new java.util.ArrayList<>();
+            List<int[]> runs = new ArrayList<>();
 
             for (int x = 0; x < size; x++)
             {
@@ -4813,11 +4114,11 @@ public class testDiagramLooksRight
 
             for (int[] run : runs) said.append(run[0] == 1 ? "L" : run[0] == 2 ? "#" : ".").append(run[1]).append(' ');
 
-            java.util.List<Integer> walls = new java.util.ArrayList<>();
+            List<Integer> walls = new ArrayList<>();
 
             for (int[] run : runs) if (run[0] == 1) walls.add(run[1]);
 
-            assertEquals(walls, java.util.Arrays.asList(wall, wall), "the tunnel's wall at " + size + " pixels, across row "
+            assertEquals(walls, Arrays.asList(wall, wall), "the tunnel's wall at " + size + " pixels, across row "
                 + row + ": " + said + "- Adam asked for it #EEEEEE, and a pixel wider each side again at 30, two at 60 (\"Go for"
                 + " C at +1\")");
 
@@ -4846,9 +4147,7 @@ public class testDiagramLooksRight
         {
             BufferedImage straight = icon(size, "straight"), turntable = icon(size, "turntable");
 
-            java.util.List<Integer> band = new java.util.ArrayList<>();
-
-            for (int y = 0; y < size; y++) if ((straight.getRGB(0, y) & 0xFFFFFF) != 0xFFFFFF) band.add(y);
+            List<Integer> band = bandOf(straight);
 
             assertTrue(band.size() > 4, "precondition: the straight at " + size + " has no band at its west edge");
 
@@ -4859,11 +4158,24 @@ public class testDiagramLooksRight
 
             for (int y = band.get(edge); y <= band.get(band.size() - 1 - edge); y++)
             {
-                assertEquals(String.format("%06X", turntable.getRGB(size / 2, y) & 0xFFFFFF), String.format("%06X",
-                    straight.getRGB(size / 2, y) & 0xFFFFFF), "the turntable's dash at " + size
+                assertEquals(hex(turntable.getRGB(size / 2, y)), hex(straight.getRGB(size / 2, y)),
+                    "the turntable's dash at " + size
                     + " is not the straight's at row " + y + " (MT-1071)");
             }
         }
+    }
+
+    /** The rows a straight's track covers at its west edge. */
+    private static List<Integer> bandOf(BufferedImage straight)
+    {
+        List<Integer> band = new ArrayList<>();
+
+        for (int y = 0; y < straight.getHeight(); y++)
+        {
+            if ((straight.getRGB(0, y) & 0xFFFFFF) != 0xFFFFFF) band.add(y);
+        }
+
+        return band;
     }
 
     /**
@@ -4881,9 +4193,7 @@ public class testDiagramLooksRight
         {
             BufferedImage straight = icon(size, "straight");
 
-            java.util.List<Integer> band = new java.util.ArrayList<>();
-
-            for (int y = 0; y < size; y++) if ((straight.getRGB(0, y) & 0xFFFFFF) != 0xFFFFFF) band.add(y);
+            List<Integer> band = bandOf(straight);
 
             assertFalse(band.isEmpty(), "precondition: the straight at " + size + " has no band at its west edge");
 
@@ -4892,19 +4202,19 @@ public class testDiagramLooksRight
 
             for (int y : band)
             {
-                String want = String.format("%06X", straight.getRGB(0, y) & 0xFFFFFF);
-                assertEquals(String.format("%06X", link.getRGB(0, y) & 0xFFFFFF), want, "the link at " + size
+                String want = hex(straight.getRGB(0, y));
+                assertEquals(hex(link.getRGB(0, y)), want, "the link at " + size
                     + " meets the track with a seam at row " + y + ": its shaft is not the straight's band there (FR-135)");
 
                 for (int[] at : new int[][] {{0, y}, {size - 1, y}, {y, 0}, {y, size - 1}})
                 {
-                    assertEquals(String.format("%06X", turntable.getRGB(at[0], at[1]) & 0xFFFFFF), want, "the turntable at "
+                    assertEquals(hex(turntable.getRGB(at[0], at[1])), want, "the turntable at "
                         + size + " meets a straight with a seam at " + at[0] + "," + at[1] + " (D192)");
                 }
 
                 for (int x : new int[] {0, size - 1})
                 {
-                    assertEquals(String.format("%06X", uncoupler.getRGB(x, y) & 0xFFFFFF), want, "the uncoupler at "
+                    assertEquals(hex(uncoupler.getRGB(x, y)), want, "the uncoupler at "
                         + size + " meets a straight with a seam at " + x + "," + y);
                 }
             }
@@ -4919,8 +4229,8 @@ public class testDiagramLooksRight
                 {
                     for (int x = 0; x < size; x++)
                     {
-                        assertEquals(String.format("%06X", signal.getRGB(x, edge) & 0xFFFFFF), String.format("%06X",
-                            straight.getRGB(0, edge) & 0xFFFFFF), "the " + name + " tile at " + size + " has its band's"
+                        assertEquals(hex(signal.getRGB(x, edge)), hex(straight.getRGB(0, edge)),
+                            "the " + name + " tile at " + size + " has its band's"
                             + " edge row " + edge + " in another shade at column " + x + " - a stripe against the"
                             + " straights either side (FR-135)");
                     }
@@ -4958,10 +4268,8 @@ public class testDiagramLooksRight
             {
                 BufferedImage signal = icon(size, name);
 
-                for (int y = 0; y < size; y++)
+                for (int y : bandOf(straight))
                 {
-                    if ((straight.getRGB(0, y) & 0xFFFFFF) == 0xFFFFFF) continue;
-
                     for (int x = 0; x < size / 2; x++)
                     {
                         assertEquals(signal.getRGB(x, y) & 0xFFFFFF, signal.getRGB(size - 1 - x, y) & 0xFFFFFF, "the "
@@ -4996,9 +4304,9 @@ public class testDiagramLooksRight
                     for (int x = 0; x < size; x++)
                     {
                         int rgb = signal.getRGB(x, y);
-                        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF;
 
-                        boolean lit = "G".equals(lamp[1]) ? g > 200 && r < 60 : r > 200 && g < 60;
+                        boolean lit = "G".equals(lamp[1]) ? green(rgb) > 200 && red(rgb) < 60
+                            : red(rgb) > 200 && green(rgb) < 60;
 
                         if (lit)
                         {
@@ -5031,9 +4339,9 @@ public class testDiagramLooksRight
     @Test(timeOut = 240000)
     public void testNoCaptionHidesAWayIn() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
+        Display.needed("painting a diagram needs a display");
 
-        java.util.List<String> hidden = new java.util.ArrayList<>();
+        List<String> hidden = new ArrayList<>();
 
         for (componentType type : new componentType[] {componentType.FEEDBACK, componentType.FEEDBACK_CURVE})
         {
@@ -5041,18 +4349,9 @@ public class testDiagramLooksRight
             {
                 for (int size : new int[] {30, 60})
                 {
-                    org.traincontrol.base.LayoutDiagramComponent c = new org.traincontrol.base.LayoutDiagramComponent(
-                        type, 2, 2, turned, 0, 12, 11, org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
-                    org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false),
-                        c.getImage(size, false));
+                    LayoutLabel station = aStation(type, turned, size);
 
-                    org.traincontrol.gui.layout.LayoutLabel station = Components.onTheEventThread(() ->
-                        new org.traincontrol.gui.layout.LayoutLabel(c, null, size, null, false));
-
-                    // its picture is set in an invokeLater
-                    Components.drain(5);
-
-                    hidden.addAll(Components.onTheEventThread(() -> hiddenWaysIn(c, station, size)));
+                    hidden.addAll(Components.onTheEventThread(() -> hiddenWaysIn(station, size)));
                 }
             }
         }
@@ -5062,43 +4361,71 @@ public class testDiagramLooksRight
             + "\n  (" + hidden.size() + " in all)");
     }
 
-    /** What each caption hides of this station's ways in, as one line a case; a case with no solid pixel says so. */
-    private static java.util.List<String> hiddenWaysIn(org.traincontrol.base.LayoutDiagramComponent c,
-        org.traincontrol.gui.layout.LayoutLabel station, int size)
+    /** A sensor's square, with its picture on it. */
+    private static LayoutLabel aStation(componentType type, int turned, int size) throws Exception
     {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        java.util.List<org.traincontrol.automationui.TilePorts.Route> roads =
-            org.traincontrol.automationui.TilePorts.ports(c.getType(), c.getOrientation(), 0);
-        org.traincontrol.automationui.TilePorts.Route road = roads.get(0);
-        TileAnnotation.Badge badge =
-            new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+        LayoutDiagramComponent c = new LayoutDiagramComponent(
+            type, 2, 2, turned, 0, 12, 11, Accessory.accessoryDecoderType.MM2);
 
-        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
-        grid.setLayout(null);
-        grid.setSize(5 * size, 5 * size);
+        LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
+
+        LayoutLabel station = Components.onTheEventThread(() -> new LayoutLabel(c, null, size, null, false));
+
+        // its picture is set in an invokeLater
+        Components.drain(5);
+
+        return station;
+    }
+
+    /** Five squares by five with the station on the middle one. */
+    private static JPanel aGridAround(LayoutLabel station, int size)
+    {
+        JPanel grid = aDiagramContainer(5 * size);
+
         station.setBounds(2 * size, 2 * size, size, size);
         grid.add(station);
 
-        org.traincontrol.gui.layout.StationCaption caption = aLongCaption(size);
+        return grid;
+    }
+
+    /** Whether a pixel is in a color of a way in: its open yellow, that arrow's edge, or a barred one's gray. */
+    private static boolean isAWayIn(int rgb)
+    {
+        return Pixels.within(rgb, 0xFFCD00, 8) || Pixels.within(rgb, 0x3C2D00, 8) || Pixels.within(rgb, 0x8C8C8C, 8);
+    }
+
+    /** What each caption hides of this station's ways in, as one line a case; a case with no solid pixel says so. */
+    private static List<String> hiddenWaysIn(LayoutLabel station, int size)
+    {
+        LayoutDiagramComponent c = station.getComponent();
+        List<String> out = new ArrayList<>();
+        List<TilePorts.Route> roads = TilePorts.ports(c.getType(), c.getOrientation(), 0);
+        TilePorts.Route road = roads.get(0);
+        TileAnnotation.Badge badge =
+            new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+
+        JPanel grid = aGridAround(station, size);
+
+        StationCaption caption = aLongCaption(size);
 
         for (int view = 0; view < 3; view++)
         {
-            java.util.List<TileAnnotation.Mark> marks = new java.util.ArrayList<>();
+            List<TileAnnotation.Mark> marks = new ArrayList<>();
 
-            for (org.traincontrol.automationui.TilePorts.Route each : roads)
+            for (TilePorts.Route each : roads)
             {
                 marks.add(new TileAnnotation.Mark(each.getA(), each.getB(), view == 1
-                    ? org.traincontrol.automationui.TileGraph.Direction.TOWARD_A
-                    : org.traincontrol.automationui.TileGraph.Direction.BOTH));
+                    ? TileGraph.Direction.TOWARD_A
+                    : TileGraph.Direction.BOTH));
             }
 
             for (int open = 0; open < 8; open++)
             {
                 // both ends, open, barred and mixed; then each end alone, open and barred
-                java.util.List<TileAnnotation.Arrival> ways = open < 4
-                    ? java.util.Arrays.asList(new TileAnnotation.Arrival(road.getA(), (open & 1) == 1),
+                List<TileAnnotation.Arrival> ways = open < 4
+                    ? Arrays.asList(new TileAnnotation.Arrival(road.getA(), (open & 1) == 1),
                         new TileAnnotation.Arrival(road.getB(), (open & 2) == 2))
-                    : java.util.Collections.singletonList(
+                    : Collections.singletonList(
                         new TileAnnotation.Arrival(open < 6 ? road.getA() : road.getB(), open % 2 == 1));
 
                 String name = c.getType() + " turned " + c.getOrientation() + " at " + size + ", view " + view + ", "
@@ -5106,25 +4433,24 @@ public class testDiagramLooksRight
 
                 station.setAutonomyAnnotation(new TileAnnotation(view == 0 ? null : marks, -1, false, badge, false,
                     c.getType() != componentType.FEEDBACK, false, null, view == 2, null));
-                BufferedImage bare = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+                BufferedImage bare = painted(Color.WHITE, grid);
 
                 station.setAutonomyAnnotation(new TileAnnotation(view == 0 ? null : marks, -1, false, badge, false,
                     c.getType() != componentType.FEEDBACK, false, null, view == 2, ways));
-                BufferedImage drawn = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+                BufferedImage drawn = painted(Color.WHITE, grid);
 
                 // the pixels a way in paints solid: in one of its colors, where the square alone is not
-                java.util.List<java.awt.Point> solid = new java.util.ArrayList<>();
+                List<java.awt.Point> solid = new ArrayList<>();
 
                 for (int x = 2 * size; x < 3 * size; x++)
                 {
                     for (int y = 2 * size; y < 3 * size; y++)
                     {
                         int rgb = drawn.getRGB(x, y);
-                        boolean mark = false;
 
-                        for (int colour : new int[] {0xFFCD00, 0x3C2D00, 0x8C8C8C}) mark |= within(rgb, colour, 8);
+                        if (!isAWayIn(rgb) || Pixels.within(rgb, bare.getRGB(x, y), 64)) continue;
 
-                        if (mark && !within(rgb, bare.getRGB(x, y), 64)) solid.add(new java.awt.Point(x, y));
+                        solid.add(new java.awt.Point(x, y));
                     }
                 }
 
@@ -5138,7 +4464,7 @@ public class testDiagramLooksRight
                     placeCaption(caption, size, square);
                     grid.add(caption, 0);
 
-                    BufferedImage under = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+                    BufferedImage under = painted(Color.WHITE, grid);
 
                     grid.remove(caption);
 
@@ -5146,7 +4472,7 @@ public class testDiagramLooksRight
 
                     for (java.awt.Point at : solid)
                     {
-                        if (!within(under.getRGB(at.x, at.y), drawn.getRGB(at.x, at.y), 16)) lost++;
+                        if (!Pixels.within(under.getRGB(at.x, at.y), drawn.getRGB(at.x, at.y), 16)) lost++;
                     }
 
                     if (lost > 0)
@@ -5172,7 +4498,7 @@ public class testDiagramLooksRight
     @Test(timeOut = 240000)
     public void testATrainCoversTheWaysInUnderACaption() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
+        Display.needed("painting a diagram needs a display");
 
         int[] counts = new int[5];
 
@@ -5181,19 +4507,10 @@ public class testDiagramLooksRight
         {
             for (int size : new int[] {30, 60})
             {
-                org.traincontrol.base.LayoutDiagramComponent c = new org.traincontrol.base.LayoutDiagramComponent(
-                    componentType.FEEDBACK, 2, 2, turned, 0, 12, 11,
-                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
-                org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false),
-                    c.getImage(size, false));
+                LayoutLabel station = aStation(componentType.FEEDBACK, turned, size);
 
-                org.traincontrol.gui.layout.LayoutLabel station = Components.onTheEventThread(() ->
-                    new org.traincontrol.gui.layout.LayoutLabel(c, null, size, null, false));
+                int[] each = Components.onTheEventThread(() -> arrowsOverTheTrain(station, size));
 
-                // its picture is set in an invokeLater
-                Components.drain(5);
-
-                int[] each = Components.onTheEventThread(() -> arrowsOverTheTrain(c, station, size));
                 for (int i = 0; i < counts.length; i++) counts[i] += each[i];
             }
         }
@@ -5204,6 +4521,7 @@ public class testDiagramLooksRight
             assertTrue(counts[train] > 0, "precondition: no caption placement put train " + (train - 2)
                 + "'s ink on an arrow under the pill, so nothing below can mean anything for it");
         }
+
         assertEquals(counts[1], 0, "an arrow into the station is drawn over the train where a caption lies over both:"
             + " " + counts[1] + " of " + counts[0] + " pixels lost the train's color (OB-610)");
     }
@@ -5213,29 +4531,23 @@ public class testDiagramLooksRight
      * square round it: {pixels where the train's ink meets an arrow under the pill, those not in the train's color,
      * the first count for each of the three trains}.
      */
-    private static int[] arrowsOverTheTrain(org.traincontrol.base.LayoutDiagramComponent c,
-        org.traincontrol.gui.layout.LayoutLabel station, int size)
+    private static int[] arrowsOverTheTrain(LayoutLabel station, int size)
     {
-        org.traincontrol.automationui.TilePorts.Route road =
-            org.traincontrol.automationui.TilePorts.ports(c.getType(), c.getOrientation(), 0).get(0);
+        LayoutDiagramComponent c = station.getComponent();
+        TilePorts.Route road = TilePorts.ports(c.getType(), c.getOrientation(), 0).get(0);
         TileAnnotation.Badge badge =
             new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
-        java.util.List<TileAnnotation.Arrival> ways = java.util.Arrays.asList(
+        List<TileAnnotation.Arrival> ways = Arrays.asList(
             new TileAnnotation.Arrival(road.getA(), true), new TileAnnotation.Arrival(road.getB(), false));
 
-        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
-        grid.setLayout(null);
-        grid.setSize(5 * size, 5 * size);
-        station.setBounds(2 * size, 2 * size, size, size);
-        grid.add(station);
+        JPanel grid = aGridAround(station, size);
 
-        org.traincontrol.gui.layout.StationCaption caption = aLongCaption(size);
+        StationCaption caption = aLongCaption(size);
         int[] counts = new int[5];
-        org.traincontrol.automationui.TileOverlay[] trains = {
-            org.traincontrol.automationui.TileOverlay.parked(road.getA()),
-            org.traincontrol.automationui.TileOverlay.parked(road.getB()),
-            new org.traincontrol.automationui.TileOverlay(org.traincontrol.automationui.TileOverlay.State.ACTIVE, true,
-                true, null)};
+        TileOverlay[] trains = {
+            TileOverlay.parked(road.getA()),
+            TileOverlay.parked(road.getB()),
+            new TileOverlay(TileOverlay.State.ACTIVE, true, true, null)};
 
         for (int square = 0; square < 18 * trains.length; square++)
         {
@@ -5250,18 +4562,15 @@ public class testDiagramLooksRight
                 station.setAutonomyAnnotation(new TileAnnotation(null, -1, false, badge, false, false, false, null,
                     false, (shot & 1) == 1 ? ways : null));
                 station.setAutonomyOverlay((shot & 2) == 2 ? trains[square / 18] : null);
-                shots[shot] = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+                shots[shot] = painted(Color.WHITE, grid);
             }
 
             grid.remove(caption);
 
             // the train alone, as the container draws it over the captions
-            BufferedImage icon = new BufferedImage(5 * size, 5 * size, BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g = icon.createGraphics();
-            station.paintTrainOverCaptions(g);
-            g.dispose();
+            BufferedImage icon = Pixels.on(null, 5 * size, 5 * size, station::paintTrainOverCaptions);
 
-            java.awt.Rectangle pill = caption.drawnBounds();
+            Rectangle pill = caption.drawnBounds();
             pill.translate(caption.getX(), caption.getY());
             pill = pill.intersection(station.getBounds());
 
@@ -5270,18 +4579,17 @@ public class testDiagramLooksRight
                 for (int y = pill.y; y < pill.y + pill.height; y++)
                 {
                     int none = shots[0].getRGB(x, y), arrow = shots[1].getRGB(x, y), train = shots[2].getRGB(x, y);
-                    boolean mark = false;
-
-                    for (int colour : new int[] {0xFFCD00, 0x3C2D00, 0x8C8C8C}) mark |= within(arrow, colour, 8);
 
                     // the icon's solid ink, not a wash or an edge an arrow shows through
-                    boolean ink = icon.getRGB(x, y) >>> 24 >= 220;
+                    boolean ink = alpha(icon.getRGB(x, y)) >= 220;
 
-                    if (!mark || within(arrow, none, 64) || !ink || within(arrow, train, 64)) continue;
+                    if (!isAWayIn(arrow) || Pixels.within(arrow, none, 64) || !ink
+                        || Pixels.within(arrow, train, 64)) continue;
 
                     counts[0]++;
                     counts[2 + square / 18]++;
-                    if (!within(shots[3].getRGB(x, y), train, 32)) counts[1]++;
+
+                    if (!Pixels.within(shots[3].getRGB(x, y), train, 32)) counts[1]++;
                 }
             }
         }
@@ -5290,44 +4598,24 @@ public class testDiagramLooksRight
     }
 
     /** The long resting pill caption hiddenWaysIn puts round a station, at this square size. */
-    private static org.traincontrol.gui.layout.StationCaption aLongCaption(int size)
+    private static StationCaption aLongCaption(int size)
     {
-        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
-        caption.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
-            size / 2));
-        caption.setText("TopMainR1Inter");
-        caption.setPill(true);
-        caption.setBackground(org.traincontrol.gui.layout.StationCaption.restingFill());
-        caption.setFont(caption.getFont().deriveFont(
-            caption.getFont().getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
-
-        return caption;
+        return aPill("TopMainR1Inter", gridPoints(size), StationCaption.restingFill(), size, false);
     }
 
     /** Places the caption as LayoutGrid places one on a square round (2, 2): 0-8 flat, 9-17 on end, row by row. */
-    private static void placeCaption(org.traincontrol.gui.layout.StationCaption caption, int size, int square)
+    private static void placeCaption(StationCaption caption, int size, int square)
     {
         int cx = 1 + square % 3, cy = 1 + square / 3 % 3;
         boolean onEnd = square >= 9;
         int back = onEnd ? 0 : size, up = onEnd ? size : 0;
 
         caption.setRotated(onEnd);
-        caption.setTileGeometry(size, back, up,
-            org.traincontrol.gui.layout.StationCaption.captionOffset(size, caption.lineHeight()));
+        caption.setTileGeometry(size, back, up, StationCaption.captionOffset(size, caption.lineHeight()));
 
-        java.awt.Dimension wide = caption.getPreferredSize();
+        Dimension wide = caption.getPreferredSize();
 
         caption.setBounds(cx * size - back, cy * size - up, wide.width, wide.height);
     }
 
-    /** Whether two colors are within this many levels of each other in every channel. */
-    private static boolean within(int one, int other, int levels)
-    {
-        for (int shift = 0; shift < 24; shift += 8)
-        {
-            if (Math.abs((one >> shift & 0xFF) - (other >> shift & 0xFF)) > levels) return false;
-        }
-
-        return true;
-    }
 }

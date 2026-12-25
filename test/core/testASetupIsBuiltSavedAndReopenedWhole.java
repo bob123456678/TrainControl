@@ -3,18 +3,34 @@ package core;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyChecks;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.GraphReducer;
+import org.traincontrol.automationui.StationIndex;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import regression.testAutonomyStoreSettingsMatrix;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.SetupPages;
 import support.SourceOf;
 
 /**
@@ -37,24 +53,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     public void testAPageThatWouldNotReadIsNotJudged() throws IOException
     {
         // A setup written while both pages are genuinely there.
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null), SetupPages.secondPage());
 
-        TileKey onTheSecondPage = new TileKey("second", 1, 1);
+        TileKey onTheSecondPage = onSecond(1, 1);
 
         session.stations().setPointName(onTheSecondPage, "Second Platform");
         session.save();
 
         // Now the second page's file will not read, so CS2File hands over a blank stand-in: same name, same id.
-        LayoutDiagram standIn = new LayoutDiagram("second", 6, 4, null, null);
-
-        standIn.setPageId("2");
-
-        standIn.markUnreadable();
-
-        AutonomySession withAStandIn = new AutonomySession(layout);
-
-        withAStandIn.open(Arrays.asList(runOfTrack(), standIn));
+        AutonomySession withAStandIn = reopenedOn(SetupPages.run(null), aStandInFor("second", "2"));
 
         assertFalse(withAStandIn.pagesSafeToJudge(),
             "a blank stand-in for a page whose file would not read was accepted as a loaded page.  "
@@ -64,9 +71,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // AND THE SETTING IS STILL THERE afterwards, which is the half that matters.
         withAStandIn.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
-
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
+        AutonomySession reopened = reopenedOn(SetupPages.run(null), SetupPages.secondPage());
 
         assertEquals(reopened.getStore().getPointName(onTheSecondPage), "Second Platform",
             "the name on a page that could not be read was reconciled away by a save that should have "
@@ -80,9 +85,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     /** The control for `testAPageThatWouldNotReadIsNotJudged`: a layout with every page loaded is safe to judge. */
     private void assertAWholeLayoutIsJudged() throws IOException
     {
-        AutonomySession whole = new AutonomySession(layout);
-
-        whole.open(Arrays.asList(runOfTrack(), secondPage()));
+        AutonomySession whole = reopenedOn(SetupPages.run(null), SetupPages.secondPage());
 
         assertTrue(whole.pagesSafeToJudge(),
             "control: a layout with every page genuinely loaded is not safe to judge either, so the "
@@ -100,24 +103,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testACaptureDoesNotJudgeAPageThatWouldNotRead() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null), SetupPages.secondPage());
 
-        TileKey onTheSecondPage = new TileKey("second", 1, 1);
+        TileKey onTheSecondPage = onSecond(1, 1);
         TileKey nowhereOnTheFirst = onMain(7, 3);
 
         session.stations().setPointProperty(onTheSecondPage, "priority", 7);
         session.save();
 
-        LayoutDiagram standIn = new LayoutDiagram("second", 6, 4, null, null);
-
-        standIn.setPageId("2");
-
-        standIn.markUnreadable();
-
-        AutonomySession withAStandIn = new AutonomySession(layout);
-
-        withAStandIn.open(Arrays.asList(runOfTrack(), standIn));
+        AutonomySession withAStandIn = reopenedOn(SetupPages.run(null), aStandInFor("second", "2"));
         // Here, as a save keeps none of a square not there (OB-764)
         withAStandIn.stations().setPointProperty(nowhereOnTheFirst, "priority", 3);
 
@@ -146,39 +140,36 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAnAllowOnlyModeGoesIntoTheRailwayAndComesBack() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null));
 
         TileKey station = onMain(1, 1);
 
         session.stations().setPointName(station, "FR121 Platform");
         session.stations().setStation(station, true);
-        session.stations().setPointProperty(station, "excludedLocs", new org.json.JSONArray().put("FR121 Loco"));
-        session.stations().setPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE,
-            org.traincontrol.automation.Point.ALLOW_ONLY_LISTED);
+        session.stations().setPointProperty(station, "excludedLocs", new JSONArray().put("FR121 Loco"));
+        session.stations().setPointProperty(station, Point.EXCLUDED_LOCS_MODE,
+            Point.ALLOW_ONLY_LISTED);
 
-        org.json.JSONObject running = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject running = loadedFrom(session);
 
-        org.json.JSONObject built = null;
+        JSONObject built = null;
 
-        for (Object o : running.getJSONArray("points"))
+        for (JSONObject point : pointsOf(running))
         {
-            org.json.JSONObject point = (org.json.JSONObject) o;
-
             if (point.getString("name").startsWith("FR121 Platform")) built = point;
         }
 
         assertNotNull(built, "precondition: the station is not in the built railway: " + running);
 
-        assertEquals(built.optString(org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE, null),
-            org.traincontrol.automation.Point.ALLOW_ONLY_LISTED, "the station's allow-only mode did not reach the railway,"
+        assertEquals(built.optString(Point.EXCLUDED_LOCS_MODE, null),
+            Point.ALLOW_ONLY_LISTED, "the station's allow-only mode did not reach the railway,"
             + " so its list keeps out the one locomotive it names: " + built);
 
-        built.remove(org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE);
+        built.remove(Point.EXCLUDED_LOCS_MODE);
 
         session.fold().captureFromLayout(running.toString());
 
-        assertNull(session.stations().getPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE), "a capture of"
+        assertNull(session.stations().getPointProperty(station, Point.EXCLUDED_LOCS_MODE), "a capture of"
             + " a railway whose station no longer lets in only its list left the setup reading it that way");
     }
 
@@ -189,8 +180,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testMovingATrainInTheSetupTakesItsTailOffTheSquareItLeft() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null));
 
         TileKey from = onMain(1, 1);
         TileKey to = onMain(4, 1);
@@ -199,7 +189,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         session.trains().placeLocomotive(from, name);
         session.stations().setPointProperty(from, "arrivedFrom", "WEST");
-        session.stations().setPointProperty(from, "arrivedAlong", new org.json.JSONArray().put("a rail"));
+        session.stations().setPointProperty(from, "arrivedAlong", new JSONArray().put("a rail"));
 
         assertNotNull(session.stations().getPointProperty(from, "arrivedFrom"), "precondition: the arrival side did not take");
         assertNotNull(session.stations().getPointProperty(from, "arrivedAlong"), "precondition: the road did not take");
@@ -231,13 +221,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.save();
 
         // THE NEXT START, second's file not read; its load, and the fold of that railway
-        AutonomySession next = new AutonomySession(layout);
-
-        next.open(Arrays.asList(twoPagesMade[0], aStandInFor("second", "2")));
+        AutonomySession next = reopenedOn(twoPagesMade[0], aStandInFor("second", "2"));
 
         assertFalse(next.pagesSafeToJudge(), "precondition: a page not read is taken as read");
 
-        org.json.JSONObject without = loadedFrom(next);
+        JSONObject without = loadedFrom(next);
 
         next.fold().captureFromLayout(without.toString());
         next.save();
@@ -246,9 +234,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
             + " (RSA8-B6): timetable " + legsOfTheTimetable(next));
 
         // THE START AFTER, both read
-        AutonomySession after = new AutonomySession(layout);
-
-        after.open(Arrays.asList(twoPagesMade));
+        AutonomySession after = reopenedOn(twoPagesMade);
         after.rebuild();
 
         assertEquals(timetableAfterALoad(after).length(), 2, "the entry did not come back once its page loaded again"
@@ -256,7 +242,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     }
 
     /** A blank page standing in for one whose file would not read, as `CS2File` makes it. */
-    private static LayoutDiagram aStandInFor(String name, String id) throws Exception
+    private static LayoutDiagram aStandInFor(String name, String id) throws IOException
     {
         LayoutDiagram standIn = new LayoutDiagram(name, 7, 3, null, null);
 
@@ -270,7 +256,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAnEditChangesTheGraphAtOnce() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         assertEquals(edgesBetween(11, 12), 1, "the run should connect");
         assertEquals(edgesBetween(12, 11), 1, "and back");
@@ -294,7 +280,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testSettingATileBackToItsDefaultStoresNothing() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         TileKey middle = onMain(2, 1);
         RouteId route = session.directions().getRoutes(middle).keySet().iterator().next();
@@ -320,10 +306,10 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testBulkEditingAppliesToEveryTileSelected() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         Set<TileKey> selection = new LinkedHashSet<>(Arrays.asList(
-            new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
+            onMain(2, 1), onMain(3, 1)));
 
         session.directions().setDirection(selection, Direction.NONE);
 
@@ -344,9 +330,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testInitialisingAgainAddsAnotherConfiguration() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-
-        session.initialize("Morning");
+        initialized("Morning", SetupPages.run(null));
         session.initialize("Evening");
 
         assertEquals(session.getStore().getConfigurationNames().size(), 2);
@@ -360,9 +344,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testInitialisingOntoAnExistingNameIsRefused() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-
-        session.initialize("Morning");
+        initialized("Morning", SetupPages.run(null));
 
         try
         {
@@ -384,18 +366,17 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testTheRoutingRuleTravelsWithTheConfiguration() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Default");
+        initialized("Default", SetupPages.run(null));
 
-        org.json.JSONObject running = new org.json.JSONObject();
+        JSONObject running = new JSONObject();
 
-        running.put("points", new org.json.JSONArray());
-        running.put("edges", new org.json.JSONArray());
+        running.put("points", new JSONArray());
+        running.put("edges", new JSONArray());
         running.put("pathPreference", "SHORTEST_LENGTH");
 
         session.fold().captureFromLayout(running.toString());
 
-        org.json.JSONObject globals =
+        JSONObject globals =
             session.getStore().getConfiguration("Default").getJSONObject("globals");
 
         assertEquals(globals.optString("pathPreference"), "SHORTEST_LENGTH",
@@ -404,7 +385,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // and out the other side, which is the half the running railway actually reads
         String built = session.buildConfiguration();
 
-        assertEquals(new org.json.JSONObject(built).optString("pathPreference"), "SHORTEST_LENGTH",
+        assertEquals(new JSONObject(built).optString("pathPreference"), "SHORTEST_LENGTH",
             "a configuration built from the setup must still name the rule - kept but not emitted "
             + "would load as the default and look like the setting being ignored");
     }
@@ -419,7 +400,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPageThatIsOffCannotRefuseTheRailway() throws Exception
     {
-        LayoutDiagram first = runOfTrack();
+        LayoutDiagram first = SetupPages.run(null);
 
         LayoutDiagram other = new LayoutDiagram("other", 6, 4, null, null);
 
@@ -430,28 +411,27 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         other.setPageId("2");
         other.checkBounds();
 
-        session.open(Arrays.asList(first, other));
-        session.initialize("Default");
+        initialized("Default", first, other);
 
         assertEquals(session.imports().excludeRepeatedSensorPages(), Arrays.asList("other"),
             "the fixture depends on the repeating page being the one excluded");
 
         // THE DUPLICATE SPANS THE EXCLUSION: one copy on a page in use, one on the page just switched off, written
         // straight into the configuration because excluding a page does not move the trains standing on it.
-        org.json.JSONObject configuration = session.getStore().getConfiguration("Default");
+        JSONObject configuration = session.getStore().getConfiguration("Default");
 
         // A fresh configuration has no points object until something writes one.
-        if (!configuration.has("points")) configuration.put("points", new org.json.JSONObject());
+        if (!configuration.has("points")) configuration.put("points", new JSONObject());
 
-        org.json.JSONObject points = configuration.getJSONObject("points");
+        JSONObject points = configuration.getJSONObject("points");
 
         points.put(new TileKey("other", 1, 1).toString(),
-            new org.json.JSONObject().put("loc", new org.json.JSONObject().put("name", "BR 218")));
+            new JSONObject().put("loc", aTrain("BR 218")));
 
         points.put(new TileKey(first.getName(), 1, 1).toString(),
-            new org.json.JSONObject().put("loc", new org.json.JSONObject().put("name", "BR 218")));
+            new JSONObject().put("loc", aTrain("BR 218")));
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             assertFalse("other".equals(finding.getTile() == null ? null : finding.getTile().getPage()),
                 "a page the user switched off raised " + finding.getSeverity() + " "
@@ -459,7 +439,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
                 + "or the only way to fix the railway is on a page that is not in use");
 
             assertFalse(
-                org.traincontrol.automationui.AutonomyChecks.DUPLICATE_LOCOMOTIVE.equals(
+                AutonomyChecks.DUPLICATE_LOCOMOTIVE.equals(
                     finding.getMessageKey()),
                 "the only other copy of this locomotive is on a page that is switched off, so there "
                 + "is no duplicate among the pages in play - and this finding refuses the whole setup");
@@ -467,20 +447,9 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         // THE CONTROL: a duplicate wholly on pages in use must still refuse the setup.
         points.put(new TileKey(first.getName(), 3, 1).toString(),
-            new org.json.JSONObject().put("loc", new org.json.JSONObject().put("name", "BR 218")));
+            new JSONObject().put("loc", aTrain("BR 218")));
 
-        boolean refused = false;
-
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.DUPLICATE_LOCOMOTIVE.equals(
-                finding.getMessageKey()))
-            {
-                refused = true;
-            }
-        }
-
-        assertTrue(refused,
+        assertTrue(hasFinding(AutonomyChecks.DUPLICATE_LOCOMOTIVE),
             "a locomotive standing on two squares of a page that IS in play was not reported, so the "
             + "assertions above prove nothing - scoping the check to live pages must not turn it off");
     }
@@ -489,18 +458,16 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testASetupSurvivesBeingReopened() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null));
 
         TileKey sensor = onMain(1, 1);
 
         session.stations().setPointName(sensor, "Platform 1");
         session.stations().setStation(sensor, true);
-        session.lengths().setTileLength(new TileKey("main", 2, 1), 7);
+        session.lengths().setTileLength(onMain(2, 1), 7);
         session.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(runOfTrack()));
+        AutonomySession reopened = reopenedOn(SetupPages.run(null));
 
         assertEquals(reopened.getStore().getPointName(sensor), "Platform 1");
         assertTrue(reopened.getReducer().getPoints().get(sensor).isStation());
@@ -514,10 +481,9 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testTheGeneratedConfigurationIsTheOrdinaryFormat() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Default");
+        initialized("Default", SetupPages.run(null));
 
-        org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = loadedFrom(session);
 
         assertTrue(built.has("points"));
         assertTrue(built.has("edges"));
@@ -525,7 +491,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertEquals(built.getJSONArray("points").length(), 2);
 
         // and the inspection copy adds coordinates so it can be read against the diagram
-        org.json.JSONObject inspect = new org.json.JSONObject(session.buildConfigurationForInspection());
+        JSONObject inspect = new JSONObject(session.buildConfigurationForInspection());
 
         assertTrue(inspect.getJSONArray("points").getJSONObject(0).has("x"),
             "the inspection copy should be laid out like the track");
@@ -538,16 +504,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testConfigurationPointDataRidesIntoTheGeneratedFile() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Default");
+        initialized("Default", SetupPages.run(null));
 
         TileKey first = onMain(1, 1);
 
-        org.json.JSONObject config = session.getStore().getConfiguration("Default");
+        JSONObject config = session.getStore().getConfiguration("Default");
 
-        org.json.JSONObject extras = new org.json.JSONObject();
+        JSONObject extras = new JSONObject();
         extras.put("maxTrainLength", 7);
-        extras.put("loc", new org.json.JSONObject().put("name", "BR 218"));
+        extras.put("loc", aTrain("BR 218"));
 
         // Derived, not operational: a terminus sitting in a configuration is a leftover and must not reach the file.
         extras.put("terminus", true);
@@ -556,16 +521,14 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         extras.put("s88", 999);
 
         config.put("points",
-            new org.json.JSONObject().put(first.toString(), extras));
+            new JSONObject().put(first.toString(), extras));
 
-        org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = loadedFrom(session);
 
-        org.json.JSONObject builtPoint = null;
+        JSONObject builtPoint = null;
 
-        for (Object o : built.getJSONArray("points"))
+        for (JSONObject p : pointsOf(built))
         {
-            org.json.JSONObject p = (org.json.JSONObject) o;
-
             if (p.getInt("s88") != 11) continue;
 
             // A placement rides on exactly ONE copy of a split square; taking whichever was emitted last found a copy
@@ -589,43 +552,42 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testCaptureLiftsTheRunningLayoutIntoTheConfiguration() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Default");
+        initialized("Default", SetupPages.run(null));
 
         // what a running Layout would serialize: the generated names, plus operational state
         String generatedName = pointName(11);
 
-        org.json.JSONObject running = new org.json.JSONObject();
+        JSONObject running = new JSONObject();
         running.put("minDelay", 3);
         running.put("maxDelay", 9);
 
-        org.json.JSONArray points = new org.json.JSONArray();
+        JSONArray points = new JSONArray();
 
-        org.json.JSONObject known = new org.json.JSONObject();
+        JSONObject known = new JSONObject();
         known.put("name", generatedName);
         known.put("maxTrainLength", 7);
-        known.put("loc", new org.json.JSONObject().put("name", "BR 218"));
+        known.put("loc", aTrain("BR 218"));
         known.put("station", true); // structural - must not be captured
         known.put("terminus", true); // derived - must not be captured either
         points.put(known);
 
-        org.json.JSONObject vanished = new org.json.JSONObject();
+        JSONObject vanished = new JSONObject();
         vanished.put("name", "a point whose track was deleted");
         vanished.put("terminus", true);
         points.put(vanished);
 
         running.put("points", points);
-        running.put("edges", new org.json.JSONArray());
+        running.put("edges", new JSONArray());
 
         session.fold().captureFromLayout(running.toString());
 
-        org.json.JSONObject config = session.getStore().getConfiguration("Default");
-        org.json.JSONObject captured = config.getJSONObject("points");
+        JSONObject config = session.getStore().getConfiguration("Default");
+        JSONObject captured = config.getJSONObject("points");
 
         assertEquals(captured.length(), 1, "only the point that still exists should be captured");
 
-        org.json.JSONObject extras = captured.getJSONObject(
-            new TileKey("main", 1, 1).toString());
+        JSONObject extras = captured.getJSONObject(
+            onMain(1, 1).toString());
 
         assertEquals(extras.getInt("maxTrainLength"), 7);
         assertEquals(extras.getJSONObject("loc").getString("name"), "BR 218");
@@ -635,20 +597,18 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertFalse(extras.has("terminus"), "derived flags are not lifted off the running layout");
 
         // pace settings land in globals, and points/edges do not
-        org.json.JSONObject globals = config.getJSONObject("globals");
+        JSONObject globals = config.getJSONObject("globals");
         assertEquals(globals.getInt("minDelay"), 3);
         assertFalse(globals.has("points"));
 
         // and the round trip: what was captured is what the next build emits
-        org.json.JSONObject rebuilt = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject rebuilt = loadedFrom(session);
         assertEquals(rebuilt.getInt("minDelay"), 3, "captured globals should feed the next build");
 
         boolean sawS88Eleven = false;
 
-        for (Object o : rebuilt.getJSONArray("points"))
+        for (JSONObject p : pointsOf(rebuilt))
         {
-            org.json.JSONObject p = (org.json.JSONObject) o;
-
             if (p.getInt("s88") == 11)
             {
                 sawS88Eleven = true;
@@ -680,12 +640,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testEditingMarksTheSetupUnsavedUntilItIsSaved() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
-        session.initialize("Default");
+        initialized("Default", SetupPages.run(null));
 
         assertFalse(session.isDirty(), "freshly written, so nothing is owed");
 
-        session.stations().setPointName(new TileKey("main", 1, 1), "Platform 1");
+        session.stations().setPointName(onMain(1, 1), "Platform 1");
 
         assertTrue(session.isDirty());
 
@@ -698,7 +657,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testExcludingAPageTakesItOutOfTheGraph() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertEquals(session.getReducer().getPoints().size(), 3);
 
@@ -707,7 +666,6 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertEquals(session.getReducer().getPoints().size(), 2,
             "an excluded page should contribute nothing");
     }
-
 
     /**
      * A guard's address warns as a switch only where a switch is drawn at it on some page, an excluded page too; an
@@ -720,22 +678,22 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testOnlyADrawnSwitchWarnsAsAGuard() throws IOException
     {
-        LayoutDiagram second = secondPage();
+        LayoutDiagram second = SetupPages.secondPage();
 
-        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_LEFT, 3, 1, 0, 77, 77);
-        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.UNCOUPLER, 4, 1, 0, 80, 80);
-        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 1, 0, 90, 180);
+        Diagrams.put(second, componentType.SWITCH_LEFT, 3, 1, 0, 77, 77);
+        Diagrams.put(second, componentType.UNCOUPLER, 4, 1, 0, 80, 80);
+        Diagrams.put(second, componentType.SWITCH_THREE, 5, 1, 0, 90, 180);
         Diagrams.wireAccessories(Arrays.asList(second));
-        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 2, 0, 0, 0);
-        session.open(Arrays.asList(runOfTrack(), second));
+        Diagrams.put(second, componentType.SWITCH_THREE, 5, 2, 0, 0, 0);
+        session.open(Arrays.asList(SetupPages.run(null), second));
 
-        java.util.function.IntPredicate warns = address -> session.guards().isSwitchAddress(new org.traincontrol.automationui
-            .AutonomyCompanionStore.GuardSignal(address, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null));
+        IntPredicate warns = address -> session.guards().isSwitchAddress(
+            new AutonomyCompanionStore.GuardSignal(address, accessoryDecoderType.MM2, null));
 
         assertTrue(warns.test(77), "a switch drawn at the address did not warn");
         assertFalse(warns.test(1), "a three-way with no address made address 1 warn");
-        assertFalse(session.guards().isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(91,
-            org.traincontrol.base.Accessory.accessoryDecoderType.DCC, null)), "an MM2 three-way's second address warned in DCC");
+        assertFalse(session.guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(91,
+            accessoryDecoderType.DCC, null)), "an MM2 three-way's second address warned in DCC");
 
         session.setPageExcluded("second", true);
 
@@ -749,12 +707,10 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     /** The name the builder generated for the Point with this s88, as a running Layout would call it. */
     private String pointName(int s88)
     {
-        org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = loadedFrom(session);
 
-        for (Object o : built.getJSONArray("points"))
+        for (JSONObject p : pointsOf(built))
         {
-            org.json.JSONObject p = (org.json.JSONObject) o;
-
             if (p.getInt("s88") == s88) return p.getString("name");
         }
 
@@ -765,11 +721,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     {
         int count = 0;
 
-        for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
+        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
         {
-            org.traincontrol.automationui.GraphReducer.ReducedPoint start =
+            GraphReducer.ReducedPoint start =
                 session.getReducer().getPoints().get(edge.getStart());
-            org.traincontrol.automationui.GraphReducer.ReducedPoint end =
+            GraphReducer.ReducedPoint end =
                 session.getReducer().getPoints().get(edge.getEnd());
 
             if (start != null && end != null && start.getS88() == fromS88 && end.getS88() == toS88)
@@ -781,6 +737,18 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         return count;
     }
 
+    /** A point of a running railway, no station. */
+    private static Point aPoint(String name) throws Exception
+    {
+        return new Point(name, false, null);
+    }
+
+    /** A path of one edge. */
+    private static List<Edge> aPath(Point from, Point to)
+    {
+        return Arrays.asList(new Edge(from, to));
+    }
+
     /**
      * A path that ends where it started is not offered, even from a configuration this index predates: the index
      * answers "different place" about two Points it has never heard of.  Drives `distinctDestinations` (what the two
@@ -789,9 +757,9 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPathBackToWhereItStartedIsDroppedEvenForUnknownPoints() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
-        org.traincontrol.automationui.StationIndex index = session.getStationIndex();
+        StationIndex index = session.getStationIndex();
 
         assertNull(index.squareOf("Ghost"),
             "precondition: a Point from a configuration this index does not describe");
@@ -799,17 +767,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         assertTrue(index.sameSquare("Ghost", "Ghost"),
             "a Point is in the same place as itself, whether or not this index has heard of it");
 
-        org.traincontrol.automation.Point ghost = new org.traincontrol.automation.Point("Ghost", false, null);
-        org.traincontrol.automation.Point elsewhere = new org.traincontrol.automation.Point("Elsewhere", false, null);
+        Point ghost = aPoint("Ghost");
+        Point elsewhere = aPoint("Elsewhere");
 
-        List<org.traincontrol.automation.Edge> loopsBack =
-            Arrays.asList(new org.traincontrol.automation.Edge(ghost, ghost));
-        List<org.traincontrol.automation.Edge> genuineJourney =
-            Arrays.asList(new org.traincontrol.automation.Edge(ghost, elsewhere));
+        List<Edge> loopsBack = aPath(ghost, ghost);
+        List<Edge> genuineJourney = aPath(ghost, elsewhere);
 
         // MUTATION this catches: delete `if (sameSquare(from, to)) continue;` in StationIndex.distinctDestinations;
         // both loopsBack and genuineJourney would then survive.
-        List<List<org.traincontrol.automation.Edge>> kept =
+        List<List<Edge>> kept =
             index.distinctDestinations(Arrays.asList(loopsBack, genuineJourney));
 
         assertEquals(kept.size(), 1, "a path back to where it started must be dropped");
@@ -824,43 +790,35 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testDistinctDestinationsKeepsOnlyOneCopyOfAStation() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
-        TileKey station = onMain(3, 1);
+        TileKey station = stationAt(3, 1);
 
-        session.stations().setStation(station, true);
-
-        org.traincontrol.automationui.StationIndex index = session.getStationIndex();
+        StationIndex index = session.getStationIndex();
 
         List<String> copies = index.pointNamesAt(station);
 
         assertTrue(copies.size() > 1,
             "precondition: the fixture must actually split, or the dedupe below proves nothing");
 
-        org.traincontrol.automation.Point origin = new org.traincontrol.automation.Point("Origin", false, null);
-        org.traincontrol.automation.Point firstCopy =
-            new org.traincontrol.automation.Point(copies.get(0), false, null);
-        org.traincontrol.automation.Point secondCopy =
-            new org.traincontrol.automation.Point(copies.get(copies.size() - 1), false, null);
+        Point origin = aPoint("Origin");
+        Point firstCopy = aPoint(copies.get(0));
+        Point secondCopy = aPoint(copies.get(copies.size() - 1));
 
-        List<org.traincontrol.automation.Edge> viaFirstCopy =
-            Arrays.asList(new org.traincontrol.automation.Edge(origin, firstCopy));
-        List<org.traincontrol.automation.Edge> viaSecondCopy =
-            Arrays.asList(new org.traincontrol.automation.Edge(origin, secondCopy));
+        List<Edge> viaFirstCopy = aPath(origin, firstCopy);
+        List<Edge> viaSecondCopy = aPath(origin, secondCopy);
 
         // MUTATION this catches: key the "seen" set in distinctDestinations by `to` (the point name) instead of by
         // square, and the menu lists one station twice.
-        List<List<org.traincontrol.automation.Edge>> kept =
+        List<List<Edge>> kept =
             index.distinctDestinations(Arrays.asList(viaFirstCopy, viaSecondCopy));
 
         assertEquals(kept.size(), 1, "two Points of one platform must be offered as one destination");
         assertEquals(kept.get(0), viaFirstCopy, "the first copy reached should be the one kept");
 
         // Control: a genuinely different destination is not swallowed by the same dedupe.
-        org.traincontrol.automation.Point somewhereElse =
-            new org.traincontrol.automation.Point("Somewhere else", false, null);
-        List<org.traincontrol.automation.Edge> aThirdPath =
-            Arrays.asList(new org.traincontrol.automation.Edge(origin, somewhereElse));
+        Point somewhereElse = aPoint("Somewhere else");
+        List<Edge> aThirdPath = aPath(origin, somewhereElse);
 
         assertEquals(index.distinctDestinations(Arrays.asList(viaFirstCopy, aThirdPath)).size(), 2,
             "two genuinely different destinations must both survive");
@@ -870,24 +828,19 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testArrivalRestrictionsSurviveASaveAndLoad() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
-        session.open(Arrays.asList(page));
+        TileKey station = stationAt(3, 1);
 
-        TileKey station = onMain(3, 1);
+        Side shut = session.stations().arrivalSides(station).get(0);
 
-        session.stations().setStation(station, true);
-
-        org.traincontrol.automationui.TilePorts.Side shut = session.stations().arrivalSides(station).get(0);
-
-        session.stations().setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
+        session.stations().setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(shut)));
         session.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageWithATwoEndedStation()));
+        AutonomySession reopened = reopenedOn(SetupPages.twoEndedStation(pageFileUrl()));
 
         assertEquals(reopened.stations().getBarredArrivals(station),
-            new java.util.LinkedHashSet<>(Arrays.asList(shut)),
+            new LinkedHashSet<>(Arrays.asList(shut)),
             "the restriction did not survive the file");
     }
 
@@ -899,15 +852,13 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     public void testTheIndexRoundTripsSquaresAndPoints() throws Exception
     {
         // A square that actually SPLITS: on a one-Point station the closing check reduces to sameSquare(x, x).
-        LayoutDiagram page = pageWithATwoEndedStation();
-
-        session.open(Arrays.asList(page));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
 
         namedStationInSession(station, "Bahnhof");
 
-        org.traincontrol.automationui.StationIndex index = session.getStationIndex();
+        StationIndex index = session.getStationIndex();
 
         assertEquals(index.nameOf(station), "Bahnhof");
 
@@ -935,7 +886,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testTheIndexIsDroppedWhenTheSetupChanges() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         TileKey station = onMain(1, 1);
 
@@ -957,17 +908,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testASaveThatDeclinesToTidySaysWhichPagesStoppedIt() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         activeConfiguration("Only");
 
-        session.stations().setPointName(new TileKey("second", 1, 1), "Second Platform");
+        session.stations().setPointName(onSecond(1, 1), "Second Platform");
         session.save();
 
         // Everything is here, so nothing stops it and nothing is said.
-        AutonomySession whole = new AutonomySession(layout);
-
-        whole.open(Arrays.asList(runOfTrack(), secondPage()));
+        AutonomySession whole = reopenedOn(SetupPages.run(null), SetupPages.secondPage());
 
         assertTrue(whole.pagesSafeToJudge(),
             "with every page loaded the setup should be safe to judge, or the assertion below is "
@@ -978,15 +927,13 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
             + "front of somebody on an ordinary save");
 
         // and now with the second page missing
-        AutonomySession partial = new AutonomySession(layout);
-
-        partial.open(Arrays.asList(runOfTrack()));
+        AutonomySession partial = reopenedOn(SetupPages.run(null));
 
         assertFalse(partial.pagesSafeToJudge(),
             "the session cannot tell that a page it knows about is missing, so nothing below is "
             + "being tested");
 
-        org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report = partial.save();
+        AutonomyCompanionStore.Reconciliation report = partial.save();
 
         assertTrue(report.wasDeclined(),
             "a save that left the whole setup alone reported itself as an ordinary clean save, so "
@@ -1005,11 +952,11 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPageThatDidNotLoadKeepsItsSetup() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         activeConfiguration("Only");
 
-        TileKey onSecond = new TileKey("second", 1, 1);
+        TileKey onSecond = onSecond(1, 1);
         TileKey onFirst = onMain(2, 1);
 
         session.stations().setPointName(onSecond, "Second Platform");
@@ -1021,23 +968,19 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.save();
 
         // the second page fails to load this time
-        AutonomySession partial = new AutonomySession(layout);
-
-        partial.open(Arrays.asList(runOfTrack()));
+        AutonomySession partial = reopenedOn(SetupPages.run(null));
 
         // Its entries are in memory under RAW ID keys, since pageOf has no name to resolve id 2 to; that is why they
         // look like squares that do not exist, and exactly the state in which they must not be deleted.
         assertFalse(partial.getStore().pages().pagesNotLoaded(
-                java.util.Collections.singletonList("main")).isEmpty(),
+                Collections.singletonList("main")).isEmpty(),
             "the store cannot tell that a page it knows about is missing, so the guard below has "
             + "nothing to act on and this test proves nothing");
 
         partial.save();
 
         // and the page that never loaded still has everything
-        AutonomySession reopened = new AutonomySession(layout);
-
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
+        AutonomySession reopened = reopenedOn(SetupPages.run(null), SetupPages.secondPage());
 
         assertEquals(reopened.getStore().getPointName(onSecond), "Second Platform",
             "a page that merely failed to load had its station name pruned as deleted track. Nothing "
@@ -1065,7 +1008,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         String model = SourceOf.fileDeclaring("public MarklinControlStation(NetworkProxy network, View view,"
             + " boolean autoPowerOn, boolean debug, boolean simulate)");
 
-        java.util.List<String> pairs = new java.util.ArrayList<>();
+        List<String> pairs = new ArrayList<>();
 
         for (String line : model.split("\n"))
         {
@@ -1122,14 +1065,13 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testEveryStationKeySurvivesBuildCaptureSaveAndReopen() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
-        session.initialize("Evening");
+        initialized("Evening", SetupPages.run(null), SetupPages.secondPage());
 
         TileKey station = onMain(1, 1);
 
         namedStationInSession(station, "Platform 1");
 
-        for (java.util.Map.Entry<String, Object> row : regression.testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.entrySet())
+        for (Map.Entry<String, Object> row : testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.entrySet())
         {
             session.stations().setPointProperty(station, row.getKey(), row.getValue());
         }
@@ -1137,14 +1079,12 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.fold().captureFromLayout(session.buildConfiguration());
         session.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
+        AutonomySession reopened = reopenedOn(SetupPages.run(null), SetupPages.secondPage());
 
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
-
-        for (String key : regression.testAutonomyStoreSettingsMatrix.stationKeys())
+        for (String key : testAutonomyStoreSettingsMatrix.stationKeys())
         {
             assertEquals(String.valueOf(reopened.stations().getPointProperty(station, key)),
-                String.valueOf(regression.testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.get(key)),
+                String.valueOf(testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.get(key)),
                 "the station key '" + key + "' did not survive being built, captured, saved and reopened");
         }
     }

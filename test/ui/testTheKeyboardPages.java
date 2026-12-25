@@ -1,17 +1,16 @@
 package ui;
 
-import org.traincontrol.util.Preference;
 import java.awt.Component;
+import java.awt.Image;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Window;
-import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.dnd.DnDConstants;
 import java.awt.dnd.DropTarget;
 import java.awt.dnd.DropTargetContext;
 import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
+import java.awt.dnd.DropTargetEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -21,45 +20,55 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ThreadPoolExecutor;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveButtonSlot;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.ImageUtil;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.Display;
 import support.Keys;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Pixels;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.TestStation;
 
 /**
  * The locomotive keyboard's pages as the operator works them: deleting a page from the page menu, jumping to a
@@ -84,10 +93,10 @@ public class testTheKeyboardPages
 
     private static final long WAIT = 8000;
 
-    private static support.LayoutSandbox sandbox;
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static Integer pagesPrefWas;
+    private static String pagesPrefWas;
 
     private static MarklinLocomotive one;
     private static MarklinLocomotive more;
@@ -95,28 +104,23 @@ public class testTheKeyboardPages
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the keyboard is on a window");
+        Display.needed("the keyboard is on a window");
 
         OwnClipboard.take();
 
-        sandbox = support.LayoutSandbox.open();
+        WINDOW.hold(LayoutSandbox.open());
 
-        int stored = TrainControlUI.getPrefs().getInt(Preference.LOC_MAPPING_PAGES.key, -1);
+        pagesPrefWas = TrainControlUI.getPrefs().get(Preference.LOC_MAPPING_PAGES.key, null);
 
-        pagesPrefWas = stored < 0 ? null : stored;
+        model = TestStation.simulatedWithWindowInDebug();
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-
-        ui = (TrainControlUI) model.getGUI();
+        ui = WINDOW.hold((TrainControlUI) model.getGUI());
 
         assertNotNull(ui, "the model has no window");
 
         Components.settle();
 
-        for (String name : NAMES)
-        {
-            if (model.getLocByName(name) != null) model.deleteLoc(name);
-        }
+        deleteOurLocomotives();
 
         one = model.newMFXLocomotive(ONE, 3411);
         more = model.newMFXLocomotive(MORE, 3412);
@@ -128,34 +132,25 @@ public class testTheKeyboardPages
         try
         {
             if (pagesPrefWas == null) TrainControlUI.getPrefs().remove(Preference.LOC_MAPPING_PAGES.key);
-            else TrainControlUI.getPrefs().putInt(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
+            else TrainControlUI.getPrefs().put(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
 
-            if (model != null)
-            {
-                for (String name : NAMES)
-                {
-                    if (model.getLocByName(name) != null) model.deleteLoc(name);
-                }
-            }
+            if (model != null) deleteOurLocomotives();
 
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null) model.stop();
+            if (ui != null) MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            WINDOW.close();
 
             OwnClipboard.giveBack();
+        }
+    }
+
+    private static void deleteOurLocomotives()
+    {
+        for (String name : NAMES)
+        {
+            if (model.getLocByName(name) != null) model.deleteLoc(name);
         }
     }
 
@@ -163,40 +158,15 @@ public class testTheKeyboardPages
     @BeforeMethod
     public void lay() throws Exception
     {
-        closeStrayDialogs();
+        Questions.closeAll();
 
-        Components.onTheEventThread(() ->
-        {
-            for (Map<JButton, Locomotive> page : pages()) page.clear();
-
-            ((Map<?, ?>) field("pageNames")).clear();
-
-            return null;
-        });
-
+        MainWindow.emptyTheKeyboard(ui);
         pagesTo(PAGES);
-
-        Components.onTheEventThread(() ->
-        {
-            for (Map<JButton, Locomotive> page : pages()) page.clear();
-
-            ((Map<?, ?>) field("pageNames")).clear();
-
-            // A window just opened has searched for nothing yet
-            setField("lastSearch", "");
-            ((Set<?>) field("lastResults")).clear();
-
-            call("retitlePages");
-
-            return null;
-        });
+        MainWindow.emptyTheKeyboard(ui);
 
         turnTo(1);
+        choose(KeyEvent.VK_Q);
 
-        Keys.press(keyboard(), KeyEvent.VK_Q);
-
-        assertTrue(Components.waitFor(() -> field0("currentButton") == key(KeyEvent.VK_Q), WAIT),
-            "precondition: Q did not choose its key");
         assertEquals(ui.getNumLocMappings(), PAGES, "precondition: there are not six pages");
     }
 
@@ -212,9 +182,9 @@ public class testTheKeyboardPages
     @Test
     public void testDeletingAnEmptyPageMovesTheLaterOnesUp() throws Exception
     {
-        nameThePage(3, "Shed");
-        nameThePage(4, "Yard");
-        nameThePage(6, "Depot");
+        MainWindow.nameThePage(ui, 3, "Shed");
+        MainWindow.nameThePage(ui, 4, "Yard");
+        MainWindow.nameThePage(ui, 6, "Depot");
 
         put(4, KeyEvent.VK_A, one);
         put(6, KeyEvent.VK_S, more);
@@ -263,8 +233,7 @@ public class testTheKeyboardPages
 
         turnTo(1);
         choose(KeyEvent.VK_W);
-        Keys.press(keyboard(), KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_B);
 
         assertSame(onKey(1, KeyEvent.VK_W), one, "Move did not put the copied train on the key");
         assertNull(onKey(3, KeyEvent.VK_D), "the copied train is still on the page it was moved from");
@@ -321,8 +290,7 @@ public class testTheKeyboardPages
 
         turnTo(1);
         choose(KeyEvent.VK_W);
-        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_V);
 
         assertSame(onKey(1, KeyEvent.VK_W), more, "a locomotive copied on the deleted page is not pasted");
     }
@@ -348,13 +316,11 @@ public class testTheKeyboardPages
         for (int[] again : onTheEmptyKey)
         {
             put(2, KeyEvent.VK_D, one);
-            Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
-            Components.settle();
+            control(KeyEvent.VK_X);
             assertNull(onKey(2, KeyEvent.VK_D), "precondition: Control+X left the locomotive on its key");
 
             Keys.press(keyboard(), again[0], again[1]);
-            Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
-            Components.settle();
+            control(KeyEvent.VK_V);
             if (onKey(2, KeyEvent.VK_D) != one) lost.append(' ').append(KeyEvent.getKeyText(again[0]));
 
             put(2, KeyEvent.VK_D, one);
@@ -495,7 +461,7 @@ public class testTheKeyboardPages
     @Test
     public void testAPictureNotReadIsAskedForAgainAtTheNextSync() throws Exception
     {
-        ThreadPoolExecutor loader = (ThreadPoolExecutor) field("ImageLoader");
+        ThreadPoolExecutor loader = MainWindow.part(ui, "ImageLoader");
         File picture = pictureFile();
         byte[] readable = java.nio.file.Files.readAllBytes(picture.toPath());
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
@@ -585,8 +551,7 @@ public class testTheKeyboardPages
             assertTrue(ui.hasCopyTarget(), "precondition: nothing is copied any more");
 
             choose(KeyEvent.VK_W);
-            Keys.press(keyboard(), KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK);
-            Components.settle();
+            control(KeyEvent.VK_B);
             assertSame(onKey(1, KeyEvent.VK_W), one, "Move did not put the copied locomotive on W");
             assertSame(onKey(1, KeyEvent.VK_D), more, "Move took D's locomotive off its key");
 
@@ -600,8 +565,7 @@ public class testTheKeyboardPages
                 "the menu does not name the locomotive Swap brings");
             Mouse.closeMenus();
 
-            Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
-            Components.settle();
+            control(KeyEvent.VK_S);
             assertSame(onKey(1, KeyEvent.VK_D), third, "Swap did not bring what is on W now");
             assertSame(onKey(1, KeyEvent.VK_W), more, "Swap did not put D's locomotive on W");
         }
@@ -661,8 +625,7 @@ public class testTheKeyboardPages
         put(1, KeyEvent.VK_D, one);
         cutThenDeleteTheGhost(KeyEvent.VK_D);
         choose(KeyEvent.VK_D);
-        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_V);
         assertSame(onKey(1, KeyEvent.VK_D), one, "the cut locomotive was forgotten when another one was deleted");
 
         cutThenDeleteTheGhost(KeyEvent.VK_S);
@@ -701,11 +664,7 @@ public class testTheKeyboardPages
 
         Mouse.click(Components.inside(list, LocomotiveSelectorItem.class, each -> name.equals(each.getText())));
         Components.settle();
-        Components.onTheEventThread(() ->
-        {
-            list.setVisible(false);
-            return null;
-        });
+        Components.run(() -> list.setVisible(false));
         Components.settle();
     }
 
@@ -726,20 +685,17 @@ public class testTheKeyboardPages
         assertTrue(Components.waitFor(ui::hasCopyTarget, WAIT), "precondition: Control+X cut nothing");
 
         choose(KeyEvent.VK_W);
-        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_S);
         assertSame(onKey(1, KeyEvent.VK_W), more, "Control+S took W's locomotive off the keyboard");
         assertTrue(ui.hasCopyTarget(), "Control+S let go of the cut locomotive");
 
         choose(KeyEvent.VK_E);
-        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_S);
         assertSame(onKey(1, KeyEvent.VK_E), one, "Control+S on an empty key did not put the cut locomotive down");
 
         copyTheKey(1, KeyEvent.VK_E);
         choose(KeyEvent.VK_D);
-        Keys.press(keyboard(), KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
-        Components.settle();
+        control(KeyEvent.VK_S);
         assertSame(onKey(1, KeyEvent.VK_D), one, "Control+S on an empty key did not bring the copied locomotive");
         assertNull(onKey(1, KeyEvent.VK_E), "the copied locomotive is still on E too");
     }
@@ -747,8 +703,7 @@ public class testTheKeyboardPages
     /** The page in the row over the locomotive's name. */
     private static int pageOverTheName()
     {
-        return Components.onTheEventThread(() -> ((org.traincontrol.gui.locomotive.CurrentKeyRow) field0("currentKeyRow"))
-            .getContent().getPage());
+        return Components.onTheEventThread(() -> MainWindow.keyRow(ui).getContent().getPage());
     }
 
     /** Turns to the page, chooses the key and presses Control+C. */
@@ -781,7 +736,7 @@ public class testTheKeyboardPages
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == PAGES - 1, WAIT),
             "the window is not on the page that is last now");
         assertEquals((int) Components.onTheEventThread(tabs()::getSelectedIndex), PAGES - 2, "the tab shown is not the last");
-        assertFalse(Components.onTheEventThread(((JButton) field("NextLocMapping"))::isEnabled),
+        assertFalse(Components.onTheEventThread(MainWindow.pageButton(ui, true)::isEnabled),
             "Next is still lit on the last page");
 
         assertSame(onKey(1, KeyEvent.VK_E), more, "the train on page 1 is not where it was");
@@ -867,7 +822,7 @@ public class testTheKeyboardPages
     {
         put(4, KeyEvent.VK_E, one);
 
-        JMenuItem find = (JMenuItem) Components.withText(menuBar(), I18n.t("ui.main.toolbar.quickFindLoc"));
+        JMenuItem find = MainWindow.menuItem(ui, "ui.main.toolbar.locomotives", "ui.main.toolbar.quickFindLoc");
 
         assertNotNull(find, "the Locomotive menu has no Quick Find");
 
@@ -881,7 +836,7 @@ public class testTheKeyboardPages
         }
 
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == 4, WAIT), "Quick Find did not turn to page 4");
-        assertTrue(Components.waitFor(() -> field0("currentButton") == key(KeyEvent.VK_E), WAIT),
+        assertTrue(Components.waitFor(() -> MainWindow.chosenKey(ui) == key(KeyEvent.VK_E), WAIT),
             "Quick Find did not choose the key");
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == one, WAIT), "Quick Find did not make it the one driven");
         assertEquals((int) Components.onTheEventThread(tabs()::getSelectedIndex), 3, "the page tab is not page 4");
@@ -985,8 +940,8 @@ public class testTheKeyboardPages
 
         search("");
 
-        assertTrue(Components.waitFor(() -> (Integer) field0("currentButtonlocMappingNumber") == 2, WAIT),
-            "the search went back to A of page " + field0("currentButtonlocMappingNumber") + ", not to A of page 2");
+        assertTrue(Components.waitFor(() -> MainWindow.chosenKeyPage(ui) == 2, WAIT),
+            "the search went back to A of page " + MainWindow.chosenKeyPage(ui) + ", not to A of page 2");
 
         assertVisited(2, KeyEvent.VK_A);
     }
@@ -1117,8 +1072,8 @@ public class testTheKeyboardPages
         put(3, KeyEvent.VK_C, more);
         put(4, KeyEvent.VK_D, one);
 
-        assertEquals(keysOf("  kp ONE "), java.util.Arrays.asList("2B", "4D", "1A", "3C"), "exact names, then longer ones");
-        assertEquals(keysOf("MORE "), java.util.Arrays.asList("1A", "3C"), "only longer names");
+        assertEquals(keysOf("  kp ONE "), Arrays.asList("2B", "4D", "1A", "3C"), "exact names, then longer ones");
+        assertEquals(keysOf("MORE "), Arrays.asList("1A", "3C"), "only longer names");
         assertEquals(keysOf("no such locomotive"), Collections.emptyList(), "a name nobody holds");
         assertEquals(keysOf(null), Collections.emptyList(), "no name");
     }
@@ -1130,10 +1085,8 @@ public class testTheKeyboardPages
         {
             List<String> keys = new ArrayList<>();
 
-            for (org.traincontrol.gui.locomotive.LocomotiveButtonSlot slot : Reflect.<java.util.LinkedHashSet<org.traincontrol.gui.locomotive.LocomotiveButtonSlot>>call(TrainControlUI.class, ui, "getAllLocButtonMappingsMap", name))
-            {
+            for (LocomotiveButtonSlot slot : MainWindow.keysFoundFor(ui, name))
                 keys.add(slot.getPage() + slot.getButton().getText());
-            }
 
             return keys;
         });
@@ -1215,33 +1168,31 @@ public class testTheKeyboardPages
 
         assertSame(ui.getButtonLocomotive(key(KeyEvent.VK_T)), one, "the key that held a locomotive was filled over");
 
-        List<String> got = new ArrayList<>();
-        List<String> want = new ArrayList<>();
+        List<String> got = namesOn(free);
 
-        for (int at = 0; at < free.size(); at++)
-        {
-            Locomotive on = ui.getButtonLocomotive(free.get(at));
-
-            got.add(on == null ? null : on.getName());
-            want.add(unmapped.get(at));
-        }
-
-        assertEquals(got, want, "the free keys, along the keyboard, do not hold the unmapped locomotives A to Z");
+        assertEquals(got, unmapped.subList(0, free.size()),
+            "the free keys, along the keyboard, do not hold the unmapped locomotives A to Z");
 
         chooseMenu(I18n.t("page.ui.menuMapUnassignedLocomotives"));
 
         Components.settle();
 
-        List<String> again = new ArrayList<>();
+        assertEquals(namesOn(free), got, "choosing Map Unassigned a second time changed the page");
+    }
 
-        for (JButton free1 : free)
+    /** The names of the locomotives on these keys of the page showing, null for a free one. */
+    private static List<String> namesOn(List<JButton> keys)
+    {
+        List<String> names = new ArrayList<>();
+
+        for (JButton key : keys)
         {
-            Locomotive on = ui.getButtonLocomotive(free1);
+            Locomotive on = ui.getButtonLocomotive(key);
 
-            again.add(on == null ? null : on.getName());
+            names.add(on == null ? null : on.getName());
         }
 
-        assertEquals(again, got, "choosing Map Unassigned a second time changed the page");
+        return names;
     }
 
     /**
@@ -1298,7 +1249,7 @@ public class testTheKeyboardPages
 
         assertNull(ui.getButtonLocomotive(key(KeyEvent.VK_A)), "the key still holds the locomotive being dragged");
 
-        rest(field("NextLocMapping"), held, 2);
+        rest(MainWindow.pageButton(ui, true), held, 2);
 
         Drop drop = dropOn(key(KeyEvent.VK_S), held);
 
@@ -1326,9 +1277,9 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        rest(field("NextLocMapping"), held, 4);
-        rest(field("PrevLocMapping"), held, 3);
-        rest(field("PrevLocMapping"), held, 2);
+        rest(MainWindow.pageButton(ui, true), held, 4);
+        rest(MainWindow.pageButton(ui, false), held, 3);
+        rest(MainWindow.pageButton(ui, false), held, 2);
 
         endDrag(key(KeyEvent.VK_A), held, DnDConstants.ACTION_NONE);
     }
@@ -1348,20 +1299,14 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        JComponent next = (JComponent) field("NextLocMapping");
+        JButton next = MainWindow.pageButton(ui, true);
 
         Peer peer = new Peer(held);
 
-        DropTarget target = next.getDropTarget();
-
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            target.dragOver(new DropTargetDragEvent(contextOf(target, peer), new Point(2, 2),
-                DnDConstants.ACTION_MOVE, DnDConstants.ACTION_MOVE));
-
-            target.dragExit(new java.awt.dnd.DropTargetEvent(contextOf(target, peer)));
-
-            return null;
+            over(next, peer);
+            away(next, peer);
         });
 
         Thread.sleep(1500);
@@ -1388,7 +1333,7 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        JComponent next = (JComponent) field("NextLocMapping");
+        JButton next = MainWindow.pageButton(ui, true);
 
         Drop drop = dropOn(next, held);
 
@@ -1416,8 +1361,8 @@ public class testTheKeyboardPages
 
         assertNull(ui.getButtonLocomotive(key(KeyEvent.VK_A)), "precondition: the key still holds what is picked up");
 
-        rest(field("NextLocMapping"), held, 2);
-        rest(field("NextLocMapping"), held, 3);
+        rest(MainWindow.pageButton(ui, true), held, 2);
+        rest(MainWindow.pageButton(ui, true), held, 3);
 
         endDrag(key(KeyEvent.VK_A), held, DnDConstants.ACTION_NONE);
 
@@ -1447,7 +1392,7 @@ public class testTheKeyboardPages
         assertTrue(onItself.rejected && !onItself.accepted, "the key it came from took the drop");
         assertTrue(ui.hasCopyTarget(), "a refused drop used up the locomotive");
 
-        rest(field("NextLocMapping"), held, 2);
+        rest(MainWindow.pageButton(ui, true), held, 2);
 
         Drop elsewhere = dropOn(key(KeyEvent.VK_A), held);
 
@@ -1489,35 +1434,21 @@ public class testTheKeyboardPages
 
     // Pages and keys
 
-    @SuppressWarnings("unchecked")
-    private static List<Map<JButton, Locomotive>> pages()
-    {
-        return (List<Map<JButton, Locomotive>>) field0("locMapping");
-    }
-
     /** Page `page`'s key, as the user sees it: what the window would show on that page. */
     private static Locomotive onKey(int page, int key)
     {
-        return Components.onTheEventThread(() -> pages().get(page - 1).get(key(key)));
+        return Components.onTheEventThread(() -> MainWindow.keyPages(ui).get(page - 1).get(key(key)));
     }
 
     /** Sets what a key of a page holds, as the selector does: by the page's own mapping. */
     private static void put(int page, int key, Locomotive loco)
     {
-        Components.onTheEventThread(() ->
-        {
-            pages().get(page - 1).put(key(key), loco);
-
-            return null;
-        });
+        Components.run(() -> MainWindow.keyPages(ui).get(page - 1).put(key(key), loco));
     }
 
     private static JButton key(int code)
     {
-        @SuppressWarnings("unchecked")
-        Map<Integer, JButton> letters = (Map<Integer, JButton>) field0("buttonMapping");
-
-        return letters.get(code);
+        return MainWindow.key(ui, code);
     }
 
     /** The keys as they lie on the keyboard: row by row, left to right. */
@@ -1525,7 +1456,7 @@ public class testTheKeyboardPages
     {
         return Components.onTheEventThread(() ->
         {
-            List<JButton> keys = new ArrayList<>(((Map<JButton, ?>) field0("labelMapping")).keySet());
+            List<JButton> keys = new ArrayList<>(ui.keyButtons());
 
             Component top = SwingUtilities.getRoot(keys.get(0));
 
@@ -1543,22 +1474,12 @@ public class testTheKeyboardPages
         {
             turnTo(ui.getNumLocMappings());
 
-            Components.onTheEventThread(() ->
-            {
-                ui.locMappingPages().deleteCurrentLocMappingPage(ui);
-
-                return null;
-            });
+            Components.run(() -> ui.locMappingPages().deleteCurrentLocMappingPage(ui));
         }
 
         while (ui.getNumLocMappings() < count)
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.locMappingPages().addLocMappingPage(ui);
-
-                return null;
-            });
+            Components.run(() -> ui.locMappingPages().addLocMappingPage(ui));
         }
 
         Components.settle();
@@ -1566,12 +1487,7 @@ public class testTheKeyboardPages
 
     private static void turnTo(int page) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            tabs().setSelectedIndex(page - 1);
-
-            return null;
-        });
+        Components.run(() -> tabs().setSelectedIndex(page - 1));
 
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == page, WAIT), "page " + page + " did not show");
 
@@ -1580,24 +1496,9 @@ public class testTheKeyboardPages
 
     private static void choose(int code)
     {
-        Keys.press(keyboardOrNull(), code);
+        Keys.press(keyboard(), code);
 
-        assertTrue(Components.waitFor(() -> field0("currentButton") == key(code), WAIT), "the key was not chosen");
-    }
-
-    private static void nameThePage(int page, String name)
-    {
-        Components.onTheEventThread(() ->
-        {
-            @SuppressWarnings("unchecked")
-            Map<Integer, String> names = (Map<Integer, String>) field0("pageNames");
-
-            names.put(page, name);
-
-            call("retitlePages");
-
-            return null;
-        });
+        assertTrue(Components.waitFor(() -> MainWindow.chosenKey(ui) == key(code), WAIT), "the key was not chosen");
     }
 
     /** What the tab of a page says. */
@@ -1608,9 +1509,9 @@ public class testTheKeyboardPages
 
     private static void assertVisited(int page, int code)
     {
-        assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == page && field0("currentButton") == key(code), WAIT),
+        assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == page && MainWindow.chosenKey(ui) == key(code), WAIT),
             "the search did not end on " + (char) code + " of page " + page + ", but on "
-            + ((JButton) field0("currentButton")).getText() + " of page " + ui.getLocMappingNumber());
+            + MainWindow.chosenKey(ui).getText() + " of page " + ui.getLocMappingNumber());
     }
 
     private static void assertNothingMoved(int page, int code)
@@ -1618,7 +1519,7 @@ public class testTheKeyboardPages
         Components.settle();
 
         assertEquals(ui.getLocMappingNumber(), page, "the page changed");
-        assertSame(field0("currentButton"), key(code), "the chosen key changed");
+        assertSame(MainWindow.chosenKey(ui), key(code), "the chosen key changed");
     }
 
     /** Asks Quick Find with Control+F and types the name into its question. */
@@ -1642,7 +1543,7 @@ public class testTheKeyboardPages
      */
     private static JPopupMenu pageMenu() throws Exception
     {
-        Component label = (Component) field("LocMappingNumberLabel");
+        Component label = MainWindow.pageLabel(ui);
 
         JTabbedPane tabs = tabs();
 
@@ -1705,14 +1606,9 @@ public class testTheKeyboardPages
     {
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
         {
-            Thread asking = new Thread(() -> ui.locMappingPages().deleteCurrentLocMappingPage(ui));
-
-            asking.setDaemon(true);
-            asking.start();
+            Components.run(() -> ui.locMappingPages().deleteCurrentLocMappingPage(ui));
 
             assertTrue(answering.awaitAsked(1, WAIT), "the window said nothing about the page");
-
-            asking.join(WAIT);
 
             return answering.asked().get(0);
         }
@@ -1801,9 +1697,9 @@ public class testTheKeyboardPages
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.TransferHandler handler = from.getTransferHandler();
+            TransferHandler handler = from.getTransferHandler();
 
-            Method make = Reflect.method(javax.swing.TransferHandler.class, "createTransferable", JComponent.class);
+            Method make = Reflect.method(TransferHandler.class, "createTransferable", JComponent.class);
 
             return (Transferable) make.invoke(handler, from);
         });
@@ -1812,13 +1708,11 @@ public class testTheKeyboardPages
     /** What Swing does when a drag ends: the handler is told what became of it. */
     private static void endDrag(JButton from, Transferable held, int action) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            Method done = Reflect.method(javax.swing.TransferHandler.class,
+            Method done = Reflect.method(TransferHandler.class,
                 "exportDone", JComponent.class, Transferable.class, int.class);
             done.invoke(from.getTransferHandler(), from, held, action);
-
-            return null;
         });
 
         Components.settle();
@@ -1833,7 +1727,7 @@ public class testTheKeyboardPages
 
         assertNotNull(target, "the component takes no drops");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             DropTargetContext context = contextOf(target, peer);
 
@@ -1841,8 +1735,6 @@ public class testTheKeyboardPages
                 DnDConstants.ACTION_MOVE));
             target.drop(new DropTargetDropEvent(context, new Point(3, 3), DnDConstants.ACTION_MOVE,
                 DnDConstants.ACTION_MOVE));
-
-            return null;
         });
 
         Components.settle();
@@ -1850,32 +1742,30 @@ public class testTheKeyboardPages
         return peer.drop;
     }
 
-    /** The pointer rests over a page control until the window is on this page. */
-    private static void rest(Object control, Transferable held, int page) throws Exception
+    /** The pointer, dragging, moves over a component; on the event thread. */
+    private static void over(JComponent control, Peer peer)
     {
-        JComponent over = (JComponent) control;
+        control.getDropTarget().dragOver(new DropTargetDragEvent(contextOf(control.getDropTarget(), peer), new Point(2, 2),
+            DnDConstants.ACTION_MOVE, DnDConstants.ACTION_MOVE));
+    }
 
+    /** The pointer, dragging, leaves a component; on the event thread. */
+    private static void away(JComponent control, Peer peer)
+    {
+        control.getDropTarget().dragExit(new DropTargetEvent(contextOf(control.getDropTarget(), peer)));
+    }
+
+    /** The pointer rests over a page control until the window is on this page. */
+    private static void rest(JComponent control, Transferable held, int page)
+    {
         Peer peer = new Peer(held);
 
-        DropTarget target = Components.onTheEventThread(over::getDropTarget);
-
-        Components.onTheEventThread(() ->
-        {
-            target.dragOver(new DropTargetDragEvent(contextOf(target, peer), new Point(2, 2), DnDConstants.ACTION_MOVE,
-                DnDConstants.ACTION_MOVE));
-
-            return null;
-        });
+        Components.run(() -> over(control, peer));
 
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == page, 4000),
             "resting over the control did not turn to page " + page + "; the window is on " + ui.getLocMappingNumber());
 
-        Components.onTheEventThread(() ->
-        {
-            target.dragExit(new java.awt.dnd.DropTargetEvent(contextOf(target, peer)));
-
-            return null;
-        });
+        Components.run(() -> away(control, peer));
     }
 
     /** Press, move this far with this button, and let go, on a component, as the key's own listeners see them. */
@@ -1883,7 +1773,7 @@ public class testTheKeyboardPages
     {
         int down = button == MouseEvent.BUTTON1 ? InputEvent.BUTTON1_DOWN_MASK : InputEvent.BUTTON3_DOWN_MASK;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -1891,8 +1781,6 @@ public class testTheKeyboardPages
             on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_DRAGGED, now + 5, down, 4 + distance, 4, 0, false,
                 MouseEvent.NOBUTTON));
             on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_RELEASED, now + 10, 0, 4 + distance, 4, 1, false, button));
-
-            return null;
         });
 
         Components.settle();
@@ -1900,83 +1788,31 @@ public class testTheKeyboardPages
 
     // The window
 
-    private static Component keyboardOrNull()
-    {
-        return (Component) field0("KeyboardTab");
-    }
-
     /** How many pixels of the locomotive tab's picture are the badge's blue, fully opaque. */
     private static int badgeInk()
     {
-        java.awt.Image tab = Components.onTheEventThread(
-            () -> ((javax.swing.ImageIcon) ((JTabbedPane) keyboardOrNull()).getIconAt(0)).getImage());
+        Image tab = Components.onTheEventThread(
+            () -> ((ImageIcon) keyboard().getIconAt(0)).getImage());
 
-        return support.Pixels.count(org.traincontrol.util.ImageUtil.toTransparentBufferedImage(tab),
+        return Pixels.count(ImageUtil.toTransparentBufferedImage(tab),
             argb -> (argb >>> 24) == 0xFF && Math.abs((argb >> 16 & 0xFF) - 0x26) < 16
                 && Math.abs((argb >> 8 & 0xFF) - 0x75) < 16 && Math.abs((argb & 0xFF) - 0xBF) < 16);
     }
 
-    private static Component keyboard() throws Exception
+    private static JTabbedPane keyboard()
     {
-        return (Component) field("KeyboardTab");
+        return MainWindow.keyboard(ui);
     }
 
-    private static javax.swing.JMenuBar menuBar()
+    /** Presses Control and a letter on the keyboard, and lets the window act on it. */
+    private static void control(int code)
     {
-        return Components.onTheEventThread(ui::getJMenuBar);
+        Keys.press(keyboard(), code, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
     }
 
     private static JTabbedPane tabs()
     {
-        return (JTabbedPane) field0("locKeyTabs");
-    }
-
-    private static void call(String method)
-    {
-        try
-        {
-            Reflect.method(org.traincontrol.gui.locomotive.LocomotiveKeyboardPages.class, method).invoke(ui.locMappingPages());
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the window has no " + method + ": " + e, e);
-        }
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
-    private static void setField(String name, Object value) throws Exception
-    {
-        Reflect.set(TrainControlUI.class, ui, name, value);
-    }
-
-    private static Object field0(String name)
-    {
-        try
-        {
-            return field(name);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static void closeStrayDialogs()
-    {
-        Components.onTheEventThread(() ->
-        {
-            for (Window w : Window.getWindows())
-            {
-                if (w instanceof JDialog && w.isShowing()) w.dispose();
-            }
-
-            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
+        return MainWindow.pageTabs(ui);
     }
 }

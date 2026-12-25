@@ -1,20 +1,30 @@
 package ui;
 
 import java.awt.Color;
-import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
@@ -22,8 +32,16 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
+import support.CoveredMarks;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Pixels;
+import support.Railway;
 import support.Reflect;
+import support.Rendered;
+import support.RepaintRecorder;
+import support.TileLengths;
 
 /**
  * MT-309, first half - a train is shown as a line along the track, not as a gray wash over the tile.  Asserted in
@@ -38,7 +56,7 @@ import support.Reflect;
  */
 public class testTheTrainIsShownAsALine
 {
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -83,15 +101,11 @@ public class testTheTrainIsShownAsALine
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111): `cs2_sample_layout` moves as Adam runs trains on
         // it, and a class that skips everything reads as a green one.  `live-snapshot` is the same railway with the
         // clock stopped, and `LayoutSandbox` copies what it names before anything reads it.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
 
-        model = support.WindowRailway.open();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
-
-        session = ui.getAutonomySession();
+        session = railway.session();
 
         if (session == null)
         {
@@ -99,13 +113,13 @@ public class testTheTrainIsShownAsALine
             return;
         }
 
-        SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, 1));
+        Components.run(() -> TileLengths.measureEveryTileAs(session, 1));
 
         model.parseAuto(session.buildConfiguration());
 
         layout = model.getAutoLayout();
 
-        train = support.CoveredMarks.leaveOneTrainThatCovers(layout, 4);
+        train = CoveredMarks.leaveOneTrainThatCovers(layout, 4);
 
         if (train == null)
         {
@@ -115,9 +129,7 @@ public class testTheTrainIsShownAsALine
 
         trainLengthWas = train.getTrainLength();
 
-        train.setTrainLength(4);
-
-        refreshCoveredTrack();
+        layTheTrain(4);
 
         covered = firstCoveredSquareWithATile();
 
@@ -127,16 +139,16 @@ public class testTheTrainIsShownAsALine
             return;
         }
 
-        tile = drawnTileFor(covered);
+        tile = drawnTileFor(covered, TILE);
 
-        withTheTrain = support.Pixels.paint(tile, TILE);
+        withTheTrain = Pixels.paint(tile, TILE);
 
         // And in the style a preference may choose instead of the line: whole coaches (T2)
         LayoutLabel.setTailStyle(LayoutLabel.TailStyle.COACHES);
 
         try
         {
-            asCoaches = support.Pixels.paint(tile, TILE);
+            asCoaches = Pixels.paint(tile, TILE);
         }
         finally
         {
@@ -147,7 +159,7 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            asSoftOrange = support.Pixels.paint(tile, TILE);
+            asSoftOrange = Pixels.paint(tile, TILE);
         }
         finally
         {
@@ -156,19 +168,14 @@ public class testTheTrainIsShownAsALine
 
         // AND THE SAME SQUARE WITH NOTHING STANDING ANYWHERE: a length of zero is "not set", and an unmeasured train
         // covers nothing.
-        train.setTrainLength(0);
+        layTheTrain(0);
+        redrawTheMark(tile);
 
-        refreshCoveredTrack();
-
-        SwingUtilities.invokeAndWait(() -> tile.refreshCoveredMark());
-
-        Components.drain(1);
-
-        assertFalse(covered(ui, covered),
+        assertFalse(covered(covered),
             "the square is still reported as covered with the train's length cleared, so the second "
             + "picture is of the same state as the first");
 
-        without = support.Pixels.paint(tile, TILE);
+        without = Pixels.paint(tile, TILE);
     }
 
     @AfterClass(alwaysRun = true)
@@ -183,7 +190,7 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -213,7 +220,7 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        int changed = support.Pixels.differing(withTheTrain, without);
+        int changed = Pixels.differing(withTheTrain, without);
 
         int all = TILE * TILE;
 
@@ -245,7 +252,7 @@ public class testTheTrainIsShownAsALine
         {
             for (int y = 0; y < TILE; y++)
             {
-                if (!isOrange(withTheTrain.getRGB(x, y))) continue;
+                if (!Rendered.isTrainOrange(withTheTrain.getRGB(x, y))) continue;
 
                 if (nearArt(without, x, y)) on++; else off++;
             }
@@ -258,18 +265,9 @@ public class testTheTrainIsShownAsALine
 
     // ---------------------------------------------------------------- looking at the picture
 
-    /**
-     * Whether this color is the orange a person would call orange: by hue, because a test reading production's constant
-     * would agree with any value it was changed to.
-     */
-    private static boolean isOrange(int rgb)
-    {
-        return support.Rendered.isTrainOrange(rgb);
-    }
-
     private static int orangePixels(BufferedImage image)
     {
-        return support.Pixels.count(image, testTheTrainIsShownAsALine::isOrange);
+        return Pixels.count(image, Rendered::isTrainOrange);
     }
 
     /**
@@ -278,109 +276,122 @@ public class testTheTrainIsShownAsALine
      */
     private static boolean nearArt(BufferedImage bare, int atX, int atY)
     {
-        for (int y = Math.max(0, atY - 3); y <= Math.min(bare.getHeight() - 1, atY + 3); y++)
-        {
-            for (int x = Math.max(0, atX - 3); x <= Math.min(bare.getWidth() - 1, atX + 3); x++)
-            {
-                int rgb = bare.getRGB(x, y);
+        Rectangle around = new Rectangle(atX - 3, atY - 3, 7, 7).intersection(
+            new Rectangle(bare.getWidth(), bare.getHeight()));
 
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-
-                if (r < 236 || g < 236 || b < 236) return true;
-            }
-        }
-
-        return false;
+        return Pixels.count(bare.getSubimage(around.x, around.y, around.width, around.height), rgb ->
+            (rgb >> 16 & 0xFF) < 236 || (rgb >> 8 & 0xFF) < 236 || (rgb & 0xFF) < 236) > 0;
     }
 
     // ---------------------------------------------------------------- the fixture
 
-    private static void refreshCoveredTrack() throws Exception
+    /** The train made this many units long (none: it covers nothing), and the window's marks worked out again. */
+    private static void layTheTrain(int length) throws Exception
     {
+        train.setTrainLength(length);
+
         // AND WAITED FOR (OB-192): the window works the marks out on a worker, so asking and reading are two moments,
         // and `support.CoveredMarks` is the one place that knows it.
-        support.CoveredMarks.refresh(ui);
+        CoveredMarks.refresh(ui);
 
         Components.drain(1);
     }
 
-    /** The train made four units long, so it lies across the covered square, and the square's mark redrawn. */
-    private static void layTheTrainAcrossTheSquare() throws Exception
+    private static void redrawTheMark(LayoutLabel label) throws Exception
     {
-        train.setTrainLength(4);
-
-        refreshCoveredTrack();
-
-        SwingUtilities.invokeAndWait(() -> tile.refreshCoveredMark());
+        Components.run(label::refreshCoveredMark);
 
         Components.drain(1);
     }
 
-    /** The run overlay taken off the square, the train made no length again, and the square's mark redrawn. */
-    private static void liftTheTrainOffTheSquare() throws Exception
+    /** Runs a claim with the train lying across the covered square, then lifts it off again with any run overlay. */
+    private static void withTheTrainAcrossTheSquare(Components.Action claim) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> tile.setAutonomyOverlay(null));
+        layTheTrain(4);
+        redrawTheMark(tile);
 
-        train.setTrainLength(0);
+        try
+        {
+            assertTrue(covered(covered), "precondition: the train's length back, the square is not covered");
 
-        refreshCoveredTrack();
+            claim.run();
+        }
+        finally
+        {
+            Components.run(() -> tile.setAutonomyOverlay(null));
 
-        SwingUtilities.invokeAndWait(() -> tile.refreshCoveredMark());
+            layTheTrain(0);
+            redrawTheMark(tile);
+        }
+    }
+
+    /** The road across the square the tail is drawn on. */
+    private static TilePorts.Route roadUnderTheTail()
+    {
+        List<TilePorts.Route> covering = Reflect.call(LayoutLabel.class, tile, "coveredRoads");
+
+        assertFalse(covering.isEmpty(), "precondition: the tile names no road the tail is on");
+
+        return covering.get(0);
+    }
+
+    /** The square painted under this overlay of a run. */
+    private static BufferedImage paintedUnder(TileOverlay overlay) throws Exception
+    {
+        Components.run(() -> tile.setAutonomyOverlay(overlay));
 
         Components.drain(1);
+
+        return Pixels.paint(tile, TILE);
+    }
+
+    /** A run's reached line along the whole of a road. */
+    private static TileOverlay aRunAlong(TilePorts.Route road)
+    {
+        return new TileOverlay(TileOverlay.State.REACHED, false,
+            Arrays.asList(new TileOverlay.Segment(road.getA(), road.getB(), TileOverlay.State.REACHED)));
     }
 
     private static TileKey firstCoveredSquareWithATile()
     {
-        for (TileKey square : support.TileLengths.onTheEdges(session))
+        for (TileKey square : TileLengths.onTheEdges(session))
         {
-            if (!covered(ui, square)) continue;
-
-            org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
-
-            if (page == null) continue;
-
-            LayoutDiagramComponent component = page.getComponent(square.getX(), square.getY());
-
-            if (component == null || component.isText()) continue;
-
-            return square;
+            if (covered(square) && artOn(square) != null) return square;
         }
 
         return null;
     }
 
-    /** A real tile for a square, drawn and ready to be painted. */
-    private static LayoutLabel drawnTileFor(TileKey square) throws Exception
+    /** What the diagram draws on a square; null for nothing there, or a text. */
+    private static LayoutDiagramComponent artOn(TileKey square)
     {
-        org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
+        LayoutDiagram page = model.getLayout(square.getPage());
+        LayoutDiagramComponent art = page == null ? null : page.getComponent(square.getX(), square.getY());
 
-        LayoutDiagramComponent component = page.getComponent(square.getX(), square.getY());
+        return art == null || art.isText() ? null : art;
+    }
 
-        final LayoutLabel[] built = new LayoutLabel[1];
-
-        SwingUtilities.invokeAndWait(() ->
+    /** A real tile for a square at a size, drawn and ready to be painted. */
+    private static LayoutLabel drawnTileFor(TileKey square, int size) throws Exception
+    {
+        final LayoutLabel built = Components.onTheEventThread(() ->
         {
-            built[0] = new LayoutLabel(component, OURS, TILE, ui, false);
-            built[0].setSquare(square);
+            LayoutLabel label = new LayoutLabel(artOn(square), OURS, size, ui, false);
+
+            label.setSquare(square);
+
+            return label;
         });
 
-        ui.getDiagramTileRegistry().register(square, built[0]);
+        ui.getDiagramTileRegistry().register(square, built);
 
-        long until = System.currentTimeMillis() + 30000;
+        Components.waitFor(() -> Components.onTheEventThread(built::getIcon) != null, 30000);
 
-        while (built[0].getIcon() == null && System.currentTimeMillis() < until) Components.drain(1);
+        assertNotNull(built.getIcon(), "the tile on " + square + " never drew its image");
 
-        assertNotNull(built[0].getIcon(),
-            "the tile never drew its image, so every picture below would be of an empty square");
+        redrawTheMark(built);
 
-        SwingUtilities.invokeAndWait(() -> built[0].refreshCoveredMark());
-
-        Components.drain(1);
-
-        return built[0];
+        return built;
     }
 
     /**
@@ -394,47 +405,18 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        // THE TRAIN BACK, lying across the square
-        layTheTrainAcrossTheSquare();
-
-        try
+        withTheTrainAcrossTheSquare(() ->
         {
-            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
-
-            int alone = orangePixels(support.Pixels.paint(tile, TILE));
+            int alone = orangePixels(Pixels.paint(tile, TILE));
 
             assertTrue(alone > 0, "precondition: no orange on the covered square");
 
-            // THE ROAD THE TAIL IS DRAWN ON, and a run's reached line along it
-            java.lang.reflect.Method roads = Reflect.method(LayoutLabel.class, "coveredRoads");
-
-            @SuppressWarnings("unchecked")
-            java.util.List<org.traincontrol.automationui.TilePorts.Route> covering =
-                (java.util.List<org.traincontrol.automationui.TilePorts.Route>) roads.invoke(tile);
-
-            assertFalse(covering.isEmpty(), "precondition: the tile names no road the tail is on");
-
-            org.traincontrol.automationui.TilePorts.Route road = covering.get(0);
-
-            SwingUtilities.invokeAndWait(() -> tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-                org.traincontrol.automationui.TileOverlay.State.REACHED, false, java.util.Arrays.asList(
-                    new org.traincontrol.automationui.TileOverlay.Segment(road.getA(), road.getB(),
-                        org.traincontrol.automationui.TileOverlay.State.REACHED)))));
-
-            Components.drain(1);
-
-            BufferedImage run = support.Pixels.paint(tile, TILE);
-
-            int underARun = orangePixels(run);
+            int underARun = orangePixels(paintedUnder(aRunAlong(roadUnderTheTail())));
 
             assertTrue(underARun * 10 >= alone * 9, "the train's tail on " + covered + " is drawn under the run's line"
                 + " along the road it lies on - " + underARun + " orange pixels of " + alone + " - so a running train's tail"
                 + " is not shown (FR-106)");
-        }
-        finally
-        {
-            liftTheTrainOffTheSquare();
-        }
+        });
     }
 
     /**
@@ -449,32 +431,10 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        layTheTrainAcrossTheSquare();
-
-        try
+        withTheTrainAcrossTheSquare(() ->
         {
-            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
-
-            int standing = commonestOrange(support.Pixels.paint(tile, TILE));
-
-            java.lang.reflect.Method roads = Reflect.method(LayoutLabel.class, "coveredRoads");
-
-            @SuppressWarnings("unchecked")
-            java.util.List<org.traincontrol.automationui.TilePorts.Route> covering =
-                (java.util.List<org.traincontrol.automationui.TilePorts.Route>) roads.invoke(tile);
-
-            assertFalse(covering.isEmpty(), "precondition: the tile names no road the tail is on");
-
-            org.traincontrol.automationui.TilePorts.Route road = covering.get(0);
-
-            SwingUtilities.invokeAndWait(() -> tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-                org.traincontrol.automationui.TileOverlay.State.REACHED, false, java.util.Arrays.asList(
-                    new org.traincontrol.automationui.TileOverlay.Segment(road.getA(), road.getB(),
-                        org.traincontrol.automationui.TileOverlay.State.REACHED)))));
-
-            Components.drain(1);
-
-            int running = commonestOrange(support.Pixels.paint(tile, TILE));
+            int standing = commonestOrange(Pixels.paint(tile, TILE));
+            int running = commonestOrange(paintedUnder(aRunAlong(roadUnderTheTail())));
 
             int apart = Math.max(Math.abs(((running >> 16) & 0xFF) - ((standing >> 16) & 0xFF)),
                 Math.max(Math.abs(((running >> 8) & 0xFF) - ((standing >> 8) & 0xFF)), Math.abs((running & 0xFF) - (standing & 0xFF))));
@@ -482,11 +442,7 @@ public class testTheTrainIsShownAsALine
             assertTrue(apart <= 12, "a running train's line on " + covered + " is " + rgbOf(running) + ", a standing one's "
                 + rgbOf(standing) + " - " + apart + " shades apart.  Adam: \"brighten the color of the orange train tail while"
                 + " running so that it more closely matches the normal stopped color\"");
-        }
-        finally
-        {
-            liftTheTrainOffTheSquare();
-        }
+        });
     }
 
     /**
@@ -500,50 +456,24 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        layTheTrainAcrossTheSquare();
-
-        try
+        withTheTrainAcrossTheSquare(() ->
         {
-            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
-
-            BufferedImage once = support.Pixels.paint(tile, TILE);
-
-            java.lang.reflect.Method roads = Reflect.method(LayoutLabel.class, "coveredRoads");
-
-            @SuppressWarnings("unchecked")
-            java.util.List<org.traincontrol.automationui.TilePorts.Route> covering =
-                (java.util.List<org.traincontrol.automationui.TilePorts.Route>) roads.invoke(tile);
-
-            org.traincontrol.automationui.TilePorts.Route road = covering.get(0);
+            BufferedImage once = Pixels.paint(tile, TILE);
+            TilePorts.Route road = roadUnderTheTail();
 
             // the mark of a train standing on the square
-            SwingUtilities.invokeAndWait(() -> tile.setAutonomyOverlay(
-                org.traincontrol.automationui.TileOverlay.parked(road.getB())));
-
-            Components.drain(1);
-
-            int standing = laidTwice(support.Pixels.paint(tile, TILE), once);
+            int standing = laidTwice(paintedUnder(TileOverlay.parked(road.getB())), once);
 
             assertTrue(standing <= 3, standing + " pixels of the train's line on " + covered + " are laid twice under the"
                 + " mark of a train standing there - a second orange beside " + rgbOf(commonestOrange(once)) + " (RSA66-C5)");
 
             // and a run that ends on the square, its line along half the road
-            SwingUtilities.invokeAndWait(() -> tile.setAutonomyOverlay(new org.traincontrol.automationui.TileOverlay(
-                org.traincontrol.automationui.TileOverlay.State.REACHED, true, false, java.util.Arrays.asList(
-                    new org.traincontrol.automationui.TileOverlay.Segment(road.getA(), null,
-                        org.traincontrol.automationui.TileOverlay.State.REACHED)))));
-
-            Components.drain(1);
-
-            int ending = laidTwice(support.Pixels.paint(tile, TILE), once);
+            int ending = laidTwice(paintedUnder(new TileOverlay(TileOverlay.State.REACHED, true, false,
+                Arrays.asList(new TileOverlay.Segment(road.getA(), null, TileOverlay.State.REACHED)))), once);
 
             assertTrue(ending <= 3, ending + " pixels of the train's line on " + covered + " are laid twice where a run"
                 + " that ends there does not reach (RSA66-C5)");
-        }
-        finally
-        {
-            liftTheTrainOffTheSquare();
-        }
+        });
     }
 
     /**
@@ -561,8 +491,8 @@ public class testTheTrainIsShownAsALine
             {
                 int rgb = shot.getRGB(x, y) & 0xFFFFFF, was = once.getRGB(x, y) & 0xFFFFFF;
 
-                if (isOrange(rgb) && isOrange(was) && ((rgb >> 16) & 0xFF) - ((was >> 16) & 0xFF) >= 15
-                    && ((rgb >> 8) & 0xFF) < 160) count++;
+                if (Rendered.isTrainOrange(rgb) && Rendered.isTrainOrange(was)
+                    && ((rgb >> 16) & 0xFF) - ((was >> 16) & 0xFF) >= 15 && ((rgb >> 8) & 0xFF) < 160) count++;
             }
         }
 
@@ -634,16 +564,15 @@ public class testTheTrainIsShownAsALine
 
         int commonest = commonestOrange(asSoftOrange);
 
-        int r = (commonest >> 16) & 0xFF, g = (commonest >> 8) & 0xFF, b = commonest & 0xFF;
-
-        assertTrue(Math.abs(r - 245) <= 4 && Math.abs(g - 140) <= 4 && Math.abs(b - 60) <= 4, "set to the soft orange,"
+        assertTrue(Pixels.within(commonest, new Color(245, 140, 60).getRGB(), 4), "set to the soft orange,"
             + " the train's line on " + covered + " is " + rgbOf(commonest) + ", not rgb(245,140,60)");
     }
 
     /** The commonest orange pixel in a picture of the square. */
     private static int commonestOrange(BufferedImage shot)
     {
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        // Not Pixels.commonest: three oranges tie on this square, and these claims read the one this map gives first
+        Map<Integer, Integer> counts = new HashMap<>();
 
         for (int y = 0; y < shot.getHeight(); y++)
         {
@@ -651,13 +580,13 @@ public class testTheTrainIsShownAsALine
             {
                 int rgb = shot.getRGB(x, y) & 0xFFFFFF;
 
-                if (isOrange(rgb)) counts.merge(rgb, 1, Integer::sum);
+                if (Rendered.isTrainOrange(rgb)) counts.merge(rgb, 1, Integer::sum);
             }
         }
 
         assertFalse(counts.isEmpty(), "nothing orange on " + covered + " to read the colour off");
 
-        return java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+        return Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
     }
 
     private static String rgbOf(int rgb)
@@ -668,19 +597,7 @@ public class testTheTrainIsShownAsALine
     /** The orange pixels on a picture's outermost ring. */
     private static int orangeAtTheEdge(BufferedImage shot)
     {
-        int atTheEdge = 0;
-
-        for (int y = 0; y < shot.getHeight(); y++)
-        {
-            for (int x = 0; x < shot.getWidth(); x++)
-            {
-                boolean edge = x <= 0 || y <= 0 || x >= shot.getWidth() - 1 || y >= shot.getHeight() - 1;
-
-                if (edge && isOrange(shot.getRGB(x, y))) atTheEdge++;
-            }
-        }
-
-        return atTheEdge;
+        return orangePixels(shot) - orangePixels(shot.getSubimage(1, 1, shot.getWidth() - 2, shot.getHeight() - 2));
     }
 
     /** The large size, where a cap is wide enough to tell round from flat. */
@@ -689,7 +606,7 @@ public class testTheTrainIsShownAsALine
     /** What a claim looks at on a square at the end of the train: the square, its painting, and its uncovered sides. */
     private interface EndSquare
     {
-        void look(TileKey square, BufferedImage shot, java.util.List<org.traincontrol.automationui.TilePorts.Side> open);
+        void look(TileKey square, BufferedImage shot, List<TilePorts.Side> open);
     }
 
     /**
@@ -700,33 +617,27 @@ public class testTheTrainIsShownAsALine
     {
         int ends = 0;
 
-        for (TileKey square : support.TileLengths.onTheEdges(session))
+        for (TileKey square : TileLengths.onTheEdges(session))
         {
-            if (!covered(ui, square)) continue;
+            if (!covered(square) || artOn(square) == null) continue;
 
-            java.util.List<org.traincontrol.automationui.TilePorts.Side> open = new java.util.ArrayList<>();
+            List<TilePorts.Side> open = new ArrayList<>();
 
             boolean runsOn = false;
 
-            for (org.traincontrol.automationui.TilePorts.Side side : org.traincontrol.automationui.TilePorts.Side.values())
+            for (TilePorts.Side side : TilePorts.Side.values())
             {
                 TileKey beside = besideOn(square, side);
 
                 if (beside == null) continue;
 
-                if (covered(ui, beside)) runsOn = true;
+                if (covered(beside)) runsOn = true;
                 else open.add(side);
             }
 
             if (!runsOn || open.isEmpty()) continue;
 
-            org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
-
-            LayoutDiagramComponent component = page == null ? null : page.getComponent(square.getX(), square.getY());
-
-            if (component == null || component.isText()) continue;
-
-            BufferedImage shot = paintAt(drawnTileFor(square, LARGE), LARGE);
+            BufferedImage shot = Pixels.paint(drawnTileFor(square, LARGE), LARGE);
 
             // A square the train covers with no line to draw - a link's - says nothing about how a line ends
             if (orangePixels(shot) == 0) continue;
@@ -752,13 +663,11 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            train.setTrainLength(4);
-
-            refreshCoveredTrack();
+            layTheTrain(4);
 
             int ends = eachEndSquareOfTheTrain((square, shot, open) ->
             {
-                for (org.traincontrol.automationui.TilePorts.Side side : open)
+                for (TilePorts.Side side : open)
                 {
                     int onTheEdge = orangeOnTheEdge(shot, side);
 
@@ -772,9 +681,7 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            train.setTrainLength(0);
-
-            refreshCoveredTrack();
+            layTheTrain(0);
         }
     }
 
@@ -790,22 +697,20 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        assertEquals(org.traincontrol.gui.layout.LayoutLabel.tailEnds(), org.traincontrol.gui.layout.LayoutLabel.TailEnds.ROUNDED,
+        assertEquals(LayoutLabel.tailEnds(), LayoutLabel.TailEnds.ROUNDED,
             "a train's line does not end rounded by default");
 
         try
         {
-            org.traincontrol.gui.layout.LayoutLabel.setTailEnds(org.traincontrol.gui.layout.LayoutLabel.TailEnds.SQUARE);
+            LayoutLabel.setTailEnds(LayoutLabel.TailEnds.SQUARE);
 
-            train.setTrainLength(4);
-
-            refreshCoveredTrack();
+            layTheTrain(4);
 
             final int[] flat = new int[1];
 
             int ends = eachEndSquareOfTheTrain((square, shot, open) ->
             {
-                for (org.traincontrol.automationui.TilePorts.Side side : open)
+                for (TilePorts.Side side : open)
                 {
                     if (orangeOnTheEdge(shot, side) > LARGE / 30) flat[0]++;
                 }
@@ -818,11 +723,9 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            org.traincontrol.gui.layout.LayoutLabel.setTailEnds(null);
+            LayoutLabel.setTailEnds(null);
 
-            train.setTrainLength(0);
-
-            refreshCoveredTrack();
+            layTheTrain(0);
         }
     }
 
@@ -840,8 +743,8 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            java.util.Map<TileKey, Set<org.traincontrol.automationui.TileGraph.RouteId>> atThree = coveredAt(3);
-            java.util.Map<TileKey, Set<org.traincontrol.automationui.TileGraph.RouteId>> atFour = coveredAt(4);
+            Map<TileKey, Set<TileGraph.RouteId>> atThree = coveredAt(3);
+            Map<TileKey, Set<TileGraph.RouteId>> atFour = coveredAt(4);
 
             // THE SQUARE: covered at both lengths along the same roads, beside one only the longer train covers
             TileKey kept = null;
@@ -850,7 +753,7 @@ public class testTheTrainIsShownAsALine
             {
                 if (!atThree.get(square).equals(atFour.get(square))) continue;
 
-                for (org.traincontrol.automationui.TilePorts.Side side : org.traincontrol.automationui.TilePorts.Side.values())
+                for (TilePorts.Side side : TilePorts.Side.values())
                 {
                     TileKey beside = besideOn(square, side);
 
@@ -865,28 +768,13 @@ public class testTheTrainIsShownAsALine
 
             final LayoutLabel watched = drawnTileFor(kept, TILE);
 
-            final Set<java.awt.Component> asked = java.util.Collections.synchronizedSet(new java.util.HashSet<java.awt.Component>());
+            Set<JComponent> asked;
 
-            final javax.swing.RepaintManager was = javax.swing.RepaintManager.currentManager(watched);
-
-            SwingUtilities.invokeAndWait(() -> javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
-            {
-                @Override
-                public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
-                {
-                    asked.add(c);
-
-                    super.addDirtyRegion(c, x, y, w, h);
-                }
-            }));
-
-            try
+            try (RepaintRecorder repaints = RepaintRecorder.install())
             {
                 coveredAt(4);
-            }
-            finally
-            {
-                SwingUtilities.invokeAndWait(() -> javax.swing.RepaintManager.setCurrentManager(was));
+
+                asked = repaints.dirtied();
             }
 
             assertTrue(asked.contains(watched), "the train grew from 3 to 4 and " + kept + ", its last square before,"
@@ -894,38 +782,34 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            train.setTrainLength(0);
-
-            refreshCoveredTrack();
+            layTheTrain(0);
         }
     }
 
     /** The train at a length, the window's marks worked out again, and the squares it covers along their roads. */
-    private static java.util.Map<TileKey, Set<org.traincontrol.automationui.TileGraph.RouteId>> coveredAt(int length)
+    private static Map<TileKey, Set<TileGraph.RouteId>> coveredAt(int length)
         throws Exception
     {
-        train.setTrainLength(length);
+        layTheTrain(length);
 
-        refreshCoveredTrack();
-
-        java.util.Map<TileKey, Set<org.traincontrol.automationui.TileGraph.RouteId>> out = new java.util.LinkedHashMap<>();
+        Map<TileKey, Set<TileGraph.RouteId>> out = new LinkedHashMap<>();
 
         // THE SENSORS' SQUARES TOO, which `TileLengths.onTheEdges` - the squares along the roads - leaves out: a train
         // lies across them
-        Set<TileKey> squares = new LinkedHashSet<>(support.TileLengths.onTheEdges(session));
+        Set<TileKey> squares = new LinkedHashSet<>(TileLengths.onTheEdges(session));
 
         squares.addAll(session.getReducer().getPoints().keySet());
 
         for (TileKey square : squares)
         {
-            if (covered(ui, square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
+            if (covered(square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
         }
 
         return out;
     }
 
     /** The square beside one across a side, on the same page. */
-    private static TileKey besideOn(TileKey square, org.traincontrol.automationui.TilePorts.Side side)
+    private static TileKey besideOn(TileKey square, TilePorts.Side side)
     {
         switch (side)
         {
@@ -938,93 +822,22 @@ public class testTheTrainIsShownAsALine
     }
 
     /** The orange pixels on one side's edge of a picture. */
-    private static int orangeOnTheEdge(BufferedImage shot, org.traincontrol.automationui.TilePorts.Side side)
+    private static int orangeOnTheEdge(BufferedImage shot, TilePorts.Side side)
     {
-        int found = 0;
-
         int w = shot.getWidth(), h = shot.getHeight();
 
-        for (int i = 0; i < (side == org.traincontrol.automationui.TilePorts.Side.N
-            || side == org.traincontrol.automationui.TilePorts.Side.S ? w : h); i++)
+        switch (side)
         {
-            int x, y;
-
-            switch (side)
-            {
-                case N: x = i; y = 0; break;
-                case S: x = i; y = h - 1; break;
-                case W: x = 0; y = i; break;
-                default: x = w - 1; y = i; break;
-            }
-
-            if (isOrange(shot.getRGB(x, y))) found++;
+            case N: return orangePixels(shot.getSubimage(0, 0, w, 1));
+            case S: return orangePixels(shot.getSubimage(0, h - 1, w, 1));
+            case W: return orangePixels(shot.getSubimage(0, 0, 1, h));
+            default: return orangePixels(shot.getSubimage(w - 1, 0, 1, h));
         }
-
-        return found;
-    }
-
-    /** A real tile for a square at a size, drawn and ready to be painted. */
-    private static LayoutLabel drawnTileFor(TileKey square, int size) throws Exception
-    {
-        org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
-
-        LayoutDiagramComponent component = page.getComponent(square.getX(), square.getY());
-
-        final LayoutLabel[] built = new LayoutLabel[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutLabel(component, OURS, size, ui, false);
-            built[0].setSquare(square);
-        });
-
-        ui.getDiagramTileRegistry().register(square, built[0]);
-
-        long until = System.currentTimeMillis() + 30000;
-
-        while (built[0].getIcon() == null && System.currentTimeMillis() < until) Components.drain(1);
-
-        assertNotNull(built[0].getIcon(), "the tile on " + square + " never drew its image");
-
-        SwingUtilities.invokeAndWait(() -> built[0].refreshCoveredMark());
-
-        Components.drain(1);
-
-        return built[0];
-    }
-
-    /** A tile painted at a size, as `paint` paints one at the small size. */
-    private static BufferedImage paintAt(final LayoutLabel label, final int size) throws Exception
-    {
-        final BufferedImage[] shot = new BufferedImage[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            label.setSize(size, size);
-
-            shot[0] = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
-
-            Graphics2D g = shot[0].createGraphics();
-
-            try
-            {
-                g.setColor(Color.WHITE);
-                g.fillRect(0, 0, size, size);
-
-                label.paint(g);
-            }
-            finally
-            {
-                g.dispose();
-            }
-        });
-
-        return shot[0];
     }
 
     /** Whether the window draws a standing train across `square`. */
-    private static boolean covered(TrainControlUI ui, Object square)
+    private static boolean covered(TileKey square)
     {
-        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
+        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
     }
 }

@@ -1,15 +1,33 @@
 package support;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automationui.TileAnnotation;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.DiagramTileRegistry;
 import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 
 /**
  * A page of the track diagram, held open, so a test can look at what is actually drawn (OB-180).  Held open is the
@@ -46,22 +64,20 @@ public final class Rendered
     public static Rendered open(final LayoutDiagram page, final TrainControlUI ui) throws Exception
     {
         final JPanel host = new JPanel();
-        final LayoutGrid[] built = new LayoutGrid[1];
 
-        SwingUtilities.invokeAndWait(new Runnable()
-        {
-            @Override
-            public void run()
-            {
-                host.setBackground(Color.WHITE);
+        Components.run(() -> host.setBackground(Color.WHITE));
 
-                // popup = true lays the grid out to its own natural size rather than to a container
-                // it has been given; master = null keeps it out of editor mode.
-                built[0] = new LayoutGrid(page, TILE, host, null, true, ui);
-            }
-        });
+        return new Rendered(host, grid(page, TILE, host, null, ui), ui);
+    }
 
-        return new Rendered(host, built[0], ui);
+    /**
+     * Builds one page's grid into a panel at its own natural size, as a page's own window does.
+     *
+     * @param master the editor it is drawn in, or null for a viewer's grid
+     */
+    public static LayoutGrid grid(LayoutDiagram page, int size, JPanel panel, Container master, TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() -> new LayoutGrid(page, size, panel, master, true, ui));
     }
 
     /**
@@ -80,37 +96,29 @@ public final class Rendered
     {
         settle();
 
-        final BufferedImage[] image = new BufferedImage[1];
-
-        SwingUtilities.invokeAndWait(new Runnable()
+        return Components.onTheEventThread(() ->
         {
-            @Override
-            public void run()
-            {
-                Dimension preferred = host.getPreferredSize();
+            Dimension preferred = host.getPreferredSize();
 
-                int width = Math.max(preferred.width, grid.maxWidth);
-                int height = Math.max(preferred.height, grid.maxHeight);
+            int width = Math.max(preferred.width, grid.maxWidth);
+            int height = Math.max(preferred.height, grid.maxHeight);
 
-                if (width < 1) width = 1;
-                if (height < 1) height = 1;
+            if (width < 1) width = 1;
+            if (height < 1) height = 1;
 
-                host.setSize(width, height);
+            host.setSize(width, height);
 
-                layoutEverything(host);
+            layoutEverything(host);
 
-                image[0] = onWhite(host, width, height);
-            }
+            return onWhite(host, width, height);
         });
-
-        return image[0];
     }
 
     /**
      * `c` painted on white into a new image: `paint`, not `printAll` or `paintAll`, which begin with an isShowing()
      * check and do nothing for a component that is not on screen.  Call it on the event thread.
      */
-    public static BufferedImage onWhite(java.awt.Component c, int width, int height)
+    public static BufferedImage onWhite(Component c, int width, int height)
     {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
@@ -134,31 +142,96 @@ public final class Rendered
      */
     public void settle() throws Exception
     {
-        if (ui != null)
-        {
-            final java.util.concurrent.CountDownLatch settled =
-                new java.util.concurrent.CountDownLatch(1);
-
-            ui.whenTilesSettled(new Runnable()
-            {
-                @Override
-                public void run()
-                {
-                    settled.countDown();
-                }
-            });
-
-            settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-        }
+        if (ui != null) tilesSettled(ui);
 
         // One more turn, so label updates posted by the last decode have been applied.
-        SwingUtilities.invokeAndWait(new Runnable()
+        Components.drain(1);
+    }
+
+    /** Waits until no tile image is being decoded, once everything posted before is done; whether so in 30 seconds. */
+    public static boolean tilesSettled(TrainControlUI ui) throws Exception
+    {
+        return tilesSettled(ui, 30000);
+    }
+
+    /** The same, with a patience of its own. */
+    public static boolean tilesSettled(TrainControlUI ui, long millis) throws Exception
+    {
+        final CountDownLatch settled = new CountDownLatch(1);
+
+        SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
+
+        return settled.await(millis, TimeUnit.MILLISECONDS);
+    }
+
+    /** The page the main window's Layout tab shows now, as the container its squares are in; null when it shows none. */
+    public static Container shownPage(TrainControlUI ui)
+    {
+        final JPanel around = MainWindow.part(ui, "InnerLayoutPanel");
+
+        return Components.onTheEventThread(() ->
+            around.getComponentCount() == 0 ? null : (Container) around.getComponent(0));
+    }
+
+    /** The pages the main window keeps drawn, as they are now, by "<page> <size>". */
+    public static Map<String, JPanel> cachedPages(TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() -> new HashMap<>(MainWindow.<Map<String, JPanel>>part(ui, "layoutCache")));
+    }
+
+    /** Whether the diagram has been told something moved on the railway and has not looked yet. */
+    public static boolean owesALook(TrainControlUI ui)
+    {
+        Object driver = ui.getDiagramMonitorDriver();
+        Object monitor = field(driver.getClass(), driver, "monitor");
+
+        return Rendered.<AtomicBoolean>field(monitor.getClass(), monitor, "dirty").get();
+    }
+
+    /** Every tile the window's registry knows, in whichever window it is drawn. */
+    public static List<LayoutLabel> registered(TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() ->
         {
-            @Override
-            public void run()
-            {
-            }
+            List<LayoutLabel> out = new ArrayList<>();
+
+            Rendered.<Map<TileKey, Collection<LayoutLabel>>>field(DiagramTileRegistry.class, ui.getDiagramTileRegistry(),
+                "tiles").values().forEach(out::addAll);
+
+            return out;
         });
+    }
+
+    /** What the setup last had the window mark on each square. */
+    public static Map<TileKey, TileAnnotation> marks(TrainControlUI ui)
+    {
+        return new HashMap<>(Rendered.<Map<TileKey, TileAnnotation>>field(DiagramTileRegistry.class,
+            ui.getDiagramTileRegistry(), "lastAnnotated"));
+    }
+
+    /** What the setup has this tile mark, or null. */
+    public static TileAnnotation annotation(LayoutLabel tile)
+    {
+        return field(LayoutLabel.class, tile, "autonomyAnnotation");
+    }
+
+    /** What the running railway has this tile show, or null. */
+    public static TileOverlay overlay(LayoutLabel tile)
+    {
+        return field(LayoutLabel.class, tile, "autonomyOverlay");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T field(Class<?> owner, Object target, String name)
+    {
+        try
+        {
+            return (T) Reflect.get(owner, target, name);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("precondition: " + owner.getSimpleName() + " has no " + name + ": " + missing, missing);
+        }
     }
 
     /**
@@ -231,7 +304,7 @@ public final class Rendered
     /**
      * Writes an image out, for looking at when an assertion fails.
      */
-    public static void save(BufferedImage image, java.io.File to)
+    public static void save(BufferedImage image, File to)
     {
         try
         {
@@ -239,9 +312,9 @@ public final class Rendered
 
             if (to.getParentFile() != null) to.getParentFile().mkdirs();
 
-            javax.imageio.ImageIO.write(image, "png", to);
+            ImageIO.write(image, "png", to);
         }
-        catch (java.io.IOException cannotSave)
+        catch (IOException cannotSave)
         {
             // The assertion is the point; the picture is a courtesy.
         }
@@ -251,26 +324,14 @@ public final class Rendered
      * Whether this tile is drawing the mark that says a train is lying across it (MT-309), asked by painting the tile.
      * By hue rather than against `LayoutLabel.TRAIN_MARK`, which would agree with any value it was changed to.
      */
-    public static boolean showsTheTrainMark(final java.awt.Component tile) throws Exception
+    public static boolean showsTheTrainMark(final Component tile) throws Exception
     {
         if (tile == null) return false;
 
-        final BufferedImage[] shot = new BufferedImage[1];
+        int width = tile.getWidth() > 0 ? tile.getWidth() : TILE;
+        int height = tile.getHeight() > 0 ? tile.getHeight() : TILE;
 
-        SwingUtilities.invokeAndWait(new Runnable()
-        {
-            @Override
-            public void run()
-            {
-                int width = Math.max(1, tile.getWidth() > 0 ? tile.getWidth() : TILE);
-                int height = Math.max(1, tile.getHeight() > 0 ? tile.getHeight() : TILE);
-
-                tile.setSize(width, height);
-                shot[0] = onWhite(tile, width, height);
-            }
-        });
-
-        return hasTheTrainMark(shot[0]);
+        return hasTheTrainMark(Pixels.on(Color.WHITE, tile, width, height));
     }
 
     /**
@@ -314,11 +375,36 @@ public final class Rendered
         return false;
     }
 
+    /** Gives a tile built without a window the square of a diagram it draws; its picture is not decoded. */
+    public static void setSquare(LayoutLabel tile, LayoutDiagramComponent square)
+    {
+        try
+        {
+            Reflect.set(LayoutLabel.class, tile, "component", square);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("a tile keeps no component: " + missing, missing);
+        }
+    }
+
+    /** How wide the program draws a train's icon on a tile this size. */
+    public static int trainIconOn(int size)
+    {
+        return Reflect.call(TileOverlay.class, null, "iconSide", size, size);
+    }
+
+    /** How wide the program draws a train's dot on a tile this size. */
+    public static int trainDotOn(int size)
+    {
+        return Reflect.call(TileOverlay.class, null, "dotDiameter", size, size);
+    }
+
     private static void layoutEverything(Container container)
     {
         container.doLayout();
 
-        for (java.awt.Component child : container.getComponents())
+        for (Component child : container.getComponents())
         {
             if (child instanceof Container) layoutEverything((Container) child);
         }

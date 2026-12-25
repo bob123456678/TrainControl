@@ -19,6 +19,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Components;
+import support.Menus;
 import support.Reflect;
 
 /**
@@ -246,6 +247,9 @@ public class testALaterSensorClickedOnTheDiagram
 
                 ui.updateVisiblePoints();
                 Components.drain(4);
+
+                // A later sensor counts once it was seen clear for FEEDBACK_DURATION_THRESHOLD, which a click must not outrun (OB-731)
+                Thread.sleep(800);
             }
             catch (Exception | Error failed)
             {
@@ -260,7 +264,7 @@ public class testALaterSensorClickedOnTheDiagram
             JMenu menu = (JMenu) Reflect.get(TrainControlUI.class, ui, "autonomyToolbarMenu");
 
             return (JCheckBoxMenuItem) Components.onTheEventThread(() ->
-                Components.itemNamed(menu, I18n.t("autolayout.ui.tabAutonomyCountLaterSensors")));
+                Menus.find(menu, I18n.t("autolayout.ui.tabAutonomyCountLaterSensors")));
         }
 
         /** Ticks or unticks the item as a click does. */
@@ -268,12 +272,10 @@ public class testALaterSensorClickedOnTheDiagram
         {
             JCheckBoxMenuItem item = item();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 item.setSelected(!on);
                 item.doClick(0);
-
-                return null;
             });
         }
 

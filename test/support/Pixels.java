@@ -3,15 +3,17 @@ package support;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
-import javax.swing.SwingUtilities;
+import javax.swing.Icon;
 
 /**
- * Counts in a picture a test has taken, and the one way a single tile is painted to take it.  What counts as a color
- * stays with the test that asks (`support.Rendered.isTrainOrange` is the shared orange); these only count.
+ * Takes a picture of a tile, an icon or anything painted, and counts and measures in it.  What counts as a color stays
+ * with the test that asks (`support.Rendered.isTrainOrange` is the shared orange).
  */
 public final class Pixels
 {
@@ -57,26 +59,71 @@ public final class Pixels
      */
     public static int drawn(BufferedImage image)
     {
-        Map<Integer, Integer> seen = new HashMap<>();
+        Map<Integer, Integer> seen = colors(image, rgb -> true);
+
+        return image.getWidth() * image.getHeight() - seen.getOrDefault(commonest(seen), 0);
+    }
+
+    /** Each color passing the test and how many pixels carry it, in the order met column by column. */
+    public static Map<Integer, Integer> colors(BufferedImage image, IntPredicate which)
+    {
+        Map<Integer, Integer> seen = new LinkedHashMap<>();
 
         for (int x = 0; x < image.getWidth(); x++)
         {
             for (int y = 0; y < image.getHeight(); y++)
             {
-                int rgb = image.getRGB(x, y);
-
-                seen.put(rgb, seen.containsKey(rgb) ? seen.get(rgb) + 1 : 1);
+                if (which.test(image.getRGB(x, y))) seen.merge(image.getRGB(x, y), 1, Integer::sum);
             }
         }
 
-        int background = 0;
+        return seen;
+    }
 
-        for (Map.Entry<Integer, Integer> each : seen.entrySet())
+    /** The color most pixels carry, the first met where two carry as many; 0 when there is none. */
+    public static int commonest(Map<Integer, Integer> colors)
+    {
+        int commonest = 0;
+        int most = 0;
+
+        for (Map.Entry<Integer, Integer> each : colors.entrySet())
         {
-            if (each.getValue() > background) background = each.getValue();
+            if (each.getValue() > most)
+            {
+                commonest = each.getKey();
+                most = each.getValue();
+            }
         }
 
-        return image.getWidth() * image.getHeight() - background;
+        return commonest;
+    }
+
+    /** The smallest rectangle holding every pixel that passes the test; null when none does. */
+    public static Rectangle bounds(BufferedImage image, IntPredicate which)
+    {
+        Rectangle bounds = null;
+
+        for (int x = 0; x < image.getWidth(); x++)
+        {
+            for (int y = 0; y < image.getHeight(); y++)
+            {
+                if (!which.test(image.getRGB(x, y))) continue;
+
+                Rectangle pixel = new Rectangle(x, y, 1, 1);
+
+                bounds = bounds == null ? pixel : bounds.union(pixel);
+            }
+        }
+
+        return bounds;
+    }
+
+    /** Whether each of two colors' red, green and blue are at most this many levels apart. */
+    public static boolean within(int one, int other, int levels)
+    {
+        return Math.abs((one >> 16 & 0xFF) - (other >> 16 & 0xFF)) <= levels
+            && Math.abs((one >> 8 & 0xFF) - (other >> 8 & 0xFF)) <= levels
+            && Math.abs((one & 0xFF) - (other & 0xFF)) <= levels;
     }
 
     /** Brightest minus darkest pixel, by the mean of its three channels: its own contrast, whatever the theme. */
@@ -107,15 +154,7 @@ public final class Pixels
      */
     public static BufferedImage paint(final Component tile, final int size) throws Exception
     {
-        final BufferedImage[] shot = new BufferedImage[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            tile.setSize(size, size);
-            shot[0] = Rendered.onWhite(tile, size, size);
-        });
-
-        return shot[0];
+        return on(Color.WHITE, tile, size, size);
     }
 
     /** A component's pixels as it paints now at its own size; on the event thread. */
@@ -128,5 +167,47 @@ public final class Pixels
         g.dispose();
 
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
+    /** An icon that asks nothing of the component it stands on, at its own size on nothing. */
+    public static BufferedImage of(Icon icon)
+    {
+        return on(null, icon.getIconWidth(), icon.getIconHeight(), g -> icon.paintIcon(null, g, 0, 0));
+    }
+
+    /** A picture painted on this background, or on none at all (null). */
+    public static BufferedImage on(Color background, int width, int height, Consumer<Graphics2D> painting)
+    {
+        BufferedImage image = new BufferedImage(width, height,
+            background == null ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+
+        try
+        {
+            if (background != null)
+            {
+                g.setColor(background);
+                g.fillRect(0, 0, width, height);
+            }
+
+            painting.accept(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        return image;
+    }
+
+    /** A component painted so at this size, on the event thread, as {@link Rendered#onWhite} paints it on white. */
+    public static BufferedImage on(Color background, Component what, int width, int height)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            what.setSize(width, height);
+
+            return on(background, width, height, what::paint);
+        });
     }
 }

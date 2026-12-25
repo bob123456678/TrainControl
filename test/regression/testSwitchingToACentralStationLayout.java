@@ -252,11 +252,6 @@ public class testSwitchingToACentralStationLayout
         "testWhyStuck.java",
     };
 
-    private static String stripComments(String source)
-    {
-        return source.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
-    }
-
     private static Object field(Object target, String name) throws Exception
     {
         return Reflect.get(target.getClass(), target, name);
@@ -311,17 +306,7 @@ public class testSwitchingToACentralStationLayout
 
                 final Object[] said = new Object[1];
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        said[0] = gate.invoke(ui, true);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                support.Components.run(() -> said[0] = gate.invoke(ui, true));
 
                 assertEquals(said[0], org.traincontrol.util.I18n.t("autosetup.ui.menuNoSetupPossible"), "Start pressed"
                     + " over a layout that lives on the Central Station is not refused with 'autonomy needs a layout on"
@@ -633,8 +618,8 @@ public class testSwitchingToACentralStationLayout
             // one test that calls it (core.testTheApiExamplesRun) opens its sandbox first (FR-138).
             if (f.getName().equals("SimulatedStation.java")) continue;
 
-            // The station's own helpers: their callers are counted, each against its own sandbox.
-            if (f.getName().equals("TestStation.java") || f.getName().equals("WindowRailway.java")) continue;
+            // The station's own helper: its callers are counted, each against its own sandbox.
+            if (f.getName().equals("TestStation.java")) continue;
 
             String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
@@ -642,8 +627,7 @@ public class testSwitchingToACentralStationLayout
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
 
-            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated",
-                "WindowRailway.open(");
+            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated");
 
             if (builds < 0) continue;
 
@@ -693,8 +677,8 @@ public class testSwitchingToACentralStationLayout
         // placed before a safety check hides it.  Every SAFETY assertion comes first and the numbers that merely record
         // where we are come after.  Raise the count when a class that builds a window and opens its sandbox first is
         // added.
-        assertEquals(checked, 104,
-            checked + " test classes were found to build a window, not the 104 there were when this "
+        assertEquals(checked, 135,
+            checked + " test classes were found to build a window, not the 135 there were when this "
             + "was pinned. Fewer means the pattern has gone stale and is checking less than it "
             + "thinks; more means a new class builds a window and this line wants updating - and "
             + "nothing else in this method is hidden by that any more, because the checks that "
@@ -705,21 +689,24 @@ public class testSwitchingToACentralStationLayout
             + " recorded. Lower MODELS_WITHOUT_A_SANDBOX to " + loose + " so the improvement is kept.");
     }
 
-    /** Where a window is built, qualified or not. */
+    /** Where a window is built, qualified or not, or by a helper that opens no sandbox of its own. */
     private static final java.util.regex.Pattern WINDOW_BUILT =
-        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(");
+        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(|"
+            + "SandboxedWindow\\s*\\.\\s*openSettled\\s*\\(|\\.\\s*openWindow\\s*\\(");
 
     /** Calls to the support helpers that build a window behind their own sandbox. */
     private static final java.util.regex.Pattern WINDOW_HELPER_CALLED = java.util.regex.Pattern.compile(
-        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*build\\s*\\(|"
-        + "AskingWindows\\s*\\.\\s*openRailway\\s*\\(");
+        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*(?:build|with|onAPoweredWindow)\\s*\\(|"
+        + "\\bRailway\\s*\\.\\s*open\\s*\\(");
 
     /** Each helper: its file, its declaration, and the call in it that builds the window. */
     private static final String[][] WINDOW_HELPERS =
     {
         {"FrozenEditor.java", "public static FrozenEditor window(", "new TrainControlUI("},
         {"SandboxedWindow.java", "public static TrainControlUI build(", "new TrainControlUI("},
-        {"AskingWindows.java", "public static Railway openRailway(", "TestStation.simulatedWithWindowInDebug("}
+        {"SandboxedWindow.java", "public static void with(String scenario, OnTheWindow claim, OnTheWindow cleanup)", "openSettled("},
+        {"Railway.java", "public static Railway open(String scenario, Consumer<File> inTheSandbox)",
+            "TestStation.simulatedWithWindowInDebug("}
     };
 
     /** Where a sandbox is opened, with or without arguments (LayoutSandbox.open(folder) is an overload). */

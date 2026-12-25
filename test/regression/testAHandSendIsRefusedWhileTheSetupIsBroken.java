@@ -1,17 +1,43 @@
 package regression;
 
 import java.io.File;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.util.I18n;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.swing.JButton;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.event.MenuListener;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import support.Reflect;
-import support.SourceOf;
-import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
+import org.traincontrol.util.I18n;
+import support.Answering;
+import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Menus;
+import support.Questions;
+import support.Reflect;
+import support.SandboxedWindow;
+import support.SourceOf;
+import support.StationDoors;
+import support.TestStation;
 
 /**
  * A train is not sent by hand while the setup has errors, any more than autonomy is started (MT-263): the same
@@ -35,7 +61,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * The setup's own words, with however many things there are to deal with - and never autonomy's.
      */
     @Test
-    public void testTheRefusalSaysWhatIsWrongWithTheSetup() throws Exception
+    public void testTheRefusalSaysWhatIsWrongWithTheSetup()
     {
         assertEquals(said(2, 0), I18n.f("autosetup.ui.errorCannotBuildDetail", 2),
             "with two error findings a hand send is not refused naming the two things to deal with");
@@ -67,14 +93,14 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * Both hand doors ask it, before the reversal question and before anything is dispatched.
      */
     @Test
-    public void testBothHandDoorsAskItFirst() throws Exception
+    public void testBothHandDoorsAskItFirst()
     {
         // THROUGH ONE DOOR: both hand doors send through `sendATrainByHand`, and neither dispatches past it
         for (String[] hand : new String[][] {
             {"private void locAvailPathsMouseClicked(", "the Auto tab's list of paths"},
             {"private JMenuItem destinationItem(", "the track diagram's right-click destinations"}})
         {
-            String body = code(hand[0]);
+            String body = SourceOf.codeOf(hand[0]);
 
             assertTrue(body.contains("sendATrainByHand("), hand[1] + " does not send through the one door both hand doors"
                 + " share, so what one asks the other can miss (RLV12-B1)");
@@ -85,10 +111,11 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
         door("void sendATrainByHand(", "the one door both hand doors send through");
 
-        assertTrue(code("static String whyNoTrainMayBeSent(TrainControlUI ui").contains(REFUSAL), "the gate every door asks"
+        assertTrue(SourceOf.codeOf("static String whyNoTrainMayBeSent(TrainControlUI ui").contains(REFUSAL),
+            "the gate every door asks"
             + " does not ask " + REFUSAL + " - a hand send goes out over a setup Start refuses (MT-263)");
 
-        String body = code("static String whyAHandSendIsRefused(Main ui)");
+        String body = SourceOf.codeOf("static String whyAHandSendIsRefused(Main ui)");
 
         assertTrue(body.contains("autonomyHasErrors()"), REFUSAL + " does not ask autonomyHasErrors(), the question"
             + " Start is refused on - so a hand send and Start can disagree about the same setup: " + body);
@@ -101,14 +128,14 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * MUTATION: take the refusal out of either run door.
      */
     @Test
-    public void testTheRunDoorsAskItToo() throws Exception
+    public void testTheRunDoorsAskItToo()
     {
         for (String[] door : new String[][] {
             {"private void executeTimetableActionPerformed(", "this.executeTimetable.setEnabled(false);", "Execute Timetable"},
             {"public void requestReturnToHome()", "loadReturnToHomeTimetable(", "Return Home",
                 "public final class ReturnHomeController"}})
         {
-            String body = door.length > 3 ? code(door[3], door[0]) : code(door[0]);
+            String body = door.length > 3 ? SourceOf.codeOf(door[3], door[0]) : SourceOf.codeOf(door[0]);
 
             int asked = body.indexOf(GATE);
             int acts = body.indexOf(door[1]);
@@ -130,60 +157,29 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     @Test
     public void testABrokenSetupIsRefusedAndAMendedOneIsNot() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            // RETURN HOME OFFERED BEFORE ANYTHING IS BROKEN: otherwise the item is grayed for that, and the
+            // grayed state below says nothing about the setup.
+            MainWindow.call(ui, "awaitReturnHomeTriage", 30000L);
 
-            org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulatedInDebug();
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
-
-            support.SandboxedWindow.wire(ui[0], model);
-
-            final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-            ui[0].whenTilesSettled(() -> settled.countDown());
-
-            settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-            for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            Map<String, String> seen = new HashMap<>();
 
             // ON THE EVENT THREAD, where the editor makes every setup change - the window's own work reads the setup
             // there, and a change made from this thread raced it.
-            final String[] outcome = new String[9];
-
-            // RETURN HOME OFFERED BEFORE ANYTHING IS BROKEN: otherwise the item is grayed for that, and the
-            // grayed state below says nothing about the setup.
-            Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui[0], 30000L);
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                org.traincontrol.automationui.AutonomySession session = ui[0].getAutonomySession();
+                AutonomySession session = ui.getAutonomySession();
 
-                if (session == null) return;
-
-                org.traincontrol.automationui.TileGraph.TileKey station = null;
-
-                for (org.traincontrol.automationui.TileGraph.TileKey key : session.getStore().getNamedTiles())
-                {
-                    if (session.getStore().isStation(key)) station = key;
-                }
+                TileKey station = aStationOf(session);
 
                 if (station == null) return;
 
                 String name = session.getStore().getPointName(station);
 
-                outcome[0] = String.valueOf(ui[0].whyAHandSendIsRefused());
-                outcome[7] = String.valueOf(ui[0].whyStartAndAHandSendAreRefused()[1]);
-
-                outcome[6] = String.valueOf(ui[0].isReturnHomeOffered());
+                seen.put("hand before", String.valueOf(ui.whyAHandSendIsRefused()));
+                seen.put("menu before", String.valueOf(ui.whyStartAndAHandSendAreRefused()[1]));
+                seen.put("offered before", String.valueOf(ui.isReturnHomeOffered()));
 
                 // BROKEN: a station with no name is an error.
                 session.getStore().setPointName(station, "");
@@ -191,36 +187,26 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
                 try
                 {
-                    outcome[1] = String.valueOf(ui[0].autonomyHasErrors());
-                    outcome[2] = String.valueOf(ui[0].whyAHandSendIsRefused());
+                    seen.put("errors", String.valueOf(ui.autonomyHasErrors()));
+                    seen.put("hand broken", String.valueOf(ui.whyAHandSendIsRefused()));
 
-                    // AND THE RIGHT-CLICK RETURN HOME ITEM: grayed, with the setup's sentence.
-                    try
-                    {
-                        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+                    // From the one reading the menu takes, checked against the two rules it stands for.
+                    String[] both = ui.whyStartAndAHandSendAreRefused();
 
-                        // Handed the sentence, as the menu hands it where Start is grayed.
-                        Method add = Class.forName("org.traincontrol.gui.autonomy.ReturnHomeMenuItem").getDeclaredMethod(
-                            "addReturnHomeItem", javax.swing.JComponent.class, ReturnHomeMenuItem.Main.class, String.class);
+                    seen.put("one reading", String.valueOf(
+                        both[0].equals(MainWindow.<String>call(ui, "whyAutonomyWillNotStart"))
+                        && both[1] != null && both[1].equals(ui.whyAHandSendIsRefused())));
 
-                        add.setAccessible(true);
-                        // From the one reading the menu takes, checked against the two rules it stands for.
-                        String[] both = ui[0].whyStartAndAHandSendAreRefused();
+                    // AND THE RIGHT-CLICK RETURN HOME ITEM: grayed, with the setup's sentence, which the menu hands it
+                    // where Start is grayed.
+                    JPopupMenu menu = new JPopupMenu();
 
-                        outcome[8] = String.valueOf(both[0].equals(Reflect.<String>call(TrainControlUI.class, ui[0], "whyAutonomyWillNotStart"))
-                            && both[1] != null && both[1].equals(ui[0].whyAHandSendIsRefused()));
+                    Reflect.call(ReturnHomeMenuItem.class, null, "addReturnHomeItem", menu, ui, both[1]);
 
-                        add.invoke(null, menu, ui[0], both[1]);
+                    JMenuItem item = (JMenuItem) menu.getComponent(0);
 
-                        javax.swing.JMenuItem item = (javax.swing.JMenuItem) menu.getComponent(0);
-
-                        outcome[4] = String.valueOf(item.isEnabled());
-                        outcome[5] = String.valueOf(item.getToolTipText());
-                    }
-                    catch (ReflectiveOperationException failed)
-                    {
-                        outcome[4] = String.valueOf(failed);
-                    }
+                    seen.put("item", String.valueOf(item.isEnabled()));
+                    seen.put("tooltip", String.valueOf(item.getToolTipText()));
                 }
                 finally
                 {
@@ -228,52 +214,49 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
                     session.rebuild();
                 }
 
-                outcome[3] = String.valueOf(ui[0].whyAHandSendIsRefused());
+                seen.put("hand mended", String.valueOf(ui.whyAHandSendIsRefused()));
             });
 
-            assertNotNull(outcome[0], "precondition: the frozen railway opened no setup with a named station in the window");
+            assertNotNull(seen.get("hand before"),
+                "precondition: the frozen railway opened no setup with a named station in the window");
 
-            assertEquals(outcome[0], "null", "precondition: the frozen railway's setup is refused before anything is"
+            assertEquals(seen.get("hand before"), "null",
+                "precondition: the frozen railway's setup is refused before anything is"
                 + " broken, so nothing below is about breaking it");
 
-            assertEquals(outcome[1], "true", "precondition: an unnamed station is not an error");
+            assertEquals(seen.get("errors"), "true", "precondition: an unnamed station is not an error");
 
-            assertEquals(outcome[7], "null", "the menu's one reading refuses a hand send over a setup nothing is wrong"
+            assertEquals(seen.get("menu before"), "null",
+                "the menu's one reading refuses a hand send over a setup nothing is wrong"
                 + " with (ADU2-C5)");
 
-            assertEquals(outcome[8], "true", "over a broken setup, the menu's one reading does not say what Start's rule"
+            assertEquals(seen.get("one reading"), "true",
+                "over a broken setup, the menu's one reading does not say what Start's rule"
                 + " and the hand doors' rule say (ADU2-C5)");
 
-            assertNotEquals(outcome[2], "null", "with the setup broken, the window lets a hand send through - MT-263:"
+            assertNotEquals(seen.get("hand broken"), "null",
+                "with the setup broken, the window lets a hand send through - MT-263:"
                 + " \"trains can still be moved manually ... which should throw an error instead\"");
 
-            assertEquals(outcome[3], "null", "with the setup mended, a hand send is still refused");
+            assertEquals(seen.get("hand mended"), "null", "with the setup mended, a hand send is still refused");
 
             // The item grayed with the setup's sentence, the buttons live and explaining, as Start's is.
-            assertEquals(outcome[6], "true", "precondition: Return Home is not offered on the frozen railway before anything"
+            assertEquals(seen.get("offered before"), "true",
+                "precondition: Return Home is not offered on the frozen railway before anything"
                 + " is broken, so its item is greyed for that and nothing below is about the setup (ADU-C6)");
 
-            assertEquals(outcome[4], "false", "with the setup broken, the right-click Return Home item is offered and"
+            assertEquals(seen.get("item"), "false",
+                "with the setup broken, the right-click Return Home item is offered and"
                 + " every click refused (TDU2-C3)");
 
-            assertTrue(outcome[5].startsWith("<html"), "the greyed Return Home item's tooltip is not wrapped as Start's is"
-                + " (ADU-C4): " + outcome[5]);
+            assertTrue(seen.get("tooltip").startsWith("<html"),
+                "the greyed Return Home item's tooltip is not wrapped as Start's is"
+                + " (ADU-C4): " + seen.get("tooltip"));
 
-            assertEquals(outcome[5].replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&amp;", "&"), outcome[2], "the greyed Return Home item does not say what is wrong with the setup"
-                + " (TDU2-C3)");
-        }
-        finally
-        {
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+            assertEquals(readable(seen.get("tooltip")), seen.get("hand broken"),
+                "the greyed Return Home item does not say what is wrong with"
+                + " the setup (TDU2-C3)");
+        });
     }
 
     /**
@@ -289,19 +272,15 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     @Test
     public void testASetupThatWillNotReadIsNotCalledMissing() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
+        Display.needed("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        org.traincontrol.marklin.MarklinControlStation model = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final SandboxedWindow sandboxed = new SandboxedWindow();
 
         try
         {
-            sandbox = support.LayoutSandbox.open();
+            File folder = sandboxed.hold(LayoutSandbox.open()).getFolder();
 
-            File setup = new File(sandbox.getFolder(), "config/autonomy/setup.json");
+            File setup = new File(folder, "config/autonomy/setup.json");
 
             assertTrue(setup.isFile(), "precondition: the fixture has no setup.json to break, so nothing below is about"
                 + " one that will not read");
@@ -310,37 +289,33 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
             Files.write(setup.toPath(), broken);
 
-            model = support.TestStation.simulatedInDebug();
+            final TrainControlUI ui = sandboxed.openWindow(TestStation.simulatedInDebug());
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
+            final CountDownLatch settled = new CountDownLatch(1);
 
-            support.SandboxedWindow.wire(ui[0], model);
+            ui.whenTilesSettled(settled::countDown);
 
-            final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-            ui[0].whenTilesSettled(() -> settled.countDown());
-
-            settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            settled.await(30, TimeUnit.SECONDS);
 
             final String[] said = new String[5];
 
-            final java.util.List<String> items = new java.util.ArrayList<>();
+            final List<String> items = new ArrayList<>();
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                said[0] = String.valueOf(ui[0].getAutonomySession());
-                said[1] = String.valueOf(ui[0].editorWindows().whyAutonomyEditorCannotOpen());
-                said[2] = String.valueOf(ui[0].whyTheSetupCannotBeRead());
-                said[4] = ui[0].whyTheTrainsCannotBePlacedAtTheirHomes();
+                said[0] = String.valueOf(ui.getAutonomySession());
+                said[1] = String.valueOf(ui.editorWindows().whyAutonomyEditorCannotOpen());
+                said[2] = String.valueOf(ui.whyTheSetupCannotBeRead());
+                said[4] = ui.whyTheTrainsCannotBePlacedAtTheirHomes();
 
                 // THE AUTONOMY MENU, built as it is when it is opened
-                org.traincontrol.gui.autonomy.AutonomyMenu menu = new org.traincontrol.gui.autonomy.AutonomyMenu(ui[0]);
+                AutonomyMenu menu = new AutonomyMenu(ui);
 
-                for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+                for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
 
                 for (int i = 0; i < menu.getItemCount(); i++)
                 {
-                    javax.swing.JMenuItem item = menu.getItem(i);
+                    JMenuItem item = menu.getItem(i);
 
                     if (item == null) continue;
 
@@ -366,18 +341,15 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
                 + " does not say why the setup would not read");
 
             // A layout folder that is gone has no setup to edit, and is not an unreadable one
-            File folder = sandbox.getFolder();
             File away = new File(folder.getParentFile(), folder.getName() + "-away");
 
             assertTrue(folder.renameTo(away), "precondition: the sandbox folder would not move");
 
             try
             {
-                final String[] gone = new String[1];
+                String gone = Components.onTheEventThread(() -> ui.whyTheTrainsCannotBePlacedAtTheirHomes());
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> gone[0] = ui[0].whyTheTrainsCannotBePlacedAtTheirHomes());
-
-                assertEquals(gone[0], I18n.t("autosetup.ui.errorNoSetupToEdit"), "with no folder to keep a setup in,"
+                assertEquals(gone, I18n.t("autosetup.ui.errorNoSetupToEdit"), "with no folder to keep a setup in,"
                     + " Place All Trains at Their Homes does not say there is no setup to edit");
             }
             finally
@@ -391,21 +363,12 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             assertNotNull(said[3], "the Autonomy menu's greyed line does not say why the setup would not read (GSP-B2): "
                 + items);
 
-            assertTrue(java.util.Arrays.equals(Files.readAllBytes(setup.toPath()), broken), "the setup that would not"
+            assertTrue(Arrays.equals(Files.readAllBytes(setup.toPath()), broken), "the setup that would not"
                 + " read was written over");
         }
         finally
         {
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
+            sandboxed.close();
         }
     }
 
@@ -417,11 +380,11 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * MUTATION: have the item ask the setup itself again.
      */
     @Test
-    public void testTheMenuAsksTheSetupOnceWhereStartIsOffered() throws Exception
+    public void testTheMenuAsksTheSetupOnceWhereStartIsOffered()
     {
         // The menu is built by its constructor; the Return Home item is the whole of ReturnHomeMenuItem's file.
-        String menu = code("private DiagramAutonomyContextMenu(Main ui,\n");
-        String item = SourceOf.withoutComments(SourceOf.fileDeclaring("final class ReturnHomeMenuItem"));
+        String menu = SourceOf.codeOf("private DiagramAutonomyContextMenu(Main ui,\n");
+        String item = SourceOf.codeOf("final class ReturnHomeMenuItem");
 
         assertTrue(menu.contains("canStart ? null : ui.whyStartAndAHandSendAreRefused()"), "the right-click menu does"
             + " not work Start's and the hand doors' sentences out together from Start's answer (ADU-C3, ADU2-C5)");
@@ -457,11 +420,11 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * MUTATION: take the own-tail block out of either door, and this fails naming it.
      */
     @Test
-    public void testBothHandDoorsSayWhenATrainWouldMeetItsOwnTail() throws Exception
+    public void testBothHandDoorsSayWhenATrainWouldMeetItsOwnTail()
     {
         // ONE PLACE FOR BOTH: the standing rules are `whyThisPathCannotBeTaken`, which the one hand door asks before
         // the reversal question
-        String body = code("static String whyThisPathCannotBeTaken(");
+        String body = SourceOf.codeOf("static String whyThisPathCannotBeTaken(");
 
         int berth = body.indexOf("whyABerthCannotHoldIt(");
         int ownTail = body.indexOf("whyItWouldMeetItsOwnTail(");
@@ -471,7 +434,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
         assertTrue(ownTail > berth, "the hand doors do not say when a train would run into its own tail (OB-294) - the"
             + " send is refused at dispatch with \"check the log\"");
 
-        String send = code("void sendATrainByHand(");
+        String send = SourceOf.codeOf("void sendATrainByHand(");
 
         int asked = send.indexOf("whyThisPathCannotBeTaken(");
         int question = send.indexOf("ManualReversalPrompt.forJourney(");
@@ -503,228 +466,149 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     @Test
     public void testTheEntriesBreakIsRefusedAtEveryDoor() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final Dismisser dismisser = new Dismisser();
-
-        final Thread answering = new Thread(dismisser, "testTheEntriesBreakIsRefusedAtEveryDoor dialogs");
-
-        answering.setDaemon(true);
-
-        final java.util.Map<String, String> seen = new java.util.concurrent.ConcurrentHashMap<>();
-
-        final org.traincontrol.automationui.TileGraph.TileKey[] station = new org.traincontrol.automationui.TileGraph.TileKey[1];
-
         final boolean[] broke = new boolean[1];
 
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            final org.traincontrol.marklin.MarklinControlStation model =
-                support.TestStation.simulatedInDebug();
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
-
-            support.SandboxedWindow.wire(ui[0], model);
-
-            final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-            ui[0].whenTilesSettled(() -> settled.countDown());
-
-            settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-            for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
             // RETURN HOME OFFERED BEFORE ANYTHING IS BROKEN (MT-573): a train is away from its home, so a grayed item
             // or a refused press below is about the setup.
-            Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui[0], 30000L);
+            MainWindow.call(ui, "awaitReturnHomeTriage", 30000L);
 
-            answering.start();
-
-            // THE ENTRIES' BREAK, on the event thread where the editor makes it: the Exclude Page box's own call.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            // Each of the window's own questions is answered OK
+            try (Answering answering = Answering.start(question -> null))
             {
-                org.traincontrol.automationui.AutonomySession session = ui[0].getAutonomySession();
-
-                if (session == null) return;
-
-                seen.put("excluded", String.valueOf(session.getStore().getExcludedPages().contains(COMBINED)));
-                seen.put("offered", String.valueOf(returnHomeOffered(ui[0])));
-
-                for (org.traincontrol.automationui.TileGraph.TileKey key : session.getStore().getNamedTiles())
-                {
-                    if (session.getStore().isStation(key)) station[0] = key;
-                }
-
-                session.setPageExcluded(COMBINED, false);
-                session.rebuild();
-
-                broke[0] = true;
-
-                seen.put("errors", String.valueOf(ui[0].autonomyErrorCount()));
-                seen.put("start", String.valueOf(Reflect.<String>call(TrainControlUI.class, ui[0], "whyAutonomyWillNotStart")));
-                seen.put("hand", String.valueOf(ui[0].whyAHandSendIsRefused()));
-            });
-
-            assertEquals(seen.get("excluded"), "true", "precondition: the frozen railway does not have " + COMBINED
-                + " switched off, so switching it on is not the entries' break");
-
-            assertEquals(seen.get("offered"), "true", "precondition: Return Home is not offered on the frozen railway"
-                + " before anything is broken, so a greyed item or a refused press says nothing about the setup (ADU-C6)");
-
-            assertNotNull(station[0], "precondition: the frozen railway has no station to right-click");
-
-            final int errors = Integer.parseInt(seen.get("errors"));
-
-            assertTrue(errors > 0, "precondition: switching " + COMBINED + " on is no error on the frozen railway (OB-150),"
-                + " so nothing below is about the entries' break");
-
-            final java.util.Map<String, String> before = whereTheTrainsAre(model);
-
-            // THE RIGHT-CLICK MENU, built as `showFor` - the diagram's own door - builds it: the Point on the square
-            // resolved on the event thread, the paths gathered off it, the menu made on it.  Not shown: the test's window
-            // is not on screen, and `showFor` shows only over a showing window.
-            final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
-
-            final Method gather = Reflect.method(menuClass,
-                "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
-
-            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class,
-                org.traincontrol.automationui.TileGraph.TileKey.class, org.traincontrol.automationui.TileGraph.TileKey.class,
-                Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
-
-            make.setAccessible(true);
-
-            final org.traincontrol.automation.Point[] standing = new org.traincontrol.automation.Point[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> standing[0] = ui[0].stationCaptions().getAutonomyPointForTile(station[0]));
-
-            final Object options = gather.invoke(null, ui[0], standing[0]);
-
-            final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui[0], station[0], station[0], options);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    seen.put("shown", String.valueOf(failed));
-                }
-            });
-
-            assertNotNull(menu[0], "the track diagram's right-click menu on a station could not be built over the broken"
-                + " setup: " + seen.get("shown"));
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                seen.put("startItem", itemSays(menu[0], I18n.t("autolayout.ui.menuSimulateAutonomy")));
-                seen.put("homeItem", itemSays(menu[0], I18n.t("autolayout.ui.menuReturnToHome")));
-
-            });
-
-            // THE BUTTONS, pressed.  Each is left live over a broken setup and explains at the press.
-            for (String button : new String[] {"startAutonomy", "returnHomeButton", "executeTimetable"})
-            {
-                press(ui[0], button, dismisser, seen);
+                everyDoorRefuses(ui, broke, answering);
             }
-
-            // NOTHING DISPATCHED: a refused press that had sent a train anyway would show it here by now.
-            Thread.sleep(2000);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-            seen.put("running", String.valueOf(layout.isRunning()));
-            seen.put("active", String.valueOf(layout.getActiveLocomotives().keySet()));
-
-            final String start = seen.get("start");
-            final String hand = seen.get("hand");
-
-            // MT-263: Start names the error count, and never says to wait for the trains.
-            assertEquals(start, I18n.f("autolayout.ui.errorCannotStartWithErrors", errors), "over the entries' break Start's"
-                + " sentence does not name the " + errors + " error(s) (MT-263, ADD2-C1)");
-
-            assertNotEquals(start, I18n.t("autolayout.errorUnableToStartAutonomyWaitForTrains"), "over the entries' break"
-                + " Start says to wait for trains that are not running (MT-263)");
-
-            assertEquals(seen.get("startItem"), "false|" + start, "over the entries' break the right-click Start item is"
-                + " not greyed with Start's sentence (MT-263 step 2, MT-580 step 4)");
-
-            assertEquals(seen.get("startAutonomy.pressed"), "true", "precondition: the Start Autonomy button is greyed over"
-                + " a broken setup, where it is left live to explain (OB-050)");
-
-            assertEquals(seen.get("startAutonomy.said"), start, "pressing Start over the entries' break does not say what"
-                + " its greyed item says (MT-263 step 3)");
-
-            assertEquals(seen.get("startAutonomy.after"), "true", "a refused Start press left the button dead");
-
-            // MT-573 and MT-580: the setup's own sentence, which names how many things there are, and not Start's.
-            assertEquals(hand, Reflect.<String>call(TrainControlUI.class, null, "whyAHandSendIsRefused", errors, 0), "over the entries' break the doors that"
-                + " move trains without Start are not refused in the setup's own words, with the count");
-
-            assertNotEquals(hand, start, "Return Home's refusal is Start's sentence, which is about the wrong button"
-                + " (ADU-C5)");
-
-            assertEquals(seen.get("homeItem"), "false|" + hand, "over the entries' break the right-click Return Home item is"
-                + " not greyed with the setup's sentence (MT-580 step 4)");
-
-            assertEquals(seen.get("returnHomeButton.pressed"), "true", "precondition: the Return Home button is greyed with a"
-                + " train away from home, so pressing it says nothing about the setup");
-
-            assertEquals(seen.get("returnHomeButton.said"), hand, "pressing Return Home over the entries' break does not"
-                + " say the setup cannot be used yet (MT-573 step 3)");
-
-            assertEquals(seen.get("executeTimetable.pressed"), "true", "precondition: Execute Timetable is greyed on the"
-                + " frozen railway, so pressing it says nothing about the setup");
-
-            assertEquals(seen.get("executeTimetable.said"), hand, "pressing Execute Timetable over the entries' break does"
-                + " not say what Return Home says (MT-573 step 4)");
-
-            assertEquals(seen.get("executeTimetable.after"), "true", "a refused Execute Timetable press left the button"
-                + " dead (MT-573 step 4)");
-
-            assertEquals(seen.get("running"), "false", "a train is running after every door refused (MT-573 step 3)");
-
-            assertEquals(seen.get("active"), "[]", "a train was dispatched after every door refused (MT-573 step 3)");
-
-            assertEquals(whereTheTrainsAre(model), before, "a train moved after every door refused (MT-573 step 3)");
-
-            assertTrue(dismisser.said.size() == 3, "the three presses raised other dialogs as well, or fewer: "
-                + dismisser.said);
-        }
-        finally
+        },
+        ui ->
         {
-            dismisser.running = false;
+            if (broke[0]) Components.run(() -> excludeCombined(ui, true));
+        });
+    }
 
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
+    /** What the claim above asks of its window; `broke` says when the setup has been broken. */
+    private static void everyDoorRefuses(TrainControlUI ui, boolean[] broke, Answering answering) throws Exception
+    {
+        final Map<String, String> seen = new HashMap<>();
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    org.traincontrol.automationui.AutonomySession session = closing.getAutonomySession();
+        // THE ENTRIES' BREAK, on the event thread where the editor makes it: the Exclude Page box's own call.
+        final TileKey station = Components.onTheEventThread(() ->
+        {
+            AutonomySession session = ui.getAutonomySession();
 
-                    if (broke[0] && session != null)
-                    {
-                        session.setPageExcluded(COMBINED, true);
-                        session.rebuild();
-                    }
+            if (session == null) return null;
 
-                    closing.dispose();
-                });
-            }
+            seen.put("excluded", String.valueOf(session.getStore().getExcludedPages().contains(COMBINED)));
+            seen.put("offered", String.valueOf(ui.isReturnHomeOffered()));
 
-            if (sandbox != null) sandbox.close();
+            TileKey found = aStationOf(session);
+
+            excludeCombined(ui, false);
+
+            broke[0] = true;
+
+            seen.put("errors", String.valueOf(ui.autonomyErrorCount()));
+            seen.put("start", String.valueOf(MainWindow.<String>call(ui, "whyAutonomyWillNotStart")));
+            seen.put("hand", String.valueOf(ui.whyAHandSendIsRefused()));
+
+            return found;
+        });
+
+        assertEquals(seen.get("excluded"), "true", "precondition: the frozen railway does not have " + COMBINED
+            + " switched off, so switching it on is not the entries' break");
+
+        assertEquals(seen.get("offered"), "true", "precondition: Return Home is not offered on the frozen railway"
+            + " before anything is broken, so a greyed item or a refused press says nothing about the setup (ADU-C6)");
+
+        assertNotNull(station, "precondition: the frozen railway has no station to right-click");
+
+        final int errors = Integer.parseInt(seen.get("errors"));
+
+        assertTrue(errors > 0, "precondition: switching " + COMBINED + " on is no error on the frozen railway (OB-150),"
+            + " so nothing below is about the entries' break");
+
+        final Map<String, String> before = whereTheTrainsAre(ui.getModel().getAutoLayout());
+
+        // THE RIGHT-CLICK MENU, built as a right-click builds it.  Not shown: the test's window is not on screen, and
+        // `showFor` shows only over a showing window.
+        final JPopupMenu menu = StationDoors.diagramMenu(ui, station);
+
+        Components.run(() ->
+        {
+            seen.put("startItem", itemSays(menu, I18n.t("autolayout.ui.menuSimulateAutonomy")));
+            seen.put("homeItem", itemSays(menu, I18n.t("autolayout.ui.menuReturnToHome")));
+        });
+
+        // THE BUTTONS, pressed.  Each is left live over a broken setup and explains at the press.
+        for (String button : new String[] {"startAutonomy", "returnHomeButton", "executeTimetable"})
+        {
+            press(ui, button, answering, seen);
         }
+
+        // NOTHING DISPATCHED: a refused press that had sent a train anyway would show it here by now.
+        Thread.sleep(2000);
+
+        Components.drain(1);
+
+        final Layout layout = ui.getModel().getAutoLayout();
+
+        seen.put("running", String.valueOf(layout.isRunning()));
+        seen.put("active", String.valueOf(layout.getActiveLocomotives().keySet()));
+
+        final String start = seen.get("start");
+        final String hand = seen.get("hand");
+
+        // MT-263: Start names the error count, and never says to wait for the trains.
+        assertEquals(start, I18n.f("autolayout.ui.errorCannotStartWithErrors", errors), "over the entries' break Start's"
+            + " sentence does not name the " + errors + " error(s) (MT-263, ADD2-C1)");
+
+        assertNotEquals(start, I18n.t("autolayout.errorUnableToStartAutonomyWaitForTrains"), "over the entries' break"
+            + " Start says to wait for trains that are not running (MT-263)");
+
+        assertEquals(seen.get("startItem"), "false|" + start, "over the entries' break the right-click Start item is"
+            + " not greyed with Start's sentence (MT-263 step 2, MT-580 step 4)");
+
+        assertEquals(seen.get("startAutonomy.pressed"), "true", "precondition: the Start Autonomy button is greyed over"
+            + " a broken setup, where it is left live to explain (OB-050)");
+
+        assertEquals(seen.get("startAutonomy.said"), start, "pressing Start over the entries' break does not say what"
+            + " its greyed item says (MT-263 step 3)");
+
+        assertEquals(seen.get("startAutonomy.after"), "true", "a refused Start press left the button dead");
+
+        // MT-573 and MT-580: the setup's own sentence, which names how many things there are, and not Start's.
+        assertEquals(hand, said(errors, 0), "over the entries' break the doors that"
+            + " move trains without Start are not refused in the setup's own words, with the count");
+
+        assertNotEquals(hand, start, "Return Home's refusal is Start's sentence, which is about the wrong button"
+            + " (ADU-C5)");
+
+        assertEquals(seen.get("homeItem"), "false|" + hand, "over the entries' break the right-click Return Home item is"
+            + " not greyed with the setup's sentence (MT-580 step 4)");
+
+        assertEquals(seen.get("returnHomeButton.pressed"), "true", "precondition: the Return Home button is greyed with a"
+            + " train away from home, so pressing it says nothing about the setup");
+
+        assertEquals(seen.get("returnHomeButton.said"), hand, "pressing Return Home over the entries' break does not"
+            + " say the setup cannot be used yet (MT-573 step 3)");
+
+        assertEquals(seen.get("executeTimetable.pressed"), "true", "precondition: Execute Timetable is greyed on the"
+            + " frozen railway, so pressing it says nothing about the setup");
+
+        assertEquals(seen.get("executeTimetable.said"), hand, "pressing Execute Timetable over the entries' break does"
+            + " not say what Return Home says (MT-573 step 4)");
+
+        assertEquals(seen.get("executeTimetable.after"), "true", "a refused Execute Timetable press left the button"
+            + " dead (MT-573 step 4)");
+
+        assertEquals(seen.get("running"), "false", "a train is running after every door refused (MT-573 step 3)");
+
+        assertEquals(seen.get("active"), "[]", "a train was dispatched after every door refused (MT-573 step 3)");
+
+        assertEquals(whereTheTrainsAre(layout), before, "a train moved after every door refused (MT-573 step 3)");
+
+        assertTrue(answering.asked().size() == 3, "the three presses raised other dialogs as well, or fewer: "
+            + answering.asked());
     }
 
     /** The page MT-263, MT-573 and MT-580 switch back on to break the setup: it repeats the other pages' sensors. */
@@ -734,49 +618,61 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * Presses one of the window's buttons as a click does, and records whether it could be pressed, the first thing the
      * dialog it raised said, and whether it is still live afterwards.
      */
-    private static void press(TrainControlUI ui, String field, Dismisser dismisser, java.util.Map<String, String> seen)
+    private static void press(TrainControlUI ui, String field, Answering answering, Map<String, String> seen)
         throws Exception
     {
-        final javax.swing.JButton button = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, field);
+        final JButton button = MainWindow.part(ui, field);
 
-        final boolean[] live = new boolean[1];
+        boolean live = Components.onTheEventThread(button::isEnabled);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> live[0] = button.isEnabled());
+        seen.put(field + ".pressed", String.valueOf(live));
 
-        seen.put(field + ".pressed", String.valueOf(live[0]));
+        if (!live) return;
 
-        if (!live[0]) return;
+        int count = answering.asked().size();
 
-        int count = dismisser.said.size();
+        Components.press(button);
 
-        javax.swing.SwingUtilities.invokeLater(button::doClick);
-
-        for (long end = System.currentTimeMillis() + 30000L; dismisser.said.size() <= count
-            && System.currentTimeMillis() < end; ) Thread.sleep(100);
+        boolean answered = answering.awaitAsked(count + 1, 30000);
 
         // The dialog has closed once the event thread is back.
-        for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Questions.awaitAnswered();
+        Components.drain(4);
 
-        seen.put(field + ".said", dismisser.said.size() > count ? dismisser.said.get(count) : "nothing");
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> seen.put(field + ".after", String.valueOf(button.isEnabled())));
+        seen.put(field + ".said", answered ? answering.asked().get(count) : "nothing");
+        seen.put(field + ".after", String.valueOf(Components.onTheEventThread(button::isEnabled)));
     }
 
-    private static boolean returnHomeOffered(TrainControlUI ui)
+    /** Switches the page that repeats the others' sensors off or on, as the Exclude Page box does. */
+    private static void excludeCombined(TrainControlUI ui, boolean excluded)
     {
-        return ui.isReturnHomeOffered();
+        ui.getAutonomySession().setPageExcluded(COMBINED, excluded);
+        ui.getAutonomySession().rebuild();
+    }
+
+    /** One of the setup's stations, or null when it has none or there is no setup. */
+    private static TileKey aStationOf(AutonomySession session)
+    {
+        TileKey station = null;
+
+        if (session == null) return null;
+
+        for (TileKey key : session.getStore().getNamedTiles())
+        {
+            if (session.getStore().isStation(key)) station = key;
+        }
+
+        return station;
     }
 
     /** Every train autonomy runs, and the Point it stands at. */
-    private static java.util.Map<String, String> whereTheTrainsAre(org.traincontrol.marklin.MarklinControlStation model)
+    private static Map<String, String> whereTheTrainsAre(Layout layout)
     {
-        java.util.Map<String, String> where = new java.util.TreeMap<>();
+        Map<String, String> where = new TreeMap<>();
 
-        org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-        for (org.traincontrol.base.Locomotive loc : layout.getLocomotivesToRun())
+        for (Locomotive loc : layout.getLocomotivesToRun())
         {
-            org.traincontrol.automation.Point at = layout.getLocomotiveLocation(loc);
+            Point at = layout.getLocomotiveLocation(loc);
 
             where.put(loc.getName(), at == null ? "nowhere" : at.getName());
         }
@@ -785,57 +681,23 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     }
 
     /** "enabled|tooltip as read", with the tooltip's markup taken off, or "none" where the menu has no such item. */
-    private static String itemSays(javax.swing.JPopupMenu menu, String label)
+    private static String itemSays(JPopupMenu menu, String label)
     {
-        for (java.awt.Component component : menu.getComponents())
-        {
-            if (!(component instanceof javax.swing.JMenuItem) || !label.equals(((javax.swing.JMenuItem) component).getText()))
-            {
-                continue;
-            }
+        JMenuItem item = Menus.direct(menu, label);
 
-            javax.swing.JMenuItem item = (javax.swing.JMenuItem) component;
-
-            String tip = item.getToolTipText();
-
-            return item.isEnabled() + "|" + (tip == null ? "null" : tip.replaceAll("<[^>]*>", "").replace("&lt;", "<")
-                .replace("&gt;", ">").replace("&amp;", "&"));
-        }
-
-        return "none";
+        return item == null ? "none" : item.isEnabled() + "|" + readable(item.getToolTipText());
     }
 
-    /** Reads every message dialog that opens, and answers it as OK does. */
-    private static final class Dismisser implements Runnable
+    /** A tooltip as it reads, its markup taken off. */
+    private static String readable(String tooltip)
     {
-        private final java.util.List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        private final java.util.Set<Object> handled = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        private volatile boolean running = true;
-
-        @Override
-        public void run()
-        {
-            support.DialogWatch.until(() -> running, 150, dialog ->
-            {
-                final javax.swing.JOptionPane pane = paneIn(dialog.getContentPane());
-
-                if (pane == null || !handled.add(pane)) return;
-
-                said.add(String.valueOf(pane.getMessage()));
-
-                javax.swing.SwingUtilities.invokeLater(() -> pane.setValue(Integer.valueOf(javax.swing.JOptionPane.OK_OPTION)));
-            });
-        }
-
-        private static javax.swing.JOptionPane paneIn(java.awt.Container container)
-        {
-            return support.Components.inside(container, javax.swing.JOptionPane.class);
-        }
+        return tooltip == null ? "null" : tooltip.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&amp;", "&");
     }
 
-    private static void door(String handler, String what) throws Exception
+    private static void door(String handler, String what)
     {
-        String body = code(handler);
+        String body = SourceOf.codeOf(handler);
 
         int asked = body.indexOf(GATE);
 
@@ -855,22 +717,8 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
         assertTrue(dispatch >= 0 && asked < dispatch, what + " dispatches before it asks " + GATE);
     }
 
-    private static String said(int errors, int blocking) throws Exception
+    private static String said(int errors, int blocking)
     {
-        Method rule = Reflect.method(TrainControlUI.class, "whyAHandSendIsRefused", int.class, int.class);
-
-        return (String) rule.invoke(null, errors, blocking);
-    }
-
-    /** A declaration's code, found wherever the program keeps it, with its comments blanked. */
-    private static String code(String signature)
-    {
-        return SourceOf.withoutComments(SourceOf.declaration(signature));
-    }
-
-    /** The same inside one class, for a signature TrainControlUI's forwarder shares. */
-    private static String code(String type, String signature)
-    {
-        return SourceOf.withoutComments(SourceOf.declarationIn(SourceOf.declaration(type), signature));
+        return Reflect.call(TrainControlUI.class, null, "whyAHandSendIsRefused", errors, blocking);
     }
 }

@@ -2,7 +2,6 @@ package core;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
@@ -12,10 +11,8 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A route drawn on the diagram is one line, with nothing missing out of the middle of it.  The gaps were seen in the

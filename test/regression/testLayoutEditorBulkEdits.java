@@ -545,17 +545,7 @@ public class testLayoutEditorBulkEdits
             java.lang.reflect.Method drawGrid =
                 Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class, "drawGrid");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    drawGrid.invoke(editor[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            support.Components.run(() -> drawGrid.invoke(editor[0]));
 
             // ON A DEADLINE, not invokeAndWait: a gesture that raises a modal dialog (an out-of-bounds paste) deadlocks
             // it, and a suite once sat on that for six hours reporting nothing.  A minute is far more than any gesture

@@ -1,9 +1,33 @@
 package ui;
 
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -11,21 +35,37 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 import static org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken;
+import javax.swing.text.BadLocationException;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.EditorWindow;
+import support.LogTap;
+import support.MainWindow;
+import support.Questions;
+import support.Reflect;
+import support.RunningRoute;
+import support.Scenario;
+import support.SettingsFixture;
 import support.SettingsWindow;
+import support.SourceOf;
+import support.StandingTrain;
 
 /**
  * The Autonomy tab of Locomotive Settings (FR-048): train length, reversible, the departure and arrival functions and
@@ -37,7 +77,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 {
     private static final String TRAIN = "AU standing train";
 
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -49,7 +89,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     public static void setUpClass() throws Exception
     {
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        fixture = support.SettingsFixture.open(support.Scenario.folderFor("live-snapshot"));
+        fixture = SettingsFixture.open(Scenario.folderFor("live-snapshot"));
 
         model = fixture.model;
         ui = fixture.ui;
@@ -62,17 +102,14 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         if (session == null) throw new AssertionError("no autonomy setup on this railway");
 
-        if (model.getLocByName(TRAIN) == null)
-        {
-            model.newMFXLocomotive(TRAIN, 0xCE9);
+        made = model.getLocByName(TRAIN) == null;
 
-            made = true;
-        }
+        if (made) model.newMFXLocomotive(TRAIN, 0xCE9);
 
         train = model.getLocByName(TRAIN);
-        square = support.StandingTrain.squareNamed(session, "BottomMainB");
+        square = StandingTrain.squareNamed(session, "BottomMainB");
 
-        support.StandingTrain.standOn(model, session, TRAIN, square);
+        StandingTrain.standOn(model, session, TRAIN, square);
     }
 
     @AfterClass(alwaysRun = true)
@@ -80,36 +117,38 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         try
         {
-            if (made && fixture != null) SwingUtilities.invokeAndWait(() -> model.deleteLoc(TRAIN));
-
-            if (fixture != null) fixture.finish();
+            if (made) Components.run(() -> model.deleteLoc(TRAIN));
         }
         finally
         {
-            if (fixture != null) fixture.closeSandbox();
+            SettingsFixture.tearDown(fixture);
         }
     }
 
     /** The train with these values, and the setup's record of it, in the old format, holding them too. */
     private static void startFrom(int length, boolean reversible, Integer departure, Integer arrival) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength(length);
             train.setReversible(reversible);
             train.setDepartureFunc(departure);
             train.setArrivalFunc(arrival);
 
-            org.json.JSONObject record = new org.json.JSONObject().put("name", TRAIN).put("trainLength", length)
+            JSONObject record = new JSONObject().put("name", TRAIN).put("trainLength", length)
                 .put("reversible", reversible);
 
             if (departure != null) record.put("departureFunc", departure);
             if (arrival != null) record.put("arrivalFunc", arrival);
 
             session.stations().setPointProperty(square, "loc", record);
-
-            return null;
         });
+    }
+
+    /** The setup's own record of the train standing on the square. */
+    private static JSONObject record()
+    {
+        return Components.onTheEventThread(() -> (JSONObject) session.stations().getPointProperty(square, "loc"));
     }
 
     private static void openTheTab() throws Exception
@@ -124,7 +163,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Sets the tab's fields as a click would; a function of -1 is None. */
     private static void setTheTab(int length, boolean reversible, int departure, int arrival, Boolean active)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             SettingsWindow.part("autonomy.length", JSpinner.class).setValue(length);
             SettingsWindow.part("autonomy.reversible", JCheckBox.class).setSelected(reversible);
@@ -132,8 +171,6 @@ public class testTheLocomotiveSettingsAutonomyTab
             SettingsWindow.part("autonomy.arrival", JComboBox.class).setSelectedIndex(arrival + 1);
 
             if (active != null) SettingsWindow.part("autonomy.active", JCheckBox.class).setSelected(active);
-
-            return null;
         });
     }
 
@@ -141,13 +178,11 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is gray: "
-                + Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::getText));
+            assertTrue(SettingsWindow.saveIsLit(), "Save is gray: " + SettingsWindow.stripSays());
 
             SettingsWindow.press(SettingsWindow.save());
 
-            assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Save did not close the window: "
-                + answering.asked());
+            assertTrue(SettingsWindow.closes(8000), "Save did not close the window: " + answering.asked());
         }
     }
 
@@ -177,26 +212,21 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         assertEquals(values(), "6 true 3 null", "Save did not write the tab onto the train");
 
-        org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.stations().getPointProperty(square, "loc"));
+        JSONObject record = record();
 
         assertEquals(record.optInt("trainLength", -1), 6, "the setup's copy kept the old length: " + record);
         assertEquals(record.optBoolean("reversible", false), true, "the setup's copy kept the old reversible: " + record);
         assertEquals(record.optInt("departureFunc", -1), 3, "the setup's copy kept the old departure function: " + record);
         assertFalse(record.has("arrivalFunc"), "the setup's copy kept an arrival function set to None: " + record);
 
-        support.StandingTrain.reloadWithoutFolding(ui, configuration);
+        StandingTrain.reloadWithoutFolding(ui, configuration);
 
         assertEquals(values(), "6 true 3 null", "a load put the old setup's copy over what was saved in the tab");
     }
 
     private static void chooseDecoder(Locomotive.decoderType type)
     {
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type));
     }
 
     /**
@@ -221,7 +251,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         chooseDecoder(Locomotive.decoderType.MFX);
         assertEquals((int) Components.onTheEventThread(departure::getSelectedIndex), 31, "F30 did not come back with MFX");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "the round trip left the window dirty");
+        assertFalse(SettingsWindow.saveIsLit(), "the round trip left the window dirty");
 
         SettingsWindow.closeIfOpen();
     }
@@ -248,25 +278,13 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(train.getDepartureFunc(), null, "MM2 kept a departure function it does not have");
 
-            org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.stations().getPointProperty(square, "loc"));
+            JSONObject record = record();
 
             assertFalse(record.has("departureFunc"), "the setup recorded a function MM2 does not have: " + record);
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                try
-                {
-                    model.changeLocAddress(TRAIN, 0xCE9, Locomotive.decoderType.MFX);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-
-                return null;
-            });
+            Components.run(() -> model.changeLocAddress(TRAIN, 0xCE9, Locomotive.decoderType.MFX));
         }
     }
 
@@ -293,7 +311,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             assertTrue(Components.onTheEventThread(() -> session.fold().getPausedLocomotives().contains(TRAIN)),
                 "unticking Active did not reach the setup");
 
-            support.StandingTrain.reloadWithoutFolding(ui, configuration);
+            StandingTrain.reloadWithoutFolding(ui, configuration);
 
             assertTrue(model.getLocByName(TRAIN).isAutonomyPaused(), "a load set going a train paused in the tab");
 
@@ -313,6 +331,12 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
     }
 
+    /** The whole setup, as an edit would keep it to put back. */
+    private static String setup()
+    {
+        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+    }
+
     /**
      * Nothing is written until Save: Cancel leaves the train and the setup as they were.
      *
@@ -323,7 +347,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         startFrom(4, false, null, null);
 
-        String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+        String before = setup();
 
         openTheTab();
         setTheTab(9, true, 2, 2, false);
@@ -332,10 +356,10 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         SettingsWindow.cancelDiscarding();
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
+        assertTrue(SettingsWindow.closes(8000), "Cancel did not close the window");
         assertEquals(values(), "4 false null null", "Cancel wrote the tab onto the train");
         assertFalse(train.isAutonomyPaused(), "Cancel paused the train");
-        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before, "Cancel wrote the setup");
+        assertEquals(setup(), before, "Cancel wrote the setup");
     }
 
     /**
@@ -360,18 +384,18 @@ public class testTheLocomotiveSettingsAutonomyTab
             openTheTab();
             setTheTab(5, false, -1, -1, null);
 
-            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
-                java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
+            assertEquals(MainWindow.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
+                Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
             assertEquals(expectThrows(IllegalStateException.class, () -> model.getAutonomySetup().setDefaultLocSpeed(41))
                 .getMessage(), saveFirst, "a program's write went past the unsaved typing");
 
             SettingsWindow.cancelDiscarding();
-            assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
+            assertTrue(SettingsWindow.closes(8000), "Cancel did not close the window");
             assertEquals(whyEditingHoldsARun(), null, "canceled typing still holds a run");
 
             openTheTab();
             SettingsWindow.type("settings.name", TRAIN + " typed");
-            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: the name typed lit no Save");
+            assertTrue(SettingsWindow.saveIsLit(), "precondition: the name typed lit no Save");
             assertEquals(whyEditingHoldsARun(), null, "typing on another tab held a run");
             SettingsWindow.cancelDiscarding();
 
@@ -400,10 +424,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** What `RunGates.whyEditingHoldsARun` answers now, the question every door that starts a run asks. */
     private static String whyEditingHoldsARun() throws Exception
     {
-        java.lang.reflect.Method asked = support.Reflect.method(Class.forName("org.traincontrol.gui.RunGates"),
-            "whyEditingHoldsARun", TrainControlUI.class);
+        Class<?> gates = Class.forName("org.traincontrol.gui.RunGates");
 
-        return Components.onTheEventThread(() -> (String) asked.invoke(null, ui));
+        return Components.onTheEventThread(() -> Reflect.call(gates, null, "whyEditingHoldsARun", ui));
     }
 
     /**
@@ -419,7 +442,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try
         {
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
             train.setSpeed(40);
 
             openTheTab();
@@ -430,17 +453,12 @@ public class testTheLocomotiveSettingsAutonomyTab
         finally
         {
             train.setSpeed(0);
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
         }
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                model.getAutoLayout().setStagingInProgress(true);
-
-                return null;
-            });
+            Components.run(() -> model.getAutoLayout().setStagingInProgress(true));
 
             openTheTab();
             setTheTab(8, true, -1, -1, null);
@@ -449,12 +467,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                model.getAutoLayout().setStagingInProgress(false);
-
-                return null;
-            });
+            Components.run(() -> model.getAutoLayout().setStagingInProgress(false));
 
             fixture.quiet();
         }
@@ -475,7 +488,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             openTheTab();
             setTheTab(8, true, -1, -1, null);
@@ -489,12 +502,11 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertNotNull(SettingsWindow.showing(), "a refused Save closed the window");
             assertEquals(values(), "5 false null null", "Save during a route wrote the train");
-            assertEquals(Components.onTheEventThread(() -> ((org.json.JSONObject) session.stations().getPointProperty(square, "loc"))
-                .optInt("trainLength", -1)), Integer.valueOf(5), "Save during a route wrote the setup");
+            assertEquals(record().optInt("trainLength", -1), 5, "Save during a route wrote the setup");
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            RunningRoute.aRouteRuns(ui, false);
             fixture.quiet();
         }
     }
@@ -514,17 +526,16 @@ public class testTheLocomotiveSettingsAutonomyTab
             openTheTab();
 
             JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
-            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+            JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 field.selectAll();
                 for (char c : "-1a2".toCharArray())
                 {
-                    field.dispatchEvent(new java.awt.event.KeyEvent(field, java.awt.event.KeyEvent.KEY_TYPED,
-                        System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
+                    field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_TYPED,
+                        System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, c));
                 }
-                return null;
             });
             Components.settle();
 
@@ -562,11 +573,11 @@ public class testTheLocomotiveSettingsAutonomyTab
             openTheTab();
 
             JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
-            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+            JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
 
             assertEquals(Components.onTheEventThread(field::getText), "1000", "Train Length does not show 1000");
 
-            Components.onTheEventThread(() -> { field.setValue(field.getValue()); return null; });
+            Components.run(() -> field.setValue(field.getValue()));
 
             assertEquals(Components.onTheEventThread(length::getValue), 1000, "the untouched box lost 1000");
         }
@@ -593,11 +604,11 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             openTheTab();
 
-            assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: Save is lit unchanged");
+            assertFalse(SettingsWindow.saveIsLit(), "precondition: Save is lit unchanged");
 
             typeInto("autonomy.length", "9");
 
-            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "a typed train length left Save gray");
+            assertTrue(SettingsWindow.saveIsLit(), "a typed train length left Save gray");
 
             SettingsWindow.closeIfOpen();
 
@@ -610,7 +621,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             typeInto("settings.speed", Integer.toString(speed == 40 ? 41 : 40));
 
-            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "a typed preset speed left Save gray");
+            assertTrue(SettingsWindow.saveIsLit(), "a typed preset speed left Save gray");
         }
         finally
         {
@@ -621,11 +632,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Types into a spinner's box as the keyboard does, leaving the focus where it is. */
     private static void typeInto(String name, String text)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ((JSpinner.DefaultEditor) SettingsWindow.part(name, JSpinner.class).getEditor()).getTextField().setText(text);
-
-            return null;
         });
 
         Components.settle();
@@ -633,11 +642,9 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     private static void assertLocked(String strip, String why)
     {
-        JLabel shown = SettingsWindow.part("settings.strip", JLabel.class);
-
-        assertTrue(Components.onTheEventThread(shown::isVisible), "no strip while " + why);
-        assertEquals(Components.onTheEventThread(shown::getText), strip, "the strip while " + why);
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is live while " + why);
+        assertTrue(SettingsWindow.stripShows(), "no strip while " + why);
+        assertEquals(SettingsWindow.stripSays(), strip, "the strip while " + why);
+        assertFalse(SettingsWindow.saveIsLit(), "Save is live while " + why);
         assertEquals(Components.onTheEventThread(SettingsWindow.part("autonomy.length", JSpinner.class)::getValue), 8,
             "the typing was lost while " + why);
     }
@@ -655,22 +662,22 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String was = "AU held name", name = "AU held renamed";
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final Object excluded = excluded();
         final Locomotive loc = model.newMFXLocomotive(was, 0xCEA);
         final String line = refused(configuration);
-        final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
-        java.io.RandomAccessFile held = null;
+        final AtomicInteger said = new AtomicInteger();
+        final List<byte[]> whileHeld = new CopyOnWriteArrayList<>();
+        RandomAccessFile held = null;
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
+            excludedHere(new JSONArray().put(was), true);
 
-            final byte[] before = java.nio.file.Files.readAllBytes(file.toPath());
-            final java.io.RandomAccessFile holding = held = new java.io.RandomAccessFile(file, "r");
+            final byte[] before = Files.readAllBytes(file.toPath());
+            final RandomAccessFile holding = held = new RandomAccessFile(file, "r");
 
-            assertTrue(text(file).contains(was), "precondition: the configuration does not name the train");
+            assertTrue(DiskState.text(file).contains(was), "precondition: the configuration does not name the train");
             fixture.quiet();
 
             try (Answering answering = Answering.start(m -> m.contains(line) ? Answering.press(I18n.t("ui.cancel"))
@@ -678,14 +685,14 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 refusedAtSave(loc, name, answering);
 
-                assertEquals(answering.asked(), java.util.Arrays.asList(line), "not the configuration, said once");
-                assertEquals(answering.questions().get(0).buttons, java.util.Arrays.asList(
+                assertEquals(answering.asked(), Arrays.asList(line), "not the configuration, said once");
+                assertEquals(answering.questions().get(0).buttons, Arrays.asList(
                     I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")), "the buttons");
                 assertNotNull(SettingsWindow.showing(), "Cancel closed the window");
             }
 
             assertTrue(model.getLocByName(was) == loc && model.getLocByName(name) == null, "the refused rename was made");
-            assertEquals(java.nio.file.Files.readAllBytes(file.toPath()), before, "the refused rename reached the setup");
+            assertEquals(Files.readAllBytes(file.toPath()), before, "the refused rename reached the setup");
 
             try (Answering answering = Answering.start(message ->
             {
@@ -696,12 +703,12 @@ public class testTheLocomotiveSettingsAutonomyTab
                 {
                     try
                     {
-                        whileHeld.add(java.nio.file.Files.readAllBytes(file.toPath()));
+                        whileHeld.add(Files.readAllBytes(file.toPath()));
                         holding.close();
                     }
-                    catch (java.io.IOException e)
+                    catch (IOException e)
                     {
-                        throw new java.io.UncheckedIOException(e);
+                        throw new UncheckedIOException(e);
                     }
                 }
 
@@ -709,15 +716,14 @@ public class testTheLocomotiveSettingsAutonomyTab
             }))
             {
                 SettingsWindow.press(SettingsWindow.save());
-                assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 15000), "Save did not close the"
-                    + " window: " + answering.asked());
-                assertEquals(answering.asked(), java.util.Arrays.asList(line, line), "the held configuration was not"
+                assertTrue(SettingsWindow.closes(15000), "Save did not close the window: " + answering.asked());
+                assertEquals(answering.asked(), Arrays.asList(line, line), "the held configuration was not"
                     + " said at Save and again at the Retry that met it still held");
             }
 
             assertEquals(whileHeld.get(0), before, "the held configuration was written");
             assertNotNull(model.getLocByName(name), "Retry did not rename");
-            assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the new name once"
+            assertTrue(renamedIn(file, was, name), "Retry did not write the new name once"
                 + " the file was let go");
         }
         finally
@@ -741,45 +747,41 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String doomed = "AU held doomed";
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final Object excluded = excluded();
         final String line = refused(configuration);
-        final String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         model.newMFXLocomotive(doomed, 0xCE3);
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(doomed), true);
-            final byte[] before = java.nio.file.Files.readAllBytes(file.toPath());
+            excludedHere(new JSONArray().put(doomed), true);
+            final byte[] before = Files.readAllBytes(file.toPath());
             fixture.quiet();
 
             for (boolean retry : new boolean[] {false, true})
             {
-                try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"); Answering answering =
+                try (RandomAccessFile held = new RandomAccessFile(file, "r"); Answering answering =
                     Answering.start(m ->
                     {
-                        if (!m.contains(line)) return m.contains(doomed) ? Answering.press(yes) : null;
+                        if (!m.contains(line)) return m.contains(doomed) ? Answering.press(Questions.YES) : null;
                         if (retry) closeQuietly(held);
                         return Answering.press(I18n.t(retry ? "loc.ui.renameSetupRetry" : "ui.cancel"));
                     }))
                 {
-                    SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(doomed, (java.awt.event.MouseEvent) null));
-                    assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
-                    support.AskingWindows.awaitAnswered();
-                    Components.settle();
+                    refusedAtDelete(doomed, answering);
                     assertEquals(answering.asked().get(1), line, "the refusal does not name the configuration");
                 }
 
                 if (!retry)
                 {
                     assertNotNull(model.getLocByName(doomed), "the refused deletion was made");
-                    assertEquals(java.nio.file.Files.readAllBytes(file.toPath()), before, "the refused deletion"
+                    assertEquals(Files.readAllBytes(file.toPath()), before, "the refused deletion"
                         + " reached the setup");
                 }
             }
 
             assertEquals(model.getLocByName(doomed), null, "Retry did not delete");
-            assertFalse(text(file).contains(doomed), "Retry did not take the locomotive out of the setup");
+            assertFalse(DiskState.text(file).contains(doomed), "Retry did not take the locomotive out of the setup");
         }
         finally
         {
@@ -800,9 +802,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnImportsRenameTheLockedSetupCannotTakeIsRefusedWithRetry() throws Exception
     {
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final Object excluded = excluded();
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
+        final File file = configurationFile(configuration);
         final String line = refused(configuration);
         final String start = renameWarning();
 
@@ -810,20 +812,20 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             final int address = freeAddress(13000);
             final String was = "AU import here", name = "AU import";
-            final java.io.File csv = rows(name, address);
+            final File csv = rows(name, address);
             final Locomotive loc = model.newMFXLocomotive(was, address);
 
             try
             {
-                excludedHere(new org.json.JSONArray().put(was), true);
+                excludedHere(new JSONArray().put(was), true);
 
-                final byte[] before = java.nio.file.Files.readAllBytes(file.toPath());
+                final byte[] before = Files.readAllBytes(file.toPath());
                 final int count = model.getLocomotives().size();
-                java.util.List<String> said;
+                List<String> said;
 
                 fixture.quiet();
 
-                try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "rw"))
+                try (RandomAccessFile held = new RandomAccessFile(file, "rw"))
                 {
                     // Closing the file lets the lock go.  As before autonomy is first opened; with the file locked,
                     // none can be built meanwhile
@@ -854,7 +856,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 assertEquals(said.stream().filter(line::equals).count(), 1L, "not refused once, then let go, on "
                     + pick + ": " + said);
                 assertNotNull(model.getLocByName(name), "Retry did not import the rename");
-                assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the new name");
+                assertTrue(renamedIn(file, was, name), "Retry did not write the new name");
             }
             finally
             {
@@ -879,18 +881,16 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnUnwrittenRenameWithNoSetupBuiltIsSaidOnce() throws Exception
     {
-        final java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
+        final File file = configurationFile(configuration);
         final String was = "AU unbuilt was", name = "AU unbuilt renamed";
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final Object excluded = excluded();
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
         model.newMFXLocomotive(was, 0xCF3);
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
+            excludedHere(new JSONArray().put(was), true);
             fixture.quiet();
             setupBuilt(null);
             leftUnsaid(was, name, file);
@@ -899,21 +899,10 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 try (Answering answering = Answering.start(m -> Answering.pressAt(1)))
                 {
-                    SwingUtilities.invokeAndWait(() ->
-                    {
-                        try
-                        {
-                            say.invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null);
-                        }
-                        catch (ReflectiveOperationException e)
-                        {
-                            throw new IllegalStateException(e);
-                        }
-                    });
-                    support.AskingWindows.awaitAnswered();
+                    say(null);
 
-                    assertEquals(answering.asked(), door == 0 ? java.util.Arrays.asList(line)
-                        : java.util.Collections.emptyList(), "not said once, naming the configuration, at door " + door);
+                    assertEquals(answering.asked(), door == 0 ? Arrays.asList(line)
+                        : Collections.emptyList(), "not said once, naming the configuration, at door " + door);
                 }
             }
         }
@@ -936,7 +925,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String was = "AU route list", name = "AU route list renamed";
         final Locomotive loc = model.newMFXLocomotive(was, freeAddress(11800));
-        final javax.swing.JTable list = (javax.swing.JTable) support.Reflect.get(TrainControlUI.class, ui, "RouteList");
+        final javax.swing.JTable list = MainWindow.part(ui, "RouteList");
 
         try (Answering answering = Answering.start(message -> message.contains(renameWarning()) ? Answering.pressAt(1)
             : null))
@@ -966,11 +955,10 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testARecordNoDoorSaidIsNotSaidAtTheNextDoor() throws Exception
     {
         final String stray = "AU stray", strayTo = "AU stray renamed", was = "AU next", added = "AU next import";
-        final java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-"
-            + session.getStore().getActiveConfiguration() + ".json");
+        final File file = configurationFile(session.getStore().getActiveConfiguration());
         final String start = renameWarning();
         final int moved = freeAddress(11500);
-        final java.io.File csv = rows(added, freeAddress(12000));
+        final File csv = rows(added, freeAddress(12000));
 
         model.newMFXLocomotive(stray, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
@@ -992,7 +980,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             leftUnsaid(strayTo, stray, file);
 
-            java.util.List<String> said = importThroughTheMenu(csv, start);
+            List<String> said = importThroughTheMenu(csv, start);
 
             assertNotNull(model.getLocByName(added), "precondition: the import did not add");
             assertFalse(said.stream().anyMatch(message -> message.contains(start)), "a record left elsewhere was said"
@@ -1021,48 +1009,34 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(doomed));
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final Object excluded = excluded();
 
         try
         {
             fixture.quiet();
-            support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
-                .invoke(ui.autonomyLifecycle());
-            excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
-            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+            lifecycle("forgetUnrepaired");
+            excludedHere(new JSONArray().put(doomed).put(was), true);
+            try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
                     model.deleteLoc(doomed);
                     model.renameLoc(was, doomed);
-                    return null;
                 });
             }
 
-            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-                "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
             try (Answering answering = Answering.start(m -> m.contains(line)
                 ? Answering.press(I18n.t("loc.ui.renameSetupRetry")) : null))
             {
-                SwingUtilities.invokeLater(() ->
-                {
-                    try
-                    {
-                        say.invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                SwingUtilities.invokeLater(() -> sayAfterRenames(null));
                 assertTrue(answering.awaitAsked(1, 15000), "the deletion and rename were not said");
-                support.AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 Components.settle();
-                assertEquals(answering.asked(), java.util.Arrays.asList(line), "not said once, naming the rename");
+                assertEquals(answering.asked(), Arrays.asList(line), "not said once, naming the rename");
             }
 
-            String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            String after = DiskState.text(file);
             assertTrue(after.split("\"" + doomed + "\"", -1).length == 2 && !after.contains(was), "Retry did not keep"
                 + " the renamed locomotive alone: " + after);
         }
@@ -1087,60 +1061,49 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String doomed = "AU two doomed", was = "AU two onto";
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named("Zzz"), unbroken(doomed));
-        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration()),
-            second = configurationFile("Zzz"), setupFile = new java.io.File(ui.localLayoutPath(),
-            "config/autonomy/setup.json");
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
-        final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
-        java.io.RandomAccessFile held = null;
+        final File file = configurationFile(session.getStore().getActiveConfiguration()),
+            second = configurationFile("Zzz"), setupFile = setupFile();
+        final Object excluded = excluded();
+        final byte[] setup = Files.readAllBytes(setupFile.toPath());
+        RandomAccessFile held = null;
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
 
         try
         {
             fixture.quiet();
-            excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
-            org.json.JSONObject copy = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
-                file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
-            copy.put("name", "Zzz");
-            java.nio.file.Files.write(second.toPath(), copy.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            excludedHere(new JSONArray().put(doomed).put(was), true);
+            copied(file, "Zzz");
 
-            held = new java.io.RandomAccessFile(second, "r");
+            held = new RandomAccessFile(second, "r");
             setupBuilt(null);
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
-                    .invoke(ui.autonomyLifecycle());
+                lifecycle("forgetUnrepaired");
                 model.deleteLoc(doomed);
                 model.renameLoc(was, doomed);
-                return null;
             });
 
             // Retry with no setup built (a showing dialog may build one) meets Zzz still held
             Components.onTheEventThread(() ->
             {
-                support.Reflect.setRun(ui, "autonomySession", null);
-                return support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "writeAgain")
-                    .invoke(ui.autonomyLifecycle());
+                setupBuilt(null);
+                return lifecycle("writeAgain");
             });
-            assertEquals(new org.traincontrol.automationui.AutonomyCompanionStore(new java.io.File(ui.localLayoutPath()))
-                .repairs().lacking((org.traincontrol.automationui.SetupRepairs.Lacking) support.Reflect.get(
-                org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking"), java.util.Arrays.asList(
-                session.getStore().getActiveConfiguration(), "Zzz")), java.util.Arrays.asList("Zzz"),
+            assertEquals(new AutonomyCompanionStore(new File(ui.localLayoutPath()))
+                .repairs().lacking(lacking(), Arrays.asList(session.getStore().getActiveConfiguration(), "Zzz")), Arrays.asList("Zzz"),
                 "a Retry through a bare store did not keep Zzz as left");
-            assertEquals(retried(held), java.util.Arrays.asList(line, line), "not said once, naming Zzz and the"
+            assertEquals(retried(held), Arrays.asList(line, line), "not said once, naming Zzz and the"
                 + " rename, and again at the Retry that met it still held");
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                support.Reflect.setRun(ui, "autonomySession", null);
+                setupBuilt(null);
                 ui.getAutonomySession().getStore().save();
-                return null;
             });
 
-            for (java.io.File f : new java.io.File[] {file, second})
+            for (File f : new File[] {file, second})
             {
-                String after = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8);
+                String after = DiskState.text(f);
                 assertTrue(after.split("\"" + doomed + "\"", -1).length == 2 && !after.contains(was), "after Retry "
                     + f.getName() + " does not keep the renamed locomotive alone: " + after);
             }
@@ -1150,7 +1113,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             if (held != null) held.close();
             setupBuilt(session);
             second.delete();
-            java.nio.file.Files.write(setupFile.toPath(), setup);
+            Files.write(setupFile.toPath(), setup);
             excludedHere(excluded, true);
             deleteAll(doomed, was);
         }
@@ -1168,31 +1131,29 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String was = "AU again was", name = "AU again renamed";
         final String configuration = session.getStore().getActiveConfiguration();
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final Object excluded = excluded();
         model.newMFXLocomotive(was, 0xCED);
 
         try
         {
             fixture.quiet();
-            excludedHere(new org.json.JSONArray().put(was), true);
+            excludedHere(new JSONArray().put(was), true);
 
-            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+            try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
-                    support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
-                        .invoke(ui.autonomyLifecycle());
+                    lifecycle("forgetUnrepaired");
                     model.renameLoc(was, name);
-                    return null;
                 });
             }
 
             setupBuilt(null);
             assertNotNull(Components.onTheEventThread(ui::getAutonomySession), "precondition: no setup was built");
-            assertEquals(retried(null), java.util.Arrays.asList(line), "not said once, naming the rename");
+            assertEquals(retried(null), Arrays.asList(line), "not said once, naming the rename");
 
-            String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            String after = DiskState.text(file);
             assertTrue(after.contains(name) && !after.contains(was), "Retry over the setup built again did not write"
                 + " the new name: " + after);
         }
@@ -1215,18 +1176,17 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testCancelingTheEditorAfterAnUnsavedRenameKeepsTheNewName() throws Exception
     {
         final String was = "AU cancel was", name = "AU cancel renamed";
-        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
-        final java.lang.reflect.Field open = support.Reflect.field(TrainControlUI.class, "openEditor");
-        final Object before = open.get(ui);
+        final File file = configurationFile(session.getStore().getActiveConfiguration());
+        final Object excluded = excluded();
+        final LayoutEditor before = MainWindow.openEditor(ui);
         final LayoutEditor[] editor = new LayoutEditor[1];
         model.newMFXLocomotive(was, freeAddress(11000));
 
         try
         {
             fixture.quiet();
-            excludedHere(new org.json.JSONArray().put(was), true);
-            SwingUtilities.invokeAndWait(() ->
+            excludedHere(new JSONArray().put(was), true);
+            Components.run(() ->
             {
                 editor[0] = new LayoutEditor(model.getLayout("1 - Main"), 30, ui, 0);
                 editor[0].render();
@@ -1234,30 +1194,30 @@ public class testTheLocomotiveSettingsAutonomyTab
             });
             Components.settle();
             assertTrue(editor[0].isDisplayable() && editor[0].isAutonomyMode(), "precondition: no autonomy editor");
-            open.set(ui, editor[0]);
+            MainWindow.set(ui, "openEditor", editor[0]);
             leftUnsaid(was, name, file);
 
             // An edit of the editor's own, so Cancel asks and puts its snapshot back
-            excludedHere(new org.json.JSONArray().put(name).put(TRAIN), false);
+            excludedHere(new JSONArray().put(name).put(TRAIN), false);
 
             final String confirm = I18n.t("autosetup.ui.confirmExitWithoutSaving");
-            final java.util.List<String> asked;
+            final List<String> asked;
             try (Answering answering = Answering.start(m -> m.contains(confirm)
-                ? Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0])) : Answering.pressAt(0)))
+                ? Answering.press(Questions.YES) : Answering.pressAt(0)))
             {
-                Components.onTheEventThread(() -> support.Reflect.method(LayoutEditor.class, "confirmExit").invoke(editor[0]));
+                Components.run(() -> EditorWindow.call(editor[0], "confirmExit"));
                 Components.settle();
                 asked = answering.asked();
             }
 
-            String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            String after = DiskState.text(file);
             assertTrue(asked.stream().anyMatch(m -> m.contains(confirm)), "precondition: Cancel did not ask: " + asked);
             assertTrue(after.contains(name) && !after.contains(was), "Cancel wrote the old name back: " + after + asked);
         }
         finally
         {
-            open.set(ui, before);
-            if (editor[0] != null) SwingUtilities.invokeAndWait(editor[0]::dispose);
+            MainWindow.set(ui, "openEditor", before);
+            if (editor[0] != null) Components.run(editor[0]::dispose);
             excludedHere(excluded, true);
             deleteAll(was, name);
         }
@@ -1274,8 +1234,8 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testARenameItsFileWasWrittenWithSinceIsNotSaid() throws Exception
     {
         final String a = "AU since one", b = "AU since one renamed", c = "AU since two", d = "AU since two renamed";
-        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(session.getStore().getActiveConfiguration());
+        final Object excluded = excluded();
         final String start = renameWarning();
         model.newMFXLocomotive(a, freeAddress(11000));
         model.newMFXLocomotive(c, freeAddress(11000));
@@ -1283,21 +1243,19 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             fixture.quiet();
-            excludedHere(new org.json.JSONArray().put(a).put(c), true);
+            excludedHere(new JSONArray().put(a).put(c), true);
             leftUnsaid(a, b, file);
             Components.onTheEventThread(() -> model.renameLoc(c, d));
 
-            String now = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            String now = DiskState.text(file);
             assertTrue(now.contains(b) && now.contains(d) && !now.contains("\"" + a + "\""), "precondition: the second"
                 + " rename's save did not write both: " + now);
 
             try (Answering answering = Answering.start(m -> m.contains(start) ? Answering.pressAt(1) : null))
             {
-                Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-                    "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class)
-                    .invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null));
+                Components.run(() -> sayAfterRenames(null));
                 Components.settle();
-                assertEquals(answering.asked(), java.util.Collections.emptyList(), "a rename its file was written with"
+                assertEquals(answering.asked(), Collections.emptyList(), "a rename its file was written with"
                     + " since was said");
             }
         }
@@ -1322,10 +1280,10 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testARenameWhileTheLayoutFolderIsAwayIsRefusedAsNotFound() throws Exception
     {
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final java.io.File layout = new java.io.File(ui.localLayoutPath());
-        final java.io.File away = new java.io.File(layout.getPath() + "-away");
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final File layout = new File(ui.localLayoutPath());
+        final File away = new File(layout.getPath() + "-away");
+        final Object excluded = excluded();
 
         // No setup built and the folder unread this run, then read, then a setup built
         for (int k = 0; k < 3; k++)
@@ -1335,14 +1293,13 @@ public class testTheLocomotiveSettingsAutonomyTab
             final String line = I18n.f("loc.ui.editSetupNotWritten", I18n.f("autosetup.ui.setupIn", layout.getPath()),
                 I18n.t("autosetup.ui.folderNotFound"));
             final Locomotive loc = model.newMFXLocomotive(was, 0xCF0 + k);
-            final java.util.List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
+            final List<Boolean> unchanged = new CopyOnWriteArrayList<>();
 
             try
             {
-                excludedHere(new org.json.JSONArray().put(was), true);
+                excludedHere(new JSONArray().put(was), true);
                 if (!built) setupBuilt(null);
-                if (k == 0) ((java.util.Map<?, ?>) support.Reflect.get(
-                    org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), "read")).clear();
+                if (k == 0) lacking("read").clear();
                 fixture.quiet();
                 assertTrue(layout.renameTo(away), "precondition: the layout folder could not be taken away");
 
@@ -1359,9 +1316,8 @@ public class testTheLocomotiveSettingsAutonomyTab
                     refusedAtSave(loc, name, answering);
                     assertEquals(answering.questions().get(0).buttons.size(), 1, "the refusal offers more than OK");
                     SettingsWindow.press(SettingsWindow.save());
-                    assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Save did not close"
-                        + " the window: " + answering.asked());
-                    assertEquals(answering.asked(), java.util.Arrays.asList(line), "the rename was not said once, with"
+                    assertTrue(SettingsWindow.closes(8000), "Save did not close the window: " + answering.asked());
+                    assertEquals(answering.asked(), Arrays.asList(line), "the rename was not said once, with"
                         + " the setup built: " + built);
                     assertEquals(answering.asked().get(0).split(java.util.regex.Pattern.quote(layout.getPath()), -1)
                         .length, 2, "the refusal does not name the folder once: " + answering.asked());
@@ -1371,13 +1327,12 @@ public class testTheLocomotiveSettingsAutonomyTab
                     if (away.isDirectory()) away.renameTo(layout);
                 }
 
-                assertEquals(unchanged, java.util.Arrays.asList(true), "the rename was made while the folder was away,"
+                assertEquals(unchanged, Arrays.asList(true), "the rename was made while the folder was away,"
                     + " with the setup built: " + built);
-                String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                String after = DiskState.text(file);
                 assertTrue(after.contains(name) && !after.contains(was), "Retry did not write the new name, with the"
                     + " setup built: " + built);
-                if (built) assertTrue(String.valueOf(Components.onTheEventThread(() -> session.stations().getPointProperty(square,
-                    "excludedLocs"))).contains(name), "the setup built kept the old name in memory");
+                if (built) assertTrue(String.valueOf(excluded()).contains(name), "the setup built kept the old name in memory");
             }
             finally
             {
@@ -1418,22 +1373,22 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String configuration = session.getStore().getActiveConfiguration();
         final String path = ui.localLayoutPath();
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final Object excluded = excluded();
         model.newMFXLocomotive(was, uid);
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
+            excludedHere(new JSONArray().put(was), true);
             fixture.quiet();
             if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().editNote().rememberBeforeEdit(
                 session.getStore().snapshotSetup())), "precondition: the note was not kept");
             setupBuilt(null);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            folderHeld(path);
             assertEquals(ui.localLayoutPath(), null, "precondition: the folder is not held");
             renamedByTheModel(was, name);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            folderHeld(null);
 
-            AutonomySession built = Components.onTheEventThread(() -> ui.getAutonomySession());
+            AutonomySession built = Components.onTheEventThread(ui::getAutonomySession);
             assertNotNull(built, "precondition: no setup built");
             String read = String.valueOf(Components.onTheEventThread(() -> built.getStore()
                 .getConfiguration(configuration)));
@@ -1443,13 +1398,19 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            new java.io.File(path, "config/autonomy/setup-before-edit.json").delete();
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            new File(path, "config/autonomy/setup-before-edit.json").delete();
+            folderHeld(null);
             setupBuilt(session);
             forgetLacking();
             excludedHere(excluded, true);
             deleteAll(was, name);
         }
+    }
+
+    /** Holds the layout folder at this path, as at a start that could not read it; null lets it go. */
+    private static void folderHeld(String path) throws Exception
+    {
+        Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
     }
 
     /**
@@ -1463,29 +1424,27 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String was = "AU no setup was", name = "AU no setup renamed";
         final String path = ui.localLayoutPath();
-        final java.io.File setup = new java.io.File(path, "config/autonomy/setup.json");
-        final java.io.File away = new java.io.File(path, "config/autonomy/setup.json.away");
+        final File setup = setupFile();
+        final File away = new File(setup.getPath() + ".away");
         model.newMFXLocomotive(was, 0xCE2);
 
         try
         {
             fixture.quiet();
             setupBuilt(null);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            folderHeld(path);
             renamedByTheModel(was, name);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            folderHeld(null);
             assertTrue(setup.renameTo(away), "precondition: setup.json could not be moved away");
-            assertNotNull(Components.onTheEventThread(() -> ui.getAutonomySession()), "precondition: no setup built");
+            assertNotNull(Components.onTheEventThread(ui::getAutonomySession), "precondition: no setup built");
 
-            assertTrue(((java.util.Map<?, ?>) support.Reflect.get(
-                org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), "folders")).isEmpty(),
+            assertTrue(lacking("folders").isEmpty(),
                 "the folder still owes a rename after reading with no setup");
         }
         finally
         {
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
-            if (away.isFile()) java.nio.file.Files.move(away.toPath(), setup.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            folderHeld(null);
+            if (away.isFile()) Files.move(away.toPath(), setup.toPath(), StandardCopyOption.REPLACE_EXISTING);
             setupBuilt(session);
             forgetLacking();
             deleteAll(was, name);
@@ -1500,31 +1459,27 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testASetupBuiltWithNoneGetsNoneFromTheCheck() throws Exception
     {
-        final String path = ui.localLayoutPath();
-        final java.io.File setup = new java.io.File(path, "config/autonomy/setup.json");
-        final java.io.File away = new java.io.File(path, "config/autonomy/setup.json.away");
-        final java.lang.reflect.Method check = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
+        final File setup = setupFile();
+        final File away = new File(setup.getPath() + ".away");
 
         try
         {
             fixture.quiet();
             setupBuilt(null);
             assertTrue(setup.renameTo(away), "precondition: setup.json could not be moved away");
-            assertNotNull(Components.onTheEventThread(() -> ui.getAutonomySession()), "precondition: no setup built");
+            assertNotNull(Components.onTheEventThread(ui::getAutonomySession), "precondition: no setup built");
             assertFalse(setup.exists(), "precondition: building the setup wrote one");
 
             try (Answering answering = Answering.start(m -> Answering.press(I18n.t("ui.cancel"))))
             {
-                assertEquals(Components.onTheEventThread(() -> check.invoke(ui.autonomyLifecycle(), ui, false)), true,
+                assertEquals(setupTakesEdits(), true,
                     "the check refused: " + answering.asked());
             }
             assertFalse(setup.exists(), "the check created a setup in a folder that had none");
         }
         finally
         {
-            if (away.isFile()) java.nio.file.Files.move(away.toPath(), setup.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (away.isFile()) Files.move(away.toPath(), setup.toPath(), StandardCopyOption.REPLACE_EXISTING);
             setupBuilt(session);
             forgetLacking();
         }
@@ -1540,11 +1495,11 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testTwoSetupsLeftAreNamedQuotedAndJoined() throws Exception
     {
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration), second = configurationFile("Zzz"),
-            setupFile = new java.io.File(ui.localLayoutPath(), "config/autonomy/setup.json");
-        final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
-        final java.util.Locale language = I18n.getLocale();
+        final File file = configurationFile(configuration), second = configurationFile("Zzz"),
+            setupFile = setupFile();
+        final byte[] setup = Files.readAllBytes(setupFile.toPath());
+        final Object excluded = excluded();
+        final Locale language = I18n.getLocale();
         final String[] names = {"AU two named", "AU two named en", "AU two named de"};
         final String[] expected = {"the autonomy setups \u201c" + configuration + "\u201d and \u201cZzz\u201d",
             "die Autonomie-Einrichtungen \u201e" + configuration + "\u201c und \u201eZzz\u201c"};
@@ -1553,18 +1508,16 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             fixture.quiet();
-            excludedHere(new org.json.JSONArray().put(names[0]), true);
-            org.json.JSONObject copy = new org.json.JSONObject(text(file));
-            copy.put("name", "Zzz");
-            java.nio.file.Files.write(second.toPath(), copy.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            excludedHere(new JSONArray().put(names[0]), true);
+            copied(file, "Zzz");
             setupBuilt(null);
 
             for (int k = 0; k < 2; k++)
             {
                 final int at = k;
-                I18n.setLocale(k == 0 ? java.util.Locale.ENGLISH : java.util.Locale.GERMAN);
-                try (java.io.RandomAccessFile one = new java.io.RandomAccessFile(file, "r");
-                    java.io.RandomAccessFile two = new java.io.RandomAccessFile(second, "r"))
+                I18n.setLocale(k == 0 ? Locale.ENGLISH : Locale.GERMAN);
+                try (RandomAccessFile one = new RandomAccessFile(file, "r");
+                    RandomAccessFile two = new RandomAccessFile(second, "r"))
                 {
                     renamedByTheModel(names[at], names[at + 1]);
                 }
@@ -1584,7 +1537,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             setupBuilt(session);
             forgetLacking();
             second.delete();
-            java.nio.file.Files.write(setupFile.toPath(), setup);
+            Files.write(setupFile.toPath(), setup);
             excludedHere(excluded, true);
             deleteAll(names);
         }
@@ -1602,19 +1555,19 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String[] was = {"AU split one", "AU split two"};
         final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
             "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr"};
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
-        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
-        final java.util.Locale language = I18n.getLocale();
-        final java.util.List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final Object excluded = excluded();
+        final File file = configurationFile(session.getStore().getActiveConfiguration());
+        final Locale language = I18n.getLocale();
+        final List<String> lines = new CopyOnWriteArrayList<>();
         model.newMFXLocomotive(was[0], 0xCFA);
         model.newMFXLocomotive(was[1], 0xCFB);
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was[0]).put(was[1]), true);
+            excludedHere(new JSONArray().put(was[0]).put(was[1]), true);
             fixture.quiet();
             setupBuilt(null);
-            I18n.setLocale(java.util.Locale.GERMAN);
+            I18n.setLocale(Locale.GERMAN);
             leftUnsaid(was[0], names[0], file);
             leftUnsaid(was[1], names[1], file);
 
@@ -1654,20 +1607,19 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testADamagedConfigurationIsNamedAtEveryDoorWithoutRetry() throws Exception
     {
-        final java.io.File second = configurationFile("Zzz");
+        final File second = configurationFile("Zzz");
         final String was = "AU damaged was", name = "AU damaged renamed";
         final String why = I18n.f("autosetup.ui.fixUnreadable", second.getPath());
         final String start = renameWarning();
-        final String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         final int address = freeAddress(13000);
-        final java.io.File csv = rows(name, address);
+        final File csv = rows(name, address);
         final Locomotive loc = model.newMFXLocomotive(was, address);
-        final byte[] damaged = "{ \"name\": \"Zzz\", ".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        final byte[] damaged = "{ \"name\": \"Zzz\", ".getBytes(StandardCharsets.UTF_8);
 
         try
         {
             fixture.quiet();
-            java.nio.file.Files.write(second.toPath(), damaged);
+            Files.write(second.toPath(), damaged);
             setupBuilt(null);
 
             try (Answering answering = Answering.start(m -> m.contains(why) ? Answering.pressAt(0) : null))
@@ -1680,22 +1632,20 @@ public class testTheLocomotiveSettingsAutonomyTab
             }
 
             try (Answering answering = Answering.start(m -> m.contains(why) ? Answering.pressAt(0)
-                : m.contains(was) ? Answering.press(yes) : null))
+                : m.contains(was) ? Answering.press(Questions.YES) : null))
             {
-                SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(was, (java.awt.event.MouseEvent) null));
-                assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
-                support.AskingWindows.awaitAnswered();
+                refusedAtDelete(was, answering);
                 assertTrue(answering.asked().get(1).endsWith(why), "the deletion's refusal does not name the file: "
                     + answering.asked());
             }
 
-            java.util.List<String> said = importThroughTheMenu(csv, m -> m.contains(why) ? Answering.pressAt(0)
+            List<String> said = importThroughTheMenu(csv, m -> m.contains(why) ? Answering.pressAt(0)
                 : m.contains(start) ? Answering.pressAt(1) : null, 2, name + ":MERGE");
 
             assertTrue(said.get(said.size() - 1).endsWith(why), "the import's refusal does not name the file: " + said);
             assertTrue(model.getLocByName(was) == loc && model.getLocByName(name) == null, "a refused door renamed or"
                 + " deleted");
-            assertEquals(java.nio.file.Files.readAllBytes(second.toPath()), damaged, "the damaged file was written");
+            assertEquals(Files.readAllBytes(second.toPath()), damaged, "the damaged file was written");
         }
         finally
         {
@@ -1718,26 +1668,24 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testASetupFromANewerTrainControlIsSaidTranslated() throws Exception
     {
-        final java.io.File setupFile = new java.io.File(ui.localLayoutPath(), "config/autonomy/setup.json");
-        final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
+        final File setupFile = setupFile();
+        final byte[] setup = Files.readAllBytes(setupFile.toPath());
         final String was = "AU newer was", name = "AU newer renamed";
         final String why = I18n.t("autosetup.ui.errorCompanionVersion");
         final Locomotive loc = model.newMFXLocomotive(was, freeAddress(13000));
-        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
         try
         {
             fixture.quiet();
-            java.nio.file.Files.write(setupFile.toPath(), new org.json.JSONObject(text(setupFile)).put("version", 999)
-                .toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Files.write(setupFile.toPath(), DiskState.json(setupFile).put("version", 999)
+                .toString(2).getBytes(StandardCharsets.UTF_8));
             setupBuilt(null);
-            log.addHandler(tap);
+
+            final List<String> logged;
 
             try (Answering answering = Answering.start(m -> m.contains(why) ? Answering.pressAt(0) : null))
             {
-                refusedAtSave(loc, name, answering);
+                logged = loggedDuring(() -> refusedAtSave(loc, name, answering));
                 SettingsWindow.closeIfOpen();
                 assertTrue(answering.asked().get(0).endsWith(why), "the refusal does not say a newer TrainControl wrote"
                     + " the setup: " + answering.asked());
@@ -1750,9 +1698,8 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            log.removeHandler(tap);
             SettingsWindow.closeIfOpen();
-            java.nio.file.Files.write(setupFile.toPath(), setup);
+            Files.write(setupFile.toPath(), setup);
             setupBuilt(session);
             forgetLacking();
             deleteAll(was, name);
@@ -1774,9 +1721,9 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 0, "the exit asked though the"
                 + " file was free");
-            assertTrue(text(file).contains(name) && !text(file).contains(was), "the exit did not write the rename");
+            assertTrue(renamedIn(file, was, name), "the exit did not write the rename");
 
-            String exit = support.SourceOf.withoutComments(support.SourceOf.declaration(
+            String exit = SourceOf.withoutComments(SourceOf.declaration(
                 "private void WindowClosed(java.awt.event.WindowEvent evt)"));
             int at = exit.indexOf("writeRenamesBeforeExit(this, databaseSaved)");
             int saved = exit.indexOf("databaseSaved |= why == null");
@@ -1800,23 +1747,20 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String was = "AU exit held was", name = "AU exit held renamed";
         final String gone = "AU exit dropped was", dropped = "AU exit dropped renamed";
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
+        final File file = configurationFile(configuration);
         final String question = I18n.t("ui.exitRenamesNotWritten"), retry = I18n.t("ui.exitSaveRetry");
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final Object excluded = excluded();
         final Locomotive loc = model.newMFXLocomotive(was, 0xCF6), other = model.newMFXLocomotive(gone, 0xCF7);
-        final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final AtomicInteger said = new AtomicInteger();
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was).put(gone), true);
+            excludedHere(new JSONArray().put(was).put(gone), true);
             leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name)),
                 file);
 
-            java.util.List<Answering.Question> asked;
-            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+            List<Answering.Question> asked;
+            try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
                 asked = atExit(m ->
                 {
@@ -1828,27 +1772,28 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(asked.size(), 2, "not asked while held and again at the Retry that met it still held");
             assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getParent()
-                + java.io.File.separator) && asked.get(0).message.contains(unbroken(name) + ": " + unbroken(file.getName())),
+                + File.separator) && asked.get(0).message.contains(unbroken(name) + ": " + unbroken(file.getName())),
                 "the question does not name the folder, then the new name and the file: " + asked.get(0).message);
-            assertEquals(asked.get(0).buttons, java.util.Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
+            assertEquals(asked.get(0).buttons, Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
             assertEquals(asked.get(0).startsOn, retry, "Retry is not the default");
-            assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the rename");
+            assertTrue(renamedIn(file, was, name), "Retry did not write the rename");
 
             leftAtTheDoor(other, dropped, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration),
                 unbroken(dropped)), file);
-            log.addHandler(tap);
-            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+
+            final List<String> logged;
+
+            try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
-                asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
+                logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 1,
+                    "Exit Anyway was not asked once"));
             }
 
-            assertEquals(asked.size(), 1, "Exit Anyway was not asked once");
             assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + dropped)),
                 "Exit Anyway did not log the rename it dropped: " + logged);
         }
         finally
         {
-            log.removeHandler(tap);
             forgetLacking();
             excludedHere(excluded, false);
             deleteAll(was, name, gone, dropped);
@@ -1867,30 +1812,28 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
             "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
-        final java.io.File away = new java.io.File(new java.io.File(ui.localLayoutPath()).getParentFile(),
+        final File away = new File(new File(ui.localLayoutPath()).getParentFile(),
             "AU out of reach");
-        final java.util.Locale language = I18n.getLocale();
-        final java.util.List<String> split = new java.util.concurrent.CopyOnWriteArrayList<>();
-        final java.util.concurrent.atomic.AtomicInteger areas = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        java.util.List<Answering.Question> asked;
+        final Locale language = I18n.getLocale();
+        final List<String> split = new CopyOnWriteArrayList<>();
+        final AtomicInteger areas = new AtomicInteger();
 
         assertFalse(away.exists(), "precondition: " + away + " exists");
         forgetLacking();
         for (String name : names)
         {
-            new org.traincontrol.automationui.AutonomyCompanionStore(away).repairs().lacks(lacking(),
-                java.util.Arrays.asList("Main"), name + " was", name);
+            new AutonomyCompanionStore(away).repairs().lacks(lacking(),
+                Arrays.asList("Main"), name + " was", name);
         }
-        log.addHandler(tap);
+
+        final List<String> logged;
+
         try
         {
-            I18n.setLocale(java.util.Locale.GERMAN);
-            asked = atExit(m -> Answering.pressAt(1), true, dialog ->
+            I18n.setLocale(Locale.GERMAN);
+            logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.pressAt(1), true, dialog ->
             {
-                for (javax.swing.JTextArea area : Components.all(dialog, javax.swing.JTextArea.class,
+                for (JTextArea area : Components.all(dialog, JTextArea.class,
                     a -> a.getText().contains(away.getPath())))
                 {
                     areas.incrementAndGet();
@@ -1904,21 +1847,19 @@ public class testTheLocomotiveSettingsAutonomyTab
                             if (at < 0 || row(area, at) != row(area, at + name.length() - 1)) split.add(name);
                         }
                     }
-                    catch (javax.swing.text.BadLocationException e)
+                    catch (BadLocationException e)
                     {
                         split.add(e.toString());
                     }
                 }
-            });
+            }).size(), 1, "not asked once"));
         }
         finally
         {
             I18n.setLocale(language);
-            log.removeHandler(tap);
             forgetLacking();
         }
 
-        assertEquals(asked.size(), 1, "not asked once");
         assertEquals(areas.get(), 1, "precondition: no one text area holds the list, so no row was checked");
         assertTrue(split.isEmpty(), "the German exit question splits these across two lines: " + split);
         assertTrue(logged.stream().anyMatch(line -> line.contains(away.getPath()) && line.contains(String.join(", ",
@@ -1936,21 +1877,21 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testTheExitQuestionNamesEachFolderOnceAndTheLocomotiveFirst() throws Exception
     {
-        final java.io.File base = new java.io.File(ui.localLayoutPath()).getParentFile();
-        final java.io.File one = new java.io.File(base, "AU reach one"), two = new java.io.File(base, "AU reach two");
-        final java.util.List<String> days = java.util.Arrays.asList("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun");
+        final File base = new File(ui.localLayoutPath()).getParentFile();
+        final File one = new File(base, "AU reach one"), two = new File(base, "AU reach two");
+        final List<String> days = Arrays.asList("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun");
         final String[] shown = new String[1];
         final int[] box = new int[3];
 
         forgetLacking();
-        new org.traincontrol.automationui.AutonomyCompanionStore(one).repairs().lacks(lacking(), days, "AU one was", "AU one");
-        new org.traincontrol.automationui.AutonomyCompanionStore(two).repairs().lacks(lacking(), java.util.Arrays.asList("Main"),
+        new AutonomyCompanionStore(one).repairs().lacks(lacking(), days, "AU one was", "AU one");
+        new AutonomyCompanionStore(two).repairs().lacks(lacking(), Arrays.asList("Main"),
             "AU two was", "AU two");
         try
         {
             atExit(m -> Answering.pressAt(1), true, dialog ->
             {
-                javax.swing.JTextArea area = Components.all(dialog, javax.swing.JTextArea.class,
+                JTextArea area = Components.all(dialog, JTextArea.class,
                     a -> a.getText().contains(one.getPath())).get(0);
 
                 shown[0] = area.getText().replace('\u00A0', ' ');
@@ -1964,11 +1905,11 @@ public class testTheLocomotiveSettingsAutonomyTab
             forgetLacking();
         }
 
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        lines.add(new java.io.File(one, "config/autonomy").getPath() + java.io.File.separator);
+        List<String> lines = new ArrayList<>();
+        lines.add(new File(one, "config/autonomy").getPath() + File.separator);
         for (String day : days) lines.add("AU one: configuration-" + day + ".json");
         lines.add("");
-        lines.add(new java.io.File(two, "config/autonomy").getPath() + java.io.File.separator);
+        lines.add(new File(two, "config/autonomy").getPath() + File.separator);
         lines.add("AU two: configuration-Main.json");
         assertEquals(shown[0], String.join("\n", lines), "the Details list");
         assertTrue(box[0] > box[1] && (box[0] - box[1]) % box[2] == 0, "the box at " + box[0] + " px is not whole "
@@ -1976,7 +1917,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /** The row `offset` of `area` is laid out on, by its top. */
-    private static int row(javax.swing.JTextArea area, int offset) throws javax.swing.text.BadLocationException
+    private static int row(JTextArea area, int offset) throws BadLocationException
     {
         return area.modelToView(javax.swing.text.Utilities.getRowStart(area, offset)).y;
     }
@@ -1989,7 +1930,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testNothingLeftAsksNothingAtExit() throws Exception
     {
-        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
+        final File file = configurationFile(session.getStore().getActiveConfiguration());
         final long stamp = file.lastModified() - 60000;
 
         forgetLacking();
@@ -2008,26 +1949,16 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testAnUnsavedDatabaseLeavesTheRenamesUnwrittenAtExit() throws Exception
     {
         final String was = "AU unsaved was", name = "AU unsaved renamed";
-        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
         withARenameLeftUnwritten(was, name, 0xCF8, file ->
         {
-            log.addHandler(tap);
-            try
-            {
-                assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")), false, d -> { }).size(), 0, "the exit"
-                    + " asked with the database unsaved");
-                assertTrue(text(file).contains(was) && !text(file).contains(name), "the exit wrote the new name though"
-                    + " the database keeps the old");
-                assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + name)),
-                    "the rename left unwritten was not logged: " + logged);
-            }
-            finally
-            {
-                log.removeHandler(tap);
-            }
+            final List<String> logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")),
+                false, d -> { }).size(), 0, "the exit asked with the database unsaved"));
+
+            assertTrue(DiskState.text(file).contains(was) && !DiskState.text(file).contains(name), "the exit wrote the"
+                + " new name though the database keeps the old");
+            assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + name)),
+                "the rename left unwritten was not logged: " + logged);
         });
     }
 
@@ -2043,18 +1974,18 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         withARenameLeftUnwritten(was, name, 0xCF9, file ->
         {
-            java.util.List<Answering.Question> asked;
-            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+            List<Answering.Question> asked;
+            try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
                 asked = atExit(m -> Answering.press(I18n.t("ui.exitSaveRetry")), true, dialog ->
                 {
                     closeQuietly(held);
-                    dialog.dispatchEvent(new java.awt.event.WindowEvent(dialog, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                    dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING));
                 });
             }
 
             assertEquals(asked.size(), 1, "not asked once while the file was held");
-            assertTrue(text(file).contains(name) && !text(file).contains(was), "closing the question did not retry");
+            assertTrue(renamedIn(file, was, name), "closing the question did not retry");
         });
     }
 
@@ -2078,7 +2009,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 0, "the exit asked though the"
                     + " file was free");
-                assertTrue(text(file).contains(name) && !text(file).contains(was), "the exit did not write the rename"
+                assertTrue(renamedIn(file, was, name), "the exit did not write the rename"
                     + " into the layout no longer open");
             }
             finally
@@ -2102,9 +2033,9 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         withARenameLeftUnwritten(was, name, 0xCFD, file ->
         {
-            java.io.File layout = file.getParentFile().getParentFile().getParentFile();
-            java.io.File away = new java.io.File(layout.getPath() + "-away");
-            java.util.List<Answering.Question> asked;
+            File layout = file.getParentFile().getParentFile().getParentFile();
+            File away = new File(layout.getPath() + "-away");
+            List<Answering.Question> asked;
 
             assertTrue(layout.renameTo(away), "precondition: the layout folder could not be taken away");
             try
@@ -2123,7 +2054,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             assertEquals(asked.size(), 1, "not asked once while the folder was gone");
             assertTrue(asked.get(0).message.contains(I18n.t("ui.exitRenamesFolderGone")), "the question does not say"
                 + " the folder cannot be found: " + asked.get(0).message);
-            assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry once the folder was back did not"
+            assertTrue(renamedIn(file, was, name), "Retry once the folder was back did not"
                 + " write the rename");
         });
     }
@@ -2150,45 +2081,47 @@ public class testTheLocomotiveSettingsAutonomyTab
         return I18n.f("loc.ui.editSetupNotWritten", named(configuration), I18n.t("autosetup.ui.fixHeldFiles"));
     }
 
-    /** Says what renames left through `sayAfterRenames`, with `said` first, on the event thread; answered meanwhile. */
+    /** One of the methods by which the window keeps its setup in step with the locomotives; no driver has it. */
+    private static <T> T lifecycle(String method, Object... args)
+    {
+        return Reflect.call(AutonomyLifecycle.class, ui.autonomyLifecycle(), method, args);
+    }
+
+    private static void sayAfterRenames(String said)
+    {
+        lifecycle("sayAfterRenames", ui, said, Collections.emptyList(), null);
+    }
+
+    /** Whether the setup's files can take an edit of the locomotives, asked as a door asks before it makes one. */
+    private static boolean setupTakesEdits()
+    {
+        return Components.onTheEventThread(() -> lifecycle("setupTakesLocomotiveEdits", ui, false));
+    }
+
+    /** Says what renames left, with `said` first, on the event thread; answered meanwhile. */
     private static void say(String said) throws Exception
     {
-        java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                say.invoke(ui.autonomyLifecycle(), ui, said, java.util.Collections.emptyList(), null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
-        support.AskingWindows.awaitAnswered();
+        Components.run(() -> sayAfterRenames(said));
+        Questions.awaitAnswered();
     }
 
     /**
      * Renames `loc` to `name` as a door does once the setup passed its check, `file` taken between the check and the
      * repair, the door's `line` answered OK: a rename left unwritten.
      */
-    private static void leftAtTheDoor(Locomotive loc, String name, String line, java.io.File file) throws Exception
+    private static void leftAtTheDoor(Locomotive loc, String name, String line, File file) throws Exception
     {
         fixture.quiet();
-        assertEquals(Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class).invoke(ui.autonomyLifecycle(), ui,
-            false)), Boolean.TRUE, "precondition: the check refused");
+        assertEquals(setupTakesEdits(), true, "precondition: the check refused");
 
-        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r");
+        try (RandomAccessFile held = new RandomAccessFile(file, "r");
             Answering answering = Answering.start(m -> m.contains(renameWarning()) ? Answering.press(I18n.t("ui.ok"))
                 : null))
         {
-            Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-                "forgetUnrepaired").invoke(ui.autonomyLifecycle()));
+            lifecycle("forgetUnrepaired");
             renamedByTheModel(loc.getName(), name);
             say(null);
-            assertEquals(answering.asked(), java.util.Arrays.asList(line), "precondition: the held rename was not said");
+            assertEquals(answering.asked(), Arrays.asList(line), "precondition: the held rename was not said");
         }
     }
 
@@ -2196,13 +2129,13 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static void withARenameLeftUnwritten(String was, String name, int address, Unwritten body) throws Exception
     {
         final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+        final File file = configurationFile(configuration);
+        final Object excluded = excluded();
         final Locomotive loc = model.newMFXLocomotive(was, address);
 
         try
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
+            excludedHere(new JSONArray().put(was), true);
             leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name)),
                 file);
             body.run(file);
@@ -2217,37 +2150,45 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     private interface Unwritten
     {
-        void run(java.io.File file) throws Exception;
+        void run(File file) throws Exception;
+    }
+
+    /** What the model logs while this runs. */
+    private static List<String> loggedDuring(Components.Action work) throws Exception
+    {
+        final List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        final Handler tap = LogTap.messagesInto(logged);
+        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
+
+        log.addHandler(tap);
+
+        try
+        {
+            work.run();
+        }
+        finally
+        {
+            log.removeHandler(tap);
+        }
+
+        return logged;
     }
 
     /** The exit's write of what renames left, answered by `rule`; what it asked. */
-    private static java.util.List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule)
+    private static List<Answering.Question> atExit(Function<String, Answering.Answer> rule)
         throws Exception
     {
         return atExit(rule, true, d -> { });
     }
 
     /** As above, after a database save that worked or not, `look` seeing each question first. */
-    private static java.util.List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule,
+    private static List<Answering.Question> atExit(Function<String, Answering.Answer> rule,
         boolean databaseSaved, java.util.function.Consumer<javax.swing.JDialog> look) throws Exception
     {
-        java.lang.reflect.Method write = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
-
         try (Answering answering = Answering.start(rule).looking(look))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    write.invoke(ui.autonomyLifecycle(), ui, databaseSaved);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
-            support.AskingWindows.awaitAnswered();
+            Components.run(() -> lifecycle("writeRenamesBeforeExit", ui, databaseSaved));
+            Questions.awaitAnswered();
 
             return answering.questions();
         }
@@ -2258,7 +2199,16 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         typedAtSave(loc, name);
         assertTrue(answering.awaitAsked(1, 15000), "the refusal was not said: " + answering.asked());
-        support.AskingWindows.awaitAnswered();
+        Questions.awaitAnswered();
+        Components.settle();
+    }
+
+    /** Deletes the locomotive as Control+Delete does, which `answering` answers at the question and at the refusal. */
+    private static void refusedAtDelete(String name, Answering answering)
+    {
+        SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(name, null));
+        assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
+        Questions.awaitAnswered();
         Components.settle();
     }
 
@@ -2270,45 +2220,40 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     private static void typedAtSave(Locomotive loc, String field, String text) throws Exception
     {
-        assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.values()[0], null),
+        assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
             "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
         SettingsWindow.type(field, text);
         SettingsWindow.press(SettingsWindow.save());
     }
+
     /** Forgets what the window's record says its files lack, so one claim's leftovers never reach the next. */
     private static void forgetLacking() throws Exception
     {
-        Object record = lacking();
-
-        for (String map : new String[] {"files", "folders"})
-        {
-            ((java.util.Map<?, ?>) support.Reflect.get(
-                org.traincontrol.automationui.SetupRepairs.Lacking.class, record, map)).clear();
-        }
+        for (String map : new String[] {"files", "folders"}) lacking(map).clear();
     }
 
     /** The window's record of what its setups' files lack. */
-    private static org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
+    private static SetupRepairs.Lacking lacking() throws Exception
     {
-        return (org.traincontrol.automationui.SetupRepairs.Lacking) support.Reflect.get(
-            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
+        return (SetupRepairs.Lacking) Reflect.get(AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 
-    private static String text(java.io.File file) throws java.io.IOException
+    /** One of that record's maps. */
+    private static Map<?, ?> lacking(String map) throws Exception
     {
-        return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        return (Map<?, ?>) Reflect.get(SetupRepairs.Lacking.class, lacking(), map);
     }
 
-    private static void closeQuietly(java.io.Closeable closing)
+    private static void closeQuietly(Closeable closing)
     {
         try
         {
             closing.close();
         }
-        catch (java.io.IOException e)
+        catch (IOException e)
         {
-            throw new java.io.UncheckedIOException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -2316,59 +2261,42 @@ public class testTheLocomotiveSettingsAutonomyTab
      * Says what renames left through `sayAfterRenames`, pressing Retry at the rename warning, letting `held` go (null:
      * none) as it is said the second time; what was said.
      */
-    private static java.util.List<String> retried(java.io.Closeable held) throws Exception
+    private static List<String> retried(Closeable held) throws Exception
     {
-        final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger said = new AtomicInteger();
 
-        try (java.io.Closeable holding = held; Answering answering = Answering.start(m ->
+        try (Closeable holding = held; Answering answering = Answering.start(m ->
         {
             if (!m.contains(renameWarning())) return null;
 
-            if (held != null && said.incrementAndGet() == 2)
-            {
-                try
-                {
-                    held.close();
-                }
-                catch (java.io.IOException e)
-                {
-                    throw new java.io.UncheckedIOException(e);
-                }
-            }
+            if (held != null && said.incrementAndGet() == 2) closeQuietly(held);
 
             return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
         }))
         {
-            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-                "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    say.invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            SwingUtilities.invokeLater(() -> sayAfterRenames(null));
             assertTrue(answering.awaitAsked(held == null ? 1 : 2, 15000), "the renames were not said: "
                 + answering.asked());
-            support.AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
             Components.settle();
 
             return answering.asked();
         }
     }
 
+    /** The square's excluded locomotives, for {@link #excludedHere} to put back. */
+    private static Object excluded()
+    {
+        return Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
+    }
+
     /** Sets the square's excluded locomotives on the event thread, and saves the setup when `save`. */
     private static void excludedHere(Object value, boolean save)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(square, "excludedLocs", value);
             if (save) session.getStore().save();
-            return null;
         });
     }
 
@@ -2379,9 +2307,30 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /** The file this configuration of the railway is kept in. */
-    private static java.io.File configurationFile(String configuration)
+    private static File configurationFile(String configuration)
     {
-        return new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-" + configuration + ".json");
+        return new File(ui.localLayoutPath(), "config/autonomy/configuration-" + configuration + ".json");
+    }
+
+    /** The file the railway's setup itself is kept in. */
+    private static File setupFile()
+    {
+        return new File(ui.localLayoutPath(), "config/autonomy/setup.json");
+    }
+
+    /** Writes a configuration's file again beside it as a configuration of this name. */
+    private static void copied(File configuration, String name) throws IOException
+    {
+        Files.write(configurationFile(name).toPath(), DiskState.json(configuration).put("name", name).toString(2)
+            .getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether the file has the new name and nowhere the old one. */
+    private static boolean renamedIn(File file, String was, String name) throws IOException
+    {
+        String text = DiskState.text(file);
+
+        return text.contains(name) && !text.contains(was);
     }
 
     /** Renames `loc` to `name` (types `text` in `field`) at Save, which closes the window; `answering` answers it. */
@@ -2393,70 +2342,54 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static void savedWith(Locomotive loc, String field, String text, Answering answering) throws Exception
     {
         typedAtSave(loc, field, text);
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Save did not close the"
-            + " window: " + answering.asked());
+        assertTrue(SettingsWindow.closes(8000), "Save did not close the window: " + answering.asked());
     }
 
     /** Renames through the model alone, which no door refuses (OB-537), on the event thread. */
     private static void renamedByTheModel(String from, String to)
     {
-        Components.onTheEventThread(() ->
-        {
-            model.renameLoc(from, to);
-            return null;
-        });
+        Components.run(() -> model.renameLoc(from, to));
     }
 
     /** Renames through the model alone, as no door does, while `file` is held: a record that no door has said. */
-    private static void leftUnsaid(String from, String to, java.io.File file) throws Exception
+    private static void leftUnsaid(String from, String to, File file) throws Exception
     {
-        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
+        try (RandomAccessFile held = new RandomAccessFile(file, "r"))
         {
-            Components.onTheEventThread(() ->
-            {
-                model.renameLoc(from, to);
-                return null;
-            });
+            renamedByTheModel(from, to);
         }
 
-        assertFalse(((java.util.Collection<?>) support.Reflect.get(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
+        assertFalse(((java.util.Collection<?>) Reflect.get(AutonomyLifecycle.class,
             ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
     }
 
     /** Puts `built` in the window as the setup it has built, null as none, as a user's first opening would. */
     private static void setupBuilt(AutonomySession built)
     {
-        Components.onTheEventThread(() ->
-        {
-            support.Reflect.setRun(ui, "autonomySession", built);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(ui, "autonomySession", built));
     }
 
     /** Imports `file` through Locomotives > Import from CSV, Import pressed and the finishing message closed; what was said. */
-    private static java.util.List<String> importThroughTheMenu(java.io.File file, String unrepaired) throws Exception
+    private static List<String> importThroughTheMenu(File file, String unrepaired) throws Exception
     {
         return importThroughTheMenu(file, message -> message.contains(unrepaired) ? Answering.pressAt(1) : null, 2,
             null);
     }
 
     /** As above, each question answered by `rule`, done once `asks` were asked; a duplicate's `pick` clicked first. */
-    private static java.util.List<String> importThroughTheMenu(java.io.File file,
-        java.util.function.Function<String, Answering.Answer> rule, int asks, String pick) throws Exception
+    private static List<String> importThroughTheMenu(File file,
+        Function<String, Answering.Answer> rule, int asks, String pick) throws Exception
     {
         try (Answering answering = Answering.start(rule).looking(d ->
         {
-            javax.swing.AbstractButton b = pick == null ? null
-                : Components.named(d, pick, javax.swing.AbstractButton.class);
+            AbstractButton b = pick == null ? null
+                : Components.named(d, pick, AbstractButton.class);
             if (b != null) b.doClick();
         }))
         {
             answering.choosing(file);
 
-            javax.swing.JMenuItem door = (javax.swing.JMenuItem) support.Reflect.get(TrainControlUI.class, ui,
-                "importLocsFromCSVMenuItem");
-
-            SwingUtilities.invokeLater(door::doClick);
+            Components.press(MainWindow.part(ui, "importLocsFromCSVMenuItem"));
 
             assertTrue(answering.awaitAsked(asks, 30000), "the import did not finish: " + answering.asked());
 
@@ -2467,13 +2400,13 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /** A file of one mfx locomotive row, as Export to CSV writes it. */
-    private static java.io.File rows(String name, int address) throws Exception
+    private static File rows(String name, int address) throws Exception
     {
-        java.io.File file = java.io.File.createTempFile("tc-locs", ".csv");
+        File file = File.createTempFile("tc-locs", ".csv");
 
-        java.nio.file.Files.write(file.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
+        Files.write(file.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
             + "Start Year,End Year,RailwayName,Notes\n" + name + ",,MFX," + address + ",0,0:00:00,0,0,,\n")
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            .getBytes(StandardCharsets.UTF_8));
 
         return file;
     }

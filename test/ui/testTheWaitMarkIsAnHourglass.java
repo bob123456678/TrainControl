@@ -2,17 +2,26 @@ package ui;
 
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.app.StartupSplash;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.LoadingSpinner;
+import support.Components;
 import support.Display;
-import support.Reflect;
+import support.Pixels;
+import support.ProgramConstants;
 import support.SourceOf;
 
 /**
@@ -25,86 +34,50 @@ import support.SourceOf;
  */
 public class testTheWaitMarkIsAnHourglass
 {
-
     /** The application's look and feel; a bare Swing window would be drawn in Metal, not as the operator sees it. */
     @BeforeClass
     public static void theApplicationsLookAndFeel()
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless())
-        {
-            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
-        }
+        if (!GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
+
     /** Frames in one drain-and-turn cycle - LoadingSpinner draws two of them per loop: asked of the spinner. */
-    private static final int CYCLE = spinnerConstant("CYCLE_FRAMES");
+    private static final int CYCLE = ProgramConstants.integer(LoadingSpinner.class, "CYCLE_FRAMES");
 
     /** Milliseconds one frame lasts: asked of the spinner. */
-    private static final int FRAME_MS = spinnerConstant("FRAME_MS");
-
-    /** One of LoadingSpinner's private constants, read by reflection. */
-    private static int spinnerConstant(String name)
-    {
-        try
-        {
-            java.lang.reflect.Field field = Reflect.field(LoadingSpinner.class, name);
-
-            return field.getInt(null);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("LoadingSpinner has no " + name + " to ask", e);
-        }
-    }
+    private static final int FRAME_MS = ProgramConstants.integer(LoadingSpinner.class, "FRAME_MS");
 
     /** Big enough that a few pixels of antialiasing either way cannot change a count materially. */
     private static final int SIZE = 240;
 
     /** Paints the mark `frames` frames into its cycle, offscreen, on white. */
-    private BufferedImage shoot(int frames) throws Exception
+    private BufferedImage shoot(int frames)
     {
-        LoadingSpinner mark = new LoadingSpinner();
-        mark.setSize(SIZE, SIZE);
-
-        for (int i = 0; i < frames; i++)
-        {
-            mark.advanceOneFrame();
-        }
-
-        BufferedImage out = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
-
-        Graphics2D g = out.createGraphics();
-        g.setColor(Color.WHITE);
-        g.fillRect(0, 0, SIZE, SIZE);
-        mark.paint(g);
-        g.dispose();
-
-        return out;
+        return shoot(frames, SIZE);
     }
 
-    /** Counts the non-white pixels in the upper or lower half. */
+    /** The same in a square of this many pixels. */
+    private BufferedImage shoot(int frames, int size)
+    {
+        LoadingSpinner mark = new LoadingSpinner();
+
+        for (int i = 0; i < frames; i++) mark.advanceOneFrame();
+
+        return Pixels.on(Color.WHITE, mark, size, size);
+    }
+
+    /** Counts the gray pixels of any darkness, clear of the antialiased edge, in the upper or lower half. */
     private int ink(BufferedImage shot, boolean top)
     {
-        int from = top ? 0 : SIZE / 2;
-        int to = top ? SIZE / 2 : SIZE;
+        BufferedImage half = shot.getSubimage(0, top ? 0 : SIZE / 2, SIZE, SIZE / 2);
 
-        int count = 0;
+        return Pixels.count(half, rgb -> (rgb >> 16 & 0xFF) < 230 && (rgb >> 8 & 0xFF) < 230 && (rgb & 0xFF) < 230);
+    }
 
-        for (int y = from; y < to; y++)
-        {
-            for (int x = 0; x < SIZE; x++)
-            {
-                int rgb = shot.getRGB(x, y);
-
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-
-                // Gray of any darkness; the threshold is clear of the antialiased edge.
-                if (r < 230 && g < 230 && b < 230) count++;
-            }
-        }
-
-        return count;
+    /** All the sand in the glass, with the glass itself. */
+    private int ink(BufferedImage shot)
+    {
+        return ink(shot, true) + ink(shot, false);
     }
 
     /** The mark draws something, and it is gray rather than the black the turning arc used. */
@@ -113,20 +86,12 @@ public class testTheWaitMarkIsAnHourglass
     {
         BufferedImage shot = shoot(0);
 
-        int drawn = ink(shot, true) + ink(shot, false);
+        int drawn = ink(shot);
 
         assertTrue(drawn > 500, "the wait mark drew almost nothing: " + drawn + " pixels");
 
         // Not black: look at the DARKEST pixel, since black with alpha composites to gray on white.
-        int darkest = 255;
-
-        for (int y = 0; y < SIZE; y++)
-        {
-            for (int x = 0; x < SIZE; x++)
-            {
-                darkest = Math.min(darkest, shot.getRGB(x, y) & 0xFF);
-            }
-        }
+        int darkest = Pixels.colors(shot, rgb -> true).keySet().stream().mapToInt(rgb -> rgb & 0xFF).min().getAsInt();
 
         assertTrue(darkest > 80, "the wait mark is drawing too dark to be called grey: " + darkest);
     }
@@ -145,22 +110,13 @@ public class testTheWaitMarkIsAnHourglass
     @Test
     public void testTheSandIsConserved() throws Exception
     {
-        int[] frames = {0, 12, 25, 37, 49};
-
-        int[] totals = new int[frames.length];
-
-        for (int i = 0; i < frames.length; i++)
-        {
-            BufferedImage shot = shoot(frames[i]);
-
-            totals[i] = ink(shot, true) + ink(shot, false);
-        }
-
         int smallest = Integer.MAX_VALUE;
         int largest = 0;
 
-        for (int total : totals)
+        for (int frames : new int[] {0, 12, 25, 37, 49})
         {
+            int total = ink(shoot(frames));
+
             smallest = Math.min(smallest, total);
             largest = Math.max(largest, total);
         }
@@ -191,7 +147,7 @@ public class testTheWaitMarkIsAnHourglass
         BufferedImage first = shoot(0);
         BufferedImage later = shoot(20);
 
-        int different = support.Pixels.differing(first, later);
+        int different = Pixels.differing(first, later);
 
         assertTrue(different > 200, "the wait mark is not moving: " + different + " pixels differ");
     }
@@ -231,23 +187,23 @@ public class testTheWaitMarkIsAnHourglass
         // A frame is built but never shown, so this needs a graphics environment.
         Display.needed("building a frame needs a display");
 
-        final javax.swing.JFrame frame = new javax.swing.JFrame("MT-182");
-        final javax.swing.JPanel inside = new javax.swing.JPanel();
+        final JFrame frame = new JFrame("MT-182");
+        final JPanel inside = new JPanel();
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 frame.setSize(1200, 800);
                 frame.add(inside);
             });
 
             // The mistake, stated as the platform states it.
-            assertNull(javax.swing.SwingUtilities.getWindowAncestor(frame),
+            assertNull(SwingUtilities.getWindowAncestor(frame),
                 "precondition: a top-level frame reports a window ancestor, so this whole class of "
                 + "mistake would not arise and this test is about nothing");
 
-            assertEquals(javax.swing.SwingUtilities.getWindowAncestor(inside), frame,
+            assertEquals(SwingUtilities.getWindowAncestor(inside), frame,
                 "precondition: a panel inside the frame does not report it, so the fixture is wrong");
 
             // What the panel's own helper must answer for each.  CODE ONLY: the fix's javadoc describes the mistake.
@@ -264,7 +220,7 @@ public class testTheWaitMarkIsAnHourglass
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> frame.dispose());
+            Components.run(() -> frame.dispose());
         }
     }
 
@@ -334,44 +290,49 @@ public class testTheWaitMarkIsAnHourglass
         assertEquals(LoadingSpinner.frameAt(-5), 0, "a clock that went backwards is not handled");
     }
 
-    /** Puts the mark in the window, 200 square, and shows it. */
-    private static void showInAWindow(final javax.swing.JFrame window, final LoadingSpinner mark) throws Exception
+    /** A window 200 square on screen, holding the mark. */
+    private static JFrame showInAWindow(LoadingSpinner mark)
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        return Components.onTheEventThread(() ->
         {
+            JFrame window = new JFrame();
+
             window.getContentPane().add(mark);
             window.setSize(200, 200);
             window.setVisible(true);
+
+            return window;
         });
+    }
+
+    private static int frameNow(LoadingSpinner mark)
+    {
+        return Components.onTheEventThread(mark::currentFrame);
     }
 
     /** The timer really does drive it: `shoot` advances frames by hand, so the tests above pass with a dead timer. */
     @Test(timeOut = 30000)
     public void testTheTimerActuallyRuns() throws Exception
     {
-        final javax.swing.JFrame window = new javax.swing.JFrame();
         final LoadingSpinner mark = new LoadingSpinner();
+        final JFrame window = showInAWindow(mark);
 
         try
         {
-            showInAWindow(window, mark);
-
-            int started = mark.currentFrame();
+            int started = frameNow(mark);
 
             // Long enough for several frames at 60ms, without making the suite wait.
             Thread.sleep(500);
 
-            final int[] now = new int[1];
+            int now = frameNow(mark);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> now[0] = mark.currentFrame());
-
-            assertTrue(now[0] != started,
-                "the wait mark is on frame " + now[0] + " half a second after it was on frame "
+            assertTrue(now != started,
+                "the wait mark is on frame " + now + " half a second after it was on frame "
                 + started + " - nothing is driving it, so it is a still picture on screen");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(window::dispose);
+            Components.run(window::dispose);
         }
     }
 
@@ -381,45 +342,18 @@ public class testTheWaitMarkIsAnHourglass
     {
         int big = 900;
 
-        LoadingSpinner mark = new LoadingSpinner();
-        mark.setSize(big, big);
+        Rectangle glass = Pixels.bounds(shoot(0, big), rgb -> (rgb & 0xFFFFFF) < 0xF0F0F0);
 
-        java.awt.image.BufferedImage out =
-            new java.awt.image.BufferedImage(big, big, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        assertTrue(glass != null, "nothing was drawn at all, so the measurement below means nothing");
 
-        Graphics2D g = out.createGraphics();
-        g.setColor(Color.WHITE);
-        g.fillRect(0, 0, big, big);
-        mark.paint(g);
-        g.dispose();
-
-        int top = -1;
-        int bottom = -1;
-
-        for (int y = 0; y < big; y++)
-        {
-            for (int x = 0; x < big; x++)
-            {
-                if ((out.getRGB(x, y) & 0xFFFFFF) < 0xF0F0F0)
-                {
-                    if (top < 0) top = y;
-
-                    bottom = y;
-                    break;
-                }
-            }
-        }
-
-        assertTrue(top >= 0, "nothing was drawn at all, so the measurement below means nothing");
-
-        int drawn = bottom - top + 1;
+        int drawn = glass.height;
 
         assertTrue(drawn <= 160,
             "the glass is " + drawn + " pixels tall in a 900px panel - it grows with the space it is "
             + "given, so covering a whole track diagram draws an enormous hourglass");
 
         // And it is still centered in that space.
-        int middle = (top + bottom) / 2;
+        int middle = (glass.y + glass.y + glass.height - 1) / 2;
 
         assertTrue(Math.abs(middle - big / 2) <= 4,
             "the glass sits at " + middle + " in a " + big + "px panel rather than the middle");
@@ -444,35 +378,19 @@ public class testTheWaitMarkIsAnHourglass
     @Test(timeOut = 30000)
     public void testABlockedEventThreadDoesNotFreezeTheSand() throws Exception
     {
-        final javax.swing.JFrame window = new javax.swing.JFrame();
         final LoadingSpinner mark = new LoadingSpinner();
+        final JFrame window = showInAWindow(mark);
 
         try
         {
-            showInAWindow(window, mark);
-
-            final int[] before = new int[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> before[0] = mark.currentFrame());
+            int before = frameNow(mark);
 
             // The event thread held, exactly as a diagram build holds it.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    Thread.sleep(500);
-                }
-                catch (InterruptedException stop)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            });
+            Components.run(() -> Thread.sleep(500));
 
-            final int[] after = new int[1];
+            int after = frameNow(mark);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> after[0] = mark.currentFrame());
-
-            int moved = Math.floorMod(after[0] - before[0], CYCLE * 2);
+            int moved = Math.floorMod(after - before, CYCLE * 2);
 
             // 500ms is a little over eight frames at 60ms. A counter would manage one or two.
             assertTrue(moved >= 5,
@@ -482,7 +400,7 @@ public class testTheWaitMarkIsAnHourglass
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(window::dispose);
+            Components.run(window::dispose);
         }
     }
 
@@ -502,7 +420,7 @@ public class testTheWaitMarkIsAnHourglass
         BufferedImage firstCycle = shoot(midDrain);
         BufferedImage secondCycle = shoot(midDrain + CYCLE);
 
-        int different = support.Pixels.differing(firstCycle, secondCycle);
+        int different = Pixels.differing(firstCycle, secondCycle);
 
         // A few pixels may differ from antialiasing; a rotated drain differs by far more than that.
         assertTrue(different < 60,
@@ -528,7 +446,7 @@ public class testTheWaitMarkIsAnHourglass
             BufferedImage before = shoot(seam[0]);
             BufferedImage after = shoot(seam[1]);
 
-            int different = support.Pixels.differing(before, after);
+            int different = Pixels.differing(before, after);
 
             // A few pixels may differ from antialiasing on the rotated path.
             assertTrue(different < 60,
@@ -559,57 +477,21 @@ public class testTheWaitMarkIsAnHourglass
         }
 
         // AND IT HAS NOWHERE TO KEEP ONE: a class with no state cannot hold a window between calls.
-        assertEquals(org.traincontrol.gui.app.StartupSplash.class.getDeclaredFields().length, 0,
+        assertEquals(StartupSplash.class.getDeclaredFields().length, 0,
             "StartupSplash has state again, which is what a window it can close later needs");
 
         // AND WHAT IT HANDS OVER IS SOMETHING A WINDOW CAN WEAR.
-        final javax.swing.JPanel[] built = new javax.swing.JPanel[1];
+        final JPanel built = Components.onTheEventThread(() -> StartupSplash.panel("probe"));
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            built[0] = org.traincontrol.gui.app.StartupSplash.panel("probe"));
+        assertNotNull(built, "no notice was built");
 
-        assertNotNull(built[0], "no notice was built");
-
-        assertFalse(java.awt.Window.class.isAssignableFrom(
-                org.traincontrol.gui.app.StartupSplash.class.getMethod("panel", String.class).getReturnType()),
+        assertFalse(Window.class.isAssignableFrom(
+                StartupSplash.class.getMethod("panel", String.class).getReturnType()),
             "the notice is handed over as a window again");
 
-        assertTrue(saysAndSpins(built[0], "probe"),
+        assertTrue(Components.find(built, JLabel.class, label -> "probe".equals(label.getText())) != null
+                && Components.find(built, LoadingSpinner.class, null) != null,
             "the notice does not carry both the message and a spinner, so a slow connect shows either "
             + "a bare spinner - which says only \"wait\" - or words with nothing moving");
-    }
-
-    private boolean saysAndSpins(java.awt.Container where, String message)
-    {
-        boolean says = false;
-        boolean spins = false;
-
-        java.util.Deque<java.awt.Component> pending = new java.util.ArrayDeque<>();
-        pending.push(where);
-
-        while (!pending.isEmpty())
-        {
-            java.awt.Component c = pending.pop();
-
-            if (c instanceof javax.swing.JLabel && message.equals(((javax.swing.JLabel) c).getText()))
-            {
-                says = true;
-            }
-
-            if (c instanceof org.traincontrol.gui.widgets.LoadingSpinner)
-            {
-                spins = true;
-            }
-
-            if (c instanceof java.awt.Container)
-            {
-                for (java.awt.Component child : ((java.awt.Container) c).getComponents())
-                {
-                    pending.push(child);
-                }
-            }
-        }
-
-        return says && spins;
     }
 }

@@ -1,15 +1,30 @@
 package ui;
 
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import javax.swing.AbstractButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -25,14 +40,26 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.TimetableTab;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.Display;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.Questions;
 import support.Reflect;
+import support.RouteListDoors;
+import support.Scenario;
+import support.TestStation;
 
 /**
  * The timetable's right-click menu and its Execute button, used as the operator uses them: a right-click on an entry's
@@ -56,24 +83,24 @@ public class testTheTimetableAnswersItsMenu
 
     private static final long PATIENCE_MS = 10000;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the timetable tab needs a display");
+        Display.needed("the timetable tab needs a display");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
 
-        for (int turn = 0; turn < 2; turn++) SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(2);
 
         if (ui.getActiveDiagramConfiguration() == null)
         {
@@ -82,7 +109,7 @@ public class testTheTimetableAnswersItsMenu
 
             if (active == null) throw new SkipException("no autonomy configuration on the snapshot");
 
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
+            Components.run(() -> ui.getAutonomyViewerPanel().load(active, false));
 
             assertTrue(Components.waitFor(() -> ui.getActiveDiagramConfiguration() != null, PATIENCE_MS),
                 "precondition: the snapshot's configuration did not load");
@@ -98,12 +125,7 @@ public class testTheTimetableAnswersItsMenu
     {
         try
         {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+            if (ui != null) Components.run(() -> ui.dispose());
 
             if (model != null)
             {
@@ -192,11 +214,11 @@ public class testTheTimetableAnswersItsMenu
     {
         twoEntries(true);
 
-        final java.util.Locale language = I18n.getLocale();
+        final Locale language = I18n.getLocale();
 
         try
         {
-            I18n.setLocale(java.util.Locale.GERMAN);
+            I18n.setLocale(Locale.GERMAN);
             twoEntries(false);
 
             assertTrue(Components.waitFor(() -> pendingOn(1).equals("Wartet auf Start +6s"), PATIENCE_MS), "in German the"
@@ -218,7 +240,7 @@ public class testTheTimetableAnswersItsMenu
     {
         List<TimetablePath> entries = twoEntries(true);
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        try (Answering answering = pressing("ui.yes"))
         {
             press(onRow(1), "timetable.ui.menuDeleteEntry");
 
@@ -252,17 +274,6 @@ public class testTheTimetableAnswersItsMenu
         assertEquals(railway().getTimetable(), entries, "Delete Entry answered No changed the timetable");
     }
 
-    /**
-     * Restart Timetable, answered Yes, marks every entry as not yet run, so the next run starts from the top.
-     *
-     * MUTATION: in `TimetableTab.restartTimetable`, take out `this.ui.getModel().getAutoLayout().resetTimetable();`.
-     */
-    @Test
-    public void testRestartTimetableMarksEveryEntryUnrun() throws Exception
-    {
-        restartsFromTheTop(-1);
-    }
-
     /** Restart Timetable answered Yes over two entries run, entry `unrun` (none at -1) marked as not yet run again. */
     private void restartsFromTheTop(int unrun) throws Exception
     {
@@ -270,7 +281,7 @@ public class testTheTimetableAnswersItsMenu
 
         if (unrun >= 0) entries.get(unrun).setExecutionTime(0);
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        try (Answering answering = pressing("ui.yes"))
         {
             press(onRow(0), "timetable.ui.menuRestartTimetable");
 
@@ -296,7 +307,7 @@ public class testTheTimetableAnswersItsMenu
     {
         twoEntries(false);
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try (Answering answering = pressingOk())
         {
             press(onRow(0), "timetable.ui.menuRestartTimetable");
 
@@ -339,7 +350,8 @@ public class testTheTimetableAnswersItsMenu
      * A journey captured after Restart Timetable is recorded with no delay, as the tab shows once the timetable is
      * restarted again: the entry before it has not run (OB-638).
      *
-     * MUTATION: take the gap after every entry in `TimetableRun.addTimetableEntry`.
+     * MUTATION: take the gap after every entry in `TimetableRun.addTimetableEntry`; or, in
+     * `TimetableTab.restartTimetable`, take out `resetTimetable()`, and no entry is marked as not yet run.
      */
     @Test
     public void testAJourneyCapturedAfterRestartTimetableHasNoDelay() throws Exception
@@ -361,7 +373,7 @@ public class testTheTimetableAnswersItsMenu
 
         assertTrue(Components.waitFor(() -> rows() == 3, PATIENCE_MS), "the journey was not captured: " + rows() + " rows");
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        try (Answering answering = pressing("ui.yes"))
         {
             press(onRow(2), "timetable.ui.menuRestartTimetable");
 
@@ -394,7 +406,7 @@ public class testTheTimetableAnswersItsMenu
 
         assertTrue(savedEntries() > 0, "precondition: the setup in the layout's folder holds no timetable to clear");
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        try (Answering answering = pressing("ui.yes"))
         {
             press(onRow(0), "timetable.ui.menuClearTimetable");
 
@@ -439,13 +451,9 @@ public class testTheTimetableAnswersItsMenu
     {
         railway().setTimetable(new ArrayList<>());
 
-        final AbstractButton execute = executeButton();
-
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try (Answering answering = pressingOk())
         {
-            Components.select(execute);
-
-            Components.press(execute);
+            pressExecute();
 
             assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Execute Timetable said nothing");
 
@@ -454,7 +462,7 @@ public class testTheTimetableAnswersItsMenu
             Components.settle();
         }
 
-        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after saying there is"
+        assertTrue(isOffered("executeTimetable"), "Execute Timetable is greyed after saying there is"
             + " nothing to run, and nothing gives it back");
     }
 
@@ -486,14 +494,10 @@ public class testTheTimetableAnswersItsMenu
             : I18n.f("timetable.ui.infoLocomotiveMustBeMovedToStartFacing", TRAIN, start, I18n.t("autosetup.ui.facing"
                 + facing));
 
-        final AbstractButton execute = executeButton();
-
         // Yes to the warning about armed conditional routes, which the snapshot's routes may raise first; OK to the rest
         try (Answering answering = yesToTheArmedRoutes())
         {
-            Components.select(execute);
-
-            Components.press(execute);
+            pressExecute();
 
             assertTrue(Components.waitFor(() -> answering.asked().contains(expected), PATIENCE_MS),
                 "Execute Timetable did not say where the train must be put: " + answering.asked());
@@ -504,7 +508,7 @@ public class testTheTimetableAnswersItsMenu
         assertTrue(railway().getActiveLocomotives().isEmpty(), "Execute Timetable sent a train after saying the first"
             + " one is not at its start: " + railway().getActiveLocomotives());
 
-        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after its refusal");
+        assertTrue(isOffered("executeTimetable"), "Execute Timetable is greyed after its refusal");
     }
 
     /**
@@ -565,7 +569,7 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testExecuteTimetableHoldsToTheRouteListOverTheHandSwitches() throws Exception
     {
-        support.RouteListDoors.HandSwitched.runAndRead(ui, true, "Execute Timetable", () -> runFromThePlatform());
+        RouteListDoors.HandSwitched.runAndRead(ui, true, "Execute Timetable", () -> runFromThePlatform());
     }
 
     /**
@@ -582,23 +586,19 @@ public class testTheTimetableAnswersItsMenu
 
         final String armed = "TT menu armed";
 
-        assertTrue(model.newRoute(armed, new ArrayList<>(), 0, org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED,
+        assertTrue(model.newRoute(armed, new ArrayList<>(), 0, Route.s88Triggers.CLEAR_THEN_OCCUPIED,
             false, null), "precondition: no route made");
 
-        ((org.traincontrol.marklin.MarklinRoute) model.getRoute(armed)).enable();
+        ((MarklinRoute) model.getRoute(armed)).enable();
 
         // Asked once a session: forget an earlier Yes
-        Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", false);
+        MainWindow.set(ui, "conditionalRouteWarningShown", false);
 
         powerOn();
 
-        final AbstractButton execute = executeButton();
-
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
+        try (Answering answering = pressing("ui.no"))
         {
-            Components.select(execute);
-
-            Components.press(execute);
+            pressExecute();
 
             assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Execute Timetable did not ask about the armed route");
 
@@ -613,7 +613,7 @@ public class testTheTimetableAnswersItsMenu
 
         assertTrue(railway().getActiveLocomotives().isEmpty(), "Execute Timetable sent a train after No");
 
-        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after the warning was"
+        assertTrue(isOffered("executeTimetable"), "Execute Timetable is greyed after the warning was"
             + " declined, and nothing gives it back");
     }
 
@@ -634,9 +634,9 @@ public class testTheTimetableAnswersItsMenu
 
         Reflect.setRun(ui, "stagingFlowActive", true);
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try (Answering answering = pressingOk())
         {
-            pressTheHandler();
+            pressAtOnce("executeTimetableActionPerformed");
 
             assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Execute Timetable said nothing while the trains run");
 
@@ -650,7 +650,7 @@ public class testTheTimetableAnswersItsMenu
         }
 
         // Grayed while the trains run (D420); the run's end gives it back, as Return Home's end turn does
-        SwingUtilities.invokeAndWait(ui::refreshWhatWaitsForTheTrains);
+        Components.run(() -> ui.refreshWhatWaitsForTheTrains());
 
         assertTrue(railway().getActiveLocomotives().isEmpty(), "Execute Timetable sent a train while others were still"
             + " stopping");
@@ -673,13 +673,12 @@ public class testTheTimetableAnswersItsMenu
 
         final TimetablePath entry = railway().getTimetable().get(0);
         final Point before = railway().getLocomotiveLocation(model.getLocByName(TRAIN));
-        final AbstractButton execute = executeButton();
-        final List<Object> stop = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Object> stop = Collections.synchronizedList(new ArrayList<>());
 
         powerOn();
 
         // On the run's thread: the stop as its door takes it, and its worker waited out
-        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
+        beforeATimetableRuns(() ->
         {
             try
             {
@@ -695,7 +694,7 @@ public class testTheTimetableAnswersItsMenu
                         return refused.getMessage();
                     }
                 }));
-                stop.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+                stop.add(theStopIsDone());
             }
             catch (RuntimeException | AssertionError e)
             {
@@ -707,10 +706,9 @@ public class testTheTimetableAnswersItsMenu
 
         try (Answering answering = yesToTheArmedRoutes())
         {
-            Components.select(execute);
-            Components.press(execute);
+            pressExecute();
 
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(execute::isEnabled), 60000),
+            assertTrue(Components.waitFor(() -> isOffered("executeTimetable"), 60000),
                 "the timetable did not finish");
 
             Components.settle();
@@ -718,7 +716,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
+            beforeATimetableRuns(null);
         }
 
         asked.remove(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"));
@@ -728,22 +726,8 @@ public class testTheTimetableAnswersItsMenu
         assertTrue(!entry.isExecuted() && railway().getActiveLocomotives().isEmpty()
             && before.equals(railway().getLocomotiveLocation(model.getLocByName(TRAIN))),
             "Graceful Stop was pressed once Execute Timetable offered it, and its run sent the train all the same");
-        assertTrue(Components.onTheEventThread(() -> ((AbstractButton) field("startAutonomy")).isEnabled()
-            && !((AbstractButton) field("gracefulStop")).isEnabled()), "the buttons did not come back after the stop");
+        assertTrue(runButtons().subList(0, 2).equals(Arrays.asList(true, false)), "the buttons did not come back after the stop");
         assertTrue(asked.isEmpty(), "the timetable that stopped said " + asked);
-    }
-
-    /** A field of the window, by name. */
-    private static Object field(String name)
-    {
-        try
-        {
-            return Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
     }
 
     /**
@@ -762,41 +746,11 @@ public class testTheTimetableAnswersItsMenu
         // Non-atomic over unmeasured track and trains: the gate has to write the safe setting, and say so in the log
         railway().setAtomicRoutes(false);
 
-        final String boom = "TT menu gate failure";
+        final String prefix = Questions.before(I18n.t("autolayout.warnAtomicRoutesKeptOn"), "{0}");
 
-        final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
-
-        final String prefix = key.substring(0, key.indexOf("{0}"));
-
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-
-        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-
-        final java.util.logging.Handler failing = new java.util.logging.Handler()
-        {
-            @Override
-            public void publish(java.util.logging.LogRecord record)
-            {
-                if (record.getMessage() != null && record.getMessage().startsWith(prefix) && logged.isEmpty())
-                {
-                    logged.add(record.getMessage());
-
-                    throw new IllegalStateException(boom);
-                }
-            }
-
-            @Override
-            public void flush()
-            {
-            }
-
-            @Override
-            public void close()
-            {
-            }
-        };
-
-        final AbstractButton execute = executeButton();
+        final AtomicBoolean failed = new AtomicBoolean();
+        final Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
+        final Handler failing = LogTap.failingAt(prefix, failed);
 
         assertTrue(!railway().fit().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every track has a length,"
             + " so the gate has nothing to say");
@@ -805,11 +759,9 @@ public class testTheTimetableAnswersItsMenu
 
         try (Answering answering = yesToTheArmedRoutes())
         {
-            Components.select(execute);
+            pressExecute();
 
-            Components.press(execute);
-
-            assertTrue(Components.waitFor(() -> !logged.isEmpty(), PATIENCE_MS), "the gate did not fail, or was not"
+            assertTrue(Components.waitFor(failed::get, PATIENCE_MS), "the gate did not fail, or was not"
                 + " logged: " + answering.asked());
 
             Components.settle();
@@ -822,7 +774,7 @@ public class testTheTimetableAnswersItsMenu
         assertTrue(railway().getActiveLocomotives().isEmpty() && !way.isEmpty(), "Execute Timetable ran after its gate"
             + " failed");
 
-        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after its gate failed");
+        assertTrue(isOffered("executeTimetable"), "Execute Timetable is greyed after its gate failed");
 
         assertFalse(railway().isRunning(), "the failed gate left the railway claimed with no run");
     }
@@ -837,16 +789,13 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testATimetableRunHoldsTheRunButtonsUntilItEnds() throws Exception
     {
-        final List<Boolean> during = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Boolean> during = Collections.synchronizedList(new ArrayList<>());
 
-        final Runnable hook = () -> during.addAll(Components.onTheEventThread(() ->
+        beforeATimetableRuns(() ->
         {
-            List<Boolean> now = new ArrayList<>(runButtons());
-            now.add(((AbstractButton) field("returnHomeButton")).isEnabled());
-            return now;
-        }));
-
-        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", hook);
+            during.addAll(runButtons());
+            during.add(isOffered("returnHomeButton"));
+        });
 
         try
         {
@@ -854,7 +803,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
+            beforeATimetableRuns(null);
         }
 
         Components.settle();
@@ -875,20 +824,13 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testAProgramsStartInExecuteTimetablesGapIsRefused() throws Exception
     {
-        final int[] claims = {-1, -1};
+        final List<Integer> claims = Collections.synchronizedList(new ArrayList<>());
 
-        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
+        beforeATimetableRuns(() ->
         {
-            try
-            {
-                claims[0] = (Integer) Reflect.get(Layout.class, railway(), "claims");
-                railway().runLocomotives();
-                claims[1] = (Integer) Reflect.get(Layout.class, railway(), "claims");
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            claims.add(claimsOnTheRailway());
+            railway().runLocomotives();
+            claims.add(claimsOnTheRailway());
         });
 
         try
@@ -897,15 +839,20 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
+            beforeATimetableRuns(null);
         }
 
         Components.settle();
 
-        assertTrue(claims[0] > 0, "precondition: the program's start was not made in the timetable's gap");
-        assertEquals(claims[1], claims[0], "a program's start was given the railway Execute Timetable had claimed");
+        assertTrue(!claims.isEmpty() && claims.get(0) > 0, "precondition: the program's start was not made in the timetable's gap");
+        assertEquals(claims.get(1), claims.get(0), "a program's start was given the railway Execute Timetable had claimed");
         assertEquals(runButtons(), AT_REST, "the run buttons once the timetable ended (Start, Graceful Stop, Execute"
             + " Timetable)");
+    }
+
+    private static int claimsOnTheRailway()
+    {
+        return Components.onTheEventThread(() -> (Integer) Reflect.get(Layout.class, railway(), "claims"));
     }
 
     /**
@@ -921,19 +868,19 @@ public class testTheTimetableAnswersItsMenu
 
         final TimetablePath entry = railway().getTimetable().get(0);
         final Point before = railway().getLocomotiveLocation(model.getLocByName(TRAIN));
-        final List<Object> ended = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Object> ended = Collections.synchronizedList(new ArrayList<>());
         final List<String> asked;
 
         powerOn();
 
-        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
+        beforeATimetableRuns(() ->
         {
             try
             {
-                Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, false);
+                thePowerIs(false);
                 ended.add(model.waitForPowerState(false, PATIENCE_MS));
-                Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui));
-                ended.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+                Components.run(() -> MainWindow.call(ui, "forceEndAutonomy"));
+                ended.add(theStopIsDone());
             }
             catch (Exception | AssertionError e)
             {
@@ -943,7 +890,7 @@ public class testTheTimetableAnswersItsMenu
 
         try (Answering answering = yesToTheArmedRoutes())
         {
-            pressTheHandler();
+            pressAtOnce("executeTimetableActionPerformed");
 
             assertTrue(Components.waitFor(() -> ended.size() == 2 && runButtons().equals(AT_REST),
                 60000), "the timetable did not finish after Force End: " + ended);
@@ -953,8 +900,8 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
-            Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, true);
+            beforeATimetableRuns(null);
+            thePowerIs(true);
             powerOn();
         }
 
@@ -978,12 +925,12 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testExecuteTimetablePressedTwiceAtOnceRunsOnce() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger runs = new AtomicInteger();
         final List<String> asked = pressedTwiceAtOnce("executeTimetableActionPerformed", runs::incrementAndGet,
             answering -> { });
 
         assertEquals(runs.get(), 1, "two presses at once ran the timetable " + runs.get() + " times");
-        assertEquals(asked, java.util.Collections.singletonList(I18n.t(
+        assertEquals(asked, Collections.singletonList(I18n.t(
             "autolayout.ui.errorWaitForActiveLocomotivesToStop")), "the second press did not say to wait, once");
         assertEquals(runButtons(), AT_REST, "the run buttons once the timetable ended (Start, Graceful Stop, Execute"
             + " Timetable)");
@@ -1022,7 +969,7 @@ public class testTheTimetableAnswersItsMenu
      */
     private static void refusedWhileTheRunIsHeld(String second, String unsaid, String when) throws Exception
     {
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch held = new CountDownLatch(1);
 
         try
         {
@@ -1042,13 +989,13 @@ public class testTheTimetableAnswersItsMenu
     }
 
     /** A run's hook that holds it until `held` is counted down, or the patience runs out. */
-    private static Runnable awaiting(java.util.concurrent.CountDownLatch held)
+    private static Runnable awaiting(CountDownLatch held)
     {
         return () ->
         {
             try
             {
-                held.await(PATIENCE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                held.await(PATIENCE_MS, TimeUnit.MILLISECONDS);
             }
             catch (InterruptedException e)
             {
@@ -1062,29 +1009,21 @@ public class testTheTimetableAnswersItsMenu
      * hook, answering OK; `meanwhile` looks before the run is waited out with the buttons back.  Gives what was asked.
      */
     private static List<String> pressedTwiceAtOnce(String second, Runnable beforeTheRun,
-        java.util.function.Consumer<Answering> meanwhile) throws Exception
+        Consumer<Answering> meanwhile) throws Exception
     {
         timetableFromThePlatform();
 
         final TimetablePath entry = railway().getTimetable().get(0);
-        final Object warned = field("conditionalRouteWarningShown");
+        final Object warned = MainWindow.part(ui, "conditionalRouteWarningShown");
 
         powerOn();
 
-        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) beforeTheRun);
-        Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", true);
+        beforeATimetableRuns(beforeTheRun);
+        MainWindow.set(ui, "conditionalRouteWarningShown", true);
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try (Answering answering = pressingOk())
         {
-            Components.onTheEventThread(() ->
-            {
-                for (String handler : new String[] {"executeTimetableActionPerformed", second})
-                {
-                    Reflect.method(TrainControlUI.class, handler, java.awt.event.ActionEvent.class).invoke(ui,
-                        new Object[] {null});
-                }
-                return null;
-            });
+            pressAtOnce("executeTimetableActionPerformed", second);
 
             meanwhile.accept(answering);
 
@@ -1097,8 +1036,8 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
-            Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", warned);
+            beforeATimetableRuns(null);
+            MainWindow.set(ui, "conditionalRouteWarningShown", warned);
         }
     }
 
@@ -1108,9 +1047,14 @@ public class testTheTimetableAnswersItsMenu
     /** Whether Start, Graceful Stop and Execute Timetable are offered, read on the event thread. */
     private static List<Boolean> runButtons()
     {
-        return Components.onTheEventThread(() -> Arrays.asList(((AbstractButton) field("startAutonomy")).isEnabled(),
-            ((AbstractButton) field("gracefulStop")).isEnabled(), ((AbstractButton) field("executeTimetable"))
-            .isEnabled()));
+        return Components.onTheEventThread(() -> Arrays.asList(isOffered("startAutonomy"), isOffered("gracefulStop"),
+            isOffered("executeTimetable")));
+    }
+
+    /** Whether this button of the window can be pressed. */
+    private static boolean isOffered(String button)
+    {
+        return Components.onTheEventThread(() -> MainWindow.control(ui, button).isEnabled());
     }
 
     /**
@@ -1163,7 +1107,7 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testAnErrorDuringAnEntrySaysWhichEntryItStoppedAt() throws Exception
     {
-        final org.traincontrol.base.Locomotive train = model.getLocByName(TRAIN);
+        final Locomotive train = model.getLocByName(TRAIN);
 
         for (int more = 0; more < 2; more++)
         {
@@ -1190,14 +1134,12 @@ public class testTheTimetableAnswersItsMenu
 
         try (Answering answering = yesToTheArmedRoutes())
         {
-            Components.select(execute);
-
-            Components.press(execute);
+            pressExecute();
 
             assertTrue(Components.waitFor(() -> answering.asked().contains(said), 60000), "the timetable did not say"
                 + " where it stopped: " + answering.asked() + " for a path of " + way.size() + " edges");
 
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(execute::isEnabled), PATIENCE_MS),
+            assertTrue(Components.waitFor(() -> isOffered("executeTimetable"), PATIENCE_MS),
                 "Execute Timetable is not given back after the run gave up");
 
             assertTrue(Components.waitFor(() -> !railway().isRunning(), PATIENCE_MS), "the run did not end");
@@ -1218,7 +1160,7 @@ public class testTheTimetableAnswersItsMenu
     {
         final String first = ui.getActiveDiagramConfiguration();
         final String second = "TT menu other";
-        final javax.swing.JToggleButton capture = (javax.swing.JToggleButton) field("timetableCapture");
+        final JToggleButton capture = MainWindow.part(ui, "timetableCapture");
 
         try (Answering answering = Answering.start(message ->
             message.equals(I18n.t("autosetup.ui.promptConfigurationName")) ? Answering.type(second) : null))
@@ -1272,11 +1214,7 @@ public class testTheTimetableAnswersItsMenu
     /** Loads a configuration as choosing it does, and waits until the window runs it. */
     private static void loaded(String name) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.getAutonomyViewerPanel().load(name, false);
-            return null;
-        });
+        Components.run(() -> ui.getAutonomyViewerPanel().load(name, false));
 
         assertTrue(Components.waitFor(() -> name.equals(ui.getActiveDiagramConfiguration()), PATIENCE_MS),
             "precondition: " + name + " did not load");
@@ -1298,15 +1236,15 @@ public class testTheTimetableAnswersItsMenu
 
         final JTable table = timetableTable();
 
-        final java.awt.Rectangle second = Components.onTheEventThread(() -> table.getCellRect(1, 1, true));
+        final Rectangle second = Components.onTheEventThread(() -> table.getCellRect(1, 1, true));
 
-        final java.awt.event.MouseEvent onSecond = clickAt(table, second.x + 4, (int) second.getCenterY());
+        final MouseEvent onSecond = clickAt(table, second.x + 4, (int) second.getCenterY());
 
         assertEquals(ui.getTimetableIndexAtCursor(onSecond), 1, "the second row's click reads another row");
 
         assertSame(ui.getTimetableEntryAtCursor(onSecond), entries.get(1), "the second row's click reads another entry");
 
-        final java.awt.event.MouseEvent below = clickAt(table, second.x + 4, second.y + 20 * second.height);
+        final MouseEvent below = clickAt(table, second.x + 4, second.y + 20 * second.height);
 
         assertEquals(ui.getTimetableIndexAtCursor(below), -1, "a click below the last row reads a row");
 
@@ -1317,17 +1255,19 @@ public class testTheTimetableAnswersItsMenu
         assertEquals(ui.getTimetableEntryAtCursor(null), null, "no click reads an entry");
     }
 
-    private static java.awt.event.MouseEvent clickAt(JTable table, int x, int y)
+    private static MouseEvent clickAt(JTable table, int x, int y)
     {
-        return new java.awt.event.MouseEvent(table, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
-            x, y, 1, true, java.awt.event.MouseEvent.BUTTON3);
+        return new MouseEvent(table, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+            x, y, 1, true, MouseEvent.BUTTON3);
     }
 
-    /** Presses Execute Timetable's handler, which a greyed button would not take, on the event thread. */
-    private static void pressTheHandler() throws Exception
+    /** Runs these handlers of the window in one event-thread turn, which grayed buttons would not. */
+    private static void pressAtOnce(String... handlers)
     {
-        Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "executeTimetableActionPerformed",
-            java.awt.event.ActionEvent.class).invoke(ui, new Object[] {null}));
+        Components.run(() ->
+        {
+            for (String handler : handlers) MainWindow.press(ui, handler);
+        });
     }
 
     /** Puts the train on the platform and makes its timetable one journey to the far station, accessories set the other way. */
@@ -1364,6 +1304,18 @@ public class testTheTimetableAnswersItsMenu
         return way;
     }
 
+    /** Has a timetable run do this first, on its own thread with the railway claimed; null for nothing. */
+    private static void beforeATimetableRuns(Runnable first) throws Exception
+    {
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", first);
+    }
+
+    /** Waits, in a run held back, until the stop pressed is done. */
+    private static boolean theStopIsDone()
+    {
+        return Components.waitFor(() -> !Boolean.TRUE.equals(MainWindow.<Object>part(ui, "stopUnderWay")), PATIENCE_MS);
+    }
+
     /** The same, and presses Execute Timetable, and waits for the run to end. */
     private static List<Edge> runFromThePlatform() throws Exception
     {
@@ -1375,19 +1327,15 @@ public class testTheTimetableAnswersItsMenu
 
         powerOn();
 
-        final AbstractButton execute = executeButton();
-
         try (Answering answering = yesToTheArmedRoutes())
         {
-            Components.select(execute);
-
-            Components.press(execute);
+            pressExecute();
 
             assertTrue(Components.waitFor(entry::isExecuted, 60000), "the timetable's entry did not run: "
                 + answering.asked());
 
             assertTrue(Components.waitFor(() -> railway.getActiveLocomotives().isEmpty()
-                && Components.onTheEventThread(execute::isEnabled), 60000), "the timetable did not finish");
+                && isOffered("executeTimetable"), 60000), "the timetable did not finish");
         }
 
         return way;
@@ -1396,7 +1344,7 @@ public class testTheTimetableAnswersItsMenu
     /** What the path sets, accessory by accessory, in path order. */
     private static Map<String, Accessory.accessorySetting> settingsAlong(List<Edge> path)
     {
-        Map<String, Accessory.accessorySetting> settings = new java.util.LinkedHashMap<>();
+        Map<String, Accessory.accessorySetting> settings = new LinkedHashMap<>();
 
         for (Edge e : path) settings.putAll(e.getConfigCommands());
 
@@ -1404,6 +1352,18 @@ public class testTheTimetableAnswersItsMenu
     }
 
     // ---------------------------------------------------------------- the fixture
+
+    /** Presses the button with this text on every question. */
+    private static Answering pressing(String key)
+    {
+        return Answering.start(message -> Answering.press(I18n.t(key)));
+    }
+
+    /** Presses the first button on every question: OK, where the program only says something. */
+    private static Answering pressingOk()
+    {
+        return Answering.start(message -> Answering.pressAt(0));
+    }
 
     /** Yes to the warning about armed conditional routes, which the snapshot's routes may raise; OK to the rest. */
     private static Answering yesToTheArmedRoutes()
@@ -1417,6 +1377,12 @@ public class testTheTimetableAnswersItsMenu
         if (!model.getPowerState()) model.go();
 
         assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power is not on");
+    }
+
+    /** Has the simulated station report the power on or off, as its answer to a command would. */
+    private static void thePowerIs(boolean on)
+    {
+        Reflect.call(MarklinControlStation.class, model, "setPowerState", on);
     }
 
     private static Layout railway()
@@ -1448,7 +1414,7 @@ public class testTheTimetableAnswersItsMenu
 
         railway().setTimetable(entries);
 
-        Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+        Reflect.call(TimetableTab.class, ui.timetableTab(), "repaintTimetable");
 
         assertTrue(Components.waitFor(() -> rows() == 2, PATIENCE_MS), "precondition: the tab shows " + rows()
             + " rows, not the two entries");
@@ -1458,14 +1424,7 @@ public class testTheTimetableAnswersItsMenu
 
     private static JTable timetableTable()
     {
-        try
-        {
-            return (JTable) Reflect.get(TrainControlUI.class, ui, "timetable");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return MainWindow.part(ui, "timetable");
     }
 
     private static int rows()
@@ -1482,16 +1441,13 @@ public class testTheTimetableAnswersItsMenu
 
         Components.settle();
 
-        final java.awt.Rectangle cell = Components.onTheEventThread(() -> table.getCellRect(row, 1, true));
+        final Rectangle cell = Components.onTheEventThread(() -> table.getCellRect(row, 1, true));
 
-        SwingUtilities.invokeLater(() -> table.dispatchEvent(new java.awt.event.MouseEvent(table,
-            java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, cell.x + 4, (int) cell.getCenterY(),
-            1, true, java.awt.event.MouseEvent.BUTTON3)));
+        final JPopupMenu menu = Mouse.rightClickAt(table, new java.awt.Point(cell.x + 4, (int) cell.getCenterY()), PATIENCE_MS);
 
-        assertTrue(Components.waitFor(() -> Components.popupShowing() != null, PATIENCE_MS), "a right-click on row " + row
-            + " of the timetable opened no menu");
+        assertTrue(menu != null, "a right-click on row " + row + " of the timetable opened no menu");
 
-        return Components.popupShowing();
+        return menu;
     }
 
     /**
@@ -1500,7 +1456,7 @@ public class testTheTimetableAnswersItsMenu
      */
     private static void press(JPopupMenu menu, String key)
     {
-        JMenuItem item = Components.itemNamed(menu, I18n.t(key));
+        JMenuItem item = Menus.find(menu, I18n.t(key));
 
         assertNotNull(item, "the timetable's menu has no " + I18n.t(key));
 
@@ -1513,7 +1469,7 @@ public class testTheTimetableAnswersItsMenu
      */
     private static void pressAnsweredNo(int row, String key, String nothingAsked) throws Exception
     {
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
+        try (Answering answering = pressing("ui.no"))
         {
             press(onRow(row), key);
 
@@ -1525,10 +1481,10 @@ public class testTheTimetableAnswersItsMenu
         }
     }
 
-    /** The Auto tab's Execute Timetable button, by its field, and saying what the operator reads on it. */
-    private static AbstractButton executeButton() throws Exception
+    /** The Auto tab's Execute Timetable, saying what the operator reads on it. */
+    private static AbstractButton executeButton()
     {
-        AbstractButton execute = (AbstractButton) Reflect.get(TrainControlUI.class, ui, "executeTimetable");
+        final AbstractButton execute = MainWindow.part(ui, "executeTimetable");
 
         assertEquals(Components.onTheEventThread(execute::getText), I18n.t("ui.main.executeTimetable"),
             "the window's Execute Timetable does not say so");
@@ -1536,27 +1492,27 @@ public class testTheTimetableAnswersItsMenu
         return execute;
     }
 
+    /** Presses the Auto tab's Execute Timetable with its tab in front. */
+    private static void pressExecute()
+    {
+        final AbstractButton execute = executeButton();
+
+        Components.select(execute);
+        Components.press(execute);
+    }
+
     /** How many timetable entries the active configuration in the layout's folder holds, read from the file. */
     private static int savedEntries()
     {
-        try
+        final File file = new File(sandbox.getFolder(), "config/autonomy/configuration-" + ui.getActiveDiagramConfiguration()
+            + ".json");
+
+        return Components.onTheEventThread(() ->
         {
-            String active = ui.getActiveDiagramConfiguration();
-
-            File file = new File(sandbox.getFolder(), "config/autonomy/configuration-" + active + ".json");
-
-            org.json.JSONObject configuration = new org.json.JSONObject(new String(
-                java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
-
-            org.json.JSONObject globals = configuration.optJSONObject("globals");
-
-            org.json.JSONArray timetable = globals == null ? null : globals.optJSONArray("timetable");
+            JSONObject globals = DiskState.json(file).optJSONObject("globals");
+            JSONArray timetable = globals == null ? null : globals.optJSONArray("timetable");
 
             return timetable == null ? 0 : timetable.length();
-        }
-        catch (java.io.IOException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        });
     }
 }

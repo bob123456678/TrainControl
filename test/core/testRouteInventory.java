@@ -4,19 +4,28 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import org.json.JSONObject;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.GraphReducer;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.LayoutSandbox;
+import support.Scenario;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * What routes does a configuration actually OFFER?
@@ -42,10 +51,10 @@ public class testRouteInventory
 
     private static final File OUT = new File(System.getProperty("java.io.tmpdir"), "route-inventory");
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     /** The tracked fixture's autonomy files as they were found, to prove none is written (C6). */
-    private static final java.util.Map<String, byte[]> TRACKED_AT_REST = new java.util.LinkedHashMap<>();
+    private static final Map<String, byte[]> TRACKED_AT_REST = new LinkedHashMap<>();
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -63,9 +72,9 @@ public class testRouteInventory
                 for (File file : tracked) TRACKED_AT_REST.put(file.getName(), Files.readAllBytes(file.toPath()));
             }
 
-            sandbox = support.LayoutSandbox.open(new File("test/test_layout"));
+            sandbox = LayoutSandbox.open(new File("test/test_layout"));
 
-            model = support.TestStation.simulatedInDebug();
+            model = TestStation.simulatedInDebug();
         }
         catch (Throwable t)
         {
@@ -83,7 +92,7 @@ public class testRouteInventory
         try
         {
             // NOTHING TRACKED WAS WRITTEN
-            for (java.util.Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
+            for (Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
             {
                 assertEquals(Files.readAllBytes(new File("test/test_layout/config/autonomy", found.getKey()).toPath()),
                     found.getValue(), "test/test_layout/config/autonomy/" + found.getKey() + " was written by this class");
@@ -98,7 +107,7 @@ public class testRouteInventory
     @Test
     public void testDerivedRoutes() throws Exception
     {
-        RouteInventoryResult result = report("1-derived-active", build(null));
+        RouteInventoryResult result = report("1-derived-active", liveSession().buildConfiguration());
 
         assertTrue(result.valid,
             "the live, currently-active derived configuration must build into a valid layout");
@@ -114,32 +123,25 @@ public class testRouteInventory
                 + "configuration is broken, since this layout has always offered routes");
     }
 
-    @Test
-    public void testStuckBundleRoutes() throws Exception
+    /** Each of Adam's exported setups, by the name of its report. */
+    @DataProvider(name = "bundles")
+    public static Object[][] bundles()
     {
-        File bundle = bundle("Autonomy 1b.json");
-
-        RouteInventoryResult result = report("2-stuck-1b", build(bundle));
-
-        assertTrue(result.valid, bundle + " must build into a valid layout");
+        return new Object[][]
+        {
+            {"2-stuck-1b", "Autonomy 1b.json"},
+            {"4-bundle-1d", "Autonomy 1d.json"},
+            {"5-bundle-1e", "Autonomy 1e.json"},
+        };
     }
 
-    @Test
-    public void testLaterBundleRoutes() throws Exception
+    @Test(dataProvider = "bundles")
+    public void testBundleRoutes(String label, String name) throws Exception
     {
-        File bundle = bundle("Autonomy 1d.json");
+        File bundle = new File(Scenario.folderFor("autonomy-bundles"), name);
+        assertTrue(bundle.isFile(), "no " + bundle + " to read");
 
-        RouteInventoryResult result = report("4-bundle-1d", build(bundle));
-
-        assertTrue(result.valid, bundle + " must build into a valid layout");
-    }
-
-    @Test
-    public void testLatestBundleRoutes() throws Exception
-    {
-        File bundle = bundle("Autonomy 1e.json");
-
-        RouteInventoryResult result = report("5-bundle-1e", build(bundle));
+        RouteInventoryResult result = report(label, imported(bundle));
 
         assertTrue(result.valid, bundle + " must build into a valid layout");
     }
@@ -161,53 +163,41 @@ public class testRouteInventory
             "test/test_layout/config/autorun/autonomy.json must build into a valid layout");
     }
 
-    /** One of Adam's exported setups, as a fixture; failed rather than skipped when it is not there. */
-    private static File bundle(String name)
+    /**
+     * The configuration derived from the live diagram with this bundle as its setup.  Imported into an EMPTY store:
+     * importBundle merges rather than adopts, so over the live setup a bundle changes nothing at all.
+     */
+    private static String imported(File bundle) throws Exception
     {
-        File bundle = new File(support.Scenario.folderFor("autonomy-bundles"), name);
+        AutonomySession session = opened(scratchLayout());
 
-        assertTrue(bundle.isFile(), "no " + bundle + " to read");
-
-        return bundle;
-    }
-
-    /** The configuration the diagram derives, optionally with a bundle imported over the setup first. */
-    private String build(File bundle) throws Exception
-    {
-        File folder = sandbox.getFolder();
-
-        // A bundle is imported into an EMPTY store, in a scratch copy of the layout folder: importBundle merges rather
-        // than adopts, so over the live setup a bundle changes nothing at all.  With nothing local to keep, the bundle
-        // is the setup.
-        if (bundle != null)
-        {
-            folder = scratchLayout();
-        }
-
-        AutonomySession session = new AutonomySession(folder);
-
-        List<org.traincontrol.base.LayoutDiagram> pages = new ArrayList<>();
-
-        for (String name : model.getLayoutList())
-        {
-            pages.add(model.getLayout(name));
-        }
-
-        session.open(pages);
-
-        if (bundle != null)
-        {
-            int filled = session.imports().importBundle("probe", new JSONObject(
-                new String(Files.readAllBytes(bundle.toPath()), StandardCharsets.UTF_8)));
-
-            System.out.println("  imported " + filled + " values from " + bundle.getName());
-        }
+        int filled = session.imports().importBundle("probe", new JSONObject(
+            new String(Files.readAllBytes(bundle.toPath()), StandardCharsets.UTF_8)));
+        System.out.println("  imported " + filled + " values from " + bundle.getName());
 
         return session.buildConfiguration();
     }
 
-    /** A copy of the layout folder with no autonomy setup in it, so an imported bundle has nothing to merge against. */
-    private File scratchLayout() throws Exception
+    /** The live setup, opened against the model's own pages. */
+    private static AutonomySession liveSession() throws Exception
+    {
+        return opened(sandbox.getFolder());
+    }
+
+    /** The setup in this folder, on the model's own pages. */
+    private static AutonomySession opened(File folder) throws Exception
+    {
+        List<LayoutDiagram> pages = new ArrayList<>();
+        for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
+
+        AutonomySession session = new AutonomySession(folder);
+        session.open(pages);
+
+        return session;
+    }
+
+    /** A folder with no autonomy setup in it, so an imported bundle has nothing to merge against. */
+    private static File scratchLayout() throws Exception
     {
         File scratch = new File(System.getProperty("java.io.tmpdir"),
             "tc-scratch-" + System.nanoTime());
@@ -229,16 +219,13 @@ public class testRouteInventory
         final boolean hasLocomotive;
         final int destinations;
         final int offered;
-        final int barren;
 
-        RouteInventoryResult(boolean valid, boolean hasLocomotive, int destinations, int offered,
-            int barren)
+        RouteInventoryResult(boolean valid, boolean hasLocomotive, int destinations, int offered)
         {
             this.valid = valid;
             this.hasLocomotive = hasLocomotive;
             this.destinations = destinations;
             this.offered = offered;
-            this.barren = barren;
         }
     }
 
@@ -269,35 +256,27 @@ public class testRouteInventory
 
             write(label, out);
 
-            return new RouteInventoryResult(false, false, 0, 0, 0);
+            return new RouteInventoryResult(false, false, 0, 0);
         }
 
         List<Point> destinations = new ArrayList<>();
 
         for (Point p : layout.getPoints())
         {
-            if (p.isDestination() && p.isAutoDestination() && !p.isReversing()) destinations.add(p);
+            if (autonomyMayChoose(p)) destinations.add(p);
         }
 
         out.append("points ").append(layout.getPoints().size())
            .append("   edges ").append(layout.getEdges().size())
            .append("   destinations ").append(destinations.size()).append("\n\n");
 
-        Locomotive loc = null;
-
-        for (String name : model.getLocList())
-        {
-            if (model.getLocByName(name) != null)
-            {
-                loc = model.getLocByName(name);
-                break;
-            }
-        }
+        Locomotive loc = model.getLocList().stream().map(model::getLocByName).filter(Objects::nonNull)
+            .findFirst().orElse(null);
 
         if (loc == null)
         {
             write(label, out.append("no locomotive in the database\n"));
-            return new RouteInventoryResult(true, false, destinations.size(), 0, 0);
+            return new RouteInventoryResult(true, false, destinations.size(), 0);
         }
 
         out.append("probe locomotive: ").append(loc.getName()).append("\n\n");
@@ -334,7 +313,39 @@ public class testRouteInventory
 
         write(label, out);
 
-        return new RouteInventoryResult(true, true, destinations.size(), offered, barren);
+        return new RouteInventoryResult(true, true, destinations.size(), offered);
+    }
+
+    private static boolean autonomyMayChoose(Point point)
+    {
+        return point.isDestination() && point.isAutoDestination() && !point.isReversing();
+    }
+
+    /** The active stations autonomy may choose that there is any track to from here, in the railway's order. */
+    private static List<Point> stationsReachedFrom(Layout layout, Point from) throws Exception
+    {
+        List<Point> reached = new ArrayList<>();
+
+        for (Point to : layout.getPoints())
+        {
+            if (to != from && autonomyMayChoose(to) && to.isActive() && layout.bfs(from, to, null) != null) reached.add(to);
+        }
+
+        return reached;
+    }
+
+    /**
+     * Every candidate route between the two WITH the reason it was refused: an occupied platform is traffic and clears
+     * itself, a refused lock edge is a fault in this program.
+     */
+    private static void appendCandidates(StringBuilder out, Layout layout, Locomotive loc, Point from, Point to)
+        throws Exception
+    {
+        for (Map.Entry<List<Edge>, String> tried : layout.debugPath(loc, from, to).entrySet())
+        {
+            out.append("        via ").append(via(tried.getKey())).append("\n")
+               .append("            ").append(tried.getValue() == null ? "CLEAR" : tried.getValue()).append("\n");
+        }
     }
 
     /**
@@ -344,7 +355,7 @@ public class testRouteInventory
     @Test
     public void testWhyBottomMainAOffersNothing() throws Exception
     {
-        model.parseAuto(build(null));
+        model.parseAuto(liveSession().buildConfiguration());
 
         Layout layout = model.getAutoLayout();
 
@@ -385,19 +396,11 @@ public class testRouteInventory
             int reachable = 0;
             int blocked = 0;
 
-            for (Point to : layout.getPoints())
+            for (Point to : stationsReachedFrom(layout, from))
             {
-                if (to == from || !to.isDestination() || !to.isAutoDestination()) continue;
-
-                if (to.isReversing() || !to.isActive()) continue;
-
-                List<Edge> path = layout.bfs(from, to, null);
-
-                if (path == null) continue;
-
                 reachable++;
 
-                if (layout.isPathClear(path, loc, true))
+                if (layout.isPathClear(layout.bfs(from, to, null), loc, true))
                 {
                     out.append("   CLEAR   -> ").append(to.getName()).append("\n");
                 }
@@ -405,15 +408,7 @@ public class testRouteInventory
                 {
                     blocked++;
                     out.append("   BLOCKED -> ").append(to.getName()).append("\n");
-
-                    for (java.util.Map.Entry<List<Edge>, String> tried
-                        : layout.debugPath(loc, from, to).entrySet())
-                    {
-                        out.append("        via ").append(via(tried.getKey())).append("\n")
-                           .append("            ")
-                           .append(tried.getValue() == null ? "CLEAR" : tried.getValue())
-                           .append("\n");
-                    }
+                    appendCandidates(out, layout, loc, from, to);
                 }
             }
 
@@ -434,9 +429,7 @@ public class testRouteInventory
     {
         // The LIVE setup, not a bundle: pointed at an export, this harness answers a question about a snapshot somebody
         // took hours ago.
-        String configuration = build(null);
-
-        model.parseAuto(configuration);
+        model.parseAuto(liveSession().buildConfiguration());
 
         Layout layout = model.getAutoLayout();
 
@@ -474,29 +467,10 @@ public class testRouteInventory
                 // and why: every destination bfs can reach, with the refusal logged
                 if (at != null)
                 {
-                    for (Point to : layout.getPoints())
+                    for (Point to : stationsReachedFrom(layout, at))
                     {
-                        if (to == at || !to.isDestination() || !to.isAutoDestination()) continue;
-
-                        if (to.isReversing() || !to.isActive()) continue;
-
-                        List<Edge> path = layout.bfs(at, to, null);
-
-                        if (path == null) continue;
-
                         out.append("     bfs reaches ").append(to.getName()).append("\n");
-
-                        // Every candidate route to that destination WITH the reason it was refused: "isPathClear=false"
-                        // says nothing about why, and the why is the whole question (an occupied platform is traffic
-                        // and clears itself, a refused lock edge is a fault in this program).
-                        for (java.util.Map.Entry<List<Edge>, String> tried
-                            : layout.debugPath(loc, at, to).entrySet())
-                        {
-                            out.append("        via ").append(via(tried.getKey())).append("\n")
-                               .append("            ")
-                               .append(tried.getValue() == null ? "CLEAR" : tried.getValue())
-                               .append("\n");
-                        }
+                        appendCandidates(out, layout, loc, at, to);
                     }
                 }
             }
@@ -520,9 +494,9 @@ public class testRouteInventory
     @Test
     public void testWhatTheLockEdgeActuallyShares() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = liveSession();
+        AutonomySession session = liveSession();
 
-        org.traincontrol.automationui.GraphReducer reducer = session.getReducer();
+        GraphReducer reducer = session.getReducer();
 
         // Reducer.getEdges() is the whole reason this test exists: if the reducer stops producing lock edges for the
         // live layout, there is nothing left to write down or debug.
@@ -531,11 +505,11 @@ public class testRouteInventory
 
         StringBuilder out = new StringBuilder("# what the lock edge shares\n");
 
-        for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge : reducer.getEdges())
+        for (GraphReducer.ReducedEdge edge : reducer.getEdges())
         {
             out.append(edge.getStart()).append("  ->  ").append(edge.getEnd()).append("\n");
 
-            for (org.traincontrol.automationui.GraphReducer.TileStep step : edge.getPath())
+            for (GraphReducer.TileStep step : edge.getPath())
             {
                 out.append("        ").append(step.getTile()).append("\n");
             }
@@ -544,34 +518,9 @@ public class testRouteInventory
         write("8-edge-tiles", out);
     }
 
-    /** The live setup, opened against the model's own pages. */
-    private org.traincontrol.automationui.AutonomySession liveSession() throws Exception
+    private static String via(List<Edge> path)
     {
-        org.traincontrol.automationui.AutonomySession session =
-            new org.traincontrol.automationui.AutonomySession(sandbox.getFolder());
-
-        List<org.traincontrol.base.LayoutDiagram> pages = new ArrayList<>();
-
-        for (String name : model.getLayoutList())
-        {
-            pages.add(model.getLayout(name));
-        }
-
-        session.open(pages);
-
-        return session;
-    }
-
-    private String via(List<Edge> path)
-    {
-        StringBuilder out = new StringBuilder(path.get(0).getStart().getName());
-
-        for (Edge e : path)
-        {
-            out.append(" > ").append(e.getEnd().getName());
-        }
-
-        return out.toString();
+        return TrackPlan.spelled(path, " > ");
     }
 
     private void write(String label, StringBuilder body) throws Exception

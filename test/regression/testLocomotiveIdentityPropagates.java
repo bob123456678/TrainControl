@@ -16,7 +16,6 @@ import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.SourceOf;
 
 /**

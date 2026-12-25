@@ -347,11 +347,7 @@ public class testLocMappingPagesAlone
         Fake ui = new Fake(3);
         ui.put(3, train("Old"));
         Locomotive first = train("A1"), second = train("B2");
-        onTheEventThread(() ->
-        {
-            ui.pages().mapLocomotivesToPage(3, Arrays.asList(first, null, second, train("C3")));
-            return null;
-        });
+        support.Components.run(() -> ui.pages().mapLocomotivesToPage(3, Arrays.asList(first, null, second, train("C3"))));
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
         assertEquals(Arrays.asList(name(ui.pages.get(2).get(ui.keys.get(0))), name(ui.pages.get(2).get(ui.keys.get(1))),
@@ -374,11 +370,7 @@ public class testLocMappingPagesAlone
         for (String name : new String[] {"Zed", "Alpha", "Mid"}) ui.known.put(name, train(name));
         ui.put(2, ui.known.get("Mid"));
         ui.put(1, train("Deleted"));
-        onTheEventThread(() ->
-        {
-            ui.pages().mapUnassignedLocomotives();
-            return null;
-        });
+        support.Components.run(() -> ui.pages().mapUnassignedLocomotives());
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
         assertEquals(Arrays.asList(name(ui.pages.get(0).get(ui.keys.get(0))), name(ui.pages.get(0).get(ui.keys.get(1))),

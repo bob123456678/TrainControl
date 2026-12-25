@@ -4,7 +4,6 @@ import org.traincontrol.base.RouteCommand;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
 import static org.traincontrol.marklin.file.CS2File.fetchURL;

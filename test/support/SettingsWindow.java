@@ -2,12 +2,17 @@ package support;
 
 import java.awt.Component;
 import java.awt.Window;
+import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
+import javax.swing.Timer;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.util.I18n;
 
@@ -68,6 +73,80 @@ public final class SettingsWindow
         return part("settings.cancel", JButton.class);
     }
 
+    /** Whether the window's Save can be pressed. */
+    public static boolean saveIsLit()
+    {
+        return Components.onTheEventThread(save()::isEnabled);
+    }
+
+    /** Whether the strip that says why the window is locked is up. */
+    public static boolean stripShows()
+    {
+        return Components.onTheEventThread(part("settings.strip", JLabel.class)::isVisible);
+    }
+
+    /** What that strip says. */
+    public static String stripSays()
+    {
+        return Components.onTheEventThread(part("settings.strip", JLabel.class)::getText);
+    }
+
+    /** Whether the window has closed within `millis`. */
+    public static boolean closes(long millis)
+    {
+        return Components.waitFor(() -> showing() == null, millis);
+    }
+
+    /** Has the window look at its locomotive and the railway now, as its once-a-second watch does. */
+    public static void lookNow()
+    {
+        LocomotiveSettingsWindow window = showing();
+
+        Components.run(window::refresh);
+    }
+
+    /** Stops that watch, so the window changes only as a claim has it told. */
+    public static void stopTheWatch()
+    {
+        Timer watch = watch();
+
+        Components.run(watch::stop);
+    }
+
+    /** One tick of that watch, stopped or not. */
+    public static void tick()
+    {
+        Timer watch = watch();
+
+        Components.run(() -> watch.getActionListeners()[0].actionPerformed(null));
+    }
+
+    private static Timer watch()
+    {
+        try
+        {
+            return (Timer) Reflect.get(LocomotiveSettingsWindow.class, showing(), "watch");
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("the window's watch is not there: " + missing, missing);
+        }
+    }
+
+    /** Presses Save; what it asked, each question answered with its first button. */
+    public static List<String> askedAtSave()
+    {
+        return asked(() -> Components.press(save()));
+    }
+
+    /** Calls what the window's Save does, whatever its gray; what was said, answered with its first button. */
+    public static List<String> saveThoughGray()
+    {
+        LocomotiveSettingsWindow window = showing();
+
+        return asked(() -> Components.run(() -> Reflect.call(LocomotiveSettingsWindow.class, window, "save")));
+    }
+
     /** The tab on show, by its place in the order Locomotive, Functions, Notes, Multi-Unit. */
     public static int tabShowing()
     {
@@ -99,14 +178,12 @@ public final class SettingsWindow
     /** Closes the window as Cancel does, if it is open. */
     public static void closeIfOpen()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
                 if (w instanceof LocomotiveSettingsWindow) w.dispose();
             }
-
-            return null;
         });
 
         Components.settle();
@@ -137,13 +214,11 @@ public final class SettingsWindow
     /** Selects a tab of the window, as a click on it does. */
     public static void selectTab(int index)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JTabbedPane tabs = showing().tabsForTest();
 
             tabs.setSelectedIndex(index);
-
-            return null;
         });
     }
 
@@ -161,93 +236,15 @@ public final class SettingsWindow
         });
     }
 
-    private static Object field(TrainControlUI ui, String name) throws Exception
-    {
-        java.lang.reflect.Field f = TrainControlUI.class.getDeclaredField(name);
-
-        f.setAccessible(true);
-
-        return f.get(ui);
-    }
-
-    /** The button of a letter key on the keyboard page. */
-    @SuppressWarnings("unchecked")
-    public static javax.swing.JButton key(TrainControlUI ui, int keyCode) throws Exception
-    {
-        return ((java.util.Map<Integer, javax.swing.JButton>) field(ui, "buttonMapping")).get(keyCode);
-    }
-
-    /**
-     * Puts a locomotive on key A and makes it the one on show, as the keyboard does, and answers the key's button.
-     */
-    public static javax.swing.JButton showOnKeyA(TrainControlUI ui, Locomotive loc) throws Exception
-    {
-        javax.swing.JButton button = key(ui, java.awt.event.KeyEvent.VK_A);
-
-        Keys.press((Component) field(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_A);
-
-        if (!Components.waitFor(() -> field0(ui, "currentButton") == button, 5000)) throw new AssertionError("key A was not chosen");
-
-        Components.onTheEventThread(() ->
-        {
-            if (ui.getButtonLocomotive(button) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
-        });
-
-        if (!Components.waitFor(() -> ui.getActiveLoc() == loc, 5000)) throw new AssertionError("the locomotive is not on show");
-
-        ui.repaintLoc(true, null);
-
-        Components.settle();
-
-        return button;
-    }
-
-    private static Object field0(TrainControlUI ui, String name)
-    {
-        try
-        {
-            return field(ui, name);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** The function button F-number of the locomotive panel. */
-    public static javax.swing.JToggleButton functionButton(TrainControlUI ui, int function) throws Exception
-    {
-        return (javax.swing.JToggleButton) field(ui, "F" + function);
-    }
-
-    /** Sets whether the power is on, as the station would say it. */
-    public static void power(TrainControlUI ui, org.traincontrol.marklin.MarklinControlStation model, boolean on)
-        throws Exception
-    {
-        java.lang.reflect.Field power = org.traincontrol.marklin.MarklinControlStation.class.getDeclaredField("powerState");
-
-        power.setAccessible(true);
-        power.set(model, on);
-
-        java.lang.reflect.Field heard = TrainControlUI.class.getDeclaredField("powerHeard");
-
-        heard.setAccessible(true);
-        heard.set(ui, true);
-    }
-
     /** Types into a text field of the window. */
     public static void type(String name, String value)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JComboBox<?> box = part(name, javax.swing.JComboBox.class);
 
             if (box != null) ((javax.swing.text.JTextComponent) box.getEditor().getEditorComponent()).setText(value);
             else part(name, javax.swing.JTextField.class).setText(value);
-
-            return null;
         });
     }
 
@@ -319,12 +316,7 @@ public final class SettingsWindow
     {
         javax.swing.JTable table = part("functions.table", javax.swing.JTable.class);
 
-        Components.onTheEventThread(() ->
-        {
-            table.editCellAt(row, column);
-
-            return null;
-        });
+        Components.run(() -> table.editCellAt(row, column));
 
         Component editor = Components.onTheEventThread(table::getEditorComponent);
 
@@ -338,12 +330,7 @@ public final class SettingsWindow
     {
         javax.swing.JComboBox<?> combo = inEditor(row, 1, "functions.iconCombo", javax.swing.JComboBox.class);
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(icon);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(icon));
 
         Components.settle();
     }
@@ -353,12 +340,7 @@ public final class SettingsWindow
     {
         javax.swing.JComboBox<?> combo = inEditor(row, 2, null, javax.swing.JComboBox.class);
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(behavior);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(behavior));
 
         Components.settle();
     }
@@ -387,12 +369,7 @@ public final class SettingsWindow
 
         if (boxes.size() != 1) throw new AssertionError("the Multi-Unit tab does not list " + name);
 
-        Components.onTheEventThread(() ->
-        {
-            boxes.get(0).doClick(0);
-
-            return null;
-        });
+        Components.run(() -> boxes.get(0).doClick(0));
     }
 
     /** Presses Reset All Customizations and answers its question with this button; gives what was asked. */
@@ -431,22 +408,18 @@ public final class SettingsWindow
         closeIfOpen();
     }
 
+    /** The locomotive database's right-click menu for this locomotive's tile. */
+    public static JPopupMenu tileMenu(TrainControlUI ui, Locomotive loc)
+    {
+        return Components.onTheEventThread(() -> new LocomotiveSelectorContextMenu(ui, null, loc));
+    }
+
     /** Chooses Locomotive Settings in the locomotive database's menu for this locomotive, and lets it finish. */
     public static void openFromTheTile(TrainControlUI ui, Locomotive loc) throws Exception
     {
-        final javax.swing.JPopupMenu[] tile = new javax.swing.JPopupMenu[1];
+        AbstractButton settings = Components.withText(tileMenu(ui, loc), I18n.t("loc.ui.menuLocomotiveSettings"));
 
-        javax.swing.SwingUtilities.invokeAndWait(
-            () -> tile[0] = new org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu(ui, null, loc));
-
-        AbstractButton settings = Components.withText(tile[0], I18n.t("loc.ui.menuLocomotiveSettings"));
-
-        Components.onTheEventThread(() ->
-        {
-            settings.doClick(0);
-
-            return null;
-        });
+        Components.run(() -> settings.doClick(0));
 
         Components.settle();
     }
@@ -467,5 +440,34 @@ public final class SettingsWindow
         return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(hint.getParent(),
             hint.getBounds(), pane).x + hint.getWidth() - javax.swing.SwingUtilities.convertRectangle(decoder.getParent(),
             decoder.getBounds(), pane).x - decoder.getWidth());
+    }
+
+    /** Where a part of the window is, in the window's own coordinates. */
+    public static java.awt.Rectangle boundsOf(Component part)
+    {
+        return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(part.getParent(),
+            part.getBounds(), showing().getContentPane()));
+    }
+
+    /** Renames a locomotive as the Locomotive Settings window's Save does, answering nothing it asks. */
+    public static void renameInSettings(TrainControlUI ui, Locomotive train, String name)
+        throws Exception
+    {
+        final Object actions = ui.locomotiveActions();
+
+        final java.lang.reflect.Method write = Reflect.method(actions.getClass(), "writeNameAndAddress",
+            Component.class, Locomotive.class, String.class, String.class,
+            Locomotive.decoderType.class);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            final Object[] done = new Object[1];
+
+            Components.run(() -> done[0] = write.invoke(actions, ui, train, name, "", train.getDecoderType()));
+
+            org.testng.Assert.assertEquals(done[0], Boolean.TRUE, "the rename to " + name + " was refused: " + answering.asked());
+        }
+
+        Components.drain(2);
     }
 }

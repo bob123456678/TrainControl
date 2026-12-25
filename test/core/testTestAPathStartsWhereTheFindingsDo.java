@@ -13,7 +13,9 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
+import support.AutonomySessionFixture;
 import support.Reflect;
+import support.SetupPages;
 
 /**
  * The editor's Test a Path starts a train where the setup check does: on the copies a train sent to the square stands
@@ -62,7 +64,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
     @Test
     public void testNoPathIsDrawnFromAStationWhoseOnlyCopyFacesADeadEnd() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
         session.initialize("OneCopy");
@@ -292,7 +294,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
     @Test
     public void testALegIntoATerminusIsAutonomys() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Terminus");
 
         TileKey east = new TileKey("main", 5, 1);
@@ -523,7 +525,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
     /** The two-ended page: WestEnd, where trains may turn, and Middle, which refuses arrivals by `barred`. */
     private void westEndAndMiddleBarred(String configuration, Side barred) throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize(configuration);
 
         session.stations().setStation(west, true);

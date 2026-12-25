@@ -1,19 +1,55 @@
 package regression;
 
+import java.awt.Component;
+import java.awt.KeyboardFocusManager;
+import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
+import javax.swing.text.JTextComponent;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
+import org.testng.ITestContext;
+import org.testng.ITestResult;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.Components;
 import support.Display;
-import support.Reflect;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.MainWindow;
+import support.SandboxedWindow;
+import support.Settle;
+import support.TestStation;
 
 /**
  * The locomotive keys work from anywhere in the window, not only from whatever holds the focus.
@@ -35,7 +71,7 @@ import support.Reflect;
  */
 public class testTheKeyMapReachesTheWholeWindow
 {
-    private static support.LayoutSandbox sandbox;
+    private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
@@ -44,38 +80,21 @@ public class testTheKeyMapReachesTheWholeWindow
     {
         Display.needed("a keyboard needs a window");
 
-        sandbox = support.LayoutSandbox.open();
+        WINDOW.hold(LayoutSandbox.open());
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
+        ui = WINDOW.openWindow(model);
 
-        support.Components.onTheEventThread(() ->
-        {
-            ui = new TrainControlUI();
-            support.SandboxedWindow.wire(ui, model);
-            ui.display();
-
-            return null;
-        });
-
+        Components.run(ui::display);
         Components.drain(5);
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (ui != null)
-            {
-                Reflect.call(TrainControlUI.class, ui, "stopDrivingTrainsFromTheWholeWindow");
+        if (ui != null) MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
 
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui.dispose());
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        WINDOW.close();
     }
 
     /**
@@ -88,26 +107,24 @@ public class testTheKeyMapReachesTheWholeWindow
     @Test
     public void testAPreReleaseTitleLeavesOutTheCentralStation() throws Exception
     {
-        final String[] title = new String[1];
+        String title = Components.onTheEventThread(ui::getTitle);
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> title[0] = ui.getTitle());
-
-        String forTheStation = org.traincontrol.util.I18n.f("app.uititle", "").trim();
+        String forTheStation = I18n.f("app.uititle", "").trim();
 
         if (MarklinControlStation.IS_PRE_RELEASE)
         {
-            org.testng.Assert.assertTrue(title[0].startsWith(
-                org.traincontrol.util.I18n.f("app.title", MarklinControlStation.versionForDisplay())),
-                "the pre-release title does not begin with the version and its build: " + title[0]);
+            assertTrue(title.startsWith(
+                I18n.f("app.title", MarklinControlStation.versionForDisplay())),
+                "the pre-release title does not begin with the version and its build: " + title);
 
-            org.testng.Assert.assertFalse(title[0].contains(forTheStation), "the pre-release title still says \""
-                + forTheStation + "\": " + title[0]);
+            assertFalse(title.contains(forTheStation), "the pre-release title still says \""
+                + forTheStation + "\": " + title);
         }
         else
         {
-            org.testng.Assert.assertTrue(title[0].startsWith(org.traincontrol.util.I18n.f("app.uititle",
-                org.traincontrol.util.I18n.f("app.title", MarklinControlStation.RAW_VERSION))),
-                "a release's title lost what TrainControl is for: " + title[0]);
+            assertTrue(title.startsWith(I18n.f("app.uititle",
+                I18n.f("app.title", MarklinControlStation.RAW_VERSION))),
+                "a release's title lost what TrainControl is for: " + title);
         }
     }
 
@@ -118,13 +135,13 @@ public class testTheKeyMapReachesTheWholeWindow
     @Test
     public void testALetterSomewhereElseInTheWindowStillPicksALocomotive() throws Exception
     {
-        javax.swing.JButton before = currentButton();
+        JButton before = MainWindow.chosenKey(ui);
 
         assertNotNull(before, "no locomotive button is active, so nothing could be seen to change");
 
-        int letter = aLetterOtherThan(before);
+        int letter = MainWindow.aLetterNotOn(ui, before);
 
-        java.awt.Component elsewhere = somethingThatIsNotTheKeyboard();
+        Component elsewhere = somethingThatIsNotTheKeyboard();
 
         assertNotNull(elsewhere,
             "nothing in this window can be found that is neither the keyboard nor a place to type, so "
@@ -134,13 +151,13 @@ public class testTheKeyMapReachesTheWholeWindow
         // to, and the test passes with the feature switched off.
         pressForReal(elsewhere, letter);
 
-        assertNotSame(currentButton(), before,
+        assertNotSame(MainWindow.chosenKey(ui), before,
             "a letter pressed while " + elsewhere.getClass().getSimpleName() + " held the keyboard "
             + "selected no locomotive. The map is a KeyListener on the tabbed pane, so it hears only "
             + "that pane - and an operator clicking anything else in this window silently loses the "
             + "letters (Adam, 2026-09-11: any part of the app should respect the key mapping)");
 
-        assertSame(currentButton(), mapping().get(letter),
+        assertSame(MainWindow.chosenKey(ui), MainWindow.key(ui, letter),
             "a letter reached the map from elsewhere in the window but chose the wrong button");
     }
 
@@ -156,17 +173,13 @@ public class testTheKeyMapReachesTheWholeWindow
     @Test
     public void testAKeyOnTheKeyboardItselfIsNotActedOnTwice() throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(0));
+        showTab(0);
 
-        Components.drain(5);
+        int before = (int) MainWindow.part(ui, "keyboardNumber");
 
-        java.awt.Component keyboard = (java.awt.Component) field("KeyboardTab");
+        pressForReal(MainWindow.keyboard(ui), KeyEvent.VK_EQUALS);
 
-        int before = (int) field("keyboardNumber");
-
-        pressForReal(keyboard, java.awt.event.KeyEvent.VK_EQUALS);
-
-        int after = (int) field("keyboardNumber");
+        int after = (int) MainWindow.part(ui, "keyboardNumber");
 
         assertEquals(after, before + 1,
             "one press of \"next keyboard page\" moved " + (after - before) + " pages. The map "
@@ -187,45 +200,39 @@ public class testTheKeyMapReachesTheWholeWindow
         // means for the next test.
         try
         {
-        javax.swing.text.JTextComponent typing = findSomewhereToType();
+            JTextComponent typing = findSomewhereToType();
 
-        assertNotNull(typing,
-            "no tab in this window has a text box that can hold the keyboard, so the one case the "
-            + "consumed test cannot settle cannot be exercised - the fixture is wrong, not the window");
+            assertNotNull(typing,
+                "no tab in this window has a text box that can hold the keyboard, so the one case the "
+                + "consumed test cannot settle cannot be exercised - the fixture is wrong, not the window");
 
-        javax.swing.JButton before = currentButton();
+            JButton before = MainWindow.chosenKey(ui);
 
-        int letter = aLetterOtherThan(before);
+            int letter = MainWindow.aLetterNotOn(ui, before);
 
-        pressForReal(typing, letter);
+            pressForReal(typing, letter);
 
-        assertSame(currentButton(), before,
-            "a letter typed into " + typing.getClass().getSimpleName() + " also selected a "
-            + "locomotive. Text components consume a letter at KEY_TYPED, which is after this runs, "
-            + "so they have to be stepped around by name");
+            assertSame(MainWindow.chosenKey(ui), before,
+                "a letter typed into " + typing.getClass().getSimpleName() + " also selected a "
+                + "locomotive. Text components consume a letter at KEY_TYPED, which is after this runs, "
+                + "so they have to be stepped around by name");
 
-        // THE CONTROL: "the letter did nothing" is also what a window with no routing looks like, so the same letter
-        // from somewhere that is not a text box has to work.
-        java.awt.Component elsewhere = somethingThatIsNotTheKeyboard();
+            // THE CONTROL: "the letter did nothing" is also what a window with no routing looks like, so the same letter
+            // from somewhere that is not a text box has to work.
+            Component elsewhere = somethingThatIsNotTheKeyboard();
 
-        assertNotNull(elsewhere, "nothing to use as a control, so the claim above proves nothing");
+            assertNotNull(elsewhere, "nothing to use as a control, so the claim above proves nothing");
 
-        pressForReal(elsewhere, letter);
+            pressForReal(elsewhere, letter);
 
-        assertNotSame(currentButton(), before,
-            "control: the same letter did nothing from " + elsewhere.getClass().getSimpleName()
-            + " either, so the claim above is about a window that routes no keys at all rather than "
-            + "about typing being left alone");
-
+            assertNotSame(MainWindow.chosenKey(ui), before,
+                "control: the same letter did nothing from " + elsewhere.getClass().getSimpleName()
+                + " either, so the claim above is about a window that routes no keys at all rather than "
+                + "about typing being left alone");
         }
         finally
         {
-            // The tab goes back, so this test cannot decide what the others are looking at.
-            final int back = wasOn;
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(back));
-
-            Components.drain(5);
+            showTab(wasOn);
         }
     }
 
@@ -239,13 +246,13 @@ public class testTheKeyMapReachesTheWholeWindow
     @Test
     public void testAModalQuestionKeepsItsKeys() throws Exception
     {
-        final javax.swing.JDialog[] question = new javax.swing.JDialog[1];
+        final JDialog[] question = new JDialog[1];
 
         // Shown from a later event, as a modal dialog does not return until it closes.
-        javax.swing.SwingUtilities.invokeLater(() ->
+        SwingUtilities.invokeLater(() ->
         {
-            question[0] = new javax.swing.JOptionPane("?", javax.swing.JOptionPane.QUESTION_MESSAGE,
-                javax.swing.JOptionPane.YES_NO_OPTION).createDialog(ui, "?");
+            question[0] = new JOptionPane("?", JOptionPane.QUESTION_MESSAGE,
+                JOptionPane.YES_NO_OPTION).createDialog(ui, "?");
             question[0].setVisible(true);
         });
 
@@ -260,26 +267,26 @@ public class testTheKeyMapReachesTheWholeWindow
             Components.waitFor(() -> question[0].isFocused(), 5000);
             Components.drain(5);
 
-            java.awt.Component holding = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+            Component holding = focusOwner();
 
-            if (holding == null || javax.swing.SwingUtilities.getWindowAncestor(holding) != question[0])
+            if (holding == null || SwingUtilities.getWindowAncestor(holding) != question[0])
             {
                 throw new SkipException("this desktop would not give the modal question the keyboard (it is on "
                     + (holding == null ? "nothing" : holding.getClass().getSimpleName()) + ")");
             }
 
-            javax.swing.JButton before = currentButton();
-            java.util.List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-            java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-            java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+            JButton before = MainWindow.chosenKey(ui);
+            List<String> said = Collections.synchronizedList(new ArrayList<>());
+            Handler tap = LogTap.messagesInto(said);
+            Logger at = Logger.getLogger(MarklinControlStation.class.getName());
 
             // Logged as well as watched: Control+G that cannot start says why in the log, which is acting all the same.
             at.addHandler(tap);
 
             try
             {
-                post(holding, aLetterOtherThan(before), 0);
-                post(holding, java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+                post(holding, MainWindow.aLetterNotOn(ui, before), 0);
+                post(holding, KeyEvent.VK_G, InputEvent.CTRL_DOWN_MASK);
                 Components.settle();
             }
             finally
@@ -288,18 +295,18 @@ public class testTheKeyMapReachesTheWholeWindow
             }
 
             // One assertion, so a red run shows both keys.
-            boolean picked = currentButton() != before;
+            boolean picked = MainWindow.chosenKey(ui) != before;
 
-            org.testng.Assert.assertTrue(!picked && said.isEmpty() && !autonomyRuns(), "keys pressed in a modal "
+            assertTrue(!picked && said.isEmpty() && !autonomyRuns(), "keys pressed in a modal "
                 + "question reached the main window's key table: a letter picked a locomotive " + picked
                 + "; Control+G logged " + said + ", autonomy running " + autonomyRuns());
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> { if (question[0] != null) question[0].dispose(); });
+            Components.run(() -> { if (question[0] != null) question[0].dispose(); });
             Components.drain(5);
 
-            if (autonomyRuns()) support.Settle.gracefully(model.getAutoLayout(), support.Settle.PATIENCE_MS);
+            if (autonomyRuns()) Settle.gracefully(model.getAutoLayout(), Settle.PATIENCE_MS);
         }
     }
 
@@ -314,28 +321,26 @@ public class testTheKeyMapReachesTheWholeWindow
     public void testTheRunKeysReachTheTableWhereverTheKeyboardIs() throws Exception
     {
         int wasOn = tabs().getSelectedIndex();
-        java.util.Set<String> places = new java.util.TreeSet<>();
-        java.util.List<String> missed = new java.util.ArrayList<>();
+        Set<String> places = new TreeSet<>();
+        List<String> missed = new ArrayList<>();
 
         try
         {
             onEachTab(which ->
             {
-                for (java.awt.Component place : Components.all(ui.getContentPane(), java.awt.Component.class,
-                    c -> c.isShowing() && c.isFocusable() && c.isEnabled() && !(c instanceof javax.swing.text.JTextComponent)))
+                for (Component place : Components.all(ui.getContentPane(), Component.class,
+                    c -> c.isShowing() && c.isFocusable() && c.isEnabled() && !(c instanceof JTextComponent)))
                 {
-                    javax.swing.SwingUtilities.invokeAndWait(() -> place.requestFocusInWindow());
+                    Components.run(place::requestFocusInWindow);
                     Components.drain(5);
 
-                    java.awt.Component holding = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-
-                    if (holding != place) continue;
+                    if (focusOwner() != place) continue;
 
                     places.add(place.getClass().getSimpleName());
 
-                    for (int key : new int[]{java.awt.event.KeyEvent.VK_G, java.awt.event.KeyEvent.VK_H, java.awt.event.KeyEvent.VK_Q})
+                    for (int key : new int[]{KeyEvent.VK_G, KeyEvent.VK_H, KeyEvent.VK_Q})
                     {
-                        if (post(holding, key, java.awt.event.InputEvent.CTRL_DOWN_MASK) != field("theKeyTheMapAlreadySaw"))
+                        if (post(place, key, InputEvent.CTRL_DOWN_MASK) != lastKeyTheMapSaw())
                         {
                             missed.add("Control+" + (char) key + " on " + place.getClass().getSimpleName() + " (tab " + which + ")");
                         }
@@ -347,13 +352,12 @@ public class testTheKeyMapReachesTheWholeWindow
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
-            Components.drain(5);
+            showTab(wasOn);
         }
 
         if (places.isEmpty()) throw new SkipException("this desktop would not give any part of the window the keyboard");
 
-        org.testng.Assert.assertTrue(missed.isEmpty(), missed.size() + " run keys pressed where the keyboard was never "
+        assertTrue(missed.isEmpty(), missed.size() + " run keys pressed where the keyboard was never "
             + "reached the window's key table, such as " + missed.subList(0, Math.min(5, missed.size()))
             + " (the keyboard was held by " + places + ")");
     }
@@ -380,112 +384,108 @@ public class testTheKeyMapReachesTheWholeWindow
 
         try
         {
-            javax.swing.JTextArea log = (javax.swing.JTextArea) Reflect.get(
-                org.traincontrol.gui.app.LogPanel.class, field("logView"), "area");
-            java.awt.Component logTab = (java.awt.Component) field("logPanel");
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
-            Components.drain(5);
+            JTextArea log = Components.find(MainWindow.log(ui), JTextArea.class, null);
+            showTheLog();
 
-            javax.swing.JButton before = currentButton();
-            int letter = aLetterOtherThan(before);
+            JButton before = MainWindow.chosenKey(ui);
+            int letter = MainWindow.aLetterNotOn(ui, before);
             hand(log, letter, 0);
 
-            assertSame(currentButton(), mapping().get(letter), "a letter pressed while the read-only log held the "
+            assertSame(MainWindow.chosenKey(ui), MainWindow.key(ui, letter), "a letter pressed while the read-only log held the "
                 + "keyboard picked no locomotive: nothing can be typed there, so the letter is a shortcut (OB-548)");
 
             final boolean[] copied = {false};
-            javax.swing.TransferHandler real = log.getTransferHandler();
-            log.setTransferHandler(new javax.swing.TransferHandler()
+            TransferHandler real = log.getTransferHandler();
+            log.setTransferHandler(new TransferHandler()
             {
                 @Override
-                public void exportToClipboard(javax.swing.JComponent from, java.awt.datatransfer.Clipboard to, int how)
+                public void exportToClipboard(JComponent from, Clipboard to, int how)
                 {
                     copied[0] = true;
                 }
             });
             try
             {
-                hand(log, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+                hand(log, KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK);
             }
             finally
             {
                 log.setTransferHandler(real);
             }
 
-            org.testng.Assert.assertTrue(copied[0], "Control+C in the log no longer copies its selection");
+            assertTrue(copied[0], "Control+C in the log no longer copies its selection");
 
             // A locomotive on the picked button, so the speed keys have a train to change
-            final org.traincontrol.base.Locomotive loc = model.getLocByName(model.getLocList().get(0));
-            if (field("activeLoc") != loc)
+            final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+            if (ui.getActiveLoc() != loc)
             {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui.mapLocToCurrentButton(loc.getName()));
+                Components.run(() -> ui.mapLocToCurrentButton(loc.getName()));
                 Components.drain(5);
             }
-            assertSame(field("activeLoc"), loc, "precondition: the picked button does not drive " + loc.getName());
+            assertSame(ui.getActiveLoc(), loc, "precondition: the picked button does not drive " + loc.getName());
             loc.setSpeed(50);
-            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+            assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
 
-            int shift = java.awt.event.InputEvent.SHIFT_DOWN_MASK;
-            int control = java.awt.event.InputEvent.CTRL_DOWN_MASK;
+            int shift = InputEvent.SHIFT_DOWN_MASK;
+            int control = InputEvent.CTRL_DOWN_MASK;
             String[] names = {"Shift+Up", "a bare Shift", "Shift+Home", "Control+Shift+End", "Control+C", "Control+V",
                 "Control+A"};
-            int[][] keptKeys = {{java.awt.event.KeyEvent.VK_UP, shift}, {java.awt.event.KeyEvent.VK_SHIFT, shift},
-                {java.awt.event.KeyEvent.VK_HOME, shift}, {java.awt.event.KeyEvent.VK_END, shift | control},
-                {java.awt.event.KeyEvent.VK_C, control}, {java.awt.event.KeyEvent.VK_V, control},
-                {java.awt.event.KeyEvent.VK_A, control}};
-            javax.swing.JButton button = currentButton();
+            int[][] keptKeys = {{KeyEvent.VK_UP, shift}, {KeyEvent.VK_SHIFT, shift},
+                {KeyEvent.VK_HOME, shift}, {KeyEvent.VK_END, shift | control},
+                {KeyEvent.VK_C, control}, {KeyEvent.VK_V, control},
+                {KeyEvent.VK_A, control}};
+            JButton button = MainWindow.chosenKey(ui);
             Object facing = loc.getDirection();
             for (int k = 0; k < keptKeys.length; k++)
             {
-                java.awt.event.KeyEvent sent = hand(log, keptKeys[k][0], keptKeys[k][1]);
-                assertNotSame(field("theKeyTheMapAlreadySaw"), sent, names[k] + " is the log's, yet it reached the "
+                KeyEvent sent = hand(log, keptKeys[k][0], keptKeys[k][1]);
+                assertNotSame(lastKeyTheMapSaw(), sent, names[k] + " is the log's, yet it reached the "
                     + "window's key table");
                 // Control+Up after it lands one step above 50 only if the kept key left the train alone
-                hand(log, java.awt.event.KeyEvent.VK_UP, control);
-                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 51 && loc.getDirection() == facing,
+                hand(log, KeyEvent.VK_UP, control);
+                assertTrue(Components.waitFor(() -> loc.getSpeed() == 51 && loc.getDirection() == facing,
                     5000), names[k] + " is the log's, yet it changed the train: speed " + loc.getSpeed() + ", "
                     + loc.getDirection());
                 loc.setSpeed(50);
-                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
-                assertSame(currentButton(), button, names[k] + " is the log's, yet it picked another button");
+                assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+                assertSame(MainWindow.chosenKey(ui), button, names[k] + " is the log's, yet it picked another button");
                 assertSame(ui.getButtonLocomotive(button), loc, names[k] + " is the log's, yet it changed the button");
             }
 
-            hand(log, java.awt.event.KeyEvent.VK_UP, 0);
-            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() > 50, 5000),
+            hand(log, KeyEvent.VK_UP, 0);
+            assertTrue(Components.waitFor(() -> loc.getSpeed() > 50, 5000),
                 "Up in the log did not speed the train up");
 
             loc.setSpeed(50);
-            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
-            hand(log, java.awt.event.KeyEvent.VK_UP, control);
-            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 51, 5000),
+            assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+            hand(log, KeyEvent.VK_UP, control);
+            assertTrue(Components.waitFor(() -> loc.getSpeed() == 51, 5000),
                 "Control+Up in the log did not fine-tune the speed up, as Control+Down tunes it down");
-            hand(log, java.awt.event.KeyEvent.VK_DOWN, control);
-            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000),
+            hand(log, KeyEvent.VK_DOWN, control);
+            assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000),
                 "Control+Down in the log did not fine-tune the speed down");
             loc.setSpeed(0);
 
-            hand(log, java.awt.event.KeyEvent.VK_HOME, 0);
-            java.awt.event.KeyEvent saw = (java.awt.event.KeyEvent) field("theKeyTheMapAlreadySaw");
-            org.testng.Assert.assertTrue(saw != null && saw.getKeyCode() == java.awt.event.KeyEvent.VK_HOME
+            hand(log, KeyEvent.VK_HOME, 0);
+            KeyEvent saw = lastKeyTheMapSaw();
+            assertTrue(saw != null && saw.getKeyCode() == KeyEvent.VK_HOME
                 && saw.getSource() == log, "Home in the log never reached the window's key table, which saw " + saw);
 
-            hand(log, java.awt.event.KeyEvent.VK_BACK_SPACE, 0);
-            assertNotSame(tabs().getSelectedComponent(), logTab,
+            hand(log, KeyEvent.VK_BACK_SPACE, 0);
+            assertNotSame(tabs().getSelectedComponent(), logTab(),
                 "Backspace in the read-only log deletes nothing, yet it did not move to the next keyboard tab");
 
-            javax.swing.text.JTextComponent typing = findSomewhereToType();
+            JTextComponent typing = findSomewhereToType();
             assertNotNull(typing, "no tab has an editable text box, so the other half cannot be asked");
-            javax.swing.JButton picked = currentButton();
-            hand(typing, aLetterOtherThan(picked), 0);
+            JButton picked = MainWindow.chosenKey(ui);
+            hand(typing, MainWindow.aLetterNotOn(ui, picked), 0);
 
-            assertSame(currentButton(), picked, "a letter typed into an editable "
+            assertSame(MainWindow.chosenKey(ui), picked, "a letter typed into an editable "
                 + typing.getClass().getSimpleName() + " also picked a locomotive");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
-            Components.drain(5);
+            showTab(wasOn);
         }
     }
 
@@ -506,91 +506,86 @@ public class testTheKeyMapReachesTheWholeWindow
     public void testEscapeInTheLogSearchGivesTheLocomotiveKeysBack() throws Exception
     {
         int wasOn = tabs().getSelectedIndex();
-        Object view = field("logView");
-        javax.swing.JTextField search = (javax.swing.JTextField) Reflect.get(
-            org.traincontrol.gui.app.LogPanel.class, view, "search");
-
-        java.awt.Component logTab = (java.awt.Component) field("logPanel");
+        JTextField search = Components.find(MainWindow.log(ui), JTextField.class, null);
 
         try
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
+            showTheLog();
             focusOn(tabs());
-            org.testng.Assert.assertFalse(search.isFocusable(), "the search box takes the keyboard without a click");
-            int listening = java.awt.Toolkit.getDefaultToolkit().getAWTEventListeners().length;
+            assertFalse(search.isFocusable(), "the search box takes the keyboard without a click");
+            int listening = Toolkit.getDefaultToolkit().getAWTEventListeners().length;
 
             click(search);
             assertSame(focusOwner(), search, "a click on the search box did not give it the keyboard");
 
-            javax.swing.JButton before = currentButton();
-            post(search, aLetterOtherThan(before), 0);
-            assertSame(currentButton(), before, "a letter typed into the search box also picked a locomotive");
+            JButton before = MainWindow.chosenKey(ui);
+            post(search, MainWindow.aLetterNotOn(ui, before), 0);
+            assertSame(MainWindow.chosenKey(ui), before, "a letter typed into the search box also picked a locomotive");
 
             click(search);
-            mouse(search.getParent(), java.awt.event.MouseEvent.MOUSE_ENTERED);
-            click(new javax.swing.JPanel());
+            mouse(search.getParent(), MouseEvent.MOUSE_ENTERED);
+            click(new JPanel());
             assertSame(focusOwner(), search, "another click in the search box, the pointer passing, or a click in no "
                 + "window took the keyboard from it");
-            for (java.awt.Component away : new java.awt.Component[] {search.getParent(), mapping().get(
-                aLetterOtherThan(currentButton()))})
+            for (Component away : new Component[] {search.getParent(), MainWindow.key(ui,
+                MainWindow.aLetterNotOn(ui, MainWindow.chosenKey(ui)))})
             {
                 click(away);
                 assertNotSame(focusOwner(), search, "a click on " + away.getClass().getSimpleName() + " outside the "
                     + "search box left it the keyboard");
-                int next = aLetterOtherThan(currentButton());
+                int next = MainWindow.aLetterNotOn(ui, MainWindow.chosenKey(ui));
                 post(focusOwner(), next, 0);
-                assertSame(currentButton(), mapping().get(next), "a letter after a click outside the search box "
+                assertSame(MainWindow.chosenKey(ui), MainWindow.key(ui, next), "a letter after a click outside the search box "
                     + "picked no locomotive");
                 click(search);
                 assertSame(focusOwner(), search, "another click on the search box did not give it the keyboard");
             }
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> search.setText("FR285"));
-            post(search, java.awt.event.KeyEvent.VK_ESCAPE, 0);
+            Components.run(() -> search.setText("FR285"));
+            post(search, KeyEvent.VK_ESCAPE, 0);
             assertEquals(search.getText(), "", "Escape did not clear the search box");
             assertNotSame(focusOwner(), search, "the search box kept the keyboard after Escape");
-            org.testng.Assert.assertFalse(search.isFocusable(), "the search box can take the keyboard after Escape "
+            assertFalse(search.isFocusable(), "the search box can take the keyboard after Escape "
                 + "without another click");
 
-            int letter = aLetterOtherThan(currentButton());
+            int letter = MainWindow.aLetterNotOn(ui, MainWindow.chosenKey(ui));
             post(focusOwner(), letter, 0);
-            assertSame(currentButton(), mapping().get(letter), "a letter after Escape in the search box picked no "
+            assertSame(MainWindow.chosenKey(ui), MainWindow.key(ui, letter), "a letter after Escape in the search box picked no "
                 + "locomotive: the keyboard did not go back to the locomotive keys");
-            assertEquals(java.awt.Toolkit.getDefaultToolkit().getAWTEventListeners().length, listening,
+            assertEquals(Toolkit.getDefaultToolkit().getAWTEventListeners().length, listening,
                 "the search box still watches the mouse after it let go of the keyboard");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
-            Components.drain(5);
+            showTab(wasOn);
         }
     }
 
     /** A mouse event handed to a component on the event thread, then the queue drained. */
-    private static void mouse(java.awt.Component on, int id) throws Exception
+    private static void mouse(Component on, int id) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> on.dispatchEvent(new java.awt.event.MouseEvent(on, id,
-            System.currentTimeMillis(), 0, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1)));
+        Components.run(() -> on.dispatchEvent(new MouseEvent(on, id,
+            System.currentTimeMillis(), 0, 5, 5, 1, false, MouseEvent.BUTTON1)));
         Components.drain(5);
     }
 
-    private static void click(java.awt.Component on) throws Exception
+    private static void click(Component on) throws Exception
     {
-        mouse(on, java.awt.event.MouseEvent.MOUSE_PRESSED);
-        mouse(on, java.awt.event.MouseEvent.MOUSE_RELEASED);
+        mouse(on, MouseEvent.MOUSE_PRESSED);
+        mouse(on, MouseEvent.MOUSE_RELEASED);
     }
 
-    private static java.awt.Component focusOwner()
+    private static Component focusOwner()
     {
-        return java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
     }
 
     /** A key handed to a component as the focus manager hands one to the focus owner, without the desktop's focus. */
-    private static java.awt.event.KeyEvent hand(java.awt.Component to, int keyCode, int modifiers) throws Exception
+    private static KeyEvent hand(Component to, int keyCode, int modifiers) throws Exception
     {
-        java.awt.event.KeyEvent pressed = new java.awt.event.KeyEvent(to, java.awt.event.KeyEvent.KEY_PRESSED,
+        KeyEvent pressed = new KeyEvent(to, KeyEvent.KEY_PRESSED,
             System.currentTimeMillis(), modifiers, keyCode, (char) keyCode);
-        javax.swing.SwingUtilities.invokeAndWait(() -> to.dispatchEvent(pressed));
+        Components.run(() -> to.dispatchEvent(pressed));
         Components.drain(5);
         return pressed;
     }
@@ -605,9 +600,11 @@ public class testTheKeyMapReachesTheWholeWindow
      * on the tab showing at start-up and cannot take the focus there, and a skipped claim is not a kept one.  Null when
      * no tab has one.
      */
-    private static javax.swing.text.JTextComponent findSomewhereToType() throws Exception
+    private static JTextComponent findSomewhereToType() throws Exception
     {
-        return onEachTab(which -> somewhereToType(ui.getContentPane()));
+        // Editable, as the read-only log passes letters on, and showing and focusable, to take the keyboard for real
+        return onEachTab(which -> Components.find(ui.getContentPane(), JTextComponent.class,
+            c -> c.isEnabled() && c.isShowing() && c.isFocusable() && c.isEditable()));
     }
 
     /** What a tab shown on its own gives, or null to go on to the next. */
@@ -623,11 +620,7 @@ public class testTheKeyMapReachesTheWholeWindow
         {
             if (!tabs().isEnabledAt(which)) continue;
 
-            final int show = which;
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(show));
-
-            Components.drain(5);
+            showTab(which);
 
             T found = ask.at(which);
 
@@ -637,16 +630,32 @@ public class testTheKeyMapReachesTheWholeWindow
         return null;
     }
 
-    private static javax.swing.JTabbedPane tabs()
+    private static JTabbedPane tabs()
     {
-        try
-        {
-            return (javax.swing.JTabbedPane) field("KeyboardTab");
-        }
-        catch (Exception noSuchField)
-        {
-            throw new RuntimeException(noSuchField);
-        }
+        return MainWindow.keyboard(ui);
+    }
+
+    private static void showTab(int index) throws Exception
+    {
+        Components.run(() -> tabs().setSelectedIndex(index));
+        Components.drain(5);
+    }
+
+    private static Component logTab()
+    {
+        return MainWindow.part(ui, "logPanel");
+    }
+
+    private static void showTheLog() throws Exception
+    {
+        Components.select(MainWindow.log(ui));
+        Components.drain(5);
+    }
+
+    /** The last key press the window's key table was given, whether or not it had a use for it. */
+    private static KeyEvent lastKeyTheMapSaw()
+    {
+        return MainWindow.part(ui, "theKeyTheMapAlreadySaw");
     }
 
     /**
@@ -655,12 +664,11 @@ public class testTheKeyMapReachesTheWholeWindow
      * a key acted on twice.  The focus has to be real, since a posted key event goes to whatever the focus manager says
      * holds the keyboard now.
      */
-    private static void pressForReal(java.awt.Component on, int keyCode) throws Exception
+    private static void pressForReal(Component on, int keyCode) throws Exception
     {
         focusOn(on);
 
-        java.awt.Component holding = java.awt.KeyboardFocusManager
-            .getCurrentKeyboardFocusManager().getFocusOwner();
+        Component holding = focusOwner();
 
         if (holding != on)
         {
@@ -676,13 +684,13 @@ public class testTheKeyMapReachesTheWholeWindow
     /**
      * Posted through the queue, as the operating system delivers a key, to the component holding the keyboard.
      */
-    private static java.awt.event.KeyEvent post(java.awt.Component on, int keyCode, int modifiers) throws Exception
+    private static KeyEvent post(Component on, int keyCode, int modifiers) throws Exception
     {
-        final java.awt.event.KeyEvent pressed = new java.awt.event.KeyEvent(on,
-            java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), modifiers, keyCode,
+        final KeyEvent pressed = new KeyEvent(on,
+            KeyEvent.KEY_PRESSED, System.currentTimeMillis(), modifiers, keyCode,
             (char) keyCode);
 
-        java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(pressed);
+        Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(pressed);
 
         Components.drain(5);
 
@@ -693,9 +701,9 @@ public class testTheKeyMapReachesTheWholeWindow
      * Puts the keyboard on one component, and says so plainly when it will not go: the key must reach somewhere the map
      * does not already listen.
      */
-    private static void focusOn(java.awt.Component on) throws Exception
+    private static void focusOn(Component on) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> on.requestFocusInWindow());
+        Components.run(on::requestFocusInWindow);
 
         Components.drain(5);
 
@@ -703,10 +711,9 @@ public class testTheKeyMapReachesTheWholeWindow
         // loaded battery machine; skipped, the class says it could not be asked.
         if (ui.getMostRecentFocusOwner() != on)
         {
-            throw new org.testng.SkipException("this desktop would not give the keyboard to "
+            throw new SkipException("this desktop would not give the keyboard to "
                 + on.getClass().getSimpleName() + ", so the key map cannot be asked about it here");
         }
-
     }
 
     /**
@@ -715,12 +722,12 @@ public class testTheKeyMapReachesTheWholeWindow
      * keyboard class and failed that whole class whenever that gesture was unavailable.  Filtered to this class, as a
      * run of several classes shares one context.
      */
-    @org.testng.annotations.AfterClass(alwaysRun = true)
-    public static void testSomethingWasActuallyAsked(org.testng.ITestContext context)
+    @AfterClass(alwaysRun = true)
+    public static void testSomethingWasActuallyAsked(ITestContext context)
     {
         int passed = 0;
 
-        for (org.testng.ITestResult result : context.getPassedTests().getAllResults())
+        for (ITestResult result : context.getPassedTests().getAllResults())
         {
             if (result.getTestClass().getRealClass() == testTheKeyMapReachesTheWholeWindow.class) passed++;
         }
@@ -733,95 +740,16 @@ public class testTheKeyMapReachesTheWholeWindow
     }
 
 
-
-    /** Something in this window that is neither the keyboard nor a place to type. */
-    private static java.awt.Component somethingThatIsNotTheKeyboard() throws Exception
+    /**
+     * Something in this window that is neither the keyboard nor a place to type, showing and focusable, so it can hold
+     * the keyboard, and with NO KEY LISTENER OF ITS OWN: the map is attached as a listener to several components, and a
+     * key dispatched at one of those is handled whether or not anything routes it.
+     */
+    private static Component somethingThatIsNotTheKeyboard()
     {
-        java.awt.Component keyboard = (java.awt.Component) field("KeyboardTab");
-
-        return search(ui.getContentPane(), keyboard);
-    }
-
-    private static java.awt.Component search(java.awt.Container in, java.awt.Component keyboard)
-    {
-        for (java.awt.Component child : in.getComponents())
-        {
-            if (child == keyboard) continue;
-
-            // NO KEY LISTENER OF ITS OWN: the map is attached as a listener to several components, and a key dispatched
-            // at one of those is handled whether or not anything routes it, so only a component with none can be served
-            // by the routing alone.  It must also be SHOWING and focusable to hold the keyboard.
-            if (child.isFocusable() && child.isEnabled() && child.isShowing()
-                && child.getKeyListeners().length == 0
-                && !(child instanceof javax.swing.text.JTextComponent)
-                && !(child instanceof javax.swing.JButton))
-            {
-                return child;
-            }
-
-            if (child instanceof java.awt.Container)
-            {
-                java.awt.Component found = search((java.awt.Container) child, keyboard);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
-    /** A place in this window somebody could be typing in: editable, as the read-only log passes letters on. */
-    private static javax.swing.text.JTextComponent somewhereToType(java.awt.Container in)
-    {
-        for (java.awt.Component child : in.getComponents())
-        {
-            // SHOWING AND FOCUSABLE, because this one has to actually take the keyboard.
-            if (child instanceof javax.swing.text.JTextComponent && child.isEnabled()
-                && child.isShowing() && child.isFocusable() && ((javax.swing.text.JTextComponent) child).isEditable())
-            {
-                return (javax.swing.text.JTextComponent) child;
-            }
-
-            if (child instanceof java.awt.Container)
-            {
-                javax.swing.text.JTextComponent found = somewhereToType((java.awt.Container) child);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static javax.swing.JButton currentButton() throws Exception
-    {
-        return (javax.swing.JButton) field("currentButton");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static java.util.Map<Integer, javax.swing.JButton> mapping() throws Exception
-    {
-        return (java.util.Map<Integer, javax.swing.JButton>) field("buttonMapping");
-    }
-
-    /** A mapped letter whose button is not the one already active, so "it changed" is answerable. */
-    private static int aLetterOtherThan(javax.swing.JButton taken) throws Exception
-    {
-        for (int key = java.awt.event.KeyEvent.VK_A; key <= java.awt.event.KeyEvent.VK_Z; key++)
-        {
-            javax.swing.JButton button = mapping().get(key);
-
-            if (button != null && button != taken) return key;
-        }
-
-        fail("no letter maps to a button other than the active one, so pressing one could not change "
-            + "anything - the fixture is wrong, not the window");
-
-        return -1;
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
+        return Components.find(ui.getContentPane(), Component.class, c -> c != ui.getContentPane()
+            && !SwingUtilities.isDescendingFrom(c, tabs()) && c.isFocusable() && c.isEnabled() && c.isShowing()
+            && c.getKeyListeners().length == 0 && !(c instanceof JTextComponent)
+            && !(c instanceof JButton));
     }
 }

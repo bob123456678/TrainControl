@@ -1,7 +1,10 @@
 package support;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -38,12 +41,37 @@ public final class TileLengths
      */
     public static void measureEveryTileAs(AutonomySession session, int units)
     {
-        Set<TileKey> everyTile = new LinkedHashSet<>();
+        for (TileKey tile : everyTile(session)) session.lengths().setTileLength(tile, units);
+    }
 
-        for (TileKey tile : session.getReducer().getPoints().keySet()) everyTile.add(tile);
+    /** Every tile the reduction knows: the points' own squares and those along the edges. */
+    public static Set<TileKey> everyTile(AutonomySession session)
+    {
+        Set<TileKey> out = new LinkedHashSet<>(session.getReducer().getPoints().keySet());
 
-        everyTile.addAll(onTheEdges(session));
+        out.addAll(onTheEdges(session));
 
-        for (TileKey tile : everyTile) session.lengths().setTileLength(tile, units);
+        return out;
+    }
+
+    /**
+     * Only `live-snapshot`'s three tight squares measured, at this length, and nothing else on the railway: 22,7 is the
+     * last unswitched square before BottomMainPost, and the other two are the same before BottomMainB and BottomMainC.
+     */
+    public static void measureOnlyTheTightSquares(AutonomySession session, int units)
+    {
+        session.lengths().clearEveryTileLength();
+
+        Map<TileKey, Integer> lengths = new LinkedHashMap<>();
+
+        for (int[] at : new int[][] {{22, 7}, {19, 12}, {14, 13}}) lengths.put(new TileKey("1 - Main", at[0], at[1]), units);
+
+        session.lengths().setTileLengths(lengths);
+    }
+
+    /** The square a place id names, `page:x,y` or, on a double curve or an overpass, `page:x,y/road`; null for neither. */
+    public static TileKey squareOf(String place)
+    {
+        return AutonomyCompanionStore.parseTileKey(place.split("/")[0]);
     }
 }

@@ -19,7 +19,6 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A train is stood on a copy of its square facing the way the setup records, and among those on one it can be started

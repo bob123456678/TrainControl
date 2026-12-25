@@ -9,8 +9,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import javax.swing.SwingUtilities;
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JMenu;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
@@ -20,13 +21,21 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.EditorWindow;
+import support.MainWindow;
 import support.Mouse;
+import support.PageWindow;
+import support.PageWindowTest;
 import support.Reflect;
 
 /**
@@ -35,7 +44,7 @@ import support.Reflect;
  * a page for one, and moves pages with the editor's arrows; what comes of it is the page shown, the number stored, the
  * files, and the graph.
  */
-public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWindowTest
+public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends PageWindowTest
 {
     private static final List<String> NOT_BY_NAME = Arrays.asList("3 - Top Parking", "1 - Main", "5 - Test",
         "2 - Bottom", "4 - Combined");
@@ -75,7 +84,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
     {
         File page = new File(sandbox.getFolder(), "config/gleisbilder/Startpackung.cs2");
 
-        Files.write(page.toPath(), (new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8)
+        Files.write(page.toPath(), (DiskState.text(page)
             + "\nelement\n .id=0x101\n .typ=pfeil\n .drehung=1\n .artikel=1\n").getBytes(StandardCharsets.UTF_8));
 
         startTheWindow(4);
@@ -95,16 +104,12 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         if (session != null)
         {
-            List<String> sessionPages = new ArrayList<>();
-
-            for (org.traincontrol.base.LayoutDiagram each : session.getPages()) sessionPages.add(each.getName());
-
-            assertEquals(sessionPages, byName, "the autonomy session is not built over the name-sorted pages");
+            assertEquals(pagesOf(session), byName, "the autonomy session is not built over the name-sorted pages");
         }
 
-        final javax.swing.JComboBox<?> shown = combo();
+        final JComboBox<?> shown = MainWindow.part(ui, "LayoutList");
 
-        SwingUtilities.invokeAndWait(ui::showLayoutTab);
+        Components.run(ui::showLayoutTab);
 
         int clicked = 0;
 
@@ -114,7 +119,8 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
             for (LayoutDiagramComponent tile : model.getLayout(page).getAll())
             {
-                if (arrow == null && tile.isLink() && tile.getRawAddress() >= 0 && !byName.get(tile.getRawAddress()).equals(page)) arrow = tile;
+                if (arrow == null && tile.isLink() && tile.getRawAddress() >= 0
+                    && !byName.get(tile.getRawAddress()).equals(page)) arrow = tile;
             }
 
             if (arrow == null) continue;
@@ -142,7 +148,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
             assertTrue(Components.waitFor(() -> byName.get(number).equals(popupPage(popup)), 5000), "the popup arrow numbered "
                 + number + " on " + page + " shows " + popupPage(popup) + ", not " + byName.get(number));
 
-            SwingUtilities.invokeAndWait(popup::dispose);
+            Components.run(popup::dispose);
 
             clicked++;
         }
@@ -153,25 +159,17 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
     /** The label of the arrow tile with this number, showing in this window. */
     private static LayoutLabel arrowOn(java.awt.Component window, int number)
     {
-        assertTrue(Components.waitFor(() -> Components.find(window, LayoutLabel.class, l -> l.isShowing()
-            && l.getComponent() != null && l.getComponent().isLink() && l.getComponent().getRawAddress() == number) != null,
-            5000), "no arrow numbered " + number + " is showing");
+        final LayoutLabel[] arrow = new LayoutLabel[1];
 
-        return Components.find(window, LayoutLabel.class, l -> l.isShowing() && l.getComponent() != null
-            && l.getComponent().isLink() && l.getComponent().getRawAddress() == number);
-    }
+        assertTrue(Components.waitFor(() ->
+        {
+            arrow[0] = Components.find(window, LayoutLabel.class, l -> l.isShowing() && l.getComponent() != null
+                && l.getComponent().isLink() && l.getComponent().getRawAddress() == number);
 
-    @SuppressWarnings("unchecked")
-    private List<LayoutPopupWindow> popups()
-    {
-        try
-        {
-            return (List<LayoutPopupWindow>) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "popups");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+            return arrow[0] != null;
+        }, 5000), "no arrow numbered " + number + " is showing");
+
+        return arrow[0];
     }
 
     /** Opens a popup on this page, as the window does. */
@@ -185,7 +183,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
             made.setVisible(true);
 
             // Kept by the window, as `showLayoutPopup` keeps it, so the window's refreshes reach it
-            popups().add(made);
+            MainWindow.<List<LayoutPopupWindow>>part(ui, "popups").add(made);
 
             return made;
         });
@@ -229,38 +227,27 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         String page = null;
 
-        for (String each : model.getLayoutList()) if (page == null && model.getLayoutList().indexOf(each) != byName.indexOf(each)) page = each;
+        for (String each : model.getLayoutList())
+        {
+            if (page == null && model.getLayoutList().indexOf(each) != byName.indexOf(each)) page = each;
+        }
 
         assertNotNull(page, "precondition: every page is at the same place in both lists");
 
-        LayoutPopupWindow popup = showPopup(page);
+        final LayoutPopupWindow popup = showPopup(page);
 
         assertEquals(popupPage(popup), page);
 
         java.awt.Rectangle bounds = Components.onTheEventThread(popup::getBounds);
 
-        java.lang.reflect.Method refresh =
-            Reflect.method(org.traincontrol.gui.TrainControlUI.class, "updatePopups", boolean.class);
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                refresh.invoke(ui, true);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> MainWindow.call(ui, "updatePopups", true));
 
         Components.settle();
 
         // The popup draws its page in a posted task: given time to move, if it is going to
-        final LayoutPopupWindow refreshed = popup;
         final String stays = page;
 
-        assertFalse(Components.waitFor(() -> !stays.equals(popupPage(refreshed)), 1500), "a refresh moved the popup to"
+        assertFalse(Components.waitFor(() -> !stays.equals(popupPage(popup)), 1500), "a refresh moved the popup to"
             + " another page");
 
         assertEquals(popupPage(popup), page, "a refresh moved the popup to another page");
@@ -280,22 +267,15 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
     {
         startTheWindow(5);
 
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("2 - Bottom", false, null));
-
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("2 - Bottom") != null, 15000), "no editor");
-
-        Components.settle();
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor editor = support.EditorsOpen.editorOn("2 - Bottom");
-
-        final org.traincontrol.gui.layout.LayoutLabel square = Components.find(editor, org.traincontrol.gui.layout.LayoutLabel.class,
+        final LayoutEditor editor = openTheEditorOn("2 - Bottom");
+        final LayoutLabel square = Components.find(editor, LayoutLabel.class,
             l -> l.getComponent() != null && !l.getComponent().isText());
 
-        SwingUtilities.invokeAndWait(() -> editor.rotate(square));
+        Components.run(() -> editor.rotate(square));
 
-        try (support.Answering answering = support.Answering.start(message ->
+        try (Answering answering = Answering.start(message ->
         {
-            if (!message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork"))) return support.Answering.pressAt(0);
+            if (!message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork"))) return Answering.pressAt(0);
 
             try
             {
@@ -304,7 +284,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
                 File index = new File(sandbox.getFolder(), "config/gleisbild.cs2");
 
-                Files.write(index.toPath(), (new String(Files.readAllBytes(index.toPath()), StandardCharsets.UTF_8)
+                Files.write(index.toPath(), (DiskState.text(index)
                     + "seite\n .id=9\n .name=6 - Late\n").getBytes(StandardCharsets.UTF_8));
 
                 model.refreshLayouts();
@@ -314,11 +294,10 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
                 throw new IllegalStateException(e);
             }
 
-            return support.Answering.press(I18n.t("layout.ui.switchDiscard"));
+            return Answering.press(I18n.t("layout.ui.switchDiscard"));
         }))
         {
-            Components.press(Components.all(editor, javax.swing.AbstractButton.class,
-                b -> I18n.t("layout.ui.tooltipMovePageDown").equals(b.getToolTipText())).get(0));
+            pressTheButtonSaying(editor, "layout.ui.tooltipMovePageDown");
 
             assertTrue(answering.awaitAsked(1, 10000), "the move did not ask about the unsaved work");
 
@@ -341,11 +320,9 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         startTheWindow(5);
 
-        java.lang.reflect.Field field = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "autonomyMenu");
+        final JMenu menu = MainWindow.part(ui, "autonomyMenu");
 
-        final javax.swing.JMenu menu = (javax.swing.JMenu) field.get(ui);
-
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             menu.setSelected(true);
             menu.setSelected(false);
@@ -355,7 +332,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         for (final String submenu : new String[] {"autosetup.ui.menuEditAutonomy", "autosetup.ui.btnExcludePage"})
         {
-            final javax.swing.JMenu sub = Components.find(menu, javax.swing.JMenu.class, m -> I18n.t(submenu).equals(m.getText()));
+            final JMenu sub = Components.find(menu, JMenu.class, m -> I18n.t(submenu).equals(m.getText()));
 
             assertNotNull(sub, "the Autonomy menu has no " + I18n.t(submenu));
 
@@ -379,11 +356,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
             assertEquals(listed, expected, I18n.t(submenu) + " does not list the pages in the order they are shown");
         }
 
-        List<String> session = new ArrayList<>();
-
-        for (org.traincontrol.base.LayoutDiagram each : ui.getAutonomySession().getPages()) session.add(each.getName());
-
-        assertEquals(session, sortedByName(), "the menu changed the session's own list");
+        assertEquals(pagesOf(ui.getAutonomySession()), sortedByName(), "the menu changed the session's own list");
     }
 
     /**
@@ -423,17 +396,12 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         List<String> was = namesInTheIndex();
 
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("3 - Top Parking", false, null));
-
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("3 - Top Parking") != null, 15000), "no editor");
-
-        Components.settle();
+        LayoutEditor editor = openTheEditorOn("3 - Top Parking");
 
         // Taken with the editor open: opening it writes its own undo copy and may refresh the configuration
         Map<String, String> before = fingerprint();
 
-        Components.press(Components.all(support.EditorsOpen.editorOn("3 - Top Parking"), javax.swing.AbstractButton.class,
-            b -> I18n.t("layout.ui.tooltipMovePageUp").equals(b.getToolTipText())).get(0));
+        pressTheButtonSaying(editor, "layout.ui.tooltipMovePageUp");
 
         assertTrue(Components.waitFor(() -> !namesInTheIndex().equals(was), 15000), "the page did not move");
 
@@ -470,14 +438,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         Map<String, String> resolvedBefore = resolvedArrows();
 
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("1 - Main", false, null));
-
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("1 - Main") != null, 15000), "no editor");
-
-        Components.settle();
-
-        Components.press(Components.all(support.EditorsOpen.editorOn("1 - Main"), javax.swing.AbstractButton.class,
-            b -> I18n.t("layout.ui.tooltipMovePageDown").equals(b.getToolTipText())).get(0));
+        pressTheButtonSaying(openTheEditorOn("1 - Main"), "layout.ui.tooltipMovePageDown");
 
         // An index read while the writer swaps it in is empty: not moved yet, asked again
         assertTrue(Components.waitFor(() -> namesInTheIndex().indexOf("2 - Bottom") == 0, 15000), "the page did not move");
@@ -509,7 +470,10 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         {
             for (LayoutDiagramComponent tile : model.getLayout(page).getAll())
             {
-                if (arrow == null && tile.isLink() && !tile.linksNowhere()) { arrow = tile; onPage = page; }
+                if (arrow != null || !tile.isLink() || tile.linksNowhere()) continue;
+
+                arrow = tile;
+                onPage = page;
             }
         }
 
@@ -521,7 +485,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         final LayoutEditorAddressPopup picker = Components.onTheEventThread(
             () -> new LayoutEditorAddressPopup(tile, ui, here));
 
-        final javax.swing.JComboBox<?> choices = Components.find(picker, javax.swing.JComboBox.class, null);
+        final JComboBox<?> choices = Components.find(picker, JComboBox.class, null);
 
         List<String> listed = Components.onTheEventThread(() ->
         {
@@ -543,14 +507,14 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         // An old arrow's number is a place in the name-sorted list, so the page it goes to is the one there
         assertEquals(tile.getLinkPageName(), byName.get(stored), "precondition: the arrow does not go to its number's page");
 
-        SwingUtilities.invokeAndWait(() -> picker.setAddress(Integer.toString(tile.getLogicalAddress())));
+        Components.run(() -> picker.setAddress(Integer.toString(tile.getLogicalAddress())));
 
         assertEquals(String.valueOf(Components.onTheEventThread(choices::getSelectedItem)), byName.get(stored),
             "the picker shows another page than the one the arrow goes to");
 
         final String other = shownOrder.get(0);
 
-        SwingUtilities.invokeAndWait(() -> choices.setSelectedItem(other));
+        Components.run(() -> choices.setSelectedItem(other));
 
         assertEquals(Components.onTheEventThread(picker::getAddress), Integer.toString(model.getPageIdOf(other) + 1),
             "the picker does not give the ID of the page picked");
@@ -568,21 +532,35 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         return sorted;
     }
 
-    private static String popupPage(LayoutPopupWindow popup)
+    private static List<String> pagesOf(AutonomySession session)
     {
-        try
-        {
-            return ((org.traincontrol.base.LayoutDiagram) Reflect.get(LayoutPopupWindow.class, popup, "layout")).getName();
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        List<String> names = new ArrayList<>();
+
+        for (LayoutDiagram each : session.getPages()) names.add(each.getName());
+
+        return names;
     }
 
-    private javax.swing.JComboBox<?> combo() throws Exception
+    private static String popupPage(LayoutPopupWindow popup)
     {
-        return (javax.swing.JComboBox<?>) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "LayoutList");
+        return PageWindow.shows(popup).getName();
+    }
+
+    /** Opens the track diagram editor on this page, as the window's Edit does. */
+    private LayoutEditor openTheEditorOn(String page)
+    {
+        Components.run(() -> ui.openLayoutEditor(page, false, null));
+
+        assertTrue(Components.waitFor(() -> EditorWindow.editorOn(page) != null, 15000), "no editor");
+
+        Components.settle();
+
+        return EditorWindow.editorOn(page);
+    }
+
+    private static void pressTheButtonSaying(LayoutEditor editor, String tooltip)
+    {
+        Components.press(Components.find(editor, AbstractButton.class, b -> I18n.t(tooltip).equals(b.getToolTipText())));
     }
 
     /** The links and the reduction of the autonomy graph, as sorted lines. */
@@ -590,18 +568,12 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
     {
         final AutonomySession session = ui.getAutonomySession();
 
-        java.lang.reflect.Field portals = Reflect.field(TileGraph.class, "portals");
-
         List<String> lines = new ArrayList<>();
 
         // The pages the graph is built over, in its order: a link's number indexes them
-        List<String> built = new ArrayList<>();
+        lines.add("pages " + pagesOf(session));
 
-        for (org.traincontrol.base.LayoutDiagram each : session.getPages()) built.add(each.getName());
-
-        lines.add("pages " + built);
-
-        for (Map.Entry<?, ?> link : ((Map<?, ?>) portals.get(session.getGraph())).entrySet())
+        for (Map.Entry<?, ?> link : ((Map<?, ?>) Reflect.get(TileGraph.class, session.getGraph(), "portals")).entrySet())
         {
             lines.add("link " + link.getKey() + " > " + link.getValue());
         }

@@ -104,7 +104,7 @@ public class testTheEditorOpensInOneDrawing
         {
             prefs.putBoolean("autonomyEditorLengths", true);
 
-            Components.onTheEventThread(() -> { diagram.setShowAddress(true); return null; });
+            Components.run(() -> diagram.setShowAddress(true));
 
             editor[0] = opened(page, true, built);
 
@@ -123,7 +123,7 @@ public class testTheEditorOpensInOneDrawing
             if (lengthsWere == null) prefs.remove("autonomyEditorLengths");
             else prefs.put("autonomyEditorLengths", lengthsWere);
 
-            Components.onTheEventThread(() -> { diagram.setShowAddress(addressesWere); return null; });
+            Components.run(() -> diagram.setShowAddress(addressesWere));
         }
     }
 

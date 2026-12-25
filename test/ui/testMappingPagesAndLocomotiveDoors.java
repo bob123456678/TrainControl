@@ -1,31 +1,33 @@
 package ui;
 
 import java.awt.Component;
-import java.awt.Window;
+import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.BooleanSupplier;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
-import javax.swing.JDialog;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
-import javax.swing.SwingUtilities;
+import javax.swing.RepaintManager;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -40,9 +42,13 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Questions;
 import support.Reflect;
+import support.SettingsFixture;
+import support.SettingsWindow;
 import support.WireRecorder;
 import support.WireRecorder.Sent;
 
@@ -74,7 +80,7 @@ public class testMappingPagesAndLocomotiveDoors
 
     private static final long WAIT = 5000;
 
-    private static support.LayoutSandbox sandbox;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static WireRecorder wire;
@@ -94,17 +100,12 @@ public class testMappingPagesAndLocomotiveDoors
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the pages are on a window");
-
         OwnClipboard.take();
 
-        sandbox = support.LayoutSandbox.open();
+        fixture = SettingsFixture.open();
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "the model has no window");
+        model = fixture.model;
+        ui = fixture.ui;
 
         // The key menu's keys are read while it is open, where a tick of Hide Hover Tooltips (FR-199) hides them.
         tipsWere = TrainControlUI.getPrefs().get(HoverTooltips.PREF, null);
@@ -115,10 +116,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         wire = WireRecorder.open();
 
-        for (String name : NAMES)
-        {
-            if (model.getLocByName(name) != null) model.deleteLoc(name);
-        }
+        fixture.forget(NAMES);
 
         one = model.newMFXLocomotive(ONE, 3201);
         two = model.newMFXLocomotive(TWO, 3202);
@@ -126,15 +124,7 @@ public class testMappingPagesAndLocomotiveDoors
         plain = model.newMFXLocomotive(PLAIN, 3204);
 
         // Two new, empty pages at the end
-        for (int add = 0; add < 2; add++)
-        {
-            Components.onTheEventThread(() ->
-            {
-                ui.locMappingPages().addLocMappingPage(ui);
-
-                return null;
-            });
-        }
+        for (int add = 0; add < 2; add++) Components.run(() -> ui.locMappingPages().addLocMappingPage(ui));
 
         pageQ = ui.getNumLocMappings();
         pageP = pageQ - 1;
@@ -149,33 +139,12 @@ public class testMappingPagesAndLocomotiveDoors
         {
             if (wire != null) wire.close();
 
-            if (model != null)
-            {
-                for (String name : NAMES)
-                {
-                    if (model.getLocByName(name) != null) model.deleteLoc(name);
-                }
-            }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null) model.stop();
+            SettingsFixture.tearDown(fixture, NAMES);
         }
         finally
         {
             if (tipsWere == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
             else TrainControlUI.getPrefs().put(HoverTooltips.PREF, tipsWere);
-
-            if (sandbox != null) sandbox.close();
 
             OwnClipboard.giveBack();
         }
@@ -187,8 +156,8 @@ public class testMappingPagesAndLocomotiveDoors
     @BeforeMethod
     public void lay() throws Exception
     {
-        support.SettingsWindow.closeIfOpen();
-        closeStrayDialogs();
+        SettingsWindow.closeIfOpen();
+        Questions.closeAll();
 
         one.setStructuredNotes(1950, 1970, RAILWAY, "");
         two.setStructuredNotes(1960, 1980, RAILWAY, "");
@@ -204,8 +173,7 @@ public class testMappingPagesAndLocomotiveDoors
         turnTo(pageQ);
 
         // What Map to Page left on its other keys goes too
-        Components.onTheEventThread(() -> Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(),
-            "doClearCurrentPage"));
+        Components.run(() -> Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(), "doClearCurrentPage"));
 
         setKey(KeyEvent.VK_A, three);
         setKey(KeyEvent.VK_S, null);
@@ -227,17 +195,12 @@ public class testMappingPagesAndLocomotiveDoors
     @Test
     public void testNextAndPrevTurnThePage() throws Exception
     {
-        JButton next = (JButton) field("NextLocMapping");
-        JButton prev = (JButton) field("PrevLocMapping");
+        JButton next = MainWindow.part(ui, "NextLocMapping");
+        JButton prev = MainWindow.part(ui, "PrevLocMapping");
 
         assertTrue(next.isEnabled(), "precondition: Next is greyed on a page that has one after it");
 
-        Components.onTheEventThread(() ->
-        {
-            next.doClick();
-
-            return null;
-        });
+        Components.run(next::doClick);
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageQ), "Next did not turn to the next page");
         assertEquals(tabs().getSelectedIndex(), pageQ - 1, "Next turned the page and the page tabs did not follow");
@@ -248,12 +211,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertFalse(next.isEnabled(), "Next is still lit on the last page");
 
-        Components.onTheEventThread(() ->
-        {
-            prev.doClick();
-
-            return null;
-        });
+        Components.run(prev::doClick);
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageP), "Prev did not turn back");
 
@@ -310,9 +268,9 @@ public class testMappingPagesAndLocomotiveDoors
     {
         setKey(KeyEvent.VK_D, plain);
 
-        Component container = (Component) field("LocContainer");
+        Component container = MainWindow.part(ui, "LocContainer");
 
-        int tabWas = Components.onTheEventThread(() -> ((JTabbedPane) keyboard()).getSelectedIndex());
+        int tabWas = Components.onTheEventThread(keyboard()::getSelectedIndex);
 
         // Only a component on screen asks for a paint
         Components.select(container);
@@ -320,14 +278,12 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(waitFor(() -> Components.onTheEventThread(container::isShowing)),
             "precondition: the keys are not on screen");
 
-        @SuppressWarnings("unchecked")
-        Set<Component> names = new HashSet<>(((Map<JButton, Component>) field("labelMapping")).values());
-        java.util.concurrent.ThreadPoolExecutor mapping =
-            (java.util.concurrent.ThreadPoolExecutor) field("MappingRenderer");
-        List<Long> passes = new java.util.ArrayList<>();
+        Set<Component> names = new HashSet<>(MainWindow.<Map<JButton, Component>>part(ui, "labelMapping").values());
+        ThreadPoolExecutor mapping = MainWindow.part(ui, "MappingRenderer");
+        List<Long> passes = new ArrayList<>();
 
         // Each paint pass: 1 when the keys' container asked for it, else how many names did
-        javax.swing.RepaintManager counting = new javax.swing.RepaintManager()
+        RepaintManager counting = new RepaintManager()
         {
             private final Set<Component> asked = new HashSet<>();
 
@@ -341,24 +297,18 @@ public class testMappingPagesAndLocomotiveDoors
             }
 
             @Override
-            public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+            public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
             {
                 if (c == container || names.contains(c)) this.asked.add(c);
 
                 super.addDirtyRegion(c, x, y, w, h);
             }
         };
-        javax.swing.RepaintManager before =
-            Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(container));
+        RepaintManager before = Components.onTheEventThread(() -> RepaintManager.currentManager(container));
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                javax.swing.RepaintManager.setCurrentManager(counting);
-
-                return null;
-            });
+            Components.run(() -> RepaintManager.setCurrentManager(counting));
 
             for (int page : new int[] {pageQ, pageP})
             {
@@ -368,18 +318,16 @@ public class testMappingPagesAndLocomotiveDoors
                 turnTo(page);
 
                 assertEquals(mapping.getCompletedTaskCount() - runs, 1L, "turning to page " + page + " ran repaintMappings");
-                assertEquals(passes, java.util.Collections.singletonList(1L),
+                assertEquals(passes, Collections.singletonList(1L),
                     "turning to page " + page + " painted the names in these passes, each from this many places");
             }
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                javax.swing.RepaintManager.setCurrentManager(before);
-                ((JTabbedPane) keyboard()).setSelectedIndex(tabWas);
-
-                return null;
+                RepaintManager.setCurrentManager(before);
+                keyboard().setSelectedIndex(tabWas);
             });
 
             setKey(KeyEvent.VK_D, null);
@@ -400,9 +348,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         copyMappingsAndTurnTo(pageQ);
 
-        AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
-
-        List<String> asked = answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) paste));
+        List<String> asked = askedByThePageMenu("page.ui.menuPasteMappings", I18n.t("ui.yes"));
 
         assertEquals(asked.size(), 1, "Paste Mappings asked nothing: " + asked);
 
@@ -424,9 +370,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         copyMappingsAndTurnTo(pageQ);
 
-        AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
-
-        List<String> asked = answering(I18n.t("ui.no"), () -> Mouse.choose((JMenuItem) paste));
+        List<String> asked = askedByThePageMenu("page.ui.menuPasteMappings", I18n.t("ui.no"));
 
         assertEquals(asked.size(), 1, "Paste Mappings asked nothing: " + asked);
 
@@ -446,11 +390,11 @@ public class testMappingPagesAndLocomotiveDoors
     @Test
     public void testResetMappingsEmptiesOnlyThisPageAndOnlyOnYes() throws Exception
     {
-        AbstractButton reset = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
+        JMenuItem reset = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
         {
-            Mouse.choose((JMenuItem) reset);
+            Mouse.choose(reset);
 
             assertTrue(answering.awaitAsked(1, WAIT), "Reset Mappings asked nothing");
             assertSame(answering.questions().get(0).owner, ui, "Reset Mappings asks over another window");
@@ -460,9 +404,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertSame(onKey(KeyEvent.VK_A), one, "Reset Mappings, answered No, emptied the page");
 
-        AbstractButton resetAgain = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
-
-        List<String> yes = answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) resetAgain));
+        List<String> yes = askedByThePageMenu("page.ui.menuResetCurrentMappings", I18n.t("ui.yes"));
 
         assertEquals(yes.size(), 1, "Reset Mappings asked nothing: " + yes);
 
@@ -486,18 +428,18 @@ public class testMappingPagesAndLocomotiveDoors
     {
         turnTo(pageQ);
 
-        Reflect.set(TrainControlUI.class, ui, "activeLoc", one);
+        MainWindow.set(ui, "activeLoc", one);
 
-        resetCurrentPage();
+        askedByThePageMenu("page.ui.menuResetCurrentMappings", I18n.t("ui.yes"));
 
         assertNull(onKey(KeyEvent.VK_A), "precondition: the page was not emptied");
         assertSame(ui.getActiveLoc(), one, "emptying a page the train is not on took the keyboard from it");
 
         turnTo(pageP);
 
-        Reflect.set(TrainControlUI.class, ui, "activeLoc", one);
+        MainWindow.set(ui, "activeLoc", one);
 
-        resetCurrentPage();
+        askedByThePageMenu("page.ui.menuResetCurrentMappings", I18n.t("ui.yes"));
 
         assertTrue(waitFor(() -> ui.getActiveLoc() == null), "emptying the train's own page left it active");
     }
@@ -516,8 +458,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         assertTrue(name.length() > cut, "precondition: the name is not longer than the cut");
 
-        @SuppressWarnings("unchecked")
-        Map<Integer, String> names = (Map<Integer, String>) field("pageNames");
+        Map<Integer, String> names = MainWindow.part(ui, "pageNames");
 
         names.put(pageP, name);
 
@@ -525,9 +466,7 @@ public class testMappingPagesAndLocomotiveDoors
         {
             copyMappingsAndTurnTo(pageQ);
 
-            AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
-
-            List<String> asked = answering(I18n.t("ui.no"), () -> Mouse.choose((JMenuItem) paste));
+            List<String> asked = askedByThePageMenu("page.ui.menuPasteMappings", I18n.t("ui.no"));
 
             assertTrue(asked.get(0).contains(I18n.f("page.ui.confirmReplaceMappings", I18n.f("page.ui.pageNo", pageQ),
                 I18n.f("page.ui.plainPageName", pageP, name.substring(0, cut) + "..."))),
@@ -549,8 +488,7 @@ public class testMappingPagesAndLocomotiveDoors
     @Test
     public void testRenamePageNamesThePageAndRefusesATakenName() throws Exception
     {
-        @SuppressWarnings("unchecked")
-        Map<Integer, String> names = (Map<Integer, String>) field("pageNames");
+        Map<Integer, String> names = MainWindow.part(ui, "pageNames");
         String prompt = I18n.f("page.ui.promptEnterPageName", pageQ);
 
         names.put(pageP, "P6 taken");
@@ -559,7 +497,7 @@ public class testMappingPagesAndLocomotiveDoors
         try
         {
             assertEquals(renamePage("  P6 yard ", 1), Arrays.asList(prompt), "Rename Page asked");
-            assertEquals(Arrays.asList(names.get(pageQ), ((JLabel) field("LocMappingNumberLabel")).getText()),
+            assertEquals(Arrays.asList(names.get(pageQ), MainWindow.<JLabel>part(ui, "LocMappingNumberLabel").getText()),
                 Arrays.asList("P6 yard", "P6 yard"), "the name, then the label");
 
             assertEquals(renamePage("P6 yard", 1), Arrays.asList(prompt), "its own name");
@@ -588,19 +526,19 @@ public class testMappingPagesAndLocomotiveDoors
     {
         openWithControl(KeyEvent.VK_N, 2);
 
-        support.SettingsWindow.type("notes.startYear", "1957");
-        support.SettingsWindow.press(support.SettingsWindow.save());
+        SettingsWindow.type("notes.startYear", "1957");
+        SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(waitFor(() -> one.getStructuredNotes().getStartYear() == 1957),
             "the notes kept " + one.getStructuredNotes().getStartYear() + ", not the year typed");
         assertEquals(one.getStructuredNotes().getRailway(), RAILWAY, "saving the notes lost the railway");
 
-        support.SettingsWindow.closeIfOpen();
+        SettingsWindow.closeIfOpen();
 
         openWithControl(KeyEvent.VK_N, 2);
 
-        support.SettingsWindow.type("notes.startYear", "1960");
-        support.SettingsWindow.cancelDiscarding();
+        SettingsWindow.type("notes.startYear", "1960");
+        SettingsWindow.cancelDiscarding();
 
         assertEquals(one.getStructuredNotes().getStartYear(), 1957, "Cancel changed the notes");
     }
@@ -616,15 +554,15 @@ public class testMappingPagesAndLocomotiveDoors
     {
         openWithControl(KeyEvent.VK_N, 2);
 
-        support.SettingsWindow.type("notes.startYear", "1962");
+        SettingsWindow.type("notes.startYear", "1962");
 
-        Keys.chord(support.SettingsWindow.part("notes.startYear", javax.swing.JTextField.class), KeyEvent.VK_ENTER,
+        Keys.chord(SettingsWindow.part("notes.startYear", javax.swing.JTextField.class), KeyEvent.VK_ENTER,
             InputEvent.CTRL_DOWN_MASK);
 
         assertTrue(waitFor(() -> one.getStructuredNotes().getStartYear() == 1962),
             "Control+Enter did not keep the year typed: " + one.getStructuredNotes().getStartYear());
 
-        assertTrue(waitFor(() -> support.SettingsWindow.showing() == null), "Control+Enter left the window open");
+        assertTrue(SettingsWindow.closes(WAIT), "Control+Enter left the window open");
     }
 
     /**
@@ -667,13 +605,13 @@ public class testMappingPagesAndLocomotiveDoors
             assertEquals(Arrays.asList(question.title, question.message, question.startsOn), Arrays.asList(
                 I18n.t("page.ui.dialogMapLocomotives"), I18n.f("page.ui.confirmMapToPage", I18n.f("page.ui.pageNo", pageQ)),
                 I18n.t("ui.no")), "the question's title, words and default");
-            assertSame(question.owner, support.SettingsWindow.awaited(), "the question hangs off another window");
+            assertSame(question.owner, SettingsWindow.awaited(), "the question hangs off another window");
             assertEquals(ui.getLocMappingNumber(), pageP, "answered " + answer + ", the page showing changed");
-            assertEquals(support.SettingsWindow.tabShowing(), 2, "answered " + answer + ", the Notes tab is not showing");
+            assertEquals(SettingsWindow.tabShowing(), 2, "answered " + answer + ", the Notes tab is not showing");
 
-            support.SettingsWindow.closeIfOpen();
+            SettingsWindow.closeIfOpen();
             turnTo(pageQ);
-            assertEquals(mapped(), java.util.Collections.singleton(three), "answered " + answer + ", the page changed");
+            assertEquals(mapped(), Collections.singleton(three), "answered " + answer + ", the page changed");
             turnTo(pageP);
         }
 
@@ -703,15 +641,14 @@ public class testMappingPagesAndLocomotiveDoors
                 : answer != null && message.startsWith(I18n.f("page.ui.confirmMapToPage", I18n.f("page.ui.pageNo", pageQ)))
                     ? Answering.press(answer) : Answering.pressAt(0)).looking(dialog ->
             {
-                javax.swing.JComboBox<?> pages = Components.find(dialog.getContentPane(), javax.swing.JComboBox.class,
-                    box -> true);
+                JComboBox<?> pages = Components.find(dialog.getContentPane(), JComboBox.class, box -> true);
 
                 if (dialog.getTitle().equals(I18n.t("page.ui.dialogMapLocomotives")) && pages != null)
                     pages.setSelectedIndex(pages.getItemCount() - 1);
                 else if (dialog.getTitle().equals(I18n.t("page.ui.dialogMapLocomotives")) && answer == null) dialog.dispose();
             }))
         {
-            SwingUtilities.invokeLater(item::doClick);
+            Components.press(item);
 
             assertTrue(answering.awaitAsked(questions, WAIT), "Find Similar did not ask its " + questions + " questions: "
                 + answering.asked());
@@ -722,7 +659,7 @@ public class testMappingPagesAndLocomotiveDoors
             assertEquals(answering.asked().size(), questions, "Find Similar asked " + answering.asked());
             assertTrue(answering.asked().get(2).contains(choosing), "the page was not asked for: " + answering.asked());
 
-            return new java.util.ArrayList<>(answering.questions());
+            return new ArrayList<>(answering.questions());
         }
     }
 
@@ -751,7 +688,7 @@ public class testMappingPagesAndLocomotiveDoors
             }
         }))
         {
-            SwingUtilities.invokeLater(item::doClick);
+            Components.press(item);
 
             assertTrue(answering.awaitAsked(2, WAIT), "Find Similar showed no answer: " + answering.asked());
             assertTrue(answering.asked().get(1).startsWith(I18n.t("search.ui.labelTargetLocomotive")),
@@ -775,11 +712,11 @@ public class testMappingPagesAndLocomotiveDoors
         {
             AbstractButton item = findSimilarOnTheNotesTab(KeyEvent.VK_A);
 
-            support.SettingsWindow.type("settings.name", ONE + " typed");
-            support.SettingsWindow.type("notes.startYear", "1990");
-            support.SettingsWindow.type("notes.endYear", "2000");
+            SettingsWindow.type("settings.name", ONE + " typed");
+            SettingsWindow.type("notes.startYear", "1990");
+            SettingsWindow.type("notes.endYear", "2000");
 
-            SwingUtilities.invokeLater(item::doClick);
+            Components.press(item);
 
             assertTrue(answering.awaitAsked(2, WAIT), "Find Similar did not show its results: " + answering.asked());
 
@@ -791,7 +728,7 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(asked.get(1).contains(THREE), "the results do not name the train of the years typed: " + asked.get(1));
         assertFalse(asked.get(1).contains(TWO), "the results name a train of the saved years: " + asked.get(1));
 
-        support.SettingsWindow.cancelDiscarding();
+        SettingsWindow.cancelDiscarding();
 
         assertEquals(one.getStructuredNotes().getStartYear(), 1950, "Find Similar saved the years typed");
         assertEquals(one.getName(), ONE, "Find Similar saved the name typed");
@@ -811,11 +748,12 @@ public class testMappingPagesAndLocomotiveDoors
         {
             AbstractButton item = findSimilarOnTheNotesTab(KeyEvent.VK_D);
 
-            SwingUtilities.invokeLater(item::doClick);
+            Components.press(item);
 
             assertTrue(answering.awaitAsked(1, WAIT), "Find Similar said nothing");
 
-            Thread.sleep(300);
+            // Time for a second question
+            answering.awaitAsked(2, 300);
 
             assertEquals(answering.asked(), Arrays.asList(I18n.t("search.ui.errorNoRailwayOrStartYear")),
                 "Find Similar on a train with no notes did not say why it cannot search, or went on to ask more");
@@ -842,9 +780,9 @@ public class testMappingPagesAndLocomotiveDoors
 
             openWithControl(KeyEvent.VK_R, 0);
 
-            support.SettingsWindow.type("settings.name", RENAMED);
-            support.SettingsWindow.type("settings.address", String.valueOf(newAddress));
-            support.SettingsWindow.press(support.SettingsWindow.save());
+            SettingsWindow.type("settings.name", RENAMED);
+            SettingsWindow.type("settings.address", String.valueOf(newAddress));
+            SettingsWindow.press(SettingsWindow.save());
 
             assertTrue(waitFor(() -> model.getLocByName(RENAMED) != null), "Control+R, answered with a new name, did not "
                 + "rename the train");
@@ -991,13 +929,13 @@ public class testMappingPagesAndLocomotiveDoors
             Keys.press(keyboard(), KeyEvent.VK_S);
             Keys.press(keyboard(), KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK);
 
-            List<javax.swing.JMenuItem> items = keyMenuItems(KeyEvent.VK_A);
+            List<JMenuItem> items = keyMenuItems(KeyEvent.VK_A);
 
             assertEquals(items.size(), KEY_MENU_ROWS.length, "the key's menu offers other items: " + texts(items));
 
             for (int at = 0; at < items.size(); at++)
             {
-                javax.swing.JMenuItem item = items.get(at);
+                JMenuItem item = items.get(at);
                 javax.swing.KeyStroke key = TrainControlUI.KeyShortcuts.named(KEY_MENU_ROWS[at]).stroke();
 
                 assertEquals(item.getAccelerator(), key, "\"" + item.getText() + "\" does not show " + KEY_MENU_ROWS[at]
@@ -1005,19 +943,19 @@ public class testMappingPagesAndLocomotiveDoors
 
                 assertNull(item.getToolTipText(), "\"" + item.getText() + "\" still has a tooltip");
 
-                Object bound = item.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).get(key);
+                Object bound = item.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(key);
 
                 assertNull(bound == null ? null : item.getActionMap().get(bound), "\"" + item.getText() + "\" binds "
                     + key);
             }
 
-            closeMenus();
+            Mouse.closeMenus();
 
             one.setPreferredSpeed(0);
 
             String apply = I18n.f("loc.ui.menuApplySavedSpeedPreset", 0);
 
-            javax.swing.JMenuItem none = keyMenuItems(KeyEvent.VK_A).stream().filter(i -> i.getText().equals(apply))
+            JMenuItem none = keyMenuItems(KeyEvent.VK_A).stream().filter(i -> i.getText().equals(apply))
                 .findFirst().orElse(null);
 
             assertNotNull(none, "with no speed preset, the menu has no \"" + apply + "\"");
@@ -1045,7 +983,7 @@ public class testMappingPagesAndLocomotiveDoors
         {
             keyMenuItems(KeyEvent.VK_A);
 
-            closeMenus();
+            Mouse.closeMenus();
 
             assertTrue(waitFor(() -> Components.popupShowing() == null), "precondition: the key's menu did not close");
 
@@ -1060,39 +998,29 @@ public class testMappingPagesAndLocomotiveDoors
         }
     }
 
-    private static void closeMenus()
-    {
-        Components.onTheEventThread(() ->
-        {
-            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
-    }
-
     /** A letter key's right-click menu, opened as a user does: its items, dividers left out. */
-    private static List<javax.swing.JMenuItem> keyMenuItems(int key) throws Exception
+    private static List<JMenuItem> keyMenuItems(int key) throws Exception
     {
         JPopupMenu menu = rightClick(letters().get(key), null);
 
         return Components.onTheEventThread(() ->
         {
-            List<javax.swing.JMenuItem> items = new java.util.ArrayList<>();
+            List<JMenuItem> items = new ArrayList<>();
 
             for (Component each : menu.getComponents())
             {
-                if (each instanceof javax.swing.JMenuItem) items.add((javax.swing.JMenuItem) each);
+                if (each instanceof JMenuItem) items.add((JMenuItem) each);
             }
 
             return items;
         });
     }
 
-    private static List<String> texts(List<javax.swing.JMenuItem> items)
+    private static List<String> texts(List<JMenuItem> items)
     {
-        List<String> texts = new java.util.ArrayList<>();
+        List<String> texts = new ArrayList<>();
 
-        for (javax.swing.JMenuItem item : items) texts.add(item.getText());
+        for (JMenuItem item : items) texts.add(item.getText());
 
         return texts;
     }
@@ -1151,37 +1079,15 @@ public class testMappingPagesAndLocomotiveDoors
     /** Copies the mappings of the page showing, as its menu does, and turns to the page. */
     private static void copyMappingsAndTurnTo(int page) throws Exception
     {
-        AbstractButton copy = pageMenuItem(I18n.t("page.ui.menuCopyMappings"));
-
-        Components.onTheEventThread(() ->
-        {
-            copy.doClick();
-
-            return null;
-        });
+        Components.run(pageMenuItem(I18n.t("page.ui.menuCopyMappings"))::doClick);
 
         turnTo(page);
-    }
-
-    /** Reset Mappings on the page showing, answered Yes. */
-    private static void resetCurrentPage() throws Exception
-    {
-        AbstractButton reset = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
-
-        answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) reset));
-
-        Components.settle();
     }
 
     /** Turns to a page by its tab, as clicking the tab does. */
     private static void turnTo(int page) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            tabs().setSelectedIndex(page - 1);
-
-            return null;
-        });
+        Components.run(() -> tabs().setSelectedIndex(page - 1));
 
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == page), "precondition: page " + page + " did not show");
 
@@ -1195,9 +1101,9 @@ public class testMappingPagesAndLocomotiveDoors
 
         Keys.press(keyboard(), key);
 
-        assertTrue(waitFor(() -> field0("currentButton") == button), "precondition: the letter did not choose its key");
+        assertTrue(waitFor(() -> MainWindow.part(ui, "currentButton") == button), "precondition: the letter did not choose its key");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Locomotive there = ui.getButtonLocomotive(button);
 
@@ -1205,19 +1111,17 @@ public class testMappingPagesAndLocomotiveDoors
             if (loc == null && there != null) ui.mapLocToCurrentButton(there.getName());
 
             if (loc != null && there != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
         });
 
         assertTrue(waitFor(() -> ui.getButtonLocomotive(button) == loc), "precondition: the key does not hold " + loc);
     }
 
     /** Right-clicks the page label and finds an item of its menu, for `Mouse.choose`: an open menu hides its question. */
-    private static AbstractButton pageMenuItem(String item) throws Exception
+    private static JMenuItem pageMenuItem(String item) throws Exception
     {
         // The page label, or the tab of the page showing where the preference shows page tabs instead: both carry the page
         // menu.  On the tab, not beside it: a right-click on another tab turns to that page first
-        Component label = (Component) field("LocMappingNumberLabel");
+        Component label = MainWindow.part(ui, "LocMappingNumberLabel");
 
         Components.select(label);
 
@@ -1233,10 +1137,10 @@ public class testMappingPagesAndLocomotiveDoors
 
             java.awt.Rectangle tab = Components.onTheEventThread(() -> tabs.getBoundsAt(tabs.getSelectedIndex()));
 
-            menu = rightClick(tabs, new java.awt.Point((int) tab.getCenterX(), (int) tab.getCenterY()));
+            menu = rightClick(tabs, new Point((int) tab.getCenterX(), (int) tab.getCenterY()));
         }
 
-        AbstractButton chosen = Components.withText(menu, item);
+        JMenuItem chosen = (JMenuItem) Components.withText(menu, item);
 
         assertNotNull(chosen, "the page menu has no \"" + item + "\"");
 
@@ -1247,12 +1151,12 @@ public class testMappingPagesAndLocomotiveDoors
     private static List<String> renamePage(String typed, int questions) throws Exception
     {
         int page = ui.getLocMappingNumber();
-        AbstractButton rename = pageMenuItem(I18n.f("page.ui.menuRenamePage", page));
+        JMenuItem rename = pageMenuItem(I18n.f("page.ui.menuRenamePage", page));
         String prompt = I18n.f("page.ui.promptEnterPageName", page);
 
         try (Answering answering = Answering.start(message -> message.equals(prompt) ? Answering.type(typed) : null))
         {
-            Mouse.choose((JMenuItem) rename);
+            Mouse.choose(rename);
 
             assertTrue(answering.awaitAsked(questions, WAIT), "Rename Page asked " + answering.asked());
 
@@ -1265,15 +1169,14 @@ public class testMappingPagesAndLocomotiveDoors
         }
     }
 
-    /**
-     * Does something that asks one question, answers it with a button, and lets the answer's work finish; returns what
-     * was asked.
-     */
-    private static List<String> answering(String button, Runnable ask)
+    /** Chooses an item of the page menu, by its bundle key, and answers its question with a button; what was asked. */
+    private static List<String> askedByThePageMenu(String item, String button) throws Exception
     {
+        JMenuItem chosen = pageMenuItem(I18n.t(item));
+
         try (Answering answering = Answering.start(message -> Answering.press(button)))
         {
-            ask.run();
+            Mouse.choose(chosen);
 
             assertTrue(answering.awaitAsked(1, WAIT), "nothing was asked");
 
@@ -1288,46 +1191,21 @@ public class testMappingPagesAndLocomotiveDoors
      */
     private static AbstractButton findSimilarOnTheNotesTab(int key) throws Exception
     {
-        AbstractButton settings = rightClickMenuItem(key, I18n.t("loc.ui.menuEditLocomotive"));
+        AbstractButton settings = Components.withText(rightClick(letters().get(key), null), I18n.t("loc.ui.menuEditLocomotive"));
+
+        assertNotNull(settings, "the key's menu has no \"" + I18n.t("loc.ui.menuEditLocomotive") + "\"");
 
         Mouse.choose((JMenuItem) settings);
 
-        assertNotNull(support.SettingsWindow.awaited(), "Locomotive Settings... opened no window");
+        assertNotNull(SettingsWindow.awaited(), "Locomotive Settings... opened no window");
 
-        support.SettingsWindow.selectTab(2);
+        SettingsWindow.selectTab(2);
 
-        AbstractButton find = support.SettingsWindow.part("settings.findSimilar", JButton.class);
+        AbstractButton find = SettingsWindow.part("settings.findSimilar", JButton.class);
 
         assertNotNull(find, "the Notes tab has no Find Similar Locomotives");
 
         return find;
-    }
-
-    /** Opens a letter key's right-click menu and finds an item in it, in a submenu or not. */
-    private static AbstractButton rightClickMenuItem(int key, String item) throws Exception
-    {
-        JPopupMenu menu = rightClick(letters().get(key), null);
-
-        AbstractButton found = Components.withText(menu, item);
-
-        assertNotNull(found, "the key's menu has no \"" + item + "\"");
-
-        return found;
-    }
-
-    private static void closeStrayDialogs()
-    {
-        Components.onTheEventThread(() ->
-        {
-            for (Window w : Window.getWindows())
-            {
-                if (w instanceof JDialog && w.isShowing()) w.dispose();
-            }
-
-            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
     }
 
     /** Presses Control and a key on the keyboard, and checks that the Locomotive Settings window opened on this tab. */
@@ -1335,41 +1213,23 @@ public class testMappingPagesAndLocomotiveDoors
     {
         Keys.press(keyboard(), key, InputEvent.CTRL_DOWN_MASK);
 
-        assertNotNull(support.SettingsWindow.awaited(), "Control+" + KeyEvent.getKeyText(key) + " opened no window");
-        assertEquals(support.SettingsWindow.tabShowing(), tab, "Control+" + KeyEvent.getKeyText(key) + " opened another tab");
+        assertNotNull(SettingsWindow.awaited(), "Control+" + KeyEvent.getKeyText(key) + " opened no window");
+        assertEquals(SettingsWindow.tabShowing(), tab, "Control+" + KeyEvent.getKeyText(key) + " opened another tab");
     }
 
-    private static Component keyboard() throws Exception
+    private static JTabbedPane keyboard()
     {
-        return (Component) field("KeyboardTab");
+        return MainWindow.part(ui, "KeyboardTab");
     }
 
-    private static JTabbedPane tabs() throws Exception
+    private static JTabbedPane tabs()
     {
-        return (JTabbedPane) field("locKeyTabs");
+        return MainWindow.part(ui, "locKeyTabs");
     }
 
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
-    private static Object field0(String name)
-    {
-        try
-        {
-            return field(name);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
     private static Map<Integer, JButton> letters()
     {
-        return (Map<Integer, JButton>) field0("buttonMapping");
+        return MainWindow.part(ui, "buttonMapping");
     }
 
     private static boolean waitFor(BooleanSupplier condition)
@@ -1381,16 +1241,16 @@ public class testMappingPagesAndLocomotiveDoors
      * A right-click as Windows delivers it: the press, then the release that is the pop-up trigger; at `at`, or the
      * middle when null.
      */
-    private static JPopupMenu rightClick(final Component on, final java.awt.Point at)
+    private static JPopupMenu rightClick(final Component on, final Point at)
     {
         Components.select(on);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(on::isShowing), WAIT),
+        assertTrue(waitFor(() -> Components.onTheEventThread(on::isShowing)),
             "precondition: the component to right-click is not on screen");
 
         // Clicked once more where AWT closes the menu as it opens (OB-514)
         JPopupMenu menu = Mouse.rightClickAt(on, at != null ? at
-            : new java.awt.Point(Math.max(1, on.getWidth() / 2), Math.max(1, on.getHeight() / 2)), WAIT);
+            : new Point(Math.max(1, on.getWidth() / 2), Math.max(1, on.getHeight() / 2)), WAIT);
 
         assertNotNull(menu, "the right-click opened no menu");
 

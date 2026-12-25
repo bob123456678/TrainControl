@@ -1,39 +1,52 @@
 package ui;
 
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
+import javax.swing.JSpinner;
+import javax.swing.JToggleButton;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveEditRule;
-import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.Keys;
+import support.MainWindow;
 import support.Mouse;
-import support.Reflect;
+import support.RouteMonitor;
+import support.SettingsFixture;
 import support.SettingsWindow;
+import support.TestStationAddress;
 
 /**
  * A locomotive is not edited while the power is on and it, or a multi-unit it belongs to, is running (FR-048): the
@@ -57,20 +70,20 @@ public class testTheLocomotiveSettingsMovingRule
     private static MarklinLocomotive unit;
     private static MarklinLocomotive third;
     private static boolean stationWasUnset;
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        fixture = support.SettingsFixture.open();
+        fixture = SettingsFixture.open();
 
         model = fixture.model;
         ui = fixture.ui;
 
         // The picture's Clear syncs with the station afterwards: pointed at nowhere
-        stationWasUnset = support.TestStationAddress.get() == null;
+        stationWasUnset = TestStationAddress.get() == null;
 
-        if (stationWasUnset) support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
+        if (stationWasUnset) TestStationAddress.set(TestStationAddress.NOWHERE);
 
         Components.settle();
     }
@@ -80,21 +93,13 @@ public class testTheLocomotiveSettingsMovingRule
     {
         try
         {
-            SettingsWindow.closeIfOpen();
-
-            if (fixture != null)
-            {
-                SettingsWindow.power(ui, model, false);
-                fixture.forget(NAME, UNIT, THIRD);
-            }
-
-            if (fixture != null) fixture.shutDown();
+            if (fixture != null) MainWindow.power(ui, model, false);
         }
         finally
         {
-            if (stationWasUnset) support.TestStationAddress.set(null);
+            if (stationWasUnset) TestStationAddress.set(null);
 
-            if (fixture != null) fixture.closeSandbox();
+            SettingsFixture.tearDown(fixture, NAME, UNIT, THIRD);
         }
     }
 
@@ -103,7 +108,7 @@ public class testTheLocomotiveSettingsMovingRule
     {
         fixture.quiet();
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         fixture.forget(NAME, UNIT, THIRD);
 
@@ -111,7 +116,7 @@ public class testTheLocomotiveSettingsMovingRule
         unit = model.newMFXLocomotive(UNIT, 3502);
         third = model.newMFXLocomotive(THIRD, 3503);
 
-        key = SettingsWindow.showOnKeyA(ui, loc);
+        key = MainWindow.showOnKeyA(ui, loc);
     }
 
     @AfterMethod(alwaysRun = true)
@@ -122,7 +127,7 @@ public class testTheLocomotiveSettingsMovingRule
         loc.setSpeed(0);
         unit.setSpeed(0);
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
     }
 
     private static String stop(String name)
@@ -138,18 +143,21 @@ public class testTheLocomotiveSettingsMovingRule
     /** Power on and the train running, as the station would report it. */
     private static void run(MarklinLocomotive who) throws Exception
     {
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
 
         who.setSpeed(40);
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
+        Components.run(() -> ui.repaintLoc(true, null));
 
         Components.settle();
+    }
+
+    /** The train at rest, as the station would report it. */
+    private static void stopTheTrain()
+    {
+        loc.setSpeed(0);
+
+        Components.run(() -> ui.repaintLoc(true, null));
     }
 
     /**
@@ -181,25 +189,20 @@ public class testTheLocomotiveSettingsMovingRule
             assertNotNull(item, "the key's menu has no \"" + entries[i] + "\"");
             assertTrue(Components.onTheEventThread(item::isEnabled), "\"" + entries[i] + "\" is gray");
 
-            Components.onTheEventThread(() ->
-            {
-                item.doClick(0);
-
-                return null;
-            });
+            Components.run(() -> item.doClick(0));
 
             Mouse.closeMenus();
 
             assertOpenedLocked("the key menu's \"" + entries[i] + "\"", tabs[i], strip);
         }
 
-        Component name = (Component) field("ActiveLocLabel");
+        Component name = MainWindow.part(ui, "ActiveLocLabel");
 
         SettingsWindow.fromTheLocomotiveMenu(name, I18n.t("loc.ui.menuEditLocomotive"));
 
         assertOpenedLocked("the name", LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), strip);
 
-        javax.swing.JToggleButton f3 = SettingsWindow.functionButton(ui, 3);
+        JToggleButton f3 = MainWindow.functionButton(ui, 3);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT));
 
@@ -240,27 +243,19 @@ public class testTheLocomotiveSettingsMovingRule
     {
         run(loc);
 
-        final JPopupMenu[] tile = new JPopupMenu[1];
+        AbstractButton delete = Components.withText(SettingsWindow.tileMenu(ui, loc), I18n.t("loc.ui.menuDeleteFromDatabase"));
 
-        SwingUtilities.invokeAndWait(() -> tile[0] = new LocomotiveSelectorContextMenu(ui, null, loc));
+        assertEquals(SettingsWindow.asked(() -> Components.run(() -> delete.doClick(0))), Arrays.asList(stop(NAME)), "the tile's Delete did not refuse a moving train");
 
-        AbstractButton delete = Components.withText(tile[0], I18n.t("loc.ui.menuDeleteFromDatabase"));
-
-        assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
-        {
-            delete.doClick(0);
-
-            return null;
-        })), Arrays.asList(stop(NAME)), "the tile's Delete did not refuse a moving train");
-
-        assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
-        {
-            ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
-
-            return null;
-        })), Arrays.asList(stop(NAME)), "Control+Delete's path did not refuse a moving train");
+        assertEquals(askedAtDelete(), Arrays.asList(stop(NAME)), "Control+Delete's path did not refuse a moving train");
 
         assertNotNull(model.getLocByName(NAME), "a moving train was deleted");
+    }
+
+    /** What the Control+Delete path said, answered with its first button. */
+    private static List<String> askedAtDelete()
+    {
+        return SettingsWindow.asked(() -> Components.run(() -> ui.locomotiveActions().deleteLoc(NAME, null)));
     }
 
     /**
@@ -272,14 +267,14 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testPowerOffOrAtRestOpens() throws Exception
     {
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
         loc.setSpeed(40);
 
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the power is off and it did not open");
         assertOpenedFree("the power is off");
 
         loc.setSpeed(0);
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
 
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the train is at rest and it did not open");
         assertOpenedFree("the train is at rest");
@@ -289,8 +284,7 @@ public class testTheLocomotiveSettingsMovingRule
     private static void assertOpenedFree(String where) throws Exception
     {
         assertNotNull(SettingsWindow.awaited(), where + " and no window is on screen");
-        assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible),
-            where + " and the window opened locked");
+        assertFalse(SettingsWindow.stripShows(), where + " and the window opened locked");
 
         SettingsWindow.closeIfOpen();
     }
@@ -304,10 +298,7 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testAMemberOfAMovingMultiUnitIsRefused() throws Exception
     {
-        Map<String, Double> members = new HashMap<>();
-
-        members.put(NAME, 1.0);
-        unit.setLinkedLocomotives(members);
+        unit.setLinkedLocomotives(Collections.singletonMap(NAME, 1.0));
 
         run(unit);
 
@@ -320,8 +311,7 @@ public class testTheLocomotiveSettingsMovingRule
         assertOpenedLocked("a member of a moving multi-unit", LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), stripFor(NAME));
 
         assertTrue(SettingsWindow.open(ui, third, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "a train outside the unit did not open");
-        assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible),
-            "a train outside the unit opened locked");
+        assertFalse(SettingsWindow.stripShows(), "a train outside the unit opened locked");
     }
 
     // An open window
@@ -337,23 +327,19 @@ public class testTheLocomotiveSettingsMovingRule
     {
         loc.setLocalImageURL("file:/mr-nothing.png");
 
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "MR typed");
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible),
-            "the strip is up for a train at rest");
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled));
+        assertFalse(SettingsWindow.stripShows(), "the strip is up for a train at rest");
+        assertTrue(SettingsWindow.saveIsLit());
 
         run(loc);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT),
-            "no strip came up when the train started");
-        assertEquals(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::getText),
-            I18n.f("loc.ui.settingsMovingStrip", NAME));
+        assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "no strip came up when the train started");
+        assertEquals(SettingsWindow.stripSays(), stripFor(NAME));
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit for a moving train");
+        assertFalse(SettingsWindow.saveIsLit(), "Save is lit for a moving train");
 
         for (String name : new String[] { "settings.trash", "settings.wrench", "settings.revert" })
         {
@@ -361,22 +347,12 @@ public class testTheLocomotiveSettingsMovingRule
                 name + " is lit for a moving train");
         }
 
-        assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("settings.name", JTextField.class).getText()),
-            "MR typed", "the typing was lost when the train started");
+        assertEquals(SettingsWindow.text("settings.name"), "MR typed", "the typing was lost when the train started");
 
-        loc.setSpeed(0);
+        stopTheTrain();
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
-
-        assertTrue(Components.waitFor(() -> !Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT),
-            "the strip stayed up after the train stopped");
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(SettingsWindow.save()::isEnabled), WAIT),
-            "Save stayed gray after the train stopped");
+        assertTrue(Components.waitFor(() -> !SettingsWindow.stripShows(), WAIT), "the strip stayed up after the train stopped");
+        assertTrue(Components.waitFor(SettingsWindow::saveIsLit, WAIT), "Save stayed gray after the train stopped");
     }
 
     /**
@@ -389,41 +365,17 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testALockedWindowKeepsTheTypingRefusesSaveAndSavesAfterTheStop() throws Exception
     {
-        lockedThenFree(() -> run(loc), () ->
-        {
-            loc.setSpeed(0);
+        lockedThenFree(() -> run(loc), testTheLocomotiveSettingsMovingRule::stopTheTrain, stop(NAME), 51);
 
-            Components.onTheEventThread(() ->
-            {
-                ui.repaintLoc(true, null);
-
-                return null;
-            });
-        }, stop(NAME), 51);
-
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         lockedThenFree(() -> autonomy(true), () -> autonomy(false), I18n.t(AUTONOMY), 52);
     }
 
-    /** Calls the open window's Save as a click would, whatever its gray, and gives what was said. */
-    private static java.util.List<String> saveAnyway() throws Exception
+    /** Sets the preset speed on Basic Settings. */
+    private static void setTheSpeed(int speed)
     {
-        java.lang.reflect.Method save = Reflect.method(LocomotiveSettingsWindow.class, "save");
-
-        LocomotiveSettingsWindow window = SettingsWindow.showing();
-
-        return SettingsWindow.asked(() -> Components.onTheEventThread(() ->
-        {
-            try
-            {
-                return save.invoke(window);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        }));
+        Components.run(() -> SettingsWindow.part("settings.speed", JSpinner.class).setValue(speed));
     }
 
     private interface Step
@@ -441,26 +393,20 @@ public class testTheLocomotiveSettingsMovingRule
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the door did not open the window");
         SettingsWindow.awaited();
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(speed);
+        setTheSpeed(speed);
 
-            return null;
-        });
+        assertFalse(SettingsWindow.saveIsLit(), "Save is lit in a locked window");
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit in a locked window");
-
-        assertEquals(saveAnyway(), Arrays.asList(refusal), "a Save made in a locked window was not refused");
+        assertEquals(SettingsWindow.saveThoughGray(), Arrays.asList(refusal), "a Save made in a locked window was not refused");
 
         assertEquals(loc.getPreferredSpeed(), before, "a refused Save wrote the preset speed");
         assertNotNull(SettingsWindow.showing(), "the refused Save closed the window");
         assertEquals((int) (Integer) Components.onTheEventThread(
-            () -> SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).getValue()), speed, "the typing was lost");
+            () -> SettingsWindow.part("settings.speed", JSpinner.class).getValue()), speed, "the typing was lost");
 
         free.go();
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(SettingsWindow.save()::isEnabled), WAIT),
-            "Save stayed gray after the lock ended");
+        assertTrue(Components.waitFor(SettingsWindow::saveIsLit, WAIT), "Save stayed gray after the lock ended");
 
         SettingsWindow.press(SettingsWindow.save());
 
@@ -478,29 +424,17 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testSaveAsksAgainAtTheClick() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "MR renamed");
 
         // The train starts and the window is never told
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
         loc.setSpeed(40);
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: Save was grayed by something else");
+        assertTrue(SettingsWindow.saveIsLit(), "precondition: Save was grayed by something else");
 
-        java.util.List<String> said;
-
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-        {
-            Components.press(SettingsWindow.save());
-
-            assertTrue(answering.awaitAsked(1, WAIT), "Save said nothing for a moving train");
-
-            said = answering.asked();
-        }
-
-        assertEquals(said, Arrays.asList(stop(NAME)));
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(stop(NAME)));
         assertEquals(loc.getName(), NAME, "Save renamed a moving train");
         assertNotNull(SettingsWindow.showing(), "the refused Save closed the window");
     }
@@ -515,11 +449,10 @@ public class testTheLocomotiveSettingsMovingRule
     {
         loc.setLocalImageURL("file:/mr-nothing.png");
 
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         // Not told: the click itself is where the rule is asked
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
         loc.setSpeed(40);
 
         Component revert = SettingsWindow.part("settings.revert", Component.class);
@@ -530,7 +463,7 @@ public class testTheLocomotiveSettingsMovingRule
         assertEquals(loc.getLocalImageURL(), "file:/mr-nothing.png", "a moving train's picture was cleared");
 
         loc.setSpeed(0);
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         Mouse.click(revert);
 
@@ -546,16 +479,15 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testTheStripDoesNotResizeTheWindow() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
-        java.awt.Dimension before = Components.onTheEventThread(window::getSize);
+        Dimension before = Components.onTheEventThread(window::getSize);
 
         run(loc);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT));
+        assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT));
 
         assertEquals(Components.onTheEventThread(window::getSize), before, "the window was resized when the strip came up");
 
@@ -563,10 +495,7 @@ public class testTheLocomotiveSettingsMovingRule
         {
             window.getContentPane().doLayout();
 
-            java.awt.Rectangle save = javax.swing.SwingUtilities.convertRectangle(SettingsWindow.save().getParent(),
-                SettingsWindow.save().getBounds(), window.getContentPane());
-
-            return window.getContentPane().getBounds().contains(save);
+            return window.getContentPane().getBounds().contains(SettingsWindow.boundsOf(SettingsWindow.save()));
         }), "the Save button is clipped with the strip up");
     }
 
@@ -579,35 +508,29 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testTheStripGrowsAWindowAtItsLeastAtOnce() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
-        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setSize(window.getWidth(), window.getMinimumSize().height);
             window.validate();
-
-            return null;
         });
 
         run(loc);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT));
+        assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT));
 
         // Asked well before the next tick, which grows the window anyway
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.validate();
 
-            java.awt.Component page = window.tabsForTest().getSelectedComponent();
+            Component page = window.tabsForTest().getSelectedComponent();
 
             assertTrue(page.getHeight() >= page.getMinimumSize().height, "with the strip up, the tab is "
                 + page.getHeight() + " tall, short of the " + page.getMinimumSize().height + " it needs");
-
-            return null;
         });
     }
 
@@ -639,12 +562,7 @@ public class testTheLocomotiveSettingsMovingRule
 
             everyDoorOpensLocked(I18n.t("loc.ui.settingsAutonomyStrip"));
 
-            assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
-            {
-                ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
-
-                return null;
-            })), Arrays.asList(I18n.t(AUTONOMY)), "Delete did not refuse while autonomy runs");
+            assertEquals(askedAtDelete(), Arrays.asList(I18n.t(AUTONOMY)), "Delete did not refuse while autonomy runs");
 
             assertNotNull(model.getLocByName(NAME));
         }
@@ -663,25 +581,22 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testAWindowOpenWhenAutonomyStartsGraysAndComesBack() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "MR typed");
-
-        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
 
         autonomy(true);
 
         try
         {
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT), "no strip came up when autonomy started");
-            assertEquals(Components.onTheEventThread(strip::getText), I18n.t("loc.ui.settingsAutonomyStrip"));
-            assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit while autonomy runs");
+            assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "no strip came up when autonomy started");
+            assertEquals(SettingsWindow.stripSays(), I18n.t("loc.ui.settingsAutonomyStrip"));
+            assertFalse(SettingsWindow.saveIsLit(), "Save is lit while autonomy runs");
             assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.trash", Component.class)::isEnabled));
             assertEquals(SettingsWindow.text("settings.name"), "MR typed", "the typing was lost");
 
             // Save asks again at the click, the window not being told
-            assertEquals(saveAnyway(), Arrays.asList(I18n.t(AUTONOMY)));
+            assertEquals(SettingsWindow.saveThoughGray(), Arrays.asList(I18n.t(AUTONOMY)));
 
             assertEquals(loc.getName(), NAME, "Save renamed the locomotive while autonomy runs");
         }
@@ -690,8 +605,8 @@ public class testTheLocomotiveSettingsMovingRule
             autonomy(false);
         }
 
-        assertTrue(Components.waitFor(() -> !Components.onTheEventThread(strip::isVisible), WAIT), "the strip stayed up after the run");
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(SettingsWindow.save()::isEnabled), WAIT), "Save stayed gray after the run");
+        assertTrue(Components.waitFor(() -> !SettingsWindow.stripShows(), WAIT), "the strip stayed up after the run");
+        assertTrue(Components.waitFor(SettingsWindow::saveIsLit, WAIT), "Save stayed gray after the run");
         assertEquals(SettingsWindow.text("settings.name"), "MR typed");
     }
 
@@ -705,15 +620,12 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testARouteDoesNotKeepTheWindowButRefusesItsIdentityAtSave() throws Exception
     {
-        java.util.List<org.traincontrol.base.RouteCommand> commands = new java.util.ArrayList<>();
-
-        org.traincontrol.base.RouteCommand fires = org.traincontrol.base.RouteCommand.RouteCommandFunction(NAME, 1, true);
+        RouteCommand fires = RouteCommand.RouteCommandFunction(NAME, 1, true);
 
         fires.setDelay(20000);
 
-        commands.add(fires);
-
-        model.newRoute("MR route", commands, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        model.newRoute("MR route", new ArrayList<>(Arrays.asList(fires)), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null);
 
         new Thread(() -> model.execRoute("MR route")).start();
 
@@ -724,22 +636,17 @@ public class testTheLocomotiveSettingsMovingRule
             assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "a stopped locomotive a route drives did not open");
             SettingsWindow.awaited();
 
-            assertFalse(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible), "the strip is up for a route");
+            assertFalse(SettingsWindow.stripShows(), "the strip is up for a route");
 
             SettingsWindow.type("settings.name", "MR renamed");
 
-            assertEquals(SettingsWindow.asked(() -> Components.press(SettingsWindow.save())),
+            assertEquals(SettingsWindow.askedAtSave(),
                 Arrays.asList(I18n.f("loc.ui.errorLocomotiveDrivenByARunningRoute", NAME, "MR route")));
             assertEquals(loc.getName(), NAME);
 
             SettingsWindow.type("settings.name", NAME);
 
-            Components.onTheEventThread(() ->
-            {
-                SettingsWindow.part("settings.speed", javax.swing.JSpinner.class).setValue(66);
-
-                return null;
-            });
+            setTheSpeed(66);
 
             SettingsWindow.press(SettingsWindow.save());
 
@@ -751,7 +658,7 @@ public class testTheLocomotiveSettingsMovingRule
         {
             SettingsWindow.closeIfOpen();
 
-            support.RouteMonitor.endTheRunningPauses();
+            RouteMonitor.endTheRunningPauses();
 
             Components.waitFor(() -> model.getRoute("MR route") == null || !model.getRoute("MR route").isExecuting(), 30000);
 
@@ -818,13 +725,13 @@ public class testTheLocomotiveSettingsMovingRule
         // Another train standing with an old setup's stored speed, on disk
         final String other = Components.onTheEventThread(() ->
         {
-            org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
-            org.json.JSONObject points = session.getStore().getConfiguration(ui.getActiveDiagramConfiguration())
+            AutonomySession session = ui.getAutonomySession();
+            JSONObject points = session.getStore().getConfiguration(ui.getActiveDiagramConfiguration())
                 .getJSONObject("points");
 
             for (String id : points.keySet())
             {
-                org.json.JSONObject stored = points.getJSONObject(id).optJSONObject("loc");
+                JSONObject stored = points.getJSONObject(id).optJSONObject("loc");
 
                 if (stored == null) continue;
 
@@ -861,8 +768,8 @@ public class testTheLocomotiveSettingsMovingRule
 
                 loc.setSpeed(++speed);
 
-                support.Keys.press((Component) field("KeyboardTab"), java.awt.event.KeyEvent.VK_U,
-                    java.awt.event.InputEvent.ALT_DOWN_MASK);
+                Keys.press(MainWindow.part(ui, "KeyboardTab"), KeyEvent.VK_U,
+                    InputEvent.ALT_DOWN_MASK);
 
                 final int altU = speed;
 
@@ -882,7 +789,7 @@ public class testTheLocomotiveSettingsMovingRule
 
     private static Map<String, String> setupFiles() throws Exception
     {
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return DiskState.setup(fixture.sandbox.getFolder());
     }
 
     /**
@@ -896,44 +803,32 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testALockedWindowShowsOnlyTheLockStrip() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-        SettingsWindow.awaited();
+        fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
-        final JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
-
-        assertFalse(Components.onTheEventThread(strip::isVisible), "the strip is up for a train at rest");
+        assertFalse(SettingsWindow.stripShows(), "the strip is up for a train at rest");
 
         run(loc);
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT), "no strip for a moving train");
-        assertEquals(visibleLabelsUnder(strip), 0, "something is shown under the lock strip");
+        assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "no strip for a moving train");
+        assertEquals(visibleLabelsUnderTheStrip(), 0, "something is shown under the lock strip");
 
-        loc.setSpeed(0);
+        stopTheTrain();
 
-        Components.onTheEventThread(() ->
-        {
-            ui.repaintLoc(true, null);
-
-            return null;
-        });
-
-        assertTrue(Components.waitFor(() -> !Components.onTheEventThread(strip::isVisible), WAIT), "the strip stayed up after the train stopped");
+        assertTrue(Components.waitFor(() -> !SettingsWindow.stripShows(), WAIT), "the strip stayed up after the train stopped");
 
         autonomy(true);
 
         try
         {
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT), "no strip when autonomy started");
+            assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "no strip when autonomy started");
 
             SettingsWindow.closeIfOpen();
 
-            SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-            SettingsWindow.awaited();
+            fixture.show(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
-            assertTrue(Components.onTheEventThread(SettingsWindow.part("settings.strip", JLabel.class)::isVisible),
+            assertTrue(SettingsWindow.stripShows(),
                 "a window opened during a run has no strip");
-            assertEquals(visibleLabelsUnder(SettingsWindow.part("settings.strip", JLabel.class)), 0,
-                "something is shown under the lock strip of a window opened during a run");
+            assertEquals(visibleLabelsUnderTheStrip(), 0, "something is shown under the lock strip of a window opened during a run");
         }
         finally
         {
@@ -944,8 +839,10 @@ public class testTheLocomotiveSettingsMovingRule
     }
 
     /** How many visible labels sit in the strip's own panel besides it: the lines under it. */
-    private static int visibleLabelsUnder(JLabel strip)
+    private static int visibleLabelsUnderTheStrip()
     {
+        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
+
         return Components.onTheEventThread(() ->
         {
             int n = 0;
@@ -967,16 +864,15 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testTheRulesCommentSaysWhatItAsks() throws Exception
     {
-        String source = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
-            "src/org/traincontrol/gui/locomotive/LocomotiveEditRule.java")), java.nio.charset.StandardCharsets.UTF_8);
+        String source = DiskState.text(new File("src/org/traincontrol/gui/locomotive/LocomotiveEditRule.java"));
 
         String comment = source.substring(0, source.indexOf("public final class LocomotiveEditRule"));
 
-        java.util.Set<String> reasons = new java.util.TreeSet<>();
+        Set<String> reasons = new TreeSet<>();
 
         for (Object o : LocomotiveEditRule.Why.class.getEnumConstants()) reasons.add(o.toString());
 
-        assertEquals(reasons, new java.util.TreeSet<>(Arrays.asList("MOVING", "AUTONOMY")), "the rule's reasons changed");
+        assertEquals(reasons, new TreeSet<>(Arrays.asList("MOVING", "AUTONOMY")), "the rule's reasons changed");
         assertTrue(comment.contains("moving") && comment.contains("autonomy runs"), "the comment does not name the reasons");
         assertFalse(comment.contains("route"), "the comment names a route, which is not a reason");
     }
@@ -1025,11 +921,4 @@ public class testTheLocomotiveSettingsMovingRule
 
         return item;
     }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
-
 }

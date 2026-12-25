@@ -44,7 +44,7 @@ public class FaultWatch implements IInvokedMethodListener
 
     /**
      * What is wrong with where this dialog stands, or null: it hangs off a window of ours that has not closed or been minimized (or, with
-     * none, is always on top itself), is on a screen and is not under an always-on-top window.  `AskingWindows.assertAsked` holds every question to it too.
+     * none, is always on top itself), is on a screen and is not under an always-on-top window.  `Questions.assertAsked` holds every question to it too.
      */
     public static String faultOf(Window dialog)
     {

@@ -1,27 +1,28 @@
 package regression;
 
 import java.io.File;
-import java.nio.file.Files;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import static org.testng.Assert.*;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.automationui.AutonomyChecks;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Trees;
 import static support.LayoutSandbox.pagesIn;
+import support.Teardown;
+import support.TestStation;
+import support.Trees;
 
 /**
  * A station, and the train standing on it, travel with the tile when it is dragged (MT-171).
@@ -38,7 +39,13 @@ public class testAMovedTileCarriesItsSetup
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass() throws Exception
+    {
+        Teardown.close(null, model);
     }
 
     /**
@@ -79,7 +86,7 @@ public class testAMovedTileCarriesItsSetup
         String key = placed.keySet().iterator().next();
         String locomotive = placed.get(key);
 
-        TileKey from = parse(key);
+        TileKey from = AutonomyCompanionStore.parseTileKey(key);
 
         LayoutDiagram page = diagram(pages, from.getPage());
 
@@ -96,18 +103,8 @@ public class testAMovedTileCarriesItsSetup
 
         Set<String> reportedBefore = errors(session);
 
-        // The running layout, as loading a configuration builds it.
-        String active = session.getStore().getActiveConfiguration();
-
-        model.parseAuto(session.buildConfiguration());
-
-        // THE MUTATION, as the editor makes it.
-        move(page, from, to);
-
-        Map<TileKey, TileKey> away = new LinkedHashMap<>();
-        away.put(from, to);
-
-        session.moveTiles(away);
+        // THE MUTATION, as the editor makes it, with the railway its configuration builds running.
+        moveTheTile(session, page, from, to);
 
         // THE CHECK, before anything is written.
         assertTrue(session.getStore().isStation(to),
@@ -120,14 +117,7 @@ public class testAMovedTileCarriesItsSetup
             "the locomotive did not travel with the tile it was standing on.  Got: "
             + placements(session));
 
-        // WHAT THE EDITOR DOES ON THE WAY OUT, then THE SAVE.
-        if (model.getAutoLayout() != null)
-        {
-            session.fold().captureFromLayout(model.getAutoLayout().toJSON(), active);
-        }
-
-        session.save();
-        page.saveChanges(null, false);
+        foldAndSave(session, page);
 
         // THE LOAD.
         AutonomySession after = open(folder, pagesIn(model, folder));
@@ -154,10 +144,13 @@ public class testAMovedTileCarriesItsSetup
         // THE TRACK THE NUDGE BROKE: the station lands on the next square and leaves a gap behind it, so it stands at
         // the end of a line with its train facing the gap - errors about the new geometry, not a setup the move
         // damaged.  The way back still demands the count come back exactly.
+        Set<String> brokenTrack = new LinkedHashSet<>();
+
         if (!isolated)
         {
-            appeared.remove(AutonomyChecks.STATION_AT_THE_END_OF_A_LINE + " | " + name);
-            appeared.remove(AutonomyChecks.FACING_IMPOSSIBLE + " | " + name);
+            brokenTrack.add(AutonomyChecks.STATION_AT_THE_END_OF_A_LINE + " | " + name);
+            brokenTrack.add(AutonomyChecks.FACING_IMPOSSIBLE + " | " + name);
+            appeared.removeAll(brokenTrack);
         }
 
         assertTrue(appeared.isEmpty(), "moving a tile added errors to the setup: " + appeared);
@@ -169,24 +162,8 @@ public class testAMovedTileCarriesItsSetup
 
         AutonomySession back = open(folder, now);
 
-        String activeAgain = back.getStore().getActiveConfiguration();
-
-        model.parseAuto(back.buildConfiguration());
-
-        move(samePage, to, from);
-
-        Map<TileKey, TileKey> home = new LinkedHashMap<>();
-        home.put(to, from);
-
-        back.moveTiles(home);
-
-        if (model.getAutoLayout() != null)
-        {
-            back.fold().captureFromLayout(model.getAutoLayout().toJSON(), activeAgain);
-        }
-
-        back.save();
-        samePage.saveChanges(null, false);
+        moveTheTile(back, samePage, to, from);
+        foldAndSave(back, samePage);
 
         AutonomySession finished = open(folder, pagesIn(model, folder));
 
@@ -211,11 +188,8 @@ public class testAMovedTileCarriesItsSetup
             // two errors about the broken track are allowed, and every other one must come back exactly.
             Set<String> left = errors(finished);
 
-            for (String brokenTrack : new String[] {AutonomyChecks.STATION_AT_THE_END_OF_A_LINE + " | " + name,
-                AutonomyChecks.FACING_IMPOSSIBLE + " | " + name})
-            {
-                if (!reportedBefore.contains(brokenTrack)) left.remove(brokenTrack);
-            }
+            brokenTrack.removeAll(reportedBefore);
+            left.removeAll(brokenTrack);
 
             assertEquals(left, reportedBefore, "the round trip left the setup with errors it did not start with, or lost"
                 + " one it did");
@@ -245,9 +219,14 @@ public class testAMovedTileCarriesItsSetup
         return out;
     }
 
-    /** The editor's own gesture: clear the source, move the component, add it at the destination. */
-    private static void move(LayoutDiagram page, TileKey from, TileKey to) throws Exception
+    /**
+     * Drags one tile as the editor does, while the railway its configuration builds is the running one: the source
+     * cleared, the component moved and added at the destination, and the setup told.
+     */
+    private static void moveTheTile(AutonomySession session, LayoutDiagram page, TileKey from, TileKey to) throws Exception
     {
+        model.parseAuto(session.buildConfiguration());
+
         LayoutDiagramComponent carrying = page.getComponent(from.getX(), from.getY());
 
         assertNotNull(carrying, "nothing on " + from + " to move");
@@ -258,16 +237,20 @@ public class testAMovedTileCarriesItsSetup
         carrying.setY(to.getY());
 
         page.addComponent(carrying, to.getX(), to.getY());
+
+        session.moveTiles(new LinkedHashMap<>(Collections.singletonMap(from, to)));
     }
 
-    private static TileKey parse(String key)
+    /** What the editor does on the way out: the running railway folded into the setup, then the setup and the page saved. */
+    private static void foldAndSave(AutonomySession session, LayoutDiagram page) throws Exception
     {
-        int colon = key.lastIndexOf(':');
+        if (model.getAutoLayout() != null)
+        {
+            session.fold().captureFromLayout(model.getAutoLayout().toJSON(), session.getStore().getActiveConfiguration());
+        }
 
-        String[] xy = key.substring(colon + 1).split(",");
-
-        return new TileKey(key.substring(0, colon),
-            Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
+        session.save();
+        page.saveChanges(null, false);
     }
 
     private static Map<String, String> placements(AutonomySession session)
@@ -278,19 +261,19 @@ public class testAMovedTileCarriesItsSetup
 
         if (active == null) return out;
 
-        org.json.JSONObject configuration = session.getStore().getConfiguration(active);
+        JSONObject configuration = session.getStore().getConfiguration(active);
 
         if (configuration == null || !configuration.has("points")) return out;
 
-        org.json.JSONObject points = configuration.getJSONObject("points");
+        JSONObject points = configuration.getJSONObject("points");
 
         for (String key : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(key);
+            JSONObject extras = points.optJSONObject(key);
 
             if (extras == null) continue;
 
-            org.json.JSONObject standing = extras.optJSONObject("loc");
+            JSONObject standing = extras.optJSONObject("loc");
 
             if (standing == null) continue;
 

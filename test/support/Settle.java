@@ -1,8 +1,19 @@
 package support;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
 
 /**
  * A simulated run waited out by the railway's own state, never by a sleep of a guessed length.
@@ -121,5 +132,98 @@ public final class Settle
     public static boolean until(BooleanSupplier condition, long atMostMs)
     {
         return Components.waitFor(condition, atMostMs) || condition.getAsBoolean();
+    }
+
+    /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */
+    public static boolean syncEnded(TrainControlUI ui) throws Exception
+    {
+        // A posted sync takes the flag before this runs, in the spinner's own event loop
+        SwingUtilities.invokeAndWait(() -> { });
+
+        AtomicBoolean inFlight = MainWindow.part(ui, "syncInFlight");
+
+        if (!until(() -> !inFlight.get(), 60000)) return false;
+
+        // The flag clears inside the event that ran the sync: the rest of that event, then what it posted (the start-up's
+        // diagram refresh, which says "no track diagram" if a claim's sync has the layouts cleared when it runs)
+        Components.drain(2);
+
+        return true;
+    }
+
+    /** Whether no thread is inside `method`. */
+    public static boolean noThreadIn(String method)
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains(method)));
+    }
+
+    /**
+     * What this run returned, on a thread of its own, so that one that never ends fails with `stuck` instead of hanging
+     * the suite; what it threw comes out as the cause.
+     */
+    public static <T> T ended(Callable<T> run, long atMostMs, String stuck) throws Exception
+    {
+        FutureTask<T> task = new FutureTask<>(run);
+        Thread thread = new Thread(task, "a run waited for");
+
+        thread.setDaemon(true);
+        thread.start();
+
+        if (!until(task::isDone, atMostMs))
+        {
+            thread.interrupt();
+
+            throw new AssertionError(stuck);
+        }
+
+        return task.get();
+    }
+
+    /**
+     * Drives the train over this route and waits until it arrives; whether the railway let it go.  A run that has not
+     * arrived in time is stopped, and fails the claim rather than hang it.
+     */
+    public static boolean drive(Layout layout, Locomotive train, List<Edge> route, long atMostMs) throws Exception
+    {
+        FutureTask<Boolean> run = new FutureTask<>(() -> layout.executePath(route, train, 30, null));
+
+        Thread driving = new Thread(run, "driving " + train.getName());
+
+        driving.setDaemon(true);
+        driving.start();
+
+        try
+        {
+            return run.get(atMostMs, TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException wedged)
+        {
+            layout.stopLocomotives();
+
+            throw new AssertionError(train.getName() + " never arrived at " + route.get(route.size() - 1).getEnd().getName());
+        }
+    }
+
+    /**
+     * Drives the train to the first station it may run to and has a route back from, one that does not turn it round; the
+     * route it drove, or null where the railway lets it go to none.
+     */
+    public static List<Edge> driveToTheNextStation(Layout layout, Locomotive train, long atMostMs) throws Exception
+    {
+        Point home = layout.getLocomotiveLocation(train);
+
+        for (Point next : layout.getPoints())
+        {
+            if (next == home || !next.isDestination() || next.isTerminus() || next.isReversing()) continue;
+
+            List<Edge> out = layout.bfs(home, next, null);
+
+            if (out == null || out.isEmpty() || layout.bfs(next, home, null) == null) continue;
+
+            if (layout.isPathClear(out, train, false) && drive(layout, train, out, atMostMs)) return out;
+        }
+
+        return null;
     }
 }

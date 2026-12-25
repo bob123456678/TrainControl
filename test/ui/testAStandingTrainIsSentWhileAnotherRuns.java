@@ -1,14 +1,20 @@
 package ui;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -17,28 +23,29 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.Railway;
 import support.Reflect;
-import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import support.StandingTrain;
+import support.WindowPerClaimTest;
 
 /**
  * While one train is sent by hand, the track diagram's right-click menu over another standing train offers that train's
  * destinations, as its Auto tab card does (FR-187), and no setup edit; on the frozen copy of Adam's railway, through the
  * real right-click.
  */
-public class testAStandingTrainIsSentWhileAnotherRuns
+public class testAStandingTrainIsSentWhileAnotherRuns extends WindowPerClaimTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static boolean echoWas;
+    private AutonomySession session;
+    private boolean echoWas;
 
     /** The train sent out by the claim, its journey and its thread. */
     private Locomotive out;
@@ -52,13 +59,9 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     @BeforeMethod
     public void aRailwayAtRest() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
-
-        sandbox = opened.sandbox;
-        model = opened.model;
-        ui = opened.ui;
-
         echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+        use(Railway.open("live-snapshot"));
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
@@ -73,40 +76,19 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         assertTrue(model.waitForPowerState(true, 20000), "precondition: the power did not come on");
     }
 
-    /** Every flag a claim raised put down, the trains stopped and the window closed. */
-    @AfterMethod(alwaysRun = true)
-    public void closeTheRailway() throws Exception
+    /** The trains stopped, and the station's echo as it was. */
+    @Override
+    protected void beforeClosing() throws Exception
     {
-        try
-        {
-            Mouse.closeMenus();
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            AskingWindows.closeEveryDialog();
+        if (driving != null) driving.interrupt();
 
-            if (driving != null) driving.interrupt();
+        driving = null;
+        out = null;
+        outOn = null;
 
-            if (ui != null)
-            {
-                railway().stopLocomotives();
-
-                final TrainControlUI closing = ui;
-
-                javax.swing.SwingUtilities.invokeAndWait(closing::dispose);
-            }
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
-
-            driving = null;
-            out = null;
-            outOn = null;
-            ui = null;
-
-            if (sandbox != null) sandbox.close();
-
-            sandbox = null;
-        }
+        if (ui != null) railway().stopLocomotives();
     }
 
     /**
@@ -125,7 +107,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         JPopupMenu menu = menuOver(standing);
 
-        assertTrue(AskingWindows.hasItem(menu, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
+        assertTrue(Menus.has(menu, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
             "precondition: this is not the menu shown while a train runs");
 
         List<String> listed = destinations(menu);
@@ -160,7 +142,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose(AskingWindows.itemOf(menuOver(standing), "-> " + to));
+            Mouse.choose(Menus.item(menuOver(standing), "-> " + to));
 
             assertTrue(Components.waitFor(() -> railway().runs().isAlreadyUnderway(train), 30000), "choosing -> " + to
                 + " did not send " + train.getName() + ": " + answering.asked());
@@ -249,11 +231,11 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         JPopupMenu facing = new JPopupMenu();
 
-        Components.onTheEventThread(() -> { ui.addAutonomyFacingItems(facing, square); return null; });
+        Components.run(() -> ui.addAutonomyFacingItems(facing, square));
 
         List<String> setupEdits = new ArrayList<>(texts(facing));
 
-        setupEdits.addAll(java.util.Arrays.asList(I18n.f("layout.ui.menuRemoveLocomotive", train),
+        setupEdits.addAll(Arrays.asList(I18n.f("layout.ui.menuRemoveLocomotive", train),
             I18n.t("autosetup.ui.menuSetLength"), I18n.t("autosetup.ui.menuOpenFullEditor"),
             I18n.t("autosetup.ui.menuBulkTools")));
 
@@ -282,7 +264,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
     // ------------------------------------------------------------------------------------------------------- helpers
 
-    private static Layout railway()
+    private Layout railway()
     {
         return model.getAutoLayout();
     }
@@ -290,7 +272,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     /** Sends a train other than this one along a path, as the import door's claim does; the Point it set off from. */
     private Point sendOneOut(String notThis) throws Exception
     {
-        Object[] dispatched = regression.testTheImportDoorReadsAnOldFile.dispatchATrain(ui, notThis);
+        Object[] dispatched = StandingTrain.dispatchATrain(ui, notThis);
 
         out = model.getLocByName((String) dispatched[0]);
         outOn = railway().getActiveLocomotives().get(out);
@@ -339,7 +321,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     @SuppressWarnings("unchecked")
     private Object[] aTrainWithAWayClearOf(List<Edge> journey) throws Exception
     {
-        java.util.Set<Point> taken = new java.util.HashSet<>();
+        Set<Point> taken = new HashSet<>();
 
         for (Edge e : journey)
         {
@@ -347,22 +329,17 @@ public class testAStandingTrainIsSentWhileAnotherRuns
             taken.add(e.getEnd());
         }
 
-        java.lang.reflect.Method gather = Reflect.method(Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"),
-            "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, Point.class);
-        java.lang.reflect.Method mayTake = Reflect.method(TrainControlUI.class, "whyThisPathCannotBeTaken", Layout.class,
-            List.class, Locomotive.class);
-
         for (Point point : standingTrains())
         {
             Locomotive train = point.getCurrentLocomotive();
 
-            Object options = gather.invoke(null, ui, point);
+            Object options = Reflect.call(DiagramAutonomyContextMenu.class, null, "gatherPathOptions", ui, point);
 
             if (options == null) continue;
 
             for (List<Edge> path : (List<List<Edge>>) Reflect.get(options.getClass(), options, "shown"))
             {
-                boolean clear = mayTake.invoke(null, railway(), path, train) == null;
+                boolean clear = MainWindow.call(ui, "whyThisPathCannotBeTaken", railway(), path, train) == null;
 
                 for (Edge e : path) clear &= e.getStart() == point || !taken.contains(e.getStart()) && !taken.contains(e.getEnd());
 
@@ -373,17 +350,17 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         throw new AssertionError("precondition: no standing train has a way clear of " + out.getName() + "'s");
     }
 
-    private static TileKey squareOf(Point point)
+    private TileKey squareOf(Point point)
     {
         return session.getStationIndex().squareOf(point.getName());
     }
 
     /** The right-click menu over this train's square in the main window, opened as the mouse opens it. */
-    private static JPopupMenu menuOver(Point standing) throws Exception
+    private JPopupMenu menuOver(Point standing) throws Exception
     {
-        AskingWindows.showThePageOf(ui, squareOf(standing));
+        MainWindow.showThePageOf(ui, squareOf(standing));
 
-        return AskingWindows.menuOn(ui, ui, squareOf(standing));
+        return MainWindow.menuOn(ui, ui, squareOf(standing));
     }
 
     /** The destinations a menu lists, top level and More Destinations, by name. */
@@ -393,13 +370,13 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         for (String text : texts(menu)) if (text.startsWith("-> ")) names.add(text.substring(3));
 
-        java.util.Collections.sort(names);
+        Collections.sort(names);
 
         return names;
     }
 
     /** Every item's text, submenus included. */
-    private static List<String> texts(java.awt.Container menu)
+    private static List<String> texts(Container menu)
     {
         List<String> out = new ArrayList<>();
 
@@ -415,25 +392,23 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         assertFalse(listed.isEmpty(), "precondition: the menu lists no destination");
 
-        return AskingWindows.itemOf(menu, "-> " + listed.get(0));
+        return Menus.item(menu, "-> " + listed.get(0));
     }
 
     /** The destinations this train's Auto tab card offers, by name, as the menu names them. */
     @SuppressWarnings("unchecked")
-    private static List<String> cardOffers(Locomotive train)
+    private List<String> cardOffers(Locomotive train)
     {
         return Components.onTheEventThread(() ->
         {
             List<String> names = new ArrayList<>();
 
-            for (java.awt.Component card : ((javax.swing.JPanel) Reflect.get(TrainControlUI.class, ui, "autoLocPanel"))
-                .getComponents())
+            for (Component card : MainWindow.<JPanel>part(ui, "autoLocPanel").getComponents())
             {
-                Class<?> type = org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class;
+                if (!(card instanceof AutonomyLocomotiveStatus)
+                    || !train.equals(Reflect.get(AutonomyLocomotiveStatus.class, card, "locomotive"))) continue;
 
-                if (!type.isInstance(card) || !train.equals(Reflect.get(type, card, "locomotive"))) continue;
-
-                List<List<Edge>> paths = (List<List<Edge>>) Reflect.get(type, card, "paths");
+                List<List<Edge>> paths = (List<List<Edge>>) Reflect.get(AutonomyLocomotiveStatus.class, card, "paths");
 
                 if (paths != null) for (List<Edge> path : paths)
                 {
@@ -441,14 +416,14 @@ public class testAStandingTrainIsSentWhileAnotherRuns
                 }
             }
 
-            java.util.Collections.sort(names);
+            Collections.sort(names);
 
             return names;
         });
     }
 
     /** Raises or lowers what autonomy, or Return Home, sets as it begins. */
-    private static void raise(String run, boolean up) throws Exception
+    private void raise(String run, boolean up) throws Exception
     {
         if ("autonomy".equals(run))
         {
@@ -456,12 +431,12 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
         else
         {
-            Components.onTheEventThread(() -> { Reflect.setRun(ui, "stagingFlowActive", up); return null; });
+            Components.run(() -> Reflect.setRun(ui, "stagingFlowActive", up));
         }
     }
 
     /** Chooses an item offered before this run began, once it has: it says to wait, and the train is not sent. */
-    private static void refusedAfter(String run, JMenuItem item, Locomotive train) throws Exception
+    private void refusedAfter(String run, JMenuItem item, Locomotive train) throws Exception
     {
         raise(run, true);
 

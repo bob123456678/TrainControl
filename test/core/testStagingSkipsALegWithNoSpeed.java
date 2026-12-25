@@ -1,17 +1,19 @@
 package core;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.MarklinLocomotive;
+import support.LayoutSandbox;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * A locomotive with no speed loses its own leg, not everybody else's (MT-233): the timetable's dispatch loop must skip
@@ -30,27 +32,24 @@ public class testStagingSkipsALegWithNoSpeed
      * Points the layout preference somewhere that is not Adam's railway (OB-111): `init` loads whatever layout it
      * names.
      */
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     /** Addresses of their own, so this class can run beside testHomeStaging's 81-and-up. */
     private static final String LOC_STUCK = "SG stuck";
     private static final String LOC_MOVING = "SG moving";
 
-    private static final int STUCK_ADDRESS = 76;
-    private static final int MOVING_ADDRESS = 77;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // BEFORE the model, not just before a window (OB-111)
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
         // Debug mode last, because simulation requires it
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
-        model.newMM2Locomotive(LOC_STUCK, STUCK_ADDRESS);
-        model.newMM2Locomotive(LOC_MOVING, MOVING_ADDRESS);
+        model.newMM2Locomotive(LOC_STUCK, 76);
+        model.newMM2Locomotive(LOC_MOVING, 77);
     }
 
     @AfterClass(alwaysRun = true)
@@ -77,26 +76,21 @@ public class testStagingSkipsALegWithNoSpeed
     @Test(timeOut = 180000)
     public void testAnEntryWithNoSpeedLosesItsOwnLegAndNotTheRun() throws Exception
     {
-        Layout layout = load(ring(LOC_STUCK, null, LOC_MOVING));
-
-        try
-        {
-            layout.setSimulate(true);
-        }
-        catch (Exception e)
-        {
-            throw new AssertionError("simulation could not be enabled: " + e.getMessage());
-        }
+        // A ring with every edge both ways, so the graph never refuses anything
+        Layout layout = TrackPlan.on(model, 8990).stations("SG A", "SG B", "SG C", "SG D")
+            .line("SG A", "SG B", "SG C", "SG D", "SG A").line("SG A", "SG D", "SG C", "SG B", "SG A").simulated();
 
         assertTrue(layout.isSimulate(), "simulation must be on before anything is asked to move");
 
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        Locomotive stuck = model.getLocByName(LOC_STUCK);
+        Locomotive moving = model.getLocByName(LOC_MOVING);
 
-        List<TimetablePath> entries = new ArrayList<>();
+        layout.getPoint("SG A").setLocomotive(stuck);
+        layout.getPoint("SG C").setLocomotive(moving);
 
-        entries.add(new TimetablePath(loc(LOC_STUCK), pathTo(layout, LOC_STUCK, "SG B"), 0L));
-        entries.add(new TimetablePath(loc(LOC_MOVING), pathTo(layout, LOC_MOVING, "SG D"), 0L));
+        List<TimetablePath> entries = Arrays.asList(
+            new TimetablePath(stuck, TrackPlan.path(layout, "SG A", "SG B"), 0L),
+            new TimetablePath(moving, TrackPlan.path(layout, "SG C", "SG D"), 0L));
 
         layout.setTimetable(entries);
 
@@ -107,8 +101,8 @@ public class testStagingSkipsALegWithNoSpeed
             "the sequential flag did not survive being set after setTimetable, so this exercises the "
             + "parallel loop instead and waits three minutes to do it");
 
-        loc(LOC_MOVING).setPreferredSpeed(35);
-        loc(LOC_STUCK).setPreferredSpeed(0);
+        moving.setPreferredSpeed(35);
+        stuck.setPreferredSpeed(0);
 
         // NOT A PRECONDITION ON THE TWO LINES ABOVE (the rule stated at testHomeStaging): what must be true is that the
         // two ENTRIES are different trains on different paths, or a skipped leg and a run leg are the same leg.
@@ -120,101 +114,23 @@ public class testStagingSkipsALegWithNoSpeed
             "precondition: both entries run the same path, so this test cannot tell which leg the "
             + "staging run took");
 
-        final boolean[] ranToTheEnd = new boolean[1];
-        final Throwable[] thrown = new Throwable[1];
-
-        Thread run = new Thread(() ->
-        {
-            try
-            {
-                ranToTheEnd[0] = layout.executeTimetable();
-            }
-            catch (Throwable bad)
-            {
-                thrown[0] = bad;
-            }
-        });
-
-        run.start();
-        run.join(120000);
-
-        assertFalse(run.isAlive(),
+        boolean ranToTheEnd = Settle.ended(layout::executeTimetable, 120000,
             "the timetable did not finish in two minutes - the dispatch loop is stuck, which is the "
             + "shape a regression here takes (RC-B10)");
 
-        if (thrown[0] != null) throw new RuntimeException(thrown[0]);
-
-        assertNotNull(layout.getLocomotiveLocation(loc(LOC_MOVING)),
+        assertNotNull(layout.getLocomotiveLocation(moving),
             "the second locomotive is on no square at all");
 
-        assertEquals(layout.getLocomotiveLocation(loc(LOC_MOVING)).getName(), "SG D",
+        assertEquals(layout.getLocomotiveLocation(moving).getName(), "SG D",
             "the second entry never ran: one locomotive without a speed ended the whole run, where "
             + "runLocomotives would have skipped it and kept everything else going");
 
-        assertEquals(layout.getLocomotiveLocation(loc(LOC_STUCK)).getName(), "SG A",
+        assertEquals(layout.getLocomotiveLocation(stuck).getName(), "SG A",
             "the locomotive with no speed moved, which it must not - a skip is not a dispatch");
 
-        assertTrue(ranToTheEnd[0],
+        assertTrue(ranToTheEnd,
             "the run reported itself abandoned, so the operator is shown the stopped-at-entry "
             + "dialog for a run that went on to the end without one leg");
     }
 
-    // Fixtures
-
-    /** Four stations in a ring, every edge in both directions, so the graph never refuses anything. */
-    private static String ring(String locAtA, String locAtB, String locAtC)
-    {
-        return ("{'points': ["
-            + station("SG A", 0, locAtA) + ","
-            + station("SG B", 1, locAtB) + ","
-            + station("SG C", 2, locAtC) + ","
-            + station("SG D", 3, null)
-            + "],'edges': ["
-            + edge("SG A", "SG B") + "," + edge("SG B", "SG A") + ","
-            + edge("SG B", "SG C") + "," + edge("SG C", "SG B") + ","
-            + edge("SG C", "SG D") + "," + edge("SG D", "SG C") + ","
-            + edge("SG D", "SG A") + "," + edge("SG A", "SG D")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 35}").replace('\'', '"');
-    }
-
-    private static String station(String name, int s88Offset, String loc)
-    {
-        return "{'name': '" + name + "', 'station': true, 's88': " + (8990 + s88Offset)
-            + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    private static String edge(String from, String to)
-    {
-        return "{'start': '" + from + "', 'end': '" + to + "'}";
-    }
-
-    private static Layout load(String config)
-    {
-        model.parseAuto(config);
-
-        Layout layout = model.getAutoLayout();
-
-        assertTrue(layout.isValid(),
-            "precondition: the test graph must parse - " + Layout.getLastError());
-
-        return layout;
-    }
-
-    private static MarklinLocomotive loc(String name)
-    {
-        return model.getLocByName(name);
-    }
-
-    /** The locomotive's own path to a named station, taken from the routes the runtime offers it. */
-    private static List<Edge> pathTo(Layout layout, String locName, String to)
-    {
-        for (List<Edge> path : layout.getPossiblePaths(loc(locName), true))
-        {
-            if (path.get(path.size() - 1).getEnd().getName().equals(to)) return path;
-        }
-
-        fail("the fixture offers " + locName + " no route to " + to);
-
-        return null;
-    }
 }

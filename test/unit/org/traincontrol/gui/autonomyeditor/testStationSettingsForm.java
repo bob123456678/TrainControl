@@ -80,11 +80,10 @@ public class testStationSettingsForm
     @AfterMethod(alwaysRun = true)
     public void tearDown() throws IOException
     {
-        if (window != null) Components.onTheEventThread(() ->
+        if (window != null) Components.run(() ->
         {
             window.tile = null;
             window.dispose();
-            return null;
         });
 
         try (Stream<Path> each = Files.walk(folder.toPath()))
@@ -95,11 +94,7 @@ public class testStationSettingsForm
 
     private void fill(boolean readOnly)
     {
-        Components.onTheEventThread(() ->
-        {
-            window.fill(readOnly);
-            return null;
-        });
+        Components.run(() -> window.fill(readOnly));
     }
 
     /**
@@ -196,11 +191,10 @@ public class testStationSettingsForm
     @Test
     public void testAFillShowsTheSetupsHomeAndPriority()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.trains().setHome(STATION, "BR 01");
             session.stations().setPointProperty(STATION, "priority", 7);
-            return null;
         });
 
         fill(false);

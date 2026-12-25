@@ -1,30 +1,34 @@
 package ui;
 
+import java.util.function.BooleanSupplier;
+import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Menus;
 import support.Mouse;
+import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
+import support.WindowPerClaimTest;
 
 /**
  * A route square's right-click menu on the main window's track diagram: its Edit Route opens the square's route in the
  * route editor, with or without an autonomy setup and Autonomy Controls (FR-336).
  */
-public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
+public class testTheRouteSquaresMenu extends WindowPerClaimTest
 {
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     /**
@@ -49,7 +53,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     public void testEditRouteIsGrayedWithWhyOnASquareWithNoRoute() throws Exception
     {
         LayoutLabel square = aRouteSquareOnTheMainWindow(false);
-        javax.swing.JMenuItem edit = editRouteOn(square);
+        JMenuItem edit = editRouteOn(square);
 
         assertFalse(edit.isEnabled(), "Edit Route is offered on a square whose ID no route has");
 
@@ -115,7 +119,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
         JPopupMenu menu = Mouse.rightClick(aPlainSquare(), PATIENCE_MS);
 
         assertNotNull(menu, "a plain square's menu did not open with Autonomy Controls unticked");
-        AskingWindows.itemOf(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
+        Menus.item(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
         Mouse.closeMenus();
     }
 
@@ -134,7 +138,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
+            Mouse.choose(Menus.item(menu, I18n.t("route.ui.menuEditRoute")));
             assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
                 "Edit Route opened no editor on " + name + " " + when);
             assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
@@ -164,10 +168,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     /** Unticks Autonomy Controls above the track diagram, as the user does. */
     private void untickTheAutonomyControls() throws Exception
     {
-        org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = (org.traincontrol.gui.autonomy.AutonomyOverlayToggle)
-            Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox)
-            Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, strip, "show");
+        AbstractButton box = Components.withText(ui, I18n.t("autosetup.ui.chkShowAutonomy"));
 
         Components.press(box);
         Components.settle();
@@ -183,20 +184,20 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     }
 
     /** Edit Route on the square's right-click menu. */
-    private static javax.swing.JMenuItem editRouteOn(LayoutLabel square)
+    private static JMenuItem editRouteOn(LayoutLabel square)
     {
         JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
 
         assertNotNull(menu, "the route square's menu did not open");
 
-        return AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute"));
+        return Menus.item(menu, I18n.t("route.ui.menuEditRoute"));
     }
 
     /** The first route square the main window shows, its ID given a route, or taken from it, as asked. */
     private LayoutLabel aRouteSquareOnTheMainWindow(boolean routed) throws Exception
     {
         final LayoutLabel[] tile = new LayoutLabel[1];
-        final java.util.function.BooleanSupplier found = () ->
+        final BooleanSupplier found = () ->
         {
             tile[0] = Components.find(ui, LayoutLabel.class, label -> label.isShowing() && label.getComponent() != null
                 && label.getComponent().isRoute());

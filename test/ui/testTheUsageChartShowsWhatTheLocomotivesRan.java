@@ -1,25 +1,29 @@
 package ui;
 
 import java.awt.Color;
-import java.awt.Rectangle;
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.text.DecimalFormatSymbols;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import static org.testng.Assert.*;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -28,13 +32,18 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveStats;
-import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.gui.locomotive.UsageChart;
 import org.traincontrol.gui.locomotive.UsageChartPanel;
+import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.Pixels;
+import support.SandboxedWindow;
+import support.TestStation;
 
 /**
  * The locomotive usage chart (design A): opened by the statistics window's button, drawn from the run times the
@@ -59,13 +68,13 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinLocomotive locA;
     private static MarklinLocomotive locB;
     private static MarklinLocomotive head;
 
     /** The fixture locomotives' own run times, set aside so the chart holds only the test's, and put back after. */
-    private static final java.util.Map<Locomotive, java.util.Map<String, Long>> SET_ASIDE = new java.util.HashMap<>();
+    private static final Map<Locomotive, Map<String, Long>> SET_ASIDE = new HashMap<>();
 
     private final LocalDate today = LocalDate.now();
 
@@ -75,11 +84,11 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the chart needs a display");
+        Display.needed("the chart needs a display");
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         locA = model.newMM2Locomotive("Chart A", 71);
         locB = model.newMM2Locomotive("Chart B", 72);
@@ -89,28 +98,23 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         {
             if (l != locA && l != locB && l != head)
             {
-                SET_ASIDE.put(l, new java.util.HashMap<>(l.getHistoricalOperatingTime()));
+                SET_ASIDE.put(l, new HashMap<>(l.getHistoricalOperatingTime()));
 
                 l.getHistoricalOperatingTime().clear();
             }
         }
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
+        Components.run(() -> ui = new TrainControlUI());
 
-        support.SandboxedWindow.wire(ui, model);
+        SandboxedWindow.wire(ui, model);
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (ui != null)
-        {
-            final TrainControlUI closing = ui;
+        if (ui != null) Components.run(ui::dispose);
 
-            javax.swing.SwingUtilities.invokeAndWait(closing::dispose);
-        }
-
-        for (java.util.Map.Entry<Locomotive, java.util.Map<String, Long>> e : SET_ASIDE.entrySet())
+        for (Map.Entry<Locomotive, Map<String, Long>> e : SET_ASIDE.entrySet())
         {
             e.getKey().getHistoricalOperatingTime().clear();
             e.getKey().getHistoricalOperatingTime().putAll(e.getValue());
@@ -155,7 +159,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     @AfterMethod(alwaysRun = true)
     public void closeTheChart() throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
@@ -320,11 +324,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         return s;
     }
 
-    private static String summaryText(UsageChart chart)
-    {
-        return Components.onTheEventThread(() -> summary(chart).getText());
-    }
-
     /** The first day under the chart, the line above it and the last day under it, as `period` builds them. */
     private static String periodText(UsageChart chart)
     {
@@ -349,14 +348,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
             if (!pointerStays) p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_EXITED, System.currentTimeMillis(), 0, -1, -1, 0, false));
 
-            BufferedImage image = new BufferedImage(p.getWidth(), p.getHeight(), BufferedImage.TYPE_INT_ARGB);
-
-            java.awt.Graphics2D g = image.createGraphics();
-
-            p.paint(g);
-            g.dispose();
-
-            return image;
+            return Pixels.on(null, p.getWidth(), p.getHeight(), p::paint);
         });
     }
 
@@ -366,16 +358,21 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             + Math.abs((argb & 255) - c.getBlue());
     }
 
+    private static boolean isColor(int argb, Color c)
+    {
+        return distance(argb, c) <= 12;
+    }
+
     /** How many pixels of the bar's color stand in a column, counted up from the lowest one. */
     private static int drawnHeight(BufferedImage image, int x, Color bar)
     {
         int y = image.getHeight() - 1;
 
-        while (y >= 0 && distance(image.getRGB(x, y), bar) > 12) y--;
+        while (y >= 0 && !isColor(image.getRGB(x, y), bar)) y--;
 
         int height = 0;
 
-        while (y >= 0 && distance(image.getRGB(x, y), bar) <= 12)
+        while (y >= 0 && isColor(image.getRGB(x, y), bar))
         {
             height++;
             y--;
@@ -642,7 +639,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         assertEquals(periodText(chart), period(today.minusDays(29), today, 8 * H + 45 * M, 2),
             "the default summary");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Rectangle plot = new Rectangle(SwingUtilities.convertPoint(panel(chart).getParent(), panel(chart).getLocation(),
                 chart.getContentPane()), panel(chart).getSize());
@@ -659,8 +656,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
                 "the dates are not below the chart");
             assertEquals(left.x, plot.x, "the first day is not at the chart's left edge");
             assertEquals(right.x + lastDay.getWidth(), plot.x + plot.width, "the last day is not at the chart's right edge");
-
-            return null;
         });
 
         int[] days = {7, 30, 90};
@@ -708,23 +703,21 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
         UsageChartPanel p = panel(chart);
 
-        int top = Components.onTheEventThread(() -> p.plot().y + p.plot().height / 2);
+        int middle = middleOf(p);
 
         // The day 10 back, one locomotive; the day 1 back, two; the day 2 back, none.
         int[][] cases = {{10, 1}, {1, 2}, {2, 0}};
 
         for (int[] c : cases)
         {
-            Rectangle r = barBounds(chart, 29 - c[0]);
-
             LocalDate day = today.minusDays(c[0]);
 
-            assertEquals(tip(p, r.x + r.width / 2, top),
+            assertEquals(tipOver(chart, 29 - c[0]),
                 html(figures(day.toString(), ran(day, day), c[1]), tipLines(day, day)),
                 "the tooltip over the day " + c[0] + " back");
         }
 
-        assertNull(tip(p, 2, top), "there is a tooltip left of the first bar");
+        assertNull(tip(p, 2, middle), "there is a tooltip left of the first bar");
 
         // The highlight: the bar under the pointer changes color, the one beside it does not, and it leaves with the pointer
         Rectangle on = barBounds(chart, 29 - 10);
@@ -734,19 +727,19 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         int x = on.x + on.width / 2;
         int y = on.y + on.height - 3;
 
-        assertTrue(distance(picture(chart).getRGB(x, y), accent) <= 12, "the bar is not the accent before the pointer comes");
+        assertTrue(isColor(picture(chart).getRGB(x, y), accent), "the bar is not the accent before the pointer comes");
 
-        move(p, MouseEvent.MOUSE_MOVED, x, top);
+        move(p, MouseEvent.MOUSE_MOVED, x, middle);
 
         BufferedImage hovered = picture(chart, true);
 
-        assertTrue(distance(hovered.getRGB(x, y), accent) > 12, "the bar under the pointer is drawn as the others");
-        assertTrue(distance(hovered.getRGB(beside.x + beside.width / 2, beside.y + beside.height - 3), accent) <= 12,
+        assertTrue(!isColor(hovered.getRGB(x, y), accent), "the bar under the pointer is drawn as the others");
+        assertTrue(isColor(hovered.getRGB(beside.x + beside.width / 2, beside.y + beside.height - 3), accent),
             "a bar beside the pointer is highlighted");
 
-        move(p, MouseEvent.MOUSE_EXITED, x, top);
+        move(p, MouseEvent.MOUSE_EXITED, x, middle);
 
-        assertTrue(distance(picture(chart).getRGB(x, y), accent) <= 12, "the bar stays highlighted after the pointer leaves");
+        assertTrue(isColor(picture(chart).getRGB(x, y), accent), "the bar stays highlighted after the pointer leaves");
 
         // A week of Year: the one holding the day 45 back, Monday to Sunday
         pick(chart, "stats.chart.rangeYear");
@@ -756,9 +749,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         LocalDate thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         int week = 51 - (int) ChronoUnit.WEEKS.between(monday, thisMonday);
 
-        Rectangle w = barBounds(chart, week);
-
-        assertEquals(tip(p, w.x + w.width / 2, top),
+        assertEquals(tipOver(chart, week),
             html(figures(dates(monday, monday.plusDays(6)), ran(monday, monday.plusDays(6)), 1),
                 tipLines(monday, monday.plusDays(6))), "the week of " + monday);
 
@@ -768,9 +759,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         LocalDate far = today.minusDays(400);
         YearMonth month = YearMonth.from(far);
 
-        Rectangle m = barBounds(chart, 0);
-
-        assertEquals(tip(p, m.x + m.width / 2, top),
+        assertEquals(tipOver(chart, 0),
             html(figures(dates(month.atDay(1), month.atEndOfMonth()), ran(month.atDay(1), month.atEndOfMonth()), 1),
                 tipLines(month.atDay(1), month.atEndOfMonth())), "the month of " + month);
     }
@@ -790,7 +779,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         // Today the member ran 2:00 (the table's); the head, driving it, recorded the same 2:00 on its own.
         head.getHistoricalOperatingTime().put(day, 2 * H);
 
-        assertEquals(head.setLinkedLocomotives(java.util.Collections.singletonMap("Chart A", 1.0)), 1,
+        assertEquals(head.setLinkedLocomotives(Collections.singletonMap("Chart A", 1.0)), 1,
             "the test's multi-unit could not be made");
 
         try
@@ -835,21 +824,14 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     }
 
     /** A picture of any component on the given background, as it is painted now. */
-    private static BufferedImage pictureOf(java.awt.Component c, Color background)
+    private static BufferedImage pictureOf(Component c, Color background)
     {
-        return Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() -> Pixels.on(null, c.getWidth(), c.getHeight(), g ->
         {
-            BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_ARGB);
-
-            java.awt.Graphics2D g = image.createGraphics();
-
             g.setColor(background);
             g.fillRect(0, 0, c.getWidth(), c.getHeight());
             c.paint(g);
-            g.dispose();
-
-            return image;
-        });
+        }));
     }
 
     /**
@@ -896,23 +878,23 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         // The outline: unbroken along the top and the bottom, across every divider, round at the ends
         for (int x = h; x < w - h; x++)
         {
-            assertTrue(distance(image.getRGB(x, 0), line) <= 12, "the outline breaks along the top at x=" + x);
-            assertTrue(distance(image.getRGB(x, h - 1), line) <= 12, "the outline breaks along the bottom at x=" + x);
+            assertTrue(isColor(image.getRGB(x, 0), line), "the outline breaks along the top at x=" + x);
+            assertTrue(isColor(image.getRGB(x, h - 1), line), "the outline breaks along the bottom at x=" + x);
         }
 
         assertEquals(distance(image.getRGB(0, 0), background), 0, "the top left corner is square");
         assertEquals(distance(image.getRGB(w - 1, h - 1), background), 0, "the bottom right corner is square");
-        assertTrue(distance(image.getRGB(0, h / 2), line) <= 12, "the outline is missing at the left end");
-        assertTrue(distance(image.getRGB(w - 1, h / 2), line) <= 12, "the outline is missing at the right end");
+        assertTrue(isColor(image.getRGB(0, h / 2), line), "the outline is missing at the left end");
+        assertTrue(isColor(image.getRGB(w - 1, h / 2), line), "the outline is missing at the right end");
 
         // Dividers: a line-colored column between neighbors, near the top and the bottom, and not inside a segment
         for (int i = 1; i < 5; i++)
         {
             int x = segment(chart, i).getX();
 
-            assertTrue(distance(image.getRGB(x, 4), line) <= 12 && distance(image.getRGB(x, h - 5), line) <= 12,
+            assertTrue(isColor(image.getRGB(x, 4), line) && isColor(image.getRGB(x, h - 5), line),
                 "there is no divider between segments " + (i - 1) + " and " + i);
-            assertTrue(distance(image.getRGB(x + 8, 4), line) > 12, "a divider stands inside segment " + i);
+            assertTrue(!isColor(image.getRGB(x + 8, 4), line), "a divider stands inside segment " + i);
         }
 
         // The chosen one is filled and the others are not; the fill follows a press
@@ -1026,19 +1008,9 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         {
             boolean left = b == previous;
 
-            BufferedImage icon = Components.onTheEventThread(() ->
-            {
-                javax.swing.Icon i = b.getIcon();
-
-                BufferedImage image = new BufferedImage(i.getIconWidth(), i.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
-
-                java.awt.Graphics2D g = image.createGraphics();
-
-                i.paintIcon(b, g, 0, 0);
-                g.dispose();
-
-                return image;
-            });
+            // its color is the button's, which it asks
+            BufferedImage icon = Components.onTheEventThread(() -> Pixels.on(null, b.getIcon().getIconWidth(),
+                b.getIcon().getIconHeight(), g -> b.getIcon().paintIcon(b, g, 0, 0)));
 
             int[] top = inkInRow(icon, 2);
             int[] middle = inkInRow(icon, icon.getHeight() / 2);
@@ -1142,32 +1114,23 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             locB.getHistoricalOperatingTime().put(day, 10 * M);
 
             UsageChart chart = open();
-            UsageChartPanel p = panel(chart);
-
-            int top = Components.onTheEventThread(() -> p.plot().y + p.plot().height / 2);
-
-            Rectangle now = barBounds(chart, 29);
-
             long total = 2 * H + 90 * M + 45 * M + 3 * H + 10 * M;
 
-            assertEquals(tip(p, now.x + now.width / 2, top),
+            assertEquals(tipOver(chart, 29),
                 html(figures(day, total, 5), "<br>" + I18n.f("stats.chart.topLoc", "Chart &lt;E&gt; &amp; Co", "3:00")
                     + "<br>" + I18n.f("stats.chart.topLoc", "Chart A", "2:00")
                     + "<br>" + I18n.f("stats.chart.topLoc", "Chart C", "1:30") + "<br>" + I18n.f("stats.chart.more", 2)),
                 "today's tooltip: the top three of five, and two more");
 
             // Three or fewer: all of them and no "more"; the day 1 back is A 1:00 and B 0:30
-            Rectangle yesterday = barBounds(chart, 28);
             LocalDate before = today.minusDays(1);
 
-            assertEquals(tip(p, yesterday.x + yesterday.width / 2, top),
+            assertEquals(tipOver(chart, 28),
                 html(figures(before.toString(), 90 * M, 2), tipLines(before, before)),
                 "yesterday's tooltip lists both locomotives and says no more");
 
             // A day with no run: its line and no list
-            Rectangle quiet = barBounds(chart, 27);
-
-            assertEquals(tip(p, quiet.x + quiet.width / 2, top), html(figures(today.minusDays(2).toString(), 0, 0), ""),
+            assertEquals(tipOver(chart, 27), html(figures(today.minusDays(2).toString(), 0, 0), ""),
                 "a day with no run lists locomotives");
         }
         finally
@@ -1189,19 +1152,13 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
         head.getHistoricalOperatingTime().put(day, 5 * H);
 
-        assertEquals(head.setLinkedLocomotives(java.util.Collections.singletonMap("Chart A", 1.0)), 1,
+        assertEquals(head.setLinkedLocomotives(Collections.singletonMap("Chart A", 1.0)), 1,
             "the test's multi-unit could not be made");
 
         try
         {
             UsageChart chart = open();
-            UsageChartPanel p = panel(chart);
-
-            int top = Components.onTheEventThread(() -> p.plot().y + p.plot().height / 2);
-
-            Rectangle now = barBounds(chart, 29);
-
-            assertEquals(tip(p, now.x + now.width / 2, top),
+            assertEquals(tipOver(chart, 29),
                 html(figures(day, 2 * H, 1), "<br>" + I18n.f("stats.chart.topLoc", "Chart A", "2:00")),
                 "the head, with the longer run, is listed beside its member");
         }
@@ -1227,11 +1184,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             model.getLocByName("Chart <E> & Co").getHistoricalOperatingTime().put(today.toString(), 3 * H);
 
             UsageChart chart = open();
-            UsageChartPanel p = panel(chart);
-
-            Rectangle now = barBounds(chart, 29);
-
-            String tip = tip(p, now.x + now.width / 2, Components.onTheEventThread(() -> p.plot().y + p.plot().height / 2));
+            String tip = tipOver(chart, 29);
 
             assertTrue(tip.contains("Chart &lt;E&gt; &amp; Co"), "the name is not escaped in " + tip);
             assertFalse(tip.contains("<E>"), "the name's tag is in the tooltip as markup: " + tip);
@@ -1265,7 +1218,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     @Test(timeOut = 120000)
     public void testAShortScaleHasAHalfHourGridline() throws Exception
     {
-        String sign = String.valueOf(java.text.DecimalFormatSymbols.getInstance(I18n.getLocale()).getDecimalSeparator());
+        String sign = String.valueOf(DecimalFormatSymbols.getInstance(I18n.getLocale()).getDecimalSeparator());
 
         Color background = UIManager.getColor("Panel.background");
 
@@ -1281,10 +1234,10 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
             assertEquals((int) Components.onTheEventThread(p::axisMaxHours), 1,
                 "the axis for " + hm(ran) + " does not top out at 1");
-            assertEquals(Components.onTheEventThread(p::tickLabels), java.util.Arrays.asList("0", "0" + sign + "5", "1"),
+            assertEquals(Components.onTheEventThread(p::tickLabels), Arrays.asList("0", "0" + sign + "5", "1"),
                 "the labels of the short scale");
 
-            Rectangle plot = Components.onTheEventThread(p::plot);
+            Rectangle plot = plotOf(p);
             move(p, MouseEvent.MOUSE_MOVED, plot.x + 1, plot.y + 5);
             List<Integer> lines = gridRows(picture(chart), plot, background);
 
@@ -1302,10 +1255,10 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         UsageChart chart = open();
         UsageChartPanel p = panel(chart);
 
-        assertEquals(Components.onTheEventThread(p::tickLabels), java.util.Arrays.asList("0", "1", "2"),
+        assertEquals(Components.onTheEventThread(p::tickLabels), Arrays.asList("0", "1", "2"),
             "the labels of an hour and a minute");
 
-        Rectangle plot = Components.onTheEventThread(p::plot);
+        Rectangle plot = plotOf(p);
         move(panel(chart), MouseEvent.MOUSE_MOVED, plot.x + 1, plot.y + 5);
         BufferedImage picture = picture(chart);
 
@@ -1322,10 +1275,10 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
         UsageChart thirty = open();
         UsageChartPanel q = panel(thirty);
 
-        assertEquals(Components.onTheEventThread(q::tickLabels), java.util.Arrays.asList("0", "1", "2", "3", "4"),
+        assertEquals(Components.onTheEventThread(q::tickLabels), Arrays.asList("0", "1", "2", "3", "4"),
             "the labels of the 4 hour scale");
 
-        Rectangle plot4 = Components.onTheEventThread(q::plot);
+        Rectangle plot4 = plotOf(q);
         int half4 = plot4.y + plot4.height - Math.round(plot4.height * 0.125f);
 
         assertEquals(distance(picture(thirty).getRGB(plot4.x + 1, half4), background), 0,
@@ -1338,14 +1291,45 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             p.getToolTipText(new MouseEvent(p, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
     }
 
+    /** The tooltip over a bar, at half the plot's height. */
+    private static String tipOver(UsageChart chart, int bar)
+    {
+        Rectangle at = barBounds(chart, bar);
+
+        return tip(panel(chart), at.x + at.width / 2, middleOf(panel(chart)));
+    }
+
+    private static int middleOf(UsageChartPanel p)
+    {
+        Rectangle plot = plotOf(p);
+
+        return plot.y + plot.height / 2;
+    }
+
+    private static Rectangle plotOf(UsageChartPanel p)
+    {
+        return Components.onTheEventThread(p::plot);
+    }
+
+    private static int widthOf(UsageChart chart)
+    {
+        return Components.onTheEventThread(() -> panel(chart).getWidth());
+    }
+
+    private static void resize(UsageChart chart, int width, int height)
+    {
+        Components.run(() ->
+        {
+            chart.setSize(width, height);
+            chart.validate();
+        });
+
+        Components.settle();
+    }
+
     private static void move(UsageChartPanel p, int id, int x, int y)
     {
-        Components.onTheEventThread(() ->
-        {
-            p.dispatchEvent(new MouseEvent(p, id, System.currentTimeMillis(), 0, x, y, 0, false));
-
-            return null;
-        });
+        Components.run(() -> p.dispatchEvent(new MouseEvent(p, id, System.currentTimeMillis(), 0, x, y, 0, false)));
 
         Components.settle();
     }
@@ -1382,26 +1366,21 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
             UsageChartPanel p = panel(chart);
 
-            Rectangle plot = Components.onTheEventThread(p::plot);
+            Rectangle plot = plotOf(p);
             Rectangle bar = barBounds(chart, 29 - 10);
 
-            assertTrue(distance(image.getRGB(bar.x + bar.width / 2, bar.y + bar.height / 2), accent) <= 12,
+            assertTrue(isColor(image.getRGB(bar.x + bar.width / 2, bar.y + bar.height / 2), accent),
                 "the bars are not the theme's accent");
-            assertTrue(distance(image.getRGB(bar.x + bar.width / 2, bar.y + 1), accent) <= 12, "the top of a bar is not filled");
+            assertTrue(isColor(image.getRGB(bar.x + bar.width / 2, bar.y + 1), accent),
+                "the top of a bar is not filled");
             assertTrue(distance(image.getRGB(bar.x, bar.y), background) < distance(image.getRGB(bar.x, bar.y), accent),
                 "the top corner of a bar is square");
-            assertTrue(distance(image.getRGB(bar.x, bar.y + bar.height - 1), accent) <= 12,
+            assertTrue(isColor(image.getRGB(bar.x, bar.y + bar.height - 1), accent),
                 "the foot of a bar is round: it should be square at the baseline");
-            assertTrue(distance(image.getRGB(bar.x + bar.width - 1, bar.y + bar.height - 1), accent) <= 12,
+            assertTrue(isColor(image.getRGB(bar.x + bar.width - 1, bar.y + bar.height - 1), accent),
                 "the right foot of a bar is round");
 
-            // Gridlines: rows in the plot that are not background at the plot's left edge
-            List<Integer> lines = new ArrayList<>();
-
-            for (int y = plot.y; y <= plot.y + plot.height; y++)
-            {
-                if (distance(image.getRGB(plot.x + 1, y), background) > 0) lines.add(y);
-            }
+            List<Integer> lines = gridRows(image, plot, background);
 
             assertTrue(lines.size() >= 3, "the chart has " + lines.size() + " gridlines");
 
@@ -1454,17 +1433,9 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     {
         UsageChart chart = open();
 
-        Components.onTheEventThread(() ->
-        {
-            chart.setSize(1, 1);
-            chart.validate();
+        resize(chart, 1, 1);
 
-            return null;
-        });
-
-        Components.settle();
-
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Component ranges = ranges(chart);
             Component previous = button(chart, I18n.t("stats.chart.previous"));
@@ -1479,8 +1450,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
             assertTrue(previousStart - rangesEnd >= 12, "at the smallest window (" + chart.getWidth() + " wide) Previous"
                 + " starts at " + previousStart + ", " + (previousStart - rangesEnd) + " px after the ranges end");
             assertTrue(nextEnd <= chart.getContentPane().getWidth(), "Next runs off the window");
-
-            return null;
         });
     }
 
@@ -1500,18 +1469,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
         for (int[] size : sizes)
         {
-            if (size[0] > 0)
-            {
-                Components.onTheEventThread(() ->
-                {
-                    chart.setSize(size[0], size[1]);
-                    chart.validate();
-
-                    return null;
-                });
-
-                Components.settle();
-            }
+            if (size[0] > 0) resize(chart, size[0], size[1]);
 
             for (String key : RANGES)
             {
@@ -1519,7 +1477,7 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
                 List<Rectangle> labels = Components.onTheEventThread(() -> panel(chart).dateLabelBounds());
 
-                int width = Components.onTheEventThread(() -> panel(chart).getWidth());
+                int width = widthOf(chart);
 
                 assertTrue(labels.size() >= 2, I18n.t(key) + " at " + width + " pixels has " + labels.size() + " date labels");
 
@@ -1598,19 +1556,11 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
         Rectangle narrow = barBounds(chart, 0);
 
-        int before = Components.onTheEventThread(() -> panel(chart).getWidth());
+        int before = widthOf(chart);
 
-        Components.onTheEventThread(() ->
-        {
-            chart.setSize(chart.getWidth() + 300, chart.getHeight() + 100);
-            chart.validate();
+        resize(chart, chart.getWidth() + 300, chart.getHeight() + 100);
 
-            return null;
-        });
-
-        Components.settle();
-
-        int after = Components.onTheEventThread(() -> panel(chart).getWidth());
+        int after = widthOf(chart);
 
         assertTrue(after >= before + 250, "the chart is " + after + " pixels wide after the window grew from " + before);
 

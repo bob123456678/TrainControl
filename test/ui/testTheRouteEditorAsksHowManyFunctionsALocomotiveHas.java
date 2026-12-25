@@ -1,23 +1,31 @@
 package ui;
 
-import javax.swing.SwingUtilities;
-
-import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.route.RouteEditorWindow;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.util.I18n;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.JComponent;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.base.ConditionOutline;
+import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteEditorWindow;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.util.I18n;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.RouteEditing;
+import support.TestStation;
 
 /**
  * The route editor refuses a function number the locomotive has not got (MT-464).  Not a claim in
@@ -32,7 +40,7 @@ import support.Display;
  */
 public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     private static MarklinControlStation model;
 
@@ -58,9 +66,9 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 
         // BEFORE init, which opens whatever the layout preference names - Adam's own railway on his
         // machine (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
 
         model.setNetworkCommState(false);
 
@@ -116,17 +124,13 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     {
         withAnEditor(frame ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                frame.appendCommand(
-                    RouteCommand.RouteCommandFunction(LOC, 1, true).toLine(null).trim());
-            });
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
 
             assertTrue(frame.commandRowCountForTest() > 0,
                 "the function command was not added, so there is no row to check");
 
             // TYPED, into the column the number is edited in.
-            SwingUtilities.invokeAndWait(() -> frame.setCommandFunctionNumberForTest(0, "32"));
+            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "32"));
 
             String outOfRange = I18n.f("route.ui.frameNoSuchFunction", "32 / " + LOC);
 
@@ -138,7 +142,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 
             // THE CONTROL.  A rule that complains about everything is not a rule, and the address check
             // beside this one was written without one and passed while asking nothing.
-            SwingUtilities.invokeAndWait(() -> frame.setCommandFunctionNumberForTest(0, "3"));
+            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "3"));
 
             assertFalse(complains(frame, I18n.f("route.ui.frameNoSuchFunction", "3 / " + LOC)),
                 "F3 on a five-function locomotive is refused as well, so this door now blocks a command"
@@ -146,27 +150,17 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
         });
     }
 
-    /** What a claim does with a route editor opened over the window. */
-    private interface OnTheEditor
+    /** A claim on a new route's editor over the window. */
+    private static void withAnEditor(RouteEditing.OnTheEditor claim) throws Exception
     {
-        void run(RouteEditorWindow frame) throws Exception;
+        RouteEditing.with(() -> new RouteEditorWindow(ui, null, null), claim);
     }
 
-    /** Opens a route editor over the window on the event thread, runs the claim on it, and disposes it afterwards. */
-    private static void withAnEditor(OnTheEditor claim) throws Exception
+    /** Makes "this locomotive is at this sensor" the editor's only condition. */
+    private static void onlyConditionIsAt(RouteEditorWindow frame, String locomotive, int sensor)
     {
-        final RouteEditorWindow[] frame = new RouteEditorWindow[1];
-
-        SwingUtilities.invokeAndWait(() -> frame[0] = new RouteEditorWindow(ui, null, null));
-
-        try
-        {
-            claim.run(frame[0]);
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(() -> frame[0].dispose());
-        }
+        Components.run(() -> frame.setConditionRowsForTest(Arrays.asList(ConditionOutline.Row.condition(1,
+            RouteCommand.RouteCommandAutoLocomotive(locomotive, sensor)))));
     }
 
     /**
@@ -182,15 +176,10 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     {
         withAnEditor(frame ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                frame.appendCommand(
-                    RouteCommand.RouteCommandFunction(LOC, 1, true).toLine(null).trim());
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
 
-                // NOTHING SELECTED: a selected row is painted in the look-and-feel's selection ink, which hides the
-                // rule.
-                frame.clearCommandSelectionForTest();
-            });
+            // NOTHING SELECTED: a selected row is painted in the look-and-feel's selection ink, which hides the rule.
+            Components.run(frame::clearCommandSelectionForTest);
 
             assertTrue(frame.commandRowCountForTest() > 0,
                 "the function command was not added, so there is no row to mark");
@@ -203,7 +192,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
                 "a row Save accepts is already drawn in the refusal ink, so the mark says nothing");
 
             // AND NOW THE NAME A ROUTE CANNOT STORE, chosen exactly as the dropdown offers it.
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 frame.setCommandTargetForTest(0, LOC_COMMA);
                 frame.clearCommandSelectionForTest();
@@ -226,7 +215,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 
             // A ROW NOBODY HAS FILLED IN YET IS NOT MARKED: Save refuses it, but marking on that answer alone would
             // paint every new row red before a character was typed.
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 frame.addCommandRowForTest();
                 frame.clearCommandSelectionForTest();
@@ -236,20 +225,15 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 
             // AND IT SAYS NOTHING: this renderer is one recycled component, so it wore the refusal of the row drawn
             // before it.
-            final String[] onAdded = new String[1];
-
-            SwingUtilities.invokeAndWait(() ->
+            String onAdded = Components.onTheEventThread(() ->
             {
                 frame.commandCellForTest(0, 3);
 
-                java.awt.Component cell = frame.commandCellForTest(added, 3);
-
-                onAdded[0] = cell instanceof javax.swing.JComponent
-                    ? ((javax.swing.JComponent) cell).getToolTipText() : null;
+                return tooltipDrawn(frame, added);
             });
 
-            assertNull(onAdded[0], "the row under it, just added, wears the refusal of the row drawn"
-                + " before it: " + onAdded[0] + " (GUI-C2)");
+            assertNull(onAdded, "the row under it, just added, wears the refusal of the row drawn"
+                + " before it: " + onAdded + " (GUI-C2)");
 
             assertNotEquals(inkOf(frame, added), RouteEditorWindow.refusedInkForTest(),
                 "a command row is red the moment it is added, before anybody has typed into it - a"
@@ -257,34 +241,22 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
         });
     }
 
-    /**
-     * The ink the table draws a command row's target cell in.
-     */
-    private static java.awt.Color inkOf(RouteEditorWindow frame, int row) throws Exception
+    /** The ink the table draws a command row's target cell in. */
+    private static Color inkOf(RouteEditorWindow frame, int row)
     {
-        final java.awt.Color[] ink = new java.awt.Color[1];
-
-        SwingUtilities.invokeAndWait(() -> ink[0] = frame.commandCellForTest(row, 3).getForeground());
-
-        return ink[0];
+        return Components.onTheEventThread(() -> frame.commandCellForTest(row, 3).getForeground());
     }
 
-    /**
-     * The reason the table hangs on a command row's target cell, if any.
-     */
-    private static String tooltipOf(RouteEditorWindow frame, int row) throws Exception
+    /** The reason the table hangs on a command row's target cell, if any. */
+    private static String tooltipOf(RouteEditorWindow frame, int row)
     {
-        final String[] why = new String[1];
+        return Components.onTheEventThread(() -> tooltipDrawn(frame, row));
+    }
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            java.awt.Component cell = frame.commandCellForTest(row, 3);
-
-            why[0] = cell instanceof javax.swing.JComponent
-                ? ((javax.swing.JComponent) cell).getToolTipText() : null;
-        });
-
-        return why[0];
+    /** The same, already on the event thread. */
+    private static String tooltipDrawn(RouteEditorWindow frame, int row)
+    {
+        return ((JComponent) frame.commandCellForTest(row, 3)).getToolTipText();
     }
 
     /**
@@ -300,15 +272,11 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     {
         withAnEditor(frame ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                frame.appendCommand(
-                    RouteCommand.RouteCommandFunction(LOC, 1, true).toLine(null).trim());
-            });
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
 
             int has = model.getLocByName(LOC).getNumF();
 
-            java.util.List<String> offered = frame.functionChoicesForTest(0);
+            List<String> offered = frame.functionChoicesForTest(0);
 
             assertNotNull(offered,
                 "the function cell offers nothing at all for a locomotive this database has, so the"
@@ -326,7 +294,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
                 + ": " + offered);
 
             // A NUMBER ALREADY IN THE ROW, which is how a route saved before this rule opens.
-            SwingUtilities.invokeAndWait(() -> frame.setCommandFunctionNumberForTest(0, "32"));
+            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "32"));
 
             assertTrue(frame.functionChoicesForTest(0).contains("32"),
                 "a row already holding F32 is offered a list without it, so the combo box keeps its own"
@@ -334,7 +302,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
                 + " choosing anything: " + frame.functionChoicesForTest(0));
 
             // AND A TARGET THIS RAILWAY HAS NOT: nothing to ask, so nothing is refused.
-            SwingUtilities.invokeAndWait(() -> frame.setCommandTargetForTest(0, "NoSuchLocomotive"));
+            Components.run(() -> frame.setCommandTargetForTest(0, "NoSuchLocomotive"));
 
             assertNull(frame.functionChoicesForTest(0),
                 "the cell offers a fixed list for a locomotive this database does not have, which"
@@ -362,13 +330,10 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
 
         withAnEditor(frame ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                frame.appendCommand(RouteCommand.RouteCommandFunction(gone, 1, true).toLine(null).trim());
-                frame.appendCommand(RouteCommand.RouteCommandRoute(goneRoute).toLine(null).trim());
-                frame.setConditionRowsForTest(java.util.Arrays.asList(org.traincontrol.base.ConditionOutline.Row
-                    .condition(1, RouteCommand.RouteCommandAutoLocomotive(gone, 8851))));
-            });
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(gone, 1, true),
+                RouteCommand.RouteCommandRoute(goneRoute));
+
+            onlyConditionIsAt(frame, gone, 8851);
 
             assertTrue(frame.targetChoicesForTest(0).contains(gone), "a command naming a locomotive the database no"
                 + " longer has is offered a list without it, so one click into the cell and one away rewrites it to"
@@ -391,22 +356,15 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     @Test
     public void testAnAutoLocomotiveConditionNeedsASensor() throws Exception
     {
-        final java.util.List<String> good = new java.util.ArrayList<>(), bad = new java.util.ArrayList<>();
-
         withAnEditor(frame ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                frame.setConditionRowsForTest(java.util.Arrays.asList(org.traincontrol.base.ConditionOutline.Row
-                    .condition(1, RouteCommand.RouteCommandAutoLocomotive(LOC, 8851))));
+            onlyConditionIsAt(frame, LOC, 8851);
 
-                good.addAll(frame.problemsForTest());
+            List<String> good = Components.onTheEventThread(frame::problemsForTest);
 
-                frame.setConditionRowsForTest(java.util.Arrays.asList(org.traincontrol.base.ConditionOutline.Row
-                    .condition(1, RouteCommand.RouteCommandAutoLocomotive(LOC, 0))));
+            onlyConditionIsAt(frame, LOC, 0);
 
-                bad.addAll(frame.problemsForTest());
-            });
+            List<String> bad = Components.onTheEventThread(frame::problemsForTest);
 
             assertFalse(good.stream().anyMatch(p -> p.contains("8851")), "control: a condition on sensor 8851 is"
                 + " refused: " + good);
@@ -427,30 +385,26 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     {
         final String name = "GSR-C3 route";
 
-        java.util.List<RouteCommand> commands = new java.util.ArrayList<>();
-
+        List<RouteCommand> commands = new ArrayList<>();
         commands.add(RouteCommand.RouteCommandRoute("GSR-C3 elsewhere"));
 
-        assertTrue(model.newRoute(name, commands, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+        assertTrue(model.newRoute(name, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
             false, null), "precondition: the route could not be made");
-
-        final RouteEditorWindow[] frame = new RouteEditorWindow[1];
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> frame[0] = new RouteEditorWindow(ui, name));
+            RouteEditing.with(() -> new RouteEditorWindow(ui, name), frame ->
+            {
+                List<String> offered = frame.targetChoicesForTest(0);
 
-            java.util.List<String> offered = frame[0].targetChoicesForTest(0);
+                assertTrue(model.getRouteList().contains(name), "precondition: the database has no route " + name);
 
-            assertTrue(model.getRouteList().contains(name), "precondition: the database has no route " + name);
-
-            assertFalse(offered.contains(name), "editing " + name + ", its ROUTE column offers " + name + " itself,"
-                + " which Save then refuses as a route calling itself (GSR-C3): " + offered);
+                assertFalse(offered.contains(name), "editing " + name + ", its ROUTE column offers " + name + " itself,"
+                    + " which Save then refuses as a route calling itself (GSR-C3): " + offered);
+            });
         }
         finally
         {
-            if (frame[0] != null) SwingUtilities.invokeAndWait(() -> frame[0].dispose());
-
             try { model.deleteRoute(name); } catch (Exception ignored) { }
         }
     }
@@ -467,30 +421,21 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     {
         final String padded = " RSA56-C3 padded ";
 
-        java.util.List<RouteCommand> commands = new java.util.ArrayList<>();
+        List<RouteCommand> commands = new ArrayList<>();
         commands.add(RouteCommand.RouteCommandFunction(padded, 1, true));
 
-        final org.traincontrol.marklin.MarklinRoute route = new org.traincontrol.marklin.MarklinRoute(model,
-            "RSA56-C3 route", 9865, commands, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-            false, null);
+        final MarklinRoute route = new MarklinRoute(model, "RSA56-C3 route", 9865, commands, 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
 
-        final RouteEditorWindow[] frame = new RouteEditorWindow[1];
-
-        SwingUtilities.invokeAndWait(() -> frame[0] = new RouteEditorWindow(ui, "RSA56-C3 route", route));
-
-        try
+        RouteEditing.with(() -> new RouteEditorWindow(ui, "RSA56-C3 route", route), frame ->
         {
-            assertEquals(frame[0].commandRowForTest(0).getTarget(), padded, "precondition: the editor did not keep the"
+            assertEquals(frame.commandRowForTest(0).getTarget(), padded, "precondition: the editor did not keep the"
                 + " name as the route holds it");
 
-            assertTrue(frame[0].targetChoicesForTest(0).contains(padded), "a command naming \"" + padded + "\" is"
+            assertTrue(frame.targetChoicesForTest(0).contains(padded), "a command naming \"" + padded + "\" is"
                 + " offered a list without that name as it stands, so one click into the cell and one away writes another"
-                + " locomotive: " + frame[0].targetChoicesForTest(0));
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(() -> frame[0].dispose());
-        }
+                + " locomotive: " + frame.targetChoicesForTest(0));
+        });
     }
 
     /**

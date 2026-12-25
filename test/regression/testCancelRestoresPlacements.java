@@ -73,33 +73,6 @@ public class testCancelRestoresPlacements
     }
 
     /**
-     * And what Cancel restores survives a reload: an in-memory restore that never reaches the configuration file would
-     * pass the test above.
-     */
-    @Test
-    public void testTheRestoreReachesTheFiles() throws IOException
-    {
-        TileKey sensor = furnished();
-
-        org.json.JSONObject asOpened = session.edits().snapshotSetup();
-
-        session.forgetTiles(Collections.singletonList(sensor));
-
-        session.edits().restoreSetup(asOpened);
-
-        // A second session over the same folder reads what is actually on disk
-        AutonomySession reloaded = new AutonomySession(layout);
-
-        reloaded.open(Arrays.asList(pageOnDisk()));
-
-        assertTrue(reloaded.getStore().isStation(sensor), "the station is not in the files");
-
-        assertEquals(reloaded.trains().getLocomotiveNameAt(sensor), "BR 218",
-            "the placement is not in the files, so it comes back until the next reload and then "
-            + "goes - which is what was reported on 18 August");
-    }
-
-    /**
      * The order Cancel actually happens in: Cancel re-reads the pages from disk into NEW objects, leaving the session
      * holding the discarded version (see testDiscardedEditsDoNotDeleteSetup); does a PLACEMENT survive that?  Place a
      * train, snapshot, empty the page as the editor's delete does, save, restore, read the answer off disk.

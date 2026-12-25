@@ -1,18 +1,25 @@
 package ui;
 
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JButton;
+import javax.swing.JMenuItem;
 import javax.swing.JSpinner;
 import javax.swing.SwingUtilities;
+import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
@@ -21,16 +28,23 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.EditorWindow;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
+import support.Questions;
 import support.Reflect;
+import support.SavedData;
+import support.Scenario;
+import support.SettingsFixture;
 import support.SettingsWindow;
-import support.WindowField;
+import support.StandingTrain;
+import support.StationDoors;
 
 /**
  * The preset speed saved in the Locomotive Settings window (FR-048) is the speed autonomy runs the train at, and the
@@ -46,21 +60,20 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 {
     private static final String TRAIN = "PS standing train";
 
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static AutonomySession session;
     private static Locomotive train;
     private static boolean made;
 
     // The exit door saves the window's state, which holds the key the claims put the train on
-    private static final support.SavedData FOUND = support.SavedData.take();
+    private static final SavedData FOUND = SavedData.take();
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        fixture = support.SettingsFixture.open(support.Scenario.folderFor("live-snapshot"));
+        fixture = SettingsFixture.open(Scenario.folderFor("live-snapshot"));
 
         model = fixture.model;
         ui = fixture.ui;
@@ -69,9 +82,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         Components.settle();
 
-        session = ui.getAutonomySession();
-
-        if (session == null) throw new AssertionError("no autonomy setup on this railway");
+        if (session() == null) throw new AssertionError("no autonomy setup on this railway");
 
         if (model.getLocByName(TRAIN) == null)
         {
@@ -82,9 +93,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         train = model.getLocByName(TRAIN);
 
-        final TileKey square = squareNamed("BottomMainB");
-
-        support.StandingTrain.standOn(model, session, TRAIN, square);
+        StandingTrain.standOn(model, session(), TRAIN, platform());
     }
 
     @AfterClass(alwaysRun = true)
@@ -92,7 +101,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         try
         {
-            if (made && fixture != null) SwingUtilities.invokeAndWait(() -> model.deleteLoc(TRAIN));
+            if (made && fixture != null) Components.run(() -> model.deleteLoc(TRAIN));
 
             if (fixture != null) fixture.finish();
         }
@@ -170,15 +179,20 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         final Layout before = model.getAutoLayout();
 
+        answeringYes(door.getValue());
+
+        assertNotSame(model.getAutoLayout(), before, "precondition: " + door.getKey() + " did not replace the railway");
+    }
+
+    private static void answeringYes(Runnable door) throws Exception
+    {
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
         {
-            SwingUtilities.invokeAndWait(door.getValue());
+            Components.run(door::run);
 
             Components.settle();
             Components.settle();
         }
-
-        assertNotSame(model.getAutoLayout(), before, "precondition: " + door.getKey() + " did not replace the railway");
     }
 
     /**
@@ -211,109 +225,36 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
     // Save Current Speed as Preset, from the key menu and Alt+U, writes the setup's copy too (MT-912)
 
+    /** How the speed is saved, whether autonomy runs then, and whether the key menu saves it (Alt+U otherwise). */
+    @DataProvider
+    public static Object[][] keySaves()
+    {
+        return new Object[][] {{"the key menu during a run", true, true}, {"Alt+U during a run", true, false},
+            {"the key menu at rest", false, true}, {"Alt+U at rest", false, false}};
+    }
+
     /**
-     * The key menu's Save Current Speed as Preset, chosen while autonomy runs, puts the speed over an old setup's stale
-     * one: the speed is the train's when the run ends and after every door that reloads the setup.
+     * Save Current Speed as Preset puts the speed over an old setup's stale one: the speed is the train's when the run
+     * ends and after every door that reloads the setup.
      *
      * MUTATION: leave `recordPresetSpeedInTheSetup` out of `TrainControlUI.savePreferredSpeed`, and this fails.
      */
-    @Test
-    public void testTheKeyMenusSaveDuringARunSurvivesEveryReload() throws Exception
+    @Test(dataProvider = "keySaves")
+    public void testAKeySaveSurvivesEveryReload(String how, boolean duringARun, boolean fromTheMenu) throws Exception
     {
-        aKeySaveSurvivesEveryReload(true, true);
-    }
-
-    /**
-     * Alt+U during a run, the same.
-     *
-     * MUTATION: leave `recordPresetSpeedInTheSetup` out of `TrainControlUI.savePreferredSpeed`, and this fails.
-     */
-    @Test
-    public void testAltUDuringARunSurvivesEveryReload() throws Exception
-    {
-        aKeySaveSurvivesEveryReload(true, false);
-    }
-
-    /**
-     * The key menu's save at rest, the same.
-     *
-     * MUTATION: leave `recordPresetSpeedInTheSetup` out of `TrainControlUI.savePreferredSpeed`, and this fails.
-     */
-    @Test
-    public void testTheKeyMenusSaveAtRestSurvivesEveryReload() throws Exception
-    {
-        aKeySaveSurvivesEveryReload(false, true);
-    }
-
-    /**
-     * Alt+U at rest, the same.
-     *
-     * MUTATION: leave `recordPresetSpeedInTheSetup` out of `TrainControlUI.savePreferredSpeed`, and this fails.
-     */
-    @Test
-    public void testAltUAtRestSurvivesEveryReload() throws Exception
-    {
-        aKeySaveSurvivesEveryReload(false, false);
-    }
-
-    /**
-     * A setup that keeps no speed for the train is left byte for byte as it was by the key menu's save and by Alt+U,
-     * during a run and at rest.
-     *
-     * MUTATION: drop `!stored.has(key)` in `SetupRepairs.updateRecordInPoints`, and this fails.
-     */
-    @Test
-    public void testAKeySaveLeavesASetupWithNoSpeedAsItWas() throws Exception
-    {
-        storeEverywhere(squareNamed("BottomMainB"), new org.json.JSONObject().put("name", TRAIN));
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.getAutonomySession().saveWithoutReconciling();
-            }
-            catch (java.io.IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
-
-        final Map<String, String> before = setupFiles();
-        final javax.swing.JButton key = SettingsWindow.showOnKeyA(ui, train);
-
-        int speed = 50;
-
-        for (boolean duringARun : new boolean[] { true, false })
-        {
-            for (boolean fromTheMenu : new boolean[] { true, false })
-            {
-                saveCurrentSpeed(key, ++speed, duringARun, fromTheMenu);
-
-                Components.settle();
-
-                assertEquals(setupFiles(), before, how(duringARun, fromTheMenu) + " rewrote a setup that keeps no speed");
-            }
-        }
-    }
-
-    private static void aKeySaveSurvivesEveryReload(boolean duringARun, boolean fromTheMenu) throws Exception
-    {
-        final String configuration = ui.getActiveDiagramConfiguration();
-        final javax.swing.JButton key = SettingsWindow.showOnKeyA(ui, train);
-        final String how = how(duringARun, fromTheMenu);
+        final JButton key = MainWindow.showOnKeyA(ui, train);
 
         int speed = 30;
 
-        for (Map.Entry<String, Runnable> door : reloadDoors(configuration).entrySet())
+        for (Map.Entry<String, Runnable> door : reloadDoors(ui.getActiveDiagramConfiguration()).entrySet())
         {
             final int saved = speed += 3;
 
-            oldSetupStoringSpeed20();
+            store(record().put("speed", 20));
 
             train.setPreferredSpeed(20);
 
-            saveCurrentSpeed(key, saved, duringARun, fromTheMenu);
+            saveCurrentSpeed(key, saved, how, duringARun, fromTheMenu);
 
             // The setup's copy is written on the event thread after the train's; waited for, not asserted, so that
             // its absence shows at the reload
@@ -327,25 +268,46 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         }
     }
 
-    private static String how(boolean duringARun, boolean fromTheMenu)
+    /**
+     * A setup that keeps no speed for the train is left byte for byte as it was by the key menu's save and by Alt+U,
+     * during a run and at rest.
+     *
+     * MUTATION: drop `!stored.has(key)` in `SetupRepairs.updateRecordInPoints`, and this fails.
+     */
+    @Test
+    public void testAKeySaveLeavesASetupWithNoSpeedAsItWas() throws Exception
     {
-        return (fromTheMenu ? "the key menu" : "Alt+U") + (duringARun ? " during a run" : " at rest");
+        store(record());
+
+        Components.run(() -> session().saveWithoutReconciling());
+
+        final Map<String, String> before = setupFiles();
+        final JButton key = MainWindow.showOnKeyA(ui, train);
+
+        int speed = 50;
+
+        for (Object[] save : keySaves())
+        {
+            saveCurrentSpeed(key, ++speed, (String) save[0], (Boolean) save[1], (Boolean) save[2]);
+
+            Components.settle();
+
+            assertEquals(setupFiles(), before, save[0] + " rewrote a setup that keeps no speed");
+        }
     }
 
     /**
      * Drives the train at this speed and saves it as the preset through the key menu or Alt+U, with autonomy running
      * as Start leaves it or at rest; the run is ended and the train stopped after.
      */
-    private static void saveCurrentSpeed(javax.swing.JButton key, int speed, boolean duringARun, boolean fromTheMenu)
-        throws Exception
+    private static void saveCurrentSpeed(JButton key, int speed, String how, boolean duringARun,
+        boolean fromTheMenu) throws Exception
     {
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == train, 5000), "precondition: the train is not on show");
 
-        java.lang.reflect.Field running = Reflect.field(Layout.class, "running");
-
         train.setSpeed(speed);
 
-        running.setBoolean(model.getAutoLayout(), duringARun);
+        autonomyRuns(duringARun);
 
         try
         {
@@ -353,24 +315,30 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
             if (fromTheMenu)
             {
-                Mouse.choose((javax.swing.JMenuItem) Components.withText(SettingsWindow.rightClickKey(key),
+                Mouse.choose((JMenuItem) Components.withText(SettingsWindow.rightClickKey(key),
                     I18n.t("loc.ui.menuSaveSpeedAsPreset")));
             }
             else
             {
-                Keys.press(WindowField.of(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_U,
-                    java.awt.event.InputEvent.ALT_DOWN_MASK);
+                Keys.press(MainWindow.part(ui, "KeyboardTab"), KeyEvent.VK_U,
+                    InputEvent.ALT_DOWN_MASK);
             }
 
-            assertTrue(Components.waitFor(() -> train.getPreferredSpeed() == speed, 8000), how(duringARun, fromTheMenu)
+            assertTrue(Components.waitFor(() -> train.getPreferredSpeed() == speed, 8000), how
                 + " did not save the speed");
         }
         finally
         {
-            running.setBoolean(model.getAutoLayout(), false);
+            autonomyRuns(false);
 
             train.setSpeed(0);
         }
+    }
+
+    /** Says that autonomy runs, or that it does not, with no train sent. */
+    private static void autonomyRuns(boolean runs) throws Exception
+    {
+        Reflect.set(Layout.class, model.getAutoLayout(), "running", runs);
     }
 
     /** The speed the active configuration stores for the train on BottomMainB, or -1 for none. */
@@ -378,9 +346,9 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         return Components.onTheEventThread(() ->
         {
-            Object stored = ui.getAutonomySession().stations().getPointProperty(squareNamed("BottomMainB"), "loc");
+            Object stored = session().stations().getPointProperty(platform(), "loc");
 
-            return stored instanceof org.json.JSONObject ? ((org.json.JSONObject) stored).optInt("speed", -1) : -1;
+            return stored instanceof JSONObject ? ((JSONObject) stored).optInt("speed", -1) : -1;
         });
     }
 
@@ -395,10 +363,8 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     public void testAnOldSetupsStoredSpeedDoesNotUndoTheWindowsSave() throws Exception
     {
         final String configuration = ui.getActiveDiagramConfiguration();
-        final TileKey square = squareNamed("BottomMainB");
 
-        SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(square, "loc",
-            new org.json.JSONObject().put("name", TRAIN).put("speed", 20)));
+        store(record().put("speed", 20));
 
         // What a file read does is unchanged: the stored speed is the train's after a load that does not fold
         train.setPreferredSpeed(50);
@@ -415,13 +381,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         saveInTheWindow(71);
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
-        {
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-
-            Components.settle();
-            Components.settle();
-        }
+        answeringYes(() -> ui.rebuildRunningLayoutFromSetup());
 
         assertEquals(train.getPreferredSpeed(), 71, "the rebuild from the setup put the old setup's speed over the one saved in the window");
     }
@@ -429,23 +389,27 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     private static final String COPY = "PS copy";
 
     /** Everything the setup keeps on disk, by file. */
-    private static java.util.Map<String, String> setupFiles() throws Exception
+    private static Map<String, String> setupFiles() throws Exception
     {
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return DiskState.setup(fixture.sandbox.getFolder());
     }
 
-    /** The old-format setup the claims start from: the train stands with a speed of 20 on its square. */
-    private static String oldSetupStoringSpeed20() throws Exception
+    /** The setup's record of the train, by its name alone; an old-format setup's holds a speed too. */
+    private static JSONObject record()
     {
-        storeEverywhere(squareNamed("BottomMainB"), new org.json.JSONObject().put("name", TRAIN).put("speed", 20));
-
-        return ui.getActiveDiagramConfiguration();
+        return new JSONObject().put("name", TRAIN);
     }
 
-    /** The square's record of the train, set to this, in every configuration there is. */
-    private static void storeEverywhere(TileKey square, org.json.JSONObject record) throws Exception
+    /** Puts this record of the train on its square, in every configuration there is. */
+    private static void store(JSONObject record)
     {
-        SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(square, "loc", record));
+        Components.run(() -> session().stations().setPointProperty(platform(), "loc", record));
+    }
+
+    /** The square the train stands on; asked afresh, since a load can replace the session. */
+    private static TileKey platform()
+    {
+        return StandingTrain.squareNamed(session(), "BottomMainB");
     }
 
     /**
@@ -458,11 +422,10 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     public void testAnotherConfigurationDoesNotBringTheStaleSpeedBack() throws Exception
     {
         final String original = ui.getActiveDiagramConfiguration();
-        final TileKey square = squareNamed("BottomMainB");
 
-        storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN).put("speed", 20));
+        store(record().put("speed", 20));
 
-        session.getStore().configurationFiles().createConfiguration(COPY, original);
+        session().getStore().configurationFiles().createConfiguration(COPY, original);
 
         try
         {
@@ -476,7 +439,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             reloadWithoutFolding(original);
 
-            session.getStore().configurationFiles().deleteConfiguration(COPY);
+            deleteTheCopy();
         }
     }
 
@@ -488,10 +451,11 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     @Test
     public void testATrainOnAnExcludedPageDoesNotBringTheStaleSpeedBack() throws Exception
     {
-        final String configuration = oldSetupStoringSpeed20();
-        final TileKey square = squareNamed("BottomMainB");
+        final String configuration = ui.getActiveDiagramConfiguration();
 
-        SwingUtilities.invokeAndWait(() -> session.setPageExcluded(square.getPage(), true));
+        store(record().put("speed", 20));
+
+        Components.run(() -> session().setPageExcluded(platform().getPage(), true));
 
         try
         {
@@ -499,7 +463,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> session.setPageExcluded(square.getPage(), false));
+            Components.run(() -> session().setPageExcluded(platform().getPage(), false));
         }
 
         reloadWithoutFolding(configuration);
@@ -517,42 +481,31 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     public void testASetupIsNotRewrittenForNothing() throws Exception
     {
         final String original = ui.getActiveDiagramConfiguration();
-        final TileKey square = squareNamed("BottomMainB");
 
         // Stores no speed: nothing to change, in either configuration
-        storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN));
+        store(record());
 
-        session.getStore().configurationFiles().createConfiguration(COPY, original);
+        session().getStore().configurationFiles().createConfiguration(COPY, original);
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    session.saveWithoutReconciling();
-                }
-                catch (java.io.IOException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> session().saveWithoutReconciling());
 
-            java.util.Map<String, String> before = setupFiles();
+            Map<String, String> before = setupFiles();
 
             saveInTheWindow(66);
 
             assertEquals(setupFiles(), before, "a setup that stores no speed was rewritten");
 
             // Stores this speed already
-            storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN).put("speed", 40));
+            store(record().put("speed", 40));
 
-            assertTrue(Components.onTheEventThread(() -> session.stations().updateStoredSpeed(TRAIN, 41)), "a different speed was not stored");
-            assertFalse(Components.onTheEventThread(() -> session.stations().updateStoredSpeed(TRAIN, 41)), "the same speed counted as a change");
+            assertTrue(Components.onTheEventThread(() -> session().stations().updateStoredSpeed(TRAIN, 41)), "a different speed was not stored");
+            assertFalse(Components.onTheEventThread(() -> session().stations().updateStoredSpeed(TRAIN, 41)), "the same speed counted as a change");
         }
         finally
         {
-            session.getStore().configurationFiles().deleteConfiguration(COPY);
+            deleteTheCopy();
         }
     }
 
@@ -565,12 +518,13 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     @Test
     public void testASavedZeroLoadsTheDefaultSpeed() throws Exception
     {
-        final String configuration = oldSetupStoringSpeed20();
-        final TileKey square = squareNamed("BottomMainB");
+        final String configuration = ui.getActiveDiagramConfiguration();
+
+        store(record().put("speed", 20));
 
         saveInTheWindow(0);
 
-        assertTrue(Components.onTheEventThread(() -> !((org.json.JSONObject) session.stations().getPointProperty(square, "loc")).has("speed")),
+        assertTrue(Components.onTheEventThread(() -> !((JSONObject) session().stations().getPointProperty(platform(), "loc")).has("speed")),
             "a saved 0 left a speed in the setup");
 
         reloadWithoutFolding(configuration);
@@ -580,16 +534,11 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
     // A preset saved with the layout editor open is the train's, not the editor's work (FR-048)
 
-    /**
-     * An editor a failed claim left open would answer the next claim's opening, and closing one can build a new session,
-     * which the other claims read through `session`.
-     */
-    @org.testng.annotations.AfterMethod(alwaysRun = true)
+    /** An editor a failed claim left open would answer the next claim's opening. */
+    @AfterMethod(alwaysRun = true)
     public void closeTheEditors() throws Exception
     {
-        support.EditorsOpen.closeAll();
-
-        session = ui.getAutonomySession();
+        EditorWindow.closeAll();
     }
 
     /**
@@ -632,7 +581,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
                 }
                 finally
                 {
-                    session().getStore().configurationFiles().deleteConfiguration(COPY);
+                    deleteTheCopy();
                 }
             }
         }
@@ -649,13 +598,12 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     public void testCancelStillUndoesAnEditAfterAPresetSave() throws Exception
     {
         final String original = ui.getActiveDiagramConfiguration();
-        final TileKey square = squareNamed("BottomMainB");
 
         oldSetupAndACopy();
 
         LayoutEditor editor = openEditor(true);
 
-        SwingUtilities.invokeAndWait(() -> session().stations().setPointProperty(square, "priority", 7));
+        Components.run(() -> session().stations().setPointProperty(platform(), "priority", 7));
 
         keySave(45);
 
@@ -665,7 +613,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             assertTrue(!asked.isEmpty(), "Cancel did not ask about the edit");
 
-            assertEquals(Components.onTheEventThread(() -> session().stations().getPointProperty(square, "priority")), null,
+            assertEquals(Components.onTheEventThread(() -> session().stations().getPointProperty(platform(), "priority")), null,
                 "the edit outlived Cancel in memory");
             assertEquals(onDisk(original).opt("priority"), null, "the edit outlived Cancel on disk");
 
@@ -673,7 +621,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         }
         finally
         {
-            session().getStore().configurationFiles().deleteConfiguration(COPY);
+            deleteTheCopy();
         }
     }
 
@@ -692,24 +640,12 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         try
         {
-            // The undo point every edit takes, as the edit's first step
-            final java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    snapshot.invoke(editor);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new AssertionError(e);
-                }
-            });
+            // Every edit's first step
+            StationDoors.undoPoint(editor);
 
             keySave(47);
 
-            SwingUtilities.invokeAndWait(editor::undo);
+            Components.run(editor::undo);
 
             Components.settle();
 
@@ -720,7 +656,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             cancel(editor);
 
-            session().getStore().configurationFiles().deleteConfiguration(COPY);
+            deleteTheCopy();
         }
     }
 
@@ -753,7 +689,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             cancel(editor);
 
-            session().getStore().configurationFiles().deleteConfiguration(COPY);
+            deleteTheCopy();
         }
     }
 
@@ -771,26 +707,20 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         final String original = ui.getActiveDiagramConfiguration();
 
-        SwingUtilities.invokeAndWait(() -> session().stations().setPointProperty(squareNamed("BottomMainB"), "loc",
-            new org.json.JSONObject().put("name", TRAIN).put("speed", 20)));
+        store(record().put("speed", 20));
 
-        if (session().getStore().getConfiguration(COPY) != null) session().getStore().configurationFiles().deleteConfiguration(COPY);
+        if (session().getStore().getConfiguration(COPY) != null) deleteTheCopy();
 
         session().getStore().configurationFiles().createConfiguration(COPY, original);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                session().saveWithoutReconciling();
-            }
-            catch (java.io.IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> session().saveWithoutReconciling());
 
         train.setPreferredSpeed(20);
+    }
+
+    private static void deleteTheCopy() throws Exception
+    {
+        session().getStore().configurationFiles().deleteConfiguration(COPY);
     }
 
     /** The speed a configuration stores in memory for the train on BottomMainB, or -1 for none. */
@@ -798,26 +728,26 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         return Components.onTheEventThread(() ->
         {
-            org.json.JSONObject c = session().getStore().getConfiguration(configuration);
-            org.json.JSONObject points = c == null ? null : c.optJSONObject("points");
-            org.json.JSONObject p = points == null ? null : points.optJSONObject(squareNamed("BottomMainB").toString());
-            org.json.JSONObject loc = p == null ? null : p.optJSONObject("loc");
+            JSONObject c = session().getStore().getConfiguration(configuration);
+            JSONObject points = c == null ? null : c.optJSONObject("points");
+            JSONObject p = points == null ? null : points.optJSONObject(platform().toString());
+            JSONObject loc = p == null ? null : p.optJSONObject("loc");
 
             return loc == null ? -1 : loc.optInt("speed", -1);
         });
     }
 
     /** BottomMainB's point record in a configuration's file. */
-    private static org.json.JSONObject onDisk(String configuration) throws Exception
+    private static JSONObject onDisk(String configuration) throws Exception
     {
-        final String square = squareNamed("BottomMainB").toString();
+        final String square = platform().toString();
 
         for (Map.Entry<String, String> file : setupFiles().entrySet())
         {
             if (!file.getKey().contains(configuration)) continue;
 
-            org.json.JSONObject points = new org.json.JSONObject(file.getValue()).optJSONObject("points");
-            org.json.JSONObject point = points == null ? null : points.optJSONObject(square);
+            JSONObject points = new JSONObject(file.getValue()).optJSONObject("points");
+            JSONObject point = points == null ? null : points.optJSONObject(square);
 
             if (point != null) return point;
         }
@@ -827,7 +757,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
     private static int storedOnDisk(String configuration) throws Exception
     {
-        org.json.JSONObject loc = onDisk(configuration).optJSONObject("loc");
+        JSONObject loc = onDisk(configuration).optJSONObject("loc");
 
         return loc == null ? -1 : loc.optInt("speed", -1);
     }
@@ -848,20 +778,20 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
     private static LayoutEditor openEditor(boolean autonomy) throws Exception
     {
-        final String page = squareNamed("BottomMainB").getPage();
+        final String page = platform().getPage();
 
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
+        Components.run(() -> ui.openLayoutEditor(page, autonomy, null));
 
         assertTrue(Components.waitFor(() ->
         {
-            LayoutEditor shown = support.EditorsOpen.editorOn(page);
+            LayoutEditor shown = EditorWindow.editorOn(page);
 
             return shown != null && shown.isAutonomyMode() == autonomy;
         }, 20000), "the editor did not open");
 
         Components.settle();
 
-        return support.EditorsOpen.editorOn(page);
+        return EditorWindow.editorOn(page);
     }
 
     /** Presses the editor's Cancel, answering yes to any question, and says what was asked. */
@@ -871,15 +801,13 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         if (!editor.isDisplayable()) return asked;
 
-        final java.lang.reflect.Field field = Reflect.field(LayoutEditor.class, "cancelButton");
-
-        final javax.swing.JButton button = (javax.swing.JButton) field.get(editor);
+        final JButton button = EditorWindow.cancelButton(editor);
 
         try (Answering answering = Answering.start(message ->
         {
             asked.add(message);
 
-            return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
+            return Answering.press(Questions.YES);
         }))
         {
             SwingUtilities.invokeLater(button::doClick);
@@ -912,18 +840,12 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
     private static void reloadWithoutFolding(String configuration) throws Exception
     {
-        support.StandingTrain.reloadWithoutFolding(ui, configuration);
+        StandingTrain.reloadWithoutFolding(ui, configuration);
     }
 
     private static void reload(String configuration) throws Exception
     {
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
-        {
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(configuration, false, true));
-
-            Components.settle();
-            Components.settle();
-        }
+        answeringYes(() -> ui.getAutonomyViewerPanel().load(configuration, false, true));
     }
 
     private static void saveInTheWindow(int speed) throws Exception
@@ -934,20 +856,10 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         assertTrue(SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited());
 
-        Components.onTheEventThread(() ->
-        {
-            SettingsWindow.part("settings.speed", JSpinner.class).setValue(speed);
-
-            return null;
-        });
+        Components.run(() -> SettingsWindow.part("settings.speed", JSpinner.class).setValue(speed));
 
         SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Save did not close the window");
-    }
-
-    private static TileKey squareNamed(String name)
-    {
-        return support.StandingTrain.squareNamed(session, name);
     }
 }

@@ -6,6 +6,7 @@ import java.util.Arrays;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.AutonomySessionFixture;
 import support.OwnClipboard;
 import support.Reflect;
 

@@ -46,6 +46,31 @@ to its name, every reflective call and name-taking helper, every quoted signatur
 and every `catch (NoSuch*Exception)` near it.  Any name whose declaring file changed has its test edited in the same
 commit.
 
+## Tests
+
+How the test code is built (`test/README.md` lists the layers).  For a new test, and for one being cut up:
+
+1. A test class holds claims.  Opening, pressing, finding and comparing belong to `test/support`; look there before
+   writing a helper.
+2. One owner for each job: a second class that needs your helper means the helper moves to its owner, in the same commit.
+3. A class gets its railway in one call: `Scenario` (no window), `FrozenEditor` through `FrozenWindowTest` (one hidden
+   window for the class), `Railway` through `WindowPerClaimTest` (a new window for each claim), `StationRig` (a station
+   that answers).
+4. Private members of a window are named only in its driver (`MainWindow`, `EditorWindow`, `AutonomyPanel`); a test asks
+   the driver.
+5. Work on the event thread goes through `Components.run` or `onTheEventThread`; never a try and catch inside
+   `invokeAndWait`.
+6. Waiting is `Components.waitFor`, `Settle` or `Questions.await...`; no loop around `Thread.sleep`.
+7. Claims that differ only in values are one method with a `@DataProvider` whose first column names the case, so a
+   failure says which one.
+8. A driver fails only with "precondition:"; what a claim is about is asserted in the claim, with a message that says
+   what broke.
+9. No test class calls another test class.
+10. What a class opens it closes, in the fixture and whatever failed before; a claim never relies on the claim before it.
+
+A new driver goes into `DRIVERS` in `docs/tools/affected.py` with the window it drives, and a new method that opens a
+window behind its own sandbox into `WINDOW_HELPERS` of `testSwitchingToACentralStationLayout`.
+
 ## Dead code
 
 - A private member referenced only by its own declaration is a candidate; a non-private one referenced nowhere in `src/`

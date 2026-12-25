@@ -1,39 +1,101 @@
 package regression;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.swing.JFileChooser;
-import javax.swing.JOptionPane;
+import java.util.stream.Stream;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
+import javax.swing.event.MenuListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.HomeStaging;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.RunControl;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.Route;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.CoveredTrackView;
+import org.traincontrol.gui.autonomy.TimetableTab;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.route.RouteEditorWindow;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
+import support.Answering;
+import support.AutonomyPanel;
+import support.Components;
+import support.DiskState;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.MainWindow;
+import support.Menus;
+import support.PopupShape;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.Settle;
+import support.SetupImport;
+import support.StandingTrain;
+import support.StationDoors;
+import support.TurnsOwed;
 
 /**
  * The Autonomy menu's Import, driven as Adam drives it, on a sandbox copy of his railway with his own 2.7.4c file.
@@ -49,6 +111,55 @@ public class testTheImportDoorReadsAnOldFile
     private static final File MT491 = new File("test/autonomy_formats/autonomy-2.7.4c.json");
     private static final File MT298 = MT491;
 
+    /** Lowers what a claim marked on the run, and ends the train it sent. */
+    private static void leaveItAtRest(TrainControlUI ui) throws Exception
+    {
+        for (Thread sent : Thread.getAllStackTraces().keySet())
+        {
+            if ("dispatched by the claim".equals(sent.getName())) sent.interrupt();
+        }
+
+        autonomyIsBusy(ui, false);
+        anEditIsDeclined(ui, false);
+    }
+
+    /** Marks autonomy busy with nothing moving, as Return Home's planning leaves it; nothing without a window. */
+    private static void autonomyIsBusy(TrainControlUI ui, boolean busy) throws Exception
+    {
+        if (ui != null) Reflect.setRun(ui, "stagingFlowActive", busy);
+    }
+
+    /** Marks an edit as declined during a run and waiting for its rebuild; nothing without a window. */
+    private static void anEditIsDeclined(TrainControlUI ui, boolean declined) throws Exception
+    {
+        if (ui != null) Reflect.setRun(ui, "setupEditDeclinedDuringRun", declined);
+    }
+
+    private static boolean anEditIsDeclined(TrainControlUI ui) throws Exception
+    {
+        return (Boolean) Reflect.getRun(ui, "setupEditDeclinedDuringRun");
+    }
+
+    /** The railway's first point that is so, or null. */
+    private static Point firstPoint(Layout railway, Predicate<Point> which)
+    {
+        return railway.getPoints().stream().filter(which).findFirst().orElse(null);
+    }
+
+    /** The train this configuration has on the square, or null. */
+    private static String trainOn(AutonomySession session, String configuration, TileKey square)
+    {
+        return trainOn(session.getStore().getConfiguration(configuration), square);
+    }
+
+    private static String trainOn(JSONObject configuration, TileKey square)
+    {
+        JSONObject extras = configuration.getJSONObject("points").optJSONObject(square.toString());
+
+        return extras == null || !extras.has(AutonomyBuilder.LOCOMOTIVE) ? null
+            : extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name");
+    }
+
     /**
      * An old autonomy.json imported into a new configuration: the message says it placed his four trains (MT-491), the
      * log says the 176 pieces of one-way track were left as the diagram has them (MT-501), ParkingTrack7 arrives as a
@@ -61,28 +172,14 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnOldFileFromTheMenuGoesIntoANewConfiguration() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
-
-        support.LayoutSandbox sandbox = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 
         // His own preference: put back whatever the import does to it.
         String loadAutonomyWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
-        try
+        SandboxedWindow.with("live-snapshot", LayoutSandbox::withoutTheRetiredSimulate, ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            sandbox.withoutTheRetiredSimulate();
-
-            ui[0] = openTheWindow();
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             assertNotNull(session, "precondition: the frozen railway opened no autonomy setup");
 
@@ -93,12 +190,12 @@ public class testTheImportDoorReadsAnOldFile
             String inUseBefore = session.getStore().getConfiguration(inUse).toString();
             String directionsBefore = directionsHeld(session);
 
-            // Read as found: an untick on a machine where it is already off would pass.  Put back in the finally.
+            // Read as found: an untick on a machine where it is already off would pass.  Put back when the claim ends.
             TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, true);
 
-            List<String> said = importFromTheMenu(ui[0], MT491, "MT-491 import");
+            List<String> said = SetupImport.importFromTheMenu(ui, MT491, "MT-491 import");
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertTrue(session.getStore().getConfigurationNames().contains("MT-491 import"), "the import made no"
                 + " configuration of the name given at the prompt: " + session.getStore().getConfigurationNames());
@@ -119,12 +216,12 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(placed, Integer.valueOf(4), "the import's message does not say it placed his 4 locomotives"
                 + " (MT-491): " + said);
 
-            String log = logged();
+            String log = LogTap.logged();
 
             assertFalse(log.contains(between(I18n.t("autosetup.ui.facingsGuessed"), "{0}")), "the log says trains had the"
                 + " way they face chosen for them, where the file says which way all four ran (MT-491): " + log);
 
-            assertFalse(log.contains(before(I18n.t("autosetup.ui.facingsNotHeld"), "{0}")), "the log says the old file"
+            assertFalse(log.contains(Questions.before(I18n.t("autosetup.ui.facingsNotHeld"), "{0}")), "the log says the old file"
                 + " ran trains a way the diagram does not let them arrive (MT-491): " + log);
 
             assertTrue(log.contains(I18n.f("autosetup.ui.directionsNotCarried", 176)), "the log does not say the 176"
@@ -151,7 +248,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertFalse(session.stations().isAutoDestination(parking), "ParkingTrack7, switched off in the old file, can be chosen"
                     + " in full autonomy in the imported configuration (MT-502)");
 
-                assertEquals(session.stations().getPointProperty(parking, org.traincontrol.automationui.AutonomyBuilder.AUTO_DESTINATION),
+                assertEquals(session.stations().getPointProperty(parking, AutonomyBuilder.AUTO_DESTINATION),
                     Boolean.FALSE, "the old file's switched-off ParkingTrack7 was not carried as a station autonomy does"
                     + " not choose (MT-502)");
 
@@ -173,23 +270,11 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(log.contains(loadAutonomy), "the import's log says something about " + loadAutonomy + " (MT-582): "
                 + log);
-        }
-        finally
+        }, ui ->
         {
-            putTheFolderBack(folderWas);
-
             if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
             else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
-
-            if (ui[0] != null)
-            {
-                final TrainControlUI closing = ui[0];
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -201,17 +286,15 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testTheReportListsWhatItCouldNotDoUnderItsCounts() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            Answerer answerer = pressImport(ui, MT491, "MT-491 report", Collections.<String>emptySet());
+            SetupImport.Answerer answerer = SetupImport.pressImport(ui, MT491, "MT-491 report", Collections.emptySet());
 
-            String opening = before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}");
+            String opening = Questions.before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}");
 
-            support.PopupShape report = null;
+            PopupShape report = null;
 
-            for (support.PopupShape shown : answerer.shapes) if (shown.sentence.startsWith(opening)) report = shown;
+            for (PopupShape shown : answerer.shapes) if (shown.sentence.startsWith(opening)) report = shown;
 
             assertNotNull(report, "the import showed no report: " + answerer.said);
 
@@ -220,11 +303,11 @@ public class testTheImportDoorReadsAnOldFile
 
             for (String paragraph : report.sentence.split("\n\n"))
             {
-                assertTrue(support.PopupShape.words(paragraph) <= 30, "a paragraph above the list is "
-                    + support.PopupShape.words(paragraph) + " words long: " + report);
+                assertTrue(PopupShape.words(paragraph) <= 30, "a paragraph above the list is "
+                    + PopupShape.words(paragraph) + " words long: " + report);
             }
 
-            String log = logged();
+            String log = LogTap.logged();
 
             for (String line : report.details)
             {
@@ -234,8 +317,7 @@ public class testTheImportDoorReadsAnOldFile
                     + line);
             }
 
-            assertTrue(report.width <= support.PopupShape.MAX_WIDTH, "the report is " + report.width + " px wide: "
-                + report);
+            assertTrue(report.width <= PopupShape.MAX_WIDTH, "the report is " + report.width + " px wide: " + report);
         });
     }
 
@@ -249,20 +331,18 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASecondImportFromTheMenuKeepsAHandMadeChange() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT298.isFile(), "precondition: the MT-298 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
-            final int logFrom = logged().length();
-            final int entryFrom = loggedEntries().size();
+            final int logFrom = LogTap.logged().length();
+            final int entryFrom = LogTap.loggedEntries().size();
 
-            List<String> first = importFromTheMenu(ui, MT298, "MT-298 import");
+            List<String> first = SetupImport.importFromTheMenu(ui, MT298, "MT-298 import");
 
             session = ui.getAutonomySession();
 
@@ -271,7 +351,7 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession choosing = session;
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 choosing.getStore().setActiveConfiguration("MT-298 import");
                 choosing.rebuild();
@@ -298,14 +378,14 @@ public class testTheImportDoorReadsAnOldFile
             final int corrected = maxOf(session, changed) + 3;
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 editing.stations().setPointProperty(changed, "maxTrainLength", corrected);
                 editing.getStore().setActiveConfiguration(inUse);
                 editing.rebuild();
             });
 
-            List<String> said = importFromTheMenu(ui, MT298, "MT-298 import");
+            List<String> said = SetupImport.importFromTheMenu(ui, MT298, "MT-298 import");
 
             // The whole question is compared, since `said` holds whole dialogs.
             assertTrue(said.contains(I18n.f("autosetup.ui.confirmImportFillsGaps", "MT-298 import")), "importing an old"
@@ -343,7 +423,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(sharedNow, sharedThen, "the second import's message does not say again the old points that shared a"
                 + " square (RSA45-C1): " + said);
 
-            String log = logged().substring(logFrom);
+            String log = LogTap.logged().substring(logFrom);
 
             assertTrue(log.contains(I18n.t("autosetup.ui.importSharedSquaresHeading")), "the log has no heading for the old"
                 + " points that shared a square (RSA44-C3): " + log);
@@ -352,7 +432,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " shared a square (RSA44-C3): " + log);
 
             // The log puts its newest entry on top, so each list is one entry put on top whole.
-            List<String> entries = loggedEntries().subList(entryFrom, loggedEntries().size());
+            List<String> entries = LogTap.loggedEntries().subList(entryFrom, LogTap.loggedEntries().size());
 
             String sharedEntry = lastStartingWith(entries, I18n.t("autosetup.ui.importSharedSquaresHeading"));
 
@@ -399,24 +479,22 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASecondImportDoesNotStandATrainTwice() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT298.isFile(), "precondition: the MT-298 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            importFromTheMenu(ui, MT298, "MT-298 import");
+            SetupImport.importFromTheMenu(ui, MT298, "MT-298 import");
 
             AutonomySession session = ui.getAutonomySession();
 
-            org.json.JSONObject points = session.getStore().getConfiguration("MT-298 import").getJSONObject("points");
+            JSONObject points = session.getStore().getConfiguration("MT-298 import").getJSONObject("points");
 
             String from = null;
             String train = null;
 
             for (String square : points.keySet())
             {
-                org.json.JSONObject extras = points.optJSONObject(square);
+                JSONObject extras = points.optJSONObject(square);
 
                 if (extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE))
                 {
@@ -433,7 +511,7 @@ public class testTheImportDoorReadsAnOldFile
 
             for (TileKey square : session.getReducer().getPoints().keySet())
             {
-                org.json.JSONObject extras = points.optJSONObject(square.toString());
+                JSONObject extras = points.optJSONObject(square.toString());
 
                 if (!square.toString().equals(from) && session.getStore().isStation(square)
                     && (extras == null || !extras.has(AutonomyBuilder.LOCOMOTIVE)))
@@ -448,11 +526,11 @@ public class testTheImportDoorReadsAnOldFile
 
             Object standing = points.getJSONObject(from).remove(AutonomyBuilder.LOCOMOTIVE);
 
-            if (!points.has(to)) points.put(to, new org.json.JSONObject());
+            if (!points.has(to)) points.put(to, new JSONObject());
 
             points.getJSONObject(to).put(AutonomyBuilder.LOCOMOTIVE, standing);
 
-            List<String> said = importFromTheMenu(ui, MT298, "MT-298 import");
+            List<String> said = SetupImport.importFromTheMenu(ui, MT298, "MT-298 import");
 
             session = ui.getAutonomySession();
 
@@ -462,7 +540,7 @@ public class testTheImportDoorReadsAnOldFile
 
             for (String square : points.keySet())
             {
-                org.json.JSONObject extras = points.optJSONObject(square);
+                JSONObject extras = points.optJSONObject(square);
 
                 if (extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
                     && train.equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")))
@@ -476,7 +554,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " whole configuration (RLA-B2)");
 
             String notPlaced = I18n.f("autosetup.ui.infoLegacyAlreadyPlaced",
-                org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(train));
+                WrappingOptionPaneUI.unbroken(train));
 
             assertTrue(said.stream().anyMatch(message -> message.contains(notPlaced)), "the import did not say it left "
                 + train + " where the configuration already has it: " + said);
@@ -493,43 +571,32 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAFileItCannotReadLeavesTheSetupAsItWas() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
 
         File broken = File.createTempFile("tc-broken-autonomy", ".json");
 
-        org.json.JSONObject file = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(MT491.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        final JSONObject file = DiskState.json(MT491);
 
-        file.put("timetable", new org.json.JSONObject());
+        file.put("timetable", new JSONObject());
 
-        java.nio.file.Files.write(broken.toPath(), file.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        write(broken, file);
 
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             String inUse = session.getStore().getActiveConfiguration();
 
             assertNotNull(inUse, "precondition: the frozen railway has no configuration in use");
 
-            List<String> said = importFromTheMenu(ui[0], broken, "MT-491 broken");
+            List<String> said = SetupImport.importFromTheMenu(ui, broken, "MT-491 broken");
 
-            String unreadable = before(I18n.t("autosetup.ui.errorImportUnreadable"), "{0}");
+            String unreadable = Questions.before(I18n.t("autosetup.ui.errorImportUnreadable"), "{0}");
 
             assertTrue(said.stream().anyMatch(message -> message.startsWith(unreadable)), "precondition: the import did"
                 + " not say the file could not be read: " + said);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertFalse(session.getStore().getConfigurationNames().contains("MT-491 broken"), "a file the import could not"
                 + " read left a configuration made of it: " + session.getStore().getConfigurationNames());
@@ -539,13 +606,10 @@ public class testTheImportDoorReadsAnOldFile
 
             assertEquals(setupOnDisk(session).optString("activeConfiguration"), inUse, "a file the import could not read"
                 + " was saved as the configuration the next start resumes (RLA-C3, RLU-C1)");
-        }
-        finally
+        }, ui ->
         {
-            sandboxed.close();
-
             if (!broken.delete()) broken.deleteOnExit();
-        }
+        });
     }
 
     /**
@@ -558,13 +622,9 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnImportIsRefusedWhileAutonomyRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -572,13 +632,12 @@ public class testTheImportDoorReadsAnOldFile
 
             assertNotNull(inUse, "precondition: the frozen railway has no configuration in use");
 
-            String before = session.getStore().getConfiguration(inUse).toString();
-            List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
-            String onDiskBefore = setupOnDisk(session).toString();
+            final List<String> before = setupNow(session, inUse);
 
-            staging.set(ui, true);
+            autonomyIsBusy(ui, true);
 
-            Answerer asked = pressImport(ui, MT491, "MT-491 while running", Collections.<String>emptySet());
+            SetupImport.Answerer asked = SetupImport.pressImport(ui, MT491, "MT-491 while running",
+                Collections.emptySet());
 
             session = ui.getAutonomySession();
 
@@ -588,17 +647,8 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(asked.chose, "the import asked for a file it then refused, where Delete refuses at once");
 
-            assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "an import refused"
-                + " left a configuration behind");
-
-            assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "an import refused changed "
-                + inUse);
-
-            assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
-        }, ui ->
-        {
-            if (ui != null) staging.set(ui, false);
-        });
+            assertTheSetupIs(before, session, inUse, "an import refused changed " + inUse);
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -611,11 +661,9 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnImportIntoTheConfigurationInUseIsRefused() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -626,28 +674,20 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(ui.getActiveDiagramConfiguration(), inUse, "precondition: " + inUse + " is not the"
                 + " configuration running");
 
-            String before = session.getStore().getConfiguration(inUse).toString();
-            List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
-            String onDiskBefore = setupOnDisk(session).toString();
+            final List<String> before = setupNow(session, inUse);
 
             File bundle = File.createTempFile("tc-bundle", ".json");
 
             bundle.deleteOnExit();
 
-            java.nio.file.Files.write(bundle.toPath(), session.getStore().bundles().exportBundle(inUse).toString()
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            write(bundle, session.getStore().bundles().exportBundle(inUse));
 
-            List<String> said = importFromTheMenu(ui, bundle, inUse);
+            List<String> said = SetupImport.importFromTheMenu(ui, bundle, inUse);
 
             session = ui.getAutonomySession();
 
-            assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "an import into " + inUse
+            assertTheSetupIs(before, session, inUse, "an import into " + inUse
                 + ", the configuration in use, by its name, changed it: " + said);
-
-            assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "an import refused"
-                + " left a configuration behind");
-
-            assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
 
             String refused = I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse, whereChosen(inUse));
 
@@ -669,27 +709,16 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnOldFileIntoTheConfigurationInUseLeavesItsTrainsToTheRailway() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
+        SandboxedWindow.with("live-snapshot", copy ->
+            copy.withNoTrains().standing(new TileKey("1 - Main", 20, 12), "75 407 DB", "E", "W"), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
         // One train already standing is "already placed", so the file's four stay off the railway and the moved train
         // is named.
-            sandboxed.sandbox().withNoTrains().standing(new TileKey("1 - Main", 20, 12), "75 407 DB", "E", "W");
+            AutonomySession session = ui.getAutonomySession();
 
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            AutonomySession session = ui[0].getAutonomySession();
-
-            final String inUse = theConfigurationRunning(ui[0], session);
+            final String inUse = theConfigurationRunning(ui, session);
 
             final Object[] carried = priorityTheFileCarries(session, MT491);
 
@@ -698,54 +727,28 @@ public class testTheImportDoorReadsAnOldFile
             final TileKey prioritised = (TileKey) carried[0];
             final AutonomySession clearing = session;
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 clearing.stations().setPointProperty(prioritised, "priority", null);
-                ui[0].getAutonomyViewerPanel().load(inUse, false, false);
+                ui.getAutonomyViewerPanel().load(inUse, false, false);
             });
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertEquals(priorityIn(session, inUse, prioritised), null, "precondition: the priority could not be taken out"
                 + " of " + inUse);
 
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            org.traincontrol.automation.Point from = null;
-            org.traincontrol.automation.Point to = null;
-
-            for (org.traincontrol.automation.Point point : railway.getPoints())
-            {
-                if (from == null && point.getCurrentLocomotive() != null
-                    && "75 407 DB".equals(point.getCurrentLocomotive().getName()))
-                {
-                    from = point;
-                }
-            }
-
-            assertNotNull(from, "precondition: 75 407 DB does not stand on his railway");
-
-            for (org.traincontrol.automation.Point point : railway.getPoints())
-            {
-                if (to == null && point.isDestination() && point.isActive() && point.getCurrentLocomotive() == null
-                    && !point.isSamePlaceAs(from) && session.getStationIndex().squareOf(point.getName()) != null)
-                {
-                    to = point;
-                }
-            }
-
-            assertNotNull(to, "precondition: no empty station on his railway");
-
-            final String moved = from.getCurrentLocomotive().getName();
-            final String toName = to.getName();
-
-            SwingUtilities.invokeAndWait(() -> railway.moveLocomotive(moved, toName, false));
+            final String[] move = moveATrain(ui, session,
+                point -> "75 407 DB".equals(point.getCurrentLocomotive().getName()));
+            final String moved = move[0];
 
             Set<String> before = standingIn(session, inUse);
 
-            List<String> said = importFromTheMenu(ui[0], MT491, inUse);
+            List<String> said = SetupImport.importFromTheMenu(ui, MT491, inUse);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             Integer placed = placedIn(said);
 
@@ -757,17 +760,13 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(standingIn(session, inUse), before, "the trains " + inUse + " has standing changed with the"
                 + " import: " + said);
 
-            TileKey movedTo = session.getStationIndex().squareOf(toName);
+            TileKey movedTo = session.getStationIndex().squareOf(move[2]);
 
-            org.json.JSONObject extras = session.getStore().getConfiguration(inUse).getJSONObject("points")
-                .optJSONObject(movedTo.toString());
+            assertTrue(moved.equals(trainOn(session, inUse, movedTo)),
+                moved + ", moved on the running railway to " + move[2] + " before the import, is not there in "
+                    + inUse + " after it - the reload put it back where it set off (RLD2-C3)");
 
-            assertTrue(extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
-                && moved.equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), moved + ", moved on"
-                + " the running railway to " + toName + " before the import, is not there in " + inUse + " after it - the"
-                + " reload put it back where it set off (RLD2-C3)");
-
-            String notPlaced = before(I18n.f("autosetup.ui.infoLegacyNotPlacedInUse", "@@@", inUse), "@@@");
+            String notPlaced = Questions.before(I18n.f("autosetup.ui.infoLegacyNotPlacedInUse", "@@@", inUse), "@@@");
 
             assertTrue(said.stream().anyMatch(message -> message.contains(notPlaced)), "the import did not say why it"
                 + " placed none of the file's trains: " + said);
@@ -786,11 +785,7 @@ public class testTheImportDoorReadsAnOldFile
             assertTrue(said.contains(I18n.f("autosetup.ui.confirmImportFillsGapsInUse", inUse)), "the question into "
                 + inUse + ", the configuration in use, promised the file's trains, and Yes placed none (RLU4-C3): "
                 + said);
-        }
-        finally
-        {
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -802,15 +797,13 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASecondImportIntoTheConfigurationInUseKeepsAHandMadeChange() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT298.isFile(), "precondition: the MT-298 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            importFromTheMenu(ui, MT298, "MT-298 run");
+            SetupImport.importFromTheMenu(ui, MT298, "MT-298 run");
 
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load("MT-298 run", false));
+            Components.run(() -> ui.getAutonomyViewerPanel().load("MT-298 run", false));
 
             AutonomySession session = ui.getAutonomySession();
 
@@ -838,13 +831,13 @@ public class testTheImportDoorReadsAnOldFile
             final int corrected = maxOf(session, changed) + 3;
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 editing.stations().setPointProperty(changed, "maxTrainLength", corrected);
                 ui.getAutonomyViewerPanel().load("MT-298 run", false, false);
             });
 
-            List<String> said = importFromTheMenu(ui, MT298, "MT-298 run");
+            List<String> said = SetupImport.importFromTheMenu(ui, MT298, "MT-298 run");
 
             session = ui.getAutonomySession();
 
@@ -864,21 +857,17 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testABareConfigurationIntoTheConfigurationInUseIsRefused() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             final String inUse = theConfigurationRunning(ui, session);
 
-            String before = session.getStore().getConfiguration(inUse).toString();
-            List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
-            String onDiskBefore = setupOnDisk(session).toString();
+            final List<String> before = setupNow(session, inUse);
 
-            org.json.JSONObject bare = new org.json.JSONObject(before);
+            JSONObject bare = new JSONObject(before.get(0));
 
             String first = bare.getJSONObject("points").keys().next();
 
@@ -891,9 +880,9 @@ public class testTheImportDoorReadsAnOldFile
 
             file.deleteOnExit();
 
-            java.nio.file.Files.write(file.toPath(), bare.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            write(file, bare);
 
-            List<String> said = importFromTheMenu(ui, file, inUse);
+            List<String> said = SetupImport.importFromTheMenu(ui, file, inUse);
 
             session = ui.getAutonomySession();
 
@@ -904,12 +893,7 @@ public class testTheImportDoorReadsAnOldFile
             assertFalse(said.contains(I18n.f("autosetup.ui.confirmImportOverwrites", inUse)), "the door asked to replace "
                 + inUse + " after refusing it: " + said);
 
-            assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "an import refused changed " + inUse);
-
-            assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "an import refused"
-                + " left a configuration behind");
-
-            assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
+            assertTheSetupIs(before, session, inUse, "an import refused changed " + inUse);
         });
     }
 
@@ -922,25 +906,19 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnOldFileIntoTheConfigurationInUseIsRefusedWhileAutonomyRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             final String inUse = theConfigurationRunning(ui, session);
 
-            String before = session.getStore().getConfiguration(inUse).toString();
-            List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
-            String onDiskBefore = setupOnDisk(session).toString();
+            final List<String> before = setupNow(session, inUse);
 
-            staging.set(ui, true);
+            autonomyIsBusy(ui, true);
 
-            List<String> said = pressImport(ui, MT491, inUse, Collections.<String>emptySet()).said;
+            List<String> said = SetupImport.pressImport(ui, MT491, inUse, Collections.emptySet()).said;
 
             session = ui.getAutonomySession();
 
@@ -948,16 +926,8 @@ public class testTheImportDoorReadsAnOldFile
                 + inUse + ", the configuration in use, while autonomy runs (RLU4-C1), or refused without saying what to"
                 + " do instead (RLU5-C2, RLA5-C1): " + said);
 
-            assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "an import refused changed " + inUse);
-
-            assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "an import refused"
-                + " left a configuration behind");
-
-            assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
-        }, ui ->
-        {
-            if (ui != null) staging.set(ui, false);
-        });
+            assertTheSetupIs(before, session, inUse, "an import refused changed " + inUse);
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -969,11 +939,9 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnImportDoesNotFoldAnEditWaitingForItsRebuild() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -985,11 +953,11 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() -> editing.stations().setPointProperty(edited, "priority", 5));
+            Components.run(() -> editing.stations().setPointProperty(edited, "priority", 5));
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            List<String> said = importFromTheMenu(ui, MT491, inUse);
+            List<String> said = SetupImport.importFromTheMenu(ui, MT491, inUse);
 
             session = ui.getAutonomySession();
 
@@ -1000,11 +968,11 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession again = session;
 
-            SwingUtilities.invokeAndWait(() -> again.stations().setPointProperty(edited, "priority", 6));
+            Components.run(() -> again.stations().setPointProperty(edited, "priority", 6));
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            said = importFromTheMenu(ui, MT491, "MT-491 beside");
+            said = SetupImport.importFromTheMenu(ui, MT491, "MT-491 beside");
 
             session = ui.getAutonomySession();
 
@@ -1014,7 +982,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(priorityIn(session, inUse, edited), Integer.valueOf(6), "an edit waiting for its rebuild was"
                 + " folded away by the reload of " + inUse + " after an import into another configuration (RLD4-C3): "
                 + said);
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1026,9 +994,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAReloadWhileAnEditWaitsKeepsWhereTheRunLeftTheTrains() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1036,55 +1002,29 @@ public class testTheImportDoorReadsAnOldFile
 
             final Object[] edit = anEditWaits(ui, session, inUse);
 
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final String[] move = moveAStandingTrain(ui, session);
 
-            org.traincontrol.automation.Point from = null;
-            org.traincontrol.automation.Point to = null;
+            assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            for (org.traincontrol.automation.Point point : railway.getPoints())
-            {
-                if (point.getCurrentLocomotive() != null && from == null) from = point;
-            }
+            anEditIsDeclined(ui, true);
 
-            assertNotNull(from, "precondition: no train stands on his railway");
+            Components.run(() -> ui.getAutonomyViewerPanel().load(inUse, false));
 
-            for (org.traincontrol.automation.Point point : railway.getPoints())
-            {
-                if (to == null && point.isDestination() && point.isActive() && point.getCurrentLocomotive() == null
-                    && !point.isSamePlaceAs(from) && session.getStationIndex().squareOf(point.getName()) != null)
-                {
-                    to = point;
-                }
-            }
+            Layout after = ui.getModel().getAutoLayout();
 
-            assertNotNull(to, "precondition: no empty station on his railway");
+            Point where = after.getLocomotiveLocation(ui.getModel().getLocByName(move[0]));
 
-            final String moved = from.getCurrentLocomotive().getName();
-            final String fromName = from.getName();
-            final String toName = to.getName();
+            assertNotNull(where, move[0] + " is off the railway after the reload");
 
-            SwingUtilities.invokeAndWait(() -> railway.moveLocomotive(moved, toName, false));
-
-            assertTheConfigurationHasItWhereItSetOff(session, inUse, new String[] {moved, fromName, toName});
-
-            declined.set(ui, true);
-
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(inUse, false));
-
-            org.traincontrol.automation.Layout after = ui.getModel().getAutoLayout();
-
-            org.traincontrol.automation.Point where = after.getLocomotiveLocation(ui.getModel().getLocByName(moved));
-
-            assertNotNull(where, moved + " is off the railway after the reload");
-
-            assertEquals(where.getName(), toName, moved + ", moved by the run to " + toName + ", is back on " + fromName
+            assertEquals(where.getName(), move[2],
+                move[0] + ", moved by the run to " + move[2] + ", is back on " + move[1]
                 + " after a reload made while an edit waited - the square it stands on reads free (RLA5-B1)");
 
-            assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up, so every later"
+            assertFalse(anEditIsDeclined(ui), "the reload carried the edit and left the flag up, so every later"
                 + " reload repeats this");
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload made while it waited (RLA5-B1)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1097,9 +1037,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnEditCompletedWhileAnEditWaitsKeepsWhereTheRunLeftTheTrains() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1111,23 +1049,23 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
             final CountDownLatch done = new CountDownLatch(1);
 
-            SwingUtilities.invokeAndWait(() -> ui.layoutEditingComplete(done::countDown));
+            Components.run(() -> ui.layoutEditingComplete(done::countDown));
 
             assertTrue(done.await(180, TimeUnit.SECONDS), "precondition: the edit's completion never finished");
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
             assertStandsWhereItWasMoved(ui, move, "after an edit completed while a setup edit waited (RLV6-B1, a)");
 
-            assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up");
+            assertFalse(anEditIsDeclined(ui), "the reload carried the edit and left the flag up");
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after an edit completed while it waited"
                 + " (RLV6-B1, a)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1141,9 +1079,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1157,27 +1093,23 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load("MT-491 other", false));
+            Components.run(() -> ui.getAutonomyViewerPanel().load("MT-491 other", false));
 
             session = ui.getAutonomySession();
 
             TileKey movedTo = session.getStationIndex().squareOf(move[2]);
 
-            org.json.JSONObject extras = session.getStore().getConfiguration(inUse).getJSONObject("points")
-                .optJSONObject(movedTo.toString());
-
-            assertTrue(extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
-                && move[0].equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), move[0] + ", moved by"
+            assertTrue(move[0].equals(trainOn(session, inUse, movedTo)), move[0] + ", moved by"
                 + " the run to " + move[2] + ", is not there in " + inUse + " after another configuration was chosen while"
                 + " a setup edit waited - " + inUse + " keeps it where it set off (RLV6-B1, b)");
 
-            assertFalse((Boolean) declined.get(ui), "choosing another configuration left the flag up");
+            assertFalse(anEditIsDeclined(ui), "choosing another configuration left the flag up");
 
             assertTheEditStands(session, inUse, edit, "after another configuration was chosen while it waited - the"
                 + " configuration left was folded from the layout built before it (RLV6-B1, b; RLD4-C3)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1190,13 +1122,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAReloadConfirmedWhileBusyAndAnEditWaitsIsMade() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1210,11 +1136,11 @@ public class testTheImportDoorReadsAnOldFile
 
             final Object before = ui.getModel().getAutoLayout();
 
-            staging.set(ui, true);
+            autonomyIsBusy(ui, true);
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: the"
                 + " reload did not ask to stop the trains: " + asked);
@@ -1226,11 +1152,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload confirmed while busy"
                 + " (RLV6-B1, c)");
-        }, ui ->
-        {
-            if (ui != null) staging.set(ui, false);
-            if (ui != null) declined.set(ui, false);
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1243,9 +1165,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAReloadAskedForWhileAnEditWaitsStopsTheTrainsAsAnyOtherDoes() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1253,25 +1173,25 @@ public class testTheImportDoorReadsAnOldFile
 
             final Object[] edit = anEditWaits(ui, session, inUse);
 
-            final org.traincontrol.base.Locomotive driven = ui.getModel().getLocByName(
+            final Locomotive driven = ui.getModel().getLocByName(
                 ui.getModel().getLocList().get(0));
 
             driven.setSpeed(40);
 
             assertEquals(driven.getSpeed(), 40, "precondition: the locomotive's speed could not be set by hand");
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
-            Thread.sleep(1000);
+            Settle.until(() -> driven.getSpeed() == 0, 10000);
 
             assertEquals(driven.getSpeed(), 0, driven.getName() + ", driven by hand, rolls on across a reload the operator"
                 + " chose while a setup edit waited - the same reload with nothing waiting stops it (RLV6-C1)");
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload asked for while it waited"
                 + " (RLV6-C1)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1283,20 +1203,9 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testSavingARouteWhileAutonomyRunsLeavesTheRunAlone() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         final String routeName = "RLV7-A1 route";
 
-        java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
-
-        java.lang.reflect.Field noEditorOpen = Reflect.field(TrainControlUI.class, "noEditorOpen");
-
-        final org.traincontrol.automation.Layout[] layout = new org.traincontrol.automation.Layout[1];
-
-        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1304,69 +1213,52 @@ public class testTheImportDoorReadsAnOldFile
 
             final String[] move = moveAStandingTrain(ui, session);
 
-            layout[0] = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>();
-
-            commands.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(93,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
+            final List<RouteCommand> commands = Collections.singletonList(RouteCommand.RouteCommandAccessory(93,
+                Accessory.accessoryDecoderType.MM2, true));
 
             assertTrue(ui.getModel().newRoute(routeName, commands, 0,
-                org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: the route was"
+                Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: the route was"
                 + " not made");
 
             final Object before = ui.getModel().getRoute(routeName);
 
-            running.set(layout[0], true);
+            Reflect.set(Layout.class, railway, "running", true);
 
             assertTrue(ui.getModel().isAutonomyRunning(), "precondition: autonomy does not read as running");
 
-            assertTrue((Boolean) noEditorOpen.get(ui), "precondition: the window reads an editor as open");
+            assertTrue(MainWindow.<Boolean>part(ui, "noEditorOpen"),
+                "precondition: the window reads an editor as open");
 
-            final org.traincontrol.gui.route.RouteEditorWindow[] editor = new org.traincontrol.gui.route.RouteEditorWindow[1];
-
-            SwingUtilities.invokeAndWait(() -> editor[0] = new org.traincontrol.gui.route.RouteEditorWindow(ui, routeName,
+            final RouteEditorWindow editor = Components.onTheEventThread(() -> new RouteEditorWindow(ui, routeName,
                 ui.getModel().getRoute(routeName)));
 
-            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class, "onSave");
-
-            startAnsweringYes(asked, going);
-
-            SwingUtilities.invokeAndWait(() ->
+            try (Answering answering = Answering.start(question -> null))
             {
-                try
-                {
-                    save.invoke(editor[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+                Components.run(() -> Reflect.call(RouteEditorWindow.class, editor, "onSave"));
 
-            long until = System.currentTimeMillis() + 180000;
+                Settle.until(() -> MainWindow.part(ui, "noEditorOpen"), 180000);
 
-            while (!(Boolean) noEditorOpen.get(ui) && System.currentTimeMillis() < until) Thread.sleep(100);
+                Components.drain(6);
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+                assertTrue(ui.getModel().getRoute(routeName) != null && ui.getModel().getRoute(routeName) != before,
+                    "precondition: the route editor's Save did not save the route: " + answering.asked());
 
-            assertTrue(ui.getModel().getRoute(routeName) != null && ui.getModel().getRoute(routeName) != before,
-                "precondition: the route editor's Save did not save the route: " + asked);
+                assertTrue(answering.asked().isEmpty(), "saving a route while autonomy runs asked to abandon the run"
+                    + " (RLV7-A1): " + answering.asked());
 
-            assertTrue(asked.isEmpty(), "saving a route while autonomy runs asked to abandon the run (RLV7-A1): " + asked);
+                assertTrue(ui.getModel().getAutoLayout() == railway, "saving a route while autonomy runs replaced the"
+                    + " running layout (RLV7-A1)");
 
-            assertTrue(ui.getModel().getAutoLayout() == layout[0], "saving a route while autonomy runs replaced the"
-                + " running layout (RLV7-A1)");
+                assertEquals(ui.getActiveDiagramConfiguration(), inUse, "saving a route while autonomy runs forgot the"
+                    + " configuration running, so nothing can fold where the run leaves the trains (RLV7-A1)");
 
-            assertEquals(ui.getActiveDiagramConfiguration(), inUse, "saving a route while autonomy runs forgot the"
-                + " configuration running, so nothing can fold where the run leaves the trains (RLV7-A1)");
-
-            assertStandsWhereItWasMoved(ui, move, "after a route was saved while autonomy ran (RLV7-A1)");
+                assertStandsWhereItWasMoved(ui, move, "after a route was saved while autonomy ran (RLV7-A1)");
+            }
         }, ui ->
         {
-            going.set(false);
-
-            if (layout[0] != null) running.set(layout[0], false);
+            if (ui != null) Reflect.set(Layout.class, ui.getModel().getAutoLayout(), "running", false);
 
             if (ui != null && ui.getModel().getRoute(routeName) != null) ui.getModel().deleteRoute(routeName);
         });
@@ -1401,13 +1293,7 @@ public class testTheImportDoorReadsAnOldFile
     /** The two above: a train dispatched and stopped short of any sensor, then a reload of the configuration running. */
     private static void reloadConfirmedWhileATrainIsUnderWay(boolean editWaits) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1420,7 +1306,7 @@ public class testTheImportDoorReadsAnOldFile
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
             // Set while idle, as the sliders are, before the train sets off: only a fold keeps them.
-            final org.traincontrol.automation.Layout idle = ui.getModel().getAutoLayout();
+            final Layout idle = ui.getModel().getAutoLayout();
 
             if (!editWaits)
             {
@@ -1429,15 +1315,13 @@ public class testTheImportDoorReadsAnOldFile
                 idle.setTimetableCapture(true);
             }
 
-            final Object[] dispatched = dispatchATrain(ui, move[0]);
-
-            driving[0] = (Thread) dispatched[3];
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, move[0]);
 
             final String train = (String) dispatched[0];
             final String from = (String) dispatched[1];
             final String bound = (String) dispatched[2];
 
-            final org.traincontrol.automation.Layout before = ui.getModel().getAutoLayout();
+            final Layout before = ui.getModel().getAutoLayout();
 
             assertTrue(ui.getModel().isAutonomyRunning(), "precondition: autonomy does not read busy with " + train
                 + " under way");
@@ -1452,7 +1336,7 @@ public class testTheImportDoorReadsAnOldFile
 
             // Turns are written only while the railway is idle, so during a run every one made since it started is
             // still owed.
-            java.util.Map<String, String> owed = new java.util.HashMap<>();
+            Map<String, String> owed = new HashMap<>();
 
             owed.put("RLV9-C1 nobody", "RLV9-C1 nowhere");
 
@@ -1463,9 +1347,9 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(read == null ? null : read[0], from, train + ", under way from " + from + " to " + bound + " and"
                 + " past no sensor yet, is read as standing on " + (read == null ? "no point" : read[0]) + " (RLV7-C1)");
 
-            if (editWaits) declined.set(ui, true);
+            if (editWaits) anEditIsDeclined(ui, true);
 
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: the"
                 + " reload did not ask to stop the trains: " + asked);
@@ -1474,7 +1358,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " under way was not made - the railway was folded with it on every point of its path, and the rebuild"
                 + " refused one locomotive in two places (RLV7-B1): " + asked);
 
-            org.traincontrol.automation.Point where = ui.getModel().getAutoLayout()
+            Point where = ui.getModel().getAutoLayout()
                 .getLocomotiveLocation(ui.getModel().getLocByName(train));
 
             assertNotNull(where, train + " is off the railway after the reload");
@@ -1495,7 +1379,7 @@ public class testTheImportDoorReadsAnOldFile
 
             if (!editWaits)
             {
-                org.traincontrol.automation.Layout after = ui.getModel().getAutoLayout();
+                Layout after = ui.getModel().getAutoLayout();
 
                 assertEquals(after.getMaxDelay(), 7, "the reload with " + train + " under way put the Auto tab's maximum"
                     + " delay back to the file's (RLV8-B1)");
@@ -1509,16 +1393,11 @@ public class testTheImportDoorReadsAnOldFile
 
             if (editWaits)
             {
-                assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up");
+                assertFalse(anEditIsDeclined(ui), "the reload carried the edit and left the flag up");
 
                 assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload with a train under way");
             }
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-
-            if (ui != null) declined.set(ui, false);
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1532,11 +1411,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1546,14 +1421,12 @@ public class testTheImportDoorReadsAnOldFile
 
             final String[] move = moveAStandingTrain(ui, session);
 
-            final Object[] dispatched = dispatchATrain(ui, move[0]);
-
-            driving[0] = (Thread) dispatched[3];
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, move[0]);
 
             final String train = (String) dispatched[0];
             final String from = (String) dispatched[1];
 
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load("MT-491 other", true));
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load("MT-491 other", true));
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: the"
                 + " load did not ask to stop the trains: " + asked);
@@ -1567,24 +1440,13 @@ public class testTheImportDoorReadsAnOldFile
                 + " places it on other than one square, and will not load again until each is cleared by hand"
                 + " (RLV7-B1)");
 
-            org.json.JSONObject extras = session.getStore().getConfiguration(inUse).getJSONObject("points")
-                .optJSONObject(session.getStationIndex().squareOf(from).toString());
+            assertTrue(train.equals(trainOn(session, inUse, session.getStationIndex().squareOf(from))),
+                inUse + " does not have " + train + " where it set off, " + from + ", short of any sensor (RLV7-C1)");
 
-            assertTrue(extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
-                && train.equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), inUse + " does not"
-                + " have " + train + " where it set off, " + from + ", short of any sensor (RLV7-C1)");
-
-            org.json.JSONObject moved = session.getStore().getConfiguration(inUse).getJSONObject("points")
-                .optJSONObject(session.getStationIndex().squareOf(move[2]).toString());
-
-            assertTrue(moved != null && moved.has(AutonomyBuilder.LOCOMOTIVE)
-                && move[0].equals(moved.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), inUse + " does not"
-                + " have " + move[0] + " where the run moved it, " + move[2] + ", after another configuration was chosen"
-                + " with a train under way - it was neither carried nor folded (RLV7-B1)");
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-        });
+            assertTrue(move[0].equals(trainOn(session, inUse, session.getStationIndex().squareOf(move[2]))),
+                inUse + " does not have " + move[0] + " where the run moved it, " + move[2] + ", after another"
+                    + " configuration was chosen with a train under way - it was neither carried nor folded (RLV7-B1)");
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1599,15 +1461,13 @@ public class testTheImportDoorReadsAnOldFile
     {
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             final String inUse = theConfigurationRunning(ui, session);
 
-            importFromTheMenu(ui, MT491, "MT-491 other");
+            SetupImport.importFromTheMenu(ui, MT491, "MT-491 other");
 
             session = ui.getAutonomySession();
 
@@ -1620,15 +1480,16 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                editing.stations().setPointProperty(second, AutonomyBuilder.LOCOMOTIVE, new org.json.JSONObject().put("name", move[0]));
+                editing.stations().setPointProperty(second, AutonomyBuilder.LOCOMOTIVE, new JSONObject().put("name",
+                    move[0]));
 
                 try
                 {
                     editing.getStore().save();
                 }
-                catch (java.io.IOException e)
+                catch (IOException e)
                 {
                     throw new IllegalStateException(e);
                 }
@@ -1638,11 +1499,11 @@ public class testTheImportDoorReadsAnOldFile
                 + " a second time in " + inUse + " - the store's active configuration is "
                 + session.getStore().getActiveConfiguration());
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            final int logFrom = logged().length();
+            final int logFrom = LogTap.logged().length();
 
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load("MT-491 other", true));
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load("MT-491 other", true));
 
             final String refusal = I18n.f("autosetup.ui.errorCannotKeepTrainsBeforeChoosing", inUse, "MT-491 other");
 
@@ -1659,11 +1520,11 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(squaresPlacing(ui.getAutonomySession(), inUse, move[0]), 2, "the edit that waits in " + inUse
                 + " was folded away by the refused choice");
 
-            assertTrue((Boolean) declined.get(ui), "the flag came down, though the edit it guards still waits");
+            assertTrue(anEditIsDeclined(ui), "the flag came down, though the edit it guards still waits");
 
-            assertFalse(logged().substring(logFrom).contains(I18n.f("autosetup.ui.infoResumeFailed", inUse)), "the log"
+            assertFalse(LogTap.logged().substring(logFrom).contains(I18n.f("autosetup.ui.infoResumeFailed", inUse)), "the log"
                 + " says " + inUse + " could not be loaded at startup, about a load nobody made at start-up (RLV7-C4)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /** The three ways `load` refuses after the Yes: {door, whether a declined edit waits, whether another is chosen}. */
@@ -1688,12 +1549,7 @@ public class testTheImportDoorReadsAnOldFile
     public void testALoadRefusedAfterTheYesEndsTheRunItStopped(String door, boolean editWaits, boolean another)
         throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-        final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -1701,25 +1557,23 @@ public class testTheImportDoorReadsAnOldFile
 
             if (another) session = importASecondConfiguration(ui, inUse);
 
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
             final String heldBefore = heldOn(railway);
 
-            final Object[] sent = dispatchATrain(ui, null);
-            driving[0] = (Thread) sent[3];
-
+            final Object[] sent = StandingTrain.dispatchATrain(ui, null);
             // LEFT OUT, a page a link points at: the blocking problem the build refuses on
             final Object leftOut = pageTwo(ui);
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() -> editing.setPageExcluded(String.valueOf(leftOut), true));
+            Components.run(() -> editing.setPageExcluded(String.valueOf(leftOut), true));
 
             assertTrue(session.checks().hasBlockingProblems(), "precondition: leaving " + leftOut + " out leaves " + inUse
                 + " buildable");
 
-            declined.set(ui, editWaits);
+            anEditIsDeclined(ui, editWaits);
 
-            final int logFrom = logged().length();
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(another ? "MT-491 other" : inUse,
+            final int logFrom = LogTap.logged().length();
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(another ? "MT-491 other" : inUse,
                 true));
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition:"
@@ -1728,55 +1582,53 @@ public class testTheImportDoorReadsAnOldFile
             assertTrue(ui.getModel().getAutoLayout() == railway, "precondition: the load was not refused (" + door
                 + "): " + asked);
 
-            assertTrue(support.Settle.until(() -> !railway.isRunning(), 10000), "the run the Yes stopped still reads"
+            assertTrue(Settle.until(() -> !railway.isRunning(), 10000), "the run the Yes stopped still reads"
                 + " running after the load was refused (" + door + "), so Start, Return Home and moving a train stay"
-                + " refused: journey alive=" + driving[0].isAlive());
+                + " refused: journey alive=" + ((Thread) sent[3]).isAlive());
 
             assertEquals(heldOn(railway), heldBefore, "track the stopped journey held is still held after the load was"
                 + " refused (" + door + ")");
 
             // The stop the user asked for is no failure: neither logged as one nor thrown on to the journey's caller
-            driving[0].join(10000);
+            ((Thread) sent[3]).join(10000);
             for (String failure : new String[] {I18n.f("autolayout.errorRunStoppedByFailure", sent[0]),
                 I18n.f("autolayout.errorHandDispatchFailed", sent[0]), "JourneyEnded"})
             {
-                assertFalse(logged().substring(logFrom).contains(failure), "the stopped journey logged " + failure + " ("
+                assertFalse(LogTap.logged().substring(logFrom).contains(failure), "the stopped journey logged " + failure + " ("
                     + door + ")");
             }
 
             // PUT RIGHT: the page back in and no edit waiting, so only the run could refuse Start
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomySession().setPageExcluded(String.valueOf(leftOut), false));
+            Components.run(() -> ui.getAutonomySession().setPageExcluded(String.valueOf(leftOut), false));
 
-            declined.set(ui, false);
+            anEditIsDeclined(ui, false);
 
-            final javax.swing.JButton start = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui,
-                "startAutonomy");
+            final JButton start = MainWindow.part(ui, "startAutonomy");
 
-            List<String> said = answeringYes(() -> start.doClick());
+            List<String> said = Answering.answeringYes(start::doClick);
 
-            assertTrue(support.Settle.until(railway::isAutoRunning, 15000), "Start was not accepted after the refused"
+            assertTrue(Settle.until(railway::isAutoRunning, 15000), "Start was not accepted after the refused"
                 + " load (" + door + ") and the setup put right: " + said);
         }, ui ->
         {
             // Its run and the dispatched journey, which wait on sensors nothing sets here
-            org.traincontrol.automation.RunControl.retireEveryLayout();
+            RunControl.retireEveryLayout();
 
-            if (driving[0] != null) driving[0].interrupt();
-            if (ui != null) declined.set(ui, false);
+            leaveItAtRest(ui);
         });
     }
 
     /** The edges and points a railway holds, by name, for a comparison before and after. */
-    private static String heldOn(org.traincontrol.automation.Layout railway)
+    private static String heldOn(Layout railway)
     {
         StringBuilder held = new StringBuilder();
 
-        for (org.traincontrol.automation.Edge edge : railway.getEdges())
+        for (Edge edge : railway.getEdges())
         {
             if (edge.isOccupied(null)) held.append(edge.getName()).append(' ');
         }
 
-        for (org.traincontrol.automation.Point point : railway.getPoints())
+        for (Point point : railway.getPoints())
         {
             if (point.isOccupied()) held.append(point.getName()).append(' ');
         }
@@ -1787,8 +1639,7 @@ public class testTheImportDoorReadsAnOldFile
     /** The window's page "2 - ...", which a link on his railway points at. */
     private static Object pageTwo(TrainControlUI ui) throws Exception
     {
-        final javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui,
-            "LayoutList");
+        final JComboBox<?> pages = MainWindow.part(ui, "LayoutList");
 
         for (int i = 0; i < pages.getItemCount(); i++)
         {
@@ -1801,11 +1652,11 @@ public class testTheImportDoorReadsAnOldFile
     /** A station square no train stands on, in the running layout or where the moved train set off. */
     private static TileKey anEmptyStationSquare(TrainControlUI ui, AutonomySession session, String[] move)
     {
-        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final Layout railway = ui.getModel().getAutoLayout();
 
-        final org.traincontrol.automation.Point setOff = railway.getPoint(move[1]);
+        final Point setOff = railway.getPoint(move[1]);
 
-        for (org.traincontrol.automation.Point point : railway.getPoints())
+        for (Point point : railway.getPoints())
         {
             if (point.isDestination() && point.isActive() && point.getCurrentLocomotive() == null
                 && (setOff == null || !point.isSamePlaceAs(setOff))
@@ -1829,49 +1680,37 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASwitchOfRailwayForgetsTheRailwayItLeaves() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final File[] folder = new File[1];
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        try
+        SandboxedWindow.with("live-snapshot", copy -> folder[0] = copy.getFolder(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            AutonomySession session = ui.getAutonomySession();
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            final String inUse = theConfigurationRunning(ui, session);
 
-            AutonomySession session = ui[0].getAutonomySession();
+            final String[] move = moveAStandingTrain(ui, session);
 
-            final String inUse = theConfigurationRunning(ui[0], session);
+            anEditIsDeclined(ui, true);
 
-            final String[] move = moveAStandingTrain(ui[0], session);
+            redraw(ui);
 
-            Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
+            Components.drain(6);
 
-            declined.set(ui[0], true);
-
-            SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(ui[0].getActiveDiagramConfiguration(), null, "precondition: the switch left a configuration"
+            assertEquals(ui.getActiveDiagramConfiguration(), null, "precondition: the switch left a configuration"
                 + " running");
 
-            assertTrue((Boolean) declined.get(ui[0]), "choosing the folder already in use forgot the edit that waits, as"
+            assertTrue(anEditIsDeclined(ui), "choosing the folder already in use forgot the edit that waits, as"
                 + " if it were another railway (RLV8-C5)");
 
-            assertEquals(forgotten.get(ui[0]), inUse, "choosing the folder already in use forgot which configuration it"
-                + " ran (RLV8-C5)");
+            assertEquals(Reflect.getRun(ui, "forgottenByTheReset"), inUse, "choosing the folder already in use forgot"
+                + " which configuration it ran (RLV8-C5)");
 
-            assertTheFileHasItWhereItWasMoved(sandboxed.sandbox().getFolder(), inUse, session, move,
-                "after the folder in use was" + " chosen again while an edit waited (RSA21-A1)");
+            assertTheFileHasItWhereItWasMoved(folder[0], inUse, session, move,
+                "after the folder in use was chosen again while an edit waited (RSA21-A1)");
 
-            answeringYes(() -> ui[0].getAutonomyViewerPanel().load(inUse, true));
+            Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
-            assertStandsWhereItWasMoved(ui[0], move, "after the folder in use was chosen again and loaded (RLV8-C5)");
+            assertStandsWhereItWasMoved(ui, move, "after the folder in use was chosen again and loaded (RLV8-C5)");
 
             // A copy of this railway's folder stands for a railway that is not this one.  Another train, so that where
             // its configuration has it and where it was moved to differ.
@@ -1879,50 +1718,51 @@ public class testTheImportDoorReadsAnOldFile
 
             final File another = aCopyOf(new File(source));
 
-            final AutonomySession leaving = ui[0].getAutonomySession();
+            final AutonomySession leaving = ui.getAutonomySession();
 
-            final String[] moved = moveAStandingTrain(ui[0], leaving, move[0]);
+            final String[] moved = moveATrain(ui, leaving,
+                point -> !move[0].equals(point.getCurrentLocomotive().getName()));
 
             assertTheConfigurationHasItWhereItSetOff(leaving, inUse, moved);
 
-            declined.set(ui[0], true);
+            anEditIsDeclined(ui, true);
 
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, another.getAbsolutePath());
 
             try
             {
-                SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
+                redraw(ui);
 
-                for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+                Components.drain(6);
 
-                assertFalse((Boolean) declined.get(ui[0]), "a switch of railway left the flag up, about a railway no"
+                assertFalse(anEditIsDeclined(ui), "a switch of railway left the flag up, about a railway no"
                     + " longer shown (RLV7-C2)");
 
-                assertEquals(forgotten.get(ui[0]), null, "a switch of railway remembers the configuration the previous"
-                    + " one ran, for a load to carry its trains across (RLV7-C2)");
+                assertEquals(Reflect.getRun(ui, "forgottenByTheReset"), null, "a switch of railway remembers the"
+                    + " configuration the previous one ran, for a load to carry its trains across (RLV7-C2)");
 
                 assertTheFileHasItWhereItWasMoved(new File(source), inUse, leaving, moved, "after a switch to another"
                     + " railway while an edit waited (RSA21-A1)");
 
-                answeringYes(() -> ui[0].getAutonomyViewerPanel().load(inUse, true));
+                Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
-                org.traincontrol.automation.Point where = ui[0].getModel().getAutoLayout()
-                    .getLocomotiveLocation(ui[0].getModel().getLocByName(moved[0]));
+                Point where = ui.getModel().getAutoLayout()
+                    .getLocomotiveLocation(ui.getModel().getLocByName(moved[0]));
 
                 assertNotNull(where, moved[0] + " is off the railway after the load");
 
                 assertEquals(where.getName(), moved[1], "a load after a switch of railway carried " + moved[0] + " across"
                     + " from the railway left, by Point name (RLV7-C2)");
 
-                declined.set(ui[0], true);
+                anEditIsDeclined(ui, true);
 
                 TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, source);
 
-                SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
+                redraw(ui);
 
-                for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+                Components.drain(6);
 
-                assertFalse((Boolean) declined.get(ui[0]), "a switch back to the first source left the flag up, as if the"
+                assertFalse(anEditIsDeclined(ui), "a switch back to the first source left the flag up, as if the"
                     + " railway shown were still the first's - the source switched to before was not remembered"
                     + " (RLV9-C7)");
             }
@@ -1932,13 +1772,7 @@ public class testTheImportDoorReadsAnOldFile
 
                 deleteTheCopy(another);
             }
-        }
-        finally
-        {
-            if (ui[0] != null) declined.set(ui[0], false);
-
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1952,21 +1786,15 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnUnloadRetiresTheRailwayItUnloads() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            final Object[] dispatched = dispatchATrain(ui, null);
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, null);
 
-            driving[0] = (Thread) dispatched[3];
-
-            final org.traincontrol.automation.Layout unloaded = ui.getModel().getAutoLayout();
+            final Layout unloaded = ui.getModel().getAutoLayout();
 
             assertTrue(unloaded.isCurrentLayout(), "precondition: the railway running is not the current one");
 
-            List<String> asked = answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            List<String> asked = Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition:"
                 + " Unload did not ask to stop the trains: " + asked);
@@ -1977,16 +1805,13 @@ public class testTheImportDoorReadsAnOldFile
                 + " driving " + dispatched[0] + " drives it on at line speed when it reaches the sensor it waits for"
                 + " (RLV8-A1)");
 
-            Reflect.method(org.traincontrol.automation.Layout.class, "announceRunFinished").invoke(unloaded);
+            Reflect.call(Layout.class, unloaded, "announceRunFinished");
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
             assertFalse(ui.getModel().hasAutoLayout(), "the refresh the unloaded railway fires as its last thread ends"
                 + " built an empty railway, which hasAutoLayout then answers yes about (RLV9-C2)");
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -1997,31 +1822,22 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testADeletedSetupForgetsTheRailway() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            SwingUtilities.invokeAndWait(() -> ui.autonomySetupDeleted());
+            Components.run(() -> ui.autonomySetupDeleted());
 
-            for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(4);
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: the delete door left a railway loaded");
 
-            assertFalse((Boolean) declined.get(ui), "deleting the setup left the flag up, with no railway for an edit"
+            assertFalse(anEditIsDeclined(ui), "deleting the setup left the flag up, with no railway for an edit"
                 + " to wait for (RLV8-C7)");
 
-            assertEquals(forgotten.get(ui), null, "deleting the setup remembers the configuration it ran, for a load"
-                + " to carry its trains across (RLV8-C7)");
-        }, ui ->
-        {
-            if (ui != null) declined.set(ui, false);
-        });
+            assertEquals(Reflect.getRun(ui, "forgottenByTheReset"), null, "deleting the setup remembers the"
+                + " configuration it ran, for a load to carry its trains across (RLV8-C7)");
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -2034,81 +1850,73 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnUnloadForgetsTheRailway() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            Object view = Reflect.get(TrainControlUI.class, ui, "coveredTrackView");
-            java.lang.reflect.Field covered = Reflect.field(org.traincontrol.gui.autonomy.CoveredTrackView.class, "coveredTrack");
+            final Object view = MainWindow.part(ui, "coveredTrackView");
+            Settle.until(() -> !theCoveredTrack(view).isEmpty(), 20000);
 
-            long until = System.currentTimeMillis() + 20000;
+            assertFalse(theCoveredTrack(view).isEmpty(), "precondition: no track is washed as covered by a standing"
+                + " train");
 
-            while (((java.util.Map<?, ?>) covered.get(view)).isEmpty() && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(100);
-            }
+            anEditIsDeclined(ui, true);
 
-            assertFalse(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "precondition: no track is washed as"
-                + " covered by a standing train");
-
-            declined.set(ui, true);
-
-            answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
-            until = System.currentTimeMillis() + 10000;
+            Settle.until(() -> theCoveredTrack(view).isEmpty(), 10000);
 
-            while (!((java.util.Map<?, ?>) covered.get(view)).isEmpty() && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(100);
-            }
-
-            assertTrue(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "after Unload the diagram still washes the"
+            assertTrue(theCoveredTrack(view).isEmpty(), "after Unload the diagram still washes the"
                 + " track the unloaded configuration's trains covered (RLV8-C1)");
 
             // With the power on, the latency ping asked the model for its railway, which makes one where there is none.
-            java.lang.reflect.Field power = Reflect.field(MarklinControlStation.class, "powerState");
-
-            Object powerWas = power.get(ui.getModel());
+            final Object powerWas = Reflect.get(MarklinControlStation.class, ui.getModel(), "powerState");
 
             try
             {
-                power.set(ui.getModel(), true);
+                Reflect.set(MarklinControlStation.class, ui.getModel(), "powerState", true);
 
-                java.lang.reflect.Method ping =
-                    Reflect.method(TrainControlUI.class, "checkAutoLayoutLatency", double.class);
-
-                ping.invoke(ui, 0.0);
+                MainWindow.call(ui, "checkAutoLayoutLatency", 0.0);
 
                 assertFalse(ui.getModel().hasAutoLayout(), "after Unload the latency ping built a railway, which"
                     + " hasAutoLayout then answers yes about (RLV8-C2)");
 
-                Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+                Reflect.call(TimetableTab.class, ui.timetableTab(), "repaintTimetable");
 
-                for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
+                Components.drain(4);
 
                 assertFalse(ui.getModel().hasAutoLayout(), "after Unload a timetable repaint - every milestone's"
                     + " refresh - built a railway (RLV8-C2)");
             }
             finally
             {
-                power.set(ui.getModel(), powerWas);
+                Reflect.set(MarklinControlStation.class, ui.getModel(), "powerState", powerWas);
             }
 
-            assertFalse((Boolean) declined.get(ui), "Unload left the flag up, with no railway for an edit to wait for"
+            assertFalse(anEditIsDeclined(ui), "Unload left the flag up, with no railway for an edit to wait for"
                 + " (RLV7-C2)");
 
-            Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
+            assertEquals(Reflect.getRun(ui, "forgottenByTheReset"), null, "Unload remembers the configuration it"
+                + " unloaded, for a load to carry its trains across (RLV7-C2)");
 
-            assertEquals(forgotten.get(ui), null, "Unload remembers the configuration it unloaded, for a load to carry"
-                + " its trains across (RLV7-C2)");
-
-            SwingUtilities.invokeAndWait(() -> ((AutonomyConfigurationsPanel.Main) ui).carryTheTrainsAcross(() -> { }));
+            Components.run(() -> ((AutonomyConfigurationsPanel.Main) ui).carryTheTrainsAcross(() -> { }));
 
             assertFalse(ui.getModel().hasAutoLayout(), "a carry with no railway loaded built an empty one, which"
                 + " hasAutoLayout then answers yes about (RLV7-C2, CS3-C4)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
+    }
+
+    /** The squares the diagram washes as covered by a train. */
+    private static Map<?, ?> theCoveredTrack(Object view)
+    {
+        try
+        {
+            return (Map<?, ?>) Reflect.get(CoveredTrackView.class, view, "coveredTrack");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -2120,11 +1928,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnUnloadKeepsWhereTheRunLeftTheTrains() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -2134,27 +1938,25 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            final org.traincontrol.automation.Layout running = ui.getModel().getAutoLayout();
+            final Layout running = ui.getModel().getAutoLayout();
 
             final int delay = running.getMaxDelay() == 7 ? 8 : 7;
 
             running.setMaxDelay(delay);
 
-            final Object[] dispatched = dispatchATrain(ui, move[0]);
-
-            driving[0] = (Thread) dispatched[3];
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, move[0]);
 
             final String train = (String) dispatched[0];
             final String from = (String) dispatched[1];
 
-            List<String> asked = answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            List<String> asked = Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition:"
                 + " Unload did not ask to stop the trains: " + asked);
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
-            answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
             assertTrue(ui.getModel().hasAutoLayout(), "precondition: " + inUse + " did not load again");
 
@@ -2163,7 +1965,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(ui.getModel().getAutoLayout().getMaxDelay(), delay, "Stop Using Autonomy put the Auto tab's"
                 + " maximum delay back to the file's (RLV9-A1)");
 
-            org.traincontrol.automation.Point where = ui.getModel().getAutoLayout()
+            Point where = ui.getModel().getAutoLayout()
                 .getLocomotiveLocation(ui.getModel().getLocByName(train));
 
             assertNotNull(where, train + " is off the railway after Stop Using Autonomy and a load");
@@ -2173,10 +1975,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertEquals(squaresPlacing(ui.getAutonomySession(), inUse, train), 1, inUse + " places " + train + " on"
                 + " other than one square after Stop Using Autonomy (RLV9-A1)");
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -2188,38 +1987,32 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAReloadDuringReturnHomeKeepsHisTimetable() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            List<org.json.JSONObject> his = new ArrayList<>();
+            List<JSONObject> his = new ArrayList<>();
 
-            for (org.traincontrol.automation.TimetablePath entry : railway.getTimetable()) his.add(entry.toJSON());
+            for (TimetablePath entry : railway.getTimetable()) his.add(entry.toJSON());
 
             assertFalse(his.isEmpty(), "precondition: " + inUse + " has no timetable of its own");
 
-            org.traincontrol.automation.HomeStaging.Plan plan = railway.loadReturnToHomeTimetable();
+            HomeStaging.Plan plan = railway.loadReturnToHomeTimetable();
 
             assertTrue(plan.isPossible() && railway.isTimetableSequential(), "precondition: Return Home's plan did not"
                 + " take the timetable (" + plan.getMoves().size() + " moves)");
 
-            final Object[] dispatched = dispatchATrain(ui, null);
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, null);
 
-            driving[0] = (Thread) dispatched[3];
-
-            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            List<String> asked = Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
             assertTrue(ui.getModel().getAutoLayout() != railway, "precondition: the reload was not made: " + asked);
 
-            org.json.JSONObject globals = ui.getAutonomySession().getStore().getConfiguration(inUse)
+            JSONObject globals = ui.getAutonomySession().getStore().getConfiguration(inUse)
                 .optJSONObject("globals");
 
             assertNotNull(globals, "precondition: " + inUse + " has no settings after the reload");
@@ -2227,7 +2020,7 @@ public class testTheImportDoorReadsAnOldFile
             assertFalse(globals.optBoolean("timetableSequential", false), "a reload confirmed while Return Home ran wrote"
                 + " its plan into " + inUse + " as the timetable, marked to run one train at a time (RLV9-B1)");
 
-            org.json.JSONArray stored = globals.optJSONArray("timetable");
+            JSONArray stored = globals.optJSONArray("timetable");
 
             assertNotNull(stored, inUse + " has no timetable after a reload confirmed while Return Home ran (RLV9-B1)");
 
@@ -2243,10 +2036,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(ui.getModel().getAutoLayout().isTimetableSequential(), "the railway loaded after a reload"
                 + " confirmed while Return Home ran runs its timetable one train at a time (RLV9-B1)");
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -2259,43 +2049,38 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testTheFolderDownloadedIntoIsTheSourceASwitchComparesWith() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
         final String source = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
             assertFalse(folder.isEmpty(), "precondition: the sandbox's railway is not a folder of his");
 
-            java.lang.reflect.Field remembered = Reflect.field(TrainControlUI.class, "railwaySource");
+            MainWindow.set(ui, "railwaySource", "");
 
-            remembered.set(ui, "");
+            Components.run(() -> ui.openLayoutFolder(new File(folder)));
 
-            SwingUtilities.invokeAndWait(() -> ui.openLayoutFolder(new File(folder)));
+            Components.drain(6);
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(remembered.get(ui), TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF,
+            assertEquals(MainWindow.<String>part(ui, "railwaySource"),
+                TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF,
                 ""), "after a download the source a later switch compares with is not the folder downloaded into"
                 + " (RLV9-C8)");
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            SwingUtilities.invokeAndWait(() -> redraw(ui));
+            redraw(ui);
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
-            assertTrue((Boolean) declined.get(ui), "the folder a download went into, chosen again, forgot the edit that"
+            assertTrue(anEditIsDeclined(ui), "the folder a download went into, chosen again, forgot the edit that"
                 + " waits, as if it were another railway (RLV9-C8)");
         }, ui ->
         {
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, source);
 
-            if (ui != null) declined.set(ui, false);
+            anEditIsDeclined(ui, false);
         });
     }
 
@@ -2308,9 +2093,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnUnloadWhileAnEditWaitsKeepsWhereTheRunLeftTheTrains() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
@@ -2322,13 +2105,13 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
-            answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
+            Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
             assertTrue(ui.getModel().hasAutoLayout(), "precondition: " + inUse + " did not load again");
 
@@ -2337,7 +2120,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after Stop Using Autonomy and a load"
                 + " (RLV10-B1)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -2367,37 +2150,24 @@ public class testTheImportDoorReadsAnOldFile
     /** The two above: a turn owed during a run, then Unload, or another configuration chosen. */
     private static void turnOwedThen(boolean unload) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        SandboxedWindow.with("live-snapshot", copy ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
             if (!unload) addAConfigurationLikeTheOneInUse("Other");
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            AutonomySession session = ui[0].getAutonomySession();
+        }, ui ->
+        {
+            AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            final Object[] dispatched = dispatchATrain(ui[0], null);
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, null);
 
-            driving = (Thread) dispatched[3];
+            Point at = null;
 
-            org.traincontrol.automation.Point at = null;
-
-            for (org.traincontrol.automation.Point p : railway.getPoints())
+            for (Point p : railway.getPoints())
             {
-                org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
+                Locomotive l = p.getCurrentLocomotive();
 
                 if (at != null || l == null || l.getName().equals(dispatched[0]) || p.getArrivedFrom() == null) continue;
 
@@ -2407,7 +2177,7 @@ public class testTheImportDoorReadsAnOldFile
 
                 if (square == null || p.getArrivedFrom().equals(facingIn(session, inUse, square))) continue;
 
-                for (org.traincontrol.automation.Point q : railway.getPoints())
+                for (Point q : railway.getPoints())
                 {
                     if (q != p && p.isSamePlaceAs(q)) at = p;
                 }
@@ -2420,49 +2190,43 @@ public class testTheImportDoorReadsAnOldFile
             final String came = at.getArrivedFrom();
             final TileKey square = session.getStationIndex().squareOf(at.getName());
 
-            java.util.Map<String, String> owed = new java.util.HashMap<>();
+            Map<String, String> owed = new HashMap<>();
 
             owed.put(turned, at.getName());
 
             railway.journeys().restoreReversalsOnArrival(owed);
 
-            SwingUtilities.invokeAndWait(() -> ui[0].diagramLocGestures().reconcileFacingWhenIdle());
+            Components.run(() -> ui.diagramLocGestures().reconcileFacingWhenIdle());
 
             assertEquals(railway.journeys().turnedOnArrivalAt(turned), at.getName(), "precondition: the turn was written while "
                 + dispatched[0] + " was under way");
 
             if (unload)
             {
-                answeringYes(() -> ui[0].autonomyLifecycle().unloadAutonomy());
+                Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
-                assertFalse(ui[0].getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
+                assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
             }
             else
             {
-                answeringYes(() -> ui[0].getAutonomyViewerPanel().load("Other", true));
+                Answering.answeringYes(() -> ui.getAutonomyViewerPanel().load("Other", true));
 
-                assertEquals(ui[0].getActiveDiagramConfiguration(), "Other", "precondition: Other was not chosen");
+                assertEquals(ui.getActiveDiagramConfiguration(), "Other", "precondition: Other was not chosen");
             }
 
-            assertEquals(facingIn(ui[0].getAutonomySession(), inUse, square), came, inUse + " has " + turned + ", turned"
+            assertEquals(facingIn(ui.getAutonomySession(), inUse, square), came, inUse + " has " + turned + ", turned"
                 + " round at " + square + " during the run, facing the way it arrived after "
                 + (unload ? "Stop Using Autonomy" : "another configuration was chosen") + " - the turn it owed was"
                 + " dropped with the railway (RLV10-C1)");
-        }
-        finally
-        {
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /** The facing a configuration records for a square, or null. */
     private static String facingIn(AutonomySession session, String configuration, TileKey square)
     {
-        org.json.JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
+        JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
 
-        org.json.JSONObject extras = points == null ? null : points.optJSONObject(square.toString());
+        JSONObject extras = points == null ? null : points.optJSONObject(square.toString());
 
         return extras == null || !extras.has(AutonomyBuilder.FACING) ? null : extras.getString(AutonomyBuilder.FACING);
     }
@@ -2480,13 +2244,12 @@ public class testTheImportDoorReadsAnOldFile
 
         assertTrue(configurations != null && configurations.length > 0, "precondition: the sandbox has no configuration");
 
-        org.json.JSONObject copy = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
-            configurations[0].toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        JSONObject copy = DiskState.json(configurations[0]);
 
         copy.put("name", name);
 
-        java.nio.file.Files.write(new File(folder, "configuration-" + name + ".json").toPath(),
-            copy.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Files.write(new File(folder, "configuration-" + name + ".json").toPath(),
+            copy.toString(2).getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -2498,16 +2261,14 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testTheEditorOpenedForAFindingOutlinesWhatItNames() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             AutonomySession session = ui.getAutonomySession();
 
             TileKey first = null;
             TileKey second = null;
 
-            for (org.traincontrol.automation.Point p : ui.getModel().getAutoLayout().getPoints())
+            for (Point p : ui.getModel().getAutoLayout().getPoints())
             {
                 TileKey square = p.isDestination() ? session.getStationIndex().squareOf(p.getName()) : null;
 
@@ -2519,19 +2280,19 @@ public class testTheImportDoorReadsAnOldFile
 
             assertNotNull(second, "precondition: no two stations on one page");
 
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel shown = openTheEditorFor(ui, first, Collections.emptyList());
+            AutonomyEditorPanel shown = AutonomyPanel.openTheEditorFor(ui, first, Collections.emptyList());
 
             assertTrue(shown.isOutlined(first), "the editor opened for a finding that names nothing beside its own does"
                 + " not outline its square, as the editor's own list does (OB-352, RLV10-C3)");
 
-            closeTheEditor(ui);
+            AutonomyPanel.closeTheEditor(ui);
 
-            shown = openTheEditorFor(ui, first, Collections.singletonList(second));
+            shown = AutonomyPanel.openTheEditorFor(ui, first, Collections.singletonList(second));
 
             assertTrue(shown.isOutlined(first) && shown.isOutlined(second), "the editor opened for a finding that names"
                 + " another square does not outline both (RLV9-C5, RLV10-C5)");
 
-            closeTheEditor(ui);
+            AutonomyPanel.closeTheEditor(ui);
         });
     }
 
@@ -2545,64 +2306,40 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAClickOnATrainIsAClickOnItsStation() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        support.LayoutSandbox sandbox = null;
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         // Set, not toggled: the box is remembered in the preferences and a run's copy starts as Adam's own.
-        final java.util.prefs.Preferences viewPrefs =
-            org.traincontrol.util.Util.preferencesFor(org.traincontrol.gui.TrainControlUI.class);
+        final Preferences viewPrefs = Util.preferencesFor(TrainControlUI.class);
 
         final String trainsWas = viewPrefs.get("autonomyEditorTrains", null);
 
-        try
+        SandboxedWindow.with("live-snapshot", copy -> viewPrefs.putBoolean("autonomyEditorTrains", true), ui ->
         {
-            viewPrefs.putBoolean("autonomyEditorTrains", true);
-
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            sandbox.simulated();
-
-            ui[0] = openTheWindow();
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             boolean tried = false;
 
-            for (org.traincontrol.automation.Point p : ui[0].getModel().getAutoLayout().getPoints())
+            for (Point p : ui.getModel().getAutoLayout().getPoints())
             {
                 final TileKey station = p.isDestination() ? session.getStationIndex().squareOf(p.getName()) : null;
 
                 if (station == null || session.trains().getLocomotiveNameAt(station) == null) continue;
 
-                org.traincontrol.base.LayoutDiagramComponent drawn = session.getGraph().getTiles().get(station);
+                LayoutDiagramComponent drawn = session.getGraph().getTiles().get(station);
 
-                if (drawn == null || drawn.getType() != org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK)
+                if (drawn == null || drawn.getType() != LayoutDiagramComponent.componentType.FEEDBACK)
                 {
                     continue;
                 }
 
-                final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = openTheEditorFor(ui[0], station, null);
+                final AutonomyEditorPanel panel = AutonomyPanel.openTheEditorFor(ui, station, null);
 
-                java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
-
-                final org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui[0]);
-
-                java.lang.reflect.Field gridField =
-                    Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
-
-                final org.traincontrol.gui.layout.LayoutLabel square =
-                    ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(station.getX(), station.getY());
+                final LayoutLabel square = EditorWindow.square(MainWindow.openEditor(ui), station.getX(),
+                    station.getY());
 
                 // Within a third of a square of its middle, which the icon, three quarters of a square across, covers.
                 final Component[] on = new Component[1];
                 final java.awt.Point[] at = new java.awt.Point[1];
 
-                SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
                     Container diagram = square.getParent();
 
@@ -2632,152 +2369,72 @@ public class testTheImportDoorReadsAnOldFile
 
                 if (on[0] == null || !panel.isShowingTrains())
                 {
-                    closeTheEditor(ui[0]);
+                    AutonomyPanel.closeTheEditor(ui);
 
                     continue;
                 }
 
                 tried = true;
 
-                final javax.swing.JToggleButton test = (javax.swing.JToggleButton) panelPart(panel, "testButton");
+                final JToggleButton test = AutonomyPanel.part(panel, "testButton");
 
-                SwingUtilities.invokeAndWait(() -> test.doClick());
+                Components.run(test::doClick);
 
                 // The start is marked in the stronger blue (FR-159)
-                assertNotEquals(markOf(panel, station),
-                    ToolMark.PICKED, "precondition: " + station
+                assertNotEquals(markOf(panel, station), ToolMark.PICKED, "precondition: " + station
                     + " is marked as the start before it is clicked");
 
                 clickOn(on[0], at[0]);
 
-                assertEquals(markOf(panel, station),
-                    ToolMark.PICKED, "a click on the train standing at "
+                assertEquals(markOf(panel, station), ToolMark.PICKED, "a click on the train standing at "
                     + station + ", where "
                     + on[0].getClass().getSimpleName() + " is on top, did not start Test a Path there (OB-354)");
 
-                final javax.swing.JToggleButton why = (javax.swing.JToggleButton) panelPart(panel, "whyButton");
+                final JToggleButton why = AutonomyPanel.part(panel, "whyButton");
 
-                SwingUtilities.invokeAndWait(() -> why.doClick());
+                Components.run(why::doClick);
 
                 clickOn(on[0], at[0]);
 
-                assertEquals(panelPart(panel, "lastWhyTile"), station, "a click on the train standing at " + station
+                assertEquals(AutonomyPanel.<TileKey>part(panel, "lastWhyTile"), station, "a click on the train"
+                    + " standing at " + station
                     + ", where " + on[0].getClass().getSimpleName() + " is on top, did not ask Why Not Moving? about it"
                     + " (OB-354)");
 
-                closeTheEditor(ui[0]);
+                AutonomyPanel.closeTheEditor(ui);
 
                 break;
             }
 
             assertTrue(tried, "precondition: no straight station of the frozen railway has a train drawn, with Show"
                 + " Trains on, where something else is on top");
-        }
-        finally
+        }, ui ->
         {
             if (trainsWas == null) viewPrefs.remove("autonomyEditorTrains");
             else viewPrefs.put("autonomyEditorTrains", trainsWas);
 
-            putTheFolderBack(folderWas);
-
-            if (ui[0] != null)
-            {
-                closeTheEditor(ui[0]);
-
-                final TrainControlUI closing = ui[0];
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
-        }
+            if (ui != null) AutonomyPanel.closeTheEditor(ui);
+        });
     }
 
     /** Presses and lets go of the left button at a point of a component, as a click there arrives. */
     private static void clickOn(final Component on, final java.awt.Point at) throws Exception
     {
-        for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-            java.awt.event.MouseEvent.MOUSE_CLICKED})
+        for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED,
+            MouseEvent.MOUSE_CLICKED})
         {
-            SwingUtilities.invokeAndWait(() -> on.dispatchEvent(new java.awt.event.MouseEvent(on, id,
-                System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false,
-                java.awt.event.MouseEvent.BUTTON1)));
+            Components.run(() -> on.dispatchEvent(new MouseEvent(on, id,
+                System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false,
+                MouseEvent.BUTTON1)));
         }
 
-        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(4);
     }
 
     /** How the editor marks a square for its tools, asked on the event thread. */
-    private static ToolMark markOf(
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey tile) throws Exception
+    private static ToolMark markOf(AutonomyEditorPanel panel, TileKey tile)
     {
-        final ToolMark[] out = new ToolMark[1];
-
-        SwingUtilities.invokeAndWait(() -> out[0] = panel.annotationFor(tile).getToolMark());
-
-        return out[0];
-    }
-
-    /** A private field of the editor's panel, by name. */
-    private static Object panelPart(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, String name) throws Exception
-    {
-        return Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, name);
-    }
-
-    /** Opens the autonomy editor at a square, as a finding's click does, and waits for it to settle. */
-    static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel openTheEditorFor(TrainControlUI ui, TileKey at,
-        List<TileKey> related) throws Exception
-    {
-        answeringYes(() -> ui.editorWindows().openAutonomyEditor(at, related));
-
-        java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
-
-        org.traincontrol.gui.layouteditor.LayoutEditor editor = null;
-
-        long until = System.currentTimeMillis() + 20000;
-
-        while (System.currentTimeMillis() < until)
-        {
-            SwingUtilities.invokeAndWait(() -> { });
-
-            editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
-
-            if (editor != null && AutonomyEditorPanel.of(editor) != null) break;
-
-            Thread.sleep(100);
-        }
-
-        assertTrue(editor != null && AutonomyEditorPanel.of(editor) != null, "precondition: the autonomy editor did not open");
-
-        // The reveal and the outline are posted twice over behind the editor's own build.
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        Thread.sleep(500);
-
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        return AutonomyEditorPanel.of(editor);
-    }
-
-    /** Closes the editor `openTheEditorFor` opened. */
-    static void closeTheEditor(TrainControlUI ui) throws Exception
-    {
-        java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
-
-        final org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
-
-        if (editor == null) return;
-
-        answeringYes(() ->
-        {
-            editor.dispose();
-
-            ui.editorWindows().autonomyEditorClosed();
-        });
-
-        for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        open.set(ui, null);
+        return Components.onTheEventThread(() -> panel.annotationFor(tile).getToolMark());
     }
 
     /**
@@ -2789,70 +2446,48 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASetupMenuOpenedAtRestRefusesOnceTrainsRun() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            TileKey station = null;
+            final Point stop = firstPoint(ui.getModel().getAutoLayout(), point -> point.isDestination()
+                && session.getStationIndex().squareOf(point.getName()) != null);
 
-            for (org.traincontrol.automation.Point p : ui.getModel().getAutoLayout().getPoints())
-            {
-                TileKey s = p.isDestination() ? session.getStationIndex().squareOf(p.getName()) : null;
+            assertNotNull(stop, "precondition: no station on his railway");
 
-                if (station == null && s != null) station = s;
-            }
+            final TileKey at = session.getStationIndex().squareOf(stop.getName());
 
-            assertNotNull(station, "precondition: no station on his railway");
+            final JPopupMenu menu = Components.onTheEventThread(() -> ui.buildAutonomyTileMenu(at));
 
-            final TileKey at = station;
-
-            final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
-
-            SwingUtilities.invokeAndWait(() -> menu[0] = ui.buildAutonomyTileMenu(at));
-
-            final javax.swing.JMenuItem opens = itemCalled(menu[0], I18n.t("autosetup.ui.menuStationSettings"));
+            final JMenuItem opens = Menus.find(menu, I18n.t("autosetup.ui.menuStationSettings"));
 
             assertNotNull(opens, "precondition: the setup menu of " + at + " has no Station Settings");
 
-            SwingUtilities.invokeAndWait(opens::doClick);
+            Components.run(opens::doClick);
 
-            final javax.swing.AbstractButton choose = support.StationDoors.part(support.StationDoors.showing(
-                org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class), "station.fullAutonomy",
-                javax.swing.AbstractButton.class);
+            final AbstractButton choose = StationDoors.part(
+                StationDoors.showing(StationSettingsWindow.class), "station.fullAutonomy", AbstractButton.class);
 
             final boolean was = session.stations().isAutoDestination(at);
 
-            final Object[] dispatched = dispatchATrain(ui, null);
-
-            driving[0] = (Thread) dispatched[3];
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, null);
 
             assertTrue(ui.getModel().isAutonomyRunning(), "precondition: autonomy does not read busy with " + dispatched[0]
                 + " under way");
 
-            List<String> asked = answeringYes(() -> support.StationDoors.fireThoughGrayed(choose));
+            List<String> asked = Answering.answeringYes(() -> StationDoors.fireThoughGrayed(choose));
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
             assertEquals(session.stations().isAutoDestination(at), was, "a window opened at rest wrote the setup when pressed"
                 + " while " + dispatched[0] + " was under way - no setup edit is made during a run: " + asked);
 
-            assertFalse((Boolean) declined.get(ui), "a setup menu clicked during a run left an edit waiting against"
+            assertFalse(anEditIsDeclined(ui), "a setup menu clicked during a run left an edit waiting against"
                 + " the running railway");
 
             assertTrue(asked.contains(I18n.t("ui.main.errorNoEditsWhileRunning")), "a setup menu clicked during a"
                 + " run did not say why it did nothing: " + asked);
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-
-            if (ui != null) declined.set(ui, false);
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -2867,31 +2502,23 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testImportingYourOwnExportAndAnOldFileThroughTheAutonomyMenu() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final File[] opened = new File[1];
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
+        SandboxedWindow.with("live-snapshot", copy ->
+            opened[0] = copy.withoutTheRetiredSimulate().getFolder(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
-                .withoutTheRetiredSimulate();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final File folder = new File(sandboxed.sandbox().getFolder(), "mt779");
+            final File folder = new File(opened[0], "mt779");
 
             assertTrue(folder.mkdirs(), "precondition: " + folder + " could not be made");
 
             final File old = new File(folder, "MT-491-autonomy-2.7.4c.json");
             final File exported = new File(folder, "mine.json");
 
-            java.nio.file.Files.copy(MT491.toPath(), old.toPath());
+            Files.copy(MT491.toPath(), old.toPath());
 
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
@@ -2902,24 +2529,24 @@ public class testTheImportDoorReadsAnOldFile
 
             final String mine = "MT-779 mine", older = "MT-779 old";
 
-            List<String> said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.btnExportConfiguration"), exported, null);
+            List<String> said = clickInTheAutonomyMenu(ui, I18n.t("autosetup.ui.btnExportConfiguration"), exported,
+                null);
 
             assertEquals(said, Collections.<String>emptyList(), "Export said something, where it writes the file quietly: "
                 + said);
 
             assertTrue(exported.isFile(), "Export wrote no file where it was told to");
 
-            assertEquals(SessionImport.detectImportFormat(new org.json.JSONObject(new String(
-                java.nio.file.Files.readAllBytes(exported.toPath()), java.nio.charset.StandardCharsets.UTF_8))),
+            assertEquals(SessionImport.detectImportFormat(DiskState.json(exported)),
                 SessionImport.ImportFormat.BUNDLE, "what Export wrote is not an exported configuration");
 
-            said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.btnImportConfiguration"), exported, mine);
+            said = clickInTheAutonomyMenu(ui, I18n.t("autosetup.ui.btnImportConfiguration"), exported, mine);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertEquals(said.size(), 1, "importing your own export said more or less than one thing: " + said);
 
-            assertTrue(said.get(0).startsWith(before(I18n.t("autosetup.ui.infoImported"), "{0}")), "the message does not"
+            assertTrue(said.get(0).startsWith(Questions.before(I18n.t("autosetup.ui.infoImported"), "{0}")), "the message does not"
                 + " begin as the bundle's \"Imported.\" does: " + said);
 
             Integer brought = numberIn(said, "autosetup.ui.infoImported", 0);
@@ -2937,15 +2564,15 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(session.getStore().getConfiguration(inUse).toString(), mineBefore, "importing your own export"
                 + " changed " + inUse);
 
-            said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.btnImportConfiguration"), old, older);
+            said = clickInTheAutonomyMenu(ui, I18n.t("autosetup.ui.btnImportConfiguration"), old, older);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertEquals(said.size(), 1, "importing the old file said more or less than one thing: " + said);
 
             final String first = said.get(0);
 
-            assertTrue(first.startsWith(before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")), "the message does not"
+            assertTrue(first.startsWith(Questions.before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")), "the message does not"
                 + " begin \"Named\": " + first);
 
             Object[] counts = new Object[6];
@@ -2974,9 +2601,9 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(session.getStore().getConfiguration(inUse).toString(), mineBefore, "importing the old file changed "
                 + inUse);
 
-            said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.btnImportConfiguration"), old, older);
+            said = clickInTheAutonomyMenu(ui, I18n.t("autosetup.ui.btnImportConfiguration"), old, older);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             final String question = I18n.f("autosetup.ui.confirmImportFillsGaps", older);
 
@@ -2984,19 +2611,19 @@ public class testTheImportDoorReadsAnOldFile
                 + " already held did not ask \"" + question + "\": " + said);
 
             assertTrue(said.stream().anyMatch(message -> message.startsWith(
-                before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")) && message.contains(where)), "after Yes, no message"
+                Questions.before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")) && message.contains(where)), "after Yes, no message"
                 + " says the file went into " + older + " again, with " + inUse + " still in use: " + said);
 
             for (String chosen : new String[] {mine, older})
             {
-                said = clickInTheAutonomyMenu(ui[0], chosen, null, null);
+                said = clickInTheAutonomyMenu(ui, chosen, null, null);
 
                 assertEquals(said, Collections.<String>emptyList(), "choosing " + chosen + " said something - an error,"
                     + " or a question it should not ask: " + said);
 
-                session = ui[0].getAutonomySession();
+                session = ui.getAutonomySession();
 
-                assertEquals(ui[0].getActiveDiagramConfiguration(), chosen, chosen + " did not become the configuration"
+                assertEquals(ui.getActiveDiagramConfiguration(), chosen, chosen + " did not become the configuration"
                     + " in use");
 
                 assertFalse(session.checks().hasBlockingProblems(), chosen + " opened with problems that stop autonomy building it");
@@ -3004,9 +2631,9 @@ public class testTheImportDoorReadsAnOldFile
 
             for (String doomed : new String[] {mine, older})
             {
-                said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.menuDeleteConfiguration"), null, doomed);
+                said = clickInTheAutonomyMenu(ui, I18n.t("autosetup.ui.menuDeleteConfiguration"), null, doomed);
 
-                session = ui[0].getAutonomySession();
+                session = ui.getAutonomySession();
 
                 assertFalse(session.getStore().getConfigurationNames().contains(doomed), "Delete left " + doomed + " in the"
                     + " list: " + said);
@@ -3015,20 +2642,16 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "after both were deleted"
                 + " the configurations are not the ones there were");
 
-            clickInTheAutonomyMenu(ui[0], inUse, null, null);
+            clickInTheAutonomyMenu(ui, inUse, null, null);
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
-            assertEquals(ui[0].getActiveDiagramConfiguration(), inUse, "choosing " + inUse + " again did not make it the"
+            assertEquals(ui.getActiveDiagramConfiguration(), inUse, "choosing " + inUse + " again did not make it the"
                 + " one in use");
 
             assertEquals(session.getStore().getConfiguration(inUse).toString(), mineBefore, "after all that, " + inUse
                 + " is not as it was");
-        }
-        finally
-        {
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -3041,59 +2664,42 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testTheImportItemOpenedAtRestRefusesOnceAutonomyRuns() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final File[] folder = new File[1];
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        SandboxedWindow.with("live-snapshot", copy -> folder[0] = copy.getFolder(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            final File old = new File(folder[0], "MT-491-autonomy-2.7.4c.json");
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            Files.copy(MT491.toPath(), old.toPath());
 
-            final File old = new File(sandboxed.sandbox().getFolder(), "MT-491-autonomy-2.7.4c.json");
-
-            java.nio.file.Files.copy(MT491.toPath(), old.toPath());
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
             final List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
             final String before = session.getStore().getConfiguration(inUse).toString();
 
-            final javax.swing.JMenu menu = theAutonomyMenu(ui[0]);
+            final JMenu menu = theAutonomyMenuOpened(ui);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-            });
-
-            final javax.swing.JMenuItem importItem = itemCalled(menu, I18n.t("autosetup.ui.btnImportConfiguration"));
+            final JMenuItem importItem = Menus.find(menu, I18n.t("autosetup.ui.btnImportConfiguration"));
 
             assertNotNull(importItem, "the Autonomy menu has no Import...");
             assertTrue(importItem.isEnabled(), "precondition: Import... is greyed at rest");
 
-            final Object[] dispatched = dispatchATrain(ui[0], null);
+            final Object[] dispatched = StandingTrain.dispatchATrain(ui, null);
 
-            driving = (Thread) dispatched[3];
-
-            assertTrue(ui[0].getModel().isAutonomyRunning(), "precondition: autonomy does not read busy with "
+            assertTrue(ui.getModel().isAutonomyRunning(), "precondition: autonomy does not read busy with "
                 + dispatched[0] + " under way");
 
             List<String> said;
 
-            try (support.Answering answering = support.Answering.start(message -> null).choosing(old))
+            try (Answering answering = Answering.start(message -> null).choosing(old))
             {
                 SwingUtilities.invokeLater(importItem::doClick);
 
                 assertTrue(answering.awaitAsked(1, 30000), "Import... said nothing while autonomy ran");
 
-                support.Components.settle();
+                Components.settle();
 
                 said = answering.asked();
             }
@@ -3101,30 +2707,21 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(said, Collections.singletonList(I18n.t("ui.main.errorNoEditsWhileRunning")), "Import..., clicked"
                 + " while autonomy ran, did not refuse with the bundle's sentence and nothing else");
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             assertEquals(new ArrayList<>(session.getStore().getConfigurationNames()), namesBefore, "a refused import left a"
                 + " configuration behind");
 
             assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "a refused import changed " + inUse);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-            });
-
-            javax.swing.JMenuItem submenu = itemCalledAmongMenus(menu, I18n.f("autosetup.ui.menuConfigurations", inUse));
+            final String its = I18n.f("autosetup.ui.menuConfigurations", inUse);
+            final JMenu submenu = Components.find(theAutonomyMenuOpened(ui), JMenu.class,
+                item -> its.equals(item.getText()));
 
             assertNotNull(submenu, "the Autonomy menu has no Configuration submenu while autonomy runs");
 
             assertFalse(submenu.isEnabled(), "the Configuration submenu, with Import... in it, is live while autonomy runs");
-        }
-        finally
-        {
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -3135,22 +2732,15 @@ public class testTheImportDoorReadsAnOldFile
     private static List<String> clickInTheAutonomyMenu(TrainControlUI ui, String text, File file, String name)
         throws Exception
     {
-        final javax.swing.JMenu menu = theAutonomyMenu(ui);
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-        });
-
-        final javax.swing.JMenuItem item = itemCalled(menu, text);
+        final JMenuItem item = Menus.find(theAutonomyMenuOpened(ui), text);
 
         assertNotNull(item, "the Autonomy menu has no \"" + text + "\"");
         assertTrue(item.isEnabled(), "the Autonomy menu's \"" + text + "\" is greyed");
 
-        try (support.Answering answering = support.Answering.start(message ->
+        try (Answering answering = Answering.start(message ->
             I18n.t("autosetup.ui.promptImportName").equals(message)
                 || I18n.t("autosetup.ui.promptWhichConfigurationToDelete").equals(message)
-                ? support.Answering.type(name) : null).choosing(file))
+                ? Answering.type(name) : null).choosing(file))
         {
             final CountDownLatch done = new CountDownLatch(1);
 
@@ -3168,7 +2758,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue(done.await(180, TimeUnit.SECONDS), "\"" + text + "\" did not finish; showing: " + answering.asked());
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
             // The prompts for a name are answered, not said.
             List<String> said = answering.asked();
@@ -3180,62 +2770,17 @@ public class testTheImportDoorReadsAnOldFile
         }
     }
 
-    private static javax.swing.JMenu theAutonomyMenu(TrainControlUI ui)
+    /** The Autonomy menu, filled as it is when it opens. */
+    private static JMenu theAutonomyMenuOpened(TrainControlUI ui)
     {
-        javax.swing.JMenuBar bar = ui.getJMenuBar();
+        final JMenu menu = MainWindow.menu(ui, "autosetup.ui.menuAutonomy");
 
-        String heading = I18n.t("autosetup.ui.menuAutonomy");
-
-        for (int i = 0; i < bar.getMenuCount(); i++)
+        Components.run(() ->
         {
-            javax.swing.JMenu menu = bar.getMenu(i);
+            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+        });
 
-            if (menu != null && heading.equals(menu.getText())) return menu;
-        }
-
-        throw new AssertionError("precondition: the menu bar has no Autonomy menu");
-    }
-
-    private static javax.swing.JMenu itemCalledAmongMenus(javax.swing.JMenu menu, String text)
-    {
-        for (java.awt.Component part : menu.getMenuComponents())
-        {
-            if (!(part instanceof javax.swing.JMenu)) continue;
-
-            javax.swing.JMenu sub = (javax.swing.JMenu) part;
-
-            if (text.equals(sub.getText())) return sub;
-
-            javax.swing.JMenu deeper = itemCalledAmongMenus(sub, text);
-
-            if (deeper != null) return deeper;
-        }
-
-        return null;
-    }
-
-    static javax.swing.JMenuItem itemCalled(java.awt.Container menu, String text)
-    {
-        if (menu == null) return null;
-
-        java.awt.Component[] parts = menu instanceof javax.swing.JMenu
-            ? ((javax.swing.JMenu) menu).getMenuComponents() : menu.getComponents();
-
-        for (java.awt.Component part : parts)
-        {
-            if (part instanceof javax.swing.JMenu)
-            {
-                javax.swing.JMenuItem found = itemCalled((javax.swing.JMenu) part, text);
-
-                if (found != null) return found;
-            }
-            else if (part instanceof javax.swing.JMenuItem && text.equals(((javax.swing.JMenuItem) part).getText()))
-            {
-                return (javax.swing.JMenuItem) part;
-            }
-        }
-
-        return null;
+        return menu;
     }
 
     /**
@@ -3247,74 +2792,49 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testWritingTheTurnsLeavesATrainUnderWayOnItsPath() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final Thread[] driving = new Thread[1];
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            final List<org.traincontrol.automation.Edge> path = aPathAwayFromASplitSquare(session, railway);
+            final List<Edge> route = StandingTrain.aPathAwayFromASplitSquare(session, railway);
 
-            assertNotNull(path, "precondition: no standing train on a split square whose side has another copy, with a"
+            assertNotNull(route, "precondition: no standing train on a split square whose side has another copy, with a"
                 + " path away");
 
-            org.traincontrol.automation.Point at = path.get(0).getStart();
+            final Point at = route.get(0).getStart();
 
-            final org.traincontrol.base.Locomotive train = at.getCurrentLocomotive();
-            final List<org.traincontrol.automation.Edge> route = path;
+            final Locomotive train = at.getCurrentLocomotive();
 
-            java.util.Map<String, String> owed = new java.util.HashMap<>();
+            Map<String, String> owed = new HashMap<>();
 
             owed.put(train.getName(), at.getName());
 
             railway.journeys().restoreReversalsOnArrival(owed);
 
-            driving[0] = new Thread(() -> railway.executePath(route, train, 30, null), "dispatched by the claim");
+            final Thread driving = new Thread(() -> railway.executePath(route, train, 30, null),
+                "dispatched by the claim");
 
-            driving[0].setDaemon(true);
-            driving[0].start();
+            driving.setDaemon(true);
+            driving.start();
 
-            long until = System.currentTimeMillis() + 60000;
-
-            while (!railway.getActiveLocomotives().containsKey(train) && driving[0].isAlive()
-                && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(50);
-            }
+            Settle.until(() -> railway.getActiveLocomotives().containsKey(train) || !driving.isAlive(), 60000);
 
             Thread.sleep(1000);
 
             assertTrue(railway.runs().isAlreadyUnderway(train), "precondition: " + train.getName() + " did not get under way");
 
-            final int before = pointsHeldBy(railway, train);
+            final int before = StandingTrain.pointsHeldBy(railway, train);
 
             assertTrue(before >= 2, "precondition: " + train.getName() + " under way holds " + before + " points");
 
-            support.TurnsOwed.write(ui);
+            TurnsOwed.write(ui);
 
-            assertEquals(pointsHeldBy(railway, train), before, "writing the turns during a run stood "
+            assertEquals(StandingTrain.pointsHeldBy(railway, train), before, "writing the turns during a run stood "
                 + train.getName() + ", under way from where it turned, on another copy of that square - sweeping it off"
                 + " the rest of its path, which then reads free (RLV11-C3)");
-        }, ui ->
-        {
-            if (driving[0] != null) driving[0].interrupt();
-        });
-    }
-
-    static int pointsHeldBy(org.traincontrol.automation.Layout railway, org.traincontrol.base.Locomotive train)
-    {
-        int held = 0;
-
-        for (org.traincontrol.automation.Point p : railway.getPoints())
-        {
-            if (p.getCurrentLocomotive() == train) held++;
-        }
-
-        return held;
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -3326,25 +2846,18 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testATrainArrivingAfterUnloadBuildsNoRailway() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            org.traincontrol.base.Locomotive train = null;
+            final Point standing = firstPoint(railway, point -> point.getCurrentLocomotive() != null);
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                if (train == null && p.getCurrentLocomotive() != null) train = p.getCurrentLocomotive();
-            }
+            assertNotNull(standing, "precondition: no train on his railway");
 
-            assertNotNull(train, "precondition: no train on his railway");
+            final Locomotive train = standing.getCurrentLocomotive();
 
-            java.util.function.Consumer<org.traincontrol.base.Locomotive> arrived =
-                train.getCallback(org.traincontrol.automation.Layout.CB_ROUTE_END);
-            java.util.function.Consumer<org.traincontrol.base.Locomotive> departed =
-                train.getCallback(org.traincontrol.automation.Layout.CB_ROUTE_START);
+            final Consumer<Locomotive> arrived = train.getCallback(Layout.CB_ROUTE_END);
+            final Consumer<Locomotive> departed = train.getCallback(Layout.CB_ROUTE_START);
 
             assertTrue(arrived != null && departed != null, "precondition: " + train.getName() + " has no arrival or"
                 + " departure callback");
@@ -3352,7 +2865,7 @@ public class testTheImportDoorReadsAnOldFile
             railway.setMinDelay(0);
             railway.setMaxDelay(0);
 
-            answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
@@ -3377,57 +2890,30 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testTheStationLabelsBuildNoRailwayAfterUnload() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            org.traincontrol.automation.Point standing = null;
+            final Point at = firstPoint(ui.getModel().getAutoLayout(), point -> point.getCurrentLocomotive() != null
+                && session.getStationIndex().squareOf(point.getName()) != null);
 
-            for (org.traincontrol.automation.Point p : ui.getModel().getAutoLayout().getPoints())
-            {
-                if (standing == null && p.getCurrentLocomotive() != null
-                    && session.getStationIndex().squareOf(p.getName()) != null)
-                {
-                    standing = p;
-                }
-            }
-
-            assertNotNull(standing, "precondition: no train standing on a station");
-
-            final org.traincontrol.automation.Point at = standing;
+            assertNotNull(at, "precondition: no train standing on a station");
             final TileKey square = session.getStationIndex().squareOf(at.getName());
 
-            answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
             final Object captions = ui.stationCaptions();
-            final java.lang.reflect.Method arrow = captions.getClass().getDeclaredMethod("facingArrowOf",
-                org.traincontrol.automation.Point.class, TileKey.class);
-            final java.lang.reflect.Method labels = captions.getClass().getDeclaredMethod("updateStationLabels",
-                org.traincontrol.automation.Point.class);
-
-            arrow.setAccessible(true);
-            labels.setAccessible(true);
-
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    labels.invoke(captions, at);
-                    arrow.invoke(captions, at, square);
-                    ui.stationCaptions().getAutonomyPointForTile(square);
-                    ui.stationCaptions().getAutonomyOccupantsForTile(square);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                Reflect.call(captions.getClass(), captions, "updateStationLabels", at);
+                Reflect.call(captions.getClass(), captions, "facingArrowOf", at, square);
+                ui.stationCaptions().getAutonomyPointForTile(square);
+                ui.stationCaptions().getAutonomyOccupantsForTile(square);
             });
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(6);
 
             assertFalse(ui.getModel().hasAutoLayout(), "the station labels, updated after Unload, built an empty"
                 + " railway, which hasAutoLayout then answers yes about (RLV10-B1's builder, RLV11-C6)");
@@ -3444,25 +2930,23 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnUnloadWhileAnEditWaitsWritesWhatTheRailwayOwnsAndNothingElse() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        withTheDeclinedFlag((ui, declined) ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            org.traincontrol.automation.Point at = null;
+            Point at = null;
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
+            for (Point p : railway.getPoints())
             {
                 if (at != null || p.getCurrentLocomotive() == null || p.getArrivedFrom() == null) continue;
 
                 if (session.getStationIndex().squareOf(p.getName()) == null) continue;
 
-                for (org.traincontrol.automation.Point q : railway.getPoints())
+                for (Point q : railway.getPoints())
                 {
                     if (q != p && p.isSamePlaceAs(q)) at = p;
                 }
@@ -3473,11 +2957,11 @@ public class testTheImportDoorReadsAnOldFile
             // Given when the snapshot's train has none, so the road claim below always runs.
             if (at.getArrivedAlong() == null)
             {
-                for (org.traincontrol.automation.Edge into : railway.getEdges())
+                for (Edge into : railway.getEdges())
                 {
                     if (into.getEnd() == at)
                     {
-                        at.setArrivedAlong(java.util.Collections.singletonList(into));
+                        at.setArrivedAlong(Collections.singletonList(into));
 
                         break;
                     }
@@ -3486,13 +2970,13 @@ public class testTheImportDoorReadsAnOldFile
 
             final TileKey square = session.getStationIndex().squareOf(at.getName());
 
-            org.json.JSONObject railwaysPoint = null;
+            JSONObject railwaysPoint = null;
 
-            for (Object point : new org.json.JSONObject(railway.toJSON()).getJSONArray("points"))
+            for (Object point : new JSONObject(railway.toJSON()).getJSONArray("points"))
             {
-                if (at.getName().equals(((org.json.JSONObject) point).optString("name")))
+                if (at.getName().equals(((JSONObject) point).optString("name")))
                 {
-                    railwaysPoint = (org.json.JSONObject) point;
+                    railwaysPoint = (JSONObject) point;
                 }
             }
 
@@ -3506,10 +2990,10 @@ public class testTheImportDoorReadsAnOldFile
 
             assertNotNull(facing, "precondition: " + at.getName() + " is a copy with no facing");
 
-            org.json.JSONObject configuration = session.getStore().getConfiguration(inUse);
-            org.json.JSONObject points = configuration.getJSONObject("points");
+            JSONObject configuration = session.getStore().getConfiguration(inUse);
+            JSONObject points = configuration.getJSONObject("points");
 
-            org.json.JSONObject extras = points.getJSONObject(square.toString());
+            JSONObject extras = points.getJSONObject(square.toString());
 
             extras.remove("arrivedFrom");
             extras.remove("arrivedAlong");
@@ -3517,11 +3001,11 @@ public class testTheImportDoorReadsAnOldFile
 
             final String gone = square.getPage() + ":99,99";
 
-            points.put(gone, new org.json.JSONObject().put("priority", 3));
+            points.put(gone, new JSONObject().put("priority", 3));
 
             TileKey other = null;
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
+            for (Point p : railway.getPoints())
             {
                 TileKey s = p.isDestination() ? session.getStationIndex().squareOf(p.getName()) : null;
 
@@ -3534,7 +3018,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertNotNull(other, "precondition: no station without a home");
 
-            if (points.optJSONObject(other.toString()) == null) points.put(other.toString(), new org.json.JSONObject());
+            if (points.optJSONObject(other.toString()) == null) points.put(other.toString(), new JSONObject());
 
             points.getJSONObject(other.toString()).put(AutonomyBuilder.HOME_FACING, "N");
 
@@ -3543,14 +3027,14 @@ public class testTheImportDoorReadsAnOldFile
 
             railway.setMaxDelay(delayWas == 7 ? 8 : 7);
 
-            declined.set(ui, true);
+            anEditIsDeclined(ui, true);
 
-            answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
+            Answering.answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
-            org.json.JSONObject after = ui.getAutonomySession().getStore().getConfiguration(inUse);
-            org.json.JSONObject written = after.getJSONObject("points").getJSONObject(square.toString());
+            JSONObject after = ui.getAutonomySession().getStore().getConfiguration(inUse);
+            JSONObject written = after.getJSONObject("points").getJSONObject(square.toString());
 
             assertEquals(written.optString("arrivedFrom", null), side, "Stop Using Autonomy while an edit waited did not"
                 + " write " + at.getCurrentLocomotive().getName() + "'s tail side on " + square + " (RLV11-C6)");
@@ -3576,7 +3060,7 @@ public class testTheImportDoorReadsAnOldFile
                 : after.getJSONObject("globals").optInt("maxDelay", -1), delayWas == 7 ? 8 : 7, "Stop Using Autonomy"
                 + " while an edit waited dropped a setting the railway changed, which every other fold then keeps"
                 + " (RSA21-C2)");
-        });
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /**
@@ -3587,9 +3071,9 @@ public class testTheImportDoorReadsAnOldFile
     {
         TileKey square = null;
 
-        java.util.TreeSet<String> stations = new java.util.TreeSet<>();
+        TreeSet<String> stations = new TreeSet<>();
 
-        for (org.traincontrol.automation.Point point : ui.getModel().getAutoLayout().getPoints())
+        for (Point point : ui.getModel().getAutoLayout().getPoints())
         {
             if (point.isDestination()) stations.add(point.getName());
         }
@@ -3609,7 +3093,7 @@ public class testTheImportDoorReadsAnOldFile
 
         final TileKey at = square;
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(at, "priority", edit);
 
@@ -3617,7 +3101,7 @@ public class testTheImportDoorReadsAnOldFile
             {
                 session.getStore().save();
             }
-            catch (java.io.IOException e)
+            catch (IOException e)
             {
                 throw new IllegalStateException(e);
             }
@@ -3642,11 +3126,7 @@ public class testTheImportDoorReadsAnOldFile
 
         assertNotNull(was, "precondition: " + move[1] + " has no square");
 
-        org.json.JSONObject extras = session.getStore().getConfiguration(configuration).getJSONObject("points")
-            .optJSONObject(was.toString());
-
-        assertTrue(extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
-            && move[0].equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), "precondition: "
+        assertTrue(move[0].equals(trainOn(session, configuration, was)), "precondition: "
             + configuration + " does not have " + move[0] + " where it set off, " + move[1] + ", so a rebuild from it"
             + " could not tell a carried train from a rebuilt one (RLV7-C5)");
     }
@@ -3655,13 +3135,13 @@ public class testTheImportDoorReadsAnOldFile
     {
         int count = 0;
 
-        org.json.JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
+        JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
 
         if (points == null) return 0;
 
         for (String square : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(square);
+            JSONObject extras = points.optJSONObject(square);
 
             if (extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
                 && train.equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")))
@@ -3673,143 +3153,38 @@ public class testTheImportDoorReadsAnOldFile
         return count;
     }
 
-    /**
-     * Sends one standing train off along a path it would be misread on: one whose destination is the point of the path
-     * the layout's own order meets last.  It waits on a sensor nothing sets, so it stays under way holding every point
-     * of its path.  Returns its name, where it set off, where it is bound, and the thread driving it.
-     */
-    public static Object[] dispatchATrain(TrainControlUI ui, String notThis) throws Exception
+    private static String[] moveAStandingTrain(TrainControlUI ui, AutonomySession session)
     {
-        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-        final List<org.traincontrol.automation.Point> order = new ArrayList<>(railway.getPoints());
-
-        for (org.traincontrol.automation.Point standing : order)
-        {
-            final org.traincontrol.base.Locomotive train = standing.getCurrentLocomotive();
-
-            if (train == null || train.getName().equals(notThis)) continue;
-
-            for (final List<org.traincontrol.automation.Edge> path : railway.getPossiblePaths(train, false))
-            {
-                if (path == null || path.isEmpty()) continue;
-
-                org.traincontrol.automation.Point from = path.get(0).getStart();
-                org.traincontrol.automation.Point bound = path.get(path.size() - 1).getEnd();
-
-                org.traincontrol.automation.Point last = from;
-
-                for (org.traincontrol.automation.Edge e : path)
-                {
-                    if (order.indexOf(e.getEnd()) > order.indexOf(last)) last = e.getEnd();
-                }
-
-                if (last != bound || !bound.isDestination() || from == bound) continue;
-
-                Thread driving = new Thread(() -> railway.executePath(path, train, 30, null), "dispatched by the claim");
-
-                driving.setDaemon(true);
-                driving.start();
-
-                long until = System.currentTimeMillis() + 60000;
-
-                while (!railway.getActiveLocomotives().containsKey(train) && driving.isAlive()
-                    && System.currentTimeMillis() < until)
-                {
-                    Thread.sleep(50);
-                }
-
-                Thread.sleep(1000);
-
-                if (railway.getActiveLocomotives().containsKey(train) && driving.isAlive())
-                {
-                    return new Object[] {train.getName(), from.getName(), bound.getName(), driving};
-                }
-
-                driving.interrupt();
-            }
-        }
-
-        throw new AssertionError("precondition: no standing train of his could be sent along a path the old reading"
-            + " misplaces it on");
+        return moveATrain(ui, session, point -> true);
     }
 
-    static Thread startAnsweringYes(final List<String> asked, final java.util.concurrent.atomic.AtomicBoolean going)
+    /** The same, for the first standing train whose station is so. */
+    private static String[] moveATrain(TrainControlUI ui, AutonomySession session, Predicate<Point> which)
     {
-        Thread answering = new Thread(() ->
-        {
-            Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        final Layout railway = ui.getModel().getAutoLayout();
 
-            // Told to stop during the sleep, one more scan would answer the next door's dialog.
-            support.DialogWatch.untilStillGoing(going::get, 150, dialog ->
-            {
-                final JOptionPane pane = find(dialog.getContentPane(), JOptionPane.class);
-
-                if (pane == null || !handled.add(pane)) return;
-
-                asked.add(String.valueOf(pane.getMessage()));
-
-                final Object[] options = pane.getOptions();
-
-                SwingUtilities.invokeLater(() -> pane.setValue(options != null && options.length > 0
-                    ? options[0] : Integer.valueOf(JOptionPane.OK_OPTION)));
-            });
-        }, "answering yes");
-
-        answering.setDaemon(true);
-        answering.start();
-
-        return answering;
-    }
-
-    private static String[] moveAStandingTrain(TrainControlUI ui, AutonomySession session) throws Exception
-    {
-        return moveAStandingTrain(ui, session, null);
-    }
-
-    private static String[] moveAStandingTrain(TrainControlUI ui, AutonomySession session, String notThis)
-        throws Exception
-    {
-        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-        org.traincontrol.automation.Point from = null;
-        org.traincontrol.automation.Point to = null;
-
-        for (org.traincontrol.automation.Point point : railway.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null && from == null
-                && (notThis == null || !notThis.equals(point.getCurrentLocomotive().getName())))
-            {
-                from = point;
-            }
-        }
+        final Point from = firstPoint(railway, point -> point.getCurrentLocomotive() != null && which.test(point));
 
         assertNotNull(from, "precondition: no train stands on his railway");
 
-        for (org.traincontrol.automation.Point point : railway.getPoints())
-        {
-            if (to == null && point.isDestination() && point.isActive() && point.getCurrentLocomotive() == null
-                && !point.isSamePlaceAs(from) && session.getStationIndex().squareOf(point.getName()) != null)
-            {
-                to = point;
-            }
-        }
+        final Point to = firstPoint(railway, point -> point.isDestination() && point.isActive()
+            && point.getCurrentLocomotive() == null && !point.isSamePlaceAs(from)
+            && session.getStationIndex().squareOf(point.getName()) != null);
 
         assertNotNull(to, "precondition: no empty station on his railway");
 
         final String moved = from.getCurrentLocomotive().getName();
-        final String toName = to.getName();
 
-        SwingUtilities.invokeAndWait(() -> railway.moveLocomotive(moved, toName, false));
+        Components.run(() -> railway.moveLocomotive(moved, to.getName(), false));
 
-        return new String[] {moved, from.getName(), toName};
+        return new String[] {moved, from.getName(), to.getName()};
     }
 
     private static void assertStandsWhereItWasMoved(TrainControlUI ui, String[] move, String when)
     {
-        org.traincontrol.automation.Layout after = ui.getModel().getAutoLayout();
+        Layout after = ui.getModel().getAutoLayout();
 
-        org.traincontrol.automation.Point where = after.getLocomotiveLocation(ui.getModel().getLocByName(move[0]));
+        Point where = after.getLocomotiveLocation(ui.getModel().getLocByName(move[0]));
 
         assertNotNull(where, move[0] + " is off the railway " + when);
 
@@ -3830,7 +3205,7 @@ public class testTheImportDoorReadsAnOldFile
     /** Imports MT-491's file as a second configuration, asserting `inUse` still runs; the session after the import. */
     private static AutonomySession importASecondConfiguration(TrainControlUI ui, String inUse) throws Exception
     {
-        importFromTheMenu(ui, MT491, "MT-491 other");
+        SetupImport.importFromTheMenu(ui, MT491, "MT-491 other");
 
         final AutonomySession session = ui.getAutonomySession();
 
@@ -3852,30 +3227,24 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testAnImportThatCannotBeSavedDoesNotSayImported() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         if (!System.getProperty("os.name", "").startsWith("Windows")) throw new SkipException(
             "an open file refuses a write only on Windows");
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 
         final File bundle = File.createTempFile("tc-held-import", ".json");
 
         try
         {
-            onItsOwnWindow("live-snapshot", ui ->
+            SandboxedWindow.with("live-snapshot", ui ->
             {
                 AutonomySession session = ui.getAutonomySession();
 
-                java.nio.file.Files.write(bundle.toPath(), session.getStore().bundles().exportBundle(
-                    session.getStore().getActiveConfiguration()).toString().getBytes(
-                    java.nio.charset.StandardCharsets.UTF_8));
+                write(bundle, session.getStore().bundles().exportBundle(
+                    session.getStore().getActiveConfiguration()));
 
-                final File setup = (File) Reflect.method(session.getStore().getClass(), "setupFile")
-                    .invoke(session.getStore());
+                final File setup = setupFile(session);
 
-                final String[] imported = {before(I18n.t("autosetup.ui.infoImported"), "{0}"),
-                    before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")};
+                final String[] imported = {Questions.before(I18n.t("autosetup.ui.infoImported"), "{0}"),
+                    Questions.before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")};
 
                 final File[] files = {bundle, MT491};
 
@@ -3885,9 +3254,9 @@ public class testTheImportDoorReadsAnOldFile
 
                     List<String> said;
 
-                    try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(setup, "r"))
+                    try (RandomAccessFile held = new RandomAccessFile(setup, "r"))
                     {
-                        said = importFromTheMenu(ui, files[i], name);
+                        said = SetupImport.importFromTheMenu(ui, files[i], name);
                     }
 
                     assertFalse(said.stream().anyMatch(message -> message.startsWith(opening)), "an import that was not"
@@ -3899,7 +3268,7 @@ public class testTheImportDoorReadsAnOldFile
                     assertTrue(ui.getAutonomySession().getStore().getConfigurationNames().contains(name), "the import"
                         + " was not kept in memory");
 
-                    said = importFromTheMenu(ui, files[i], name);
+                    said = SetupImport.importFromTheMenu(ui, files[i], name);
 
                     assertTrue(said.stream().anyMatch(message -> message.startsWith(opening)), "an import that was saved"
                         + " did not say so: " + said);
@@ -3911,46 +3280,7 @@ public class testTheImportDoorReadsAnOldFile
         }
         finally
         {
-            putTheFolderBack(folderWas);
-
-            java.nio.file.Files.deleteIfExists(bundle.toPath());
-        }
-    }
-
-    static List<String> answeringYes(Runnable onTheEventThread) throws Exception
-    {
-        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        Thread answering = startAnsweringYes(asked, going);
-
-        final CountDownLatch done = new CountDownLatch(1);
-
-        try
-        {
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    onTheEventThread.run();
-                }
-                finally
-                {
-                    done.countDown();
-                }
-            });
-
-            assertTrue(done.await(180, TimeUnit.SECONDS), "the load did not finish; asked: " + asked);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            return new ArrayList<>(asked);
-        }
-        finally
-        {
-            going.set(false);
-
-            answering.join(1000);
+            Files.deleteIfExists(bundle.toPath());
         }
     }
 
@@ -3963,17 +3293,15 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASecondImportFacesItsTrainTheWayTheFileRanIt() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            importFromTheMenu(ui, MT491, "MT-491 facings");
+            SetupImport.importFromTheMenu(ui, MT491, "MT-491 facings");
 
             AutonomySession session = ui.getAutonomySession();
 
-            org.json.JSONObject points = session.getStore().getConfiguration("MT-491 facings").getJSONObject("points");
+            JSONObject points = session.getStore().getConfiguration("MT-491 facings").getJSONObject("points");
 
             TileKey square = null;
             String train = null;
@@ -3982,7 +3310,7 @@ public class testTheImportDoorReadsAnOldFile
 
             for (TileKey key : session.getReducer().getPoints().keySet())
             {
-                org.json.JSONObject extras = points.optJSONObject(key.toString());
+                JSONObject extras = points.optJSONObject(key.toString());
 
                 if (extras == null || !extras.has(AutonomyBuilder.LOCOMOTIVE) || !extras.has(AutonomyBuilder.FACING)) continue;
 
@@ -4007,11 +3335,11 @@ public class testTheImportDoorReadsAnOldFile
             points.getJSONObject(square.toString()).remove(AutonomyBuilder.LOCOMOTIVE);
             points.getJSONObject(square.toString()).put(AutonomyBuilder.FACING, other);
 
-            importFromTheMenu(ui, MT491, "MT-491 facings");
+            SetupImport.importFromTheMenu(ui, MT491, "MT-491 facings");
 
             session = ui.getAutonomySession();
 
-            org.json.JSONObject after = session.getStore().getConfiguration("MT-491 facings").getJSONObject("points")
+            JSONObject after = session.getStore().getConfiguration("MT-491 facings").getJSONObject("points")
                 .getJSONObject(square.toString());
 
             assertEquals(after.getJSONObject(AutonomyBuilder.LOCOMOTIVE).getString("name"), train, "precondition: the"
@@ -4032,25 +3360,18 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testASecondImportKeepsAHomeTheConfigurationHas() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         assertTrue(MT298.isFile(), "precondition: the MT-298 file is not in test/autonomy_formats");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
 
         // The locomotive is named from the file: written here, its name reads as a finding's id to the citation census.
         File homed = File.createTempFile("tc-homed-autonomy", ".json");
 
-        org.json.JSONObject file = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(MT298.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        final JSONObject file = DiskState.json(MT298);
 
         String atTunnel = null;
 
         for (int i = 0; i < file.getJSONArray("points").length(); i++)
         {
-            org.json.JSONObject point = file.getJSONArray("points").getJSONObject(i);
+            JSONObject point = file.getJSONArray("points").getJSONObject(i);
 
             if ("Tunnel".equals(point.optString("name")) && point.has("loc"))
             {
@@ -4066,24 +3387,20 @@ public class testTheImportDoorReadsAnOldFile
 
         for (int i = 0; i < file.getJSONArray("points").length(); i++)
         {
-            org.json.JSONObject point = file.getJSONArray("points").getJSONObject(i);
+            JSONObject point = file.getJSONArray("points").getJSONObject(i);
 
             if ("BottomMainB".equals(point.optString("name"))) { point.put("home", train); given = true; }
         }
 
         assertTrue(given, "precondition: the MT-298 file has no BottomMainB to give a home");
 
-        java.nio.file.Files.write(homed.toPath(), file.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        write(homed, file);
 
-        try
+        SandboxedWindow.with("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            SetupImport.importFromTheMenu(ui, homed, "MT-298 homes");
 
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            importFromTheMenu(ui[0], homed, "MT-298 homes");
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             TileKey mainB = null;
             TileKey mainC = null;
@@ -4096,20 +3413,20 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue(mainB != null && mainC != null, "precondition: no BottomMainB or BottomMainC on his railway");
 
-            org.json.JSONObject points = session.getStore().getConfiguration("MT-298 homes").getJSONObject("points");
+            JSONObject points = session.getStore().getConfiguration("MT-298 homes").getJSONObject("points");
 
             assertEquals(homesOf(points, train), Collections.singletonList(mainB.toString()), "precondition: the first"
                 + " import did not give " + train + " its home at BottomMainB");
 
             points.getJSONObject(mainB.toString()).remove("home");
 
-            if (!points.has(mainC.toString())) points.put(mainC.toString(), new org.json.JSONObject());
+            if (!points.has(mainC.toString())) points.put(mainC.toString(), new JSONObject());
 
             points.getJSONObject(mainC.toString()).put("home", train);
 
-            List<String> said = importFromTheMenu(ui[0], homed, "MT-298 homes");
+            List<String> said = SetupImport.importFromTheMenu(ui, homed, "MT-298 homes");
 
-            session = ui[0].getAutonomySession();
+            session = ui.getAutonomySession();
 
             points = session.getStore().getConfiguration("MT-298 homes").getJSONObject("points");
 
@@ -4117,17 +3434,14 @@ public class testTheImportDoorReadsAnOldFile
                 + train + " a second home, or took the one the configuration had (RLA-B2)");
 
             String kept = I18n.f("autosetup.ui.infoLegacyHomesKept",
-                org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(train));
+                WrappingOptionPaneUI.unbroken(train));
 
             assertTrue(said.stream().anyMatch(message -> message.contains(kept)), "the import did not say it kept the home"
                 + " the configuration already had for " + train + " (RLA2-C3): " + said);
-        }
-        finally
+        }, ui ->
         {
-            sandboxed.close();
-
             if (!homed.delete()) homed.deleteOnExit();
-        }
+        });
     }
 
     /**
@@ -4136,12 +3450,11 @@ public class testTheImportDoorReadsAnOldFile
      */
     private static Object[] priorityTheFileCarries(AutonomySession session, File file) throws Exception
     {
-        org.json.JSONArray points = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8)).getJSONArray("points");
+        JSONArray points = DiskState.json(file).getJSONArray("points");
 
         for (int i = 0; i < points.length(); i++)
         {
-            org.json.JSONObject point = points.getJSONObject(i);
+            JSONObject point = points.getJSONObject(i);
 
             if (point.optInt("priority", 0) == 0) continue;
 
@@ -4160,10 +3473,9 @@ public class testTheImportDoorReadsAnOldFile
     /** A station of his railway the old file names with no priority, or null. */
     private static TileKey aStationTheFileGivesNoPriority(AutonomySession session, File file) throws Exception
     {
-        org.json.JSONArray points = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8)).getJSONArray("points");
+        JSONArray points = DiskState.json(file).getJSONArray("points");
 
-        Set<String> prioritised = new java.util.HashSet<>();
+        Set<String> prioritised = new HashSet<>();
 
         for (int i = 0; i < points.length(); i++)
         {
@@ -4183,20 +3495,20 @@ public class testTheImportDoorReadsAnOldFile
     /** The priority a configuration gives a square, or null where it states none. */
     private static Integer priorityIn(AutonomySession session, String configuration, TileKey square)
     {
-        org.json.JSONObject point = session.getStore().getConfiguration(configuration).getJSONObject("points")
+        JSONObject point = session.getStore().getConfiguration(configuration).getJSONObject("points")
             .optJSONObject(square.toString());
 
         return point == null || !point.has("priority") ? null : Integer.valueOf(point.getInt("priority"));
     }
 
     /** The squares a configuration gives this train as its home. */
-    private static List<String> homesOf(org.json.JSONObject points, String train)
+    private static List<String> homesOf(JSONObject points, String train)
     {
         List<String> out = new ArrayList<>();
 
         for (String square : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(square);
+            JSONObject extras = points.optJSONObject(square);
 
             if (extras != null && train.equals(extras.optString("home", null))) out.add(square);
         }
@@ -4207,15 +3519,15 @@ public class testTheImportDoorReadsAnOldFile
     /** The locomotives a configuration has standing somewhere. */
     private static Set<String> standingIn(AutonomySession session, String configuration)
     {
-        Set<String> out = new java.util.TreeSet<>();
+        Set<String> out = new TreeSet<>();
 
-        org.json.JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
+        JSONObject points = session.getStore().getConfiguration(configuration).optJSONObject("points");
 
         if (points == null) return out;
 
         for (String square : points.keySet())
         {
-            org.json.JSONObject extras = points.optJSONObject(square);
+            JSONObject extras = points.optJSONObject(square);
 
             if (extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE))
             {
@@ -4224,330 +3536,6 @@ public class testTheImportDoorReadsAnOldFile
         }
 
         return out;
-    }
-
-    // ---------------------------------------------------------------- the door
-
-    /** What a claim does with its window: the window, or null in a cleanup when it was never built. */
-    interface OnTheWindow
-    {
-        void run(TrainControlUI ui) throws Exception;
-    }
-
-    /**
-     * A path of two legs or more away from a standing train, not under way, on a split square whose recorded side has a
-     * copy of its own other than the one it stands on; null if there is none.  The train stands at its first edge's start.
-     */
-    static List<org.traincontrol.automation.Edge> aPathAwayFromASplitSquare(AutonomySession session,
-        org.traincontrol.automation.Layout railway)
-    {
-        for (org.traincontrol.automation.Point p : railway.getPoints())
-        {
-            org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
-
-            if (l == null || p.getArrivedFrom() == null || railway.runs().isAlreadyUnderway(l)) continue;
-
-            TileKey square = session.getStationIndex().squareOf(p.getName());
-
-            if (square == null) continue;
-
-            org.traincontrol.automationui.TilePorts.Side came = null;
-
-            for (org.traincontrol.automationui.TilePorts.Side s : org.traincontrol.automationui.TilePorts.Side.values())
-            {
-                if (s.name().equals(p.getArrivedFrom())) came = s;
-            }
-
-            if (came == null) continue;
-
-            org.traincontrol.automation.Point target = session.trains().copyFacing(square, came, railway);
-
-            if (target == null || target == p) continue;
-
-            for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(l, false))
-            {
-                if (candidate != null && candidate.size() >= 2 && candidate.get(0).getStart() == p) return candidate;
-            }
-        }
-
-        return null;
-    }
-
-    /** What a claim does with its window and the flag a declined setup edit raises. */
-    interface WithTheFlag
-    {
-        void run(TrainControlUI ui, Reflect.RunField declined) throws Exception;
-    }
-
-    /** A claim on its own window over the live snapshot; the declined-edit flag is lowered after, whatever it does. */
-    static void withTheDeclinedFlag(WithTheFlag claim) throws Exception
-    {
-        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-
-        onItsOwnWindow("live-snapshot", ui -> claim.run(ui, declined), ui ->
-        {
-            if (ui != null) declined.set(ui, false);
-        });
-    }
-
-    /** A claim on its own window over a sandboxed copy of the scenario. */
-    static void onItsOwnWindow(String scenario, OnTheWindow claim) throws Exception
-    {
-        onItsOwnWindow(scenario, claim, ui -> { });
-    }
-
-    /** The same, with the claim's own cleanup, run before the window and the sandbox are closed whatever it does. */
-    static void onItsOwnWindow(String scenario, OnTheWindow claim, OnTheWindow cleanup) throws Exception
-    {
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        TrainControlUI ui = null;
-
-        try
-        {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor(scenario))).simulated();
-
-            ui = sandboxed.hold(openTheWindow());
-
-            claim.run(ui);
-        }
-        finally
-        {
-            try
-            {
-                cleanup.run(ui);
-            }
-            finally
-            {
-                sandboxed.close();
-            }
-        }
-    }
-
-    /** The main window over the sandbox, settled. */
-    static TrainControlUI openTheWindow() throws Exception
-    {
-        MarklinControlStation model = support.TestStation.simulatedInDebug();
-
-        final TrainControlUI[] made = new TrainControlUI[1];
-
-        SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-
-        support.SandboxedWindow.wire(made[0], model);
-
-        final CountDownLatch settled = new CountDownLatch(1);
-
-        made[0].whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        assertNotNull(made[0].getAutonomyViewerPanel(), "precondition: the window has no autonomy panel to import from");
-
-        return made[0];
-    }
-
-    /**
-     * Presses Import on the Autonomy menu's panel and answers everything it asks: the file, the name, Yes to the
-     * question about a configuration of that name, and OK to every message.  Returns the message texts, in order.
-     */
-    static List<String> importFromTheMenu(TrainControlUI ui, File file, String name) throws Exception
-    {
-        return importFromTheMenu(ui, file, name, Collections.<String>emptySet());
-    }
-
-    /** The same, answering No where the question is one of these. */
-    private static List<String> importFromTheMenu(TrainControlUI ui, File file, String name, Set<String> no)
-        throws Exception
-    {
-        return importFromTheMenu(ui, file, name, no, null);
-    }
-
-    /** The same, with the height of each message's window put in `heights`, in the order of what it said (OB-349). */
-    static List<String> importFromTheMenu(TrainControlUI ui, File file, String name, List<Integer> heights)
-        throws Exception
-    {
-        return importFromTheMenu(ui, file, name, Collections.<String>emptySet(), heights);
-    }
-
-    private static List<String> importFromTheMenu(TrainControlUI ui, File file, String name, Set<String> no,
-        List<Integer> heights) throws Exception
-    {
-        Answerer answerer = pressImport(ui, file, name, no);
-
-        if (heights != null) heights.addAll(answerer.heights);
-
-        assertTrue(answerer.chose, "precondition: the import never showed the file chooser");
-        assertTrue(answerer.named, "precondition: the import never asked for the configuration's name");
-
-        return new ArrayList<>(answerer.said);
-    }
-
-    /** Presses Import and answers whatever it asks, as above, where it may refuse before it asks anything. */
-    private static Answerer pressImport(TrainControlUI ui, File file, String name, Set<String> no) throws Exception
-    {
-        Answerer answerer = new Answerer(file.getAbsoluteFile(), name, no);
-
-        Thread answering = new Thread(answerer, "import door answerer");
-
-        answering.setDaemon(true);
-        answering.start();
-
-        final CountDownLatch done = new CountDownLatch(1);
-
-        try
-        {
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    ui.getAutonomyViewerPanel().importConfiguration();
-                }
-                finally
-                {
-                    done.countDown();
-                }
-            });
-
-            assertTrue(done.await(180, TimeUnit.SECONDS), "the import did not finish; showing: " + answerer.said);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            return answerer;
-        }
-        finally
-        {
-            answerer.running = false;
-
-            answering.join(5000);
-        }
-    }
-
-    /** Answers the import's dialogs as they appear. */
-    private static final class Answerer implements Runnable
-    {
-        private final File file;
-        private final String name;
-        private final Set<String> no;
-        private final List<String> said = Collections.synchronizedList(new ArrayList<>());
-        private final List<Integer> heights = Collections.synchronizedList(new ArrayList<>());
-        private final List<support.PopupShape> shapes = Collections.synchronizedList(new ArrayList<>());
-        private final Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        private volatile boolean running = true;
-        private volatile boolean chose = false;
-        private volatile boolean named = false;
-
-        Answerer(File file, String name, Set<String> no)
-        {
-            this.file = file;
-            this.name = name;
-            this.no = no;
-        }
-
-        @Override
-        public void run()
-        {
-            // Told to stop while asleep: the next import's dialogs are not this one's to answer (OB-323).
-            support.DialogWatch.untilStillGoing(() -> running, 150, dialog ->
-            {
-                Container content = dialog.getContentPane();
-
-                final JFileChooser chooser = find(content, JFileChooser.class);
-
-                if (chooser != null)
-                {
-                    if (!handled.add(chooser)) return;
-
-                    chose = true;
-
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        chooser.setSelectedFile(file);
-                        chooser.approveSelection();
-                    });
-
-                    return;
-                }
-
-                final JOptionPane pane = find(content, JOptionPane.class);
-
-                if (pane == null || !handled.add(pane)) return;
-
-                final String text = textOf(pane.getMessage());
-
-                if (I18n.t("autosetup.ui.promptImportName").equals(text))
-                {
-                    named = true;
-
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        pane.setInputValue(name);
-                        pane.setValue(Integer.valueOf(JOptionPane.OK_OPTION));
-                    });
-
-                    return;
-                }
-
-                said.add(text);
-                heights.add(dialog.getHeight());
-                shapes.add(support.PopupShape.of(pane));
-
-                final Object[] options = pane.getOptions();
-
-                final int answer = no.contains(text) ? 1 : 0;
-
-                SwingUtilities.invokeLater(() -> pane.setValue(options != null && options.length > answer
-                    ? options[answer] : Integer.valueOf(JOptionPane.OK_OPTION)));
-            });
-        }
-    }
-
-    /**
-     * What a message says: its text or, for a panel message (OB-349), each label and list line in it, one to a line.
-     */
-    static String textOf(Object message)
-    {
-        if (!(message instanceof Component)) return String.valueOf(message);
-
-        StringBuilder text = new StringBuilder();
-
-        textOf((Component) message, text);
-
-        return text.toString();
-    }
-
-    private static void textOf(Component component, StringBuilder text)
-    {
-        if (component instanceof javax.swing.JLabel)
-        {
-            text.append(String.valueOf(((javax.swing.JLabel) component).getText()).replaceAll("<[^>]*>", "")
-                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")).append('\n');
-        }
-
-        // A Details area (DetailsArea) and the sentence above it are text areas
-        if (component instanceof javax.swing.text.JTextComponent)
-        {
-            text.append(((javax.swing.text.JTextComponent) component).getText()).append('\n');
-        }
-
-        if (component instanceof javax.swing.JList)
-        {
-            javax.swing.ListModel<?> lines = ((javax.swing.JList<?>) component).getModel();
-
-            for (int at = 0; at < lines.getSize(); at++) text.append(lines.getElementAt(at)).append('\n');
-        }
-
-        if (component instanceof Container)
-        {
-            for (Component child : ((Container) component).getComponents()) textOf(child, text);
-        }
-    }
-
-    /** The first component of a type inside a container, however deep. */
-    private static <T> T find(Container container, Class<T> type)
-    {
-        return support.Components.inside(container, type);
     }
 
     // ---------------------------------------------------------------- what it said
@@ -4644,12 +3632,6 @@ public class testTheImportDoorReadsAnOldFile
         return lines;
     }
 
-    /** The text of a sentence before a placeholder. */
-    static String before(String sentence, String placeholder)
-    {
-        return sentence.substring(0, sentence.indexOf(placeholder)).trim();
-    }
-
     /** The text of a sentence after a placeholder, up to its first full stop or comma. */
     private static String between(String sentence, String placeholder)
     {
@@ -4680,83 +3662,42 @@ public class testTheImportDoorReadsAnOldFile
         return I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", chosen);
     }
 
-    /** The setup file as the store last saved it - what the next start reads. */
-    private static org.json.JSONObject setupOnDisk(AutonomySession session) throws Exception
+    /** A configuration, the names of all of them, and the setup on disk. */
+    private static List<String> setupNow(AutonomySession session, String configuration) throws Exception
     {
-        File file = (File) Reflect.method(session.getStore().getClass(), "setupFile").invoke(session.getStore());
-
-        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        return Arrays.asList(session.getStore().getConfiguration(configuration).toString(),
+            session.getStore().getConfigurationNames().toString(), setupOnDisk(session).toString());
     }
 
-    /** The chooser remembers the folder a file was chosen in; put the operator's back. */
-    static void putTheFolderBack(String folderWas)
+    /** All of that still stands; `changed` says what it means that the configuration does not. */
+    private static void assertTheSetupIs(List<String> before, AutonomySession session, String configuration,
+        String changed)
+        throws Exception
     {
-        support.SandboxedWindow.putTheFolderBack(folderWas);
+        final List<String> now = setupNow(session, configuration);
+
+        assertEquals(now.get(0), before.get(0), changed);
+        assertEquals(now.get(1), before.get(1), "an import refused left a configuration behind");
+        assertEquals(now.get(2), before.get(2), "an import refused changed the setup on disk");
+    }
+
+    /** The setup file as the store last saved it - what the next start reads. */
+    private static JSONObject setupOnDisk(AutonomySession session) throws Exception
+    {
+        return DiskState.json(setupFile(session));
+    }
+
+    private static File setupFile(AutonomySession session)
+    {
+        return Reflect.call(session.getStore().getClass(), session.getStore(), "setupFile");
+    }
+
+    private static void write(File file, JSONObject content) throws IOException
+    {
+        Files.write(file.toPath(), content.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     // ---------------------------------------------------------------- the log
-
-    /** What the model has logged since this class was loaded - every line the operator's log shows. */
-    private static final StringBuilder LOGGED = new StringBuilder();
-
-    /** The same, entry by entry: the main window's log puts each on top whole. */
-    private static final List<String> ENTRIES = new ArrayList<>();
-
-    /**
-     * Held here: java.util.logging keeps loggers only weakly, so a handler on one nothing else holds can be dropped by
-     * a GC.
-     */
-    private static final java.util.logging.Logger MODEL_LOG = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-
-    static
-    {
-        MODEL_LOG.addHandler(
-            new java.util.logging.Handler()
-            {
-                @Override
-                public void publish(java.util.logging.LogRecord record)
-                {
-                    synchronized (LOGGED)
-                    {
-                        LOGGED.append(record.getMessage()).append('\n');
-
-                        ENTRIES.add(record.getMessage());
-                    }
-                }
-
-                @Override
-                public void flush()
-                {
-                }
-
-                @Override
-                public void close()
-                {
-                }
-            });
-    }
-
-    /** What the model has logged, entry by entry, once the event thread has caught up. */
-    static List<String> loggedEntries() throws Exception
-    {
-        logged();
-
-        synchronized (LOGGED)
-        {
-            return new ArrayList<>(ENTRIES);
-        }
-    }
-
-    static String logged() throws Exception
-    {
-        for (int turn = 0; turn < 3; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        synchronized (LOGGED)
-        {
-            return LOGGED.toString();
-        }
-    }
 
     /**
      * A train the run moved onto a station is still on it after that station is renamed from the diagram's setup menu:
@@ -4767,9 +3708,7 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testARenameAfterARunKeepsTheTrainOnTheStation() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
@@ -4783,7 +3722,7 @@ public class testTheImportDoorReadsAnOldFile
 
             final String renamed = "RSA4 renamed station";
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 session.stations().setPointName(square, renamed);
 
@@ -4792,7 +3731,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue(ui.getModel().getAutoLayout() != before, "precondition: the rename rebuilt nothing");
 
-            org.traincontrol.automation.Point where = ui.getModel().getAutoLayout().getLocomotiveLocation(
+            Point where = ui.getModel().getAutoLayout().getLocomotiveLocation(
                 ui.getModel().getLocByName(move[0]));
 
             assertNotNull(where, move[0] + " is off the railway after its station was renamed (RSA4-A1)");
@@ -4815,43 +3754,31 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testClearEmptiesTheTimetableTheConfigurationKeeps() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final AutonomySession session = ui.getAutonomySession();
 
             String kept = session.fold().getGlobal("timetable");
 
-            assertTrue(kept != null && new org.json.JSONArray(kept).length() > 0, "precondition: his railway keeps no"
+            assertTrue(kept != null && new JSONArray(kept).length() > 0, "precondition: his railway keeps no"
                 + " timetable: " + kept);
 
-            startAnsweringYes(asked, going);
-
-            SwingUtilities.invokeAndWait(() -> ui.timetableTab().clearTimetable());
-
-            long until = System.currentTimeMillis() + 10000;
-
-            while (System.currentTimeMillis() < until && !ui.getModel().getAutoLayout().getTimetable().isEmpty())
+            try (Answering answering = Answering.start(question -> null))
             {
-                Thread.sleep(50);
+                Components.run(ui.timetableTab()::clearTimetable);
+
+                Settle.until(() -> ui.getModel().getAutoLayout().getTimetable().isEmpty(), 10000);
+
+                assertTrue(ui.getModel().getAutoLayout().getTimetable().isEmpty(), "precondition: Clear did not clear the"
+                    + " running timetable; asked: " + answering.asked());
+
+                Components.drain(6);
+
+                String after = session.fold().getGlobal("timetable");
+
+                assertTrue(after == null || new JSONArray(after).length() == 0, "Clear left the timetable the"
+                    + " configuration keeps, which comes back with a page ticked out of autonomy (RSA5-C1): " + after);
             }
-
-            assertTrue(ui.getModel().getAutoLayout().getTimetable().isEmpty(), "precondition: Clear did not clear the"
-                + " running timetable; asked: " + asked);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            String after = session.fold().getGlobal("timetable");
-
-            assertTrue(after == null || new org.json.JSONArray(after).length() == 0, "Clear left the timetable the"
-                + " configuration keeps, which comes back with a page ticked out of autonomy (RSA5-C1): " + after);
-        }, ui ->
-        {
-            going.set(false);
         });
     }
 
@@ -4861,8 +3788,7 @@ public class testTheImportDoorReadsAnOldFile
     private static void assertTheFileHasItWhereItWasMoved(File folder, String configuration, AutonomySession naming,
         String[] move, String when) throws Exception
     {
-        org.traincontrol.automationui.AutonomyCompanionStore onDisk =
-            new org.traincontrol.automationui.AutonomyCompanionStore(folder);
+        AutonomyCompanionStore onDisk = new AutonomyCompanionStore(folder);
 
         onDisk.load();
 
@@ -4870,10 +3796,10 @@ public class testTheImportDoorReadsAnOldFile
 
         assertNotNull(to, "precondition: " + move[2] + " has no square");
 
-        org.json.JSONObject points = onDisk.getConfiguration(configuration) == null ? null
+        JSONObject points = onDisk.getConfiguration(configuration) == null ? null
             : onDisk.getConfiguration(configuration).optJSONObject("points");
 
-        org.json.JSONObject extras = points == null ? null : points.optJSONObject(to.toString());
+        JSONObject extras = points == null ? null : points.optJSONObject(to.toString());
 
         assertTrue(extras != null && extras.has(AutonomyBuilder.LOCOMOTIVE)
             && move[0].equals(extras.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), "the file the next"
@@ -4882,19 +3808,19 @@ public class testTheImportDoorReadsAnOldFile
     }
 
     /** A copy of a railway's folder, in a temporary folder of its own, for a test that needs another railway. */
-    private static File aCopyOf(File folder) throws java.io.IOException
+    private static File aCopyOf(File folder) throws IOException
     {
-        final java.nio.file.Path from = folder.toPath();
-        final java.nio.file.Path to = java.nio.file.Files.createTempDirectory("tc-another-railway");
+        final Path from = folder.toPath();
+        final Path to = Files.createTempDirectory("tc-another-railway");
 
-        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(from))
+        try (Stream<Path> walk = Files.walk(from))
         {
-            for (java.nio.file.Path each : (Iterable<java.nio.file.Path>) walk::iterator)
+            for (Path each : (Iterable<Path>) walk::iterator)
             {
-                java.nio.file.Path target = to.resolve(from.relativize(each).toString());
+                Path target = to.resolve(from.relativize(each).toString());
 
-                if (java.nio.file.Files.isDirectory(each)) java.nio.file.Files.createDirectories(target);
-                else java.nio.file.Files.copy(each, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                if (Files.isDirectory(each)) Files.createDirectories(target);
+                else Files.copy(each, target, StandardCopyOption.REPLACE_EXISTING);
             }
         }
 
@@ -4906,11 +3832,11 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (copy == null || !copy.exists()) return;
 
-        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(copy.toPath()))
+        try (Stream<Path> walk = Files.walk(copy.toPath()))
         {
-            walk.sorted(java.util.Comparator.reverseOrder()).map(java.nio.file.Path::toFile).forEach(File::delete);
+            walk.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
         }
-        catch (java.io.IOException e)
+        catch (IOException e)
         {
             // a temporary folder left behind is the system's to clear
         }
@@ -4926,24 +3852,11 @@ public class testTheImportDoorReadsAnOldFile
     @Test
     public void testADeletedPageLeavesNothingBehindInTheFile() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final File[] folder = new File[1];
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
-        final java.util.concurrent.atomic.AtomicBoolean answering = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        Thread answers = null;
-
-        try
+        SandboxedWindow.with("live-snapshot", copy -> folder[0] = copy.getFolder(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            AutonomySession session = ui[0].getAutonomySession();
+            AutonomySession session = ui.getAutonomySession();
 
             final String inUse = session.getStore().getActiveConfiguration();
 
@@ -4952,51 +3865,35 @@ public class testTheImportDoorReadsAnOldFile
             assertTrue(onThePage(session.getStore().getConfiguration(inUse), going) > 0, "precondition: " + inUse
                 + " holds nothing on " + going);
 
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
-            org.traincontrol.automation.Point from = null;
-            org.traincontrol.automation.Point to = null;
+            final Predicate<Point> stays = point -> point.getSquare() != null && !point.getSquare().startsWith(going
+                + ":");
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                if (p.getSquare() == null || p.getSquare().startsWith(going + ":")) continue;
-
-                if (from == null && p.getCurrentLocomotive() != null) from = p;
-            }
+            final Point from = firstPoint(railway, point -> stays.test(point) && point.getCurrentLocomotive() != null);
 
             assertNotNull(from, "precondition: no train stands off " + going);
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                if (p.getSquare() == null || p.getSquare().startsWith(going + ":")) continue;
-
-                if (to == null && p.isDestination() && p.isActive() && p.getCurrentLocomotive() == null
-                    && !p.isSamePlaceAs(from) && session.getStationIndex().squareOf(p.getName()) != null)
-                {
-                    to = p;
-                }
-            }
+            final Point to = firstPoint(railway, point -> stays.test(point) && point.isDestination() && point.isActive()
+                && point.getCurrentLocomotive() == null && !point.isSamePlaceAs(from)
+                && session.getStationIndex().squareOf(point.getName()) != null);
 
             assertNotNull(to, "precondition: no empty station off " + going);
 
             final String moved = from.getCurrentLocomotive().getName();
             final String toName = to.getName();
             final TileKey toSquare = session.getStationIndex().squareOf(toName);
-            final boolean[] done = new boolean[1];
+            assertTrue(Components.onTheEventThread(() -> railway.moveLocomotive(moved, toName, false)), "precondition:"
+                + " " + moved + " was not moved to " + toName);
 
-            SwingUtilities.invokeAndWait(() -> done[0] = railway.moveLocomotive(moved, toName, false));
+            List<Edge> path = null;
+            Locomotive driving = null;
 
-            assertTrue(done[0], "precondition: " + moved + " was not moved to " + toName);
-
-            java.util.List<org.traincontrol.automation.Edge> path = null;
-            org.traincontrol.base.Locomotive driving = null;
-
-            for (org.traincontrol.automation.Point p : railway.getPoints())
+            for (Point p : railway.getPoints())
             {
                 if (path != null || p.getCurrentLocomotive() == null) continue;
 
-                java.util.List<java.util.List<org.traincontrol.automation.Edge>> paths =
-                    railway.getPossiblePaths(p.getCurrentLocomotive(), false);
+                List<List<Edge>> paths = railway.getPossiblePaths(p.getCurrentLocomotive(), false);
 
                 if (paths != null && !paths.isEmpty())
                 {
@@ -5007,88 +3904,56 @@ public class testTheImportDoorReadsAnOldFile
 
             assertNotNull(path, "precondition: no train on the railway has a path to capture");
 
-            final org.traincontrol.automation.TimetablePath entry =
-                new org.traincontrol.automation.TimetablePath(driving, path, 0L);
+            final TimetablePath entry = new TimetablePath(driving, path, 0L);
 
-            SwingUtilities.invokeAndWait(() -> railway.getTimetable().add(entry));
+            Components.run(() -> railway.getTimetable().add(entry));
 
             final int entries = railway.getTimetable().size();
 
-            java.lang.reflect.Field list = Reflect.field(TrainControlUI.class, "LayoutList");
+            final JComboBox<?> pages = MainWindow.part(ui, "LayoutList");
 
-            final javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) list.get(ui[0]);
-
-            SwingUtilities.invokeAndWait(() -> pages.setSelectedItem(going));
+            Components.run(() -> pages.setSelectedItem(going));
 
             assertEquals(String.valueOf(pages.getSelectedItem()), going, "precondition: " + going + " is not the page"
                 + " shown");
 
-            java.lang.reflect.Method delete = Reflect.method(TrainControlUI.class,
-                "deleteLayoutMenuItemActionPerformed", java.awt.event.ActionEvent.class);
-
-            answers = startAnsweringYes(asked, answering);
-
-            SwingUtilities.invokeAndWait(() ->
+            try (Answering answering = Answering.start(question -> null))
             {
-                try
-                {
-                    delete.invoke(ui[0], (Object) null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+                Components.run(() -> MainWindow.press(ui, "deleteLayoutMenuItemActionPerformed"));
 
-            long until = System.currentTimeMillis() + 30000;
+                Settle.until(() -> !ui.getModel().getLayoutList().contains(going), 30000);
 
-            while (ui[0].getModel().getLayoutList().contains(going) && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(200);
+                Components.drain(10);
+
+                assertFalse(ui.getModel().getLayoutList().contains(going), "precondition: " + going + " was not"
+                    + " deleted: " + answering.asked());
+
+                final AutonomyCompanionStore onDisk = new AutonomyCompanionStore(folder[0]);
+
+                onDisk.load();
+
+                assertEquals(onThePage(onDisk.getConfiguration(inUse), going), 0, "the file the next start reads still"
+                    + " holds "
+                    + going + "'s trains and settings after the page was deleted - the fold behind the reset wrote"
+                    + " them back (RSA22-C2, MT-176)");
+
+                assertTrue(moved.equals(trainOn(onDisk.getConfiguration(inUse), toSquare)), "the file the next"
+                    + " start reads does not have " + moved + " where the run left it, " + toSquare + ", after a page was"
+                    + " deleted (RSA23-C3)");
+
+                JSONObject globals = onDisk.getConfiguration(inUse).optJSONObject("globals");
+
+                assertEquals(globals == null || !globals.has("timetable") ? 0 : globals.getJSONArray("timetable").length(),
+                    entries, "the file the next start reads lost the timetable the run captured after a page was deleted"
+                    + " (RSA23-C3)");
             }
-
-            for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            assertFalse(ui[0].getModel().getLayoutList().contains(going), "precondition: " + going + " was not deleted: "
-                + asked);
-
-            org.traincontrol.automationui.AutonomyCompanionStore onDisk =
-                new org.traincontrol.automationui.AutonomyCompanionStore(sandboxed.sandbox().getFolder());
-
-            onDisk.load();
-
-            assertEquals(onThePage(onDisk.getConfiguration(inUse), going), 0, "the file the next start reads still holds "
-                + going + "'s trains and settings after the page was deleted - the fold behind the reset wrote them back"
-                + " (RSA22-C2, MT-176)");
-
-            org.json.JSONObject there = onDisk.getConfiguration(inUse).getJSONObject("points")
-                .optJSONObject(toSquare.toString());
-
-            assertTrue(there != null && there.has(AutonomyBuilder.LOCOMOTIVE)
-                && moved.equals(there.getJSONObject(AutonomyBuilder.LOCOMOTIVE).optString("name")), "the file the next"
-                + " start reads does not have " + moved + " where the run left it, " + toSquare + ", after a page was"
-                + " deleted (RSA23-C3)");
-
-            org.json.JSONObject globals = onDisk.getConfiguration(inUse).optJSONObject("globals");
-
-            assertEquals(globals == null || !globals.has("timetable") ? 0 : globals.getJSONArray("timetable").length(),
-                entries, "the file the next start reads lost the timetable the run captured after a page was deleted"
-                + " (RSA23-C3)");
-        }
-        finally
-        {
-            answering.set(false);
-
-            if (answers != null) answers.join(5000);
-
-            sandboxed.close();
-        }
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     /** How many squares of a configuration are on the page by that name. */
-    private static int onThePage(org.json.JSONObject configuration, String page)
+    private static int onThePage(JSONObject configuration, String page)
     {
-        org.json.JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
+        JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
 
         int count = 0;
 
@@ -5106,6 +3971,6 @@ public class testTheImportDoorReadsAnOldFile
     /** Rebuilds the track diagram without bringing its tab forward. */
     private static void redraw(TrainControlUI ui)
     {
-        Reflect.call(TrainControlUI.class, ui, "initializeTrackDiagram", false);
+        Components.run(() -> MainWindow.call(ui, "initializeTrackDiagram", false));
     }
 }

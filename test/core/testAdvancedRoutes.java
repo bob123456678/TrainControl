@@ -1,28 +1,43 @@
 package core;
 
-import java.util.LinkedList;
-import org.traincontrol.base.NodeRouteCommand;
-import org.traincontrol.base.NodeOr;
-import org.traincontrol.base.NodeAnd;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import org.traincontrol.base.NodeExpression;
-import org.traincontrol.base.Accessory;
-import org.traincontrol.base.Route;
-import org.traincontrol.base.RouteCommand;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.MarklinLocomotive;
-import org.traincontrol.marklin.MarklinRoute;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
+import static org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD;
+import static org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD;
+import org.traincontrol.base.NodeAnd;
+import org.traincontrol.base.NodeExpression;
+import org.traincontrol.base.NodeGroup;
+import org.traincontrol.base.NodeOr;
+import org.traincontrol.base.NodeRouteCommand;
+import org.traincontrol.base.RemoteDeviceCollection;
+import org.traincontrol.base.Route;
+import org.traincontrol.base.RouteCapture;
+import org.traincontrol.base.RouteCommand;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.marklin.udp.CS2Message;
+import org.traincontrol.util.I18n;
+import support.LogTap;
 import support.Reflect;
-import support.Settle;
 import static support.Settle.until;
+import support.TestStation;
 
 /**
  * Conditional routes that act on locomotives, and multi-units inside them.
@@ -62,10 +77,12 @@ public class testAdvancedRoutes
     private static final String[] TEST_LOCS = {
         "AR solo", "AR head", "AR member", "AR other" };
 
+    private static final MarklinRoute.s88Triggers ON_OCCUPIED = MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
     }
 
@@ -116,9 +133,9 @@ public class testAdvancedRoutes
      */
     private static void pulseFeedback(int address) throws InterruptedException
     {
-        model.setFeedbackState(Integer.toString(address), false);
+        setSensor(address, false);
         Thread.sleep(400);
-        model.setFeedbackState(Integer.toString(address), true);
+        setSensor(address, true);
         Thread.sleep(1500);
     }
 
@@ -126,7 +143,7 @@ public class testAdvancedRoutes
     private static void prepareFeedback(int address)
     {
         model.newFeedback(address, null);
-        model.setFeedbackState(Integer.toString(address), false);
+        setSensor(address, false);
     }
 
     /** A locomotive with its test function off, created fresh if it does not exist. */
@@ -159,19 +176,67 @@ public class testAdvancedRoutes
         return head;
     }
 
-    /**
-     * Builds an enabled route: fire FUNCTION on the named locomotive when triggerS88 goes clear then
-     * occupied, provided the condition holds.
-     */
-    private static MarklinRoute functionRoute(String routeName, int routeId, String locName,
-        int triggerS88, List<RouteCommand> conditions)
+    /** An armed route that turns FUNCTION on when the sensor becomes occupied, provided every condition holds. */
+    private static MarklinRoute functionRoute(String routeName, int routeId, MarklinLocomotive loc, int triggerS88,
+        RouteCommand... conditions) throws InterruptedException
     {
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandFunction(locName, FUNCTION, true));
+        return armed(routeName, routeId, triggerS88, ON_OCCUPIED, functionOn(loc), conditions);
+    }
 
-        return new MarklinRoute(model, routeName, routeId, commands, triggerS88,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true,
-            conditions == null ? null : NodeExpression.fromList(conditions));
+    /** A route armed on its sensor, its monitor thread given time to reach its wait; the claim disables it. */
+    private static MarklinRoute armed(String routeName, int routeId, int triggerS88, MarklinRoute.s88Triggers when,
+        RouteCommand command, RouteCommand... conditions) throws InterruptedException
+    {
+        MarklinRoute route = new MarklinRoute(model, routeName, routeId, commands(command), triggerS88, when, true,
+            NodeExpression.fromList(Arrays.asList(conditions)));
+
+        Thread.sleep(600);
+
+        return route;
+    }
+
+    private static RouteCommand functionOn(MarklinLocomotive loc)
+    {
+        return RouteCommand.RouteCommandFunction(loc.getName(), FUNCTION, true);
+    }
+
+    /** The command that throws the MM2 switch at the address. */
+    private static RouteCommand turn(int address)
+    {
+        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
+    }
+
+    /** One `turn` for each of `count` switches from `first` on. */
+    private static List<RouteCommand> turnEach(int first, int count)
+    {
+        List<RouteCommand> turns = new ArrayList<>();
+
+        for (int i = 0; i < count; i++) turns.add(turn(first + i));
+
+        return turns;
+    }
+
+    /** The commands as a list a route may take commands out of. */
+    private static List<RouteCommand> commands(RouteCommand... commands)
+    {
+        return new ArrayList<>(Arrays.asList(commands));
+    }
+
+    /** Puts a route in the model, run by hand only. */
+    private static void addRoute(String name, List<RouteCommand> commands)
+    {
+        model.newRoute(name, commands, 0, ON_OCCUPIED, false, null);
+    }
+
+    private static void setSensor(int address, boolean occupied)
+    {
+        model.setFeedbackState(Integer.toString(address), occupied);
+    }
+
+    /** Whether the route condition "this locomotive is at this sensor" holds now. */
+    private static boolean isAt(MarklinLocomotive loc, int s88)
+    {
+        return Route.evaluate(RouteCommand.RouteCommandAutoLocomotive(loc.getName(), s88), model);
     }
 
     // The autoloc condition driving a function command
@@ -193,11 +258,9 @@ public class testAdvancedRoutes
 
         for (String[] pair : same)
         {
-            org.traincontrol.base.RouteCommand canonical =
-                org.traincontrol.base.RouteCommand.fromLine(pair[0], false);
+            RouteCommand canonical = RouteCommand.fromLine(pair[0], false);
 
-            org.traincontrol.base.RouteCommand typed =
-                org.traincontrol.base.RouteCommand.fromLine(pair[1], false);
+            RouteCommand typed = RouteCommand.fromLine(pair[1], false);
 
             assertNotNull(canonical, "the canonical spelling \"" + pair[0] + "\" no longer parses,"
                 + " so this test is not about case at all");
@@ -211,7 +274,7 @@ public class testAdvancedRoutes
         }
 
         // AND THE ONE THAT WAS ALREADY FORGIVING, so this cannot pass by everything becoming strict.
-        assertNotNull(org.traincontrol.base.RouteCommand.fromLine("feedback 12,1", false),
+        assertNotNull(RouteCommand.fromLine("feedback 12,1", false),
             "Feedback stopped accepting lower case, which is the direction this ruling did NOT go");
     }
 
@@ -263,6 +326,7 @@ public class testAdvancedRoutes
         assertNull(model.getAccessoryByAddressIfPresent(address, proto),
             "the second evaluation registered it, so the guard is on one branch only");
     }
+
     /**
      * The arrangement this file exists for: fire a function when a particular locomotive reaches a
      * particular sensor.
@@ -282,17 +346,11 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        List<RouteCommand> conditions = new ArrayList<>();
-        conditions.add(RouteCommand.RouteCommandAutoLocomotive(loc.getName(), stationS88));
-
-        MarklinRoute route = functionRoute("AR function on arrival", ROUTE_ID_BASE,
-            loc.getName(), triggerS88, conditions);
+        MarklinRoute route = functionRoute("AR function on arrival", ROUTE_ID_BASE, loc, triggerS88,
+            RouteCommand.RouteCommandAutoLocomotive(loc.getName(), stationS88));
 
         try
         {
-            // Let the monitor thread reach its blocking wait
-            Thread.sleep(600);
-
             assertNull(model.getAutoLayout().getLocomotiveLocation(loc),
                 "precondition: the locomotive is not on the graph, so the condition is unsatisfied");
 
@@ -305,8 +363,7 @@ public class testAdvancedRoutes
             assertTrue(model.getAutoLayout().moveLocomotive(loc.getName(), "AR_AtSensor", false),
                 "precondition: the locomotive is placed at the station");
 
-            assertTrue(Route.evaluate(
-                RouteCommand.RouteCommandAutoLocomotive(loc.getName(), stationS88), model),
+            assertTrue(isAt(loc, stationS88),
                 "precondition: the condition is now satisfiable");
 
             pulseFeedback(triggerS88);
@@ -338,16 +395,11 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        List<RouteCommand> conditions = new ArrayList<>();
-        conditions.add(RouteCommand.RouteCommandAutoLocomotive(loc.getName(), expectedS88));
-
-        MarklinRoute route = functionRoute("AR function wrong sensor", ROUTE_ID_BASE + 1,
-            loc.getName(), triggerS88, conditions);
+        MarklinRoute route = functionRoute("AR function wrong sensor", ROUTE_ID_BASE + 1, loc, triggerS88,
+            RouteCommand.RouteCommandAutoLocomotive(loc.getName(), expectedS88));
 
         try
         {
-            Thread.sleep(600);
-
             assertTrue(model.getAutoLayout().moveLocomotive(loc.getName(), "AR_Elsewhere", false),
                 "precondition: the locomotive is on the graph, but at the other station");
 
@@ -388,13 +440,10 @@ public class testAdvancedRoutes
         assertFalse(head.getF(FUNCTION), "precondition: the head's function is off");
         assertFalse(member.getF(FUNCTION), "precondition: the member's function is off");
 
-        MarklinRoute route = functionRoute("AR consist function", ROUTE_ID_BASE + 2,
-            head.getName(), triggerS88, null);
+        MarklinRoute route = functionRoute("AR consist function", ROUTE_ID_BASE + 2, head, triggerS88);
 
         try
         {
-            Thread.sleep(600);
-
             pulseFeedback(triggerS88);
 
             assertTrue(head.getF(FUNCTION), "the route must set the function on the head");
@@ -431,12 +480,10 @@ public class testAdvancedRoutes
         assertTrue(model.getAutoLayout().moveLocomotive(head.getName(), "AR_Consist", false),
             "precondition: the consist head is placed at the station");
 
-        assertTrue(Route.evaluate(
-            RouteCommand.RouteCommandAutoLocomotive(head.getName(), stationS88), model),
+        assertTrue(isAt(head, stationS88),
             "the head is at the sensor, so a condition naming it is satisfied");
 
-        assertFalse(Route.evaluate(
-            RouteCommand.RouteCommandAutoLocomotive(member.getName(), stationS88), model),
+        assertFalse(isAt(member, stationS88),
             "the member is not separately on the graph, so a condition naming it is not satisfied - "
             + "being part of a consist that is present is not the same as being present");
     }
@@ -485,16 +532,11 @@ public class testAdvancedRoutes
         assertEquals(head.getSpeed(), 0, "precondition: stopped");
         assertEquals(member.getSpeed(), 0, "precondition: stopped");
 
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandLocomotiveSpeed(head.getName(), 40));
-
-        MarklinRoute route = new MarklinRoute(model, "AR consist speed", ROUTE_ID_BASE + 3, commands,
-            triggerS88, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+        MarklinRoute route = armed("AR consist speed", ROUTE_ID_BASE + 3, triggerS88, ON_OCCUPIED,
+            RouteCommand.RouteCommandLocomotiveSpeed(head.getName(), 40));
 
         try
         {
-            Thread.sleep(600);
-
             pulseFeedback(triggerS88);
 
             assertEquals(head.getSpeed(), 40, "the route must set the head's speed");
@@ -525,42 +567,49 @@ public class testAdvancedRoutes
     {
         int[] sensors = {46801, 46802, 46803};
 
-        for (int s : sensors)
-        {
-            model.newFeedback(s, null);
-        }
+        for (int s : sensors) model.newFeedback(s, null);
 
         // Or(And(a,b),c), built the only way it can exist: hand-written structural JSON
-        org.json.JSONObject a = new org.json.JSONObject()
-            .put("type", "NodeRouteCommand")
-            .put("command", RouteCommand.RouteCommandFeedback(sensors[0], true).toJSON());
-        org.json.JSONObject b = new org.json.JSONObject()
-            .put("type", "NodeRouteCommand")
-            .put("command", RouteCommand.RouteCommandFeedback(sensors[1], true).toJSON());
-        org.json.JSONObject c = new org.json.JSONObject()
-            .put("type", "NodeRouteCommand")
-            .put("command", RouteCommand.RouteCommandFeedback(sensors[2], true).toJSON());
-
-        org.json.JSONObject tree = new org.json.JSONObject()
+        JSONObject tree = new JSONObject()
             .put("type", "NodeOr")
-            .put("left", new org.json.JSONObject()
-                .put("type", "NodeAnd").put("left", a).put("right", b))
-            .put("right", c);
+            .put("left", new JSONObject()
+                .put("type", "NodeAnd").put("left", occupiedJson(sensors[0])).put("right", occupiedJson(sensors[1])))
+            .put("right", occupiedJson(sensors[2]));
 
         NodeExpression loaded = NodeExpression.fromJSON(tree);
 
         String text = NodeExpression.toTextRepresentation(loaded, model);
         NodeExpression reparsed = NodeExpression.fromTextRepresentation(text, model);
 
+        assertTheSameMeaning(reparsed, loaded, sensors,
+            "the reparse of \"" + text.replace("\n", " ") + "\" changed the meaning");
+    }
+
+    /** The condition "this sensor is occupied", as hand-written structural JSON holds it. */
+    private static JSONObject occupiedJson(int sensor) throws Exception
+    {
+        return new JSONObject().put("type", "NodeRouteCommand").put("command", occupied(sensor).toJSON());
+    }
+
+    private static RouteCommand occupied(int sensor)
+    {
+        return RouteCommand.RouteCommandFeedback(sensor, true);
+    }
+
+    /** Asserts, saying `what` if not, that the two conditions agree whatever the three sensors read. */
+    private static void assertTheSameMeaning(NodeExpression reparsed, NodeExpression original, int[] sensors,
+        String what) throws Exception
+    {
         for (int mask = 0; mask < 8; mask++)
         {
-            model.setFeedbackState(String.valueOf(sensors[0]), (mask & 1) != 0);
-            model.setFeedbackState(String.valueOf(sensors[1]), (mask & 2) != 0);
-            model.setFeedbackState(String.valueOf(sensors[2]), (mask & 4) != 0);
+            boolean a = (mask & 1) != 0, b = (mask & 2) != 0, c = (mask & 4) != 0;
 
-            assertEquals(reparsed.evaluate(model), loaded.evaluate(model),
-                "a=" + ((mask & 1) != 0) + " b=" + ((mask & 2) != 0) + " c=" + ((mask & 4) != 0)
-                + ": the reparse of \"" + text.replace("\n", " ") + "\" changed the meaning");
+            setSensor(sensors[0], a);
+            setSensor(sensors[1], b);
+            setSensor(sensors[2], c);
+
+            assertEquals(reparsed.evaluate(model), original.evaluate(model),
+                "a=" + a + " b=" + b + " c=" + c + ": " + what);
         }
     }
 
@@ -579,33 +628,20 @@ public class testAdvancedRoutes
     {
         int[] sensors = {46811, 46812, 46813};
 
-        for (int s : sensors)
-        {
-            model.newFeedback(s, null);
-        }
+        for (int s : sensors) model.newFeedback(s, null);
 
         NodeExpression bare = new NodeOr(
-            new NodeAnd(
-                new NodeRouteCommand(RouteCommand.RouteCommandFeedback(sensors[0], true)),
-                new NodeRouteCommand(RouteCommand.RouteCommandFeedback(sensors[1], true))),
-            new NodeRouteCommand(RouteCommand.RouteCommandFeedback(sensors[2], true)));
+            new NodeAnd(new NodeRouteCommand(occupied(sensors[0])), new NodeRouteCommand(occupied(sensors[1]))),
+            new NodeRouteCommand(occupied(sensors[2])));
 
         MarklinRoute restored = new MarklinRoute(model, "UC C20 legacy", 46810,
-            new LinkedList<>(), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, bare);
+            new LinkedList<>(), 0, ON_OCCUPIED, false, bare);
 
         String text = NodeExpression.toTextRepresentation(restored.getConditions(), model);
         NodeExpression reparsed = NodeExpression.fromTextRepresentation(text, model);
 
-        for (int mask = 0; mask < 8; mask++)
-        {
-            model.setFeedbackState(String.valueOf(sensors[0]), (mask & 1) != 0);
-            model.setFeedbackState(String.valueOf(sensors[1]), (mask & 2) != 0);
-            model.setFeedbackState(String.valueOf(sensors[2]), (mask & 4) != 0);
-
-            assertEquals(reparsed.evaluate(model), bare.evaluate(model),
-                "a=" + ((mask & 1) != 0) + " b=" + ((mask & 2) != 0) + " c=" + ((mask & 4) != 0)
-                + ": the restored tree changed meaning through \"" + text.replace("\n", " ") + "\"");
-        }
+        assertTheSameMeaning(reparsed, bare, sensors,
+            "the restored tree changed meaning through \"" + text.replace("\n", " ") + "\"");
     }
 
     /**
@@ -617,61 +653,15 @@ public class testAdvancedRoutes
     @Test
     public void testABareOrUnderAnAndIsBracketed()
     {
-        NodeExpression a = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46821, true));
-        NodeExpression b = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46822, true));
-        NodeExpression c = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46823, true));
+        NodeExpression a = new NodeRouteCommand(occupied(46821));
+        NodeExpression b = new NodeRouteCommand(occupied(46822));
+        NodeExpression c = new NodeRouteCommand(occupied(46823));
 
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeOr(a, b), c)),
-            new NodeAnd(new org.traincontrol.base.NodeGroup(java.util.Arrays.asList(new NodeOr(a, b))), c),
+            new NodeAnd(new NodeGroup(Arrays.asList(new NodeOr(a, b))), c),
             "the OR on the AND's left was not bracketed");
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeAnd(a, b), c)), new NodeAnd(new NodeAnd(a, b), c),
             "an AND on an AND's left was bracketed");
-    }
-
-    /**
-     * Renaming a locomotive repairs the routes whose CONDITION names it, not only their commands.
-     * `Route.locomotiveRenamed` sweeps the command list; conditions are held separately, on MarklinRoute.  The
-     * consequence of missing them is silent: evaluate asks getLocByName for a name that no longer exists, gets null,
-     * and returns false forever, so the route looks alive and never fires again.
-     */
-    @Test
-    public void testARenameReachesConditionsAndNotOnlyCommands() throws Exception
-    {
-        List<RouteCommand> commands = new ArrayList<>();
-
-        commands.add(RouteCommand.RouteCommandLocomotiveSpeed("BR 218", 40));
-
-        NodeExpression condition =
-            new NodeRouteCommand(RouteCommand.RouteCommandAutoLocomotive("BR 218", 50));
-
-        // Not enabled: the constructor starts a monitor thread for an enabled route with an s88, and
-        // this test is about the rename, not the trigger.
-        MarklinRoute route = new MarklinRoute(null, "Ahead", 1, commands, 50,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, condition);
-
-        route.locomotiveRenamed("BR 218", "BR 218 neu");
-
-        List<RouteCommand> conditionCommands = NodeExpression.toList(route.getConditions());
-
-        // Floor: without this, an empty condition list would leave the loop below running zero times
-        // and the rename-reaches-conditions check would pass having examined nothing.
-        assertFalse(conditionCommands.isEmpty(),
-            "precondition: the route must still have a condition to check");
-
-        for (RouteCommand rc : conditionCommands)
-        {
-            assertEquals(rc.getName(), "BR 218 neu",
-                "the condition still names the old locomotive, so this route can never fire again");
-        }
-
-        // Same floor for the command list, so a mutation emptying it cannot pass this silently either.
-        assertFalse(route.getRoute().isEmpty(),
-            "precondition: the route must still have a command to check");
-
-        for (RouteCommand rc : route.getRoute())
-        {
-            assertEquals(rc.getName(), "BR 218 neu", "the command list was not repaired either");
-        }
     }
 
     /**
@@ -682,7 +672,7 @@ public class testAdvancedRoutes
     @Test
     public void testCapturingKeepsEveryLocomotivesCommands() throws Exception
     {
-        String filtered = org.traincontrol.base.RouteCapture.filterConfigCommands(
+        String filtered = RouteCapture.filterConfigCommands(
             "locspeed,Loc A,50\nlocspeed,Loc B,40\nlocfunc,Loc A,3,1\nlocfunc,Loc A,4,1");
 
         assertTrue(filtered.contains("locspeed,Loc A,50"), "Loc A's speed was dropped:\n" + filtered);
@@ -700,7 +690,7 @@ public class testAdvancedRoutes
     @Test
     public void testCapturingStillCollapsesRepeatedAccessoryWrites() throws Exception
     {
-        String filtered = org.traincontrol.base.RouteCapture.filterConfigCommands(
+        String filtered = RouteCapture.filterConfigCommands(
             "Switch 3,straight\nSwitch 4,turn\nSwitch 3,turn");
 
         assertFalse(filtered.contains("Switch 3,straight"),
@@ -805,20 +795,18 @@ public class testAdvancedRoutes
     @Test
     public void testARefusedRouteDoesNotKeepItsMonitorRunning() throws Exception
     {
-        List<RouteCommand> commands = new ArrayList<>();
-
-        commands.add(RouteCommand.RouteCommandLocomotiveSpeed("BR 218", 40));
+        List<RouteCommand> commands = commands(RouteCommand.RouteCommandLocomotiveSpeed("BR 218", 40));
 
         // A name and ids this database will not already have
         MarklinRoute first = new MarklinRoute(model, "Duplicate Import Probe", 8801, commands, 61,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            ON_OCCUPIED, true, null);
 
         try
         {
             assertTrue(model.newRoute(first), "precondition: the first route is accepted");
 
             MarklinRoute second = new MarklinRoute(model, "Duplicate Import Probe", 8802, commands, 61,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+                ON_OCCUPIED, true, null);
 
             assertTrue(second.isEnabled(), "precondition: the constructor armed the second route");
 
@@ -846,46 +834,35 @@ public class testAdvancedRoutes
     {
         final String routeName = "GSR-C4 route";
 
-        List<RouteCommand> commands = new ArrayList<>();
+        addRoute(routeName, turnEach(110, 4));
 
-        for (int i = 0; i < 4; i++)
-        {
-            commands.add(RouteCommand.RouteCommandAccessory(110 + i, Accessory.accessoryDecoderType.MM2, true));
-        }
+        final List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        model.newRoute(routeName, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        Handler tap = LogTap.everyMessageInto(said);
 
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<String>());
-
-        java.util.logging.Handler tap = support.LogTap.everyMessageInto(said);
-
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
         try
         {
-            new Thread(() -> model.execRoute(routeName)).start();
-
-            Settle.until(() -> model.getRoute(routeName).isExecuting(), 5000);
-
-            assertTrue(model.getRoute(routeName).isExecuting(), "precondition: the route never started");
+            runUntilExecuting(routeName, "route");
 
             // THE SECOND START, while the first is part-way along
             new Thread(() -> model.execRoute(routeName)).start();
 
-            String expected = org.traincontrol.util.I18n.f("route.ui.infoAlreadyRunning", routeName);
+            String expected = I18n.f("route.ui.infoAlreadyRunning", routeName);
 
-            Settle.until(() -> said.contains(expected), 5000);
+            until(() -> said.contains(expected), 5000);
 
             assertTrue(said.contains(expected), "a route started again while it ran was dropped with nothing in the log"
                 + " (GSR-C4): " + said);
 
-            Settle.until(() -> !model.getRoute(routeName).isExecuting(), 15000);
+            until(() -> !model.getRoute(routeName).isExecuting(), 15000);
         }
         finally
         {
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
 
-            try { model.deleteRoute(routeName); } catch (Exception ignored) { }
+            model.deleteRoute(routeName);
         }
     }
 
@@ -902,18 +879,13 @@ public class testAdvancedRoutes
 
         model.newMM2Locomotive(loc, 61);
 
-        List<RouteCommand> commands = new ArrayList<>();
-
-        for (int i = 0; i < 8; i++)
-        {
-            commands.add(RouteCommand.RouteCommandAccessory(90 + i, Accessory.accessoryDecoderType.MM2, true));
-        }
+        List<RouteCommand> commands = turnEach(90, 8);
 
         commands.add(RouteCommand.RouteCommandLocomotiveSpeed(loc, 30));
 
-        model.newRoute(routeName, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        addRoute(routeName, commands);
 
-        final java.util.concurrent.atomic.AtomicInteger accessories = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger accessories = new AtomicInteger();
 
         model.setSentMessageObserver(m ->
         {
@@ -930,12 +902,7 @@ public class testAdvancedRoutes
             // PART-WAY ALONG, which is where the hazard is: waited for rather than slept for, because a loaded
             // machine can leave the route thread with nothing sent after any fixed sleep.  The upper bound
             // needs no waiting: the route pauses at least 200 ms between commands, so eight cannot be out yet.
-            long started = System.currentTimeMillis() + 10000;
-
-            while (accessories.get() < 1 && System.currentTimeMillis() < started)
-            {
-                Thread.sleep(20);
-            }
+            until(() -> accessories.get() > 0, 10000);
 
             assertTrue(accessories.get() > 0 && accessories.get() < 8,
                 "precondition: the delete has to land in the middle of the route, and " + accessories.get()
@@ -948,12 +915,7 @@ public class testAdvancedRoutes
 
             model.deleteLoc(loc);
 
-            long giveUp = System.currentTimeMillis() + 15000;
-
-            while (model.getRoute(routeName).isExecuting() && System.currentTimeMillis() < giveUp)
-            {
-                Thread.sleep(50);
-            }
+            until(() -> !model.getRoute(routeName).isExecuting(), 15000);
 
             assertFalse(model.getRoute(routeName).isExecuting(), "the route never finished");
 
@@ -965,8 +927,8 @@ public class testAdvancedRoutes
         {
             model.setSentMessageObserver(null);
 
-            try { model.deleteRoute(routeName); } catch (Exception ignored) { }
-            try { model.deleteLoc(loc); } catch (Exception ignored) { }
+            model.deleteRoute(routeName);
+            model.deleteLoc(loc);
         }
     }
 
@@ -986,19 +948,13 @@ public class testAdvancedRoutes
 
         aFunctionRouteOnALocomotive(loc, 62, inner);
 
-        List<RouteCommand> chain = new ArrayList<>();
-
-        RouteCommand waits = RouteCommand.RouteCommandAccessory(94,
-            Accessory.accessoryDecoderType.MM2, true);
+        RouteCommand waits = turn(94);
 
         // THE WINDOW.  A command's pause is taken AFTER the command it sits on, so these are the four
         // seconds during which the outer route is executing and the inner one has not been started.
         waits.setDelay(4000);
 
-        chain.add(waits);
-        chain.add(RouteCommand.RouteCommandRoute(inner));
-
-        model.newRoute(outer, chain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        addRoute(outer, commands(waits, RouteCommand.RouteCommandRoute(inner)));
 
         try
         {
@@ -1022,17 +978,11 @@ public class testAdvancedRoutes
         }
         finally
         {
-            long giveUp = System.currentTimeMillis() + 15000;
+            until(() -> model.getRoute(outer) == null || !model.getRoute(outer).isExecuting(), 15000);
 
-            while ((model.getRoute(outer) != null && model.getRoute(outer).isExecuting())
-                && System.currentTimeMillis() < giveUp)
-            {
-                Thread.sleep(50);
-            }
-
-            try { model.deleteRoute(outer); } catch (Exception ignored) { }
-            try { model.deleteRoute(inner); } catch (Exception ignored) { }
-            try { model.deleteLoc(loc); } catch (Exception ignored) { }
+            model.deleteRoute(outer);
+            model.deleteRoute(inner);
+            model.deleteLoc(loc);
         }
     }
 
@@ -1060,7 +1010,7 @@ public class testAdvancedRoutes
             assertNotNull(model.runningRouteDriving(loc), "precondition: the model does not see the running route drive "
                 + loc + ", so there is nothing for an edit to forget");
 
-            boolean edited = model.editRoute(name, name, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            boolean edited = model.editRoute(name, name, commands, 0, ON_OCCUPIED, false,
                 null);
 
             assertNotNull(model.runningRouteDriving(loc), "an edit of a running route forgot it was running, so every door"
@@ -1109,7 +1059,7 @@ public class testAdvancedRoutes
             changed.add(RouteCommand.RouteCommandFunction(loc, 2, true));
 
             MarklinRoute fromTheStation = new MarklinRoute(model, name, running.getId(), changed, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+                ON_OCCUPIED, false, null);
 
             model.adoptCentralStationRoute(fromTheStation);
 
@@ -1155,7 +1105,7 @@ public class testAdvancedRoutes
             while (model.getRoute(other) != null) other++;
 
             MarklinRoute fromTheStation = new MarklinRoute(model, name, other, commands, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+                ON_OCCUPIED, false, null);
 
             assertFalse(model.adoptCentralStationRoute(fromTheStation), "the sync counted a route it added beside a"
                 + " running route of the same name");
@@ -1187,18 +1137,8 @@ public class testAdvancedRoutes
         final String called = "ProbeGSR4 called";
         final String caller = "ProbeGSR4 caller";
 
-        List<RouteCommand> sets = new ArrayList<>();
-
-        sets.add(RouteCommand.RouteCommandAccessory(93, Accessory.accessoryDecoderType.MM2, true));
-
-        model.newRoute(called, sets, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
-
-        List<RouteCommand> runs = new ArrayList<>();
-
-        runs.add(RouteCommand.RouteCommandAccessory(95, Accessory.accessoryDecoderType.MM2, true));
-        runs.add(RouteCommand.RouteCommandRoute(called));
-
-        model.newRoute(caller, runs, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        addRoute(called, commands(turn(93)));
+        addRoute(caller, commands(turn(95), RouteCommand.RouteCommandRoute(called)));
 
         try
         {
@@ -1210,11 +1150,7 @@ public class testAdvancedRoutes
             assertNull(model.getRoute(called), "precondition: the route was not deleted");
 
             // A NEW ROUTE OF THAT NAME
-            List<RouteCommand> again = new ArrayList<>();
-
-            again.add(RouteCommand.RouteCommandAccessory(96, Accessory.accessoryDecoderType.MM2, true));
-
-            model.newRoute(called, again, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            addRoute(called, commands(turn(96)));
 
             for (RouteCommand rc : model.getRoute(caller).getRoute())
             {
@@ -1225,13 +1161,13 @@ public class testAdvancedRoutes
             assertEquals(model.getRoute(caller).getRoute().size(), 1, "the route that ran " + called + " lost more than"
                 + " the command that ran it");
 
-            assertEquals(counted, java.util.Collections.singletonList(caller), "the count the delete's question gives is"
+            assertEquals(counted, Collections.singletonList(caller), "the count the delete's question gives is"
                 + " not the one route that runs " + called + " (GSR-B4)");
         }
         finally
         {
-            try { model.deleteRoute(called); } catch (Exception ignored) { }
-            try { model.deleteRoute(caller); } catch (Exception ignored) { }
+            model.deleteRoute(called);
+            model.deleteRoute(caller);
         }
     }
 
@@ -1260,7 +1196,7 @@ public class testAdvancedRoutes
         }
         finally
         {
-            try { model.deleteRoute("Padded route"); } catch (Exception ignored) { }
+            model.deleteRoute("Padded route");
         }
     }
 
@@ -1275,14 +1211,11 @@ public class testAdvancedRoutes
         final int id = 7702;
         final String name = "Tile route";
 
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandAccessory(91, Accessory.accessoryDecoderType.MM2, true));
+        model.newRoute(name, id, commands(turn(91)), 0, ON_OCCUPIED, false, null);
 
-        model.newRoute(name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        LayoutDiagram page = new LayoutDiagram("tiles", 4, 4, null, null);
 
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("tiles", 4, 4, null, null);
-
-        page.addComponent(org.traincontrol.base.LayoutDiagramComponent.componentType.ROUTE, 1, 1, 0, 0, id, 0,
+        page.addComponent(LayoutDiagramComponent.componentType.ROUTE, 1, 1, 0, 0, id, 0,
             Accessory.accessoryDecoderType.MM2, null);
 
         page.setPageId("9");
@@ -1292,13 +1225,13 @@ public class testAdvancedRoutes
         // THE PAGE HAS TO BE ONE THE MODEL KNOWS, because that is what the re-bind walks - and it is also
         // what makes this the real case: a page the model never heard of is not on anybody's diagram.
         @SuppressWarnings("unchecked")
-        org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> layouts =
-            (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
+        RemoteDeviceCollection<LayoutDiagram, String> layouts =
+            (RemoteDeviceCollection<LayoutDiagram, String>)
                 Reflect.get(MarklinControlStation.class, model, "layoutDB");
 
         layouts.add(page, page.getName(), page.getName());
 
-        org.traincontrol.base.LayoutDiagramComponent tile = page.getComponent(1, 1);
+        LayoutDiagramComponent tile = page.getComponent(1, 1);
 
         try
         {
@@ -1306,11 +1239,8 @@ public class testAdvancedRoutes
             assertSame(tile.getRoute(), model.getRoute(id), "precondition: the tile holds some other route");
 
             // WHAT AN EDIT DOES: delete and re-add, which is a new object under the same id.
-            List<RouteCommand> changed = new ArrayList<>();
-            changed.add(RouteCommand.RouteCommandAccessory(92, Accessory.accessoryDecoderType.MM2, true));
-
-            assertTrue(model.editRoute(name, name, changed, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
-                null), "precondition: the edit was refused");
+            assertTrue(model.editRoute(name, name, commands(turn(92)), 0, ON_OCCUPIED, false, null),
+                "precondition: the edit was refused");
 
             assertSame(tile.getRoute(), model.getRoute(id),
                 "the tile still holds the route object it was wired to, so pressing it runs the commands the route"
@@ -1324,11 +1254,11 @@ public class testAdvancedRoutes
         }
         finally
         {
-            try { model.deleteRoute(name); } catch (Exception ignored) { }
+            model.deleteRoute(name);
 
             // AND THE PAGE COMES OUT AGAIN: it was put into the model's own page database by reflection, and left
             // there, every later class in the JVM would see a page the layout never had.
-            try { layouts.delete(page.getName()); } catch (Exception ignored) { }
+            layouts.delete(page.getName());
         }
     }
 
@@ -1337,35 +1267,28 @@ public class testAdvancedRoutes
     {
         model.newMM2Locomotive(loc, address);
 
-        List<RouteCommand> commands = new ArrayList<>();
+        List<RouteCommand> commands = commands(RouteCommand.RouteCommandFunction(loc, 1, true));
 
-        commands.add(RouteCommand.RouteCommandFunction(loc, 1, true));
-
-        model.newRoute(name, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        addRoute(name, commands);
 
         return commands;
     }
 
-    /** Stops a route marked running, then deletes it and its locomotive, ignoring a delete that fails. */
+    /** Stops a route marked running, then deletes it and its locomotive. */
     private static void dropTheRunningRoute(MarklinRoute running, String name, String loc)
     {
         running.stopExecuting();
 
-        try { model.deleteRoute(name); } catch (Exception ignored) { }
-        try { model.deleteLoc(loc); } catch (Exception ignored) { }
+        model.deleteRoute(name);
+        model.deleteLoc(loc);
     }
 
     /** Runs the route on a thread of its own and waits up to five seconds for it to be executing; "which" names it. */
-    private static void runUntilExecuting(String name, String which) throws InterruptedException
+    private static void runUntilExecuting(String name, String which)
     {
         new Thread(() -> model.execRoute(name)).start();
 
-        long armed = System.currentTimeMillis() + 5000;
-
-        while (!model.getRoute(name).isExecuting() && System.currentTimeMillis() < armed)
-        {
-            Thread.sleep(20);
-        }
+        until(() -> model.getRoute(name).isExecuting(), 5000);
 
         assertTrue(model.getRoute(name).isExecuting(), "precondition: the " + which + " never started");
     }
@@ -1376,11 +1299,7 @@ public class testAdvancedRoutes
     /** A route run by hand, not watching a sensor. */
     private static MarklinRoute byHand(String name, int id, RouteCommand... commands)
     {
-        List<RouteCommand> list = new ArrayList<>();
-
-        for (RouteCommand command : commands) list.add(command);
-
-        return new MarklinRoute(model, name, id, list, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+        return new MarklinRoute(model, name, id, commands(commands), 0, ON_OCCUPIED, false, null);
     }
 
     /**
@@ -1396,23 +1315,18 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandFunction(loc.getName(), FUNCTION, true));
-
-        MarklinRoute route = new MarklinRoute(model, "AR fires on clear", 9890, commands, trigger,
-            MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR, true, null);
+        MarklinRoute route = armed("AR fires on clear", 9890, trigger, MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR,
+            functionOn(loc));
 
         try
         {
-            Thread.sleep(600);
-
-            model.setFeedbackState(Integer.toString(trigger), true);
+            setSensor(trigger, true);
             Thread.sleep(1500);
 
             assertFalse(loc.getF(FUNCTION), "a route set to fire when its sensor clears fired when the sensor became"
                 + " occupied");
 
-            model.setFeedbackState(Integer.toString(trigger), false);
+            setSensor(trigger, false);
 
             assertTrue(until(() -> loc.getF(FUNCTION), 3000), "a route set to fire when its sensor clears did not fire"
                 + " when it cleared");
@@ -1420,7 +1334,7 @@ public class testAdvancedRoutes
         finally
         {
             route.disable();
-            model.setFeedbackState(Integer.toString(trigger), false);
+            setSensor(trigger, false);
         }
     }
 
@@ -1433,23 +1347,21 @@ public class testAdvancedRoutes
         int trigger = 8891;
 
         model.newFeedback(trigger, null);
-        model.setFeedbackState(Integer.toString(trigger), true);
+        setSensor(trigger, true);
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        MarklinRoute route = functionRoute("AR fires on occupied", 9891, loc.getName(), trigger, null);
+        MarklinRoute route = functionRoute("AR fires on occupied", 9891, loc, trigger);
 
         try
         {
-            Thread.sleep(600);
-
-            model.setFeedbackState(Integer.toString(trigger), false);
+            setSensor(trigger, false);
             Thread.sleep(1500);
 
             assertFalse(loc.getF(FUNCTION), "a route set to fire when its sensor becomes occupied fired when the sensor"
                 + " cleared");
 
-            model.setFeedbackState(Integer.toString(trigger), true);
+            setSensor(trigger, true);
 
             assertTrue(until(() -> loc.getF(FUNCTION), 3000), "a route set to fire when its sensor becomes occupied did"
                 + " not fire when it did");
@@ -1457,7 +1369,7 @@ public class testAdvancedRoutes
         finally
         {
             route.disable();
-            model.setFeedbackState(Integer.toString(trigger), false);
+            setSensor(trigger, false);
         }
     }
 
@@ -1472,26 +1384,26 @@ public class testAdvancedRoutes
     {
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
+        loc.setDirection(DIR_FORWARD);
 
-        assertTrue(until(() -> loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD, 2000),
+        assertTrue(until(() -> loc.getDirection() == DIR_FORWARD, 2000),
             "precondition: the locomotive does not face forward");
 
         byHand("AR backward at 40", 9892,
-            RouteCommand.RouteCommandLocomotiveDirection(loc.getName(), org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD),
+            RouteCommand.RouteCommandLocomotiveDirection(loc.getName(), DIR_BACKWARD),
             RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 40)).execRoute(false);
 
         assertTrue(until(() -> loc.getSpeed() == 40, 3000), "a route's speed command did not set the speed: "
             + loc.getSpeed());
 
-        assertEquals(loc.getDirection(), org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD, "a route's"
+        assertEquals(loc.getDirection(), DIR_BACKWARD, "a route's"
             + " direction command did not turn the locomotive");
 
-        final java.util.concurrent.atomic.AtomicInteger trainStops = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger trainStops = new AtomicInteger();
 
         model.setSentMessageObserver(m ->
         {
-            if (m.isSysCommand() && m.getSubCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_TRAINSTOP
+            if (m.isSysCommand() && m.getSubCommand() == CS2Message.CMD_SYSSUB_TRAINSTOP
                 && m.extractUID() == loc.getIntUID())
             {
                 trainStops.incrementAndGet();
@@ -1526,12 +1438,12 @@ public class testAdvancedRoutes
         MarklinLocomotive third = loco("AR other", 64);
         MarklinLocomotive self = loco("AR head", 62);
 
-        MarklinRoute c = byHand("AR chain C", 9896, RouteCommand.RouteCommandFunction(third.getName(), FUNCTION, true));
-        MarklinRoute b = byHand("AR chain B", 9895, RouteCommand.RouteCommandFunction(first.getName(), FUNCTION, true),
+        MarklinRoute c = byHand("AR chain C", 9896, functionOn(third));
+        MarklinRoute b = byHand("AR chain B", 9895, functionOn(first),
             RouteCommand.RouteCommandRoute("AR chain C"));
         MarklinRoute a = byHand("AR chain A", 9894, RouteCommand.RouteCommandRoute("AR chain B"));
         MarklinRoute s = byHand("AR chain self", 9897, RouteCommand.RouteCommandRoute("AR chain self"),
-            RouteCommand.RouteCommandFunction(self.getName(), FUNCTION, true));
+            functionOn(self));
 
         try
         {
@@ -1632,21 +1544,15 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        List<RouteCommand> conditions = new ArrayList<>();
-        conditions.add(RouteCommand.RouteCommandFeedback(sensor, true));
-        conditions.add(RouteCommand.RouteCommandAccessory(281, Accessory.accessoryDecoderType.MM2, true));
-
-        MarklinRoute route = functionRoute("AR held back", 9886, loc.getName(), trigger, conditions);
+        MarklinRoute route = functionRoute("AR held back", 9886, loc, trigger, occupied(sensor), turn(281));
 
         try
         {
-            Thread.sleep(600);
-
             pulseFeedback(trigger);
 
             assertFalse(loc.getF(FUNCTION), "the route fired with its sensor condition clear and its switch straight");
 
-            model.setFeedbackState(Integer.toString(sensor), true);
+            setSensor(sensor, true);
 
             pulseFeedback(trigger);
 
@@ -1674,12 +1580,10 @@ public class testAdvancedRoutes
             model), "an MM2 switch condition read the DCC switch at the same address");
 
         // GROUPS INSIDE A GROUP: ((sensor OR other) AND (281 OR 283))
-        String a = RouteCommand.RouteCommandFeedback(sensor, true).toLine(null);
-        String b = RouteCommand.RouteCommandFeedback(other, true).toLine(null);
-        String c = RouteCommand.RouteCommandAccessory(281, Accessory.accessoryDecoderType.MM2, true)
-            .toLine(model.getAccessoryByAddress(281, Accessory.accessoryDecoderType.MM2));
-        String d = RouteCommand.RouteCommandAccessory(283, Accessory.accessoryDecoderType.MM2, true)
-            .toLine(model.getAccessoryByAddress(283, Accessory.accessoryDecoderType.MM2));
+        String a = occupied(sensor).toLine(null);
+        String b = occupied(other).toLine(null);
+        String c = turn(281).toLine(model.getAccessoryByAddress(281, Accessory.accessoryDecoderType.MM2));
+        String d = turn(283).toLine(model.getAccessoryByAddress(283, Accessory.accessoryDecoderType.MM2));
 
         NodeExpression nested = NodeExpression.fromTextRepresentation(
             "((" + a + "\nOR\n" + b + ")\nAND\n(" + c + "\nOR\n" + d + "))", model);
@@ -1694,8 +1598,8 @@ public class testAdvancedRoutes
 
         for (boolean[] k : cases)
         {
-            model.setFeedbackState(Integer.toString(sensor), k[0]);
-            model.setFeedbackState(Integer.toString(other), k[1]);
+            setSensor(sensor, k[0]);
+            setSensor(other, k[1]);
             model.setAccessoryState(281, Accessory.accessoryDecoderType.MM2, k[2]);
             model.setAccessoryState(283, Accessory.accessoryDecoderType.MM2, k[3]);
 
@@ -1703,8 +1607,8 @@ public class testAdvancedRoutes
                 + ", other " + k[1] + ", 281 " + k[2] + ", 283 " + k[3]);
         }
 
-        model.setFeedbackState(Integer.toString(sensor), false);
-        model.setFeedbackState(Integer.toString(other), false);
+        setSensor(sensor, false);
+        setSensor(other, false);
     }
 
     /**
@@ -1718,22 +1622,22 @@ public class testAdvancedRoutes
     {
         final MarklinLocomotive loc = loco("AR solo", 61);
 
-        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
+        loc.setDirection(DIR_FORWARD);
 
         final MarklinRoute flip = byHand("AR reverse", 9894, RouteCommand.locomotiveReverse(loc.getName()));
 
-        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD);
+        loc.setDirection(DIR_BACKWARD);
 
         flip.execRoute(false);
 
-        assertTrue(until(() -> loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD, 3000),
+        assertTrue(until(() -> loc.getDirection() == DIR_FORWARD, 3000),
             "Stop & Reverse Direction did not turn a locomotive facing backward to forward");
 
         assertTrue(until(() -> !flip.isExecuting(), 3000), "precondition: the first run did not end");
 
         flip.execRoute(false);
 
-        assertTrue(until(() -> loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD, 3000),
+        assertTrue(until(() -> loc.getDirection() == DIR_BACKWARD, 3000),
             "Stop & Reverse Direction did not turn a locomotive facing forward to backward");
     }
 
@@ -1748,16 +1652,16 @@ public class testAdvancedRoutes
     {
         final MarklinLocomotive loc = loco("AR other", 64);
 
-        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
+        loc.setDirection(DIR_FORWARD);
 
-        final List<String> sent = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<String> sent = Collections.synchronizedList(new ArrayList<>());
 
         model.setSentMessageObserver(m ->
         {
             if (!m.isLocCommand() || m.extractUID() != loc.getIntUID()) return;
 
-            String what = m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_VELOCITY ? "speed"
-                : (m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_DIRECTION ? "direction" : null);
+            String what = m.getCommand() == CS2Message.CMD_LOCO_VELOCITY ? "speed"
+                : (m.getCommand() == CS2Message.CMD_LOCO_DIRECTION ? "direction" : null);
 
             // A run of one kind counts once: a reversal may be followed by the stop it makes
             synchronized (sent)
@@ -1774,7 +1678,7 @@ public class testAdvancedRoutes
                 RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 30)).execRoute(false);
 
             assertTrue(until(() -> loc.getSpeed() == 30
-                && loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD, 5000),
+                && loc.getDirection() == DIR_BACKWARD, 5000),
                 "the route did not leave the locomotive backward at speed 30: " + loc.getDirection() + " at "
                 + loc.getSpeed());
 

@@ -58,6 +58,7 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
 **Tests**
 - Red before green: show each new claim failing without the change; a claim that never failed proves nothing.
 - Test what the user does and what comes of it, through the real door, not the record the code just wrote.
+- Helpers live in `test/support`, one owner for each job: read the ten rules in `docs/refactoring.md`, "Tests", first.
 - One `MUTATION:` note per claim.  Run mutations only when the brief asks or the claim is new.
 - A run starts from default preferences: a test that depends on a setting sets it, never toggles it, and puts it back.
 - Never edit an existing guard or ratchet test to make it pass: report it (a brief may name a baseline to update).

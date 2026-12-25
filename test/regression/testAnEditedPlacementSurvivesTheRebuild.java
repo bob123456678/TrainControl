@@ -1,21 +1,48 @@
 package regression;
 
-import org.traincontrol.gui.autonomy.RunningLayoutSync;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.StandingTrains;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.automationui.AutonomyChecks;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.Direction;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Diagrams;
+import support.LayoutSandbox;
 import support.Reflect;
+import support.Teardown;
+import support.TestStation;
 
 /**
  * A locomotive placed in the autonomy editor is still there when the editor closes (MT-337).  Closing records every
@@ -28,7 +55,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 {
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     /** The train the operator re-places in the editor. */
     private static final String MOVED = "OB189 mover";
@@ -36,33 +63,40 @@ public class testAnEditedPlacementSurvivesTheRebuild
     /** The train nothing touches, which must still be put back. */
     private static final String STAYER = "OB189 stayer";
 
-    private static final int MOVED_ADDRESS = 61;
+    /** The first stations of the row the claims stand trains on, at every other square of it. */
+    private static final TileKey ALPHA = square(1);
+    private static final TileKey BETA = square(3);
+    private static final TileKey GAMMA = square(5);
 
-    private static final int STAYER_ADDRESS = 62;
+    private static TileKey square(int x)
+    {
+        return new TileKey("main", x, 1);
+    }
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
 
-        model.newMM2Locomotive(MOVED, MOVED_ADDRESS);
-        model.newMM2Locomotive(STAYER, STAYER_ADDRESS);
+        model.newMM2Locomotive(MOVED, 61);
+        model.newMM2Locomotive(STAYER, 62);
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            try { model.deleteLoc(MOVED); } catch (Exception ignored) { }
-            try { model.deleteLoc(STAYER); } catch (Exception ignored) { }
-        }
+        Teardown.close(sandbox, model);
+    }
 
-        if (sandbox != null) sandbox.close();
+    /** No railway is left as the running one. */
+    @AfterMethod(alwaysRun = true)
+    public void theRailwayIsLetGo()
+    {
+        if (model != null) new Layout(model).runs().makeCurrent();
     }
 
     /**
@@ -73,7 +107,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     {
         Layout built = new Layout(model);
 
-        java.util.List<MarklinFeedback> sensors = new java.util.ArrayList<>();
+        List<MarklinFeedback> sensors = new ArrayList<>();
 
         for (int i = 0; i < points.length; i += 3) sensors.add(model.newFeedback((Integer) points[i + 2], null));
 
@@ -104,13 +138,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         built.moveLocomotive(MOVED, "SIDING", false);
 
-        Map<String, String[]> standing = new LinkedHashMap<>();
-
-        standing.put(MOVED, new String[]{"PLATFORM", null});
+        Map<String, String[]> standing = Collections.singletonMap(MOVED, new String[] {"PLATFORM", null});
 
         // The door names the train it has just written into the setup, which tells this case apart from the one below.
         RunningLayoutSync.putTheTrainsBack(built, standing, null,
-            java.util.Collections.singleton(MOVED));
+            Collections.singleton(MOVED));
 
         Point platform = built.getPoint("PLATFORM");
         Point siding = built.getPoint("SIDING");
@@ -141,9 +173,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         // The rebuild placed nothing: the setup cannot say where the trains are because they moved after it was
         // written.
-        Map<String, String[]> standing = new LinkedHashMap<>();
-
-        standing.put(STAYER, new String[]{"PLATFORM", "north"});
+        Map<String, String[]> standing = Collections.singletonMap(STAYER, new String[] {"PLATFORM", "north"});
 
         RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
@@ -175,17 +205,15 @@ public class testAnEditedPlacementSurvivesTheRebuild
     {
         Layout built = aRailwayOf("PLATFORM", true, 8394, "PASSING", false, 8396);
 
-        Map<String, String[]> standing = new LinkedHashMap<>();
+        Map<String, String[]> standing = Collections.singletonMap(STAYER, new String[] {"PASSING", "north"});
 
-        standing.put(STAYER, new String[]{"PASSING", "north"});
+        List<String> said = new ArrayList<>();
 
-        java.util.List<String> said = new java.util.ArrayList<>();
-
-        java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(built, standing, said::add);
+        Set<String> notBack = RunningLayoutSync.putTheTrainsBack(built, standing, said::add);
 
         Point passing = built.getPoint("PASSING");
 
-        assertTrue(passing.getCurrentLocomotive() != null && STAYER.equals(passing.getCurrentLocomotive().getName()),
+        assertTrue(holds(passing, STAYER),
             STAYER + " was not put back on PASSING, which is no station but where it stands - left off the railway, the"
             + " square read free (RSA17-A1): " + notBack);
 
@@ -193,16 +221,12 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         Layout running = aRailwayOf("OTHER", true, 8397);
 
-        java.lang.reflect.Field runningFlag = Reflect.field(Layout.class, "running");
-        runningFlag.setBoolean(running, true);
+        Reflect.set(Layout.class, running, "running", true);
 
         try
         {
-            Map<String, String[]> there = new LinkedHashMap<>();
-
-            there.put(STAYER, new String[]{"OTHER", "north"});
-
-            java.util.Set<String> refused = RunningLayoutSync.putTheTrainsBack(running, there, said::add);
+            Set<String> refused = RunningLayoutSync.putTheTrainsBack(running,
+                Collections.singletonMap(STAYER, new String[] {"OTHER", "north"}), said::add);
 
             Point other = running.getPoint("OTHER");
 
@@ -216,7 +240,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            runningFlag.setBoolean(running, false);
+            Reflect.set(Layout.class, running, "running", false);
         }
     }
 
@@ -236,9 +260,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         // From a setup last captured before the run: nobody chose this, it is a record that has been overtaken.
         built.moveLocomotive(MOVED, "PLATFORM", false);
 
-        Map<String, String[]> standing = new LinkedHashMap<>();
-
-        standing.put(MOVED, new String[]{"SIDING", "north"});
+        Map<String, String[]> standing = Collections.singletonMap(MOVED, new String[] {"SIDING", "north"});
 
         RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
@@ -273,63 +295,51 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainOnARenamedStationIsPutBackOnIt() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = alphaBetaGamma("rsa4-a1", 8411);
+        AutonomySession session = aRow("rsa4-a1", 8411, "Alpha", "Beta", "Gamma");
 
-        session.trains().placeLocomotive(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), MOVED);
+        session.trains().placeLocomotive(ALPHA, MOVED);
         session.rebuild();
 
-        try
+        Layout running = theRailwayOf(session);
+
+        String atBeta = null;
+
+        for (Point p : running.getPoints())
         {
-            model.parseAuto(session.buildConfiguration());
-
-            Layout running = model.getAutoLayout();
-
-            String atBeta = null;
-
-            for (Point p : running.getPoints())
+            if (p.getName().startsWith("Beta") && p.getName().contains("eastbound") && !p.getName().contains("reverse"))
             {
-                if (p.getName().startsWith("Beta") && p.getName().contains("eastbound") && !p.getName().contains("reverse"))
-                {
-                    atBeta = p.getName();
-                }
-            }
-
-            assertNotNull(atBeta, "precondition: Beta has no copy facing east");
-
-            assertTrue(running.moveLocomotive(MOVED, atBeta, false), "precondition: the train could not be stood at "
-                + atBeta);
-
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
-
-            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Bravo");
-
-            model.parseAuto(session.buildConfiguration());
-
-            Layout built = model.getAutoLayout();
-
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
-
-            String renamed = "Bravo" + atBeta.substring("Beta".length());
-
-            assertNotNull(built.getPoint(renamed), "precondition: no Point " + renamed + " after the rename");
-
-            assertTrue(built.getPoint(renamed).getCurrentLocomotive() != null
-                && MOVED.equals(built.getPoint(renamed).getCurrentLocomotive().getName()), MOVED + " is not back on "
-                + renamed + ", where the run left it, after Beta was renamed Bravo (RSA4-A1)");
-
-            for (Point p : built.getPoints())
-            {
-                if (p.getName().startsWith("Alpha"))
-                {
-                    assertTrue(p.getCurrentLocomotive() == null || !MOVED.equals(p.getCurrentLocomotive().getName()),
-                        MOVED + " is held at " + p.getName() + ", where the setup last had it and the run began, while it"
-                        + " stands at " + renamed + " - which reads free (RSA4-A1)");
-                }
+                atBeta = p.getName();
             }
         }
-        finally
+
+        assertNotNull(atBeta, "precondition: Beta has no copy facing east");
+
+        assertTrue(running.moveLocomotive(MOVED, atBeta, false), "precondition: the train could not be stood at "
+            + atBeta);
+
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+
+        session.stations().setPointName(BETA, "Bravo");
+
+        Layout built = theRailwayOf(session);
+
+        putBack(built, standing, session);
+
+        String renamed = "Bravo" + atBeta.substring("Beta".length());
+
+        assertNotNull(built.getPoint(renamed), "precondition: no Point " + renamed + " after the rename");
+
+        assertTrue(holds(built.getPoint(renamed), MOVED), MOVED + " is not back on "
+            + renamed + ", where the run left it, after Beta was renamed Bravo (RSA4-A1)");
+
+        for (Point p : built.getPoints())
         {
-            new Layout(model).runs().makeCurrent();
+            if (p.getName().startsWith("Alpha"))
+            {
+                assertTrue(!holds(p, MOVED),
+                    MOVED + " is held at " + p.getName() + ", where the setup last had it and the run began, while it"
+                    + " stands at " + renamed + " - which reads free (RSA4-A1)");
+            }
         }
     }
 
@@ -342,170 +352,127 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainOnASquareSplitSinceIsPutBackFacingItsWay() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = alphaBetaGamma("rsa4-a1-split", 8414);
+        AutonomySession session = aRow("rsa4-a1-split", 8414, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey west = new org.traincontrol.automationui.TileGraph.TileKey("main", 2, 1);
-        org.traincontrol.automationui.TileGraph.TileKey east = new org.traincontrol.automationui.TileGraph.TileKey("main", 4, 1);
+        directBothRoadsBesideBeta(session, Direction.TOWARD_A);
 
-        org.traincontrol.automationui.TileGraph.RouteId straight = new org.traincontrol.automationui.TileGraph.RouteId(0, 0);
-
-        session.directions().setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-        session.directions().setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
         session.rebuild();
 
-        try
+        Layout running = theRailwayOf(session);
+
+        assertNotNull(running.getPoint("Beta"), "precondition: Beta is not one copy on a one-way line: "
+            + namesOf(running));
+
+        boolean eastward = false;
+
+        for (Edge e : running.getEdges())
         {
-            model.parseAuto(session.buildConfiguration());
-
-            Layout running = model.getAutoLayout();
-
-            assertNotNull(running.getPoint("Beta"), "precondition: Beta is not one copy on a one-way line: "
-                + namesOf(running));
-
-            boolean eastward = false;
-
-            for (org.traincontrol.automation.Edge e : running.getEdges())
-            {
-                if (e.getStart().getName().startsWith("Alpha") && "Beta".equals(e.getEnd().getName())) eastward = true;
-            }
-
-            assertTrue(eastward, "precondition: the line does not run east into Beta: " + namesOf(running));
-
-            assertTrue(running.moveLocomotive(MOVED, "Beta", false), "precondition: the train could not be stood at Beta");
-
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
-
-            session.directions().setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
-            session.directions().setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
-            session.rebuild();
-
-            model.parseAuto(session.buildConfiguration());
-
-            Layout built = model.getAutoLayout();
-
-            assertNotNull(built.getPoint("Beta (eastbound)"), "precondition: Beta did not split: " + namesOf(built));
-
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
-
-            Point back = built.getPoint("Beta (eastbound)");
-
-            assertTrue(back.getCurrentLocomotive() != null && MOVED.equals(back.getCurrentLocomotive().getName()), MOVED
-                + ", facing east at Beta, is not on Beta (eastbound) once Beta was made two copies (RSA4-A1): "
-                + namesOf(built));
+            if (e.getStart().getName().startsWith("Alpha") && "Beta".equals(e.getEnd().getName())) eastward = true;
         }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+
+        assertTrue(eastward, "precondition: the line does not run east into Beta: " + namesOf(running));
+
+        assertTrue(running.moveLocomotive(MOVED, "Beta", false), "precondition: the train could not be stood at Beta");
+
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+
+        directBothRoadsBesideBeta(session, Direction.BOTH);
+
+        session.rebuild();
+
+        Layout built = theRailwayOf(session);
+
+        assertNotNull(built.getPoint("Beta (eastbound)"), "precondition: Beta did not split: " + namesOf(built));
+
+        putBack(built, standing, session);
+
+        Point back = built.getPoint("Beta (eastbound)");
+
+        assertTrue(holds(back, MOVED), MOVED
+            + ", facing east at Beta, is not on Beta (eastbound) once Beta was made two copies (RSA4-A1): "
+            + namesOf(built));
     }
 
-    /**
-     * Alpha, Beta and Gamma, stations at 1,1, 3,1 and 5,1 of one line, on three sensors from the one given: a session
-     * in a folder of its own.
-     */
-    private static org.traincontrol.automationui.AutonomySession alphaBetaGamma(String folderName, int firstSensor)
-        throws Exception
-    {
-        java.io.File folder = aTempFolder(folderName);
-
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("main", 7, 3, null, null);
-
-        for (int i = 0; i < 3; i++)
-        {
-            Diagrams.feedback(page, 1 + 2 * i, 1, firstSensor + i, firstSensor + i);
-
-            if (i < 2)
-            {
-                Diagrams.straight(page, 2 + 2 * i, 1);
-            }
-        }
-
-        page.setPageId("1");
-
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
-
-        session.open(java.util.Arrays.asList(page));
-        session.initialize(folderName);
-
-        String[] names = {"Alpha", "Beta", "Gamma"};
-
-        for (int i = 0; i < 3; i++)
-        {
-            org.traincontrol.automationui.TileGraph.TileKey square =
-                new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1);
-
-            session.stations().setStation(square, true);
-            session.stations().setPointName(square, names[i]);
-        }
-
-        return session;
-    }
-
-    /** Parses the session's railway as the running one and stands the mover on the station (`where` names it). */
-    private static Layout runningWithTheMoverOn(org.traincontrol.automationui.AutonomySession session, String station,
-        String where) throws Exception
+    /** The railway this setup builds, as the running one. */
+    private static Layout theRailwayOf(AutonomySession session)
     {
         model.parseAuto(session.buildConfiguration());
 
-        Layout running = model.getAutoLayout();
+        return model.getAutoLayout();
+    }
+
+    /** Puts the trains back on a rebuilt railway, each by the square and the copy it stood on; those that would not go. */
+    private static Set<String> putBack(Layout built, Map<String, String[]> standing, AutonomySession session)
+    {
+        return RunningLayoutSync.putTheTrainsBack(built, standing, line -> { }, null, session.edits()::pointNamedNow);
+    }
+
+    private static boolean holds(Point point, String train)
+    {
+        return point.getCurrentLocomotive() != null && train.equals(point.getCurrentLocomotive().getName());
+    }
+
+    /** The Point this train stands on, or null. */
+    private static Point whereItStands(Layout layout, String train)
+    {
+        return layout.getPoints().stream().filter(point -> holds(point, train)).findFirst().orElse(null);
+    }
+
+    /** The session's railway as the running one, with the mover stood on this station. */
+    private static Layout runningWithTheMoverOn(AutonomySession session, String station) throws Exception
+    {
+        Layout running = theRailwayOf(session);
 
         session.setRunningLayoutSource(() -> model.getAutoLayout());
 
         assertTrue(running.moveLocomotive(MOVED, station, false), "precondition: " + MOVED + " not stood"
-            + " on " + where + ": " + namesOf(running));
+            + " on " + station + ": " + namesOf(running));
 
         return running;
     }
 
     /** The moves of squares 1 to 7 on the row two columns right, the last first, as the editor moves them. */
-    private static java.util.Map<org.traincontrol.automationui.TileGraph.TileKey,
-        org.traincontrol.automationui.TileGraph.TileKey> theRowTwoColumnsRight()
+    private static Map<TileKey,
+        TileKey> theRowTwoColumnsRight()
     {
-        java.util.Map<org.traincontrol.automationui.TileGraph.TileKey, org.traincontrol.automationui.TileGraph.TileKey>
-            moves = new java.util.LinkedHashMap<>();
+        Map<TileKey, TileKey>
+            moves = new LinkedHashMap<>();
 
         for (int x = 7; x >= 1; x--)
         {
-            moves.put(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1),
-                new org.traincontrol.automationui.TileGraph.TileKey("main", x + 2, 1));
+            moves.put(square(x),
+                square(x + 2));
         }
 
         return moves;
     }
 
     /** Records where the running layout's trains stand, rebuilds on the page, and puts the trains back as the carry does. */
-    private static Layout carriedOver(Layout running, java.io.File folder, org.traincontrol.base.LayoutDiagram page)
+    private static Layout carriedOver(Layout running, File folder, LayoutDiagram page)
         throws Exception
     {
         Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-        org.traincontrol.automationui.AutonomySession next = sessionOver(folder, page);
+        AutonomySession next = sessionOver(folder, page);
 
-        model.parseAuto(next.buildConfiguration());
+        Layout built = theRailwayOf(next);
 
-        Layout built = model.getAutoLayout();
-
-        RunningLayoutSync.putTheTrainsBack(built, standing, null, null, next.edits()::pointNamedNow);
+        putBack(built, standing, next);
 
         return built;
     }
 
     /** Gives the two squares beside Beta (columns 2 and 4 of the row) the direction. */
-    private static void directBothRoadsBesideBeta(org.traincontrol.automationui.AutonomySession session,
-        org.traincontrol.automationui.TileGraph.Direction direction)
+    private static void directBothRoadsBesideBeta(AutonomySession session,
+        Direction direction)
     {
-        java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> either = new java.util.LinkedHashSet<>();
-
-        either.add(new org.traincontrol.automationui.TileGraph.TileKey("main", 2, 1));
-        either.add(new org.traincontrol.automationui.TileGraph.TileKey("main", 4, 1));
-
-        session.directions().setDirection(either, direction);
+        session.directions().setDirection(new LinkedHashSet<>(Arrays.asList(square(2), square(4))), direction);
     }
 
     /** A new folder under the temp directory, removed when the JVM exits. */
-    private static java.io.File aTempFolder(String name) throws java.io.IOException
+    private static File aTempFolder(String name) throws IOException
     {
-        java.io.File folder = java.nio.file.Files.createTempDirectory(name).toFile();
+        File folder = Files.createTempDirectory(name).toFile();
 
         folder.deleteOnExit();
 
@@ -514,11 +481,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
     private static String namesOf(Layout layout)
     {
-        java.util.List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
 
         for (Point p : layout.getPoints()) names.add(p.getName());
 
-        java.util.Collections.sort(names);
+        Collections.sort(names);
 
         return names.toString();
     }
@@ -533,50 +500,33 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainOnAStationWithNoFacingIsPutBackAfterARename() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = alphaBetaGamma("rsa4-a1-nofacing", 8417);
+        AutonomySession session = aRow("rsa4-a1-nofacing", 8417, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.RouteId straight = new org.traincontrol.automationui.TileGraph.RouteId(0, 0);
-
-        for (int x : new int[] {2, 4})
-        {
-            session.directions().setDirection(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), straight,
-                org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-        }
+        directBothRoadsBesideBeta(session, Direction.TOWARD_A);
 
         session.rebuild();
 
-        try
-        {
-            model.parseAuto(session.buildConfiguration());
+        Layout running = theRailwayOf(session);
 
-            Layout running = model.getAutoLayout();
+        assertNotNull(running.getPoint("Alpha"), "precondition: Alpha is not one copy: " + namesOf(running));
 
-            assertNotNull(running.getPoint("Alpha"), "precondition: Alpha is not one copy: " + namesOf(running));
+        assertTrue(running.moveLocomotive(STAYER, "Alpha", false), "precondition: the train could not be stood at"
+            + " Alpha");
 
-            assertTrue(running.moveLocomotive(STAYER, "Alpha", false), "precondition: the train could not be stood at"
-                + " Alpha");
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+        session.stations().setPointName(ALPHA, "Alfa");
 
-            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), "Alfa");
+        Layout built = theRailwayOf(session);
 
-            model.parseAuto(session.buildConfiguration());
+        assertNotNull(built.getPoint("Alfa"), "precondition: no Point Alfa after the rename: " + namesOf(built));
 
-            Layout built = model.getAutoLayout();
+        putBack(built, standing, session);
 
-            assertNotNull(built.getPoint("Alfa"), "precondition: no Point Alfa after the rename: " + namesOf(built));
+        Point back = built.getPoint("Alfa");
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
-
-            Point back = built.getPoint("Alfa");
-
-            assertTrue(back.getCurrentLocomotive() != null && STAYER.equals(back.getCurrentLocomotive().getName()), STAYER
-                + ", left at Alpha by the run, is not on it once Alpha was renamed Alfa (RSA4-A1): " + namesOf(built));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(holds(back, STAYER), STAYER
+            + ", left at Alpha by the run, is not on it once Alpha was renamed Alfa (RSA4-A1): " + namesOf(built));
     }
 
     /**
@@ -589,93 +539,51 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testARenameToAnotherStationsNameKeepsBothTrains() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("rsa5-a1", 8421, "Alpha", "Beta", "Gamma", "Delta");
+        AutonomySession session = aRow("rsa5-a1", 8421, "Alpha", "Beta", "Gamma", "Delta");
 
-        try
-        {
-            model.parseAuto(session.buildConfiguration());
+        Layout running = theRailwayOf(session);
 
-            Layout running = model.getAutoLayout();
+        assertNotNull(running.getPoint("Beta (eastbound)"), "precondition: no Beta (eastbound): " + namesOf(running));
+        assertNotNull(running.getPoint("Gamma (eastbound)"), "precondition: no Gamma (eastbound): " + namesOf(running));
 
-            assertNotNull(running.getPoint("Beta (eastbound)"), "precondition: no Beta (eastbound): " + namesOf(running));
-            assertNotNull(running.getPoint("Gamma (eastbound)"), "precondition: no Gamma (eastbound): " + namesOf(running));
+        assertTrue(running.moveLocomotive(MOVED, "Beta (eastbound)", false), "precondition: " + MOVED + " not stood");
+        assertTrue(running.moveLocomotive(STAYER, "Gamma (eastbound)", false), "precondition: " + STAYER + " not stood");
 
-            assertTrue(running.moveLocomotive(MOVED, "Beta (eastbound)", false), "precondition: " + MOVED + " not stood");
-            assertTrue(running.moveLocomotive(STAYER, "Gamma (eastbound)", false), "precondition: " + STAYER + " not stood");
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+        session.stations().setPointName(BETA, "Gamma");
 
-            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Gamma");
+        Layout built = theRailwayOf(session);
 
-            model.parseAuto(session.buildConfiguration());
+        assertNotNull(built.getPoint("Gamma (2) (eastbound)"), "precondition: main 5,1 is not Gamma (2): "
+            + namesOf(built));
 
-            Layout built = model.getAutoLayout();
+        putBack(built, standing, session);
 
-            assertNotNull(built.getPoint("Gamma (2) (eastbound)"), "precondition: main 5,1 is not Gamma (2): "
-                + namesOf(built));
+        Point renamed = built.getPoint("Gamma (eastbound)");
+        Point other = built.getPoint("Gamma (2) (eastbound)");
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
+        assertTrue(holds(renamed, MOVED),
+            MOVED + ", left on Beta, is not on it once Beta was renamed Gamma (RSA5-A1): " + standingOn(built));
 
-            Point renamed = built.getPoint("Gamma (eastbound)");
-            Point other = built.getPoint("Gamma (2) (eastbound)");
-
-            assertTrue(renamed.getCurrentLocomotive() != null && MOVED.equals(renamed.getCurrentLocomotive().getName()),
-                MOVED + ", left on Beta, is not on it once Beta was renamed Gamma (RSA5-A1): " + standingOn(built));
-
-            assertTrue(other.getCurrentLocomotive() != null && STAYER.equals(other.getCurrentLocomotive().getName()),
-                STAYER + ", left on the station that was Gamma, is not on it once another station took the name - moved"
-                + " onto the renamed one, or off the railway (RSA5-A1): " + standingOn(built));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(holds(other, STAYER),
+            STAYER + ", left on the station that was Gamma, is not on it once another station took the name - moved"
+            + " onto the renamed one, or off the railway (RSA5-A1): " + standingOn(built));
     }
 
     /**
      * Stations in a row at 1,1, 3,1, 5,1 and on, one per name, on sensors from the one given: a session in a folder of
      * its own.
      */
-    private static org.traincontrol.automationui.AutonomySession aRow(String folderName, int firstSensor,
+    private static AutonomySession aRow(String folderName, int firstSensor,
         String... names) throws Exception
     {
-        java.io.File folder = aTempFolder(folderName);
-
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("main", 2 * names.length + 1,
-            3, null, null);
-
-        for (int i = 0; i < names.length; i++)
-        {
-            Diagrams.feedback(page, 1 + 2 * i, 1, firstSensor + i, firstSensor + i);
-
-            if (i + 1 < names.length)
-            {
-                Diagrams.straight(page, 2 + 2 * i, 1);
-            }
-        }
-
-        page.setPageId("1");
-
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
-
-        session.open(java.util.Arrays.asList(page));
-        session.initialize(folderName);
-
-        for (int i = 0; i < names.length; i++)
-        {
-            org.traincontrol.automationui.TileGraph.TileKey square =
-                new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1);
-
-            session.stations().setStation(square, true);
-            session.stations().setPointName(square, names[i]);
-        }
-
-        return session;
+        return unsavedSessionOn(aTempFolder(folderName), aRowPage("main", 0, firstSensor, names.length), folderName, names);
     }
 
     private static String standingOn(Layout layout)
     {
-        java.util.List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
 
         for (Point p : layout.getPoints())
         {
@@ -696,94 +604,80 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainTheRunLeftIsRecordedWhereItStandsWhenItsWayGoes() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r34-railway", 8471, "Alpha", "Beta", "Gamma");
+        AutonomySession session = aRow("r34-railway", 8471, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta =
-            new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
+        Layout running = runningWithTheMoverOn(session, "Beta (westbound)");
+
+        running.getPoint("Beta (westbound)").setArrivedFrom("E");
+
+        // Nothing arrives at Beta on this row, so one of its two edges: the record must carry the road the railway
+        // has.
+        List<Edge> road = new ArrayList<>();
+
+        for (Edge edge : running.getEdges())
+        {
+            if (road.isEmpty() && edge.getEnd() != null) road.add(edge);
+        }
+
+        assertFalse(road.isEmpty(), "precondition: the railway has no edge to give Beta as its road: "
+            + running.getEdges().size() + " edges, " + namesOf(running));
+
+        running.getPoint("Beta (westbound)").setArrivedAlong(road);
+
+        String roadNames = StandingTrains.namesOfRoad(road);
+
+        assertTrue(session.trains().getLocomotiveNameAt(BETA) == null, "precondition: the setup already has a train on Beta");
+
+        directBothRoadsBesideBeta(session, Direction.TOWARD_A);
+
+        assertEquals(session.trains().getLocomotiveNameAt(BETA), MOVED, "the train the run left on Beta, whose way the change"
+            + " took, is not recorded where it stands");
+
+        assertEquals(session.trains().getFacing(BETA), Side.W, "the train recorded on"
+            + " Beta is not recorded facing west, as it stands");
+
+        assertEquals(session.stations().getPointProperty(BETA, "arrivedFrom"), "E", "the train recorded on Beta is recorded"
+            + " without the side it came in by");
+
+        assertTrue(sameRoad(session.stations().getPointProperty(BETA, "arrivedAlong"), roadNames), "the train recorded on Beta is"
+            + " recorded without the road it came in along: " + session.stations().getPointProperty(BETA, "arrivedAlong")
+            + ", came along " + roadNames);
+
+        Layout rebuilt = theRailwayOf(session);
+
+        for (Point point : rebuilt.getPoints())
+        {
+            assertFalse(holds(point, MOVED),
+                "the rebuild stood " + MOVED + " on " + point.getName() + ", though no copy of Beta faces west - a"
+                + " copy facing another way: the copy is the facing");
+        }
+
+        session.fold().captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
+            session.getStore().getActiveConfiguration(), null);
+
+        assertEquals(session.trains().getLocomotiveNameAt(BETA), MOVED, "the fold of a railway that cannot stand the train"
+            + " took it off the setup");
+
+        assertEquals(session.trains().getFacing(BETA), Side.W, "the fold turned the"
+            + " train on Beta round in the setup");
+
+        assertEquals(session.trains().trainsOnNoPoint().get(BETA), Side.W, "the train"
+            + " on no Point is not listed, facing west, for the diagram to draw on Beta: " + session.trains().trainsOnNoPoint());
+
+        // Asked of the setup's list, since the railway does not have the train.
+        assertFalse(session.trains().pausedTrainsOnNoPoint().contains(BETA), "control: the train on no Point is listed as"
+            + " paused before anybody paused it");
+
+        session.fold().setLocomotivePaused(MOVED, true);
 
         try
         {
-            Layout running = runningWithTheMoverOn(session, "Beta (westbound)", "Beta (westbound)");
-
-            running.getPoint("Beta (westbound)").setArrivedFrom("E");
-
-            // Nothing arrives at Beta on this row, so one of its two edges: the record must carry the road the railway
-            // has.
-            java.util.List<org.traincontrol.automation.Edge> road = new java.util.ArrayList<>();
-
-            for (org.traincontrol.automation.Edge edge : running.getEdges())
-            {
-                if (road.isEmpty() && edge.getEnd() != null) road.add(edge);
-            }
-
-            assertFalse(road.isEmpty(), "precondition: the railway has no edge to give Beta as its road: "
-                + running.getEdges().size() + " edges, " + namesOf(running));
-
-            running.getPoint("Beta (westbound)").setArrivedAlong(road);
-
-            String roadNames = StandingTrains.namesOfRoad(road);
-
-            assertTrue(session.trains().getLocomotiveNameAt(beta) == null, "precondition: the setup already has a train on Beta");
-
-            directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-
-            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, "the train the run left on Beta, whose way the change"
-                + " took, is not recorded where it stands");
-
-            assertEquals(session.trains().getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on"
-                + " Beta is not recorded facing west, as it stands");
-
-            assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "E", "the train recorded on Beta is recorded"
-                + " without the side it came in by");
-
-            assertTrue(sameRoad(session.stations().getPointProperty(beta, "arrivedAlong"), roadNames), "the train recorded on Beta is"
-                + " recorded without the road it came in along: " + session.stations().getPointProperty(beta, "arrivedAlong")
-                + ", came along " + roadNames);
-
-            model.parseAuto(session.buildConfiguration());
-
-            Layout rebuilt = model.getAutoLayout();
-
-            for (org.traincontrol.automation.Point point : rebuilt.getPoints())
-            {
-                assertFalse(point.getCurrentLocomotive() != null && MOVED.equals(point.getCurrentLocomotive().getName()),
-                    "the rebuild stood " + MOVED + " on " + point.getName() + ", though no copy of Beta faces west - a"
-                    + " copy facing another way: the copy is the facing");
-            }
-
-            session.fold().captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
-                session.getStore().getActiveConfiguration(), null);
-
-            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, "the fold of a railway that cannot stand the train"
-                + " took it off the setup");
-
-            assertEquals(session.trains().getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the fold turned the"
-                + " train on Beta round in the setup");
-
-            assertEquals(session.trains().trainsOnNoPoint().get(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train"
-                + " on no Point is not listed, facing west, for the diagram to draw on Beta: " + session.trains().trainsOnNoPoint());
-
-            // Asked of the setup's list, since the railway does not have the train.
-            assertFalse(session.trains().pausedTrainsOnNoPoint().contains(beta), "control: the train on no Point is listed as"
-                + " paused before anybody paused it");
-
-            session.fold().setLocomotivePaused(MOVED, true);
-
-            try
-            {
-                assertTrue(session.trains().pausedTrainsOnNoPoint().contains(beta), "a paused train on no Point is not listed for"
-                    + " the diagram to draw grey (RSA60-C5): " + session.trains().pausedTrainsOnNoPoint());
-            }
-            finally
-            {
-                session.fold().setLocomotivePaused(MOVED, false);
-            }
+            assertTrue(session.trains().pausedTrainsOnNoPoint().contains(BETA), "a paused train on no Point is not listed for"
+                + " the diagram to draw grey (RSA60-C5): " + session.trains().pausedTrainsOnNoPoint());
         }
         finally
         {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
+            session.fold().setLocomotivePaused(MOVED, false);
         }
     }
 
@@ -797,27 +691,20 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testACarryAfterAMoveKeepsEachTrainOnItsStation() throws Exception
     {
-        java.io.File folder = aTempFolder("rsa7-b3-move");
+        File folder = aTempFolder("rsa7-b3-move");
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8441, 4), "B3 move",
+        AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8441, 4), "B3 move",
             "Alpha", "Beta", "Gamma", "Delta");
 
-        try
-        {
-            Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
+        Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)");
 
-            session.moveTiles(theRowTwoColumnsRight());
-            session.saveWithoutReconciling();
+        session.moveTiles(theRowTwoColumnsRight());
+        session.saveWithoutReconciling();
 
-            Layout built = carriedOver(running, folder, aRowPage("main", 2, 8441, 4));
+        Layout built = carriedOver(running, folder, aRowPage("main", 2, 8441, 4));
 
-            assertTrue(stoodOn(built, MOVED, "main:7,1", "Gamma"), MOVED + ", left on Gamma, is not on it after Gamma's"
-                + " square was moved two columns (RSA7-B3): " + standingOn(built));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(stoodOn(built, MOVED, "main:7,1", "Gamma"), MOVED + ", left on Gamma, is not on it after Gamma's"
+            + " square was moved two columns (RSA7-B3): " + standingOn(built));
     }
 
     /**
@@ -829,27 +716,20 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testACarryAfterAPageRenameKeepsEachTrainOnItsStation() throws Exception
     {
-        java.io.File folder = aTempFolder("rsa7-b3-rename");
+        File folder = aTempFolder("rsa7-b3-rename");
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8451, 4),
+        AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8451, 4),
             "B3 rename", "Alpha", "Beta", "Gamma", "Delta");
 
-        try
-        {
-            Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
+        Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)");
 
-            session.renamePage("main", "yard");
-            session.saveWithoutReconciling();
+        session.renamePage("main", "yard");
+        session.saveWithoutReconciling();
 
-            Layout built = carriedOver(running, folder, aRowPage("yard", 0, 8451, 4));
+        Layout built = carriedOver(running, folder, aRowPage("yard", 0, 8451, 4));
 
-            assertTrue(stoodOn(built, MOVED, "yard:5,1", "Gamma"), MOVED + ", left on Gamma, is not on it after its page"
-                + " was renamed (RSA7-B3): " + standingOn(built));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(stoodOn(built, MOVED, "yard:5,1", "Gamma"), MOVED + ", left on Gamma, is not on it after its page"
+            + " was renamed (RSA7-B3): " + standingOn(built));
     }
 
     /**
@@ -861,33 +741,26 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testACancelledMovePutsTheRailwaysSquaresBack() throws Exception
     {
-        java.io.File folder = aTempFolder("rsa7-b3-cancel");
+        File folder = aTempFolder("rsa7-b3-cancel");
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8461, 4),
+        AutonomySession session = sessionOn(folder, aRowPage("main", 0, 8461, 4),
             "B3 cancel", "Alpha", "Beta", "Gamma", "Delta");
 
-        try
-        {
-            Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
+        Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)");
 
-            org.json.JSONObject asOpened = session.edits().snapshotSetup();
+        JSONObject asOpened = session.edits().snapshotSetup();
 
-            session.moveTiles(theRowTwoColumnsRight());
+        session.moveTiles(theRowTwoColumnsRight());
 
-            assertTrue(stoodOn(running, MOVED, "main:7,1", "Gamma"), "precondition: the move did not move the railway's"
-                + " squares: " + standingOn(running));
+        assertTrue(stoodOn(running, MOVED, "main:7,1", "Gamma"), "precondition: the move did not move the railway's"
+            + " squares: " + standingOn(running));
 
-            assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
+        assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
-            Layout built = carriedOver(running, folder, aRowPage("main", 0, 8461, 4));
+        Layout built = carriedOver(running, folder, aRowPage("main", 0, 8461, 4));
 
-            assertTrue(stoodOn(built, MOVED, "main:5,1", "Gamma"), MOVED + ", left on Gamma, is not on it after a move"
-                + " was cancelled (RSA7-B3): " + standingOn(built));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(stoodOn(built, MOVED, "main:5,1", "Gamma"), MOVED + ", left on Gamma, is not on it after a move"
+            + " was cancelled (RSA7-B3): " + standingOn(built));
     }
 
     /**
@@ -899,15 +772,12 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAMoveKeepsTheTimetableOnItsStations() throws Exception
     {
-        Object[] fixture = fiveStationsWithATimetable("rsa8-b2-save", 8471);
+        Timetabled made = fiveStationsWithATimetable("rsa8-b2-save", 8471);
+        AutonomySession session = made.session;
 
-        org.traincontrol.automationui.AutonomySession session = (org.traincontrol.automationui.AutonomySession) fixture[0];
-        org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) fixture[1];
-        String before = (String) fixture[2];
+        session.moveTiles(shiftRow(made.page, 2));
 
-        session.moveTiles(shiftRow(page, 2));
-
-        assertEquals(legsOf(session), before, "a move of stations together carried the timetable's legs to the stations"
+        assertEquals(legsOf(session), made.before, "a move of stations together carried the timetable's legs to the stations"
             + " now on their old squares (RSA8-B2)");
     }
 
@@ -919,19 +789,16 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testACancelledMoveKeepsTheTimetableOnItsStations() throws Exception
     {
-        Object[] fixture = fiveStationsWithATimetable("rsa8-b2-cancel", 8481);
+        Timetabled made = fiveStationsWithATimetable("rsa8-b2-cancel", 8481);
+        AutonomySession session = made.session;
 
-        org.traincontrol.automationui.AutonomySession session = (org.traincontrol.automationui.AutonomySession) fixture[0];
-        org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) fixture[1];
-        String before = (String) fixture[2];
+        JSONObject asOpened = session.edits().snapshotSetup();
 
-        org.json.JSONObject asOpened = session.edits().snapshotSetup();
-
-        session.moveTiles(shiftRow(page, 2));
+        session.moveTiles(shiftRow(made.page, 2));
 
         assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
-        assertEquals(legsOf(session), before, "a move cancelled carried the timetable's legs to other stations (RSA8-B2)");
+        assertEquals(legsOf(session), made.before, "a move cancelled carried the timetable's legs to other stations (RSA8-B2)");
     }
 
     /**
@@ -943,20 +810,17 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAnUndoneMoveKeepsTheTimetableOnItsStations() throws Exception
     {
-        Object[] fixture = fiveStationsWithATimetable("rsa8-b2-undo", 8491);
+        Timetabled made = fiveStationsWithATimetable("rsa8-b2-undo", 8491);
+        AutonomySession session = made.session;
 
-        org.traincontrol.automationui.AutonomySession session = (org.traincontrol.automationui.AutonomySession) fixture[0];
-        org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) fixture[1];
-        String before = (String) fixture[2];
+        Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
-        java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
+        session.moveTiles(shiftRow(made.page, 2));
 
-        session.moveTiles(shiftRow(page, 2));
-
-        shiftRow(page, -2);
+        shiftRow(made.page, -2);
         session.edits().restorePage("main", undoPoint);
 
-        assertEquals(legsOf(session), before, "a move undone carried the timetable's legs to other stations (RSA8-B2)");
+        assertEquals(legsOf(session), made.before, "a move undone carried the timetable's legs to other stations (RSA8-B2)");
     }
 
     /**
@@ -968,30 +832,28 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAnUndoneMoveNamesAnUnnamedStationAsBefore() throws Exception
     {
-        java.io.File folder = aTempFolder("rsa8-b2-unnamed");
+        File folder = aTempFolder("rsa8-b2-unnamed");
 
-        org.traincontrol.base.LayoutDiagram page = aRowPage("main", 0, 8501, 5, 13);
+        LayoutDiagram page = aRowPage("main", 0, 8501, 5, 13);
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, page, "B2 unnamed", "Alpha", "Beta");
+        AutonomySession session = sessionOn(folder, page, "B2 unnamed", "Alpha", "Beta");
 
         for (int x = 5; x <= 9; x += 2)
         {
-            session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), true);
+            session.stations().setStation(square(x), true);
         }
 
         session.save();
 
-        String[] leg = edgeFrom(new org.json.JSONObject(session.buildConfiguration()), "Beta", "main 5,1");
+        String[] leg = edgeFrom(new JSONObject(session.buildConfiguration()), "Beta", "main 5,1");
 
         assertNotNull(leg, "precondition: no edge from Beta to the unnamed station after it");
 
-        session.fold().setGlobal("timetable", new org.json.JSONArray().put(new org.json.JSONObject().put("loc", MOVED)
-            .put("executionTime", 1L).put("secondsToNext", 5L)
-            .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", leg[0]).put("end", leg[1])))));
+        session.fold().setGlobal("timetable", new JSONArray().put(anEntry(MOVED, 1, 5, leg)));
 
         String before = legsOf(session);
 
-        java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
+        Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
         session.moveTiles(shiftRow(page, 2));
 
@@ -1014,75 +876,81 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAnUndoneMovePutsTheRailwaysSquaresBack() throws Exception
     {
-        java.io.File folder = aTempFolder("rsa8-b3-undo");
+        File folder = aTempFolder("rsa8-b3-undo");
 
-        org.traincontrol.base.LayoutDiagram page = aRowPage("main", 0, 8511, 4, 11);
+        LayoutDiagram page = aRowPage("main", 0, 8511, 4, 11);
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, page, "B3 undo", "Alpha", "Beta",
+        AutonomySession session = sessionOn(folder, page, "B3 undo", "Alpha", "Beta",
             "Gamma", "Delta");
 
-        try
+        Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)");
+
+        Map<String, Object> undoPoint = session.edits().snapshotPage("main");
+
+        session.moveTiles(shiftRow(page, 2));
+
+        assertTrue(stoodOn(running, MOVED, "main:7,1", "Gamma"), "precondition: the move did not move the railway's"
+            + " squares: " + standingOn(running));
+
+        shiftRow(page, -2);
+        session.edits().restorePage("main", undoPoint);
+
+        assertTrue(stoodOn(running, MOVED, "main:5,1", "Gamma"), "a move undone left the railway's squares moved, so"
+            + " the carry puts each train on the station its moved square holds (RSA8-B3): " + standingOn(running));
+    }
+
+    /** A setup with a timetable, on one page, and the timetable's legs as they were made. */
+    private static final class Timetabled
+    {
+        final AutonomySession session;
+        final LayoutDiagram page;
+        final String before;
+
+        Timetabled(AutonomySession session, LayoutDiagram page)
         {
-            Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
-
-            java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
-
-            session.moveTiles(shiftRow(page, 2));
-
-            assertTrue(stoodOn(running, MOVED, "main:7,1", "Gamma"), "precondition: the move did not move the railway's"
-                + " squares: " + standingOn(running));
-
-            shiftRow(page, -2);
-            session.edits().restorePage("main", undoPoint);
-
-            assertTrue(stoodOn(running, MOVED, "main:5,1", "Gamma"), "a move undone left the railway's squares moved, so"
-                + " the carry puts each train on the station its moved square holds (RSA8-B3): " + standingOn(running));
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
+            this.session = session;
+            this.page = page;
+            this.before = legsOf(session);
         }
     }
 
     /**
      * Alpha to Epsilon, two squares apart on one row of a page wide enough to move them, a timetable of Beta to Gamma
-     * eastward and Delta to Gamma westward: the session, the page, and the legs as `legsOf` writes them.
+     * eastward and Delta to Gamma westward.
      */
-    private static Object[] fiveStationsWithATimetable(String folderName, int firstSensor) throws Exception
+    private static Timetabled fiveStationsWithATimetable(String folderName, int firstSensor) throws Exception
     {
-        java.io.File folder = aTempFolder(folderName);
+        File folder = aTempFolder(folderName);
 
-        org.traincontrol.base.LayoutDiagram page = aRowPage("main", 0, firstSensor, 5, 13);
+        LayoutDiagram page = aRowPage("main", 0, firstSensor, 5, 13);
 
-        org.traincontrol.automationui.AutonomySession session = sessionOn(folder, page, folderName, "Alpha", "Beta",
+        AutonomySession session = sessionOn(folder, page, folderName, "Alpha", "Beta",
             "Gamma", "Delta", "Epsilon");
 
-        org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = new JSONObject(session.buildConfiguration());
 
         String[] x = edgeFrom(built, "Beta (eastbound)", "Gamma (eastbound)");
         String[] y = edgeFrom(built, "Delta (westbound)", "Gamma (westbound)");
 
         assertTrue(x != null && y != null, "precondition: the two legs are not built: " + x + ", " + y);
 
-        org.json.JSONArray table = new org.json.JSONArray();
+        session.fold().setGlobal("timetable", new JSONArray().put(anEntry(MOVED, 1, 5, x)).put(anEntry(MOVED, 1, 5, y)));
 
-        for (String[] leg : new String[][] {x, y})
-        {
-            table.put(new org.json.JSONObject().put("loc", MOVED).put("executionTime", 1L).put("secondsToNext", 5L)
-                .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", leg[0])
-                .put("end", leg[1]))));
-        }
-
-        session.fold().setGlobal("timetable", table);
-
-        return new Object[] {session, page, legsOf(session)};
+        return new Timetabled(session, page);
     }
 
-    private static String[] edgeFrom(org.json.JSONObject built, String from, String to)
+    /** A timetable entry over one leg, as the setup stores it. */
+    private static JSONObject anEntry(String train, long executionTime, long secondsToNext, String[] leg)
+    {
+        return new JSONObject().put("loc", train).put("executionTime", executionTime).put("secondsToNext", secondsToNext)
+            .put("path", new JSONArray().put(new JSONObject().put("start", leg[0]).put("end", leg[1])));
+    }
+
+    private static String[] edgeFrom(JSONObject built, String from, String to)
     {
         for (Object o : built.getJSONArray("edges"))
         {
-            org.json.JSONObject e = (org.json.JSONObject) o;
+            JSONObject e = (JSONObject) o;
 
             if (e.getString("start").startsWith(from) && e.getString("end").startsWith(to))
             {
@@ -1093,17 +961,17 @@ public class testAnEditedPlacementSurvivesTheRebuild
         return null;
     }
 
-    private static String legsOf(org.traincontrol.automationui.AutonomySession session)
+    private static String legsOf(AutonomySession session)
     {
         StringBuilder out = new StringBuilder();
 
-        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
+        JSONArray table = new JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         for (int i = 0; i < table.length(); i++)
         {
             for (Object p : table.getJSONObject(i).getJSONArray("path"))
             {
-                org.json.JSONObject leg = (org.json.JSONObject) p;
+                JSONObject leg = (JSONObject) p;
 
                 out.append(out.length() == 0 ? "" : "; ").append(leg.getString("start")).append(" -> ")
                     .append(leg.getString("end"));
@@ -1113,33 +981,33 @@ public class testAnEditedPlacementSurvivesTheRebuild
         return out.toString();
     }
 
-    private static java.util.Map<org.traincontrol.automationui.TileGraph.TileKey,
-        org.traincontrol.automationui.TileGraph.TileKey> shiftRow(org.traincontrol.base.LayoutDiagram page, int by)
+    private static Map<TileKey,
+        TileKey> shiftRow(LayoutDiagram page, int by)
         throws Exception
     {
-        java.util.Map<org.traincontrol.automationui.TileGraph.TileKey, org.traincontrol.automationui.TileGraph.TileKey>
-            moves = new java.util.LinkedHashMap<>();
+        Map<TileKey, TileKey>
+            moves = new LinkedHashMap<>();
 
-        java.util.List<org.traincontrol.base.LayoutDiagramComponent> all = new java.util.ArrayList<>();
+        List<LayoutDiagramComponent> all = new ArrayList<>();
 
         for (int x = 0; x < page.getSx(); x++)
         {
-            org.traincontrol.base.LayoutDiagramComponent c = page.getComponent(x, 1);
+            LayoutDiagramComponent c = page.getComponent(x, 1);
 
             if (c != null) all.add(c);
         }
 
-        for (org.traincontrol.base.LayoutDiagramComponent c : all) page.addComponent(null, c.getX(), 1);
+        for (LayoutDiagramComponent c : all) page.addComponent(null, c.getX(), 1);
 
-        for (org.traincontrol.base.LayoutDiagramComponent c : all)
+        for (LayoutDiagramComponent c : all)
         {
             int x = c.getX();
 
             c.setX(x + by);
             page.addComponent(c, x + by, 1);
 
-            moves.put(new org.traincontrol.automationui.TileGraph.TileKey(page.getName(), x, 1),
-                new org.traincontrol.automationui.TileGraph.TileKey(page.getName(), x + by, 1));
+            moves.put(new TileKey(page.getName(), x, 1),
+                new TileKey(page.getName(), x + by, 1));
         }
 
         return moves;
@@ -1155,48 +1023,39 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAPageOutKeepsItsEntriesThroughTheLoadAndTheFold() throws Exception
     {
-        java.io.File folder = aTempFolder("keep-the-entries");
+        File folder = aTempFolder("keep-the-entries");
 
-        org.traincontrol.automationui.AutonomySession session = twoPagesWithATimetable(folder, "keep", 8541, null);
+        AutonomySession session = twoPagesWithATimetable(folder, "keep", 8541, null);
 
         String before = legsOf(session);
 
-        try
-        {
-            session.setPageExcluded("second", true);
-            session.rebuild();
+        session.setPageExcluded("second", true);
+        session.rebuild();
 
-            model.parseAuto(session.buildConfiguration());
+        Layout running = theRailwayOf(session);
 
-            Layout running = model.getAutoLayout();
+        assertEquals(running.getTimetable().size(), 2, "the railway built without the page dropped its entry, which"
+            + " the next fold erases: " + running.getTimetable());
 
-            assertEquals(running.getTimetable().size(), 2, "the railway built without the page dropped its entry, which"
-                + " the next fold erases: " + running.getTimetable());
+        assertTrue(running.getTimetable().get(0).isRunnable(), "precondition: the entry on the page in play reads as"
+            + " unrunnable");
 
-            assertTrue(running.getTimetable().get(0).isRunnable(), "precondition: the entry on the page in play reads as"
-                + " unrunnable");
+        assertFalse(running.getTimetable().get(1).isRunnable(), "the entry through the page left out reads as"
+            + " runnable");
 
-            assertFalse(running.getTimetable().get(1).isRunnable(), "the entry through the page left out reads as"
-                + " runnable");
+        session.fold().captureFromLayout(running.toJSON(running.standingTrains().getLastPointsReached()));
 
-            session.fold().captureFromLayout(running.toJSON(running.standingTrains().getLastPointsReached()));
+        assertEquals(legsOf(session), before, "the fold of the railway built without the page changed the timetable");
 
-            assertEquals(legsOf(session), before, "the fold of the railway built without the page changed the timetable");
+        session.setPageExcluded("second", false);
+        session.rebuild();
 
-            session.setPageExcluded("second", false);
-            session.rebuild();
+        model.parseAuto(session.buildConfiguration());
 
-            model.parseAuto(session.buildConfiguration());
+        List<TimetablePath> back = model.getAutoLayout().getTimetable();
 
-            java.util.List<org.traincontrol.automation.TimetablePath> back = model.getAutoLayout().getTimetable();
-
-            assertTrue(back.size() == 2 && back.get(0).isRunnable() && back.get(1).isRunnable(), "the page's entry does"
-                + " not run once the page is back: " + back);
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(back.size() == 2 && back.get(0).isRunnable() && back.get(1).isRunnable(), "the page's entry does"
+            + " not run once the page is back: " + back);
     }
 
     /**
@@ -1208,94 +1067,59 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testStartTimetableAsksOnlyEntriesTheRailwayCanRun() throws Exception
     {
-        java.io.File folder = aTempFolder("start-the-timetable");
+        File folder = aTempFolder("start-the-timetable");
 
-        String other = null;
-
-        for (String name : model.getLocList())
-        {
-            if (!MOVED.equals(name) && other == null) other = name;
-        }
+        String other = model.getLocList().stream().filter(name -> !MOVED.equals(name)).findFirst().orElse(null);
 
         assertNotNull(other, "precondition: no second locomotive in the database");
 
-        org.traincontrol.automationui.AutonomySession session = twoPagesWithATimetable(folder, "start", 8551, other);
+        AutonomySession session = twoPagesWithATimetable(folder, "start", 8551, other);
 
-        try
-        {
-            session.setPageExcluded("second", true);
-            session.rebuild();
+        session.setPageExcluded("second", true);
+        session.rebuild();
 
-            model.parseAuto(session.buildConfiguration());
+        Layout running = theRailwayOf(session);
 
-            Layout running = model.getAutoLayout();
+        assertEquals(running.getTimetable().size(), 2, "precondition: the railway did not keep the page's entry");
 
-            assertEquals(running.getTimetable().size(), 2, "precondition: the railway did not keep the page's entry");
+        TimetablePath first = running.getTimetable().get(0);
 
-            org.traincontrol.automation.TimetablePath first = running.getTimetable().get(0);
+        assertTrue(running.moveLocomotive(MOVED, first.getStart().getName(), false), "precondition: " + MOVED
+            + " not stood where its entry starts");
 
-            assertTrue(running.moveLocomotive(MOVED, first.getStart().getName(), false), "precondition: " + MOVED
-                + " not stood where its entry starts");
+        TimetablePath notThere = running.timetable().aTrainNotAtItsStart();
 
-            org.traincontrol.automation.TimetablePath notThere = running.timetable().aTrainNotAtItsStart();
-
-            assertNull(notThere, "Start Timetable refused the timetable over an entry the railway cannot run, whose"
-                + " train has nowhere on the railway to stand: " + notThere);
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertNull(notThere, "Start Timetable refused the timetable over an entry the railway cannot run, whose"
+            + " train has nowhere on the railway to stand: " + notThere);
     }
 
     /**
      * Two pages of three stations each, Alpha to Gamma on "main" and Delta to Zeta on "second", and a timetable of Beta
      * to Gamma for `MOVED` and Epsilon to Zeta for this locomotive (MOVED where null): the session, saved.
      */
-    private static org.traincontrol.automationui.AutonomySession twoPagesWithATimetable(java.io.File folder,
+    private static AutonomySession twoPagesWithATimetable(File folder,
         String configuration, int firstSensor, String secondTrain) throws Exception
     {
-        org.traincontrol.base.LayoutDiagram main = aRowPage("main", 0, firstSensor, 3);
-        org.traincontrol.base.LayoutDiagram second = aRowPage("second", 0, firstSensor + 5, 3);
+        LayoutDiagram main = aRowPage("main", 0, firstSensor, 3);
+        LayoutDiagram second = aRowPage("second", 0, firstSensor + 5, 3);
 
         second.setPageId("2");
 
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+        AutonomySession session = sessionOver(folder, main, second);
 
-        session.open(java.util.Arrays.asList(main, second));
         session.initialize(configuration);
+        nameTheStations(session, "main", "Alpha", "Beta", "Gamma");
+        nameTheStations(session, "second", "Delta", "Epsilon", "Zeta");
 
-        String[] names = {"Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"};
-
-        for (int i = 0; i < 6; i++)
-        {
-            org.traincontrol.automationui.TileGraph.TileKey square =
-                new org.traincontrol.automationui.TileGraph.TileKey(i < 3 ? "main" : "second", 1 + 2 * (i % 3), 1);
-
-            session.stations().setStation(square, true);
-            session.stations().setPointName(square, names[i]);
-        }
-
-        org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = new JSONObject(session.buildConfiguration());
 
         String[] x = edgeFrom(built, "Beta (eastbound)", "Gamma");
         String[] y = edgeFrom(built, "Epsilon (eastbound)", "Zeta");
 
         assertTrue(x != null && y != null, "precondition: the two legs are not built");
 
-        org.json.JSONArray table = new org.json.JSONArray();
-
-        String[][] legs = {x, y};
-        String[] trains = {MOVED, secondTrain == null ? MOVED : secondTrain};
-
-        for (int i = 0; i < 2; i++)
-        {
-            table.put(new org.json.JSONObject().put("loc", trains[i]).put("executionTime", 0L).put("secondsToNext", 0L)
-                .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", legs[i][0])
-                .put("end", legs[i][1]))));
-        }
-
-        session.fold().setGlobal("timetable", table);
+        session.fold().setGlobal("timetable", new JSONArray().put(anEntry(MOVED, 0, 0, x))
+            .put(anEntry(secondTrain == null ? MOVED : secondTrain, 0, 0, y)));
         session.save();
 
         return session;
@@ -1310,31 +1134,24 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testACancelAfterTwoNamesSwappedKeepsTheTimetable() throws Exception
     {
-        Object[] fixture = fiveStationsWithATimetable("rsa9-b2-swap", 8561);
+        Timetabled made = fiveStationsWithATimetable("rsa9-b2-swap", 8561);
+        AutonomySession session = made.session;
 
-        org.traincontrol.automationui.AutonomySession session = (org.traincontrol.automationui.AutonomySession) fixture[0];
-        String before = (String) fixture[2];
-
-        org.json.JSONObject asOpened = session.edits().snapshotSetup();
+        JSONObject asOpened = session.edits().snapshotSetup();
 
         session.edits().beginEditSession();
 
         try
         {
-            org.traincontrol.automationui.TileGraph.TileKey beta =
-                new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
-            org.traincontrol.automationui.TileGraph.TileKey gamma =
-                new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
+            session.stations().setPointName(BETA, "Tmp");
+            session.stations().setPointName(GAMMA, "Beta");
+            session.stations().setPointName(BETA, "Gamma");
 
-            session.stations().setPointName(beta, "Tmp");
-            session.stations().setPointName(gamma, "Beta");
-            session.stations().setPointName(beta, "Gamma");
-
-            assertFalse(legsOf(session).equals(before), "precondition: the legs did not follow the swapped names");
+            assertFalse(legsOf(session).equals(made.before), "precondition: the legs did not follow the swapped names");
 
             assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
-            assertEquals(legsOf(session), before, "a Cancel after two names were swapped carried the timetable's legs to"
+            assertEquals(legsOf(session), made.before, "a Cancel after two names were swapped carried the timetable's legs to"
                 + " the other stations (RSA9-B2)");
         }
         finally
@@ -1352,69 +1169,54 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testStartTimetableAsksNothingPastTheEntryTheRunStopsAt() throws Exception
     {
-        java.io.File folder = aTempFolder("start-past-the-stop");
+        File folder = aTempFolder("start-past-the-stop");
 
-        String other = null;
-
-        for (String name : model.getLocList())
-        {
-            if (!MOVED.equals(name) && other == null) other = name;
-        }
+        String other = model.getLocList().stream().filter(name -> !MOVED.equals(name)).findFirst().orElse(null);
 
         assertNotNull(other, "precondition: no second locomotive in the database");
 
-        org.traincontrol.automationui.AutonomySession session = twoPagesWithATimetable(folder, "past the stop", 8571, null);
+        AutonomySession session = twoPagesWithATimetable(folder, "past the stop", 8571, null);
 
-        try
-        {
-            org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
+        JSONObject built = new JSONObject(session.buildConfiguration());
 
-            String[] z = edgeFrom(built, "Beta (westbound)", "Alpha");
+        String[] z = edgeFrom(built, "Beta (westbound)", "Alpha");
 
-            assertNotNull(z, "precondition: no edge from Beta westward to Alpha");
+        assertNotNull(z, "precondition: no edge from Beta westward to Alpha");
 
-            org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
+        JSONArray table = new JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
-            table.put(new org.json.JSONObject().put("loc", other).put("executionTime", 0L).put("secondsToNext", 0L)
-                .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", z[0]).put("end", z[1]))));
+        table.put(anEntry(other, 0, 0, z));
 
-            session.fold().setGlobal("timetable", table);
+        session.fold().setGlobal("timetable", table);
 
-            session.setPageExcluded("second", true);
-            session.rebuild();
+        session.setPageExcluded("second", true);
+        session.rebuild();
 
-            model.parseAuto(session.buildConfiguration());
+        Layout running = theRailwayOf(session);
 
-            Layout running = model.getAutoLayout();
+        assertEquals(running.getTimetable().size(), 3, "precondition: the railway did not keep the three entries");
 
-            assertEquals(running.getTimetable().size(), 3, "precondition: the railway did not keep the three entries");
+        assertFalse(running.getTimetable().get(1).isRunnable(), "precondition: the second entry can run");
 
-            assertFalse(running.getTimetable().get(1).isRunnable(), "precondition: the second entry can run");
+        assertTrue(running.moveLocomotive(MOVED, running.getTimetable().get(0).getStart().getName(), false),
+            "precondition: " + MOVED + " not stood where its entry starts");
 
-            assertTrue(running.moveLocomotive(MOVED, running.getTimetable().get(0).getStart().getName(), false),
-                "precondition: " + MOVED + " not stood where its entry starts");
+        TimetablePath notThere = running.timetable().aTrainNotAtItsStart();
 
-            org.traincontrol.automation.TimetablePath notThere = running.timetable().aTrainNotAtItsStart();
-
-            assertNull(notThere, "Start Timetable asked where a train stands of an entry past the one the run stops at"
-                + " (RSA10-B2): " + notThere);
-        }
-        finally
-        {
-            new Layout(model).runs().makeCurrent();
-        }
+        assertNull(notThere, "Start Timetable asked where a train stands of an entry past the one the run stops at"
+            + " (RSA10-B2): " + notThere);
     }
 
-    private static org.traincontrol.base.LayoutDiagram aRowPage(String name, int offset, int firstSensor, int count)
+    private static LayoutDiagram aRowPage(String name, int offset, int firstSensor, int count)
         throws Exception
     {
         return aRowPage(name, offset, firstSensor, count, 2 * count + 1 + offset);
     }
 
-    private static org.traincontrol.base.LayoutDiagram aRowPage(String name, int offset, int firstSensor, int count,
+    private static LayoutDiagram aRowPage(String name, int offset, int firstSensor, int count,
         int width) throws Exception
     {
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram(name, width, 3, null, null);
+        LayoutDiagram page = new LayoutDiagram(name, width, 3, null, null);
 
         for (int i = 0; i < count; i++)
         {
@@ -1431,49 +1233,53 @@ public class testAnEditedPlacementSurvivesTheRebuild
         return page;
     }
 
-    private static org.traincontrol.automationui.AutonomySession sessionOn(java.io.File folder,
-        org.traincontrol.base.LayoutDiagram page, String configuration, String... names) throws Exception
+    private static AutonomySession sessionOn(File folder,
+        LayoutDiagram page, String configuration, String... names) throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
-
-        session.open(java.util.Arrays.asList(page));
-        session.initialize(configuration);
-
-        for (int i = 0; i < names.length; i++)
-        {
-            org.traincontrol.automationui.TileGraph.TileKey square =
-                new org.traincontrol.automationui.TileGraph.TileKey(page.getName(), 1 + 2 * i, 1);
-
-            session.stations().setStation(square, true);
-            session.stations().setPointName(square, names[i]);
-        }
+        AutonomySession session = unsavedSessionOn(folder, page, configuration, names);
 
         session.save();
 
         return session;
     }
 
-    private static org.traincontrol.automationui.AutonomySession sessionOver(java.io.File folder,
-        org.traincontrol.base.LayoutDiagram page) throws Exception
+    private static AutonomySession unsavedSessionOn(File folder, LayoutDiagram page, String configuration, String... names)
+        throws Exception
     {
-        org.traincontrol.automationui.AutonomySession next = new org.traincontrol.automationui.AutonomySession(folder);
+        AutonomySession session = sessionOver(folder, page);
 
-        next.open(java.util.Arrays.asList(page));
+        session.initialize(configuration);
+        nameTheStations(session, page.getName(), names);
+
+        return session;
+    }
+
+    /** Makes every other square of a page's row, from the first sensor on, a station of these names. */
+    private static void nameTheStations(AutonomySession session, String page, String... names)
+    {
+        for (int i = 0; i < names.length; i++)
+        {
+            TileKey square = new TileKey(page, 1 + 2 * i, 1);
+
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
+        }
+    }
+
+    private static AutonomySession sessionOver(File folder, LayoutDiagram... pages) throws Exception
+    {
+        AutonomySession next = new AutonomySession(folder);
+
+        next.open(Arrays.asList(pages));
 
         return next;
     }
 
     private static boolean stoodOn(Layout layout, String train, String square, String name)
     {
-        for (Point p : layout.getPoints())
-        {
-            if (p.getCurrentLocomotive() != null && train.equals(p.getCurrentLocomotive().getName()))
-            {
-                return square.equals(p.getSquare()) && p.getName().startsWith(name);
-            }
-        }
+        Point at = whereItStands(layout, train);
 
-        return false;
+        return at != null && square.equals(at.getSquare()) && at.getName().startsWith(name);
     }
 
     /**
@@ -1485,42 +1291,23 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainOnAStationMadePassThroughIsPutBackOnIt() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r35-passthrough", 8481, "Alpha", "Beta", "Gamma");
+        AutonomySession session = aRow("r35-passthrough", 8481, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
+        Layout running = runningWithTheMoverOn(session, "Beta (westbound)");
 
-        try
-        {
-            Layout running = runningWithTheMoverOn(session, "Beta (westbound)", "Beta (westbound)");
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+        session.stations().setStation(BETA, false);
 
-            session.stations().setStation(beta, false);
+        Layout rebuilt = theRailwayOf(session);
 
-            model.parseAuto(session.buildConfiguration());
+        Set<String> notBack = putBack(rebuilt, standing, session);
 
-            Layout rebuilt = model.getAutoLayout();
+        Point on = whereItStands(rebuilt, MOVED);
 
-            java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
-                session.edits()::pointNamedNow);
-
-            Point on = null;
-
-            for (Point point : rebuilt.getPoints())
-            {
-                if (point.getCurrentLocomotive() != null && MOVED.equals(point.getCurrentLocomotive().getName())) on = point;
-            }
-
-            assertTrue(on != null && "main:3,1".equals(on.getSquare()), MOVED + " is not on Beta after Beta was made a"
-                + " station trains only pass through, though it stands there - the square reads free: " + standingOn(rebuilt)
-                + "; not put back: " + notBack);
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+        assertTrue(on != null && "main:3,1".equals(on.getSquare()), MOVED + " is not on Beta after Beta was made a"
+            + " station trains only pass through, though it stands there - the square reads free: " + standingOn(rebuilt)
+            + "; not put back: " + notBack);
     }
 
     /**
@@ -1532,99 +1319,73 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainWhoseTurnIsTakenAwayIsRecordedWhereItStands() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r35-turn", 8491, "Alpha", "Beta", "Gamma");
+        AutonomySession session = aRow("r35-turn", 8491, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
+        directBothRoadsBesideBeta(session, Direction.TOWARD_A);
+        session.stations().setPointProperty(BETA, AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
 
-        try
+        Layout running = theRailwayOf(session);
+
+        session.setRunningLayoutSource(() -> model.getAutoLayout());
+
+        String turned = null;
+
+        for (Point point : running.getPoints())
         {
-            directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-            session.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
-
-            model.parseAuto(session.buildConfiguration());
-
-            Layout running = model.getAutoLayout();
-
-            session.setRunningLayoutSource(() -> model.getAutoLayout());
-
-            String turned = null;
-
-            for (Point point : running.getPoints())
-            {
-                if ("main:3,1".equals(point.getSquare()) && point.getName().contains(", reverse)")) turned = point.getName();
-            }
-
-            assertNotNull(turned, "precondition: Beta has no turning copy: " + namesOf(running));
-
-            assertTrue(running.moveLocomotive(MOVED, turned, false, true), "precondition: " + MOVED + " not stood on "
-                + turned);
-
-            running.getPoint(turned).setArrivedFrom("W");
-
-            java.util.List<org.traincontrol.automation.Edge> road = new java.util.ArrayList<>();
-
-            for (org.traincontrol.automation.Edge edge : running.getEdges())
-            {
-                if (road.isEmpty() && edge.getEnd() != null && turned.equals(edge.getEnd().getName())) road.add(edge);
-            }
-
-            assertFalse(road.isEmpty(), "precondition: no edge ends on " + turned);
-
-            running.getPoint(turned).setArrivedAlong(road);
-
-            String roadNames = StandingTrains.namesOfRoad(road);
-
-            Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
-
-            session.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, null);
-
-            model.parseAuto(session.buildConfiguration());
-
-            Layout rebuilt = model.getAutoLayout();
-
-            java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
-                session.edits()::pointNamedNow);
-
-            assertTrue(notBack.contains(MOVED), MOVED + " could not be put back - no copy of Beta faces its way - and the"
-                + " put-back did not say so: " + notBack + ", " + standingOn(rebuilt));
-
-            RunningLayoutSync.recordTheTrainsNotPutBack(rebuilt, standing, notBack, session, line -> { });
-
-            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, MOVED + " is not recorded on Beta, where it stands");
-
-            String facing = standing.get(MOVED)[4];
-
-            assertEquals(String.valueOf(session.trains().getFacing(beta)), facing, MOVED + " is not recorded facing the way it"
-                + " stands");
-
-            assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "W", MOVED + " is recorded without the side it"
-                + " came in by");
-
-            assertTrue(sameRoad(session.stations().getPointProperty(beta, "arrivedAlong"), roadNames), MOVED + " is recorded without"
-                + " the road it came in along: " + session.stations().getPointProperty(beta, "arrivedAlong") + ", came along "
-                + roadNames);
-
-            boolean reported = false;
-
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-            {
-                if (org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
-                    && beta.equals(finding.getTile())
-                    && finding.getSeverity() == org.traincontrol.automationui.AutonomyChecks.Severity.ERROR)
-                {
-                    reported = true;
-                }
-            }
-
-            assertTrue(reported, "the train recorded on Beta, which no copy of it can hold, is not reported as an error: "
-                + session.checks().check());
+            if ("main:3,1".equals(point.getSquare()) && point.getName().contains(", reverse)")) turned = point.getName();
         }
-        finally
+
+        assertNotNull(turned, "precondition: Beta has no turning copy: " + namesOf(running));
+
+        assertTrue(running.moveLocomotive(MOVED, turned, false, true), "precondition: " + MOVED + " not stood on "
+            + turned);
+
+        running.getPoint(turned).setArrivedFrom("W");
+
+        List<Edge> road = new ArrayList<>();
+
+        for (Edge edge : running.getEdges())
         {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
+            if (road.isEmpty() && edge.getEnd() != null && turned.equals(edge.getEnd().getName())) road.add(edge);
         }
+
+        assertFalse(road.isEmpty(), "precondition: no edge ends on " + turned);
+
+        running.getPoint(turned).setArrivedAlong(road);
+
+        String roadNames = StandingTrains.namesOfRoad(road);
+
+        Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
+
+        session.stations().setPointProperty(BETA, AutonomyBuilder.CAN_REVERSE, null);
+
+        Layout rebuilt = theRailwayOf(session);
+
+        Set<String> notBack = putBack(rebuilt, standing, session);
+
+        assertTrue(notBack.contains(MOVED), MOVED + " could not be put back - no copy of Beta faces its way - and the"
+            + " put-back did not say so: " + notBack + ", " + standingOn(rebuilt));
+
+        RunningLayoutSync.recordTheTrainsNotPutBack(rebuilt, standing, notBack, session, line -> { });
+
+        assertEquals(session.trains().getLocomotiveNameAt(BETA), MOVED, MOVED + " is not recorded on Beta, where it stands");
+
+        String facing = standing.get(MOVED)[4];
+
+        assertEquals(String.valueOf(session.trains().getFacing(BETA)), facing, MOVED + " is not recorded facing the way it"
+            + " stands");
+
+        assertEquals(session.stations().getPointProperty(BETA, "arrivedFrom"), "W", MOVED + " is recorded without the side it"
+            + " came in by");
+
+        assertTrue(sameRoad(session.stations().getPointProperty(BETA, "arrivedAlong"), roadNames), MOVED + " is recorded without"
+            + " the road it came in along: " + session.stations().getPointProperty(BETA, "arrivedAlong") + ", came along "
+            + roadNames);
+
+        assertTrue(findings(session, AutonomyChecks.FACING_IMPOSSIBLE, BETA).stream()
+            .anyMatch(finding -> finding.getSeverity() == AutonomyChecks.Severity.ERROR),
+            "the train recorded on Beta, which no copy of it can hold, is not reported as an error: "
+            + session.checks().check());
     }
 
     /**
@@ -1637,35 +1398,20 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testARecordTheRunOutranRaisesNoError() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r35-stale", 8501, "Alpha", "Beta", "Gamma");
+        AutonomySession session = aRow("r35-stale", 8501, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
+        session.trains().placeLocomotive(BETA, MOVED);
+        session.trains().setFacing(BETA, Side.W);
 
-        try
-        {
-            session.trains().placeLocomotive(beta, MOVED);
-            session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
+        Layout running = runningWithTheMoverOn(session, "Gamma");
 
-            Layout running = runningWithTheMoverOn(session, "Gamma", "Gamma");
+        directBothRoadsBesideBeta(session, Direction.TOWARD_A);
 
-            directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
+        assertEquals(findings(session, AutonomyChecks.FACING_IMPOSSIBLE, BETA), Collections.emptyList(), "an error about"
+            + " Beta, where the setup's record says " + MOVED + " stands, while the railway has it on Gamma");
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-            {
-                assertFalse(org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
-                    && beta.equals(finding.getTile()), "an error about Beta, where the setup's record says " + MOVED
-                    + " stands, while the railway has it on Gamma: " + finding);
-            }
-
-            assertFalse(session.trains().trainsOnNoPoint().containsKey(beta), "a record the run outran is listed as a train on no"
-                + " Point");
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+        assertFalse(session.trains().trainsOnNoPoint().containsKey(BETA), "a record the run outran is listed as a train on no"
+            + " Point");
     }
 
     /**
@@ -1677,71 +1423,50 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainBesideALinkSwitchedOffIsRecordedWhereItStands() throws Exception
     {
-        java.io.File folder = aTempFolder("r35-link");
+        File folder = aTempFolder("r35-link");
 
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("main", 7, 3, null, null);
+        LayoutDiagram page = new LayoutDiagram("main", 7, 3, null, null);
 
-        org.traincontrol.base.LayoutDiagramComponent.componentType[] row = {
-            org.traincontrol.base.LayoutDiagramComponent.componentType.LINK,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK,
-            org.traincontrol.base.LayoutDiagramComponent.componentType.LINK};
+        componentType[] row = {
+            componentType.LINK,
+            componentType.FEEDBACK,
+            componentType.STRAIGHT,
+            componentType.FEEDBACK,
+            componentType.STRAIGHT,
+            componentType.FEEDBACK,
+            componentType.LINK};
 
         int sensor = 8511;
 
         for (int x = 0; x < row.length; x++)
         {
-            boolean feedback = row[x] == org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK;
+            boolean feedback = row[x] == componentType.FEEDBACK;
 
             page.addComponent(row[x], x, 1, x == 0 ? 2 : 0, 0, feedback ? sensor : 0, feedback ? sensor++ : 0,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null);
+                Accessory.accessoryDecoderType.MM2, null);
         }
 
         page.setPageId("1");
 
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+        AutonomySession session = unsavedSessionOn(folder, page, "r35-link", "Alpha", "Beta", "Gamma");
 
-        session.open(java.util.Arrays.asList(page));
-        session.initialize("r35-link");
+        TileKey east = square(6);
 
-        String[] names = {"Alpha", "Beta", "Gamma"};
+        session.pairPortals(square(0), east);
 
-        for (int i = 0; i < 3; i++)
-        {
-            session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), true);
-            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), names[i]);
-        }
+        Layout running = runningWithTheMoverOn(session, "Gamma (westbound)");
 
-        org.traincontrol.automationui.TileGraph.TileKey east = new org.traincontrol.automationui.TileGraph.TileKey("main", 6, 1);
-        org.traincontrol.automationui.TileGraph.TileKey gamma = new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
+        assertTrue(session.trains().getLocomotiveNameAt(GAMMA) == null, "precondition: the setup already has a train on Gamma");
 
-        session.pairPortals(new org.traincontrol.automationui.TileGraph.TileKey("main", 0, 1), east);
+        session.directions().setPortalDisabled(east, true);
 
-        try
-        {
-            Layout running = runningWithTheMoverOn(session, "Gamma (westbound)", "Gamma (westbound)");
+        assertTrue(session.getStore().isPortalDisabled(east), "precondition: the link was not switched off");
 
-            assertTrue(session.trains().getLocomotiveNameAt(gamma) == null, "precondition: the setup already has a train on Gamma");
+        assertEquals(session.trains().getLocomotiveNameAt(GAMMA), MOVED, "the train beside the link switched off, which no copy"
+            + " of Gamma faces the way of now, is not recorded where it stands");
 
-            session.directions().setPortalDisabled(east, true);
-
-            assertTrue(session.getStore().isPortalDisabled(east), "precondition: the link was not switched off");
-
-            assertEquals(session.trains().getLocomotiveNameAt(gamma), MOVED, "the train beside the link switched off, which no copy"
-                + " of Gamma faces the way of now, is not recorded where it stands");
-
-            assertEquals(session.trains().getFacing(gamma), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on Gamma is not recorded facing"
-                + " west, as it stands");
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+        assertEquals(session.trains().getFacing(GAMMA), Side.W, "the train recorded on Gamma is not recorded facing"
+            + " west, as it stands");
     }
 
     /**
@@ -1753,32 +1478,17 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testARecordTheRunTurnedRaisesNoError() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r36-turned", 8521, "Alpha", "Beta", "Gamma");
+        AutonomySession session = aRow("r36-turned", 8521, "Alpha", "Beta", "Gamma");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
+        session.trains().placeLocomotive(BETA, MOVED);
+        session.trains().setFacing(BETA, Side.E);
 
-        try
-        {
-            session.trains().placeLocomotive(beta, MOVED);
-            session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.E);
+        Layout running = runningWithTheMoverOn(session, "Beta (westbound)");
 
-            Layout running = runningWithTheMoverOn(session, "Beta (westbound)", "Beta (westbound)");
+        directBothRoadsBesideBeta(session, Direction.TOWARD_B);
 
-            directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_B);
-
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-            {
-                assertFalse(org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
-                    && beta.equals(finding.getTile()), "an error about the facing the setup recorded for " + MOVED
-                    + " on Beta, while the railway has it there facing west: " + finding);
-            }
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+        assertEquals(findings(session, AutonomyChecks.FACING_IMPOSSIBLE, BETA), Collections.emptyList(), "an error about the"
+            + " facing the setup recorded for " + MOVED + " on Beta, while the railway has it there facing west");
     }
 
     /**
@@ -1790,36 +1500,17 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testHomeAllHomesTheTrainsWhereTheyStand() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r36-home", 8531, "Alpha", "Beta", "Gamma", "Delta");
+        AutonomySession session = aRow("r36-home", 8531, "Alpha", "Beta", "Gamma", "Delta");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
-        org.traincontrol.automationui.TileGraph.TileKey gamma = new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
+        session.trains().placeLocomotive(BETA, MOVED);
 
-        try
-        {
-            session.trains().placeLocomotive(beta, MOVED);
+        runningWithTheMoverOn(session, "Gamma (eastbound)");
 
-            model.parseAuto(session.buildConfiguration());
+        session.trains().homeEveryPlacedTrain();
 
-            Layout running = model.getAutoLayout();
+        assertEquals(session.stations().getPointProperty(GAMMA, "home"), MOVED, MOVED + " was not homed on Gamma, where it stands");
 
-            session.setRunningLayoutSource(() -> model.getAutoLayout());
-
-            assertTrue(running.moveLocomotive(MOVED, "Gamma (eastbound)", false), "precondition: " + MOVED
-                + " not stood on Gamma (eastbound): " + namesOf(running));
-
-            session.trains().homeEveryPlacedTrain();
-
-            assertEquals(session.stations().getPointProperty(gamma, "home"), MOVED, MOVED + " was not homed on Gamma, where it stands");
-
-            assertNull(session.stations().getPointProperty(beta, "home"), MOVED + " was homed on Beta, where it set off from");
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+        assertNull(session.stations().getPointProperty(BETA, "home"), MOVED + " was homed on Beta, where it set off from");
     }
 
     /**
@@ -1831,45 +1522,24 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testTheNoLengthNoticeNamesTheTrainThatStandsThere() throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = aRow("r37-length", 8541, "Alpha", "Beta", "Gamma", "Delta");
+        AutonomySession session = aRow("r37-length", 8541, "Alpha", "Beta", "Gamma", "Delta");
 
-        org.traincontrol.automationui.TileGraph.TileKey beta = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
-        org.traincontrol.automationui.TileGraph.TileKey gamma = new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
+        session.trains().placeLocomotive(BETA, MOVED);
+        session.setTrainLengthSource(name -> 0);
 
-        try
-        {
-            session.trains().placeLocomotive(beta, MOVED);
-            session.setTrainLengthSource(name -> 0);
+        runningWithTheMoverOn(session, "Gamma (eastbound)");
 
-            model.parseAuto(session.buildConfiguration());
+        assertEquals(findings(session, AutonomyChecks.NO_TRAIN_LENGTH, GAMMA).stream()
+            .map(AutonomyChecks.Finding::getSubject).collect(Collectors.toList()), Collections.singletonList(MOVED),
+            "the no-length notice on Gamma, where " + MOVED + " stands, does not name it");
+    }
 
-            Layout running = model.getAutoLayout();
-
-            session.setRunningLayoutSource(() -> model.getAutoLayout());
-
-            assertTrue(running.moveLocomotive(MOVED, "Gamma (eastbound)", false), "precondition: " + MOVED
-                + " not stood on Gamma (eastbound): " + namesOf(running));
-
-            String named = null;
-
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-            {
-                if (org.traincontrol.automationui.AutonomyChecks.NO_TRAIN_LENGTH.equals(finding.getMessageKey())
-                    && gamma.equals(finding.getTile()))
-                {
-                    named = finding.getSubject();
-                }
-            }
-
-            assertEquals(named, MOVED, "the no-length notice on Gamma, where " + MOVED + " stands, does not name it");
-        }
-        finally
-        {
-            session.setRunningLayoutSource(null);
-            session.setTrainLengthSource(null);
-
-            new Layout(model).runs().makeCurrent();
-        }
+    /** What the setup's checks say of this kind about this square. */
+    private static List<AutonomyChecks.Finding> findings(AutonomySession session, String kind, TileKey square)
+    {
+        return session.checks().check().stream()
+            .filter(finding -> kind.equals(finding.getMessageKey()) && square.equals(finding.getTile()))
+            .collect(Collectors.toList());
     }
 
     /**
@@ -1880,8 +1550,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
     {
         if (recorded == null || came == null) return false;
 
-        org.json.JSONArray was = new org.json.JSONArray(came);
-        org.json.JSONArray now = new org.json.JSONArray(recorded.toString());
+        JSONArray was = new JSONArray(came);
+        JSONArray now = new JSONArray(recorded.toString());
 
         if (was.length() != now.length() || now.length() == 0) return false;
 

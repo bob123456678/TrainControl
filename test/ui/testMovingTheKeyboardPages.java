@@ -21,7 +21,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -39,6 +38,7 @@ import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Reflect;
@@ -118,7 +118,7 @@ public class testMovingTheKeyboardPages
     {
         Mouse.closeMenus();
         pagesTo(PAGES);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (int page = 1; page <= PAGES; page++) ui.locMapping(page).clear();
             ui.locMapping(2).put(key(KeyEvent.VK_A), shunter);
@@ -128,7 +128,6 @@ public class testMovingTheKeyboardPages
             ui.pageNames().put(4, "Yard");
             ui.clearCopyTarget();
             ui.repaintMappings();
-            return null;
         });
         turnTo(1);
         choose(KeyEvent.VK_Q);
@@ -158,8 +157,8 @@ public class testMovingTheKeyboardPages
 
         assertEquals(ui.getLocMappingNumber(), 5, "the page dragged is not the one showing");
         assertEquals((int) Components.onTheEventThread(tabs::getSelectedIndex), 4, "the tab chosen");
-        assertEquals(((JLabel) field("LocMappingNumberLabel")).getText(), "Shed", "the page label");
-        assertEquals(((JTabbedPane) field("KeyboardTab")).getToolTipTextAt(0),
+        assertEquals(((JLabel) MainWindow.part(ui, "LocMappingNumberLabel")).getText(), "Shed", "the page label");
+        assertEquals(((JTabbedPane) MainWindow.part(ui, "KeyboardTab")).getToolTipTextAt(0),
             I18n.f("loc.ui.tooltip.locomotiveControlPage", 5), "the keyboard's tab");
         assertEquals(Components.onTheEventThread(() -> tabs.getToolTipTextAt(4)), I18n.f("page.ui.pageNo", 5), "tooltip");
     }
@@ -210,20 +209,15 @@ public class testMovingTheKeyboardPages
     @Test
     public void testQuickFindGoesOnAfterAMove() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (int page : new int[] {1, 3, 6}) ui.locMapping(page).put(key(KeyEvent.VK_D), express);
             ui.locMapping(4).clear();
-            return null;
         });
 
         for (int page : new int[] {1, 3})
         {
-            Components.onTheEventThread(() ->
-            {
-                ui.jumpToLocomotive(EXPRESS);
-                return null;
-            });
+            Components.run(() -> ui.jumpToLocomotive(EXPRESS));
             assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == page, WAIT), "precondition: not on " + page);
             Components.settle();
         }
@@ -235,11 +229,7 @@ public class testMovingTheKeyboardPages
         release(over(2, 0.8));
         assertSame(on(2, KeyEvent.VK_D), express, "precondition: page 1 did not become page 2");
 
-        Components.onTheEventThread(() ->
-        {
-            ui.jumpToLocomotive(EXPRESS);
-            return null;
-        });
+        Components.run(() -> ui.jumpToLocomotive(EXPRESS));
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == 6, WAIT), "the search went to page "
             + ui.getLocMappingNumber() + ", not to the key it had not shown");
     }
@@ -324,11 +314,10 @@ public class testMovingTheKeyboardPages
         JDialog message = Components.onTheEventThread(() -> new JDialog(ui));
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 message.setSize(200, 100);
                 message.setVisible(true);
-                return null;
             });
             assertTrue(Components.waitFor(() -> !ui.isActive(), WAIT), "precondition: the new window is not the active one");
             Components.settle();
@@ -336,11 +325,7 @@ public class testMovingTheKeyboardPages
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                message.dispose();
-                return null;
-            });
+            Components.run(() -> message.dispose());
         }
 
         release(over(5, 0.8));
@@ -525,10 +510,9 @@ public class testMovingTheKeyboardPages
 
     private static void mouse(int id, Point at, int held, int button)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             tabs.dispatchEvent(new MouseEvent(tabs, id, System.currentTimeMillis(), held, at.x, at.y, 1, false, button));
-            return null;
         });
         Components.settle();
     }
@@ -556,29 +540,23 @@ public class testMovingTheKeyboardPages
         while (ui.getNumLocMappings() > count)
         {
             turnTo(ui.getNumLocMappings());
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 ui.currentLocMapping().clear();
                 ui.locMappingPages().deleteCurrentLocMappingPage(ui);
-                return null;
             });
         }
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             while (ui.getNumLocMappings() < count) ui.locMappingPages().addLocMappingPage(ui);
-            return null;
         });
         Components.settle();
     }
 
     private static void turnTo(int page)
     {
-        Components.onTheEventThread(() ->
-        {
-            tabs.setSelectedIndex(page - 1);
-            return null;
-        });
+        Components.run(() -> tabs.setSelectedIndex(page - 1));
         Components.settle();
     }
 
@@ -605,35 +583,23 @@ public class testMovingTheKeyboardPages
     private static int pageOnTheLine()
     {
         return Components.onTheEventThread(
-            () -> ((org.traincontrol.gui.locomotive.CurrentKeyRow) field("currentKeyRow")).getContent().getPage());
+            () -> ((org.traincontrol.gui.locomotive.CurrentKeyRow) MainWindow.part(ui, "currentKeyRow")).getContent().getPage());
     }
 
     private static void choose(int code)
     {
         Keys.press(keyboard(), code);
-        assertTrue(Components.waitFor(() -> field("currentButton") == key(code), WAIT), "the key was not chosen");
+        assertTrue(Components.waitFor(() -> MainWindow.<Object>part(ui, "currentButton") == key(code), WAIT), "the key was not chosen");
     }
 
     private static JButton key(int code)
     {
-        return (JButton) ((Map<?, ?>) field("buttonMapping")).get(code);
+        return (JButton) ((Map<?, ?>) MainWindow.part(ui, "buttonMapping")).get(code);
     }
 
     private static Component keyboard()
     {
-        return (Component) field("KeyboardTab");
-    }
-
-    private static Object field(String name)
-    {
-        try
-        {
-            return Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (Component) MainWindow.part(ui, "KeyboardTab");
     }
 
     // The page menu

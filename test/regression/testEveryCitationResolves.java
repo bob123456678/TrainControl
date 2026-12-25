@@ -1,7 +1,12 @@
 package regression;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +17,13 @@ import java.util.regex.Pattern;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomySession;
+import support.DiskState;
+import support.SourceOf;
+import support.Store;
+import support.Trees;
 
 /**
  * Every review-finding id cited from the code leads somewhere.
@@ -42,10 +54,10 @@ public class testEveryCitationResolves
         + "|ID|X|Y|Z)-");
 
     /** This file, which names dead ids rather than citing them, so it is left out of the scan. */
-    private static final String THE_ROLL_ITSELF = "testEveryCitationResolves.java";
+    private static final String THE_ROLL_ITSELF = "test/regression/testEveryCitationResolves.java";
 
     /** Citations that resolve to nothing in `docs/`: a ratchet that may fall, and then must be lowered. */
-    private static final int DEAD_CITATIONS = 15;
+    private static final int DEAD_CITATIONS = 14;
 
     /**
      * Every id cited from the code is defined in `docs/`, or is one of the known dead ones.
@@ -59,24 +71,17 @@ public class testEveryCitationResolves
 
         for (String root : new String[]{"src", "test"})
         {
-            for (File f : filesUnder(new File(root), ".java", ".properties", ".xml"))
+            for (Map.Entry<String, String> file : SourceOf.textsUnder(root, ".java", ".properties", ".xml").entrySet())
             {
-                if (f.getName().equals(THE_ROLL_ITSELF)) continue;
+                if (file.getKey().equals(THE_ROLL_ITSELF)) continue;
 
-                String body = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8);
-
-                Matcher m = CITATION.matcher(body);
+                Matcher m = CITATION.matcher(file.getValue());
 
                 while (m.find())
                 {
                     if (NOT_A_FINDING.matcher(m.group(1)).find()) continue;
 
-                    Set<String> where = cited.get(m.group(1));
-
-                    if (where == null) cited.put(m.group(1), where = new LinkedHashSet<String>());
-
-                    where.add(f.getName());
+                    cited.computeIfAbsent(m.group(1), id -> new LinkedHashSet<>()).add(SourceOf.nameOf(file.getKey()));
                 }
             }
         }
@@ -89,7 +94,7 @@ public class testEveryCitationResolves
         // @date` because they mean two things in two documents; a citation of the bare ref resolves through either.
         Set<String> defined = new LinkedHashSet<>();
 
-        for (String line : support.Store.findings().split("\n"))
+        for (String line : Store.findings().split("\n"))
         {
             // THE ROLL IS AT THE FOOT of the same table, and its entries are shaped like findings. Read
             // past this marker and every dead citation resolves to itself.
@@ -136,7 +141,7 @@ public class testEveryCitationResolves
      * MUTATION: write `// see Layout.java:1234` in any source comment and this fails, naming the file.
      */
     @Test
-    public void testNoCommentCitesALineNumber() throws Exception
+    public void testNoCommentCitesALineNumber()
     {
         // A name, then a colon, then at least two digits; the name starts with a capital, which keeps
         // `http://host:8080` and a clock time out of it.
@@ -145,14 +150,11 @@ public class testEveryCitationResolves
 
         List<String> found = new ArrayList<>();
 
-        for (File f : filesUnder(new File("src"), ".java"))
+        for (Map.Entry<String, String> file : SourceOf.textsUnder("src", ".java").entrySet())
         {
-            String body = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-
             int lineNumber = 0;
 
-            for (String line : body.split("\n"))
+            for (String line : file.getValue().split("\n"))
             {
                 lineNumber++;
 
@@ -170,7 +172,7 @@ public class testEveryCitationResolves
 
                 while (m.find())
                 {
-                    found.add(f.getPath() + ":" + lineNumber + " cites " + m.group());
+                    found.add(file.getKey() + ":" + lineNumber + " cites " + m.group());
                 }
             }
         }
@@ -192,11 +194,9 @@ public class testEveryCitationResolves
     public void testAMemberIsNamedInTheClassThatHasIt() throws Exception
     {
         // AutomationAPI.md says this one is gone
-        Set<String> members = new LinkedHashSet<>(java.util.Collections.singleton("Layout.getPossibleEdges"));
+        Set<String> members = new LinkedHashSet<>(Collections.singleton("Layout.getPossibleEdges"));
 
-        for (Class<?> owner : new Class<?>[] {org.traincontrol.automation.Layout.class,
-            org.traincontrol.automationui.AutonomySession.class,
-            org.traincontrol.automationui.AutonomyCompanionStore.class})
+        for (Class<?> owner : new Class<?>[] {Layout.class, AutonomySession.class, AutonomyCompanionStore.class})
         {
             String in = owner.getSimpleName() + ".";
 
@@ -208,22 +208,30 @@ public class testEveryCitationResolves
         Pattern named = Pattern.compile(
             "\\b(?:Layout|AutonomySession|AutonomyCompanionStore)[.#](?!(?:this|class|java|md)\\b)\\w+");
 
-        List<File> read = filesUnder(new File("src"), ".java");
-        read.addAll(filesUnder(new File("docs/reference"), ".md"));
-        read.addAll(java.util.Arrays.asList(new File("Automation.md"), new File("AutomationAPI.md")));
+        Map<String, String> read = SourceOf.textsUnder("src", ".java");
+
+        read.putAll(SourceOf.textsUnder("docs/reference", ".md"));
+
+        for (String api : new String[] {"Automation.md", "AutomationAPI.md"})
+        {
+            read.put(api, DiskState.text(new File(api)));
+        }
 
         Set<String> gone = new LinkedHashSet<>();
 
-        for (File f : read)
+        for (Map.Entry<String, String> file : read.entrySet())
         {
-            Matcher m = named.matcher(new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8));
+            Matcher m = named.matcher(file.getValue());
 
             while (m.find())
-                if (!members.contains(m.group().replace('#', '.'))) gone.add(f.getName() + " " + m.group());
+            {
+                if (members.contains(m.group().replace('#', '.'))) continue;
+
+                gone.add(SourceOf.nameOf(file.getKey()) + " " + m.group());
+            }
         }
 
-        assertEquals(gone, java.util.Collections.emptySet(), "named in a class that does not have it");
+        assertEquals(gone, Collections.emptySet(), "named in a class that does not have it");
     }
 
     /**
@@ -247,24 +255,18 @@ public class testEveryCitationResolves
     @Test
     public void testNoCataloguedFindingHasASubLetterItsDocumentDoesNotWrite() throws Exception
     {
-        String mirror = support.Store.findings();
+        String mirror = Store.findings();
 
         // The reading is in `subLetteredIn`, so a made-up mirror and made-up documents can drive the same code
         // (`testTheSubLetterCheckSeesADocumentThatDoesNotWriteIt`) - with every review document deleted, this
         // arm has nothing to read.
         SubLetters read = subLetteredIn(mirror, new File("docs"));
 
-        List<String> unwritten = read.unwritten;
-
-        int seen = read.seen;
-
-        int resolvable = read.resolvable;
-
         // THE FLOOR, AND WHAT REPLACED IT: `resolvable > 0` would fail for the reason it was written, a guard anchored
         // to files scheduled for deletion.  What can still be held with no document to read is the COUNT, because the
         // fault always ADDS sub-lettered rows.
-        assertTrue(seen <= SUBLETTERED,
-            "the catalogue now holds " + seen + " sub-lettered findings (" + resolvable + " of its "
+        assertTrue(read.seen <= SUBLETTERED,
+            "the catalogue now holds " + read.seen + " sub-lettered findings (" + read.resolvable + " of its "
             + "rows name a document still in the tree) and held " + SUBLETTERED
             + " when the last review documents were deleted.  Sub-letters are rare by design - of "
             + rowsInTheMirror(mirror) + " rows exactly two carry one, and a fresh crop of them is the signature of a "
@@ -273,13 +275,13 @@ public class testEveryCitationResolves
             + "is: re-run `python docs/tools/catalog-findings.py --add <folder>` and look at what it "
             + "added.  Lower this number if rows were legitimately removed");
 
-        assertTrue(unwritten.isEmpty(),
-            "the catalogue holds " + unwritten.size() + " finding(s) whose own document never writes "
-            + "them, of " + seen + " sub-lettered rows checked.  That is the signature of a table being "
+        assertTrue(read.unwritten.isEmpty(),
+            "the catalogue holds " + read.unwritten.size() + " finding(s) whose own document never writes "
+            + "them, of " + read.seen + " sub-lettered rows checked.  That is the signature of a table being "
             + "read as findings - a Method or mutation table whose first column is A1a, B1a - and those "
             + "rows cannot be acted on by anybody, while one of them outranked a real disposition "
             + "(NSV-B1).  Re-run `python docs/tools/catalog-findings.py --add <folder>`, which is "
-            + "authoritative for the documents in it.  Found:\n  " + String.join("\n  ", unwritten));
+            + "authoritative for the documents in it.  Found:\n  " + String.join("\n  ", read.unwritten));
     }
 
     /** What reading the catalogue's sub-lettered rows came to: how many there were, how many could be compared, and the bad ones. */
@@ -295,21 +297,15 @@ public class testEveryCitationResolves
     {
         SubLetters out = new SubLetters();
 
-        java.util.regex.Pattern sublettered =
-            java.util.regex.Pattern.compile("\\b([A-Z][A-Z0-9]{1,7}-[A-D]\\d{1,3}[a-z])\\b");
+        Pattern sublettered = Pattern.compile("\\b([A-Z][A-Z0-9]{1,7}-[A-D]\\d{1,3}[a-z])\\b");
 
         // THE FOLDER IS LISTED ONCE, not once per row: name to first file with that name, in listing order.
-        Map<String, File> documents = new java.util.HashMap<>();
+        Map<String, File> documents = new HashMap<>();
 
-        for (File candidate : filesUnder(docs, ".md")) documents.putIfAbsent(candidate.getName(), candidate);
-
-        List<String> unwritten = out.unwritten;
-
-        int seen = 0;
-
-        // HOW MANY ROWS COULD ACTUALLY BE CHECKED: without it the guard was vacuous, comparing nothing and reporting
-        // success.
-        int resolvable = 0;
+        for (File candidate : SourceOf.filesUnder(docs.getPath(), ".md"))
+        {
+            documents.putIfAbsent(candidate.getName(), candidate);
+        }
 
         for (String row : mirror.split("\n"))
         {
@@ -317,16 +313,17 @@ public class testEveryCitationResolves
 
             if (cells.length < 2) continue;
 
+            // HOW MANY ROWS COULD ACTUALLY BE CHECKED, or the guard may be comparing nothing and reporting success.
             // COUNTED OVER EVERY ROW, not only the sub-lettered ones, which are legitimately rare.  COUNTED AND
             // REPORTED, not asserted on: "2 rows, 0 of them checkable" and "2 rows, all checked and clean" are
             // different states.
-            if (documents.containsKey(cells[1].trim())) resolvable++;
+            if (documents.containsKey(cells[1].trim())) out.resolvable++;
 
-            java.util.regex.Matcher m = sublettered.matcher(cells[0].trim());
+            Matcher m = sublettered.matcher(cells[0].trim());
 
             if (!m.matches()) continue;
 
-            seen++;
+            out.seen++;
 
             // The document is the second column by the catalogue's own layout.  A sub-lettered ref is only
             // legitimate if the document writes it out, which is what the fifteen did not.
@@ -335,14 +332,11 @@ public class testEveryCitationResolves
             // A deleted document cannot be checked, and most have been: those rows are the catalog's whole purpose.
             if (document == null) continue;
 
-            String body = new String(java.nio.file.Files.readAllBytes(document.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-
-            if (!body.contains(cells[0].trim())) unwritten.add(cells[0].trim() + " in " + cells[1].trim());
+            if (!DiskState.text(document).contains(cells[0].trim()))
+            {
+                out.unwritten.add(cells[0].trim() + " in " + cells[1].trim());
+            }
         }
-
-        out.seen = seen;
-        out.resolvable = resolvable;
 
         return out;
     }
@@ -358,16 +352,16 @@ public class testEveryCitationResolves
     @Test
     public void testTheSubLetterCheckSeesADocumentThatDoesNotWriteIt() throws Exception
     {
-        File docs = java.nio.file.Files.createTempDirectory("tc-citations").toFile();
+        File docs = Files.createTempDirectory("tc-citations").toFile();
 
         try
         {
-            java.nio.file.Files.write(new File(docs, "ZZ-writes.md").toPath(),
-                "# ZZ\n\nZZ-A1a is written out here.\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Files.write(new File(docs, "ZZ-writes.md").toPath(),
+                "# ZZ\n\nZZ-A1a is written out here.\n".getBytes(StandardCharsets.UTF_8));
 
-            java.nio.file.Files.write(new File(docs, "ZZ-silent.md").toPath(),
+            Files.write(new File(docs, "ZZ-silent.md").toPath(),
                 "# ZZ\n\nA Method table whose first column is B2b, never the full ref.\n"
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    .getBytes(StandardCharsets.UTF_8));
 
             String mirror = "ZZ-A1a\tZZ-writes.md\n"
                 + "ZZ-B2b\tZZ-silent.md\n"
@@ -380,15 +374,13 @@ public class testEveryCitationResolves
 
             assertEquals(read.resolvable, 3, "three of the four rows name a document that exists");
 
-            assertEquals(read.unwritten, java.util.Arrays.asList("ZZ-B2b in ZZ-silent.md"),
+            assertEquals(read.unwritten, Arrays.asList("ZZ-B2b in ZZ-silent.md"),
                 "the check did not name the one sub-lettered row whose document never writes its ref - and it let the rows "
                 + "whose document does write it, or is gone, through");
         }
         finally
         {
-            for (File each : docs.listFiles()) each.delete();
-
-            docs.delete();
+            Trees.delete(docs);
         }
     }
 
@@ -403,7 +395,7 @@ public class testEveryCitationResolves
             "docs/manual-tests/triage.db is gone. Since the review folder was deleted on 2026-09-08 it is the"
             + " only record of what the review findings were about");
 
-        assertTrue(support.Store.findings().startsWith("# Every review finding, printed from"
+        assertTrue(Store.findings().startsWith("# Every review finding, printed from"
             + " docs/manual-tests/triage.db by `triagedb.py findings`"),
             "`triagedb.py findings` no longer says where the catalogue comes from");
     }
@@ -421,37 +413,5 @@ public class testEveryCitationResolves
         }
 
         return rows;
-    }
-
-    /** Every .java or .md file under a directory, recursively. */
-    private static List<File> filesUnder(File from, String... extensions)
-    {
-        List<File> out = new ArrayList<>();
-
-        File[] children = from.listFiles();
-
-        if (children == null) return out;
-
-        for (File child : children)
-        {
-            if (child.isDirectory())
-            {
-                out.addAll(filesUnder(child, extensions));
-
-                continue;
-            }
-
-            for (String extension : extensions)
-            {
-                if (child.getName().endsWith(extension))
-                {
-                    out.add(child);
-
-                    break;
-                }
-            }
-        }
-
-        return out;
     }
 }

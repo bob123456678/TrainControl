@@ -1,25 +1,26 @@
 package core;
 
-import org.traincontrol.automation.HomeStaging;
-import java.util.Map;
-import org.traincontrol.automation.Edge;
-import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
-
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.HomeStaging;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinControlStation;
+import support.Settle;
+import support.TestStation;
+import support.TrackWatch;
+import static org.testng.Assert.*;
 
 /**
  * "Return to home" against a real layout, driven the way an operator drives it.
@@ -85,7 +86,7 @@ public class testReturnHomeOnRealLayout
     {
         // Debug mode, which simulation requires - without it setSimulate throws
         // and this suite would have no way to move a train without moving a real one.
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
         File file = new File("test/autonomy.json");
@@ -126,23 +127,14 @@ public class testReturnHomeOnRealLayout
             "the configuration must parse against this database - " + Layout.getLastError()
             + ".  A locomotive named in the file but missing from the database will do this.");
 
-        // Nothing may reach the track, whatever the file says.  If simulation cannot be turned on the
-        // suite must not run at all: it drives locomotives for minutes on end, and doing that to real
-        // hardware because a precondition quietly failed is not a test failure worth having.
-        try
-        {
-            layout.setSimulate(true);
-        }
-        catch (Exception e)
-        {
-            throw new AssertionError("refusing to run - simulation could not be enabled: " + e.getMessage());
-        }
+        // Nothing may reach the track, whatever the file says: refused, this throws, as the suite drives locomotives for
+        // minutes on end.
+        layout.setSimulate(true);
 
         assertTrue(layout.isSimulate(), "simulation must be on before anything is asked to move");
 
         // The file's delays are there to make trains look real; here they only make the suite slow
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        Settle.simulate(layout);
 
         // FAILED, NOT SKIPPED: `test/autonomy.json` places locomotives, so none placed is a parse defect (FR-136).
         if (layout.getLocomotivesToRun().isEmpty())
@@ -159,48 +151,27 @@ public class testReturnHomeOnRealLayout
      */
     private static void awaitStopped(Layout layout) throws Exception
     {
-        long deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS;
+        if (Settle.until(() -> !layout.isRunning(), SETTLE_TIMEOUT_MS)) return;
 
-        while (layout.isRunning())
+        // Named, not counted.  This run stops autonomy at a random moment, so a failure here is
+        // not reproducible by re-running: whatever the message says is the only evidence there
+        // will be of which locomotive hung and where it was on its path.
+        List<String> stuck = new ArrayList<>();
+
+        for (Map.Entry<Locomotive, List<Edge>> e : layout.getActiveLocomotives().entrySet())
         {
-            if (System.currentTimeMillis() > deadline)
-            {
-                // Named, not counted.  This run stops autonomy at a random moment, so a failure here is
-                // not reproducible by re-running: whatever the message says is the only evidence there
-                // will be of which locomotive hung and where it was on its path.
-                List<String> stuck = new ArrayList<>();
+            List<Edge> path = e.getValue();
 
-                for (Map.Entry<Locomotive, List<Edge>> e : layout.getActiveLocomotives().entrySet())
-                {
-                    List<Edge> path = e.getValue();
-
-                    stuck.add(e.getKey().getName()
-                        + " on " + (path == null || path.isEmpty() ? "no path"
-                            : path.get(0).getStart().getName() + "->"
-                              + path.get(path.size() - 1).getEnd().getName())
-                        + " at " + describeLocation(layout, e.getKey()));
-                }
-
-                fail("locomotives were still running " + (SETTLE_TIMEOUT_MS / 1000)
-                    + "s after the graceful stop.  running=" + layout.isAutoRunning()
-                    + ", still active: " + stuck + ".  Arrangement: " + describe(layout) + andTheSeed());
-            }
-
-            Thread.sleep(250);
-        }
-    }
-
-    /**
-     * Where a locomotive currently stands, or unknown if no point claims it.
-     */
-    private static String describeLocation(Layout layout, Locomotive loc)
-    {
-        for (Point p : layout.getPoints())
-        {
-            if (loc.equals(p.getCurrentLocomotive())) return p.getName();
+            stuck.add(e.getKey().getName()
+                + " on " + (path == null || path.isEmpty() ? "no path"
+                    : path.get(0).getStart().getName() + "->"
+                      + path.get(path.size() - 1).getEnd().getName())
+                + " at " + layout.getLocomotiveLocation(e.getKey()));
         }
 
-        return "unknown";
+        fail("locomotives were still running " + (SETTLE_TIMEOUT_MS / 1000)
+            + "s after the graceful stop.  running=" + layout.isAutoRunning()
+            + ", still active: " + stuck + ".  Arrangement: " + describe(layout) + andTheSeed());
     }
 
     /**
@@ -260,7 +231,7 @@ public class testReturnHomeOnRealLayout
         // MUTATION this catches: make Layout.planReturnToHome() always return a plan with isPossible() == false.
         int meaningfulRounds = 0;
 
-        support.TrackWatch watch = new support.TrackWatch(layout);
+        TrackWatch watch = new TrackWatch(layout);
 
         for (int round = 1; round <= ROUNDS; round++)
         {
@@ -386,7 +357,7 @@ public class testReturnHomeOnRealLayout
 
         Locomotive a = trains.get(0);
         Locomotive b = trains.get(1);
-        support.TrackWatch watch = new support.TrackWatch(layout);
+        TrackWatch watch = new TrackWatch(layout);
 
         try
         {
@@ -408,11 +379,11 @@ public class testReturnHomeOnRealLayout
     }
 
     /** Hands each train one edge and says whether the watch objects. */
-    private static void assertSees(Layout layout, support.TrackWatch watch, Locomotive a, Edge ea, Locomotive b, Edge eb,
+    private static void assertSees(Layout layout, TrackWatch watch, Locomotive a, Edge ea, Locomotive b, Edge eb,
         boolean clash) throws Exception
     {
-        layout.getActiveLocomotives().put(a, new ArrayList<>(java.util.Collections.singletonList(ea)));
-        layout.getActiveLocomotives().put(b, new ArrayList<>(java.util.Collections.singletonList(eb)));
+        layout.getActiveLocomotives().put(a, new ArrayList<>(Collections.singletonList(ea)));
+        layout.getActiveLocomotives().put(b, new ArrayList<>(Collections.singletonList(eb)));
 
         String objection = null;
 
@@ -549,7 +520,7 @@ public class testReturnHomeOnRealLayout
         for (Locomotive l : new ArrayList<>(layout.getLocomotivesToRun()))
         {
             Point home = layout.getHomeStation(l);
-            Point was = standingAt(layout, l);
+            Point was = layout.getLocomotiveLocation(l);
 
             // A TRAIN WITH NO HOME IS A DIFFERENT CASE, AND STAGING ONE CREATES THE HOME (`moveLocomotive` calls
             // `claimHome`); `core.testHomeStaging.testATrainWithNoHomeTheRailwayHadOnATerminusCanBeMovedOffIt` holds it
@@ -560,7 +531,7 @@ public class testReturnHomeOnRealLayout
             {
                 // AT HOME IS A DIFFERENT CASE and the rule does not reach it: a train resting at its own
                 // home is asked for nothing.
-                if (home != null && home.isSamePlaceAs(onto)) continue;
+                if (home.isSamePlaceAs(onto)) continue;
 
                 // Not on top of somebody else: a hand placement DISPLACES the occupant, which would be
                 // this test rearranging his railway rather than staging one train.
@@ -605,7 +576,7 @@ public class testReturnHomeOnRealLayout
                         + " reverse.  A train the PLAN turns owes its next move to its home; one the"
                         + " railway was already holding there moves as before (MT-463, RTX-B1)."
                         + "  Outcome " + plan.getOutcome() + ", blocked " + plan.getBlocked()
-                        + ", home " + (home == null ? "(none)" : home.getName())
+                        + ", home " + home.getName()
                         + ", arrangement " + describe(layout) + andTheSeed());
                 }
                 finally
@@ -631,20 +602,4 @@ public class testReturnHomeOnRealLayout
             + andTheSeed());
     }
 
-    /**
-     * The Point a locomotive stands on, or null.
-     *
-     * @param layout the railway
-     * @param loc the locomotive
-     * @return where it stands
-     */
-    private static Point standingAt(Layout layout, Locomotive loc)
-    {
-        for (Point p : layout.getPoints())
-        {
-            if (loc.equals(p.getCurrentLocomotive())) return p;
-        }
-
-        return null;
-    }
 }
