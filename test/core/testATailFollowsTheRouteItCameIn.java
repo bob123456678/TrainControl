@@ -679,6 +679,7 @@ public class testATailFollowsTheRouteItCameIn
 
             for (Edge e : path)
             {
+                until(() -> !run.isAlive() || support.TrackRun.waitsForASensor(run), 15000);
                 model.setFeedbackState(e.getEnd().getS88(), true);
                 until(() -> !run.isAlive() || reached(e.getEnd()), 15000);
                 model.setFeedbackState(e.getEnd().getS88(), false);
