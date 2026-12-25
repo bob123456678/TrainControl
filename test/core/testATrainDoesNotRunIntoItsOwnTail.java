@@ -715,8 +715,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @SuppressWarnings("unchecked")
     public void testReturnHomeMovesNoSwitchUnderATrainItTurned() throws Exception
     {
-        java.lang.reflect.Method route = Reflect.method(org.traincontrol.automation.HomeStaging.class,
-            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+        java.lang.reflect.Method route = plannersRoute();
 
         Edge in = null;
         for (Edge out : layout.getNeighbors(layout.getPoint("ParkingTrack12")))
@@ -755,8 +754,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @SuppressWarnings("unchecked")
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
     {
-        java.lang.reflect.Method route = Reflect.method(org.traincontrol.automation.HomeStaging.class,
-            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+        java.lang.reflect.Method route = plannersRoute();
 
         // The first station that way, by LowerFrontPre, too short for a train of 4
         Point beyond = layout.getPoint("ParkingTrack11");
@@ -810,6 +808,13 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /** Return Home's own search for a clear route. */
+    private static java.lang.reflect.Method plannersRoute() throws Exception
+    {
+        return Reflect.method(org.traincontrol.automation.HomeStaging.class,
+            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+    }
+
     private static void clearSensors()
     {
         for (Point p : layout.getPoints()) if (p.hasS88()) model.setFeedbackState(p.getS88(), false);
@@ -827,8 +832,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @SuppressWarnings("unchecked")
     public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
     {
-        java.lang.reflect.Method route = Reflect.method(org.traincontrol.automation.HomeStaging.class,
-            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+        java.lang.reflect.Method route = plannersRoute();
 
         layout.setSimulate(true);
 

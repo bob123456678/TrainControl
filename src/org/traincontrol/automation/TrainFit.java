@@ -134,14 +134,10 @@ public final class TrainFit
         Point start = edge.getStart();
         String from = at > 0 ? ids.get(at - 1) : start.getSquare() != null ? start.getSquare() : start.getBlock();
         if (from == null || at + 1 >= ids.size()) return null;
-
         return new HashSet<>(Arrays.asList(StandingTrains.tileOf(from), StandingTrains.tileOf(ids.get(at + 1))));
     }
 
-    /**
-     * The same rule, with the cars' own switches: a route sets all of its switches as the train leaves, so it runs over
-     * no other leg of one the cars lie on (OB-741, OB-745).  Two roads that share neither square cross, on one setting.
-     */
+    /** The same rule, with the cars' own switches: all are set as it leaves, so by no other leg of one they lie on (OB-741, OB-745). */
     static String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc, Body body)
     {
         for (Edge edge : path)
@@ -150,6 +146,7 @@ public final class TrainFit
             {
                 Set<String> lies = body.legs.get(edge.getPlaceIds().get(at)), goes = lies == null ? null : legsAt(edge, at);
 
+                // Two roads that share neither square cross, on one setting
                 if (goes != null && !goes.equals(lies) && !Collections.disjoint(goes, lies))
                     return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(edge));
             }
@@ -735,7 +732,6 @@ public final class TrainFit
 
         // A first rail that only leaves here was picked by where it points, a guess
         if (rails.isEmpty() || !rails.get(rails.size() - 1).getEnd().isSamePlaceAs(standing)) return body;
-
         for (Edge rail : rails)
         {
             for (int at = 0; at < rail.getPlaceIds().size(); at++)
