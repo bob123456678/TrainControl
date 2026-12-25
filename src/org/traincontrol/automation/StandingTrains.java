@@ -453,12 +453,12 @@ public final class StandingTrains
             }
 
             // THE SQUARE IT STANDS ON, WHERE THE RAIL TAKEN DOES NOT ARRIVE AT IT, is read off a rail that does arrive
-            // here, claimed and spent first, and only where that place is provably this square (OB-278).
+            // here, at whichever copy (OB-750), claimed and spent first, and only where that place is provably this square (OB-278).
             if (last == null && segment.getEnd() != here && here.getBlock() != null)
             {
-                for (Edge arriving : owner.getIncomingEdges(here))
+                for (Edge arriving : owner.edges.values())
                 {
-                    if (arriving.getEnd() != here) continue;
+                    if (!arriving.getEnd().isSamePlaceAs(here)) continue;
 
                     List<String> in = arriving.getPlaceIds();
                     List<Integer> inSpans = arriving.getPlaceLengths();

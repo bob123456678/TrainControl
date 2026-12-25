@@ -125,9 +125,11 @@ public class testStandingTrains
 
     /**
      * A train turned to another copy of its square covers what it covered there, and what the rail out on its side names
-     * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.
+     * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.  At a copy no rail arrives at, its own
+     * square is under it as at the other (OB-750).
      *
-     * MUTATION: in `StandingTrains.walkTail` drop either walk, and this fails.
+     * MUTATION: in `StandingTrains.walkTail` drop either walk, or in walkOneTail read its square off a rail to its own copy
+     * alone, and this fails.
      */
     @Test
     public void testATurnedTrainIsWalkedFromTheCopyItCameInto() throws Exception
@@ -153,12 +155,15 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:5,4, 1:5,5]", "turned there");
 
         out.setY(5);
-        assertEquals(covered(railway), "[1:0,4, 1:5,4, 1:5,5]", "turned, and the rail out reads north");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "turned, and the rail out reads north");
+        train.setTrainLength(1);
+        assertEquals(covered(railway), "[1:5,5]", "it fits its square, and it closes the switch behind it");
+        train.setTrainLength(2);
 
         out.setY(0);
         out.setX(5);
         out.setArrivedFrom("W");
-        assertEquals(covered(railway), "[1:0,4, 1:5,4]", "no rail comes in by the west, the rail out leaves by it");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "no rail comes in by the west, the rail out leaves by it");
     }
 
     /**
@@ -189,7 +194,7 @@ public class testStandingTrains
         assertEquals(covered(railway), "[1:5,4, 1:5,5, Q, Qp]", "it came from Q");
 
         railway.getEdge("Q", "P in").setLength(0);
-        assertEquals(covered(railway), "[1:5,4, Q, Qp]", "it came from Q by a rail with no length, and the rail out has one");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5, Q, Qp]", "it came from Q by a rail with no length, and the rail out has one");
     }
 
     /**
