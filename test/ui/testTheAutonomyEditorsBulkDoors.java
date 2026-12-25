@@ -256,7 +256,8 @@ public class testTheAutonomyEditorsBulkDoors
      * Pair with a Link... lists every other link of the kind, and pairing with the one chosen makes the two partners of
      * each other, whatever either was paired with.
      *
-     * MUTATION: in `pairFromList`, pair with `candidates.get(0)` whichever is chosen, and the first listed is paired.
+     * MUTATION: in `pairFromList`, pair with `candidates.get(0)` whichever is chosen, and the first listed is paired.  Leave out
+     * `UiStyle.plain` there, and a name that looks like HTML is drawn as HTML (OB-765).
      */
     @Test
     public void testPairingWithTheLinkChosenFromTheList() throws Exception
@@ -935,6 +936,7 @@ public class testTheAutonomyEditorsBulkDoors
 
                     if (box == null) continue;
 
+                    if (((javax.swing.JComponent) box.getRenderer()).getClientProperty("html.disable") == null) listed.add("drawn as HTML");
                     for (int at = 0; at < box.getItemCount(); at++)
                     {
                         listed.add(box.getItemAt(at));

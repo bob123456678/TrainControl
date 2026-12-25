@@ -1,5 +1,6 @@
 package org.traincontrol.automationui;
 
+import org.traincontrol.automation.Point;
 import org.traincontrol.util.I18n;
 
 import java.io.File;
@@ -1315,6 +1316,13 @@ public class AutonomyCompanionStore
                     point.put(key, TilePorts.turned(point.getString(key), turn.getValue()));
                     any = true;
                 }
+
+                JSONObject trains = point.optJSONObject(Point.TRAINS_BY_SIDE);
+                if (trains == null) continue;
+                JSONObject rows = new JSONObject();
+                for (String side : trains.keySet()) rows.put(TilePorts.turned(side, turn.getValue()), trains.get(side));
+                point.put(Point.TRAINS_BY_SIDE, rows);
+                any = true;
             }
         }
 
@@ -1557,6 +1565,13 @@ public class AutonomyCompanionStore
         for (TileKey key : SquareMaps.dropMissingMembers(disabledPortals, keys))
         {
             report.droppedTileProperties.add("link switched off at " + key);
+        }
+
+        // And what each configuration keeps of it: a fold drops only the running one's, and not after every edit (OB-764)
+        for (JSONObject configuration : configurations.values())
+        {
+            JSONObject points = configuration.optJSONObject("points");
+            if (points != null) points.keySet().removeIf(key -> parseTileKey(key) != null && !keys.contains(parseTileKey(key)));
         }
 
         // A caption goes when either end of it does: the square it is drawn on, or the sensor it is about.

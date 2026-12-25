@@ -423,6 +423,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         /** Where it came from or was moved since; off the page if built over. */
         TileGraph.TileKey from;
 
+        /** Where it was cut from, on a page deleted since: a timetable names it so until the paste (OB-763). */
+        TileGraph.TileKey gone;
+
         /** Whether the cut emptied it: a picked square, not the rest of the bounding box. */
         boolean emptied;
 
@@ -4025,6 +4028,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         final String to = page != null ? page : layout.getName();
 
         SwingUtilities.invokeLater(() -> arriveAt(to, arrivalInAutonomy));
+    }
+
+    /** A page renamed, or deleted: see `LayoutEditorUndo.followPage`. */
+    public int followPage(String page, String to)
+    {
+        return undoOps.followPage(page, to);
     }
 
     /** Whether the page action `stepOutFor` began arrives in the setup editor. */

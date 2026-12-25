@@ -37,6 +37,7 @@ import javax.swing.event.PopupMenuListener;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.util.I18n;
@@ -616,6 +617,7 @@ abstract class StationWindowBase extends JDialog
 
             this.door = door;
             this.held = getSelectedItem();
+            UiStyle.plain((JComponent) super.getRenderer());
 
             addPopupMenuListener(new PopupMenuListener()
             {

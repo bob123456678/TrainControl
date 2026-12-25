@@ -774,6 +774,46 @@ public class testRouteEditorLocked
         javax.swing.SwingUtilities.invokeAndWait(() -> frame.dispose());
     }
 
+    /**
+     * A locomotive named like HTML is shown by its name in both tables, not drawn as HTML (OB-651).
+     *
+     * MUTATION: in `ConditionTable` or `CommandTable`, leave out `UiStyle.plain`, and this fails.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs() throws Exception
+    {
+        needsADisplay();
+
+        MarklinRoute route = new MarklinRoute(null, "named", 1001, new ArrayList<>(Arrays.asList(
+            RouteCommand.RouteCommandLocomotiveSpeed("<html>Big", 10))), 11, Route.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            new org.traincontrol.base.NodeRouteCommand(RouteCommand.RouteCommandAutoLocomotive("<html>Big", 11)));
+
+        support.Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.route.RouteEditorWindow window = new org.traincontrol.gui.route.RouteEditorWindow(null, "named", route);
+
+            assertPlain(support.RouteEditing.commandTable(window), support.RouteEditing.COMMAND_TARGET);
+            assertPlain(support.RouteEditing.conditionTable(window), support.RouteEditing.CONDITION_TARGET);
+            window.dispose();
+            return null;
+        });
+    }
+
+    private static void assertPlain(javax.swing.JTable table, int column)
+    {
+        int named = 0;
+
+        for (int row = 0; row < table.getRowCount(); row++)
+        {
+            javax.swing.JLabel cell = (javax.swing.JLabel) table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+
+            if (cell.getText().contains("<html>Big")) named++;
+            assertNull(cell.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML");
+        }
+
+        assertEquals(named, 1, "precondition: one row names it");
+    }
+
     private static void needsADisplay()
     {
         Display.needed("the route editor is a window - this needs a display");

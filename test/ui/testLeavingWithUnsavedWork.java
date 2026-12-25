@@ -2322,7 +2322,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, skip squares of another page (the rows that paste a cut on B or
      * C); in `LayoutEditorUndo.restoreSetup`, leave out the other pages (those that undo); in `LayoutEditor.leaveFor`, leave
      * out `holdAsBeforeTheEdits` (throw C); in `AutonomySession.squaresThere`, leave out the cut's (the rows that load); in
-     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place).
+     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place); in `AutonomyCompanionStore.reconcile`,
+     * leave the configurations' points (unloaded, nothing pasted; OB-764).
      */
     @Test(dataProvider = "acrossPages", timeOut = 200000)
     public void testACutPastedOnAnotherPageBringsItsSettings(String cut, String steps, String settings, String pieces) throws Exception
@@ -2365,7 +2366,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         for (String step : steps.split(", ")) doStep(editor, step, places);
         Components.settle();
 
-        if (!settings.equals("B0")) assertEquals(String.join("\n", whatChanged(valuesOf(setupMovedTo(setup, settings, places)),
+        final String gone = PAGES.values().stream().filter(page -> model.getLayout(page) == null).findFirst().orElse(null);
+
+        if (gone != null)
+        {
+            final String squares = ".*(" + gone + "|\\b" + (gone.equals(MAIN) ? 5 : 1) + ")[: ]\\d+,\\d+.*|setup/shared/(pages/|version).*";
+            final List<String> changed = whatChanged(valuesOf(setupMovedTo(setup, settings.equals("gone") ? "home" : settings,
+                places)), valuesOf(theSetup()));
+
+            assertTrue(changed.removeIf(each -> each.matches(squares) && !each.contains("/timetable")), "precondition: nothing of " + gone + " was forgotten");
+            assertEquals(String.join("\n", changed), "", "the setup after " + steps);
+            assertFalse(theSetup().contains(gone + ":") || theSetupSays("\\n:"), "a square of no page in the setup: " + theSetup());
+        }
+        else if (!settings.equals("B0")) assertEquals(String.join("\n", whatChanged(valuesOf(setupMovedTo(setup, settings, places)),
             valuesOf(theSetup()))), "", "the setup after " + steps);
         else
         {
@@ -2390,7 +2403,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             after.removeIf(piece -> inTheCut(piece, page, places.get(at)));
             for (String piece : group) after.add(moved(piece, page, places.get(at)));
         }
-        assertEquals(allPieces(), after, "the pieces after " + steps);
+        // The arrows of the pages left count them anew
+        if (gone != null) after.removeIf(piece -> piece.startsWith(gone));
+        assertEquals(gone == null ? allPieces() : withoutAims(allPieces()), gone == null ? after : withoutAims(after),
+            "the pieces after " + steps);
 
         // The program ends with the cut held: the next start's save tells it
         if (pieces.isEmpty() && box == WITH_A_LINK)
@@ -2416,6 +2432,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             told.removeIf(each -> !each.contains(MAIN + ":13,9"));
             assertEquals(told.size(), pieces.isEmpty() ? 1 : 0, "told after " + steps + ": " + told);
             if (!pieces.isEmpty()) assertEquals(String.join("\n", whatChanged(landed, valuesOf(theSetup()))), "", "saved after " + steps);
+            else assertFalse(theSetupSays("\"" + MAIN + ":13,9\""), "kept of a square with no piece: " + theSetup());
         }
     }
 
@@ -2426,6 +2443,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         {
             "link: cut, go B: home: ",
             "loads: cut, go B: home: ",
+            "loads, unloaded: cut, go B: home: ",
             "link: cut, go B, paste 1: B1: B1",
             "loads: cut, go B, paste 1: B1: B1",
             "loads, unloaded: cut, go B, paste 1: B1: B1",
@@ -2457,6 +2475,36 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "loads: cut, go B, paste 1, go A, paste 1: B1: B1 A1",
             "link: cut, throw B, paste 1: home: home B1",
             "loads: copy, go B, paste 1: home: home B1",
+        }, new String[]
+        {
+            // The page renamed (and back) or deleted with the cut held, drop by Discard: the cut keeps its settings, the page's
+            // others go (OB-759).  no gives that up at the unsaved work, fail holds a file it needs; gone is nowhere.
+            // MUTATION: in `LayoutFileActions`, leave out `followPage` (rename), or call `session.deletePage` alone (delete);
+            // in `LayoutEditorUndo.followPage`, keep the page's edits (drop).
+            "loads: cut, rename, paste 0: home: home",
+            "link: cut, rename, go B, paste 1, undo, redo: B1: B1",
+            "loads, unloaded: cut, rename, go B, paste 1: B1: B1",
+            "loads: cut, setup A, rename, go B, paste 1: B1: B1",
+            "loads: cut, go B, rename, go A, paste 0: home: home",
+            "loads: cut, no rename, paste 0: home: home",
+            "loads: cut, go B, go A, fail rename, paste 0: home: home",
+            "loads: cut, delete, paste 1: B1: B1",
+            "link: cut, delete, paste 1, undo, redo: B1: B1",
+            "link: cut, delete, go C, go B, paste 1, undo, paste 2: B2: B2",
+            // Let go of by the page's move, the timetable says what it said (OB-763).  MUTATION: in `LayoutEditorUndo`, do not
+            // use `gone` in `moveTiles` (the rows above), or keep it in `holdInstead` (this one).
+            "link: cut, delete, move 1, move -1, paste 1: gone: B1",
+            "loads, unloaded: cut, delete, paste 1: B1: B1",
+            "loads: cut, delete, go C, go B, paste 1, throw C, paste 1: C1: C1",
+            "loads: cut, go B, delete, go A, paste 0: home: home",
+            "loads: cut, no delete, undo: home: home",
+            "loads: cut, go B, go A, fail delete, paste 0: home: home",
+            "loads: cut, go B, paste 1, go A, delete: B1: B1",
+            "loads: copy, delete, paste 1: gone: B1",
+            "loads: cut, turn, drop, paste 1: gone: B1",
+            // Pasted while the page has its new name, on the square it is from (OB-762)
+            "loads: cut, paste 0, rename paste 0: home: home",
+            "loads: copy, rename paste 0: home: home",
         }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
@@ -2535,16 +2583,18 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /**
      * A selection dragged onto the empty square of a station cut says nothing while a paste or an undo can bring the
      * station back; letting go of the cut, whichever way, tells it once, and never during a press.  Cancel puts the
-     * station back, and what other squares keep of it, and says nothing (OB-736).
+     * station back, and what other squares keep of it, and says nothing (OB-736).  So with a cut whose page is deleted, but
+     * that is not to be put back, and deleted from the setup editor lets go of the cut (OB-759).
      *
      * MUTATION: in `LayoutEditorUndo.namesOnEmptySquares`, leave out the names off the page, and no row is told; in
      * `tellTheSetup`, do not ask for `dragWindow` (press); in `LayoutEditor.dispose`, leave out `holdInstead` (save);
-     * in `LayoutEditor.confirmExit`, leave out `holdAsBeforeTheEdits` (cancel).
+     * in `LayoutEditor.confirmExit`, leave out `holdAsBeforeTheEdits` (cancel); in `LayoutEditorUndo.followPage`, leave out
+     * `holdInstead` (deleted, there).
      */
     @Test(timeOut = 200000, dataProvider = "waysToLetGoOfACut")
-    public void testACutStationCoveredByADragIsToldOnceLetGoOf(String way) throws Exception
+    public void testACutStationCoveredByADragIsToldOnceLetGoOf(String way, boolean deleted) throws Exception
     {
-        final int told = java.util.Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
+        final int told = !deleted && java.util.Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
         final TileKey station = new TileKey(MAIN, 13, 9), blocked = new TileKey("2 - Bottom", 13, 14);
 
         ui.getAutonomySession().getStore().setBlockingPoints(blocked, Collections.singletonList(station));
@@ -2552,11 +2602,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final LayoutEditor window = editor.window;
 
         cutTheStation(editor, station);
+        if (way.equals("there")) doStep(editor, "setup A", null);
+        else if (deleted) doStep(editor, "delete", null);
         try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
             ? Answering.press(I18n.t("ui.yes")) : message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
-            ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+            ? Answering.press(I18n.t("layout.ui.switchSave")) : aboutThePage(message, null)))
         {
-            SwingUtilities.invokeAndWait(() ->
+            if (way.equals("there")) deleteThePage(editor);
+            else if (!deleted) SwingUtilities.invokeAndWait(() ->
             {
                 window.getSelection().add(10, 13);
                 assertTrue(window.moveSelection(3, -4), "precondition: nothing dragged");
@@ -2575,7 +2628,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             assertFalse(Components.waitFor(() -> timesTold(answering) > told, 600), "told: " + answering.asked());
         }
         if (way.equals("cancel")) assertEquals(ui.getAutonomySession().getStore().getBlockingPoints(blocked),
-            Collections.singletonList(station), "Cancel did not put back what another square keeps of the station");
+            deleted ? Collections.emptyList() : Collections.singletonList(station), "what another square keeps of the station");
+        assertFalse(theSetupSays("\\n:"), "a square off the page in the setup");
     }
 
     private static long timesTold(Answering answering)
@@ -2588,7 +2642,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         if (way.equals("cancel")) closeBy(window, "ui.cancel");
         else if (way.equals("setup"))
         {
-            SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", MAIN, true));
+            SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor",
+                window.getMarklinLayout().getName(), true));
             assertTrue(Components.waitFor(window::isAutonomyMode, 15000), "the setup did not open");
         }
         else SwingUtilities.invokeAndWait(() ->
@@ -2612,8 +2667,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @DataProvider(name = "waysToLetGoOfACut")
     public static Object[][] waysToLetGoOfACut()
     {
-        return java.util.stream.Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel")
-            .map(way -> new Object[] {way}).toArray(Object[][]::new);
+        return java.util.stream.Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel", "there")
+            .flatMap(way -> java.util.Arrays.asList("escape", "save", "setup", "copy", "cancel").contains(way)
+                ? java.util.stream.Stream.of(new Object[] {way, false}, new Object[] {way, true})
+                : java.util.stream.Stream.of(new Object[][] {{way, way.equals("there")}})).toArray(Object[][]::new);
     }
 
     private void cutTheStation(Watched editor, TileKey station) throws Exception
@@ -2661,9 +2718,54 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             Components.settle();
         }
         else if (words[0].equals("cancel")) throwAwayBy("Cancel", editor);
+        else if (words[0].equals("rename")) for (String name : new String[] {"Renamed", editor.page()})
+        {
+            try (Answering answering = Answering.start(message -> aboutThePage(message, name)))
+            {
+                SwingUtilities.invokeLater(() -> ui.renamePageFromTheEditor(window));
+                assertTrue(Components.waitFor(() -> editor.shows(name), 15000), "not renamed: " + answering.asked());
+                Components.settle();
+                if (words.length > 1 && name.equals("Renamed")) doStep(editor, step.substring(7), places);
+                assertFalse(answering.asked().toString().contains(I18n.t("autosetup.ui.infoNamesForgotten")), step + ": " + answering.asked());
+            }
+        }
+        else if (words[0].equals("delete") || words[0].equals("drop"))
+        {
+            try (Answering answering = Answering.start(message -> words[0].equals("drop") && message.equals(I18n.t(
+                "layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t("layout.ui.switchDiscard"))
+                : aboutThePage(message, null)))
+            {
+                deleteThePage(editor);
+                assertFalse(answering.asked().toString().contains(I18n.t("autosetup.ui.infoNamesForgotten")), step + ": " + answering.asked());
+            }
+        }
+        else if (words[0].equals("no") || words[0].equals("fail"))
+        {
+            final boolean rename = words[1].equals("rename"), fail = words[0].equals("fail");
+
+            // A file held open cannot be moved or written
+            try (java.io.RandomAccessFile held = !fail ? null : new java.io.RandomAccessFile(rename
+                    ? new File(sandbox.getFolder(), "config/gleisbild.cs2") : pageFile(editor.page()), "r");
+                Answering answering = Answering.start(message -> message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork"))
+                    ? Answering.press(I18n.t("layout.ui.switchCancel")) : aboutThePage(message, "Renamed")))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (rename) ui.renamePageFromTheEditor(window);
+                    else ui.deletePageFromTheEditor(window);
+                });
+                assertTrue(answering.awaitAsked(2, 15000), step + ": " + answering.asked());
+                Components.settle();
+                assertEquals(answering.asked().get(1).startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage").replace("{0}", "")),
+                    fail, step + ": " + answering.asked());
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> !(Boolean)
+                    Reflect.get(LayoutEditor.class, window, "changingPage")), 15000), "the editor did not arrive");
+            }
+            Components.settle();
+        }
         else Components.onTheEventThread(() ->
         {
-            final String page = PAGES.entrySet().stream().filter(each -> editor.shows(each.getValue())).findFirst().get().getKey();
+            final String page = PAGES.entrySet().stream().filter(each -> editor.shows(each.getValue())).findFirst().map(Map.Entry::getKey).orElse("A");
             final int[] at = words.length < 2 ? null : places.get(page + words[1]);
 
             if (words[0].equals("undo")) window.undo();
@@ -2677,6 +2779,27 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
             return null;
         });
+    }
+
+    /** Yes to deleting a page, Save to its unsaved work, and this name to a rename; null for any other message. */
+    private static Answering.Answer aboutThePage(String message, String name)
+    {
+        if (message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork"))) return Answering.press(I18n.t("layout.ui.switchSave"));
+        if (PAGES.values().stream().anyMatch(page -> message.equals(I18n.f("layout.ui.confirmDeleteLayoutPageAreYouSure", page))))
+            return Answering.press(I18n.t("ui.yes"));
+
+        return name == null || message.startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage").replace("{0}", ""))
+            ? null : Answering.type(name);
+    }
+
+    private void deleteThePage(Watched editor) throws Exception
+    {
+        final String going = editor.page();
+
+        SwingUtilities.invokeLater(() -> ui.deletePageFromTheEditor(editor.window));
+        assertTrue(Components.waitFor(() -> editor.page() != null && !editor.page().equals(going)
+            && model.getLayout(going) == null, 15000), going + " was not deleted");
+        Components.settle();
     }
 
     private String theSetup()
@@ -2733,6 +2856,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             {
                 final LayoutEditor open = editorOn(name);
 
+                if (open == null && model.getLayout(name) == null) continue;
                 for (LayoutDiagramComponent each : (open != null ? open.getMarklinLayout() : model.getLayout(name)).getAll())
                     all.add(name + "|" + each.getX() + "," + each.getY() + "|" + each.getType() + " " + each.getRawAddress() + " "
                         + each.getOrientation());
@@ -2740,6 +2864,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             return all;
         });
+    }
+
+    private static java.util.Set<String> withoutAims(java.util.Set<String> pieces)
+    {
+        return pieces.stream().map(piece -> piece.replaceAll("LINK -?\\d+", "LINK")).collect(java.util.stream.Collectors.toSet());
     }
 
     /** Whether a piece lies in the cut, as it lies at `to` on this page. */

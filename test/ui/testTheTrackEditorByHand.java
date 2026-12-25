@@ -1531,11 +1531,11 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * A sensor turned where it stands takes what the setup keeps by side along: the side closed to arrivals, the way its
-     * train and its home face and the side the train came in by.  A straight's second turn is the way back, a curve goes
-     * round in four; either end, an undo and its own piece pasted back give the page, the setup and its files as they
-     * were, and a redo the turn again (OB-689).  Each row says the four sides after its steps, closed, facing, came in
-     * and home, where they are not those of the start.
+     * A sensor turned where it stands takes what the setup keeps by side along: the side closed to arrivals and its
+     * list of trains, the way its train and its home face and the side the train came in by.  A straight's second turn
+     * is the way back, a curve goes round in four; either end, an undo and its own piece pasted back give the page, the
+     * setup and its files as they were, and a redo the turn again (OB-689).  Each row says the four sides after its
+     * steps, closed, facing, came in and home, where they are not those of the start.
      *
      * MUTATION: in `LayoutEditorUndo.turnTiles`, tell the setup nothing, and the rows that end turned fail; in
      * `TilePorts.quarterTurns`, answer 1 always, and those that end where they began do; in `LayoutEditorSelection`, leave
@@ -1570,7 +1570,9 @@ public class testTheTrackEditorByHand
                     setup.setTileLength(each, 40);
                     setup.getConfiguration("Main").getJSONObject("points").put(each.toString(), new org.json.JSONObject()
                         .put("facing", start.substring(2, 3)).put("arrivedFrom", start.substring(4, 5))
-                        .put("homeFacing", start.substring(6)).put("home", "Test").put("priority", 4));
+                        .put("homeFacing", start.substring(6)).put("home", "Test").put("priority", 4)
+                        .put("trainsBySide", new org.json.JSONObject().put(start.substring(0, 1), new org.json.JSONObject()
+                            .put("stop", new org.json.JSONObject().put("excludedLocs", new org.json.JSONArray().put("Test"))))));
                 }
                 setup.setTileDirection(new TileKey(PAGE, 2, 4), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
                     org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
@@ -1622,7 +1624,10 @@ public class testTheTrackEditorByHand
             AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
             org.json.JSONObject point = setup.getConfiguration("Main").getJSONObject("points").getJSONObject(square.toString());
 
-            return setup.getBarredArrivals(square).toString().replaceAll("[\\[\\]]", "") + " " + point.optString("facing") + " "
+            String closed = setup.getBarredArrivals(square).toString().replaceAll("[\\[\\]]", "");
+            assertEquals(String.join(",", point.getJSONObject("trainsBySide").keySet()), closed, "the trains listed by side");
+
+            return closed + " " + point.optString("facing") + " "
                 + point.optString("arrivedFrom") + " " + point.optString("homeFacing");
         });
     }

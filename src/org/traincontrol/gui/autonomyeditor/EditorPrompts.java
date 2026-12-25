@@ -20,6 +20,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
@@ -157,14 +158,7 @@ final class EditorPrompts
 
         // Alphabetical, by what is actually shown (FR-074: "sort unavailable while occupied list alphabetically."), on
         // `describeTile`: an entry that has lost its name renders as its sensor or its coordinates.
-        java.util.Collections.sort(choices, new java.util.Comparator<TileKey>()
-        {
-            @Override
-            public int compare(TileKey a, TileKey b)
-            {
-                return String.CASE_INSENSITIVE_ORDER.compare(editor.describeTile(a), editor.describeTile(b));
-            }
-        });
+        choices.sort(java.util.Comparator.comparing(editor::describeTile, org.traincontrol.util.Util::compareAsRead));
 
         // Nothing to offer means nothing is stored: the loop above lists every stored entry.
         if (choices.isEmpty())
@@ -209,7 +203,7 @@ final class EditorPrompts
         {
             // describeTile, not getPointName: an entry that lost its name would render with no text at all;
             // testEditorSurfaceRules pins the caption rule here as there.
-            JCheckBox box = new JCheckBox(editor.describeTile(tile), already.contains(tile));
+            JCheckBox box = UiStyle.plain(new JCheckBox(editor.describeTile(tile), already.contains(tile)));
 
             box.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
 

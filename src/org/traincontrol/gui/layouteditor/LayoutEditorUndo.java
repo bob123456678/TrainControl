@@ -158,6 +158,10 @@ final class LayoutEditorUndo
             if (step.emptied.contains(to)) inSetup.put(to, step.moved.get(to));
         }
 
+        // Nothing is kept of a page deleted but names made from its squares, as in a timetable: they go along
+        if (this.editor.groupClipboard != null) for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard.tiles)
+            if (tile.gone != null && moves.containsKey(tile.from)) inSetup.put(tile.gone, moves.get(tile.from));
+
         this.editor.selectionOps.follow(step.moved);
         tellTheSetup(autonomy -> autonomy.moveTiles(inSetup, builtOver));
     }
@@ -217,10 +221,41 @@ final class LayoutEditorUndo
         return changed;
     }
 
+    /** Takes what is held to its page's new name; with none, the setup forgets the page (how much), not a cut (OB-759). */
+    int followPage(String page, String to)
+    {
+        Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
+        Set<TileGraph.TileKey> cut = this.editor.selectionOps.emptyCutOrigins().keySet();
+        if (this.editor.groupClipboard != null) for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard.tiles)
+        {
+            TileGraph.TileKey at = tile.from;
+            if (!at.getPage().equals(page) || to == null && !cut.contains(at)) continue;
+            if (to == null) tile.gone = at;
+            moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
+        }
+        this.editor.selectionOps.follow(moves);
+        if (to != null) return 0;
+        // The page's edits go with it: no name of theirs is told
+        this.editor.previousLayoutComponents.clear();
+        int[] forgotten = new int[1];
+        tellTheSetup(autonomy ->
+        {
+            autonomy.moveTiles(moves);
+            forgotten[0] = autonomy.deletePage(page);
+            return false;
+        });
+        if (this.editor.isAutonomyMode()) holdInstead(this.editor.groupClipboard);
+        return forgotten[0];
+    }
+
     /** Holds this group, or none, in place of the one held: what waits for that one's paste is lost, and told (OB-736). */
     void holdInstead(LayoutEditor.HeldGroup next)
     {
-        if (this.editor.groupClipboard != null) tellTheSetup(autonomy -> autonomy.getStore().deletePage(AWAY) < 0);
+        if (this.editor.groupClipboard != null)
+        {
+            tellTheSetup(autonomy -> autonomy.getStore().deletePage(AWAY) < 0);
+            this.editor.groupClipboard.tiles.forEach(tile -> tile.gone = null);
+        }
         this.editor.groupClipboard = next;
     }
 

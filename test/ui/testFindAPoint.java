@@ -213,13 +213,13 @@ public class testFindAPoint
     }
 
     /**
-     * The points are listed by their letters, as Sort Pages orders pages (`Util.byLetters`): a space counts, so "Main
-     * Yard" comes before "Mainline", and "\u00d6lberg" sorts among the O's, before "Zebra", on a machine set to Swedish too.
+     * The points are listed as a person reads them (`Util.compareAsRead`, OB-713): "Zebra 9" comes before "Zebra 10",
+     * and "\u00d6lberg" sorts among the O's, before "Zebra", on a machine set to Swedish too.
      *
-     * MUTATION: compare the names with `compareToIgnoreCase` in `FindAPointPrompt.narrow`, and this fails.
+     * MUTATION: compare the names with `Util.byLetters` in `FindAPointPrompt.narrow`, and this fails.
      */
     @Test
-    public void testThePointsAreListedByTheirLetters() throws Exception
+    public void testThePointsAreListedAsTheyAreRead() throws Exception
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
@@ -227,7 +227,7 @@ public class testFindAPoint
             "session");
 
         TileKey[] tiles = {twinThere, here, there, twinHere};
-        String[] names = {"Qy Zebra", "Qy Mainline", "Qy \u00d6lberg", "Qy Main Yard"};
+        String[] names = {"Qy Zebra 10", "Qy Zebra 9", "Qy \u00d6lberg", "Qy Main Yard"};
 
         java.util.Locale was = java.util.Locale.getDefault();
 
@@ -246,8 +246,8 @@ public class testFindAPoint
 
             type(prompt, "qy");
 
-            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(names[3], twinHere), rowOf(names[1], here),
-                rowOf(names[2], there), rowOf(names[0], twinThere)), "the points are not in their letters' order");
+            assertEquals(rows(prompt), java.util.Arrays.asList(rowOf(names[3], twinHere), rowOf(names[2], there),
+                rowOf(names[1], here), rowOf(names[0], twinThere)), "the points are not in the order read");
         }
         finally
         {
