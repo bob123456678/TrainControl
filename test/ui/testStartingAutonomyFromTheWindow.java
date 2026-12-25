@@ -2603,7 +2603,8 @@ public class testStartingAutonomyFromTheWindow
     {
         final Layout layout = aRunHeld();
 
-        powerOffOnceNoRouteIsBeingSet(layout);
+        power(false);
+        awaitNoRouteBeingSet(layout);
 
         Map<Locomotive, List<Edge>> underWay =
             new HashMap<>(layout.getActiveLocomotives());
@@ -2634,11 +2635,9 @@ public class testStartingAutonomyFromTheWindow
         return layout;
     }
 
-    /** The power off; returns once a route being set as it went has been given back unrun. */
-    private static void powerOffOnceNoRouteIsBeingSet(Layout layout) throws Exception
+    /** Returns once a route being set as the power went off has been given back unrun. */
+    private static void awaitNoRouteBeingSet(Layout layout)
     {
-        power(false);
-
         assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
             layout.runs().isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
             "precondition: a route was still being set with the power off");
@@ -2731,14 +2730,17 @@ public class testStartingAutonomyFromTheWindow
         {
             startTheRun();
 
-            powerOffOnceNoRouteIsBeingSet(layout);
+            power(false);
+
+            // Asked before the wait: on a slow computer the wait outlasts the 5 s, and the speeds go into the dead track
+            assertTrue(layout.getActiveLocomotives().keySet().stream().allMatch(train -> train.getSpeed() == 0),
+                "precondition: a train set off before the power went off");
+
+            awaitNoRouteBeingSet(layout);
 
             Map<Locomotive, List<Edge>> underWay =
                 new HashMap<>(layout.getActiveLocomotives());
             Map<String, String> standing = standingTrains(underWay.keySet());
-
-            assertTrue(underWay.keySet().stream().allMatch(train -> train.getSpeed() == 0),
-                "precondition: a train set off before the power went off");
 
             if (deadTrack) assertTrue(Settle.until(() -> underWay.keySet().stream().allMatch(train ->
                 train.getSpeed() > 0), 30000), "precondition: a train's speed was not written with the power off");
