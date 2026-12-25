@@ -752,9 +752,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     /**
      * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
      * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
-     * its cars are across it (OB-741).  A train of 1 stops short of the switch and goes, as does one with no length.
+     * its cars are across it (OB-741), as Return Home does (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
      *
-     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, and this fails.
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, or in `HomeStaging.plan` never
+     * set `passesItsCars`, and this fails.
      */
     @Test
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
@@ -799,9 +800,15 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 String said = layout.explainDestinations(train, true).get(beyond.getName());
                 if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
                     Reflect.method(Layout.class, "placeNameOf", Edge.class).invoke(null, other)), which + ": Why Not Moving?");
+
+                layout.setHomeLocomotive(beyond.getName(), OUR_TRAIN);
+                clearSensors();
+                List<String> held = layout.planReturnToHome().getReasons().get(train);
+                if (length < 4) assertEquals(held, goes ? null : Arrays.asList(said), which + ": why Return Home cannot send it");
             }
             finally
             {
+                layout.setHomeLocomotive(beyond.getName(), null);
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
         }
