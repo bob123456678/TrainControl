@@ -259,6 +259,10 @@ public class testAutonomyRidesOutADroppedConnection
             assertTrue(model.isReplacingConnection() && proxy.isOnTcp(), "new trips were let go before the sensors'"
                 + " questions had ended: " + texts());
 
+            // Cut before it carries a frame, TCP is not tried again
+            station.sensor(SEEN, false);
+            assertTrue(until(() -> matchesTheStation(model, station), 5000), "precondition: nothing carried: " + texts());
+
             station.drop();
             station.sensorUnseen(UNSEEN, true);
             station.answerLate(UNSEEN, 800);
