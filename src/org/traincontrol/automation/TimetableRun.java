@@ -368,7 +368,8 @@ public final class TimetableRun
                                 {
                                     attempts++;
 
-                                    if (refusingSince == 0) refusingSince = System.currentTimeMillis();
+                                    // It starts once its own train is free of an earlier trip (OB-775)
+                                    if (refusingSince == 0 || owner.trips.containsKey(ttp.getLoc())) refusingSince = System.currentTimeMillis();
                                 }
 
                                 // A parallel timetable gives up on time, a sequential one on attempts: the pause
