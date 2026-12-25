@@ -28,7 +28,7 @@ final class Trip
     final List<Edge> releasedEarly = new CopyOnWriteArrayList<>();
 
     // For a failure (OB-493)
-    Point turnedAt;
+    int milestonesAtTurn;
 
     Trip(List<Edge> path, Layout.ReversalPolicy reversals)
     {

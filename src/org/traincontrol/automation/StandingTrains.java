@@ -808,7 +808,7 @@ public final class StandingTrains
         return point.getBlock() != null ? "block:" + point.getBlock() : point;
     }
 
-    /** The stations after this point on the train's held path that it still holds, in path order, destination last. */
+    /** The stations after its last visit of this point (OB-726) that the train still holds, in path order. */
     private List<Point> stationsAheadItHolds(Locomotive loc, Point from)
     {
         List<Point> ahead = new ArrayList<>();
@@ -816,9 +816,11 @@ public final class StandingTrains
 
         if (path == null) return ahead;
 
+        List<Point> reached = owner.getReachedMilestones(loc);
+        int at = reached == null ? 0 : Math.max(0, reached.lastIndexOf(from));
         boolean past = false;
 
-        for (Edge e : path)
+        for (Edge e : path.subList(Math.min(at, path.size()), path.size()))
         {
             if (e.getStart() == from) past = true;
 
