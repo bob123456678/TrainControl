@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import org.traincontrol.automationui.GraphReducer.ReducedEdge;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.json.JSONArray;
@@ -324,6 +325,7 @@ public final class SessionEdits
 
         Map<String, TileKey> tiles = naming.tilesByName();
         Map<TileKey, String> bases = naming.uniqueNames();
+        Map<String, ReducedEdge> rails = naming.edgesByName();
 
         try
         {
@@ -337,8 +339,8 @@ public final class SessionEdits
 
                 List<NamedLeg> legs = legsOf(configuration);
 
-                if (name.equals(active) ? carry(legs, tiles, bases, naming.edgesByName().keySet(), squareOfNameSeen,
-                    baseOfNameSeen) : rename(legs, tiles, bases, squareOfNameSeen, baseOfNameSeen))
+                if (name.equals(active) ? carry(legs, tiles, bases, rails, squareOfNameSeen, baseOfNameSeen)
+                    : rename(legs, tiles, bases, squareOfNameSeen, baseOfNameSeen))
                 {
                     owner.noteEdited();
                 }
@@ -377,7 +379,7 @@ public final class SessionEdits
 
         if (configuration.equals(owner.store.getActiveConfiguration()))
         {
-            carry(legs, naming.tilesByName(), naming.uniqueNames(), naming.edgesByName().keySet(), seen, basesSeen);
+            carry(legs, naming.tilesByName(), naming.uniqueNames(), naming.edgesByName(), seen, basesSeen);
         }
         else
         {
@@ -390,11 +392,21 @@ public final class SessionEdits
     {
         private final JSONObject leg;
         private final JSONArray step;
+        /** The path or road it is part of, and where in it. */
+        private final JSONArray of;
+        private final int at;
 
-        NamedLeg(JSONObject leg, JSONArray step)
+        NamedLeg(JSONObject leg, JSONArray step, JSONArray of, int at)
         {
             this.leg = leg;
             this.step = step;
+            this.of = of;
+            this.at = at;
+        }
+
+        String rail()
+        {
+            return get(0) + " -> " + get(1);
         }
 
         /** @param end 0 for its start, 1 for its end */
@@ -435,7 +447,7 @@ public final class SessionEdits
             {
                 JSONObject leg = path.optJSONObject(j);
 
-                if (leg != null && leg.has("start") && leg.has("end")) legs.put("t" + i + "." + j, new NamedLeg(leg, null));
+                if (leg != null && leg.has("start") && leg.has("end")) legs.put("t" + i + "." + j, new NamedLeg(leg, null, path, j));
             }
         }
 
@@ -453,7 +465,7 @@ public final class SessionEdits
 
                 if (step != null && step.length() == 2 && step.opt(0) instanceof String && step.opt(1) instanceof String)
                 {
-                    legs.put("r" + id + "." + j, new NamedLeg(null, step));
+                    legs.put("r" + id + "." + j, new NamedLeg(null, step, road, j));
                 }
             }
         }
@@ -541,7 +553,7 @@ public final class SessionEdits
 
     /** Carries the in-use configuration's names to this build's names, in place; returns whether any changed. */
     private boolean carry(List<NamedLeg> legs, Map<String, TileKey> tiles, Map<TileKey, String> bases,
-        Set<String> edges, Map<String, TileKey> seen, Map<String, String> basesSeen)
+        Map<String, ReducedEdge> rails, Map<String, TileKey> seen, Map<String, String> basesSeen)
     {
         // Every name this build lacks, or gives another square, traced to its square
         Map<String, TileKey> stale = new LinkedHashMap<>();
@@ -606,7 +618,7 @@ public final class SessionEdits
                     String from = start.equals(each.getKey()) ? copy.getKey() : carried.getOrDefault(start, start);
                     String to = end.equals(each.getKey()) ? copy.getKey() : carried.getOrDefault(end, end);
 
-                    if (!edges.contains(from + " -> " + to)) every = false;
+                    if (!rails.containsKey(from + " -> " + to)) every = false;
                 }
 
                 if (every)
@@ -636,7 +648,30 @@ public final class SessionEdits
             }
         }
 
-        return changed;
+        return joinAlongTheOtherCurve(legs, bases, rails) || changed;
+    }
+
+    /** Joins legs by way of an s88 double curve's other curve, which 3.1.7 built as a Point, into the one rail along it (OB-770). */
+    private static boolean joinAlongTheOtherCurve(List<NamedLeg> legs, Map<TileKey, String> bases, Map<String, ReducedEdge> rails)
+    {
+        boolean joined = false;
+        for (int i = legs.size() - 1; i >= 0; i--)
+        {
+            NamedLeg first = legs.get(i);
+            Map.Entry<TileKey, String> curve = rails.containsKey(first.rail()) ? null : squareCalled(first.get(1), bases);
+            for (int last = i + 1; curve != null && last < legs.size() && legs.get(last).of == first.of
+                && !rails.containsKey(legs.get(last).rail()); last++)
+            {
+                ReducedEdge rail = rails.get(first.get(0) + " -> " + legs.get(last).get(1));
+                if (rail == null || rail.getPath().stream().noneMatch(step -> step.getTile().equals(curve.getKey()))) continue;
+
+                first.set(1, legs.get(last).get(1));
+                for (; last > i; last--) first.of.remove(legs.get(last).at);
+                joined = true;
+                break;
+            }
+        }
+        return joined;
     }
 
     /** `choicesWhereTrainsStand` as the edit began: the build the crash note goes back to. */

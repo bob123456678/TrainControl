@@ -11,6 +11,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 
@@ -138,7 +141,11 @@ public class testAutonomySetup
         folder = Files.createTempDirectory("fr327").toFile();
         folder.deleteOnExit();
         session = new AutonomySession(folder);
-        session.open(Collections.emptyList());
+        // Ashby's square is there, or a save drops its train (OB-764)
+        LayoutDiagram page = new LayoutDiagram("P", 4, 3, null, null);
+        page.setPageId("1");
+        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 9, 9, accessoryDecoderType.MM2, null);
+        session.open(Collections.singletonList(page));
         session.initialize("Main");
         session.getStore().setPointName(ashby, "Ashby");
         host = new Stub();
@@ -779,6 +786,28 @@ public class testAutonomySetup
     }
 
     /**
+     * A setup opened while its pages are not there keeps its trains through a save, in every configuration.
+     *
+     * MUTATION: in `AutonomySession.save`, reconcile where pages are missing too, and this fails.
+     */
+    @Test
+    public void testASaveWithoutItsPagesKeepsEveryTrain() throws Exception
+    {
+        session.trains().placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.saveConfigurationAs("Copy");
+
+        AutonomySession without = new AutonomySession(folder);
+        without.open(Collections.emptyList());
+        without.save();
+
+        AutonomySession again = new AutonomySession(folder);
+        again.open(Collections.emptyList());
+        for (String name : new String[] {"Main", "Copy"}) assertTrue(again.getStore().getConfiguration(name).getJSONObject("points")
+            .getJSONObject(ashby.toString()).toString().contains("BR 111"), name + " lost its train: " + again.getStore().getConfiguration(name));
+    }
+
+    /**
      * A configuration step first saves what the program changed and has not saved, as `save` does, so the window
      * builds it before the step folds the railway: a Clear Locomotives reaches the save, trains named, before Export.
      * A saved setup is not saved again.
@@ -871,7 +900,7 @@ public class testAutonomySetup
     @Test
     public void testAnUnknownPageIsRefused()
     {
-        assertTrue(setup.getPageNames().isEmpty());
+        assertEquals(setup.getPageNames(), Collections.singletonList("P"));
         refused(() -> setup.isPageEnabled("Nowhere"), IllegalArgumentException.class,
             I18n.f("layout.ui.errorLayoutPageDoesNotExist", "Nowhere"));
     }

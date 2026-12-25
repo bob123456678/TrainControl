@@ -197,23 +197,10 @@ public final class LayoutExplanations
 
                 seenPaths.add(path);
 
-                // BOTH PHYSICAL REFUSALS, NOT ONE (MT-262: a physical refusal outranks a preference): the train does
-                // not fit down the route, or it fits but its body would lie across a road something else needs.
-                // `isPathClear` and the staging planner ask both; asking only the first reported a berth refused on the
-                // second as "Set not to be chosen automatically".  The berth rule is asked only of a route the train
-                // fits down, because the length refusal is the blunter fact.
-                String tooLong = TrainFit.whyTooLongForThisRoute(path, loc);
+                why = owner.routes().whyItCannotFit(path, loc, owner.routes().new OnePass(loc));
 
-                String foulsARoad = tooLong == null ? TrainFit.whyABerthCannotHoldIt(path, loc) : null;
-
-                // AND THE THIRD: round a loop into its own tail (OB-294), as physical as the other two.
-                String ownTail = tooLong == null && foulsARoad == null ? owner.routes().whyItWouldMeetItsOwnTail(path, loc) : null;
-
-                // A route it fits down whose berth can hold it is a route the operator can be sent along, whatever the
-                // others say.
-                if (tooLong == null && foulsARoad == null && ownTail == null) return null;
-
-                why = tooLong != null ? tooLong : foulsARoad != null ? foulsARoad : ownTail;
+                // A route that can hold it is a route the operator can be sent along, whatever the others say.
+                if (why == null) return null;
 
             } while (path != null);
         }
@@ -558,6 +545,10 @@ public final class LayoutExplanations
         {
             return String.valueOf(e.getMessage());
         }
+
+        // Not a train or a route in progress where the standing train itself fits no route (OB-772)
+        String cannotFit = why == null || !owner.isAutoRunning() || pathHeldBy(loc) != null ? null : whyNoRouteFitsTo(loc, start, end);
+        if (cannotFit != null) return cannotFit;
 
         // No route at all is a different answer from every route blocked.  But the search above never passes a
         // terminus or a copy of either end, so ask the track once more: if a route exists that way, name what is in it.

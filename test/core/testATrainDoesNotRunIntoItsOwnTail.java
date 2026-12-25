@@ -752,9 +752,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     /**
      * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
      * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
-     * its cars are across it (OB-741).  A train of 1 stops short of the switch and goes, as does one with no length.
+     * its cars are across it (OB-741), as Return Home does (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
      *
-     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, and this fails.
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, or in `HomeStaging.plan` never
+     * set `passesItsCars`, and this fails.
      */
     @Test
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
@@ -799,9 +800,15 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 String said = layout.explainDestinations(train, true).get(beyond.getName());
                 if (length < 4) assertEquals(said, goes ? null : I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN,
                     Reflect.method(Layout.class, "placeNameOf", Edge.class).invoke(null, other)), which + ": Why Not Moving?");
+
+                layout.setHomeLocomotive(beyond.getName(), OUR_TRAIN);
+                clearSensors();
+                List<String> held = layout.planReturnToHome().getReasons().get(train);
+                if (length < 4) assertEquals(held, goes ? null : Arrays.asList(said), which + ": why Return Home cannot send it");
             }
             finally
             {
+                layout.setHomeLocomotive(beyond.getName(), null);
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
         }
@@ -863,8 +870,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * Nor at a permanent turnout on its own: a train that drives on comes back over it by its other leg.  The switch behind
      * it in the same railway keeps its cars' leg (OB-760).
      *
-     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, and this
-     * fails.
+     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, or in
+     * `Edge.toJSON` leave out `neverSet`, and this fails.
      */
     @Test
     public void testATrainComesBackOverAPermanentTurnout() throws Exception
@@ -874,8 +881,12 @@ public class testATrainDoesNotRunIntoItsOwnTail
             + "STRAIGHT 6 6 0, B 5 6, STRAIGHT 4 6 0, CURVE 3 6 1, CUSTOM_PERM_RIGHT 3 5 3, W 2 5, CURVE 1 5 1, "
             + "CURVE 1 4 0");
 
-        for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
-        for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+        // And as a program saves and loads it
+        for (int again = 0; again < 2; again++, ring = running(ring.toJSON()))
+        {
+            for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
+            for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+        }
     }
 
     /**
@@ -912,16 +923,22 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
             drawn.directions().allowEveryPath();
             support.TileLengths.measureEveryTileAs(drawn, 1);
-            Layout built = Layout.fromJSON(drawn.buildConfiguration(), model);
-            assertTrue(built.isValid(), "precondition: the drawn railway does not build");
-            built.runs().makeCurrent();
-            built.setSimulate(true);
-            return built;
+            return running(drawn.buildConfiguration());
         }
         finally
         {
             support.Trees.delete(folder);
         }
+    }
+
+    /** The railway of this configuration, simulated and the current one. */
+    private static Layout running(String configuration) throws Exception
+    {
+        Layout built = Layout.fromJSON(configuration, model);
+        assertTrue(built.isValid(), "precondition: the drawn railway does not build");
+        built.runs().makeCurrent();
+        built.setSimulate(true);
+        return built;
     }
 
     /**
@@ -1025,6 +1042,51 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * A timetable stops at once, and says why, at an entry its train's own cars or its length refuse, which waiting cannot
+     * change (OB-769): on from BottomInnerOtherside over the switch under its cars, and into a station too short for it.
+     *
+     * MUTATION: in `TimetableRun` let `whyItsTrainCannotFit` answer null, or ask it only once the entry is stuck, and this
+     * fails.
+     */
+    @Test
+    public void testATimetableStopsAtOnceWhereItsTrainCannotFit() throws Exception
+    {
+        final long was = Layout.TIMETABLE_STUCK_MS;
+        Layout.TIMETABLE_STUCK_MS = 40000;
+        layout.setSimulate(true);
+        train.setTrainLength(2);
+        Point between = layout.getPoint("BottomInnerOtherside");
+        try
+        {
+            for (int longest = 0; longest < 2; longest++)
+            {
+                clearSensors();
+                assertTrue(layout.moveLocomotive(OUR_TRAIN, "BottomMainC", true), "precondition: no BottomMainC");
+                between.setMaxTrainLength(longest);
+                List<Edge> on = layout.bfs(between, layout.getPoint("BottomMainA (eastbound)"), null);
+                layout.setTimetable(new ArrayList<>(Arrays.asList(
+                    new org.traincontrol.automation.TimetablePath(train, way(layout, null, "BottomMainC,BottomMainBCPre,Tunnel,BottomInnerOtherside"), 0),
+                    new org.traincontrol.automation.TimetablePath(train, on, 0))));
+
+                long began = System.currentTimeMillis();
+                assertFalse(layout.executeTimetable(), "the timetable ran a train of 2 past a station for " + longest);
+                String why = layout.whyTheTimetableStopped();
+                assertTrue(longest == 0 ? saysItsCarsAreAcross(why)
+                    : I18n.f("autolayout.errorTrainLengthTooLong", between.getName()).equals(why), "it stopped because " + why);
+                assertEquals(layout.getUnfinishedTimetablePathIndex(), 1 - longest, "the entry it stopped at");
+                assertTrue(System.currentTimeMillis() - began < Layout.TIMETABLE_STUCK_MS, "it waited for what no wait changes");
+                layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
+            }
+        }
+        finally
+        {
+            Layout.TIMETABLE_STUCK_MS = was;
+            between.setMaxTrainLength(0);
+            layout.setTimetable(new ArrayList<>());
+        }
+    }
+
     /** The routes the train was sent by hand, and the switches that moved as it left. */
     private static String sentByHand(java.util.Collection<List<Edge>> routes, String... switches) throws Exception
     {
@@ -1077,9 +1139,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * A train that drives on is not sent round over another leg of a switch its cars stand on, which would be set under
      * them as it leaves (OB-745): Switch 99 at 14,11 from BottomSecondary to LowerFront, Switch 103 at 12,5 from
      * BottomInnerOtherside to BottomMainA.  Neither the hand send, the menu, autonomy nor Return Home sends it, and Why Not
-     * Moving? says its cars are across.  With no length, or one short of the switch, it goes.
+     * Moving? says its cars are across, while autonomy runs too (OB-772).  With no length, or one short of the switch, it goes.
      *
-     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, and this fails.
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, or in
+     * `LayoutExplanations.firstClearOrWhyNot` leave out `cannotFit`, and this fails.
      */
     @Test
     public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
@@ -1159,8 +1222,17 @@ public class testATrainDoesNotRunIntoItsOwnTail
                         assertNotNull(picked, which + ": autonomy has no way left at all");
                         assertNotEquals(picked, round, which + ": autonomy picks it");
                         String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
-                        assertTrue(said.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN, "|").split("\\|")[0]),
-                            which + ": Why Not Moving? says " + said);
+                        assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? says " + said);
+                        Reflect.set(Layout.class, layout, "running", true);
+                        try
+                        {
+                            said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                        }
+                        finally
+                        {
+                            Reflect.set(Layout.class, layout, "running", false);
+                        }
+                        assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? while autonomy runs says " + said);
                     }
                     assertEquals(offered, goes, which + ": offered in the menu");
                     assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");

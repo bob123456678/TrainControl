@@ -305,10 +305,11 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * A saved setup with a value the loader refuses loads as a railway without trains: Start and Return Home say the
-     * value is why, not that trains are missing (OB-680).
+     * A saved setup with a value the loader refuses loads as a railway without trains: Start, Return Home and Execute
+     * Timetable say the value is why, not that trains (OB-680) or entries (OB-773) are missing.
      *
-     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`; leave the reason's "Auto layout error:"
+     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`, or for entries in
+     * `executeTimetableActionPerformed`; leave the reason's "Auto layout error:"
      * in `ReturnHomeController.whyTheRailwayIsInvalid`; or drop the validity check of its `refreshReturnHomeButton`.
      */
     @Test(dataProvider = "refusedSettings")
@@ -330,6 +331,12 @@ public class testStartingAutonomyFromTheWindow
             "Start over a refused " + setting + " did not say so, or said more");
         assertStartIsOfferedAgain("");
 
+        final AbstractButton execute = MainWindow.part(ui, "executeTimetable");
+
+        assertEquals(press(execute, 1), Collections.singletonList(why),
+            "Execute Timetable over a refused " + setting + " did not say so, or said more");
+        assertTrue(Settle.until(execute::isEnabled, 30000), "Execute Timetable is not offered again");
+
         awaitTheTriage();
         Components.settle();
 
@@ -347,7 +354,8 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testManyErrorsAreAMessageThatFitsTheScreen() throws Exception
     {
-        String data = String.join("", Collections.nCopies(400, "{\"a\":1},"));
+        String data = String.join("", Collections.nCopies(400, "{\"a\":1},"))
+            + String.join("", Collections.nCopies(400, "a_b/9"));
 
         for (int i = 1; i <= 50; i++) model.getAutoLayout().invalidate("Point " + i + " " + data + " wrong " + i);
 

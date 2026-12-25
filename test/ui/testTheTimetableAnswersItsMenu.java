@@ -1084,7 +1084,53 @@ public class testTheTimetableAnswersItsMenu
 
         Layout.TIMETABLE_STUCK_MS = 1500;
 
-        final String said = I18n.f("autolayout.ui.errorTimetableStopped", 1);
+        try
+        {
+            stopsSaying(I18n.f("autolayout.ui.errorTimetableStopped", 1), way);
+        }
+        finally
+        {
+            Layout.TIMETABLE_STUCK_MS = stuckWas;
+
+            railway().moveLocomotive(null, DESTINATION, false);
+
+            model.deleteLoc(blocker);
+        }
+    }
+
+    /**
+     * An error during an entry's journey, once the entry is marked as run, is said with that entry's number, whether it is
+     * the last or another follows it (OB-774).
+     *
+     * MUTATION: in `executeTimetableActionPerformed` take the number from `getUnfinishedTimetablePathIndex`.
+     */
+    @Test
+    public void testAnErrorDuringAnEntrySaysWhichEntryItStoppedAt() throws Exception
+    {
+        final Locomotive train = model.getLocByName(TRAIN);
+
+        for (int more = 0; more < 2; more++)
+        {
+            final List<Edge> way = timetableFromThePlatform();
+            if (more == 1) railway().setTimetable(new ArrayList<>(Arrays.asList(railway().getTimetable().get(0), new TimetablePath(train, way, 0))));
+            powerOn();
+            train.setCallback(Layout.CB_ROUTE_START, l -> { throw new IllegalStateException("probe"); });
+            try
+            {
+                stopsSaying(I18n.f("autolayout.ui.errorTimetableStoppedBecause", 1, I18n.f("autolayout.errorTimetableExecutionFailed",
+                    "java.lang.IllegalStateException: probe")), way);
+            }
+            finally
+            {
+                train.setCallback(Layout.CB_ROUTE_START, l -> { });
+            }
+        }
+    }
+
+    /** Presses Execute Timetable and waits for this message, the button given back and the run's end. */
+    private static void stopsSaying(String said, List<Edge> way) throws Exception
+    {
+        final AbstractButton execute = executeButton();
 
         try (Answering answering = yesToTheArmedRoutes())
         {
@@ -1099,14 +1145,6 @@ public class testTheTimetableAnswersItsMenu
             assertTrue(Components.waitFor(() -> !railway().isRunning(), PATIENCE_MS), "the run did not end");
 
             Components.settle();
-        }
-        finally
-        {
-            Layout.TIMETABLE_STUCK_MS = stuckWas;
-
-            railway().moveLocomotive(null, DESTINATION, false);
-
-            model.deleteLoc(blocker);
         }
     }
 
