@@ -630,7 +630,6 @@ public final class StandingTrains
             List<String> ids = rail.getPlaceIds();
 
             if (ids.isEmpty() || ids.size() != rail.getPlaceLengths().size() || !rail.isMeasured()) return false;
-
             // The square it starts on too: a switch may have the sensors right on its legs
             List<String> road = new ArrayList<>(ids);
             road.add(0, "from " + placeOf(rail.getStart()));
@@ -641,13 +640,11 @@ public final class StandingTrains
 
         List<String> ids = rails.get(0).getPlaceIds();
         List<Integer> spans = rails.get(0).getPlaceLengths();
-
         int left = remaining;
 
         for (int step = 0; step < ids.size() && left > 0; step++)
         {
             int at = ids.size() - 1 - step;
-
             String place = ids.get(at);
 
             for (List<String> road : roads)
@@ -661,7 +658,6 @@ public final class StandingTrains
             if (legs.size() == 1) body.legs.put(place, legs.iterator().next());
 
             places.put(place, loc);
-
             if (spent.add(place)) left -= Math.max(0, spans.get(at));
         }
 

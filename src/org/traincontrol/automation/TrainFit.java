@@ -169,7 +169,6 @@ public final class TrainFit
                     return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(edge));
             }
         }
-
         String why = null;
         for (Body way : body.ways) if ((why = whyItWouldMeetItsOwnTail(path, loc, way)) == null) return null;
         return why != null ? why : whyItWouldMeetItsOwnTail(path, loc, body.reach);
