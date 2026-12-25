@@ -391,7 +391,7 @@ public final class HomeStaging
         public static String line(Locomotive loc, String named, String why)
         {
             return why.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), "|").split("\\|")[0])
-                ? "   " + why : I18n.f("autolayout.infoReturnToHomeWhy", named, why);
+                ? why : I18n.f("autolayout.infoReturnToHomeWhy", named, why);
         }
 
         public Outcome getOutcome()
