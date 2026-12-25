@@ -393,7 +393,10 @@ public final class StandingTrains
                     if (neighbours.add(placeKey(other))) segment = candidate;
                 }
 
-                if (neighbours.size() != 1)
+                // The one way there is may lead off ahead, where it did not come from (OB-746)
+                boolean ahead = neighbours.size() == 1 && last != null
+                    && LaterSensors.tileBeside(segment, here).equals(LaterSensors.tileBeside(last, here));
+                if (neighbours.size() != 1 || ahead)
                 {
                     // Whichever way it came, it lies on the squares every way in shares (OB-715), or on the one way there is,
                     // whatever leads off ahead (OB-738), or from a place it has been on: almost as long as its loop (OB-716)
@@ -401,6 +404,13 @@ public final class StandingTrains
 
                     if (ways.size() != 1)
                     {
+                        // On this square itself it may lie still
+                        if (ahead && segment.getEnd() == here && !segment.getPlaceIds().isEmpty())
+                        {
+                            String own = segment.getPlaceIds().get(segment.getPlaceIds().size() - 1);
+                            reachedAt(reach, own, loc.getTrainLength() - remaining);
+                            places.put(own, loc);
+                        }
                         claimUpToWhereTheRailsPart(ways, loc, places, spent, remaining, reach);
                         break;
                     }
