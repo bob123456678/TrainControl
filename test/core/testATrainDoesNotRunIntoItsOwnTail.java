@@ -16,9 +16,13 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Diagrams;
 import support.Reflect;
 
 /**
@@ -852,6 +856,161 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * Nothing is set at a crossing drawn on two squares, so a train whose cars lie on it goes round and over its other
+     * track, though the two rails want Switch 201 differently; cars on that switch keep the train off it (OB-760).
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body leave out the question of `neverSet`, or do not write it
+     * in `AutonomyBuilder`, and this fails.
+     */
+    @Test
+    public void testATrainComesBackOverACrossingOnTwoSquares() throws Exception
+    {
+        Layout balloon = drawn("CUSTOM_PERM_Y 5 5 0", "CUSTOM_PERM_Y 5 6 2", "STRAIGHT 6 5 0", "STRAIGHT 6 6 0", "CURVE 7 6 2",
+            "SWITCH_LEFT 7 5 1 201", "STRAIGHT 8 5 0", "T 9 5", "A 4 5", "STRAIGHT 3 5 0", "STRAIGHT 2 5 0", "CURVE 1 5 0",
+            "CURVE 1 6 1", "STRAIGHT 2 6 0", "STRAIGHT 3 6 0", "B 4 6",
+            "SWITCH_RIGHT 10 5 3 202", "C 11 5", "CURVE 12 5 3", "CURVE 12 6 2", "STRAIGHT 11 6 0", "CURVE 10 6 1");
+
+        try
+        {
+            for (int length = 2; length <= 6; length++)
+            {
+                assertGoesOn(balloon, length, length <= 5, "T,A", "A,B,T");
+                assertGoesOn(balloon, length, length <= 4, "T,B", "B,A,T");
+            }
+        }
+        finally
+        {
+            layout.runs().makeCurrent();
+        }
+    }
+
+    /**
+     * Nor at a permanent turnout on its own: a train that drives on comes back over it by its other leg.  The switch behind
+     * it in the same railway keeps its cars' leg (OB-760).
+     *
+     * MUTATION: as above, or in `GraphReducer.isPermanentTurnout` say yes for every switch or for crossings alone, and this
+     * fails.
+     */
+    @Test
+    public void testATrainComesBackOverAPermanentTurnout() throws Exception
+    {
+        Layout ring = drawn("U 2 4", "STRAIGHT 3 4 0", "STRAIGHT 4 4 0", "STRAIGHT 5 4 0", "STRAIGHT 6 4 0", "STRAIGHT 7 4 0",
+            "CURVE 8 4 3", "CURVE 8 5 2", "SWITCH_LEFT 7 5 1 201", "CURVE 7 6 2", "STRAIGHT 6 5 0", "A 5 5", "STRAIGHT 4 5 0",
+            "STRAIGHT 6 6 0", "B 5 6", "STRAIGHT 4 6 0", "CURVE 3 6 1", "CUSTOM_PERM_RIGHT 3 5 3", "W 2 5", "CURVE 1 5 1", "CURVE 1 4 0");
+
+        try
+        {
+            for (int length = 4; length <= 6; length++) assertGoesOn(ring, length, true, "A,W,U", "U,B,W");
+            for (int length = 2; length <= 4; length++) assertGoesOn(ring, length, length == 2, "U,A", "A,W,U,B");
+        }
+        finally
+        {
+            layout.runs().makeCurrent();
+        }
+    }
+
+    /**
+     * A railway drawn square by square ("type x y orientation address", or a station's letter and place), each of length 1,
+     * the current one until `layout` is made so again.
+     */
+    private static Layout drawn(String... squares) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 14, 8, null, null);
+        page.setPageId("1");
+        java.io.File folder = java.nio.file.Files.createTempDirectory("tc-drawn").toFile();
+        AutonomySession drawn = new AutonomySession(folder);
+        Map<TileKey, String> stations = new java.util.LinkedHashMap<>();
+        for (String square : squares)
+        {
+            String[] s = square.split(" ");
+            int x = Integer.parseInt(s[1]), y = Integer.parseInt(s[2]), address = s.length > 4 ? Integer.parseInt(s[4]) : 0;
+            if (s.length > 3) Diagrams.put(page, componentType.valueOf(s[0]), x, y, Integer.parseInt(s[3]), address, address);
+            else
+            {
+                stations.put(new TileKey("main", x, y), s[0]);
+                Diagrams.feedback(page, x, y, 220 + stations.size(), 220 + stations.size());
+            }
+        }
+        model.wireComponents(page, null);
+        try
+        {
+            drawn.open(Arrays.asList(page));
+            drawn.initialize("Main");
+            for (TileKey station : stations.keySet())
+            {
+                drawn.stations().setStation(station, true);
+                drawn.stations().setPointName(station, stations.get(station));
+            }
+            drawn.directions().allowEveryPath();
+            support.TileLengths.measureEveryTileAs(drawn, 1);
+            Layout built = Layout.fromJSON(drawn.buildConfiguration(), model);
+            assertTrue(built.isValid(), "precondition: the drawn railway does not build");
+            built.runs().makeCurrent();
+            built.setSimulate(true);
+            return built;
+        }
+        finally
+        {
+            support.Trees.delete(folder);
+        }
+    }
+
+    /**
+     * Drives the train in over these stations and asks whether it may go on over those: in the menu, by autonomy and by
+     * hand.  Where it may not, its cars are said to be across.
+     */
+    private static void assertGoesOn(Layout on, int length, boolean goes, String in, String round) throws Exception
+    {
+        String which = "a train of " + length + " driven " + in + ", on over " + round;
+        train.setTrainLength(length);
+        for (Point p : on.getPoints())
+        {
+            p.setLocomotive(null);
+            p.setActive(true);
+            p.setAutoDestination(true);
+        }
+        List<Edge> came = way(on, null, in);
+        assertNotNull(came, "precondition: no way " + in + " in " + on.getEdges());
+        came.get(0).getStart().setLocomotive(train);
+        clearSensors(on);
+        assertTrue(on.journeys().executePathByHand(came, train, 40, null, -1), "precondition: it was not driven " + in + ": " + Layout.getLastError());
+        clearSensors(on);
+
+        Point at = came.get(came.size() - 1).getEnd();
+        List<Edge> out = way(on, at, round);
+        assertNotNull(out, "precondition: no way " + round + " in " + on.getEdges());
+        Point end = out.get(out.size() - 1).getEnd();
+        // Autonomy has this way and no other to choose
+        for (Point p : on.getPoints())
+        {
+            p.setAutoDestination(p == end);
+            p.setActive(Arrays.asList(round.split(",")).contains(p.getName().split(" ")[0]));
+        }
+
+        String why = on.debugPath(train, at, end).get(out);
+        assertEquals(on.getPossiblePaths(train, false).contains(out), goes, which + ": offered in the menu; " + why);
+        assertEquals(out.equals(on.pickPath(train)), goes, which + ": picked by autonomy");
+        assertEquals(saysItsCarsAreAcross(why), !goes, which + ": the reason is " + why);
+        assertEquals(on.journeys().executePathByHand(out, train, 40, null, -1), goes, which + ": sent by hand");
+    }
+
+    /** The rails over these stations, from this copy of the first where one is given; null where there is no such way. */
+    private static List<Edge> way(Layout on, Point from, String stations)
+    {
+        String[] names = stations.split(",", 2);
+        if (names.length < 2) return new ArrayList<>();
+        for (Edge rail : on.getEdges())
+        {
+            if (from == null ? !rail.getStart().getName().startsWith(names[0]) : rail.getStart() != from) continue;
+            List<Edge> rest = rail.getEnd().getName().startsWith(names[1].split(",")[0]) ? way(on, rail.getEnd(), names[1]) : null;
+            if (rest == null) continue;
+            rest.add(0, rail);
+            return rest;
+        }
+        return null;
+    }
+
     /** Return Home's own search for a clear route. */
     private static java.lang.reflect.Method plannersRoute() throws Exception
     {
@@ -861,7 +1020,12 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
     private static void clearSensors()
     {
-        for (Point p : layout.getPoints()) if (p.hasS88()) model.setFeedbackState(p.getS88(), false);
+        clearSensors(layout);
+    }
+
+    private static void clearSensors(Layout on)
+    {
+        for (Point p : on.getPoints()) if (p.hasS88()) model.setFeedbackState(p.getS88(), false);
     }
 
     /**

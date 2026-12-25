@@ -140,11 +140,17 @@ public final class TrainFit
     /** The same rule, with the cars' own switches: all are set as it leaves, so by no other leg of one they lie on (OB-741, OB-745). */
     static String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc, Body body)
     {
+        boolean overItsCars = true;
+        Set<String> ahead = new HashSet<>(body.reach.keySet());
         for (Edge edge : path)
         {
             for (int at = 0; at < edge.getPlaceIds().size(); at++)
             {
-                Set<String> lies = body.legs.get(edge.getPlaceIds().get(at)), goes = lies == null ? null : legsAt(edge, at);
+                String place = edge.getPlaceIds().get(at);
+                overItsCars &= ahead.remove(place);
+                // Where nothing is ever set, only a turned train is held to its leg, as it leaves over its cars (OB-760)
+                if (!overItsCars && edge.neverSet.contains(place)) continue;
+                Set<String> lies = body.legs.get(place), goes = lies == null ? null : legsAt(edge, at);
                 // Two roads that share neither square cross, on one setting
                 if (goes != null && !goes.equals(lies) && !Collections.disjoint(goes, lies))
                     return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(edge));

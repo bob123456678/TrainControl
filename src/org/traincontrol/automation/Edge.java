@@ -314,7 +314,6 @@ public class Edge
      * The places this edge runs over, in order from its start, and what each measures (OB-207); empty for old configs.
      */
     private List<String> placeIds = Collections.emptyList();
-
     private List<Integer> placeLengths = Collections.emptyList();
 
     /**
@@ -371,6 +370,9 @@ public class Edge
     {
         return id != null && this.answeredPlaces.contains(id);
     }
+
+    /** The places of permanent turnouts, alone or two making a crossing: no route sets anything there (OB-760).  Not exported. */
+    final java.util.Set<String> neverSet = new java.util.HashSet<>();
 
     /**
      * What Mass Assign Lengths would ask a length for, place by place (OB-297); empty before `knowsPiecesToMeasure`.

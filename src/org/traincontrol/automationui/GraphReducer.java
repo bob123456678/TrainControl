@@ -949,9 +949,15 @@ public class GraphReducer
     private boolean boundsTheRoom(TileKey tile, LayoutDiagramComponent component)
     {
         if (graph.crossingPartner(tile) != null) return false;
-
         return component != null
-            && (component.isSwitch() || TileGraph.isPermanentTurnout(component.getType()));
+            && (component.isSwitch() || isPermanentTurnout(tile));
+    }
+
+    /** Whether this square is a permanent turnout, on its own or half of a crossing (OB-320): nothing is set there. */
+    boolean isPermanentTurnout(TileKey tile)
+    {
+        LayoutDiagramComponent component = graph.getTiles().get(tile);
+        return component != null && TileGraph.isPermanentTurnout(component.getType());
     }
 
     /**

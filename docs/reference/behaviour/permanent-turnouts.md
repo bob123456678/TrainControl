@@ -90,5 +90,8 @@ treat the tracks verbatim."*
 - **A crossing for the berth too**: the room walk of 5a does not stop at it, and the berth rule refuses at it only where
   another road runs over it. Locking is unchanged: both tracks run over both squares, so two trains cannot be on the
   crossing at once.
+- **And for a train's own cars** (OB-760): nothing is set there, so a train whose cars lie on it may come back over its other
+  track once they have left (tail.md 5c). The build marks each permanent turnout on the rails over it (`neverSet`); an
+  exported railway carries no such mark, and there the squares are judged as switches.
 
 Held by `core.testTwoYsMakeACrossing`.

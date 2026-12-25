@@ -351,7 +351,7 @@ public class testStandingTrains
     @Test
     public void testATurnedTrainLeavesByTheLegItsCarsLieOn() throws Exception
     {
-        Layout railway = points("NA in", "NA out", "CH", "NB", "NC", "K", "J", "LW", "LW2", "LW3", "S", "Y", "X", "Q", "Z");
+        Layout railway = points("NA in", "NA out", "CH", "NB", "NC", "K", "J", "LW", "LW2", "LW3", "LW4", "LW5", "S", "Y", "X", "Q", "Z");
         for (String copy : new String[] {"NA in", "NA out"}) railway.getPoint(copy).setBlock("1:8,2");
         railway.getPoint("K").setBlock("1:12,1");
         railway.getPoint("CH").setSquare("CH");
@@ -424,6 +424,13 @@ public class testStandingTrains
             assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
         }
 
+        testLaterSensors.rail(railway, "CH", "LW4", "1:12,3 1:12,2 1:11,2 1:10,2", 5, 1, 1, 1);
+        assertTrue(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH,LW4")), "out by its own leg, and back by another");
+        testLaterSensors.rail(railway, "LW5", "NA in", "1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2",
+            1, 1, 1, 9, 1, 1, 1, 1, 1).setEntrySide("E");
+        testLaterSensors.rail(railway, "NA out", "LW5", "1:9,2 1:10,2 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:12,5", 1, 1, 1, 1, 9, 1, 1, 1);
+        assertPermanentTurnoutHoldsATurnedTrainOnly(railway);
+
         railway.getEdge("NC", "NA in").setLength(0);
         railway.getEdge("NC", "NA in").setPlaces(Arrays.asList("1:11,1", "1:8,2"), Arrays.asList(0, 0));
         assertFalse(refused(railway, "", 5, rails(railway, "NA out,NB")), "with one leg not measured the walk picks a leg, a guess");
@@ -440,6 +447,24 @@ public class testStandingTrains
         railway.getPoint("K").setSquare("1:12,1");
         assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,K")), "K's square known, the way it came in");
         assertTrue(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "K's square known, by another leg");
+    }
+
+    /**
+     * The same with a permanent turnout for the switch at 1:11,2, where nothing is ever set (OB-760).
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body drop `overItsCars`, never set it back, or ask `reach`
+     * and not `ahead`, and this fails.
+     */
+    private static void assertPermanentTurnoutHoldsATurnedTrainOnly(Layout railway) throws Exception
+    {
+        for (Edge rail : railway.getEdges()) rail.neverSet.add("1:11,2");
+        assertTrue(refused(railway, "CH,NA in", 5, rails(railway, "NA out,NB")), "turned, its cars cannot follow by the other leg");
+        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH")), "turned, by the leg its cars lie on");
+        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA out,CH,LW4")), "turned, by that leg and back by another");
+        assertFalse(refused(railway, "LW5,NA in", 7, rails(railway, "NA out,LW5")), "turned, back over a crossing from the square its last car is on");
+        assertFalse(refused(railway, "CH,NA in", 5, rails(railway, "NA in,NB,NA in")), "it drives on, and round to the other leg");
+        assertTrue(refused(railway, "J,CH,NA in", 7, rails(railway, "NA out,CH,LW")), "the switch behind it is one still");
+        for (Edge rail : railway.getEdges()) rail.neverSet.clear();
     }
 
     /** Whether a train standing turned at NA, having come in along these points, is refused this way out for its cars. */
