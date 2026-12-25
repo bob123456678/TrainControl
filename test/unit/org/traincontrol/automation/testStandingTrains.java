@@ -469,6 +469,40 @@ public class testStandingTrains
     }
 
     /**
+     * Switch 1:2,0 with a sensor right on each of its legs, X and Y: two ways in over the same squares, not one road.  A
+     * train put down may lie on either, and is on switch 1:1,0 before it by one leg; round a loop too short for it, it runs
+     * into its own tail whichever way it came.
+     *
+     * MUTATION: in `StandingTrains.waysInto` or `claimUpToWhereTheRailsPart` leave out where the rail starts, or in
+     * `TrainFit.Body.cameBy` do not copy `reach`, and this fails.
+     */
+    @Test
+    public void testTwoWaysInFromSensorsOnOneSwitchAreTwoRoads() throws Exception
+    {
+        Layout railway = points("P in", "P out", "T in", "T out", "X", "Y", "Q");
+        for (String at : new String[] {"P in 0,0", "P out 0,0", "T in 9,0", "T out 9,0", "X 3,0", "Y 2,1", "Q 1,1"})
+            railway.getPoint(at.substring(0, at.lastIndexOf(' '))).setBlock("1:" + at.substring(at.lastIndexOf(' ') + 1));
+        for (String leg : new String[] {"X 1:3,0", "Y 1:2,1"})
+        {
+            testLaterSensors.rail(railway, leg.substring(0, 1), "P in", "1:2,0 1:1,0 1:0,0", 1, 5, 1).setEntrySide("E");
+            testLaterSensors.rail(railway, "P out", leg.substring(0, 1), "1:1,0 1:2,0 " + leg.substring(2), 5, 1, 1);
+        }
+        testLaterSensors.rail(railway, "P out", "Q", "1:1,0 1:1,1", 5, 1);
+        testLaterSensors.rail(railway, "P in", "X", "1:3,0", 1);
+        testLaterSensors.rail(railway, "P in", "T in", "1:9,1 1:9,0", 1, 1).setEntrySide("E");
+        testLaterSensors.rail(railway, "T out", "P out", "1:9,1 1:0,0", 1, 1);
+        assertRefused(railway,
+            " | 2 | P out,Q | true | put down, the switch under it set by either way in",
+            " | 7 | P out,X | false | put down, and it may have come from there",
+            " | 7 | P out,Y | false | or from there",
+            "P in,T in | 9 | T out,P out,X | false | longer than its road, and the same behind it",
+            "P in,T in | 9 | T out,P out,Y | false | or from there",
+            "P in,T in | 4 | T out,P out,Q | true | the switch before them");
+        railway.getPoint("P in").reserve(trainOf(7)).setArrivedFrom("E");
+        assertNotNull(railway.routes().whyItWouldMeetItsOwnTail(rails(railway, "P in,X,P in"), railway.getPoint("P in").getCurrentLocomotive()));
+    }
+
+    /**
      * The same with a permanent turnout for the switch at 1:11,2, where nothing is ever set (OB-760).
      *
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body drop `overItsCars`, never set it back, or ask `reach`

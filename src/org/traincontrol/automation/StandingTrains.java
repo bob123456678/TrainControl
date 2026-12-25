@@ -575,7 +575,7 @@ public final class StandingTrains
         for (Edge way : owner.getIncomingEdges(here))
         {
             if (goesOn(way, here, wentOn, here)) ways.merge(way.getPlaceIds().isEmpty() ? placeKey(way.getStart())
-                : way.getPlaceIds(), way, (a, b) -> isPlainCopy(a.getStart()) ? a : b);
+                : placeOf(way.getStart()) + " over " + way.getPlaceIds(), way, (a, b) -> isPlainCopy(a.getStart()) ? a : b);
         }
 
         return new ArrayList<>(ways.values());
@@ -631,7 +631,10 @@ public final class StandingTrains
 
             if (ids.isEmpty() || ids.size() != rail.getPlaceLengths().size() || !rail.isMeasured()) return false;
 
-            roads.add(ids);
+            // The square it starts on too: a switch may have the sensors right on its legs
+            List<String> road = new ArrayList<>(ids);
+            road.add(0, "from " + placeOf(rail.getStart()));
+            roads.add(road);
         }
 
         if (roads.size() < 2) return false;
