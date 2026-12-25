@@ -483,7 +483,7 @@ The two latest versions:
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
-            - Fixed a bug where a station lost its name, settings and train when you cut it and pasted it on another page, or opened another page before pasting it back, in the track diagram editor.
+            - Fixed a bug where a station lost its name, settings and train when you cut it and pasted it on another page, or opened, renamed or deleted a page before pasting it, in the track diagram editor.
             - Fixed a bug where a cut station's name and settings were removed without a message when you built on its empty square in the track diagram editor.
             - Fixed a bug where a station's closed sides, its allowed trains for each side, and the way its train faces, were wrong or lost when you rotated its track in the track diagram editor.
             - Fixed a bug where the direction of a one-way or closed track spread to the track beside it when you rotated it in the track diagram editor.
