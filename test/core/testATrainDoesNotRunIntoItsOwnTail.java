@@ -1077,10 +1077,11 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
     /**
      * A timetable stops at once, and says why, at an entry its train's own cars or its length refuse, which waiting cannot
-     * change (OB-769): on from BottomInnerOtherside over the switch under its cars, and into a station too short for it.
+     * change (OB-769): on from BottomInnerOtherside over the switch under its cars, and into a station too short for it.  Not
+     * before the train has come to the entry's start.
      *
-     * MUTATION: in `TimetableRun` let `whyItsTrainCannotFit` answer null, or ask it only once the entry is stuck, and this
-     * fails.
+     * MUTATION: in `TimetableRun` let `whyItsTrainCannotFit` answer null, or ask it only once the entry is stuck, or not ask
+     * `trips`, and this fails.
      */
     @Test
     public void testATimetableStopsAtOnceWhereItsTrainCannotFit() throws Exception
@@ -1089,15 +1090,18 @@ public class testATrainDoesNotRunIntoItsOwnTail
         Layout.TIMETABLE_STUCK_MS = 40000;
         layout.setSimulate(true);
         train.setTrainLength(2);
-        Point between = layout.getPoint("BottomInnerOtherside");
+        Point between = layout.getPoint("BottomInnerOtherside"), beyond = layout.getPoint("BottomMainA (eastbound)");
+        List<String> onItsWay = new ArrayList<>();
+        train.setCallback(Layout.CB_ROUTE_END, z -> onItsWay.add(layout.whyTheTimetableStopped()));
         try
         {
-            for (int longest = 0; longest < 2; longest++)
+            for (int longest = 0; longest < 3; longest++)
             {
                 clearSensors();
                 assertTrue(layout.moveLocomotive(OUR_TRAIN, "BottomMainC", true), "precondition: no BottomMainC");
-                between.setMaxTrainLength(longest);
-                List<Edge> on = layout.bfs(between, layout.getPoint("BottomMainA (eastbound)"), null);
+                between.setMaxTrainLength(longest % 2);
+                beyond.setMaxTrainLength(longest / 2);
+                List<Edge> on = layout.bfs(between, beyond, null);
                 layout.setTimetable(new ArrayList<>(Arrays.asList(
                     new org.traincontrol.automation.TimetablePath(train, way(layout, null, "BottomMainC,BottomMainBCPre,Tunnel,BottomInnerOtherside"), 0),
                     new org.traincontrol.automation.TimetablePath(train, on, 0))));
@@ -1106,8 +1110,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 assertFalse(layout.executeTimetable(), "the timetable ran a train of 2 past a station for " + longest);
                 String why = layout.whyTheTimetableStopped();
                 assertTrue(longest == 0 ? saysItsCarsAreAcross(why)
-                    : I18n.f("autolayout.errorTrainLengthTooLong", between.getName()).equals(why), "it stopped because " + why);
-                assertEquals(layout.getUnfinishedTimetablePathIndex(), 1 - longest, "the entry it stopped at");
+                    : I18n.f("autolayout.errorTrainLengthTooLong", longest == 1 ? "BottomInnerOtherside" : "BottomMainA").equals(why), "it stopped because " + why);
+                assertEquals(layout.getUnfinishedTimetablePathIndex(), longest == 1 ? 0 : 1, "the entry it stopped at");
+                assertEquals(onItsWay.toString(), longest == 1 ? "[]" : "[null]", "it stopped with its train on the way");
+                onItsWay.clear();
                 assertTrue(System.currentTimeMillis() - began < Layout.TIMETABLE_STUCK_MS, "it waited for what no wait changes");
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
@@ -1115,7 +1121,9 @@ public class testATrainDoesNotRunIntoItsOwnTail
         finally
         {
             Layout.TIMETABLE_STUCK_MS = was;
+            train.setCallback(Layout.CB_ROUTE_END, z -> { });
             between.setMaxTrainLength(0);
+            beyond.setMaxTrainLength(0);
             layout.setTimetable(new ArrayList<>());
         }
     }
