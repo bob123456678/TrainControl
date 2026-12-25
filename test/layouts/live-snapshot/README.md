@@ -194,3 +194,4 @@ not fix it. Name the square.
 - `core.testItsOwnCarsCountNoTrain`
 - `ui.testCancelingASync`
 - `ui.testLeavingWithUnsavedWork`
+- `core.testPrototypeTwoTrips`

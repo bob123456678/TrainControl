@@ -580,6 +580,29 @@ public final class RouteSearch
         return true;
     }
 
+    /**
+     * PROTOTYPE (OB-753): the first of two trips a route over its own cars' switch may be run as, to a station autonomy may
+     * stop at whence the rest is clear, or null.
+     */
+    List<Edge> firstOfTwo(List<Edge> path, Locomotive loc, OnePass pass)
+    {
+        if (pass.whyItWouldMeetItsOwnTail(path) == null) return null;
+
+        for (int i = 1; i < path.size(); i++)
+        {
+            List<Edge> first = new ArrayList<>(path.subList(0, i)), rest = path.subList(i, path.size());
+            Point between = rest.get(0).getStart();
+
+            if (!owner.explanations().autonomyMayEndAt(between, loc) || between.excludes(loc)
+                || !isPathClear(first, loc, false, false, false, pass) || !isPathClear(rest, loc, false, false, false, pass)) continue;
+
+            List<Edge> road = StandingTrains.roadBehind(path.get(0).getStart().getArrivedAlong(), first);
+            if (TrainFit.whyItWouldMeetItsOwnTail(rest, loc, owner.fit().bodyOfATrainAt(between, loc, road)) == null) return first;
+        }
+
+        return null;
+    }
+
     /** The same search, for a trip that is a leg of Return Home, which a stop-only station lets through (FR-111). */
     List<Edge> bfsGoingHome(Point start, Point end, List<List<Edge>> excludePaths) throws Exception
     {

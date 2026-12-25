@@ -1935,7 +1935,9 @@ public class Layout
                 // The stops counted before the choice: a Yes landing after the running check still binds the journey.
                 final int stopsAtChoice = this.stopsOrdered.get();
 
-                List<Edge> path = this.pickPath(loc);
+                // The rest of a way in two trips goes first; taken meanwhile, the train chooses anew.
+                final List<Edge> rest = loc.isAutonomyPaused() ? null : this.onward.remove(loc);
+                List<Edge> path = rest != null && this.isPathClear(rest, loc, false) ? rest : this.pickPath(loc);
 
                 // And still running once the choice is made: a stop meanwhile sends nothing.
                 if (path != null && running)
@@ -1943,12 +1945,16 @@ public class Layout
                     // Guarded: an escaping exception would kill this thread with its track held.
                     try
                     {
-                        this.journeys.executePath(path, loc, speed, null, ALWAYS_REVERSE, stopsAtChoice);
+                        if (!this.journeys.executePath(path, loc, speed, null, ALWAYS_REVERSE, stopsAtChoice)) this.onward.remove(loc);
                     }
                     catch (Throwable e)
                     {
+                        this.onward.remove(loc);
                         this.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
                     }
+
+                    // Right away, with no delay and yielding to nobody
+                    if (this.onward.containsKey(loc)) continue;
                 }
                 else if (this.getMinDelay() <= 0)
                 {
@@ -1974,6 +1980,8 @@ public class Layout
             }
             finally
             {
+                this.onward.remove(loc);
+
                 // In a finally, or a thread killed by anything leaves the layout running for ever.
                 if (this.locomotiveThreads.decrementAndGet() == 0) announceRunFinished();
             }
@@ -1996,9 +2004,21 @@ public class Layout
         return null;
     }
 
+    /** PROTOTYPE (OB-753): what is left of the way of a train on the first of its two trips. */
+    final Map<Locomotive, List<Edge>> onward = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The trip that sets off on this way: all of it, or its first part, the rest kept for right after. */
+    private List<Edge> setOffOn(List<Edge> path, List<Edge> first, Locomotive loc)
+    {
+        if (first == null) return path;
+        this.onward.put(loc, new ArrayList<>(path.subList(first.size(), path.size())));
+        return first;
+    }
+
     /** A clear path for the locomotive by the path preference, or null. */
     public List<Edge> pickPath(Locomotive loc)
     {
+        this.onward.remove(loc);
         if (loc.isAutonomyPaused()) return null;
         List<Point> ends = new LinkedList<>(this.points.values());
         Collections.shuffle(ends);
@@ -2027,6 +2047,7 @@ public class Layout
                 Point start = journeys.setsOffFrom(standing, loc);
                 // The best route so far within one band of station priority: priority still wins between bands.
                 List<Edge> best = null;
+                List<Edge> bestFirst = null;
                 RouteSearch.OnePass pass = routeSearch.new OnePass(loc);
                 int bestCost = Integer.MAX_VALUE;
                 Integer band = null;
@@ -2038,7 +2059,7 @@ public class Layout
                     if (this.pathPreference != PathPreference.BALANCED_PRIORITY
                         && best != null && band != null && !band.equals(end.getPriority()))
                     {
-                        return best;
+                        return setOffOn(best, bestFirst, loc);
                     }
 
                     band = end.getPriority();
@@ -2062,14 +2083,16 @@ public class Layout
 
                                 if (path != null)
                                 {
+                                    List<Edge> first = null;
                                     if (!routeSearch.reversesAlongTheWay(path)
-                                        && routeSearch.isPathClear(path, loc, false, false, false, pass))
+                                        && (routeSearch.isPathClear(path, loc, false, false, false, pass)
+                                            || (first = routeSearch.firstOfTwo(path, loc, pass)) != null))
                                     {
                                         // Random rules take whatever works at once; ranked rules weigh every one.
                                         if (this.pathPreference == PathPreference.RANDOM
                                             || this.pathPreference == PathPreference.RANDOM_ANY_STATION)
                                         {
-                                            return path;
+                                            return setOffOn(path, first, loc);
                                         }
 
                                         int cost = routeSearch.costOf(path);
@@ -2078,6 +2101,7 @@ public class Layout
                                         {
                                             bestCost = cost;
                                             best = path;
+                                            bestFirst = first;
                                         }
                                     }
 
@@ -2096,7 +2120,7 @@ public class Layout
                 }
 
                 // The last band, which has no successor to close it
-                if (best != null) return best;
+                if (best != null) return setOffOn(best, bestFirst, loc);
 
                 break;
             }
