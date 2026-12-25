@@ -144,9 +144,20 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   counts whole legs. **After a turn the body is ahead of the train** and moves with it, so the question starts again.
   Asked by every tier, Why Not Moving? and Return Home's planner. A hand door does not offer a destination the rule
   refuses on every route; the sentence shows where a menu built before the length changed is used, and in Why Not
-  Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so a
-  four-unit train goes and a twenty-unit one does not.
+  Moving?. On his railway the way round from BottomSecondary by the tunnel back to row 11 measures nine units, so the
+  loop alone lets a four-unit train go and not a twenty-unit one; the switch both stand on refuses both (next rule).
   `core.testATrainDoesNotRunIntoItsOwnTail`, `core.testTheOwnTailArithmetic`.
+- **And over a switch its own cars lie on only by the leg they lie on** (OB-741, OB-745; D550 A, D551 A: such routes are
+  refused, and a train whose length is not filled in is not affected). A route sets all of its switches as the train
+  leaves, so one that wants another leg moves the switch under the cars: a train turned at a station, whose cars may lie
+  over the switch behind it (FR-087), or one that drives on and loops back to it, however long the loop. Each square of the
+  route that the cars lie on is asked which two squares its road joins there, against the cars' own rails as far as the
+  walk is sure of them (`StandingTrains.walkTail`), the square under the last car included; the refusal is the sentence
+  other trains get. Two roads that share neither square cross, on one setting, and are the loop rule's. A leg the walk
+  picked as a guess refuses nothing. The same method as the loop rule, so the same doors:
+  `TrainFit.whyItWouldMeetItsOwnTail`. Where the leg a turned train came in by is one way, it is left with no way out until
+  it is turned back. `org.traincontrol.automation.testStandingTrains.testATurnedTrainLeavesByTheLegItsCarsLieOn`,
+  `core.testATrainDoesNotRunIntoItsOwnTail.testATurnedTrainMovesNoSwitchUnderItsCars`, `testNoSwitchIsSetUnderATrainThatDrivesOn`.
 - **Every other train's tail is asked about, not only the one the record kept.** The claims record one train per place,
   and two tails fouling one switch from its two legs both claim its square, so a train's route is judged against every
   OTHER train, walked without it, and Return Home keeps each train's claims apart. `core.testATailIsNotHiddenByAnother`.

@@ -534,6 +534,7 @@ Autonomy works without lengths, but then it does not check whether trains fit. W
 - blocks the track under the back of a long train that hangs over the end of its platform;
 - does not park a train in a berth where it would stand across a switch;
 - does not send a train around a loop if it would meet its own tail;
+- does not send a train over another leg of a switch that its cars are still on, whether it has turned around or its route loops back there;
 - can release the track behind a moving train, so that more trains run at once (`Atomic Routes` in [Autonomy settings](#autonomy-settings)).
 
 Pick a unit, such as a coach, a foot or 10 cm, and use it for trains and track alike.
