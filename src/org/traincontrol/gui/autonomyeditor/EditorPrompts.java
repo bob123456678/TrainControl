@@ -157,14 +157,7 @@ final class EditorPrompts
 
         // Alphabetical, by what is actually shown (FR-074: "sort unavailable while occupied list alphabetically."), on
         // `describeTile`: an entry that has lost its name renders as its sensor or its coordinates.
-        java.util.Collections.sort(choices, new java.util.Comparator<TileKey>()
-        {
-            @Override
-            public int compare(TileKey a, TileKey b)
-            {
-                return String.CASE_INSENSITIVE_ORDER.compare(editor.describeTile(a), editor.describeTile(b));
-            }
-        });
+        choices.sort(java.util.Comparator.comparing(editor::describeTile, org.traincontrol.util.Util::compareAsRead));
 
         // Nothing to offer means nothing is stored: the loop above lists every stored entry.
         if (choices.isEmpty())

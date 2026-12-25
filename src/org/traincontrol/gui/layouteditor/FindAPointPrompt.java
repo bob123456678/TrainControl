@@ -172,9 +172,9 @@ final class FindAPointPrompt extends JDialog
 
         all.sort((a, b) ->
         {
-            int byName = Util.byLetters(a.name, b.name);
+            int byName = Util.compareAsRead(a.name, b.name);
 
-            return byName != 0 ? byName : Util.byLetters(a.tile.getPage(), b.tile.getPage());
+            return byName != 0 ? byName : Util.compareAsRead(a.tile.getPage(), b.tile.getPage());
         });
 
         shown.clear();

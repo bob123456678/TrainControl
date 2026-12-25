@@ -1902,7 +1902,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         // By the name listed, which is made up for a station without one
-        Map<String, TileKey> stations = new java.util.TreeMap<>();
+        Map<String, TileKey> stations = new java.util.TreeMap<>(org.traincontrol.util.Util::compareAsRead);
 
         if (session.getReducer() != null)
         {
@@ -1922,6 +1922,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         JComboBox<String> choice = new JComboBox<>(names.toArray(new String[0]));
+        UiStyle.plain((JComponent) choice.getRenderer());
 
         // What the square shows, else the station last looked at, not the first name alphabetically.
         TileKey showing = session.captions().getCaptionTarget(tile);
@@ -4402,6 +4403,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         selection.clear();
+        refresh();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
