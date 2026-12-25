@@ -1,14 +1,11 @@
 package core;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -16,14 +13,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.automation.TrainFit;
+import org.traincontrol.base.Locomotive;
+import support.TileLengths;
+import support.TrackPlan;
 
 /**
  * The route-wide room rule leaves no train with nowhere to go (MT-333): this asks the door the operator asks,
@@ -31,107 +24,17 @@ import org.traincontrol.automation.TrainFit;
  * on a railway with nothing else on it.  Both numbers are ZERO, and that is the claim.  A train with no destination is
  * one autonomy never dispatches and a Return Home that reports `NO_PLAN_FOUND`.
  *
- * Read against a `LayoutSandbox` copy of `test/layouts/live-snapshot`, with the three tight tiles set by this class.
+ * Read against a copy of `test/layouts/live-snapshot`, with only its three tight squares measured, at one unit.
  *
  * @author Adam
  */
 public class testWhichSquaresTheRoomRuleClosesOff
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-    private static Layout built;
-
-    private static final Integer[] LENGTHS = {1, 2, 3, 4, 5, 6};
-
-    private static final String NAME = "stranding probe %d-unit";
-
-    private static final int FIRST_ADDRESS = 81;
-
-    @BeforeClass
-    public static void setUpClass() throws Exception
-    {
-        // The frozen copy, not the railway he is operating (OB-111): every figure below is a measurement of the lengths
-        // on the railway it opens, and his live one moves as he works.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
-
-        for (Integer units : LENGTHS)
-        {
-            MarklinLocomotive train = model.newMM2Locomotive(
-                String.format(NAME, units), FIRST_ADDRESS + units);
-
-            assertNotNull(train, "could not create the " + units + "-unit probe train");
-
-            train.setTrainLength(units);
-        }
-
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
-
-        // His measurements and station sizes come off first, so this stays an experiment on a railway with no room.
-        session.lengths().clearEveryTileLength();
-        session.lengths().clearEveryMaxTrainLength();
-
-        // The three tight tiles are set here, not read from the fixture: a rule about room says nothing on a railway
-        // with room to spare, and it is not a claim about what his track measures.
-        //
-        // 22,7 is the last unswitched square before BottomMainPost; the other two are the equivalent squares before
-        // BottomMainB and BottomMainC.
-        for (TileKey tight : new TileKey[] { new TileKey("1 - Main", 22, 7),
-            new TileKey("1 - Main", 19, 12), new TileKey("1 - Main", 14, 13) })
-        {
-            session.lengths().setTileLength(tight, 1);
-        }
-
-        model.parseAuto(session.buildConfiguration());
-
-        built = model.getAutoLayout();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null)
-        {
-            for (Integer units : LENGTHS)
-            {
-                try
-                {
-                    model.deleteLoc(String.format(NAME, units));
-                }
-                catch (Exception alreadyGone)
-                {
-                }
-            }
-        }
-
-        if (sandbox != null) sandbox.close();
-    }
-
     /**
-     * (square, length) pairs that had somewhere to go before the ruling (MT-333) and have nowhere after it, on
-     * `test/layouts/live-snapshot` with the three tight tiles this class sets.  A pin, not an endorsement: nobody
-     * changes the number without saying so.
+     * (square, length) pairs that had somewhere to go before the ruling (MT-333) and have nowhere after it.  A pin, not
+     * an endorsement: nobody changes the number without saying so.
      */
     private static final int CLOSED_BY_THE_RULING = 0;
-
-    /**
-     * How many routes between one pair the search will look at: "this square offers the train nothing" is a claim about
-     * EVERY route out of it, so a cap that binds reports a square closed that is not. A different JVM yields routes in
-     * a different order, so a cap that never binds in one run can bind in the next; 150 leaves five times the deepest
-     * pair measured.
-     */
-    private static final int ROUTE_CAP = 150;
 
     /**
      * (square, length) pairs that offer a train nothing at all where a one-unit train has somewhere to go, so the
@@ -139,66 +42,90 @@ public class testWhichSquaresTheRoomRuleClosesOff
      */
     private static final int STRANDED = 0;
 
-    @Test
-    public void testHowManySquaresTheRulingClosedCompletely() throws Exception
-    {
-        assertNotNull(built, "the configuration did not build");
+    /**
+     * How many routes between one pair the search will look at: "this square offers the train nothing" is a claim about
+     * EVERY route out of it, so a cap that binds reports a square closed that is not.  The order of the routes differs
+     * between JVMs, so 150 leaves five times the deepest pair measured.
+     */
+    private static final int ROUTE_CAP = 150;
 
-        List<Point> stations = new ArrayList<>();
+    private static final List<Integer> LENGTHS = Arrays.asList(1, 2, 3, 4, 5, 6);
+
+    private static support.Scenario scenario;
+
+    /** The railway, with no train on it but the probe. */
+    private static Layout built;
+
+    private static final List<Point> STATIONS = new ArrayList<>();
+
+    /** One train, given each length in turn. */
+    private static Locomotive probe;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception
+    {
+        // The frozen copy, not the railway he is operating (OB-111): every figure below is a measurement of the lengths
+        // on the railway it opens, and his live one moves as he works.
+        scenario = support.Scenario.open("live-snapshot");
+
+        // A new locomotive cannot reverse, which is the train these figures were measured with.
+        probe = scenario.newTrain("stranding probe", 82);
+        probe.setReversible(false);
+
+        // The tight squares are set here, not read from the fixture, and his station sizes come off: a rule about room
+        // says nothing on a railway with room to spare, and it is not a claim about what his track measures.
+        TileLengths.measureOnlyTheTightSquares(scenario.getSession(), 1);
+        scenario.getSession().lengths().clearEveryMaxTrainLength();
+
+        built = support.LayoutSandbox.builtWithNoTrains(scenario.getModel(), scenario.getSession());
 
         for (Point point : built.getPoints())
         {
-            if (point.isDestination()) stations.add(point);
+            if (point.isDestination()) STATIONS.add(point);
         }
+    }
 
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass()
+    {
+        if (scenario != null) scenario.close();
+    }
+
+    @Test
+    public void testHowManySquaresTheRulingClosedCompletely() throws Exception
+    {
         Map<String, String> closedByTheRuling = new TreeMap<>();
 
-        for (Integer units : LENGTHS)
+        for (Point from : STATIONS)
         {
-            Locomotive train = model.getLocByName(String.format(NAME, units));
+            Map<Integer, Integer> berthOnly = new TreeMap<>();
+            Map<Integer, Integer> routeWide = new TreeMap<>();
 
-            for (Point from : stations)
+            for (Point to : STATIONS)
             {
-                int berthOnly = 0;
-                int routeWide = 0;
+                if (from.equals(to)) continue;
 
-                for (Point to : stations)
+                List<List<Edge>> routes = TrackPlan.routesBetween(built, from, to, ROUTE_CAP);
+
+                for (Integer units : LENGTHS)
                 {
-                    if (from.equals(to)) continue;
+                    probe.setTrainLength(units);
 
-                    boolean berthFits = false;
-                    boolean routeFits = false;
+                    if (routes.stream().anyMatch(route -> theBerthHoldsTheProbe(route))) berthOnly.merge(units, 1, Integer::sum);
 
-                    List<List<Edge>> seen = new java.util.LinkedList<>();
-
-                    while (seen.size() < ROUTE_CAP)
+                    if (routes.stream().anyMatch(route -> TrainFit.whyTooLongForThisRoute(route, probe) == null))
                     {
-                        List<Edge> route = built.bfs(from, to, seen);
-
-                        if (route == null || route.isEmpty()) break;
-
-                        seen.add(route);
-
-                        if (TrainFit.whyTooLongForThisRoute(route, train) == null) routeFits = true;
-
-                        Integer atTheBerth = TrainFit.measuredRoomAtTheEndOf(route, train);
-
-                        if (to.validateTrainLength(train)
-                            && (atTheBerth == null || train.getTrainLength() <= atTheBerth))
-                        {
-                            berthFits = true;
-                        }
+                        routeWide.merge(units, 1, Integer::sum);
                     }
-
-                    if (berthFits) berthOnly++;
-                    if (routeFits) routeWide++;
                 }
+            }
 
-                if (routeWide == 0 && berthOnly > 0)
-                {
-                    closedByTheRuling.put(units + "-unit at " + from.getName(),
-                        berthOnly + " destinations before the ruling, 0 after");
-                }
+            for (Integer units : berthOnly.keySet())
+            {
+                if (routeWide.containsKey(units)) continue;
+
+                closedByTheRuling.put(units + "-unit at " + from.getName(),
+                    berthOnly.get(units) + " destinations before the ruling, 0 after");
             }
         }
 
@@ -214,72 +141,53 @@ public class testWhichSquaresTheRoomRuleClosesOff
             + " difference is the ruling and nothing else: " + closedByTheRuling);
     }
 
+    /** The rule before the ruling: the station takes the probe, and the measured room there, if any, holds it. */
+    private static boolean theBerthHoldsTheProbe(List<Edge> route)
+    {
+        Integer room = TrainFit.measuredRoomAtTheEndOf(route, probe);
+
+        return route.get(route.size() - 1).getEnd().validateTrainLength(probe)
+            && (room == null || probe.getTrainLength() <= room);
+    }
+
     /**
      * Which squares offer a train of each length nothing at all, on an empty railway: the number to read beside the
-     * journey census. The railway is emptied at the top of every pass, because `whereItMayGo` lifts only the train it
-     * is about to place, and a previous length's probe left standing reports a square closed that is not.
+     * journey census.
      */
     @Test
     public void testWhichSquaresOfferALongTrainNothingAtAll() throws Exception
     {
-        assertNotNull(built, "the configuration did not build");
-
-        emptyTheRailway();
-
-        List<Point> starts = new ArrayList<>();
-
-        for (Point point : built.getPoints())
-        {
-            if (point.isDestination()) starts.add(point);
-        }
-
         Map<Integer, Integer> offeredByLength = new TreeMap<>();
         Map<Integer, Integer> deadEnds = new TreeMap<>();
         Map<String, Integer> stranded = new TreeMap<>();
-        Map<String, Integer> shortTrainReach = new TreeMap<>();
 
-        for (Integer units : LENGTHS)
+        for (Point start : STATIONS)
         {
-            Locomotive train = model.getLocByName(String.format(NAME, units));
+            // Off where it stood before, as moving a train to a square takes it off every other
+            assertTrue(built.moveLocomotive(probe.getName(), start.getName(), false),
+                "precondition: the probe could not be stood at " + start.getName());
 
-            assertNotNull(train, "the " + units + "-unit probe train is gone");
+            int shortTrainReach = 0;
 
-            // The previous pass's train is still standing somewhere, and a train blocks track.
-            emptyTheRailway();
-
-            int total = 0;
-            int nothing = 0;
-
-            for (Point start : starts)
+            for (Integer units : LENGTHS)
             {
-                Set<String> offered = whereItMayGo(train, start);
+                probe.setTrainLength(units);
 
-                total += offered.size();
+                int offered = support.Scenario.endsOffered(built, probe).size();
 
-                if (units == 1) shortTrainReach.put(start.getName(), offered.size());
+                offeredByLength.merge(units, offered, Integer::sum);
+                deadEnds.merge(units, offered == 0 ? 1 : 0, Integer::sum);
 
-                if (offered.isEmpty())
-                {
-                    nothing++;
+                if (units == 1) shortTrainReach = offered;
 
-                    Integer shortOne = shortTrainReach.get(start.getName());
-
-                    // Stranded BY THE ROOM RULE, not by the shape of the railway: a square that offers a one-unit train
-                    // nothing offers nobody anything.
-                    if (shortOne != null && shortOne > 0)
-                    {
-                        stranded.put(units + "-unit at " + start.getName(),
-                            shortOne);
-                    }
-                }
+                // Stranded BY THE ROOM RULE, not by the shape of the railway: a square that offers a one-unit train
+                // nothing offers nobody anything.
+                if (offered == 0 && shortTrainReach > 0) stranded.put(units + "-unit at " + start.getName(), shortTrainReach);
             }
-
-            offeredByLength.put(units, total);
-            deadEnds.put(units, nothing);
         }
 
         System.out.println("### where a train may go, by length, on an empty railway");
-        System.out.println("  squares a train can stand on   : " + starts.size());
+        System.out.println("  squares a train can stand on   : " + STATIONS.size());
         System.out.println("  destinations offered in total  : " + offeredByLength);
         System.out.println("  squares offering NOTHING       : " + deadEnds);
         System.out.println("  stranded (a 1-unit train could): " + stranded);
@@ -297,48 +205,5 @@ public class testWhichSquaresTheRoomRuleClosesOff
             + " core.testTheRoomRuleCensusOnTheRealLayout's: a third of journeys refused evenly"
             + " strands nobody, and a third refused at the squares on every road out strands"
             + " everybody standing there");
-    }
-
-    /**
-     * Takes every locomotive off the railway: `whereItMayGo` lifts only the train it is about to place, enough within
-     * one pass and not between two.
-     */
-    private void emptyTheRailway()
-    {
-        for (Point point : built.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null)
-            {
-                built.moveLocomotive(null, point.getName(), true);
-            }
-        }
-    }
-
-    /** Every destination the railway offers this train from a square, asked at the door the operator asks it at. */
-    private Set<String> whereItMayGo(Locomotive train, Point start) throws Exception
-    {
-        for (Point point : built.getPoints())
-        {
-            if (train.equals(point.getCurrentLocomotive()))
-            {
-                built.moveLocomotive(null, point.getName(), true);
-            }
-        }
-
-        built.moveLocomotive(train.getName(), start.getName(), false);
-
-        Set<String> out = new LinkedHashSet<>();
-
-        List<List<Edge>> paths = built.getPossiblePaths(train, true);
-
-        if (paths != null)
-        {
-            for (List<Edge> p : paths)
-            {
-                if (!p.isEmpty()) out.add(p.get(p.size() - 1).getEnd().getName());
-            }
-        }
-
-        return out;
     }
 }
