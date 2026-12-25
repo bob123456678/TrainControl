@@ -417,7 +417,7 @@ public class testStandingTrains
 
         assertRefused(railway, cases);
         testLaterSensors.rail(railway, "CH", "LW4", "1:12,3 1:12,2 1:11,2 1:10,2", 5, 1, 1, 1);
-        // Over a crossing on 1:11,2 and 1:11,3, round 1:12,3 and back over it
+        // Over a crossing on 1:11,2 and 1:11,3, about 1:12,3 and back over it
         List<String> round = Arrays.asList("1:12,5 1:11,2 1:11,3 1:12,3 1:11,3 1:11,2 1:10,2 1:9,2 1:8,2".split(" "));
         List<Integer> lengths = Arrays.asList(1, 1, 1, 9, 1, 1, 1, 1, 1);
         railway.createEdge("LW5", "NA in").setPlaces(round, lengths);
