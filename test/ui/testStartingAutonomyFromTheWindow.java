@@ -243,10 +243,11 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * A saved setup with a value the loader refuses loads as a railway without trains: Start and Return Home say the
-     * value is why, not that trains are missing (OB-680).
+     * A saved setup with a value the loader refuses loads as a railway without trains: Start, Return Home and Execute
+     * Timetable say the value is why, not that trains (OB-680) or entries (OB-773) are missing.
      *
-     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`; leave the reason's "Auto layout error:"
+     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`, or for entries in
+     * `executeTimetableActionPerformed`; leave the reason's "Auto layout error:"
      * in `ReturnHomeController.whyTheRailwayIsInvalid`; or drop the validity check of its `refreshReturnHomeButton`.
      */
     @Test(dataProvider = "refusedSettings")
@@ -269,6 +270,11 @@ public class testStartingAutonomyFromTheWindow
         assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(why),
             "Start over a refused " + setting + " did not say so, or said more");
         assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+
+        JButton execute = field("executeTimetable");
+        assertEquals(said(press(execute, message -> null, 1)), java.util.Collections.singletonList(why),
+            "Execute Timetable over a refused " + setting + " did not say so, or said more");
+        assertTrue(Settle.until(() -> execute.isEnabled(), 30000), "Execute Timetable is not offered again");
 
         assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
             "precondition: the Return Home triage did not settle");

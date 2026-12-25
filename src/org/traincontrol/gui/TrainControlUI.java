@@ -16524,6 +16524,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // being shown. Lowered once the busy refusal has passed, as Return Home does.
                 autonomyLifecycle.run().setStopRequested(false);
 
+                // A setup the loader refused has no entries: what is wrong with it is said first (OB-773)
+                if (!this.model.getAutoLayout().isValid())
+                {
+                    sayWhyStartIsRefused(this, this.model.getAutoLayout());
+                    giveBackTheRunButtons(false);
+                    return;
+                }
                 if (this.model.getAutoLayout().getTimetable().isEmpty())
                 {
                     JOptionPane.showMessageDialog(
@@ -16822,7 +16829,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     }).start();
     }//GEN-LAST:event_startAutonomyActionPerformed
 
-    /** Says why Start was refused over `railway`: trains still moving, a setup with errors, or Return Home planning. */
+    /** Says why Start or Execute Timetable was refused over `railway`: trains still moving, a setup with errors, or Return Home planning. */
     private void sayWhyStartIsRefused(java.awt.Window asked, Layout railway)
     {
         final String why = railway.isRunning() ? I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
