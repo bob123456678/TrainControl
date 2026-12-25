@@ -158,8 +158,7 @@ public final class LayoutFileActions
                     if (!ids.isEmpty()) session.getStore().pages().setPageIds(ids);
 
                     // The session's page list loses it too, or the reset below would write it back.
-                    int forgotten = session.deletePage(going);
-
+                    int forgotten = from == null ? session.deletePage(going) : from.followPage(going, null);
                     if (forgotten > 0)
                     {
                         this.ui.getModel().logf("layout.infoPageSetupForgotten", forgotten, going);
@@ -867,7 +866,7 @@ public final class LayoutFileActions
                 this.ui.getModel().getLayoutList(), this.ui.getModel().getLayout(currentLayout),
                 this.ui.localLayoutPath(), currentLayout, newLayoutName,
                 rename, duplicate, blank, this.ui.autonomySession(), this.ui.getModel(), keepAbsent);
-
+            if (rename && from != null) from.followPage(currentLayout, newLayoutName);
             leftOut[0] = duplicate && !blank && leaveOutOfAutonomy(newLayoutName);
 
             return true;

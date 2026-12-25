@@ -4027,6 +4027,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         SwingUtilities.invokeLater(() -> arriveAt(to, arrivalInAutonomy));
     }
 
+    /** A page renamed, or deleted: see `LayoutEditorUndo.followPage`. */
+    public int followPage(String page, String to)
+    {
+        return undoOps.followPage(page, to);
+    }
+
     /** Whether the page action `stepOutFor` began arrives in the setup editor. */
     private boolean arrivalInAutonomy;
 

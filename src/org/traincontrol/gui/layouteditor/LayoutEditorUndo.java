@@ -217,6 +217,27 @@ final class LayoutEditorUndo
         return changed;
     }
 
+    /** Takes a held cut to its page's new name; with none, the setup forgets the page (how much), not the cut (OB-759). */
+    int followPage(String page, String to)
+    {
+        Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
+        for (TileGraph.TileKey at : this.editor.selectionOps.emptyCutOrigins().keySet()) if (at.getPage().equals(page))
+            moves.put(at, to == null ? new TileGraph.TileKey(AWAY, -2, --this.away) : new TileGraph.TileKey(to, at.getX(), at.getY()));
+        this.editor.selectionOps.follow(moves);
+        if (to != null) return 0;
+        // The page's edits go with it: no name of theirs is told
+        this.editor.previousLayoutComponents.clear();
+        int[] forgotten = new int[1];
+        tellTheSetup(autonomy ->
+        {
+            autonomy.moveTiles(moves);
+            forgotten[0] = autonomy.deletePage(page);
+            return false;
+        });
+        if (this.editor.isAutonomyMode()) holdInstead(this.editor.groupClipboard);
+        return forgotten[0];
+    }
+
     /** Holds this group, or none, in place of the one held: what waits for that one's paste is lost, and told (OB-736). */
     void holdInstead(LayoutEditor.HeldGroup next)
     {
