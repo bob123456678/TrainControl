@@ -557,7 +557,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         TileKey square = aStation();
         StationSettingsWindow window = fromTheDiagramWithNoEditor(square);
-        try (ModalsOpened modals = new ModalsOpened())
+        try (ModalsOpened modals = new ModalsOpened(null))
         {
             Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
             Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
@@ -621,7 +621,8 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
     private static final String BLOCKERS = "autosetup.ui.menuBlockedByPointsTitle";
 
-    /** The titles of the modal dialogs opened while it is open, also one closed again with its owner. */
+    /** The titles of the modal dialogs opened while it is open, also one closed again with its owner; not of `standing`,
+     * open before, whose event may come late. */
     private static final class ModalsOpened implements AutoCloseable
     {
         final List<String> titles = new CopyOnWriteArrayList<>();
@@ -629,12 +630,15 @@ public class testStationSettingsWindow extends FrozenWindowTest
         private final AWTEventListener seen = event ->
         {
             Object source = event.getSource();
-            if (event.getID() == WindowEvent.WINDOW_OPENED && source instanceof JDialog
+            if (event.getID() == WindowEvent.WINDOW_OPENED && source instanceof JDialog && source != this.standing
                 && ((JDialog) source).isModal()) titles.add(String.valueOf(((JDialog) source).getTitle()));
         };
 
-        ModalsOpened()
+        private JDialog standing;
+
+        ModalsOpened(JDialog standing)
         {
+            this.standing = standing;
             Toolkit.getDefaultToolkit().addAWTEventListener(seen, AWTEvent.WINDOW_EVENT_MASK);
         }
 
@@ -1162,7 +1166,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             Components.press(pencil);
             JDialog list = Questions.awaitTitled(I18n.t(BLOCKERS), null, "the list did not open");
 
-            try (ModalsOpened modals = new ModalsOpened())
+            try (ModalsOpened modals = new ModalsOpened(list))
             {
                 // Pressed again before the editor's posted build runs: queued while the list's own press is still going
                 Components.run(() ->
