@@ -816,16 +816,15 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @Test
     public void testNoSwitchIsSetUnderATrainPutDownByHand() throws Exception
     {
-        org.traincontrol.base.Accessory points = model.getAccessoryByName("Switch 99");
         layout.setSimulate(true);
         clearSensors();
         for (int length : new int[] {0, 2, 5})
         {
             standItAsArrived(length);
             atBottomSecondary.setArrivedAlong(null);
-            boolean was = points.isSwitched(), menu = false;
+            boolean menu = false;
             for (List<Edge> path : layout.getPossiblePaths(train, false)) menu |= lowerFront.contains(path.get(path.size() - 1).getEnd());
-            List<String> set = new ArrayList<>(), planned = new ArrayList<>();
+            List<String> planned = new ArrayList<>();
             for (Point end : lowerFront)
             {
                 if (plansAWay(layout, atBottomSecondary, end)) planned.add(end.getName());
@@ -834,17 +833,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
             assertEquals(!planned.isEmpty(), length == 0, "a train of " + length + " put down there: Return Home plans " + planned);
             if (length == 0) continue;
 
-            train.setCallback(Layout.CB_ROUTE_START, z -> { if (points.isSwitched() != was) set.add("Switch 99 under " + length); });
-            try
-            {
-                for (List<Edge> path : routesToLowerFront().keySet())
-                    assertFalse(layout.journeys().executePathByHand(path, train, 40, null, -1), "a train of " + length + " was sent " + path);
-            }
-            finally
-            {
-                train.setCallback(Layout.CB_ROUTE_START, z -> { });
-            }
-            assertEquals(set.toString(), "[]", "the switch moved under its cars");
+            assertEquals(sentByHand(routesToLowerFront().keySet(), "Switch 99"), "[]", "a train of " + length + " was sent");
         }
     }
 
@@ -989,6 +978,74 @@ public class testATrainDoesNotRunIntoItsOwnTail
             return rest;
         }
         return null;
+    }
+
+    /**
+     * Put down by hand at BottomInnerOtherside, the question of its tail closed, a train of 3 lies on Switch 103 or on
+     * Switch 10: a route that sets both otherwise is not in the menu, sent by hand, picked by autonomy or planned
+     * (OB-761).  Its cars short of both switches, it goes.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` keep no way in, and this fails.
+     */
+    @Test
+    public void testNoSwitchIsSetWhicheverWayATrainPutDownCameIn() throws Exception
+    {
+        Point at = layout.getPoint("BottomInnerOtherside"), end = layout.getPoint("BottomMainA (eastbound)");
+        layout.setSimulate(true);
+        clearSensors();
+        try
+        {
+            for (int length : new int[] {0, 2, 3, 4, 5})
+            {
+                String which = "a train of " + length + " put down at BottomInnerOtherside";
+                boolean goes = length < 3;
+                train.setTrainLength(length);
+                assertTrue(layout.moveLocomotive(OUR_TRAIN, at.getName(), true), "precondition: " + which);
+                at.setArrivedFrom("W");
+                at.setArrivedAlong(null);
+
+                java.util.Set<String> menu = new java.util.TreeSet<>();
+                for (List<Edge> path : layout.getPossiblePaths(train, false)) menu.add(path.get(path.size() - 1).getEnd().getName());
+                assertEquals(menu.contains(end.getName()), goes, which + ": the menu has " + menu);
+                if (length == 3) assertEquals(menu.toString(), "[BottomInner (northbound)]", which + ": the way clear of both switches");
+                List<Edge> picked = layout.pickPath(train);
+                assertEquals(picked != null, length < 4, which + ": autonomy picks " + picked);
+                if (length == 3) assertTrue(menu.contains(picked.get(picked.size() - 1).getEnd().getName()), which + ": autonomy picks " + picked);
+                assertEquals(plansAWay(layout, at, end), goes, which + ": Return Home plans it");
+                if (goes) continue;
+
+                assertEquals(sentByHand(layout.debugPath(train, at, end).keySet(), "Switch 103", "Switch 10"), "[]", which + " was sent");
+                String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? says " + said);
+            }
+        }
+        finally
+        {
+            layout.moveLocomotive(null, at.getName(), true);
+        }
+    }
+
+    /** The routes the train was sent by hand, and the switches that moved as it left. */
+    private static String sentByHand(java.util.Collection<List<Edge>> routes, String... switches) throws Exception
+    {
+        List<String> out = new ArrayList<>(), was = new ArrayList<>(), now = new ArrayList<>();
+        for (String each : switches) was.add(each + model.getAccessoryByName(each).isSwitched());
+        train.setCallback(Layout.CB_ROUTE_START, z ->
+        {
+            for (String each : switches) now.add(each + model.getAccessoryByName(each).isSwitched());
+            now.removeAll(was);
+            out.addAll(now);
+        });
+        try
+        {
+            assertFalse(routes.isEmpty(), "precondition: no route to send it by");
+            for (List<Edge> path : routes) if (layout.journeys().executePathByHand(path, train, 40, null, -1)) out.add("sent " + path);
+        }
+        finally
+        {
+            train.setCallback(Layout.CB_ROUTE_START, z -> { });
+        }
+        return out.toString();
     }
 
     /** Return Home's own search for a clear route. */

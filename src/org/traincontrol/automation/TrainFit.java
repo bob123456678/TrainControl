@@ -120,11 +120,24 @@ public final class TrainFit
         return null;
     }
 
-    /** Where a train's body lies: how far behind the head each place begins, and which two squares its road joins there, where sure. */
+    /** Where a train's body lies: how far behind the head each place begins, and which two squares its road joins there, where sure; else by each way in. */
     static final class Body
     {
         final Map<String, Integer> reach = new LinkedHashMap<>();
         final Map<String, Set<String>> legs = new HashMap<>();
+        final List<Body> ways = new ArrayList<>();
+        /** The same body, had the train come in by this rail (OB-761). */
+        Body cameBy(Edge rail, int length)
+        {
+            Body way = new Body();
+            way.reach.putAll(this.reach);
+            for (int at = rail.getPlaceIds().size() - 1; at >= 0 && length > 0; at--)
+            {
+                way.legs.put(rail.getPlaceIds().get(at), legsAt(rail, at));
+                length -= Math.max(0, rail.getPlaceLengths().get(at));
+            }
+            return way;
+        }
     }
 
     /** The two squares an edge's road joins at one of its places, or null at its end or where the start's square is not known. */
@@ -157,7 +170,9 @@ public final class TrainFit
             }
         }
 
-        return whyItWouldMeetItsOwnTail(path, loc, body.reach);
+        String why = null;
+        for (Body way : body.ways) if ((why = whyItWouldMeetItsOwnTail(path, loc, way)) == null) return null;
+        return why != null ? why : whyItWouldMeetItsOwnTail(path, loc, body.reach);
     }
 
     /**

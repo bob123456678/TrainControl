@@ -157,13 +157,15 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   at a permanent turnout, on its own or half of a crossing (permanent-turnouts.md 5e, 5f), so there only a train leaving over
   its own cars, turned, is held to their leg; one that comes back over it is the loop rule's (OB-760). Where a train
   was put down and its tail not answered, or is longer than its road, a switch counts if every way in lies on it by the
-  same leg (OB-752; at BottomSecondary, switch 99); where they differ it does not. A leg the walk picked as a guess refuses
-  nothing. The same method as the loop rule, so the same doors:
+  same leg (OB-752; at BottomSecondary, switch 99). Where they differ, a train put down is refused a route that moves a
+  switch under it whichever way it came, read on the first rail of every way in (OB-761; at BottomInnerOtherside, switch
+  103 or 10); a route clear of one way in stays open. A leg the walk picked as a guess refuses nothing. The same method
+  as the loop rule, so the same doors:
   `TrainFit.whyItWouldMeetItsOwnTail`. Where the leg a turned train came in by is one way, it is left with no way out until
   it is turned back. `org.traincontrol.automation.testStandingTrains.testATurnedTrainLeavesByTheLegItsCarsLieOn`,
   `core.testATrainDoesNotRunIntoItsOwnTail.testATurnedTrainMovesNoSwitchUnderItsCars`, `testNoSwitchIsSetUnderATrainThatDrivesOn`,
-  `testNoSwitchIsSetUnderATrainPutDownByHand`, `testATrainComesBackOverACrossingOnTwoSquares`,
-  `testATrainComesBackOverAPermanentTurnout`.
+  `testNoSwitchIsSetUnderATrainPutDownByHand`, `testNoSwitchIsSetWhicheverWayATrainPutDownCameIn`,
+  `testATrainComesBackOverACrossingOnTwoSquares`, `testATrainComesBackOverAPermanentTurnout`.
 - **Every other train's tail is asked about, not only the one the record kept.** The claims record one train per place,
   and two tails fouling one switch from its two legs both claim its square, so a train's route is judged against every
   OTHER train, walked without it, and Return Home keeps each train's claims apart. `core.testATailIsNotHiddenByAnother`.
