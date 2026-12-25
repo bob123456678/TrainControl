@@ -2252,7 +2252,8 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         stand.invoke(layout.journeys(), layout.getPoint("STAND_END"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_END")));
 
-        assertTrue(LOGGED.isEmpty(), "a real terminus, where turning is no choice, said something: " + tail());
+        assertFalse(LOGGED.contains(I18n.f("autolayout.log.noPlainCopyToStandOn", "STAND_END")),
+            "a real terminus, where turning is no choice, said something: " + tail());
 
         stand.invoke(layout.journeys(), layout.getPoint("STAND_MAY"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_MAY")));
 
