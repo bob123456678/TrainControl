@@ -1,23 +1,29 @@
 package core;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Feedback;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import support.Components;
 import support.Reflect;
+import support.Settle;
 import support.SourceOf;
-import org.traincontrol.automation.TrainFit;
+import support.TrackPlan;
+import support.TrackRun;
 
 /**
  * When an edge behind a train may be handed back, at several train lengths.
@@ -33,16 +39,19 @@ import org.traincontrol.automation.TrainFit;
  */
 public class testTrainTailClearsEdges
 {
-    private static MarklinControlStation model;
-
-    /** Nothing else in test/core uses this address; this class gets its own JVM in the battery. */
-    private static final int SWITCH_ADDRESS = 187;
-
-    private static final String S88_MID = "48601";
-    private static final String S88_MID2 = "48602";
-    private static final String S88_END = "48603";
+    private static final String TRAIN = "tail clearing probe";
+    private static final String OTHER = "tail clearing rival";
 
     private static support.LayoutSandbox sandbox;
+
+    private static MarklinControlStation model;
+
+    /** The train that runs, and one asked whether it may cross behind it. */
+    private static Locomotive train;
+    private static Locomotive other;
+
+    /** The switch the first edge of every run here is over. */
+    private static MarklinAccessory behind;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -53,19 +62,40 @@ public class testTrainTailClearsEdges
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
+
+        train = model.newMM2Locomotive(TRAIN, 2294);
+        other = model.newMM2Locomotive(OTHER, 2293);
+
+        // Nothing else in test/core uses this address
+        behind = model.newSwitch(187, Accessory.accessoryDecoderType.MM2, false);
+        behind.setSwitched(false);
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public static void clearTheRailway()
+    {
+        model.clearAutoLayout();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
+        try
         {
-            model.clearAutoLayout();
-            model.stop();
+            if (model != null)
+            {
+                model.stop();
+                model.deleteLoc(TRAIN);
+                model.deleteLoc(OTHER);
+            }
         }
-
-        if (sandbox != null) sandbox.close();
+        finally
+        {
+            if (sandbox != null) sandbox.close();
+        }
     }
+
+    // ---------------------------------------------------------------- the rule
 
     /**
      * A train is not let off an edge its tail is still standing on, whatever length it is.
@@ -223,6 +253,8 @@ public class testTrainTailClearsEdges
             + "with atomicRoutes on that is the only thing protecting the turnouts under a train");
     }
 
+    // ---------------------------------------------------------------- a run over A-B-C-D
+
     /**
      * The gate is proved present, positioned and unique by source alone, but only a RUN proves it works: deleting the
      * `continue;` inside `if (!tailHasProvablyPassed(...))` leaves every source count as it was.  Drives a real
@@ -233,48 +265,25 @@ public class testTrainTailClearsEdges
     @Test
     public void testAnEdgeTheRuleRefusesToClearStaysHeldWhileARealPathRuns() throws Exception
     {
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        // 100 measured units behind the first edge, 250 of train: the tail cannot have passed it, so it is held.
+        List<Boolean> measured = heldAtEachLeg(road(100, 100, 0), 250);
 
-        behind.setSwitched(false);
+        assertTrue(measured.get(measured.size() - 1),
+            "the first edge stopped being held with 150 units of a 250-length train still standing "
+            + "on it - tailHasProvablyPassed(false, 100, 250) says the tail has not passed, and the "
+            + "clearing loop cleared and unlocked the edge anyway.  That is exactly what emptying "
+            + "the `if (!tailHasProvablyPassed(...))` body would do, invisibly to every source scan "
+            + "in this file");
 
-        try
-        {
-            // 100 measured units behind the first edge, 250 of train: the tail cannot have passed it, so it is held.
-            List<Boolean> measured = runThreeEdgePath(behind, 100, 100, 0, 250);
+        // CONTROL: proves the observation can see a genuine clear, not only an absence.  Nothing is measured, so
+        // tailHasProvablyPassed returns true unconditionally and the edge must be cleared whatever the length.
+        List<Boolean> unmeasured = heldAtEachLeg(road(0, 0, 0), 250);
 
-            assertTrue(measured.size() >= 2,
-                "the run reported fewer than two legs, so there was never a moment after the first "
-                + "edge was queued for release - got " + measured.size());
-
-            assertTrue(measured.get(0),
-                "precondition: when the train sets off the path must own the first edge's accessory, "
-                + "or there is nothing here for a mutation to hand back early");
-
-            assertTrue(measured.get(measured.size() - 1),
-                "the first edge stopped being held with 150 units of a 250-length train still standing "
-                + "on it - tailHasProvablyPassed(false, 100, 250) says the tail has not passed, and the "
-                + "clearing loop cleared and unlocked the edge anyway.  That is exactly what emptying "
-                + "the `if (!tailHasProvablyPassed(...))` body would do, invisibly to every source scan "
-                + "in this file");
-
-            // CONTROL: proves the observation can see a genuine clear, not only an absence.  Nothing is measured, so
-            // tailHasProvablyPassed returns true unconditionally and the edge must be cleared whatever the length.
-            List<Boolean> unmeasured = runThreeEdgePath(behind, 0, 0, 0, 250);
-
-            assertTrue(unmeasured.size() >= 2,
-                "control: the run reported fewer than two legs - got " + unmeasured.size());
-
-            assertFalse(unmeasured.get(unmeasured.size() - 1),
-                "control: a path with no measured lengths anywhere must clear the first edge quickly "
-                + "regardless of the train's length - tailHasProvablyPassed returns true unconditionally "
-                + "when the path is unmeasured.  If this control cannot fail, the assertion above proves "
-                + "nothing about the rule actually being obeyed");
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertFalse(unmeasured.get(unmeasured.size() - 1),
+            "control: a path with no measured lengths anywhere must clear the first edge quickly "
+            + "regardless of the train's length - tailHasProvablyPassed returns true unconditionally "
+            + "when the path is unmeasured.  If this control cannot fail, the assertion above proves "
+            + "nothing about the rule actually being obeyed");
     }
 
     /**
@@ -288,73 +297,51 @@ public class testTrainTailClearsEdges
     @Test
     public void testAnEdgeGivenBackOnTheWayIsNotGivenBackAgain() throws Exception
     {
-        for (String s : new String[] { S88_MID, S88_MID2, S88_END })
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
+        Layout layout = aRoad(true).line("A", "B", "C", "D").stands(train, 250, "A").simulated();
 
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
         layout.setAtomicRoutes(false);
 
-        layout.createPoint("TG_A", false, null);
-        layout.createPoint("TG_B", false, S88_MID);
-        layout.createPoint("TG_C", false, S88_MID2);
-        layout.createPoint("TG_D", true, S88_END);
+        Edge first = layout.getEdge("A", "B");
 
-        final Edge ab = layout.createEdge("TG_A", "TG_B");
-        Edge bc = layout.createEdge("TG_B", "TG_C");
-        Edge cd = layout.createEdge("TG_C", "TG_D");
+        int[] beforeTheEnd = { -1 };
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        // ANOTHER TRAIN TAKES THE FIRST EDGE at the route's end, after this run gave it back and before its unlock.
+        train.setCallback(Layout.CB_ROUTE_END, l ->
+        {
+            beforeTheEnd[0] = occupancy(first);
 
-        Integer wasLength = loc.getTrainLength();
-
-        final java.util.function.Consumer<Locomotive> wasEnd =
-            loc.hasCallback(Layout.CB_ROUTE_END) ? loc.getCallback(Layout.CB_ROUTE_END) : null;
-
-        final int[] beforeTheEnd = { -1 };
+            first.setOccupied();
+        });
 
         try
         {
-            loc.setTrainLength(250);
-
-            layout.getPoint("TG_A").setLocomotive(loc);
-
-            // ANOTHER TRAIN TAKES THE FIRST EDGE at the route's end, after this run gave it back and before its unlock.
-            loc.setCallback(Layout.CB_ROUTE_END, l ->
-            {
-                beforeTheEnd[0] = occupancy(ab);
-
-                ab.setOccupied();
-
-                if (wasEnd != null) wasEnd.accept(l);
-            });
-
-            assertTrue(layout.executePath(Arrays.asList(ab, bc, cd), loc, 30, null), "the dispatch did not complete, so"
-                + " nothing here tests anything");
-
-            assertEquals(beforeTheEnd[0], 0, "precondition: the run had not given the first edge back by its end - an"
-                + " unmeasured path gives back each edge as soon as it is passed - so there is no early release here");
-
-            assertEquals(occupancy(ab), 1, "the run's unlock gave back the first edge a second time: it had given it back"
-                + " when its tail passed it, and the claim another train made since was taken away (GUI-A1, GUI2-C2)");
-
-            assertTrue(layout.releasedBehind(loc).isEmpty(), "the finished trip's record of its track was left behind");
+            assertTrue(layout.executePath(TrackPlan.path(layout, "A", "B", "C", "D"), train, 30, null), "the dispatch did"
+                + " not complete, so nothing here tests anything");
         }
         finally
         {
-            loc.setTrainLength(wasLength);
+            // No way to remove a callback
+            train.setCallback(Layout.CB_ROUTE_END, l -> { });
+        }
 
-            // No way to remove a callback: an absent one is put back as one that does nothing.
-            loc.setCallback(Layout.CB_ROUTE_END, wasEnd != null ? wasEnd : l -> { });
+        assertEquals(beforeTheEnd[0], 0, "precondition: the run had not given the first edge back by its end - an"
+            + " unmeasured path gives back each edge as soon as it is passed - so there is no early release here");
 
-            model.clearAutoLayout();
+        assertEquals(occupancy(first), 1, "the run's unlock gave back the first edge a second time: it had given it back"
+            + " when its tail passed it, and the claim another train made since was taken away (GUI-A1, GUI2-C2)");
+
+        assertTrue(layout.releasedBehind(train).isEmpty(), "the finished trip's record of its track was left behind");
+    }
+
+    private static int occupancy(Edge edge)
+    {
+        try
+        {
+            return (Integer) Reflect.get(Edge.class, edge, "occupancy");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Edge has no occupancy count to read", e);
         }
     }
 
@@ -369,34 +356,16 @@ public class testTrainTailClearsEdges
     @Test
     public void testAnEdgeIsHandedBackOnceTheTailHasPassedIt() throws Exception
     {
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        behind.setSwitched(false);
-
-        try
+        for (int length : new int[] { 5, 10 })
         {
-            for (int train : new int[] { 5, 10 })
-            {
-                List<Boolean> held = runThreeEdgePath(behind, 10, 10, 10, train);
+            List<Boolean> held = heldAtEachLeg(road(10, 10, 10), length);
 
-                assertTrue(held.size() >= 4, "the run reported fewer than four legs - setting off, B, C and D - so there"
-                    + " was never a moment at C to read (a train of " + train + "): " + held);
+            assertTrue(held.get(AT_B), "the first edge was handed back at B, where the head has only just finished it and"
+                + " a " + length + "-unit train is still lying on it: " + held);
 
-                assertTrue(held.get(0), "precondition: when the train sets off the path must own the first edge's"
-                    + " accessory, or there is nothing here to hand back: " + held);
-
-                assertTrue(held.get(1), "the first edge was handed back at B, where the head has only just finished it and"
-                    + " a " + train + "-unit train is still lying on it: " + held);
-
-                assertFalse(held.get(2), "at C the head is ten units past the end of A-B and a " + train + "-unit train is"
-                    + " clear of it, but A-B was still held - its turnout refused to every other route until the train"
-                    + " arrived.  The run counts the head one sensor short (GS-B3): " + held);
-            }
-        }
-        finally
-        {
-            model.clearAutoLayout();
+            assertFalse(held.get(AT_C), "at C the head is ten units past the end of A-B and a " + length + "-unit train is"
+                + " clear of it, but A-B was still held - its turnout refused to every other route until the train"
+                + " arrived.  The run counts the head one sensor short (GS-B3): " + held);
         }
     }
 
@@ -410,32 +379,16 @@ public class testTrainTailClearsEdges
     @Test
     public void testASensorsOwnSquareIsNotCountedBehindTheHeadYet() throws Exception
     {
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        List<Boolean> seven = heldAtEachLeg(roadWithCsSquareTheLastThree(aRoad(true)), 7);
 
-        behind.setSwitched(false);
+        assertFalse(seven.get(AT_C), "at C a 7-unit train is 7 units past A-B - B-C up to C's square - and A-B was still"
+            + " held (GS-B3): " + seven);
 
-        try
-        {
-            List<Boolean> seven = runThreeEdgePath(behind, 10, 10, 10, 7, true, 3);
+        List<Boolean> eight = heldAtEachLeg(roadWithCsSquareTheLastThree(aRoad(true)), 8);
 
-            assertTrue(seven.size() >= 4, "the run reported fewer than four legs: " + seven);
-
-            assertFalse(seven.get(2), "at C a 7-unit train is 7 units past A-B - B-C up to C's square - and A-B was still"
-                + " held (GS-B3): " + seven);
-
-            List<Boolean> eight = runThreeEdgePath(behind, 10, 10, 10, 8, true, 3);
-
-            assertTrue(eight.size() >= 4, "the run reported fewer than four legs: " + eight);
-
-            assertTrue(eight.get(2), "at C A-B was handed back under an 8-unit train that may still lie a unit over it: C's"
-                + " sensor says only that the head has entered C's square, and the run counted the square behind it"
-                + " (GS-B3): " + eight);
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertTrue(eight.get(AT_C), "at C A-B was handed back under an 8-unit train that may still lie a unit over it: C's"
+            + " sensor says only that the head has entered C's square, and the run counted the square behind it"
+            + " (GS-B3): " + eight);
     }
 
     /**
@@ -449,206 +402,117 @@ public class testTrainTailClearsEdges
     @Test
     public void testAnEdgeIsNotHandedBackBeforeTheTailHasPassedIt() throws Exception
     {
-        MarklinAccessory behind =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+        List<Boolean> eleven = heldAtEachLeg(road(10, 10, 10), 11);
 
-        behind.setSwitched(false);
+        assertFalse(eleven.contains(false), "an eleven-unit train still lying one unit over A-B had it handed back - a"
+            + " route may then throw a turnout under it: " + eleven);
 
-        try
-        {
-            List<Boolean> eleven = runThreeEdgePath(behind, 10, 10, 10, 11);
+        List<Boolean> unseen = heldAtEachLeg(measured(aRoad(false), 10, 10, 10), 5);
 
-            assertTrue(eleven.size() >= 4, "the run reported fewer than four legs: " + eleven);
+        assertFalse(unseen.contains(false), "A-B was handed back on the strength of C, which has no"
+            + " sensor: the run passes C without waiting, the head was last seen at B, and a five-unit train may"
+            + " still be lying over A-B (GS-B3): " + unseen);
 
-            for (int leg = 0; leg < eleven.size(); leg++)
-            {
-                assertTrue(eleven.get(leg), "an eleven-unit train still lying one unit over A-B had it handed back at leg "
-                    + leg + " - a route may then throw a turnout under it: " + eleven);
-            }
+        // CONTROL: the same shape with nothing measured, where the escape hands A-B back at C whatever the length
+        List<Boolean> unmeasured = heldAtEachLeg(measured(aRoad(false), 0, 0, 0), 5);
 
-            List<Boolean> unseen = runThreeEdgePath(behind, 10, 10, 10, 5, false);
-
-            assertTrue(unseen.size() >= 4, "the run reported fewer than four legs: " + unseen);
-
-            for (int leg = 0; leg < unseen.size(); leg++)
-            {
-                assertTrue(unseen.get(leg), "A-B was handed back at leg " + leg + " on the strength of C, which has no"
-                    + " sensor: the run passes C without waiting, the head was last seen at B, and a five-unit train may"
-                    + " still be lying over A-B (GS-B3): " + unseen);
-            }
-
-            // CONTROL: the same shape with nothing measured, where the escape hands A-B back at C whatever the length
-            List<Boolean> unmeasured = runThreeEdgePath(behind, 0, 0, 0, 5, false);
-
-            assertTrue(unmeasured.size() >= 4, "control: the run reported fewer than four legs: " + unmeasured);
-
-            assertFalse(unmeasured.get(2), "control: on a path with nothing measured A-B is handed back at C whatever the"
-                + " train's length, and here it was not - so this harness cannot see a release where C has no sensor, and"
-                + " the claims above prove nothing: " + unmeasured);
-        }
-        finally
-        {
-            model.clearAutoLayout();
-        }
+        assertFalse(unmeasured.get(AT_C), "control: on a path with nothing measured A-B is handed back at C whatever the"
+            + " train's length, and here it was not - so this harness cannot see a release where C has no sensor, and"
+            + " the claims above prove nothing: " + unmeasured);
     }
 
-    private static int occupancy(Edge edge)
+    /** The legs of a run over A-B-C-D: setting off, then B, C and D. */
+    private static final int SETTING_OFF = 0;
+    private static final int AT_B = 1;
+    private static final int AT_C = 2;
+
+    /** A-B-C-D with a sensor at each but A, or at each but A and C, which a run then passes without waiting; no rails yet. */
+    private static TrackPlan aRoad(boolean sensorAtC) throws Exception
     {
-        try
-        {
-            java.lang.reflect.Field field = Reflect.field(Edge.class, "occupancy");
-
-            return field.getInt(edge);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("Edge has no occupancy count to read", e);
-        }
-    }
-
-    /**
-     * Builds a fresh A-B-C-D path with the given edge lengths (`model.clearAutoLayout()` first), dispatches the first
-     * locomotive down it with the given train length, and records once per leg whether the first edge's accessory is
-     * still reported active by `getActiveAccs()`.
-     */
-    private List<Boolean> runThreeEdgePath(MarklinAccessory behind, int abLength, int bcLength,
-        int cdLength, int trainLength) throws Exception
-    {
-        return runThreeEdgePath(behind, abLength, bcLength, cdLength, trainLength, true);
-    }
-
-    /**
-     * The same, with or without a sensor at C; without one the run passes C without waiting, as it passes every Point
-     * with no sensor.
-     */
-    private List<Boolean> runThreeEdgePath(MarklinAccessory behind, int abLength, int bcLength,
-        int cdLength, int trainLength, boolean sensorAtC) throws Exception
-    {
-        return runThreeEdgePath(behind, abLength, bcLength, cdLength, trainLength, sensorAtC, 0);
-    }
-
-    /**
-     * The same, with C's own square recorded on B-C as the builder records an edge's places; 0 for no places, as a
-     * hand-written edge has.
-     */
-    private List<Boolean> runThreeEdgePath(MarklinAccessory behind, int abLength, int bcLength,
-        int cdLength, int trainLength, boolean sensorAtC, int squareAtC) throws Exception
-    {
-        for (String s : new String[] { S88_MID, S88_MID2, S88_END })
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
         model.clearAutoLayout();
 
-        Layout layout = model.getAutoLayout();
+        TrackPlan plan = TrackPlan.on(model.getAutoLayout(), model, 48601).unsensed("A").plain("B").stations("D");
 
-        layout.setSimulate(true);
+        return sensorAtC ? plan.plain("C") : plan.unsensed("C");
+    }
+
+    private static TrackPlan measured(TrackPlan road, int ab, int bc, int cd) throws Exception
+    {
+        return road.rail("A", "B", ab).rail("B", "C", bc).rail("C", "D", cd);
+    }
+
+    /** A-B-C-D, a sensor at each but A and these lengths between them. */
+    private static TrackPlan road(int ab, int bc, int cd) throws Exception
+    {
+        return measured(aRoad(true), ab, bc, cd);
+    }
+
+    /** Rails A-B, B-C and C-D of ten units each, C's own square the last 3 of B-C, as the builder records its places. */
+    private static TrackPlan roadWithCsSquareTheLastThree(TrackPlan points) throws Exception
+    {
+        return points.rail("A", "B", 10).over("B", "C", null, "B-C", 7, "C", 3).rail("C", "D", 10);
+    }
+
+    /**
+     * Runs a train of this length from A to D, and says for each leg whether the first edge's switch is still kept from
+     * every other route (`getActiveAccs`).
+     */
+    private static List<Boolean> heldAtEachLeg(TrackPlan road, int length) throws Exception
+    {
+        Layout layout = road.stands(train, length, "A").simulated();
+
         layout.setAtomicRoutes(true);
+        layout.getEdge("A", "B").addConfigCommand(behind.getName(), Accessory.accessorySetting.STRAIGHT);
 
-        layout.createPoint("TL_A", false, null);
-        layout.createPoint("TL_B", false, S88_MID);
-        layout.createPoint("TL_C", false, sensorAtC ? S88_MID2 : null);
-        layout.createPoint("TL_D", true, S88_END);
+        List<Boolean> held = new ArrayList<>();
 
-        Edge ab = layout.createEdge("TL_A", "TL_B");
-        Edge bc = layout.createEdge("TL_B", "TL_C");
-        Edge cd = layout.createEdge("TL_C", "TL_D");
-
-        ab.setLength(abLength);
-        bc.setLength(bcLength);
-
-        if (squareAtC > 0) bc.setPlaces(Arrays.asList("TL_B-C", "TL_C"), Arrays.asList(bcLength - squareAtC, squareAtC));
-        cd.setLength(cdLength);
-
-        ab.addConfigCommand(behind.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        Integer wasLength = loc.getTrainLength();
-
-        List<Boolean> behindHeld = new ArrayList<>();
-
-        try
+        layout.setCallback("tail-clears-edges outcome probe", (edges, l, started) ->
         {
-            loc.setTrainLength(trainLength);
+            if (Boolean.TRUE.equals(started)) held.add(layout.getActiveAccs().contains(behind));
 
-            layout.getPoint("TL_A").setLocomotive(loc);
+            return null;
+        });
 
-            layout.setCallback("tail-clears-edges outcome probe", (edges, l, started) ->
-            {
-                if (!Boolean.TRUE.equals(started)) return null;
+        assertTrue(layout.executePath(TrackPlan.path(layout, "A", "B", "C", "D"), train, 30, null),
+            "the dispatch did not complete, so nothing here tests anything (a train of " + length + ")");
 
-                behindHeld.add(layout.getActiveAccs().contains(behind));
+        assertTrue(held.size() >= 4, "the run reported fewer than four legs - setting off, B, C and D - so there"
+            + " was never a moment at C to read (a train of " + length + "): " + held);
 
-                return null;
-            });
+        assertTrue(held.get(SETTING_OFF), "precondition: when the train sets off the path must own the first edge's"
+            + " accessory, or there is nothing here to hand back: " + held);
 
-            assertTrue(layout.executePath(Arrays.asList(ab, bc, cd), loc, 30, null),
-                "the dispatch did not complete, so nothing here tests anything (edges " + abLength + "/"
-                + bcLength + "/" + cdLength + ", train " + trainLength + ")");
-        }
-        finally
-        {
-            loc.setTrainLength(wasLength);
-        }
-
-        return behindHeld;
+        return held;
     }
 
-    /**
-     * A train's length changed while it runs does not shorten what the run holds: the run reads the length once, when
-     * dispatched; the same run with the length left at 4 is the control.
-     *
-     * MUTATION: let the run read the train's length at every sensor again, and this fails.
-     */
-    @Test
-    public void testALengthChangedDuringARunDoesNotShortenWhatTheTrainHolds() throws Exception
+    // ---------------------------------------------------------------- what a running train reads
+
+    @DataProvider(name = "readByADrivingThread")
+    public static Object[][] readByADrivingThread()
     {
-        assertEquals(runWithTheLengthChanged(1741, false), "held and refused", "precondition: with the length left at 4"
-            + " the first rail was not held at the second sensor, so this fixture cannot tell a shortened hold from a"
-            + " broken one");
-
-        assertEquals(runWithTheLengthChanged(1751, true), "held and refused", "a train's length set to 0 while it ran"
-            + " handed back the rail it was lying across at its next sensor, and a road over that rail's switch read"
-            + " clear for another train (RSA-A1)");
+        return new Object[][] {
+            {"Atomic Routes", Layout.class, "atomicRoutes", "the gate writes it on the event thread while trains run, and"
+                + " a train already driving need never see the write (RSA-C5)"},
+            {"layout validity", Layout.class, "isValid", "GST-C1"},
+            {"a locomotive's speed", Locomotive.class, "speed", "GST-C1"},
+            {"its direction", Locomotive.class, "direction", "GST-C1"},
+            {"its length", Locomotive.class, "trainLength", "GST-C1"},
+            {"its reversibility", Locomotive.class, "reversible", "GST-C1"},
+            {"a sensor's state", Feedback.class, "set", "GST-C1"},
+        };
     }
 
     /**
-     * Atomic Routes is read by every running train at every sensor and written on the event thread, so it is volatile.
-     *
-     * MUTATION: take `volatile` off `Layout.atomicRoutes`, and this fails.
-     */
-    @Test
-    public void testTheAtomicRoutesSettingIsVolatile() throws Exception
-    {
-        assertTrue(java.lang.reflect.Modifier.isVolatile(Layout.class.getDeclaredField("atomicRoutes").getModifiers()),
-            "Layout.atomicRoutes is not volatile: the gate writes it on the event thread while trains run, and a train"
-            + " already driving need never see the write (RSA-C5)");
-    }
-
-    /**
-     * The rest of the state a driving thread reads while the event thread or the network writes it is volatile too:
-     * layout validity, a locomotive's speed, direction, length and reversibility, and a sensor's state.
+     * The state a driving thread reads while the event thread or the network writes it is volatile.
      *
      * MUTATION: take `volatile` off any one, and this names it.
      */
-    @Test
-    public void testTheStateADrivingThreadReadsIsVolatile() throws Exception
+    @Test(dataProvider = "readByADrivingThread")
+    public void testTheStateADrivingThreadReadsIsVolatile(String what, Class<?> owner, String field, String why)
+        throws Exception
     {
-        Object[][] fields = {{Layout.class, "isValid"}, {Locomotive.class, "speed"}, {Locomotive.class, "direction"},
-            {Locomotive.class, "trainLength"}, {Locomotive.class, "reversible"},
-            {org.traincontrol.base.Feedback.class, "set"}};
-
-        for (Object[] field : fields)
-        {
-            java.lang.reflect.Field f = ((Class<?>) field[0]).getDeclaredField((String) field[1]);
-
-            assertTrue(java.lang.reflect.Modifier.isVolatile(f.getModifiers()), ((Class<?>) field[0]).getSimpleName()
-                + "." + field[1] + " is not volatile, though a driving thread reads it while another writes it (GST-C1)");
-        }
+        assertTrue(Modifier.isVolatile(Reflect.field(owner, field).getModifiers()), owner.getSimpleName() + "." + field
+            + " is not volatile, though a driving thread reads it while another writes it: " + why);
     }
 
     /**
@@ -660,99 +524,55 @@ public class testTrainTailClearsEdges
     @Test
     public void testTheDoorsThatAddToTheGraphTakeTheMonitor() throws Exception
     {
-        java.lang.reflect.Method point = Layout.class.getMethod("createPoint", String.class, boolean.class, String.class);
-        java.lang.reflect.Method edge = Layout.class.getMethod("createEdge", String.class, String.class);
-
-        for (java.lang.reflect.Method door : new java.lang.reflect.Method[] {point, edge})
+        for (Method door : new Method[] {Reflect.method(Layout.class, "createPoint", String.class, boolean.class, String.class),
+            Reflect.method(Layout.class, "createEdge", String.class, String.class)})
         {
-            assertTrue(java.lang.reflect.Modifier.isSynchronized(door.getModifiers()), "Layout." + door.getName()
+            assertTrue(Modifier.isSynchronized(door.getModifiers()), "Layout." + door.getName()
                 + " does not take the layout's monitor, which the doors that take from the graph do (GST-C5)");
         }
     }
 
+    // ---------------------------------------------------------------- a run whose sensors the claim reports
+
     /**
-     * A 4-unit train sent over three measured rails of 1, 1 and 4 units on a non-atomic railway, beside a road that
-     * shares the first rail's metal.  After its first sensor its length is set to 0, or left alone; at its second
-     * sensor the first rail is read.  Returns "held and refused" where it is still held and the crossing road refused.
+     * A train's length changed while it runs does not shorten what the run holds: the run reads the length once, when
+     * dispatched; the same run with the length left at 4 is the control.
+     *
+     * MUTATION: let the run read the train's length at every sensor again, and this fails.
      */
-    private static String runWithTheLengthChanged(int base, boolean clear) throws Exception
+    @Test
+    public void testALengthChangedDuringARunDoesNotShortenWhatTheTrainHolds() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] f = sixFreeSensors(base);
+        assertEquals(heldPastTheSecondSensor(false), "held and refused", "precondition: with the length left at 4"
+            + " the first rail was not held at the second sensor, so this fixture cannot tell a shortened hold from a"
+            + " broken one");
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(clear ? 3 : 4));
-        final Locomotive y = model.getLocByName(model.getLocList().get(5));
+        assertEquals(heldPastTheSecondSensor(true), "held and refused", "a train's length set to 0 while it ran"
+            + " handed back the rail it was lying across at its next sensor, and a road over that rail's switch read"
+            + " clear for another train (RSA-A1)");
+    }
 
-        final Integer xWas = x.getTrainLength();
-        final Integer yWas = y.getTrainLength();
+    /**
+     * A 4-unit train over rails of 1, 1 and 4 units: after its first sensor its length is set to 0, or left alone, and
+     * at its second the first rail is asked about.
+     */
+    private static String heldPastTheSecondSensor(boolean lengthCleared) throws Exception
+    {
+        TrackPlan road = measured(TrackPlan.on(model, 1741).stations("A", "D", "Y", "Z").plain("B", "C"), 1, 1, 4);
 
-        final Layout rail = new Layout(model);
-        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
-        rail.setSimulate(false);
-        final String p = clear ? "RLK" : "RLC";
-
-        Thread driving = null;
-
-        try
+        return askedOnTheWay(road, 4, () ->
         {
-            x.setSpeed(0);
-            x.setTrainLength(4);
-            y.setTrainLength(1);
-
-            rail.createPoint(p + "0", true, f[0].getName());
-            rail.createPoint(p + "1", false, f[1].getName());
-            rail.createPoint(p + "2", false, f[2].getName());
-            rail.createPoint(p + "3", true, f[3].getName());
-            rail.createPoint(p + "Y", true, f[4].getName());
-            rail.createPoint(p + "Z", true, f[5].getName());
-            rail.createEdge(p + "0", p + "1");
-            rail.createEdge(p + "1", p + "2");
-            rail.createEdge(p + "2", p + "3");
-            rail.createEdge(p + "Y", p + "Z");
-
-            final Edge first = rail.getEdge(p + "0", p + "1");
-            final Edge crossing = rail.getEdge(p + "Y", p + "Z");
-
-            final List<Edge> path = Arrays.asList(first, rail.getEdge(p + "1", p + "2"), rail.getEdge(p + "2", p + "3"));
-
-            path.get(0).setLength(1);
-            path.get(1).setLength(1);
-            path.get(2).setLength(4);
-            crossing.setLength(1);
-
-            // The crossing road shares the first rail's metal - the other leg of its switch - as the reducer's lock edges say
-            first.addLockEdge(crossing);
-            crossing.addLockEdge(first);
-
-            rail.setAtomicRoutes(false);
-            rail.runs().makeCurrent();
-            rail.getPoint(p + "0").setLocomotive(x);
-
-            driving = new Thread(() -> rail.executePath(path, x, 30, null), "length-claim-" + x.getName());
-            driving.setDaemon(true);
-            driving.start();
-
-            awaitDispatch(rail, x, 4);
-
-            model.setFeedbackState(f[1].getName(), true);
+            report(road, "B", true);
             Thread.sleep(700);
-            model.setFeedbackState(f[1].getName(), false);
+            report(road, "B", false);
 
             // THE MENU'S WRITE, as TrainControlUI.applyTrainLength made it while trains ran
-            if (clear) x.setTrainLength(0);
+            if (lengthCleared) train.setTrainLength(0);
 
             // Its second sensor: the head one unit past the end of the first rail, a 4-unit train still over it
-            model.setFeedbackState(f[2].getName(), true);
+            report(road, "C", true);
             Thread.sleep(700);
-
-            boolean held = first.isLockHeld(y);
-            boolean refused = !rail.isPathClear(Arrays.asList(crossing), y, false);
-
-            return held && refused ? "held and refused" : "first rail held=" + held + ", crossing refused=" + refused;
-        }
-        finally
-        {
-            endTheRun(f, driving, x, y, xWas, yWas);
-        }
+        });
     }
 
     /**
@@ -766,136 +586,72 @@ public class testTrainTailClearsEdges
     @Test
     public void testASensorTwoPointsShareIsNotProofTheHeadReachedTheSecond() throws Exception
     {
-        assertEquals(runPastASharedSensor(1781, false), "held and refused", "precondition: with B and C on their own"
+        assertEquals(heldWithTheHeadEnteringB(TrackPlan.on(model, 1781).stations("A", "D", "Y", "Z").plain("B", "C")),
+            "held and refused", "precondition: with B and C on their own"
             + " sensors the first rail was not held while the head was only entering B's square, so this fixture cannot tell"
             + " an early release from a broken one");
 
-        assertEquals(runPastASharedSensor(1791, true), "held and refused", "B and C share one sensor, and with the head"
+        assertEquals(heldWithTheHeadEnteringB(TrackPlan.on(model, 1791).stations("A", "D", "Y", "Z").plain("B")
+            .onTheSensorOf("B", false, "C")), "held and refused", "B and C share one sensor, and with the head"
             + " only entering B's square the run handed back A-B - the whole 5-unit train still on it, and a road over its"
             + " switch clear for another train (RSA61-A1)");
     }
 
-    /**
-     * A 5-unit train sent A-B-C-D on a non-atomic railway, the head only entering B's square, beside a road that shares
-     * A-B's metal; B and C on one sensor, or each on its own.  Returns "held and refused" where A-B is still held and
-     * the road refused.
-     */
-    private static String runPastASharedSensor(int base, boolean shared) throws Exception
+    /** A 5-unit train over these points, ten units a rail, its head on B's sensor, which stays occupied under it. */
+    private static String heldWithTheHeadEnteringB(TrackPlan points) throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] f = sixFreeSensors(base);
+        return askedOnTheWay(roadWithCsSquareTheLastThree(points), 5, () ->
+        {
+            report(points, "B", true);
+            Thread.sleep(1500);
+        });
+    }
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(shared ? 6 : 7));
-        final Locomotive y = model.getLocByName(model.getLocList().get(8));
+    /**
+     * Sends a train of this length from A to D on a non-atomic railway beside a road Y-Z that shares A-B's metal, the
+     * other leg of its switch.  Says "held and refused" where after `onTheWay` A-B is still held and the road refused.
+     */
+    private static String askedOnTheWay(TrackPlan road, int length, Components.Action onTheWay) throws Exception
+    {
+        Layout rail = road.rail("Y", "Z", 1).crossing("A", "B", "Y", "Z").stands(train, length, "A").layout();
 
-        final Integer xWas = x.getTrainLength();
-        final Integer yWas = y.getTrainLength();
+        other.setTrainLength(1);
 
-        final Layout rail = new Layout(model);
+        // The claim reports the sensors itself, which a simulation would otherwise do (FR-267)
         rail.setSimulate(false);
-        final String p = shared ? "SSS" : "SSD";
+        rail.setAtomicRoutes(false);
+        rail.runs().makeCurrent();
 
-        Thread driving = null;
+        Thread driving = TrackRun.start(rail, TrackPlan.path(rail, "A", "B", "C", "D"), train, "driving " + train.getName());
 
         try
         {
-            x.setSpeed(0);
-            x.setTrainLength(5);
-            y.setTrainLength(1);
+            assertTrue(Settle.until(() -> train.getSpeed() == 20 && rail.getActiveLocomotives().containsKey(train), 10000),
+                "precondition: the " + length + "-unit train was not dispatched: " + Layout.getLastError());
 
-            rail.createPoint(p + "A", true, f[0].getName());
-            rail.createPoint(p + "B", false, f[1].getName());
-            rail.createPoint(p + "C", false, shared ? f[1].getName() : f[2].getName());
-            rail.createPoint(p + "D", true, f[3].getName());
-            rail.createPoint(p + "Y", true, f[4].getName());
-            rail.createPoint(p + "Z", true, f[5].getName());
-            rail.createEdge(p + "A", p + "B");
-            rail.createEdge(p + "B", p + "C");
-            rail.createEdge(p + "C", p + "D");
-            rail.createEdge(p + "Y", p + "Z");
+            onTheWay.run();
 
-            final Edge first = rail.getEdge(p + "A", p + "B");
-            final Edge second = rail.getEdge(p + "B", p + "C");
-            final Edge crossing = rail.getEdge(p + "Y", p + "Z");
+            boolean held = rail.getEdge("A", "B").isLockHeld(other);
+            boolean refused = !rail.isPathClear(TrackPlan.path(rail, "Y", "Z"), other, false);
 
-            final List<Edge> path = Arrays.asList(first, second, rail.getEdge(p + "C", p + "D"));
-
-            first.setLength(10);
-            second.setLength(10);
-            second.setPlaces(Arrays.asList(p + "B-C", p + "C"), Arrays.asList(7, 3));
-            path.get(2).setLength(10);
-            crossing.setLength(1);
-
-            // The road shares A-B's metal - the other leg of its switch - as the reducer's lock edges say
-            first.addLockEdge(crossing);
-            crossing.addLockEdge(first);
-
-            rail.setAtomicRoutes(false);
-            rail.runs().makeCurrent();
-            rail.getPoint(p + "A").setLocomotive(x);
-
-            driving = new Thread(() -> rail.executePath(path, x, 30, null), "shared-sensor-claim-" + x.getName());
-            driving.setDaemon(true);
-            driving.start();
-
-            awaitDispatch(rail, x, 5);
-
-            // THE HEAD ENTERS B'S SQUARE: its sensor reads occupied, and stays so while the train runs over the contact
-            model.setFeedbackState(f[1].getName(), true);
-            Thread.sleep(1500);
-
-            boolean held = first.isLockHeld(y);
-            boolean refused = !rail.isPathClear(Arrays.asList(crossing), y, false);
-
-            return held && refused ? "held and refused" : "A-B held=" + held + ", road refused=" + refused;
+            return held && refused ? "held and refused" : "A-B held=" + held + ", the road refused=" + refused;
         }
         finally
         {
-            endTheRun(f, driving, x, y, xWas, yWas);
+            // The rest of the way: off the sensors behind it, and at the last
+            report(road, "B", false);
+            report(road, "C", false);
+            report(road, "D", true);
+
+            driving.join(10000);
+
+            train.setSpeed(0);
         }
     }
 
-    /** Six new sensors numbered from `base`, all free. */
-    private static org.traincontrol.marklin.MarklinFeedback[] sixFreeSensors(int base)
+    /** What the sensor at a point reads. */
+    private static void report(TrackPlan road, String point, boolean occupied)
     {
-        org.traincontrol.marklin.MarklinFeedback[] f = new org.traincontrol.marklin.MarklinFeedback[6];
-
-        for (int i = 0; i < 6; i++)
-        {
-            f[i] = model.newFeedback(base + i, null);
-            model.setFeedbackState(f[i].getName(), false);
-        }
-
-        return f;
-    }
-
-    /** Waits until `x` is driving at 30 on `rail`, and asserts it was dispatched. */
-    private static void awaitDispatch(Layout rail, Locomotive x, int units) throws Exception
-    {
-        long until = System.currentTimeMillis() + 10000;
-
-        while (!(x.getSpeed() == 30 && rail.getActiveLocomotives().containsKey(x)) && System.currentTimeMillis() < until)
-        {
-            Thread.sleep(20);
-        }
-
-        assertTrue(rail.getActiveLocomotives().containsKey(x), "precondition: the " + units + "-unit train was not dispatched: "
-            + Layout.getLastError());
-    }
-
-    /** Ends a run: the train over the last sensor, the driving thread joined, the sensors free, the lengths put back. */
-    private static void endTheRun(org.traincontrol.marklin.MarklinFeedback[] f, Thread driving, Locomotive x,
-        Locomotive y, Integer xWas, Integer yWas) throws InterruptedException
-    {
-        for (int i = 0; i < 3; i++) model.setFeedbackState(f[i].getName(), false);
-
-        model.setFeedbackState(f[3].getName(), true);
-
-        if (driving != null) driving.join(10000);
-
-        for (org.traincontrol.marklin.MarklinFeedback each : f) model.setFeedbackState(each.getName(), false);
-
-        x.setSpeed(0);
-        x.setTrainLength(xWas);
-        y.setTrainLength(yWas);
+        model.setFeedbackState(road.layout().getPoint(point).getS88(), occupied);
     }
 }

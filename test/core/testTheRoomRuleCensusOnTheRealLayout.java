@@ -1,16 +1,14 @@
 package core;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -18,22 +16,17 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.MarklinLocomotive;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.automation.TrainFit;
+import org.traincontrol.base.Locomotive;
+import support.TileLengths;
+import support.TrackPlan;
 
 /**
  * The section 5c census (`behaviour/tail.md`) as something that can be run: across every ordered station pair and each
  * of six train lengths, the journeys the widened track-room rule (MT-262) NEWLY refuses, and where they arrive.
  *
- * Runs on a `LayoutSandbox` copy of `test/layouts/live-snapshot`, with the three tight tiles set by this class, so
- * every figure is what a rule about room does on a railway with no room, not a survey of his track.
+ * Runs on a copy of `test/layouts/live-snapshot`, with only its three tight squares measured, at one unit, so every
+ * figure is what a rule about room does on a railway with no room, not a survey of his track.
  *
  * @author Adam
  */
@@ -51,100 +44,53 @@ public class testTheRoomRuleCensusOnTheRealLayout
     private static final int PAIRS_WITH_A_PATH = 956;
     private static final int NEWLY_REFUSED = 505;
 
-    /** The census's six lengths are this test's own, not a reading of Adam's database (which `init()` restores). */
-    private static final Integer[] LENGTHS = {1, 2, 3, 4, 5, 6};
-
-    /** Name of each census train, so a failure says why it is there. */
-    private static final String CENSUS_NAME = "census %d-unit";
-
-    /** Address of the first census train; 51 because no other test class uses that band. */
-    private static final int FIRST_CENSUS_ADDRESS = 51;
+    /** The census's six lengths, one train each. */
+    private static final List<Integer> LENGTHS = Arrays.asList(1, 2, 3, 4, 5, 6);
 
     /**
      * Where every newly refused journey arrives, and the room measured behind each: the berths `behaviour/tail.md`
      * section 5c names, by their split copies.  BottomMainC is a compulsory turn that builds to a terminus.
      */
-    private static final String[] BERTHS =
-    {
-        "BottomMainA (eastbound)", "BottomMainB (eastbound)", "BottomMainPost (northbound)"
-    };
+    private static final Set<String> BERTHS = new TreeSet<>(Arrays.asList(
+        "BottomMainA (eastbound)", "BottomMainB (eastbound)", "BottomMainPost (northbound)"));
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
+    private static support.Scenario scenario;
+
     private static Layout built;
 
-    /** Opens a throwaway copy of the railway and builds the configuration it names. */
+    /** The census's own trains, shortest first, not a reading of Adam's database. */
+    private static final List<Locomotive> TRAINS = new ArrayList<>();
+
+    /** The destinations it runs over, in name order. */
+    private static List<Point> stations;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // The frozen copy, not the railway he is operating: a clean checkout must measure the same railway.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        scenario = support.Scenario.open("live-snapshot");
 
-        model = support.TestStation.simulated();
-
-        // The census's own trains, deleted in tearDownClass: `init()` opens Adam's real locomotive database.
-        for (Integer units : LENGTHS)
+        for (int units : LENGTHS)
         {
-            MarklinLocomotive train = model.newMM2Locomotive(
-                String.format(CENSUS_NAME, units), FIRST_CENSUS_ADDRESS + units);
-
-            assertNotNull(train, "the census could not create its " + units + "-unit train, so the"
-                + " population below would be short one length and every count wrong");
-
-            train.setTrainLength(units);
+            TRAINS.add(scenario.newTrain("census " + units + "-unit", 51 + units));
+            TRAINS.get(TRAINS.size() - 1).setTrainLength(units);
         }
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
+        // The tight squares are set here, not read from the fixture, and his station sizes come off: a rule about room
+        // says nothing on a railway with room to spare.
+        TileLengths.measureOnlyTheTightSquares(scenario.getSession(), 1);
+        scenario.getSession().lengths().clearEveryMaxTrainLength();
 
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
+        built = scenario.build();
 
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
-
-        // His measurements and station sizes come off first, so this stays an experiment on a railway with no room.
-        session.lengths().clearEveryTileLength();
-        session.lengths().clearEveryMaxTrainLength();
-
-        // The three tight tiles are set here, not read from the fixture: a rule about room says nothing on a railway
-        // with room to spare.
-        //
-        // 22,7 is the last unswitched square before BottomMainPost; the other two are the equivalent squares before
-        // BottomMainB and BottomMainC.
-        for (TileKey tight : new TileKey[] { new TileKey("1 - Main", 22, 7),
-            new TileKey("1 - Main", 19, 12), new TileKey("1 - Main", 14, 13) })
-        {
-            session.lengths().setTileLength(tight, 1);
-        }
-
-        model.parseAuto(session.buildConfiguration());
-
-        built = model.getAutoLayout();
+        stations = built.getPoints().stream().filter(Point::isDestination)
+            .sorted((a, b) -> a.getName().compareTo(b.getName())).collect(Collectors.toList());
     }
 
-    /** Removes the census trains (each deletion on its own) and restores the layout preference. */
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (model != null)
-        {
-            for (Integer units : LENGTHS)
-            {
-                try
-                {
-                    model.deleteLoc(String.format(CENSUS_NAME, units));
-                }
-                catch (Exception alreadyGone)
-                {
-                }
-            }
-        }
-
-        if (sandbox != null) sandbox.close();
+        if (scenario != null) scenario.close();
     }
 
     /**
@@ -156,8 +102,6 @@ public class testTheRoomRuleCensusOnTheRealLayout
     @Test
     public void testTheCensusIsWhatSection5bSays() throws Exception
     {
-        assertNotNull(built, "the configuration did not build, so nothing was measured");
-
         Census census = run();
 
         // Printed as well as asserted: re-measuring is the point.
@@ -171,11 +115,11 @@ public class testTheRoomRuleCensusOnTheRealLayout
         // WHAT A REFRESH OF THE SNAPSHOT CHANGES (FR-136): the figures, all of them, in one sentence a failure ends with.
         String refresh = "  If live-snapshot was refreshed on purpose, set in this class ORDERED_PAIRS = "
             + census.orderedPairs + ", PAIRS_WITH_A_PATH = " + census.pairsWithAPath + ", NEWLY_REFUSED = "
-            + census.newlyRefused + " and BERTHS = " + new TreeSet<>(census.berths.keySet())
+            + census.newlyRefused + " and BERTHS = " + census.berths.keySet()
             + ", and NEWLY_REFUSED in docs/reference/behaviour.md section 5c";
 
-        assertEquals(census.lengths, java.util.Arrays.asList(LENGTHS),
-            "the census ran over " + census.lengths + " rather than " + java.util.Arrays.asList(LENGTHS)
+        assertEquals(census.lengths, LENGTHS,
+            "the census ran over " + census.lengths + " rather than " + LENGTHS
             + ".  These are this class's OWN trains now, not a reading of Adam's database, so this is"
             + " a broken fixture rather than a railway that has changed - and the count below would be"
             + " over a different set of journeys either way");
@@ -196,10 +140,9 @@ public class testTheRoomRuleCensusOnTheRealLayout
             + " refused, at the squares he was looking at, and not a wider set - so update it there"
             + " and here together, or the document is describing a railway that no longer exists." + refresh);
 
-        assertEquals(new TreeSet<>(census.berths.keySet()),
-            new TreeSet<>(java.util.Arrays.asList(BERTHS)),
+        assertEquals(census.berths.keySet(), BERTHS,
             "the newly refused journeys now arrive at " + census.berths.keySet() + " rather than at "
-            + java.util.Arrays.asList(BERTHS) + ".  This is the load-bearing half of section 5c: every"
+            + BERTHS + ".  This is the load-bearing half of section 5c: every"
             + " refusal the widening adds lands on one of the four berths Adam named himself, each"
             + " with ONE measured unit of room behind it.  A fifth berth appearing means the rule has"
             + " started refusing somewhere he was not looking at." + refresh);
@@ -243,7 +186,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
      * The squares that refuse on the way: none, so any square appearing here is the rule refusing somewhere Adam was
      * not looking (see `REFUSED_ON_THE_WAY_AT_LEAST`).
      */
-    private static final String[] ON_THE_WAY = { };
+    private static final List<String> ON_THE_WAY = Arrays.asList();
 
     /**
      * How many routes per destination the census looks at. "Is this train refused" is a question about ALL of them, so
@@ -260,8 +203,6 @@ public class testTheRoomRuleCensusOnTheRealLayout
     @Test
     public void testWhatTheRouteWideRuleCostsOnTopOfIt() throws Exception
     {
-        assertNotNull(built, "the configuration did not build, so nothing was measured");
-
         int pairs = 0;
         int refusedAtTheBerth = 0;
         int refusedOnTheWay = 0;
@@ -274,43 +215,34 @@ public class testTheRoomRuleCensusOnTheRealLayout
         // only the start of the route to stop it.
         int offTheEndOfTheRoute = 0;
 
-        Map<String, Integer> squares = new java.util.TreeMap<>();
+        Map<String, Integer> squares = new TreeMap<>();
 
-        List<Locomotive> trains = censusTrains();
-
-        for (Point from : censusStations())
+        for (Point from : stations)
         {
-            for (Point to : censusStations())
+            for (Point to : stations)
             {
                 if (from.equals(to)) continue;
 
-                List<List<Edge>> routes = everyRoute(from, to);
+                List<List<Edge>> routes = TrackPlan.routesBetween(built, from, to, ROUTE_CAP);
 
                 if (routes.isEmpty()) continue;
 
                 pairs++;
 
-                for (Locomotive train : trains)
+                for (Locomotive train : TRAINS)
                 {
                     boolean someBerthAdmits = false;
                     boolean someRouteAdmits = false;
 
-                    Map<String, Integer> refusedBy = new java.util.TreeMap<>();
+                    Map<String, Integer> refusedBy = new TreeMap<>();
 
                     for (List<Edge> route : routes)
                     {
-                        Integer atTheBerth = TrainFit.measuredRoomAtTheEndOf(route, train);
-
-                        if (atTheBerth == null || train.getTrainLength() <= atTheBerth)
-                        {
-                            someBerthAdmits = true;
-                        }
+                        if (!isTooLongAtTheEndOf(route, train)) someBerthAdmits = true;
 
                         // The production rule, asked as production asks it: the berth on the whole route behind it, a
                         // square on the way only where a switch bounds it.
                         String where = null;
-
-                        Integer room = null;
 
                         for (int i = 0; i < route.size(); i++)
                         {
@@ -318,39 +250,32 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
                             List<Edge> prefix = route.subList(0, i + 1);
 
-                            // A square the train turns at is judged like a berth: `whyTooLongForThisRoute` asks
-                            // `comesToRest`.
+                            // A square the train turns at is judged like a berth, as `whyTooLongForThisRoute` asks
+                            // `comesToRest`; one it only passes is not asked at all (MT-333).
                             boolean comesToRest = last || route.get(i).getEnd().isReversing();
 
-                            // A square it only passes is not asked at all (MT-333), as in production.
-                            if (!comesToRest) continue;
-
-                            Integer here = TrainFit.measuredRoomAtTheEndOf(prefix, train);
-
-                            if (here == null || train.getTrainLength() <= here) continue;
+                            if (!comesToRest || !isTooLongAtTheEndOf(prefix, train)) continue;
 
                             if (!last) refusedAtATurn++;
 
                             where = route.get(i).getEnd().getName();
 
-                            room = here;
+                            refusedBy.put(where, TrainFit.measuredRoomAtTheEndOf(prefix, train));
 
                             break;
                         }
 
                         if (where == null) someRouteAdmits = true;
-                        else refusedBy.put(where, room);
 
                         // What the rule would cost without the switch condition: a prefix reaching back to the start of
                         // the route measures nothing, so counting the difference shows the condition is load-bearing.
                         for (int i = 0; i < route.size() - 1; i++)
                         {
-                            Integer loose =
-                                TrainFit.measuredRoomAtTheEndOf(route.subList(0, i + 1), train);
+                            if (!isTooLongAtTheEndOf(route.subList(0, i + 1), train)) continue;
 
-                            if (loose == null || train.getTrainLength() <= loose) continue;
-
-                            if (!crossesASwitch(route, i)) offTheEndOfTheRoute++;
+                            // No switch lies in the route up to this edge, so the refusal is a prefix with nothing
+                            // behind it and not the rule
+                            if (route.stream().limit(i + 1).noneMatch(Edge::crossesASwitch)) offTheEndOfTheRoute++;
 
                             break;
                         }
@@ -376,7 +301,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
         System.out.println("### what ruling 1b costs, re-measured");
         System.out.println("  routable pairs             : " + pairs);
-        System.out.println("  journeys asked             : " + (pairs * trains.size()));
+        System.out.println("  journeys asked             : " + (pairs * TRAINS.size()));
         System.out.println("  refused at the berth       : " + refusedAtTheBerth);
         System.out.println("  refused only on the way    : " + refusedOnTheWay);
         System.out.println("  squares that refuse, by name: " + squares);
@@ -420,7 +345,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
         // Adam was not looking.
         Set<String> unexpected = new TreeSet<>(squares.keySet());
 
-        unexpected.removeAll(java.util.Arrays.asList(ON_THE_WAY));
+        unexpected.removeAll(ON_THE_WAY);
 
         assertEquals(unexpected, new TreeSet<String>(),
             "the ruling now refuses trains at " + unexpected + ", which is not among the squares it"
@@ -431,9 +356,9 @@ public class testTheRoomRuleCensusOnTheRealLayout
         // The list and the count agree whichever way round: a square refusing while the list is empty is the rule
         // reaching somewhere unmeasured, and a list entry that refuses nothing describes a moved railway. What holds
         // the rule is `core.testATrainIsJudgedOnlyWhereItStops` and `core.testNonReversibleTrains`.
-        assertEquals(squares.isEmpty(), ON_THE_WAY.length == 0,
+        assertEquals(squares.isEmpty(), ON_THE_WAY.isEmpty(),
             "the squares refusing on the way (" + squares.keySet() + ") and the pinned list "
-            + java.util.Arrays.asList(ON_THE_WAY) + " disagree about whether any square refuses at all.  One of the two"
+            + ON_THE_WAY + " disagree about whether any square refuses at all.  One of the two"
             + " has moved: re-measure both, and behaviour.md section 5c with them");
 
         for (Map.Entry<String, Integer> square : squares.entrySet())
@@ -445,38 +370,19 @@ public class testTheRoomRuleCensusOnTheRealLayout
         }
     }
 
-    /**
-     * Whether a switch lies in the route up to this edge, so a refusal is the rule and not a prefix with nothing behind
-     * it.
-     */
-    private static boolean crossesASwitch(List<Edge> route, int upTo)
-    {
-        for (int i = 0; i <= upTo && i < route.size(); i++)
-        {
-            if (route.get(i).crossesASwitch()) return true;
-        }
-
-        return false;
-    }
-
     /** The route cap never binds, so the census is over all routes (a binding cap is a silent under-count). */
     @Test
     public void testNoPairHitTheRouteCap() throws Exception
     {
-        assertNotNull(built, "the configuration did not build, so nothing was measured");
-
         List<String> atTheCap = new ArrayList<>();
 
-        for (Point from : censusStations())
+        for (Point from : stations)
         {
-            for (Point to : censusStations())
+            for (Point to : stations)
             {
-                if (from.equals(to)) continue;
+                if (from.equals(to) || TrackPlan.routesBetween(built, from, to, ROUTE_CAP).size() < ROUTE_CAP) continue;
 
-                if (everyRoute(from, to).size() >= ROUTE_CAP)
-                {
-                    atTheCap.add(from.getName() + " -> " + to.getName());
-                }
+                atTheCap.add(from.getName() + " -> " + to.getName());
             }
         }
 
@@ -484,38 +390,6 @@ public class testTheRoomRuleCensusOnTheRealLayout
             atTheCap.size() + " station pairs have at least " + ROUTE_CAP + " routes between them, so"
             + " the census stopped looking and may be reporting refusals the railway would not make: "
             + atTheCap);
-    }
-
-    /** Every route between two squares, in search order; empty when there is none. */
-    private static List<List<Edge>> everyRoute(Point from, Point to) throws Exception
-    {
-        List<List<Edge>> seen = new LinkedList<>();
-
-        while (seen.size() < ROUTE_CAP)
-        {
-            List<Edge> path = built.bfs(from, to, seen);
-
-            if (path == null || path.isEmpty()) break;
-
-            seen.add(path);
-        }
-
-        return seen;
-    }
-
-    /** The destinations the census runs over, in name order. */
-    private static List<Point> censusStations()
-    {
-        List<Point> stations = new ArrayList<>();
-
-        for (Point point : built.getPoints())
-        {
-            if (point.isDestination()) stations.add(point);
-        }
-
-        Collections.sort(stations, (a, b) -> a.getName().compareTo(b.getName()));
-
-        return stations;
     }
 
     /** What one run of the census found. */
@@ -528,7 +402,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
         List<Integer> lengths = new ArrayList<>();
 
         /** Berth name to the measured room behind it, for every berth that refused something. */
-        Map<String, Integer> berths = new LinkedHashMap<>();
+        Map<String, Integer> berths = new TreeMap<>();
     }
 
     /**
@@ -539,22 +413,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
     {
         Census census = new Census();
 
-        // The census's own trains, in length order, not whatever his database holds.
-        List<Locomotive> trains = censusTrains();
-
-        for (Locomotive train : trains)
-        {
-            census.lengths.add(train.getTrainLength());
-        }
-
-        List<Point> stations = new ArrayList<>();
-
-        for (Point point : built.getPoints())
-        {
-            if (point.isDestination()) stations.add(point);
-        }
-
-        Collections.sort(stations, (a, b) -> a.getName().compareTo(b.getName()));
+        for (Locomotive train : TRAINS) census.lengths.add(train.getTrainLength());
 
         for (Point from : stations)
         {
@@ -564,23 +423,19 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
                 census.orderedPairs++;
 
-                List<Edge> path = built.bfs(from, to, new LinkedList<List<Edge>>());
+                List<Edge> path = built.bfs(from, to, null);
 
                 if (path == null || path.isEmpty()) continue;
 
                 census.pairsWithAPath++;
 
-                for (Locomotive train : trains)
+                for (Locomotive train : TRAINS)
                 {
                     if (!newlyRefuses(path, train)) continue;
 
                     census.newlyRefused++;
 
-                    Point ending = path.get(path.size() - 1).getEnd();
-
-                    Integer room = TrainFit.measuredRoomAtTheEndOf(path, train);
-
-                    census.berths.put(ending.getName(), room);
+                    census.berths.put(to.getName(), TrainFit.measuredRoomAtTheEndOf(path, train));
                 }
             }
         }
@@ -593,35 +448,14 @@ public class testTheRoomRuleCensusOnTheRealLayout
     {
         Point ending = path.get(path.size() - 1).getEnd();
 
-        if (ending.isTerminus() || ending.isReversing()) return false;
-
-        Integer room = TrainFit.measuredRoomAtTheEndOf(path, loc);
-
-        return room != null && loc.getTrainLength() != null && loc.getTrainLength() > room;
+        return !ending.isTerminus() && !ending.isReversing() && isTooLongAtTheEndOf(path, loc);
     }
 
-    /**
-     * The six trains `setUpClass` made, shortest first, looked up by name so a missing one fails loudly instead of
-     * shortening the census.
-     */
-    private static List<Locomotive> censusTrains()
+    /** Whether the train is longer than the room measured where this way ends; unmeasured room refuses nobody. */
+    private static boolean isTooLongAtTheEndOf(List<Edge> way, Locomotive train)
     {
-        List<Locomotive> trains = new ArrayList<>();
+        Integer room = TrainFit.measuredRoomAtTheEndOf(way, train);
 
-        for (Integer units : new TreeSet<>(java.util.Arrays.asList(LENGTHS)))
-        {
-            Locomotive train = model.getLocByName(String.format(CENSUS_NAME, units));
-
-            assertNotNull(train, "the census's " + units + "-unit train is not in the database, so"
-                + " this run is over a shorter population than the one section 5c states");
-
-            assertEquals(train.getTrainLength(), units,
-                "the census's " + units + "-unit train measures " + train.getTrainLength()
-                + " units, so the population is not the one the counts below were measured over");
-
-            trains.add(train);
-        }
-
-        return trains;
+        return room != null && train.getTrainLength() > room;
     }
 }

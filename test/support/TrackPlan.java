@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
@@ -165,5 +167,94 @@ public final class TrackPlan
     public Layout layout()
     {
         return layout;
+    }
+
+    /**
+     * A rail over these squares in turn (name, what it measures, name, ...), as long as they are together.  Trains enter
+     * its end by this side, or by none that is said (null).
+     */
+    public TrackPlan over(String start, String end, String entrySide, Object... squares) throws Exception
+    {
+        List<String> names = new ArrayList<>();
+        List<Integer> lengths = new ArrayList<>();
+
+        for (int i = 0; i < squares.length; i += 2)
+        {
+            names.add((String) squares[i]);
+            lengths.add((Integer) squares[i + 1]);
+        }
+
+        rail(start, end, lengths.stream().mapToInt(Integer::intValue).sum(), entrySide);
+
+        layout.getEdge(start, end).setPlaces(names, lengths);
+
+        return this;
+    }
+
+    /** These points at this place on the grid, which says on what side of one point another lies. */
+    public TrackPlan at(int x, int y, String... names)
+    {
+        for (String name : names)
+        {
+            layout.getPoint(name).setX(x);
+            layout.getPoint(name).setY(y);
+        }
+
+        return this;
+    }
+
+    /** Two rails over the same metal, as the two legs of a switch are: each locks the other. */
+    public TrackPlan crossing(String start, String end, String otherStart, String otherEnd)
+    {
+        Edge one = layout.getEdge(start, end);
+        Edge other = layout.getEdge(otherStart, otherEnd);
+
+        one.addLockEdge(other);
+        other.addLockEdge(one);
+
+        return this;
+    }
+
+    /** A train of this length standing at a point, with nothing recorded about how it came there. */
+    public TrackPlan stands(Locomotive train, int length, String at)
+    {
+        train.setTrainLength(length);
+        layout.getPoint(at).setLocomotive(train);
+
+        return this;
+    }
+
+    /**
+     * A train of this length standing at the last of these points, with what an arrival records: the side it came in by
+     * and the rails it came over, through these points (none for a single point).
+     */
+    public TrackPlan arrived(Locomotive train, int length, String side, String... way)
+    {
+        String at = way[way.length - 1];
+
+        stands(train, length, at);
+
+        layout.getPoint(at).setArrivedFrom(side);
+
+        if (way.length > 1) layout.getPoint(at).setArrivedAlong(path(layout, way));
+
+        return this;
+    }
+
+    /** Every route the railway finds from one point to another, in the order it finds them, up to this many. */
+    public static List<List<Edge>> routesBetween(Layout layout, Point from, Point to, int atMost) throws Exception
+    {
+        List<List<Edge>> found = new ArrayList<>();
+
+        while (found.size() < atMost)
+        {
+            List<Edge> route = layout.bfs(from, to, found);
+
+            if (route == null || route.isEmpty() || found.contains(route)) break;
+
+            found.add(route);
+        }
+
+        return found;
     }
 }

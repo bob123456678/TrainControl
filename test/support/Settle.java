@@ -1,12 +1,17 @@
 package support;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 
@@ -173,5 +178,52 @@ public final class Settle
         }
 
         return task.get();
+    }
+
+    /**
+     * Drives the train over this route and waits until it arrives; whether the railway let it go.  A run that has not
+     * arrived in time is stopped, and fails the claim rather than hang it.
+     */
+    public static boolean drive(Layout layout, Locomotive train, List<Edge> route, long atMostMs) throws Exception
+    {
+        FutureTask<Boolean> run = new FutureTask<>(() -> layout.executePath(route, train, 30, null));
+
+        Thread driving = new Thread(run, "driving " + train.getName());
+
+        driving.setDaemon(true);
+        driving.start();
+
+        try
+        {
+            return run.get(atMostMs, TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException wedged)
+        {
+            layout.stopLocomotives();
+
+            throw new AssertionError(train.getName() + " never arrived at " + route.get(route.size() - 1).getEnd().getName());
+        }
+    }
+
+    /**
+     * Drives the train to the first station it may run to and has a route back from, one that does not turn it round; the
+     * route it drove, or null where the railway lets it go to none.
+     */
+    public static List<Edge> driveToTheNextStation(Layout layout, Locomotive train, long atMostMs) throws Exception
+    {
+        Point home = layout.getLocomotiveLocation(train);
+
+        for (Point next : layout.getPoints())
+        {
+            if (next == home || !next.isDestination() || next.isTerminus() || next.isReversing()) continue;
+
+            List<Edge> out = layout.bfs(home, next, null);
+
+            if (out == null || out.isEmpty() || layout.bfs(next, home, null) == null) continue;
+
+            if (layout.isPathClear(out, train, false) && drive(layout, train, out, atMostMs)) return out;
+        }
+
+        return null;
     }
 }

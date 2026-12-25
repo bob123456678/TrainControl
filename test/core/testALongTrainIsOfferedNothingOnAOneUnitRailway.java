@@ -1,20 +1,16 @@
 package core;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.base.Locomotive;
+import support.TileLengths;
 
 /**
  * A railway where every section really is one unit, and what the room rule says on it.  A section is not a tile (it
@@ -26,26 +22,10 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * one-unit train is still welcome on the same railway. Without the third, the middle one would pass on a railway that
  * offers nothing to anybody.
  *
- * The train is this class's own (`newMM2Locomotive`), deleted in `tearDownClass`, not a borrowed real locomotive's
- * length.
- *
  * @author Adam
  */
 public class testALongTrainIsOfferedNothingOnAOneUnitRailway
 {
-    private static support.Scenario scenario;
-
-    private static MarklinLocomotive train;
-
-    /** What the train is called, and it says what it is for. */
-    private static final String TRAIN = "one-unit railway probe";
-
-    /**
-     * Its address, chosen so that a stray one left behind by a crash is identifiable: addresses are not unique in this
-     * database, so this needs to be nobody else's rather than free.
-     */
-    private static final int ADDRESS = 62;
-
     /**
      * Every square a train may be placed on, which makes the claim not start-dependent. Named rather than discovered: a
      * list read off the layout would shrink silently if the fixture changed, and a claim over an empty list passes for
@@ -56,39 +36,22 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
         "WestEnd", "Approach (eastbound)", "Approach (westbound)", "MainPlatform", "BranchPlatform"
     };
 
+    private static support.Scenario scenario;
+
+    private static Locomotive train;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
         scenario = support.Scenario.open("single-switch");
 
-        scenario.getModel().stop();
-
-        train = scenario.getModel().newMM2Locomotive(TRAIN, ADDRESS);
-
-        assertNotNull(train, "the class could not create its own train, so every claim below would be"
-            + " about whatever the fixture happened to contain");
+        train = scenario.newTrain("one-unit railway probe", 62);
     }
 
-    /**
-     * Takes the class's train off the database and puts the layout preference back: `init()` opens Adam's real
-     * locomotive database, so a train left behind is a train on his railway.
-     */
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (scenario != null)
-        {
-            try
-            {
-                scenario.getModel().deleteLoc(TRAIN);
-            }
-            catch (Exception alreadyGone)
-            {
-            }
-
-            scenario.close();
-        }
+        if (scenario != null) scenario.close();
     }
 
     /**
@@ -99,15 +62,13 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
     @Test
     public void testEverySectionReallyIsOneUnit() throws Exception
     {
-        measureEverySquareAs(1);
-
-        Layout built = scenario.build();
+        TileLengths.measureEveryTileAs(scenario.getSession(), 1);
 
         int longest = 0;
 
         StringBuilder what = new StringBuilder();
 
-        for (Edge edge : built.getEdges())
+        for (Edge edge : scenario.build().getEdges())
         {
             longest = Math.max(longest, edge.getLength());
 
@@ -135,15 +96,13 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
     @Test
     public void testTheNineUnitTrainIsOfferedNothingFromAnySquare() throws Exception
     {
-        measureEverySquareAs(1);
-
-        train.setTrainLength(9);
+        TileLengths.measureEveryTileAs(scenario.getSession(), 1);
 
         StringBuilder offered = new StringBuilder();
 
         for (String start : EVERY_START)
         {
-            Set<String> here = destinationsFrom(start);
+            List<String> here = destinationsFrom(start, 9);
 
             if (!here.isEmpty()) offered.append(" ").append(start).append("->").append(here);
         }
@@ -160,15 +119,13 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
     @Test
     public void testTheOneUnitTrainIsStillOfferedSomewhereFromEverySquare() throws Exception
     {
-        measureEverySquareAs(1);
-
-        train.setTrainLength(1);
+        TileLengths.measureEveryTileAs(scenario.getSession(), 1);
 
         StringBuilder empty = new StringBuilder();
 
         for (String start : EVERY_START)
         {
-            if (destinationsFrom(start).isEmpty()) empty.append(" ").append(start);
+            if (destinationsFrom(start, 1).isEmpty()) empty.append(" ").append(start);
         }
 
         assertEquals(empty.toString(), "",
@@ -184,15 +141,13 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
     @Test
     public void testTheSameTrainIsWelcomeWhenNothingIsMeasured() throws Exception
     {
-        train.setTrainLength(9);
+        TileLengths.measureEveryTileAs(scenario.getSession(), 1);
 
-        measureEverySquareAs(1);
+        List<String> whenTight = destinationsFrom("Approach (eastbound)", 9);
 
-        Set<String> whenTight = destinationsFrom("Approach (eastbound)");
+        TileLengths.measureEveryTileAs(scenario.getSession(), 0);
 
-        measureEverySquareAs(0);
-
-        Set<String> whenUnmeasured = destinationsFrom("Approach (eastbound)");
+        List<String> whenUnmeasured = destinationsFrom("Approach (eastbound)", 9);
 
         assertTrue(whenTight.isEmpty(),
             "the nine-unit train was offered " + whenTight + " on one-unit sections");
@@ -204,66 +159,16 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
             + " once already");
     }
 
-    /**
-     * Every square in the fixture, measured, including the squares trains stand on: the END of an edge counts towards
-     * its length, so measuring only the track between them would leave the berths at zero.
-     */
-    private void measureEverySquareAs(int units)
+    /** Where the railway offers to send the train, this long and standing alone on a square of this name. */
+    private static List<String> destinationsFrom(String start, int length) throws Exception
     {
-        // Collected first, then written: setTileLength rebuilds the reducer, so writing to its collections while
-        // walking them re-derives the graph under the iterator.
-        Set<TileKey> everyTile = new LinkedHashSet<>();
+        train.setTrainLength(length);
 
-        everyTile.addAll(scenario.getSession().getReducer().getPoints().keySet());
-
-        for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge
-            : scenario.getSession().getReducer().getEdges())
-        {
-            for (org.traincontrol.automationui.GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) everyTile.add(step.getTile());
-            }
-        }
-
-        for (TileKey tile : everyTile) scenario.getSession().lengths().setTileLength(tile, units);
-    }
-
-    /**
-     * Puts the train on a named square and asks the railway where it may go; the names of every destination offered,
-     * empty when none is.
-     */
-    private Set<String> destinationsFrom(String start) throws Exception
-    {
         Layout built = scenario.build();
 
-        Point from = built.getPoint(start);
+        assertTrue(built.moveLocomotive(train.getName(), start, false), "precondition: the train could not be stood on"
+            + " \"" + start + "\", so the claim that names it is asserting about nothing");
 
-        assertNotNull(from, "there is no square called \"" + start + "\" on this railway, so the claim"
-            + " that names it is asserting about nothing");
-
-        // Off wherever it was first: moveLocomotive fills the target without emptying the old square when the two are
-        // different Points, and a train recorded twice blocks twice the track.
-        for (Point point : built.getPoints())
-        {
-            if (train.equals(point.getCurrentLocomotive()))
-            {
-                built.moveLocomotive(null, point.getName(), true);
-            }
-        }
-
-        built.moveLocomotive(train.getName(), from.getName(), false);
-
-        Set<String> out = new LinkedHashSet<>();
-
-        List<List<Edge>> paths = built.getPossiblePaths(train, true);
-
-        if (paths == null) return out;
-
-        for (List<Edge> path : paths)
-        {
-            if (!path.isEmpty()) out.add(path.get(path.size() - 1).getEnd().getName());
-        }
-
-        return out;
+        return support.Scenario.endsOffered(built, train);
     }
 }
