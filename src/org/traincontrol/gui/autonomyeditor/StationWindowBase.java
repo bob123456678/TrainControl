@@ -617,7 +617,7 @@ abstract class StationWindowBase extends JDialog
 
             this.door = door;
             this.held = getSelectedItem();
-            UiStyle.plain((JComponent) getRenderer());
+            UiStyle.plain((JComponent) super.getRenderer());
 
             addPopupMenuListener(new PopupMenuListener()
             {
