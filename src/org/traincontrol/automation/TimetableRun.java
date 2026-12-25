@@ -116,6 +116,19 @@ public final class TimetableRun
         return mustStopAt == null ? null : RouteSearch.whyNotThroughStopOnly(mustStopAt);
     }
 
+    /** Why its own length or cars keep the train standing at this entry's start from it, which no wait changes, or null (OB-769). */
+    private String whyItsTrainCannotFit(TimetablePath ttp)
+    {
+        synchronized (owner)
+        {
+            // Not while it is still on its way there
+            List<Edge> path = owner.trips.containsKey(ttp.getLoc()) ? null
+                : owner.journeys().pathFromWhereItStands(ttp.getPath(), ttp.getLoc());
+            return path == null ? null
+                : owner.routes().whyItCannotFit(path, ttp.getLoc(), owner.routes().new OnePass(ttp.getLoc()));
+        }
+    }
+
     /** The entries a run started now sends, by index: those not yet run (all once each has), up to where it stops. */
     private boolean[] entriesTheRunSends()
     {
@@ -350,10 +363,14 @@ public final class TimetableRun
                                     ? attempts >= Layout.STAGING_MAX_ATTEMPTS
                                     : System.currentTimeMillis() - refusingSince >= Layout.TIMETABLE_STUCK_MS);
 
-                                if (stuck)
+                                final String cannotFit = cut ? null : whyItsTrainCannotFit(ttp);
+                                if (stuck || cannotFit != null)
                                 {
                                     // Nothing will free the path: stop and say so rather than spin.
-                                    owner.control.logf(
+                                    owner.timetableStoppedBecause = cannotFit;
+                                    if (cannotFit != null) owner.control.logf("autolayout.errorTimetableEntryNotRun",
+                                        ttp.toString(), cannotFit);
+                                    else owner.control.logf(
                                         owner.timetableSequential
                                             ? "autolayout.errorReturnToHomeEntryStuck"
                                             : "autolayout.errorTimetableEntryStuck",
