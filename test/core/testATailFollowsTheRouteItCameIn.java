@@ -576,6 +576,61 @@ public class testATailFollowsTheRouteItCameIn
         }
     }
 
+    /**
+     * A train put down by hand with its side told, a switch right behind it, keeps that side when it is written after its start
+     * was given back and before its first station: read back, it lies on the switch (OB-748).
+     *
+     * MUTATION: in `StandingTrains.tailAt` read the side of a start given back off the point, and this fails.
+     */
+    @Test
+    public void testATrainPutDownKeepsItsSideEarlyInItsTrip() throws Exception
+    {
+        // D -> F -> G -> E, A and K -> D over one switch
+        aRailway(2860).stations("TX_A", "TX_K", "TX_D").plain("TX_F", "TX_G").stations("TX_E")
+            .road("W", "TX_D", 1, "TX_F", 3, "TX_G", 3, "TX_E");
+        layout.setAtomicRoutes(false);
+
+        for (String from : new String[] {"TX_A", "TX_K"})
+        {
+            Edge in = layout.createEdge(from, "TX_D");
+            in.setLength(3);
+            in.setEntrySide("W");
+            in.setPlaces(Arrays.asList(from + " leg", "switch", "TX_D"), Arrays.asList(1, 1, 1));
+        }
+
+        loc.setTrainLength(2);
+        layout.moveLocomotive(loc.getName(), "TX_D", false);
+        layout.getPoint("TX_D").setArrivedFrom("W");
+        assertTrue(layout.placesCoveredByStandingTrains().containsKey("switch"), "precondition: put down, it lies on the switch");
+
+        List<String> written = new ArrayList<>();
+
+        drive(() ->
+        {
+            if (layout.getPoint("TX_D").getCurrentLocomotive() == loc) return;
+
+            try
+            {
+                written.add(layout.toJSON(layout.standingTrains().getLastPointsReached()));
+            }
+            catch (Exception cannotWrite)
+            {
+                throw new IllegalStateException(cannotWrite);
+            }
+        }, "TX_D", "TX_F", "TX_G", "TX_E");
+
+        assertFalse(written.isEmpty(), "precondition: TX_D was not given back on the way");
+
+        for (String file : written)
+        {
+            Layout read = Layout.fromJSON(file, model);
+
+            assertSame(read.getPoint("TX_D").getCurrentLocomotive(), loc, "precondition: the train is not written at TX_D");
+            assertEquals(read.getPoint("TX_D").getArrivedFrom(), "W", "the side told for it at TX_D is lost");
+            assertTrue(read.placesCoveredByStandingTrains().containsKey("switch"), "read back, it does not lie on the switch");
+        }
+    }
+
     /** {whether a second road joins behind the station, how the trip ends: at its end, or failing as it passes TP_B}. */
     @DataProvider
     public Object[][] putDown()
