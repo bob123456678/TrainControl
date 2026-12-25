@@ -752,10 +752,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     /**
      * Driven from ParkingTrack12 to LowerFront and turned there, a train whose cars lie over the switch at 10,14 is not
      * sent out by its other leg to LowerFrontPre and ParkingTrack11: not by the menu, nor autonomy, nor Return Home, and Why Not Moving? says
-     * its cars are across it (OB-741), as Return Home does (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
+     * its cars are across it (OB-741), as Return Home does where they alone hold it (OB-771).  A train of 1 stops short of the switch and goes, as does one with no length.
      *
      * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the loop question alone, or in `HomeStaging.plan` never
-     * set `passesItsCars`, and this fails.
+     * set `passesItsCars`, or give `heldByItsCars` whenever there is one, and this fails.
      */
     @Test
     public void testATurnedTrainMovesNoSwitchUnderItsCars() throws Exception
@@ -763,6 +763,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
         // The first station that way, by LowerFrontPre, too short for a train of 4
         Point beyond = layout.getPoint("ParkingTrack11");
         layout.setSimulate(true);
+        Map<Point, Integer> longest = new java.util.HashMap<>();
+        for (Point p : layout.getPoints()) longest.put(p, p.getMaxTrainLength());
 
         for (int length : new int[] {4, 2, 1, 0})
         {
@@ -805,13 +807,44 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 clearSensors();
                 List<String> held = layout.planReturnToHome().getReasons().get(train);
                 if (length < 4) assertEquals(held, goes ? null : Arrays.asList(said), which + ": why Return Home cannot send it");
+                if (length != 2) continue;
+
+                assertTrue(whatThePlanLogs().contains("   " + said), which + ": the log does not name it once: " + whatThePlanLogs());
+
+                // Not its cars alone where no station would take it without them
+                layout.setHomeLocomotive(beyond.getName(), null);
+                layout.setHomeLocomotive("BottomMainC", OUR_TRAIN);
+                for (Point p : layout.getPoints()) p.setMaxTrainLength(p.getName().equals("BottomMainC") ? 0 : 1);
+                String cannot = I18n.f("autolayout.whyHomeCannotLeave", "LowerFront");
+                assertTrue(whatThePlanLogs().contains(I18n.f("autolayout.infoReturnToHomeWhy", OUR_TRAIN, cannot)), which
+                    + ", which no station takes: " + whatThePlanLogs());
             }
             finally
             {
                 layout.setHomeLocomotive(beyond.getName(), null);
+                layout.setHomeLocomotive("BottomMainC", null);
+                for (Point p : longest.keySet()) p.setMaxTrainLength(longest.get(p));
                 layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
             }
         }
+    }
+
+    /** The lines Return Home logs of its plan. */
+    private static List<String> whatThePlanLogs()
+    {
+        List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        log.addHandler(tap);
+        try
+        {
+            layout.planReturnToHome();
+        }
+        finally
+        {
+            log.removeHandler(tap);
+        }
+        return logged;
     }
 
     /**
