@@ -1,8 +1,10 @@
 package org.traincontrol.automation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -118,29 +120,39 @@ public final class TrainFit
         return null;
     }
 
-    /** Where a train's body lies: how far behind the head each place begins, and the rails it is sure to lie on, as driven. */
+    /** Where a train's body lies: how far behind the head each place begins, and which two squares its road joins there, where sure. */
     static final class Body
     {
         final Map<String, Integer> reach = new LinkedHashMap<>();
-        List<Edge> rails = Collections.emptyList();
+        final Map<String, Set<String>> legs = new HashMap<>();
     }
 
-    /** The same rule, with the cars' own switches: a turned train leaves by no other leg of a switch they lie on (OB-741). */
+    /** The two squares an edge's road joins at one of its places, or null at its end or where the start's square is not known. */
+    private static Set<String> legsAt(Edge edge, int at)
+    {
+        List<String> ids = edge.getPlaceIds();
+        Point start = edge.getStart();
+        String from = at > 0 ? ids.get(at - 1) : start.getSquare() != null ? start.getSquare() : start.getBlock();
+        if (from == null || at + 1 >= ids.size()) return null;
+
+        return new HashSet<>(Arrays.asList(StandingTrains.tileOf(from), StandingTrains.tileOf(ids.get(at + 1))));
+    }
+
+    /**
+     * The same rule, with the cars' own switches: a route sets all of its switches as the train leaves, so it runs over
+     * no other leg of one the cars lie on (OB-741, OB-745).  Two roads that share neither square cross, on one setting.
+     */
     static String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc, Body body)
     {
-        for (int i = 0; i < path.size() && i < body.rails.size(); i++)
+        for (Edge edge : path)
         {
-            Edge in = body.rails.get(body.rails.size() - 1 - i);
-            List<String> out = path.get(i).getPlaceIds(), came = in.getPlaceIds();
-            if (!in.getEnd().isSamePlaceAs(path.get(i).getStart())) break;
+            for (int at = 0; at < edge.getPlaceIds().size(); at++)
+            {
+                Set<String> lies = body.legs.get(edge.getPlaceIds().get(at)), goes = lies == null ? null : legsAt(edge, at);
 
-            // The rail it came in by, backwards: from the square before the one it ends on to the place it starts at
-            int at = 0, back = came.size() - 2;
-            while (back >= 0 && at < out.size() && out.get(at).equals(came.get(back--))) at++;
-
-            if (at == came.size() - 1 && path.get(i).getEnd().isSamePlaceAs(in.getStart())) continue;
-            if (at == 0 || at == out.size() || !body.reach.containsKey(out.get(at - 1))) break;
-            return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(path.get(i)));
+                if (goes != null && !goes.equals(lies) && !Collections.disjoint(goes, lies))
+                    return I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), Layout.placeNameOf(edge));
+            }
         }
 
         return whyItWouldMeetItsOwnTail(path, loc, body.reach);
@@ -717,9 +729,18 @@ public final class TrainFit
         if (standing == null || loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return body;
 
         boolean given = road != null && !road.isEmpty();
-        body.rails = owner.standingTrains().walkTail(standing, loc, given
+        List<Edge> rails = owner.standingTrains().walkTail(standing, loc, given
             ? owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing) : standing.getArrivedFrom(),
             given ? road : standing.getArrivedAlong(), new LinkedHashMap<>(), new LinkedHashMap<>(), body.reach);
+
+        for (Edge rail : rails)
+        {
+            for (int at = 0; at < rail.getPlaceIds().size(); at++)
+            {
+                String place = rail.getPlaceIds().get(at);
+                if (body.reach.containsKey(place)) body.legs.put(place, legsAt(rail, at));
+            }
+        }
 
         return body;
     }

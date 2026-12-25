@@ -296,11 +296,13 @@ public class testStandingTrains
     }
 
     /**
-     * A train turned at NA leaves by the leg of a switch its cars lie over that they came in by, and by no other (OB-741):
-     * 11,2 behind the platform, a three-way one, and one behind the next sensor.  As far as they are known to lie, only.
+     * A train at NA is sent over a switch its cars lie on only by the leg they lie on, turned (OB-741) or driving on and
+     * coming back round (OB-745): 11,2 behind the platform, a three-way one, and one behind the next sensor.  As far as
+     * they are known to lie, only.
      *
-     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body drop the question of `reach`, of either end's square or of the whole way out,
-     * or look at the last rail alone, and this fails.  In `StandingTrains.walkOneTail` keep `sure`, and the guess fails.
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body look at the first rail out alone or refuse where the roads
+     * share neither square, in `bodyOfATrainAt` drop the question of `reach`, or in `legsAt` take the start's square from its
+     * name or not at all, and this fails.  In `StandingTrains.walkOneTail` keep `sure`, and the guess fails.
      */
     @Test
     public void testATurnedTrainLeavesByTheLegItsCarsLieOn() throws Exception
@@ -308,6 +310,7 @@ public class testStandingTrains
         Layout railway = points("NA in", "NA out", "CH", "NB", "NC", "K", "J", "LW", "S", "Y", "X");
         for (String copy : new String[] {"NA in", "NA out"}) railway.getPoint(copy).setBlock("1:8,2");
         railway.getPoint("K").setBlock("1:12,1");
+        railway.getPoint("CH").setSquare("CH");
 
         for (String leg : new String[] {"CH 11,3", "NB 12,2", "NC 11,1", "K 12,1"})
         {
@@ -329,6 +332,7 @@ public class testStandingTrains
         }
         testLaterSensors.rail(railway, "NA in", "NB", "1:7,2 NB", 1, 1);
         testLaterSensors.rail(railway, "NA out", "S", "1:9,2 1:10,2", 1, 1);
+        testLaterSensors.rail(railway, "NB", "LW", "1:11,9 1:11,2 1:12,8 LW", 1, 1, 1, 1);
         testLaterSensors.rail(railway, "Y", "X", "Yp X", 1, 1).getEnd().setX(1);
 
         String[] cases =
@@ -348,6 +352,13 @@ public class testStandingTrains
             "J,CH,NA in | 7 | NA out,CH,J | false | the way it came in over it",
             "J,CH,NA in | 6 | NA out,CH,LW | false | its cars stop short of that one",
             "CH,NA in | 5 | NA in,NB | false | not turned, it drives on",
+            "CH,NA in | 5 | NA in,NB,NA in | true | it drives on, and round to the other leg",
+            "CH,NA in | 4 | NA in,NB,NA in | true | the same, its last car on the switch itself",
+            "CH,NA in | 3 | NA in,NB,NA in | false | the same, its cars short of the switch",
+            "CH,NA in | 0 | NA in,NB,NA in | false | the same, and nobody filled in its length",
+            "NB,NA in | 5 | NA in,NB,NA in | false | round to the leg it lies on",
+            "CH,NA in | 5 | NA in,NB,LW | false | round and straight across, both roads on one setting",
+            " | 5 | NA in,NB,NA in | false | put down, and which leg it is on is not known, round",
             "CH,NA in | 0 | NA out,NB | false | nobody filled in its length",
             " | 5 | NA out,NB | false | put down, and which leg it is on is not known"
         };
@@ -359,6 +370,12 @@ public class testStandingTrains
 
             assertEquals(refused(railway, c[0].trim(), Integer.parseInt(c[1]), out), Boolean.parseBoolean(c[3]), each);
         }
+
+        railway.getPoint("K").setBlock(null);
+        assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "which square K is on is not known");
+        railway.getPoint("K").setSquare("1:12,1");
+        assertFalse(refused(railway, "K,NA in", 4, rails(railway, "NA out,K")), "K's square known, the way it came in");
+        assertTrue(refused(railway, "K,NA in", 4, rails(railway, "NA out,CH")), "K's square known, by another leg");
 
         railway.getEdge("NC", "NA in").setLength(0);
         railway.getEdge("NC", "NA in").setPlaces(Arrays.asList("1:11,1", "1:8,2"), Arrays.asList(0, 0));

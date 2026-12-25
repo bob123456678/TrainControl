@@ -779,4 +779,119 @@ public class testATrainDoesNotRunIntoItsOwnTail
             }
         }
     }
+
+    private static void clearSensors()
+    {
+        for (Point p : layout.getPoints()) if (p.hasS88()) model.setFeedbackState(p.getS88(), false);
+    }
+
+    /**
+     * A train that drives on is not sent round over another leg of a switch its cars stand on, which would be set under
+     * them as it leaves (OB-745): Switch 99 at 14,11 from BottomSecondary to LowerFront, Switch 103 at 12,5 from
+     * BottomInnerOtherside to BottomMainA.  Neither the hand send, the menu, autonomy nor Return Home sends it, and Why Not
+     * Moving? says its cars are across.  With no length, or one short of the switch, it goes.
+     *
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, and this fails.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
+    {
+        java.lang.reflect.Method route = Reflect.method(org.traincontrol.automation.HomeStaging.class,
+            "firstClearRoute", Map.class, java.util.Set.class, Locomotive.class, Point.class, Point.class);
+
+        layout.setSimulate(true);
+
+        for (String each : new String[] {"RampDown (southbound),BottomSecondary,LowerFront (eastbound),Switch 99,2,0",
+            "BottomInner (northbound),BottomInnerOtherside,BottomMainA (eastbound),Switch 103,3,2"})
+        {
+            String[] c = each.split(",");
+            Point end = layout.getPoint(c[2]);
+            org.traincontrol.base.Accessory points = model.getAccessoryByName(c[3]);
+
+            for (int n = 4; n < 6; n++)
+            {
+                int length = Integer.parseInt(c[n]);
+                boolean goes = n == 5;
+                String which = "a train of " + length + " at " + c[1] + " with its cars back to " + c[0] + ", on to " + c[2];
+
+                clearSensors();
+                train.setTrainLength(length);
+                assertTrue(layout.moveLocomotive(OUR_TRAIN, c[0], true), "precondition: no " + c[0]);
+
+                try
+                {
+                    List<Edge> in = null;
+                    for (List<Edge> path : layout.getPossiblePaths(train, true))
+                    {
+                        if (path.size() <= 3 && path.get(path.size() - 1).getEnd().getName().equals(c[1])) in = path;
+                    }
+                    assertNotNull(in, "precondition: " + c[0] + " offers no way to " + c[1]);
+                    assertTrue(layout.journeys().executePathByHand(in, train, 40, null, -1), "precondition: it did not go there");
+
+                    // No sensor in the way, so that what refuses is the rule
+                    clearSensors();
+
+                    // The way round that wants the switch as the cars do not have it
+                    Point at = layout.getLocomotiveLocation(train);
+                    Object lies = in.get(in.size() - 1).getConfigCommands().get(c[3]);
+                    assertNotNull(lies, "precondition: the way in does not set " + c[3]);
+                    List<Edge> round = null;
+                    List<List<Edge>> seen = new ArrayList<>();
+                    for (List<Edge> path; round == null && (path = layout.bfs(at, end, seen)) != null; seen.add(path))
+                    {
+                        for (Edge e : path)
+                        {
+                            Object wants = e.getConfigCommands().get(c[3]);
+                            if (wants != null && wants != lies) round = path;
+                        }
+                    }
+                    assertNotNull(round, "precondition: no way round to " + c[2] + " by the other leg of " + c[3]);
+
+                    boolean was = points.isSwitched();
+                    boolean offered = false;
+                    for (List<Edge> path : layout.getPossiblePaths(train, false)) offered |= path.equals(round);
+
+                    if (!goes)
+                    {
+                        List<String> set = new ArrayList<>();
+                        train.setCallback(Layout.CB_ROUTE_START, z ->
+                        {
+                            if (points.isSwitched() != was) set.add(c[3] + " set at speed " + z.getSpeed() + ", standing at " + at);
+                        });
+                        boolean sent;
+                        try
+                        {
+                            sent = layout.journeys().executePathByHand(round, train, 40, null, -1);
+                        }
+                        finally
+                        {
+                            train.setCallback(Layout.CB_ROUTE_START, z -> { });
+                        }
+                        assertEquals(set.toString(), "[]", which + ": the switch moved under its cars");
+                        assertFalse(sent, which + ": sent by hand");
+
+                        List<Edge> picked = layout.pickPath(train);
+                        assertNotNull(picked, which + ": autonomy has no way left at all");
+                        assertNotEquals(picked, round, which + ": autonomy picks it");
+                        String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                        assertTrue(said.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN, "|").split("\\|")[0]),
+                            which + ": Why Not Moving? says " + said);
+                    }
+                    assertEquals(offered, goes, which + ": offered in the menu");
+                    assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");
+
+                    org.traincontrol.automation.HomeStaging staging = org.traincontrol.automation.HomeStaging.snapshot(layout);
+                    Map<Point, Locomotive> start = (Map<Point, Locomotive>) Reflect.field(
+                        org.traincontrol.automation.HomeStaging.class, "start").get(staging);
+                    assertEquals(route.invoke(staging, start, new java.util.HashSet<String>(), train, at, end) != null,
+                        goes, which + ": Return Home plans it over the switch");
+                }
+                finally
+                {
+                    layout.moveLocomotive(null, layout.getLocomotiveLocation(train).getName(), true);
+                }
+            }
+        }
+    }
 }
