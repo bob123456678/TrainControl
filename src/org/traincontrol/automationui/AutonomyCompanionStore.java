@@ -1,5 +1,6 @@
 package org.traincontrol.automationui;
 
+import org.traincontrol.automation.Point;
 import org.traincontrol.util.I18n;
 
 import java.io.File;
@@ -1315,6 +1316,13 @@ public class AutonomyCompanionStore
                     point.put(key, TilePorts.turned(point.getString(key), turn.getValue()));
                     any = true;
                 }
+
+                JSONObject trains = point.optJSONObject(Point.TRAINS_BY_SIDE);
+                if (trains == null) continue;
+                JSONObject rows = new JSONObject();
+                for (String side : trains.keySet()) rows.put(TilePorts.turned(side, turn.getValue()), trains.get(side));
+                point.put(Point.TRAINS_BY_SIDE, rows);
+                any = true;
             }
         }
 

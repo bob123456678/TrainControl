@@ -39,7 +39,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
             - Fixed a bug where the wrong reason was given when `Return Home` could not bring a train home in autonomy.
-            - Fixed a bug where items such as `Clear All Track Lengths` did nothing when another page was opening in the autonomy editor.
+            - Fixed a bug where your `Yes` was ignored when you chose an item such as `Clear All Track Lengths` while another page was opening in the autonomy editor.
             - Fixed a bug where an empty list opened when you chose `Place a Locomotive Here...` with no locomotives in the autonomy editor.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
             - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
@@ -118,7 +118,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
             - Fixed a bug where a station lost its name, settings and train when you cut it and pasted it on another page, or opened another page before pasting it back, in the track diagram editor.
             - Fixed a bug where a cut station's name and settings were removed without a message when you built on its empty square in the track diagram editor.
-            - Fixed a bug where a station's closed sides, and the way its train faces, were wrong or lost when you rotated its track in the track diagram editor.
+            - Fixed a bug where a station's closed sides, its allowed trains for each side, and the way its train faces, were wrong or lost when you rotated its track in the track diagram editor.
             - Fixed a bug where the direction of a one-way or closed track spread to the track beside it when you rotated it in the track diagram editor.
             - Fixed a bug where a train disappeared from its station when you rotated track and pressed `Undo` in the track diagram editor.
             - Fixed a bug where what you had cut or copied was forgotten when you pressed Ctrl+X or Ctrl+C over a blank square in the track diagram editor.
@@ -134,6 +134,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a station kept the direction of a deleted locomotive when you discarded changes in the track diagram editor.
             - Fixed a bug where TrainControl used more and more memory when you opened and closed track diagram windows.
             - Fixed a bug where track diagram symbols that TrainControl does not support were saved one square off when you had undone a shift in the track diagram editor.
+    - Notes
+        - For developers: some public methods outside the documented Java API moved or changed, and code that used them must be updated.  Many methods of `Layout` are now in its parts: `runs()`, `journeys()`, `standingTrains()`, `timetable()`, `routes()`, `locks()`, `fit()` and `explanations()`, such as `layout.runs().stopGracefully()`.  `Preference` is now in `org.traincontrol.util`, `ViewListener` has a new method, `MarklinLocomotiveCsv.read` and `CSDetect.detectCentralStation` take one more argument, and `addTile` takes a `DeviceTile`.  Some methods of `TrainControlUI` are no longer public.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

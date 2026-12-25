@@ -223,13 +223,13 @@ public class testFindAPoint extends FrozenWindowTest
     }
 
     /**
-     * The points are listed by their letters, as Sort Pages orders pages (`Util.byLetters`): a space counts, so "Main
-     * Yard" comes before "Mainline", and "\u00d6lberg" sorts among the O's, before "Zebra", on a machine set to Swedish too.
+     * The points are listed as a person reads them (`Util.compareAsRead`, OB-713): "Zebra 9" comes before "Zebra 10",
+     * and "\u00d6lberg" sorts among the O's, before "Zebra", on a machine set to Swedish too.
      *
-     * MUTATION: compare the names with `compareToIgnoreCase` in `FindAPointPrompt.narrow`, and this fails.
+     * MUTATION: compare the names with `Util.byLetters` in `FindAPointPrompt.narrow`, and this fails.
      */
     @Test
-    public void testThePointsAreListedByTheirLetters() throws Exception
+    public void testThePointsAreListedAsTheyAreRead() throws Exception
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
         Locale was = Locale.getDefault();
@@ -242,8 +242,8 @@ public class testFindAPoint extends FrozenWindowTest
             {
                 AutonomyCompanionStore names = setupOf(editor).getStore();
 
-                names.setPointName(twinThere, "Qy Zebra");
-                names.setPointName(here, "Qy Mainline");
+                names.setPointName(twinThere, "Qy Zebra 10");
+                names.setPointName(here, "Qy Zebra 9");
                 names.setPointName(there, "Qy \u00d6lberg");
                 names.setPointName(twinHere, "Qy Main Yard");
             });
@@ -252,8 +252,8 @@ public class testFindAPoint extends FrozenWindowTest
 
             type(prompt, "qy");
 
-            assertEquals(rows(prompt), Arrays.asList(rowOf("Qy Main Yard", twinHere), rowOf("Qy Mainline", here),
-                rowOf("Qy \u00d6lberg", there), rowOf("Qy Zebra", twinThere)), "the points are not in their letters' order");
+            assertEquals(rows(prompt), Arrays.asList(rowOf("Qy Main Yard", twinHere), rowOf("Qy \u00d6lberg", there),
+                rowOf("Qy Zebra 9", here), rowOf("Qy Zebra 10", twinThere)), "the points are not in the order read");
         }
         finally
         {

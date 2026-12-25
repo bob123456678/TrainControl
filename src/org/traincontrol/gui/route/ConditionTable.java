@@ -41,6 +41,7 @@ import org.traincontrol.base.ConditionOutline;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.util.I18n;
 import org.traincontrol.gui.route.RouteEditorWindow.History;
@@ -537,6 +538,7 @@ final class ConditionTable extends HandledTable
             }
         });
 
+        UiStyle.plain((JComponent) getDefaultRenderer(Object.class));
         window.greyWhatCannotBeEdited(this);
 
         window.actOnRowMarks(this, TRASH, COPY);

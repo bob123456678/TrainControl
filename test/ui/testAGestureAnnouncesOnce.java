@@ -64,6 +64,9 @@ public class testAGestureAnnouncesOnce
     /** How often the grid was asked for, the arrows alone, the findings, and the railway. */
     private int grid, arrows, checked, rebuilt;
 
+    /** Whether a square was outlined, at each redraw. */
+    private final List<Boolean> outlined = new ArrayList<>();
+
     /** What the fake window's rebuild does. */
     private Runnable rebuild;
 
@@ -87,7 +90,11 @@ public class testAGestureAnnouncesOnce
         {
             ApplicationLook.installLookAndFeel();
 
-            AutonomyEditorPanel made = new AutonomyEditorPanel(session, "line", () -> checked++);
+            AutonomyEditorPanel made = new AutonomyEditorPanel(session, "line", () ->
+            {
+                checked++;
+                outlined.add(panel != null && !panel.getSelection().isEmpty());
+            });
 
             new JFrame().add(made);
             made.setOnDiagramChanged(() -> grid++);
@@ -608,6 +615,75 @@ public class testAGestureAnnouncesOnce
 
         once(key, asks, () -> StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class,
             item -> I18n.t("autosetup.ui." + key).equals(item.getText())), rule));
+    }
+
+    /**
+     * Name Everything canceled from its button leaves no square outlined: what is drawn last has nothing selected.
+     *
+     * MUTATION: in `nameEverything`, leave out the last `refresh`, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testNameEverythingCanceledLeavesNoOutline() throws Exception
+    {
+        session.stations().setPointName(EAST, "");
+        onTheEditor(panel::refresh);
+        outlined.clear();
+
+        AbstractButton nameAll = (AbstractButton) Reflect.get(AutonomyEditorPanel.class, panel, "nameAll");
+        onTheEditor(nameAll::doClick, m -> Answering.pressAt(2));
+        Components.settle();
+        assertEquals(outlined, Arrays.asList(true, false));
+    }
+
+    /**
+     * The stations offered for a name on the diagram, and those to close while occupied, are in the order a person reads
+     * (OB-713), a name that looks like HTML shown as it is (OB-651).
+     *
+     * MUTATION: in `promptStationLabel` or in `promptBlockingPoints`, sort without `compareAsRead`, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testTheStationListsAreInTheOrderRead() throws Exception
+    {
+        session.stations().setPointName(WEST, "Track 10");
+        session.stations().setPointName(EAST, "Track 4");
+        List<String> named = new ArrayList<>(), closed = new ArrayList<>();
+        Object prompts = Reflect.get(AutonomyEditorPanel.class, panel, "prompts");
+
+        try (Answering answering = Answering.start(m -> Answering.pressAt(1)).looking(asked ->
+        {
+            for (javax.swing.JComboBox<?> box : Components.all(asked, javax.swing.JComboBox.class, x -> true))
+            {
+                for (int i = 0; i < box.getItemCount(); i++) named.add(String.valueOf(box.getItemAt(i)));
+                assertEquals(((javax.swing.JComponent) box.getRenderer()).getClientProperty("html.disable"), true);
+            }
+            for (JCheckBox box : Components.all(asked, JCheckBox.class, x -> true)) closed.add(box.getText());
+        }))
+        {
+            onTheEditor(() -> panel.showStationNameFor(TRACK));
+            onTheEditor(() -> Reflect.call(prompts.getClass(), prompts, "promptBlockingPoints", new TileKey("line", 0, 9)));
+        }
+
+        assertTrue(named.contains("Track 4") && named.indexOf("Track 4") < named.indexOf("Track 10"), "names: " + named);
+        assertTrue(closed.contains("Track 4") && closed.indexOf("Track 4") < closed.indexOf("Track 10"), "closed: " + closed);
+    }
+
+    /**
+     * No list in Station Settings draws a name that looks like HTML (OB-651).
+     *
+     * MUTATION: in `StationWindowBase.Choice`, leave out `UiStyle.plain`, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testNoListInStationSettingsDrawsHtml() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, WEST);
+
+        for (javax.swing.JComboBox<?> list : Components.onTheEventThread(() -> Components.all(window, javax.swing.JComboBox.class, x -> true)))
+        {
+            assertEquals(((javax.swing.JComponent) list.getRenderer()).getClientProperty("html.disable"), true, list.getName());
+        }
+
+        assertNotNull(StationDoors.part(window, "station.home", javax.swing.JComboBox.class));
+        StationDoors.close(window);
     }
 
     /**

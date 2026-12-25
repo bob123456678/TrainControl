@@ -499,6 +499,23 @@ public class testLocomotivePicker
     }
 
     /**
+     * A train named like HTML has its name in its row, not drawn as HTML (OB-651).
+     *
+     * MUTATION: in `row`, leave out `UiStyle.plain`, and this fails.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs()
+    {
+        for (boolean single : new boolean[] {true, false})
+        {
+            javax.swing.AbstractButton row = on(() -> support.Components.inside(new LocomotivePicker("x", single)
+                .group("Here", Arrays.asList("<html><i>Big")).laidOut(), javax.swing.AbstractButton.class,
+                each -> each.getText().contains("Big")));
+            assertNull(row.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML: " + row);
+        }
+    }
+
+    /**
      * Groups keep apart, each under its heading; a later group's heading shows only over rows, the first's always.
      * Asked to, each group is in the order a person reads (OB-450), else as given.
      *

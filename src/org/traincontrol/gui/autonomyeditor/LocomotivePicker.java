@@ -232,7 +232,8 @@ final class LocomotivePicker extends JPanel
 
     private AbstractButton row(String name, String text, boolean on)
     {
-        AbstractButton out = single ? new JRadioButton(text, on) : new JCheckBox(text, on);
+        AbstractButton out = UiStyle.plain(single ? new JRadioButton("", on) : new JCheckBox("", on));
+        out.setText(text);
         out.setName(name);
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
