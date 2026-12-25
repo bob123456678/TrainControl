@@ -374,7 +374,7 @@ The two latest versions:
         - Autonomy
             - Tick `Skip Missed Sensors` under `Preferences` > `Autonomy` to let a train carry on when one sensor misses it and a later one on its route sees it.  A stray trip of a later sensor counts too, so it is off by default.
             - On an s88 double curve, only the curve with the sensor contact is now a station.  Trains pass along the other curve without stopping.
-            - A train placed on that other curve must be placed again before autonomy can start, and a timetable stops at an entry that ends there.  Other settings saved for that curve are removed the next time you save.
+            - A train placed on that other curve must be placed again before autonomy can start, and a timetable stops at an entry that starts or ends there.  Other settings saved for that curve are removed the next time you save.
             - The arrows showing where trains may arrive are now all one size and clear of the rails and station names.  `Station Arrivals` in the autonomy editor shows them only where a way in is closed.
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
         - Interface
@@ -403,6 +403,10 @@ The two latest versions:
             - Fixed a bug where a station's right-click menu stayed open, offering what no longer applied, when you pressed Ctrl+V, Ctrl+X or Delete over the station on the track diagram.
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
             - Fixed a bug where the wrong entry number was shown when you deleted an entry on the `Timetable` tab.
+            - Fixed a bug where a timetable waited three minutes and then asked you to clear the way when a train was too long for its next entry on the `Timetable` tab.
+            - Fixed a bug where the wrong entry number was shown when an error stopped `Execute Timetable` on the `Timetable` tab.
+            - Fixed a bug where TrainControl said there were no timetable entries when you pressed `Execute Timetable` with an error in the saved autonomy setup.
+            - Fixed a bug where `Why Not Moving?` blamed another train or route when a train was too long for its station or track while autonomy was running.
             - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
