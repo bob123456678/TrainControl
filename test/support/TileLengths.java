@@ -36,15 +36,12 @@ public final class TileLengths
 
     /**
      * Gives every tile the reduction knows, the points' and the edges', this length.  Collected first and written
-     * together: writing re-derives the reduction, whose collections must not be walked meanwhile.
+     * afterwards: `setTileLength` rebuilds the reducer, so writing while walking its collections re-derives the graph
+     * under the walk.
      */
     public static void measureEveryTileAs(AutonomySession session, int units)
     {
-        Map<TileKey, Integer> lengths = new LinkedHashMap<>();
-
-        for (TileKey tile : everyTile(session)) lengths.put(tile, units);
-
-        session.lengths().setTileLengths(lengths);
+        for (TileKey tile : everyTile(session)) session.lengths().setTileLength(tile, units);
     }
 
     /** Every tile the reduction knows: the points' own squares and those along the edges. */
