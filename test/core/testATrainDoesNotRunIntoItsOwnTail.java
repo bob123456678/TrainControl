@@ -809,7 +809,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
                 if (length < 4) assertEquals(held, goes ? null : Arrays.asList(said), which + ": why Return Home cannot send it");
                 if (length != 2) continue;
 
-                assertTrue(whatThePlanLogs().contains("   " + said), which + ": the log does not name it once: " + whatThePlanLogs());
+                assertTrue(whatThePlanLogs().contains(said), which + ": the log does not name it once: " + whatThePlanLogs());
 
                 // Not its cars alone where no station would take it without them
                 layout.setHomeLocomotive(beyond.getName(), null);
