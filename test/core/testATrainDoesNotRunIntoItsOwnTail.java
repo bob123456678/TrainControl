@@ -1087,6 +1087,49 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * Why Not Moving? gives the same reasons while autonomy runs as at rest, for autonomy and by hand, conflicting switch
+     * commands among them (OB-776); for a train on its way, its own route in progress (OB-772).
+     *
+     * MUTATION: in `LayoutExplanations.firstClearOrWhyNot` give the general line for one of the doors, or not ask `pathHeldBy`, and
+     * this fails.
+     */
+    @Test
+    public void testAutonomyRunningGivesTheReasonsGivenAtRest() throws Exception
+    {
+        clearSensors();
+        train.setTrainLength(2);
+        assertTrue(layout.moveLocomotive(OUR_TRAIN, "BottomMainC", true), "precondition: no BottomMainC");
+        @SuppressWarnings("unchecked")
+        Map<Locomotive, List<Edge>> active = (Map<Locomotive, List<Edge>>) Reflect.get(Layout.class, layout, "activeLocomotives");
+        for (boolean byHand : new boolean[] {false, true})
+        {
+            Map<String, String> rest = layout.explainDestinations(train, byHand), running, onItsWay;
+            Reflect.set(Layout.class, layout, "running", true);
+            try
+            {
+                running = layout.explainDestinations(train, byHand);
+                active.put(train, new ArrayList<>());
+                onItsWay = layout.explainDestinations(train, byHand);
+            }
+            finally
+            {
+                active.remove(train);
+                Reflect.set(Layout.class, layout, "running", false);
+            }
+            int conflicts = 0;
+            for (String at : rest.keySet())
+            {
+                // Without the switches, named in no fixed order
+                String[] said = String.valueOf(rest.get(at)).split("\\["), now = String.valueOf(running.get(at)).split("\\[");
+                assertEquals(now[0], said[0], at + (byHand ? " by hand" : " by autonomy") + " while autonomy runs");
+                if (now[0].equals(I18n.f("autolayout.errorConflictingAccessoryCommands", "[").split("\\[")[0])) conflicts++;
+            }
+            assertEquals(onItsWay.get("BottomMainA (eastbound)"), I18n.t("autolayout.why.blockedWhileRunning"), "a train on its way");
+            assertTrue(conflicts > 5, "precondition: switch commands conflict on the way to few stations: " + rest);
+        }
+    }
+
     /** The routes the train was sent by hand, and the switches that moved as it left. */
     private static String sentByHand(java.util.Collection<List<Edge>> routes, String... switches) throws Exception
     {
