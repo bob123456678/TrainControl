@@ -37,6 +37,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
             - Fixed a bug where the wrong entry number was shown when you deleted an entry on the `Timetable` tab.
             - Fixed a bug where a timetable waited three minutes and then asked you to clear the way when a train was too long for its next entry on the `Timetable` tab.
+            - Fixed a bug where a timetable stopped and asked you to clear the way when a train's trip ran more than three minutes past the start of its next one on the `Timetable` tab.
+            - Fixed a bug where `Why Not Moving?` blamed a train or a route in progress when a route needed the same switch both ways while autonomy was running.
             - Fixed a bug where the wrong entry number was shown when an error stopped `Execute Timetable` on the `Timetable` tab.
             - Fixed a bug where TrainControl said there were no timetable entries when you pressed `Execute Timetable` with an error in the saved autonomy setup.
             - Fixed a bug where `Why Not Moving?` blamed another train or route when a train was too long for its station or track while autonomy was running.
