@@ -21,13 +21,13 @@ import support.SourceOf;
  */
 public class testTestSleepsOnlyGoDown
 {
-    private static final int SLEEPS_ALLOWED = 176;
+    private static final int SLEEPS_ALLOWED = 171;
 
     /** The milliseconds those sleeps and the quiet waits over 1,000 ms add up to, as far as they are plain numbers. */
-    private static final long SLEEP_MS_ALLOWED = 126953;
+    private static final long SLEEP_MS_ALLOWED = 126613;
 
     /** The waits with no plain number, which the sum cannot see: a swap to a constant lands here. */
-    private static final long UNSUMMED_ALLOWED = 36;
+    private static final long UNSUMMED_ALLOWED = 35;
 
     // Built from pieces so this file does not count itself
     private static final Pattern SLEEP = Pattern.compile("Thread" + "\\.sleep\\(|TimeUnit\\.[A-Z]+\\.sleep\\("
