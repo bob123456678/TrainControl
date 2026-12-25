@@ -546,6 +546,10 @@ public final class LayoutExplanations
             return String.valueOf(e.getMessage());
         }
 
+        // Not a train or a route in progress where the standing train itself fits no route (OB-772)
+        String cannotFit = why == null || !owner.isAutoRunning() || pathHeldBy(loc) != null ? null : whyNoRouteFitsTo(loc, start, end);
+        if (cannotFit != null) return cannotFit;
+
         // No route at all is a different answer from every route blocked.  But the search above never passes a
         // terminus or a copy of either end, so ask the track once more: if a route exists that way, name what is in it.
         if (why == null)

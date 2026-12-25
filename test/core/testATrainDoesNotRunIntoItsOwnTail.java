@@ -1139,9 +1139,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
      * A train that drives on is not sent round over another leg of a switch its cars stand on, which would be set under
      * them as it leaves (OB-745): Switch 99 at 14,11 from BottomSecondary to LowerFront, Switch 103 at 12,5 from
      * BottomInnerOtherside to BottomMainA.  Neither the hand send, the menu, autonomy nor Return Home sends it, and Why Not
-     * Moving? says its cars are across.  With no length, or one short of the switch, it goes.
+     * Moving? says its cars are across, while autonomy runs too (OB-772).  With no length, or one short of the switch, it goes.
      *
-     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, and this fails.
+     * MUTATION: in `TrainFit.whyItWouldMeetItsOwnTail` for a Body ask the first rail out alone, or in
+     * `LayoutExplanations.firstClearOrWhyNot` leave out `cannotFit`, and this fails.
      */
     @Test
     public void testNoSwitchIsSetUnderATrainThatDrivesOn() throws Exception
@@ -1221,8 +1222,17 @@ public class testATrainDoesNotRunIntoItsOwnTail
                         assertNotNull(picked, which + ": autonomy has no way left at all");
                         assertNotEquals(picked, round, which + ": autonomy picks it");
                         String said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
-                        assertTrue(said.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", OUR_TRAIN, "|").split("\\|")[0]),
-                            which + ": Why Not Moving? says " + said);
+                        assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? says " + said);
+                        Reflect.set(Layout.class, layout, "running", true);
+                        try
+                        {
+                            said = String.valueOf(layout.explainDestinations(train, true).get(end.getName()));
+                        }
+                        finally
+                        {
+                            Reflect.set(Layout.class, layout, "running", false);
+                        }
+                        assertTrue(saysItsCarsAreAcross(said), which + ": Why Not Moving? while autonomy runs says " + said);
                     }
                     assertEquals(offered, goes, which + ": offered in the menu");
                     assertEquals(layout.isPathClear(round, train, false), goes, which + ": the path check itself");
