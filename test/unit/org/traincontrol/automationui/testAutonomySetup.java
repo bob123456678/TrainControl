@@ -12,6 +12,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 
@@ -142,7 +144,7 @@ public class testAutonomySetup
         // Ashby's square is there, or a save drops its train (OB-764)
         LayoutDiagram page = new LayoutDiagram("P", 4, 3, null, null);
         page.setPageId("1");
-        support.Diagrams.feedback(page, 1, 1, 9, 9);
+        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 9, 9, accessoryDecoderType.MM2, null);
         session.open(Collections.singletonList(page));
         session.initialize("Main");
         session.getStore().setPointName(ashby, "Ashby");
