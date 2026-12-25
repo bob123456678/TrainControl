@@ -193,6 +193,7 @@ one copy). So a station renamed, or a square given more copies or fewer, carries
   empty square is gone. The paste's undo step holds the setup of both pages. What is held after a Discard is what was held when the page's first edit began. A copy brings none. A
   page renamed or deleted from the editor leaves the cut its settings (OB-759); of a page deleted they wait as after a
   shift that closes the gap, so another page action or the autonomy editor, before the paste, lets go of them and says so.
+  Names made from its unnamed squares, as in a timetable, follow at the paste (OB-763).
 - Cancel also keeps what the railway changed alone while the editor was open (an Auto tab setting, a timetable entry, a
   card's pause), with the legs of a kept timetable carried to the names of the edit's last build (OB-343). That holds
   for a card's pause an editor gesture then overtook, and Cancel asks about the gesture even where it leaves the setup
