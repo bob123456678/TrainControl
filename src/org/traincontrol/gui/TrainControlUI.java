@@ -15873,12 +15873,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The longest a route's name is shown in the refusal, in characters (MT-760). */
     private static final int ROUTE_NAME_SHOWN = 40;
 
-    /** How wide the refusal's sentence is wrapped, in pixels. */
-    private static final int ROUTE_REFUSAL_WIDTH = 420;
-
     /**
-     * What a door says when it refuses because a route is running, naming the first three and how many more, wrapped so
-     * a long list does not make a dialog as big as the screen (MT-760).  The bare sentence when none is named.
+     * What a door says when it refuses because a route is running, naming the first three and how many more, so a long
+     * list does not make a dialog as big as the screen (MT-760).  The bare sentence when none is named.  Plain text: the
+     * popup wraps it, and shows markup as it is.
      */
     public static String routeRunningRefusal(List<String> running)
     {
@@ -15898,9 +15896,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             names = I18n.f("autolayout.ui.routeNamesAndMore", names, running.size() - ROUTES_NAMED);
         }
 
-        return TooltipText.wrappedAt(I18n.f(running.size() == 1
-            ? "autolayout.ui.errorWaitForTheRouteToFinish" : "autolayout.ui.errorWaitForTheRoutesToFinish", names),
-            ROUTE_REFUSAL_WIDTH);
+        return I18n.f(running.size() == 1
+            ? "autolayout.ui.errorWaitForTheRouteToFinish" : "autolayout.ui.errorWaitForTheRoutesToFinish", names);
     }
 
     /**

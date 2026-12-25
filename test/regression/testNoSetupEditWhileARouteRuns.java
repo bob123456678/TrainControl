@@ -1985,7 +1985,7 @@ public class testNoSetupEditWhileARouteRuns
     }
 
     /**
-     * What a door says while the probe route runs: one dialog, naming the route and wrapped to a width (MT-760).
+     * What a door says while the probe route runs: one dialog, naming the route (MT-760), in plain words.
      */
     private static void assertNamesTheRoute(List<String> said, String door)
     {
@@ -1994,12 +1994,11 @@ public class testNoSetupEditWhileARouteRuns
         assertTrue(said.get(0).contains(PROBE), door + " refused under a running route without naming it.  Adam, MT-760:"
             + " \"name the route(s) in the popup window.\"  It said: " + said.get(0));
 
-        assertTrue(said.get(0).startsWith("<html") && said.get(0).contains("width"), door + " did not wrap its sentence"
-            + " to a width: " + said.get(0));
+        assertFalse(said.get(0).contains("<"), door + " shows markup: " + said.get(0));
     }
 
     /**
-     * The refusal names the first few routes and says how many more, shortens a long name, and wraps at a fixed width,
+     * The refusal names the first few routes and says how many more, and shortens a long name,
      * so a railway of running routes does not make a dialog as big as the screen (MT-760).
      *
      * MUTATION: name every route, or leave a name whole, or take the width out, and this fails.
@@ -2039,12 +2038,9 @@ public class testNoSetupEditWhileARouteRuns
         assertFalse(longName.contains(long200.toString()), "a long name is shown whole, so it can make the dialog wide");
         assertTrue(longName.length() < 400, "a long name makes a long message: " + longName.length());
 
-        // The wrap is at the refusal's own width: the program's, named
-        assertTrue(one.contains("width: " + support.ProgramConstants.integer(TrainControlUI.class, "ROUTE_REFUSAL_WIDTH")
-            + "px"), "the sentence is not wrapped at a fixed width: " + one);
-
-        assertTrue(TrainControlUI.routeRunningRefusal(Collections.singletonList("A<B")).contains("A&lt;B"),
-            "a name with markup in it is not escaped");
+        // The popup draws its text as it is (OB-651), so markup or an escaped name would be read by the user
+        assertEquals(TrainControlUI.routeRunningRefusal(Collections.singletonList("A<B & C")),
+            I18n.f("autolayout.ui.errorWaitForTheRouteToFinish", "A<B & C"), "the popup would show markup");
     }
 
     private static Object fieldOf(String name, Object on)
