@@ -4,6 +4,7 @@ import org.traincontrol.base.Locomotive;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import org.traincontrol.util.I18n;
 
 /** The timetable's run: recording its entries and sending them, each train on its own thread. */
@@ -12,6 +13,8 @@ public final class TimetableRun
     private static final long PROGRAM_START = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
 
     private final Layout owner;
+
+    private volatile int stoppedAt;
 
     TimetableRun(Layout owner)
     {
@@ -116,6 +119,12 @@ public final class TimetableRun
         return mustStopAt == null ? null : RouteSearch.whyNotThroughStopOnly(mustStopAt);
     }
 
+    /** The entry the last run gave up at, from 0: an error may end one already marked as run (OB-774). */
+    public int stoppedAt()
+    {
+        return this.stoppedAt;
+    }
+
     /** Why its own length or cars keep the train standing at this entry's start from it, which no wait changes, or null (OB-769). */
     private String whyItsTrainCannotFit(TimetablePath ttp)
     {
@@ -190,6 +199,20 @@ public final class TimetableRun
 
         // Written from an entry's own thread, read here once they have all finished
         final AtomicBoolean abandoned = new AtomicBoolean(false);
+
+        // Ends the run at an entry, for a reason or none that can be named; the first of two to give up is kept
+        final BiConsumer<TimetablePath, String> giveUp = (entry, because) ->
+        {
+            synchronized (owner.activeLocomotives)
+            {
+                if (!abandoned.getAndSet(true))
+                {
+                    this.stoppedAt = owner.timetable.indexOf(entry);
+                    owner.timetableStoppedBecause = because;
+                }
+                owner.stopLocomotives();
+            }
+        };
 
         // Capture start time
         long startTime = System.currentTimeMillis();
@@ -287,15 +310,7 @@ public final class TimetableRun
                     // timetable run upon encountering an invalid path, and let the user know").
                     owner.control.logf("autolayout.errorTimetableEntryNotRun", ttp.toString(), whyEntryCannotRun(ttp));
 
-                    owner.timetableStoppedBecause = whyEntryCannotRun(ttp);
-
-                    abandoned.set(true);
-
-                    synchronized (owner.activeLocomotives)
-                    {
-                        owner.stopLocomotives();
-                    }
-
+                    giveUp.accept(ttp, whyEntryCannotRun(ttp));
                     break;
                 }
                 else
@@ -367,7 +382,6 @@ public final class TimetableRun
                                 if (stuck || cannotFit != null)
                                 {
                                     // Nothing will free the path: stop and say so rather than spin.
-                                    owner.timetableStoppedBecause = cannotFit;
                                     if (cannotFit != null) owner.control.logf("autolayout.errorTimetableEntryNotRun",
                                         ttp.toString(), cannotFit);
                                     else owner.control.logf(
@@ -377,15 +391,7 @@ public final class TimetableRun
                                         ttp.toString()
                                     );
 
-                                    // Recorded so the caller can say so, rather than the operator
-                                    // having to notice a log line and work out that the run ended early
-                                    abandoned.set(true);
-
-                                    synchronized (owner.activeLocomotives)
-                                    {
-                                        owner.stopLocomotives();
-                                    }
-
+                                    giveUp.accept(ttp, cannotFit);
                                     break;
                                 }
 
@@ -420,20 +426,9 @@ public final class TimetableRun
                         // Throwable: an Error escaping here would skip the block below that clears `running`.
                         catch (Throwable e)
                         {
-                            owner.control.logf(
-                                "autolayout.errorTimetableExecutionFailed",
-                                e.toString()
-                            );
-
-                            // Abandoned (OB-072), set before the trains are stopped, so the return never reports a
-                            // normal finish.
-                            abandoned.set(true);
-
-                            // Stop execution
-                            synchronized (owner.activeLocomotives)
-                            {
-                                owner.stopLocomotives();
-                            }
+                            String failed = I18n.f("autolayout.errorTimetableExecutionFailed", e.toString());
+                            owner.control.log(failed);
+                            giveUp.accept(ttp, failed);
 
                             owner.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
                         }

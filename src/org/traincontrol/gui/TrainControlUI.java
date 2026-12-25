@@ -16594,7 +16594,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             final Runnable hook = beforeATimetableRuns;
                             if (hook != null) hook.run();
                             final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress, claim);
-                            final int stoppedAt = running.getUnfinishedTimetablePathIndex();
+                            final int stoppedAt = running.timetable().stoppedAt();
                             // Refused with another run on the railway: that run keeps Start and Graceful Stop, unsaid
                             final boolean ours = completed || !running.isRunning();
 
