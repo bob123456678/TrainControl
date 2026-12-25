@@ -113,8 +113,8 @@ public class testTheWindowTakesTheKeyboard
     /**
      * Start the application, press a letter, watch the active key move.
      *
-     * MUTATION this catches: take `takeTheKeyboard()` off the end of `display()`; the letter then reaches a component
-     * with no KeyListener and `currentButton` does not move.
+     * MUTATION: put `KeyboardTab.setFocusable(false)` at the end of `display()`, and the keyboard goes elsewhere.  The
+     * request in `takeTheKeyboard` is the next claim's: a window just opened gives the pane the keyboard without it.
      */
     @Test(timeOut = 300000)
     public void testAKeystrokeRightAfterStartupChangesTheActiveKey() throws Exception
