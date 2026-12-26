@@ -266,6 +266,33 @@ public class testASyncKeepsARoutesArming
     }
 
     /**
+     * A route held without its command for the switch at address 1 (OB-810) gets it at the next sync, still locked,
+     * armed and in autonomy's selection of routes.
+     *
+     * MUTATION: in `CS2File.parseRoutesCS3`, read a switch item only where it has `magnetartikel`.
+     */
+    @Test(timeOut = 120000)
+    public void testAHeldRouteGetsItsCommandForAddressOneAndKeepsItsArming() throws Exception
+    {
+        int contact = 4336;
+
+        connected(contact, (rig, station, served) ->
+        {
+            rig.model.getAutoLayout().getActivateRouteIDs().add(contact);
+
+            JSONObject whole = route(contact, "1", true);
+            whole.getJSONArray("items").put(new JSONObject().put("typ", "mag").put("stellung", "1"));
+            MarklinRoute after = armedThenSynced(rig, served, contact, whole);
+
+            assertEquals(after.getRoute().size(), 2, "the command for address 1 did not come: " + after.getRoute());
+            assertEquals(after.getRoute().get(1).getAddress(), 1);
+            keptArmed(rig, after, contact, "its switch at address 1 added");
+            assertTrue(after.isLocked(), "the route is not locked");
+            assertTrue(rig.model.isRouteActivatedByAutonomy(contact), "the route left autonomy's selection");
+        });
+    }
+
+    /**
      * A firmware that drops the items' `typ` brings an armed route in with no items and no sensor: it keeps its flag,
      * has nothing to watch, and the log says why it cannot fire.  The next good sync brings the sensor back armed.
      *

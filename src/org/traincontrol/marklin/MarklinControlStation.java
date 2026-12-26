@@ -4577,7 +4577,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     /**
      * Puts a route back into the autonomy selection after it has been deleted and re-added, so every such door
-     * (`changeRouteId`, `editRoute`, the Central Station refresh) shares one repair.
+     * (`changeRouteId`, `editRoute`, an import, the Central Station refresh) shares one repair.
      *
      * @param id the route's id
      * @param wasActivated what `isRouteActivatedByAutonomy` said before the delete
@@ -5291,8 +5291,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // on below, after every route is in, for exactly the routes the file saved with it on.
         this.logf("route.deletingExisting");
         List<MarklinRoute> replaced = this.routeDB.getItems();
+        java.util.Set<Integer> activated = new java.util.HashSet<>();
         for (MarklinRoute r : replaced)
         {
+            if (this.isRouteActivatedByAutonomy(r.getId())) activated.add(r.getId());
             this.deleteRoute(r.getName(), false);
         }
 
@@ -5318,6 +5320,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             MarklinRoute now = this.routeDB.getById(r.getId());
             boolean gone = now == null || !now.getName().equals(r.getName());
             if (gone && this.view != null) this.view.routeDeleted(r.getId());
+            if (!gone) this.restoreRouteActivation(r.getId(), activated.contains(r.getId()));
         }
 
         // ARMED AFTER EVERY ROUTE IS IN, as Enable Auto Execution arms one: the old routes are gone, so no

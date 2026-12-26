@@ -1325,6 +1325,33 @@ public class testTheLayoutEditorManagesPages extends EditedPages
         assertLeftOut(second, running, found);
     }
 
+    /**
+     * So is a copy named as another page's id: the other page stays in, on disk too (OB-808).
+     *
+     * MUTATION: leave `readTheIdsJustWritten` out of `leaveOutOfAutonomy`, and `2 - Bottom`, whose id is 1, goes out.
+     */
+    @Test
+    public void testACopyNamedAsAnotherPagesIdIsLeftOut() throws Exception
+    {
+        String copy = "1";
+        showInTheMainWindow("1 - Main");
+
+        String running = ui.getActiveDiagramConfiguration();
+        List<String> found = findings();
+        assertEquals(idInTheSetup("2 - Bottom"), copy, "precondition: the id of 2 - Bottom");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            Components.run(() -> ui.layoutFileActions().duplicateOrRenameCurrentLayout(copy, false, true, false, null));
+
+            awaitQuestions(answering, 1, "a copy left out of autonomy");
+        }
+        Components.settle();
+
+        assertLeftOut(copy, running, found);
+        assertFalse(excluded().contains("2 - Bottom"), "2 - Bottom went out with it: " + excluded());
+    }
+
     private void assertLeftOut(String copy, String running, List<String> found)
     {
         assertTrue(model.getLayoutList().contains(copy), "no page " + copy + ": " + model.getLayoutList());

@@ -36,6 +36,8 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomyRun;
 import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -784,6 +786,67 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
     @Test
     public void testNoTrainSetsOffBehindTheExitsFirstQuestion() throws Exception
     {
+        behindTheExitsFirstQuestion(() ->
+        {
+            try (Answering answering = Answering.start(answers(true)))
+            {
+                pressAndWaitForTheStation(Door.START);
+            }
+            Questions.awaitAnswered();
+        }, () ->
+        {
+            theStationAnswers();
+            assertTrue(Components.waitForThreadsNamed(WAIT, PATIENCE_MS), "the wait did not end");
+        });
+    }
+
+    /**
+     * Nor for a Return Home whose plan is ready only then.
+     *
+     * MUTATION: in `WindowClosed`, ask `isStartPending` alone.
+     */
+    @Test
+    public void testReturnHomeSetsNoTrainOffBehindTheExitsFirstQuestion() throws Exception
+    {
+        thePower(true);
+        final Layout railway = railway();
+        final AutonomyRun run = ((AutonomyLifecycle) MainWindow.part(ui, "autonomyLifecycle")).run();
+        final CountDownLatch held = new CountDownLatch(1);
+        final CountDownLatch planned = new CountDownLatch(1);
+        // The plan needs the railway's monitor
+        final Thread holder = new Thread(() ->
+        {
+            synchronized (railway)
+            {
+                held.countDown();
+                await(planned);
+            }
+        });
+        holder.start();
+        await(held);
+
+        try
+        {
+            behindTheExitsFirstQuestion(() ->
+            {
+                Door.RETURN_HOME.press();
+                assertTrue(Components.waitFor(run::isStaging, PATIENCE_MS), "Return Home did not begin");
+            }, () ->
+            {
+                planned.countDown();
+                assertTrue(Components.waitFor(() -> !run.isStaging() || railway.isRunning(), PATIENCE_MS),
+                    "the plan did not end");
+            });
+        }
+        finally
+        {
+            planned.countDown();
+            holder.join(PATIENCE_MS);
+        }
+    }
+
+    private static void behindTheExitsFirstQuestion(Runnable press, Runnable goesOn) throws Exception
+    {
         final RouteEditorWindow editor = Components.onTheEventThread(() -> new RouteEditorWindow(ui, null, null));
         final Object was = MainWindow.part(ui, "routeEditor");
         try
@@ -792,17 +855,12 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
             MainWindow.set(ui, "routeEditor", editor);
             Components.run(() -> editor.appendCommand("Switch 90,turn"));
 
-            try (Answering answering = Answering.start(answers(true)))
-            {
-                pressAndWaitForTheStation(Door.START);
-            }
-            Questions.awaitAnswered();
+            press.run();
             System.setSecurityManager(new NoExit());
             SwingUtilities.invokeLater(() -> MainWindow.call(ui, "WindowClosed", (Object) null));
             Questions.awaitPane(null, PATIENCE_MS);
 
-            theStationAnswers();
-            assertTrue(Components.waitForThreadsNamed(WAIT, PATIENCE_MS), "the wait did not end");
+            goesOn.run();
             Components.settle();
             assertFalse(railway().isRunning(), "trains set off behind the exit's question");
         }
