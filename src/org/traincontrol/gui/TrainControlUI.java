@@ -632,15 +632,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         UiStyle.plain(this.LocMappingNumberLabel);
         UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
+        // The form fixes the height of Power OFF alone; the taller of the two rules at every scale.
+        ((javax.swing.GroupLayout) this.LocFunctionsPanel.getLayout()).linkSize(SwingConstants.VERTICAL, this.PowerOff,
+            this.OnButton);
         installCurrentKeyRow();
-
         installConnectionMark();
-
         installShowPageNumbersMenuItem();
-
         installImportLocsFromCSVMenuItem();
         installExportLogMenuItem();
-
         returnHomeController.installMenu(returnHomeButton);
 
         // The windows it opens follow its always-on-top (MT-703).
@@ -659,9 +658,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Wrapped where a line will not hold them (FR-112): the generated block sets the tooltips and Swing draws one
         // on a single line.  Before the hand-built items join the bar; they wrap their own.
         TooltipText.wrapTheTooltips(this.mainMenuBar);
-
         arrangeMainMenus();
-
         installPopUpAllButton();
 
         // The autonomy menu's slot (OB-202): the configurations on disk cannot be read until the connect is over, so

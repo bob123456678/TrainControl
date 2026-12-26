@@ -1,6 +1,7 @@
 package ui;
 
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JMenuBar;
@@ -11,9 +12,11 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.ApplicationLook;
+import support.Components;
 import support.Display;
 import support.LanguageFit;
 import support.LayoutSandbox;
+import support.MainWindow;
 import support.Reflect;
 
 /**
@@ -187,5 +190,45 @@ public class testMenusAreNoSmallerThanTheWindowsText
         }
 
         assertTrue(found.isEmpty(), "a menu does not fit with 14-point menus at a scale of 1: " + found);
+    }
+
+    /**
+     * Power OFF and ON are one height, in line.  Asked at a scale of 1, where the form's 22 pixels for Power OFF differ
+     * from what ON takes; at 1.25 they happen to agree.
+     *
+     * MUTATION: remove the `linkSize` call from the constructor of `TrainControlUI`, and ON is 20 pixels high.
+     */
+    @Test
+    public void testThePowerButtonsAreOneHeight() throws Exception
+    {
+        Display.needed("a window has to be laid out to be measured");
+
+        assertScaleOne();
+
+        LayoutSandbox sandbox = null;
+
+        try
+        {
+            sandbox = LayoutSandbox.open();
+
+            Components.run(() ->
+            {
+                TrainControlUI ui = new TrainControlUI();
+                ui.pack();
+
+                Rectangle off = MainWindow.control(ui, "PowerOff").getBounds();
+                Rectangle on = MainWindow.control(ui, "OnButton").getBounds();
+
+                ui.dispose();
+
+                assertTrue(off.height > 0, "precondition: the window was not laid out");
+                assertEquals(on.height, off.height, "Power OFF and ON are not one height");
+                assertEquals(on.y, off.y, "Power OFF and ON are not in line");
+            });
+        }
+        finally
+        {
+            if (sandbox != null) sandbox.close();
+        }
     }
 }

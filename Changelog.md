@@ -91,6 +91,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where an existing file was replaced without asking when you exported under its name.
             - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
+            - Fixed a bug where `Power OFF` and `ON` were not the same height in the main window at most display scales.
+            - Fixed a bug where the main window was cut off when Windows was set to a scale above 125% on Java 8.  Windows now enlarges all of TrainControl evenly.
             - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
