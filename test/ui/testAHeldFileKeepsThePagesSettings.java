@@ -333,6 +333,36 @@ public class testAHeldFileKeepsThePagesSettings
     }
 
     /**
+     * A file let go before the setup is read again is written then, with no autonomy loaded either, and nothing is said
+     * (OB-777).
+     *
+     * MUTATION: leave `saveQuietly` out of `resetAutonomySession`, and the setup is called not saved.
+     */
+    @Test
+    public void testAFileLetGoAgainIsWrittenUnasked() throws Exception
+    {
+        final TileKey square = new TileKey(PAGE, 2, 1);
+
+        Components.run(() -> ui().autonomyLifecycle().unloadAutonomy());
+
+        try (RandomAccessFile held = new RandomAccessFile(inTheSetup(SETUP), "r"))
+        {
+            Components.run(() ->
+            {
+                ui().getAutonomySession().getStore().setTileLength(square, 7);
+                assertFalse(ui().getAutonomySession().saveQuietly(), "precondition: the held setup was saved");
+            });
+        }
+
+        assertEquals(refreshed(() -> { }), Collections.emptyList(), "what was said");
+        assertEquals(atExit(null), Collections.emptyList(), "what the exit asked");
+
+        restart.again();
+
+        assertEquals(length(square), 7, "the length after a restart");
+    }
+
+    /**
      * A configuration made while the setup could not be saved is there once the setup is read again, and after a restart
      * (OB-777).
      *
