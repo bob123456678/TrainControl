@@ -279,6 +279,51 @@ public class testSetupRepairs
     }
 
     /**
+     * What is kept for a file only read, never written, stands at the next read, also while another program lets nobody
+     * read that file (OB-777).
+     *
+     * MUTATION: leave `known.put` out of `AutonomyCompanionStore.read`, and what is kept goes; let the IOException out of
+     * `letTheirFilesWin`, and the setup cannot be read.
+     */
+    @Test
+    public void testWhatIsKeptForAFileNobodyMayReadStands() throws Exception
+    {
+        File layout = Files.createTempDirectory("setuprepairs").toFile();
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+
+        try
+        {
+            AutonomyCompanionStore before = sharing(new SetupRepairs.Lacking(), layout);
+            before.configurations.put("Main", naming("Old"));
+            before.save();
+
+            AutonomyCompanionStore store = sharing(record, layout);
+            store.load();
+            store.repairs().locomotiveRenamed("Old", "Kept");
+            store.stoppedPartway = true;
+            store.repairs().keepUnsaved();
+
+            AutonomyCompanionStore read = sharing(record, layout);
+            read.load();
+            assertTrue(read.getConfiguration("Main").toString().contains("Kept"), "a file nobody wrote won");
+
+            // Only Windows lets a program keep others from reading
+            if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+            try (java.nio.channels.FileChannel held = java.nio.channels.FileChannel.open(store.configurationFile("Main").toPath(),
+                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ))
+            {
+                read.load();
+                assertTrue(read.getConfiguration("Main").toString().contains("Kept"), "a file nobody may read won");
+            }
+        }
+        finally
+        {
+            delete(layout);
+        }
+    }
+
+    /**
      * Timetable entries an older build set aside come back after the entry each followed, first when it followed none,
      * and the list goes.
      *

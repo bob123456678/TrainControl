@@ -78,8 +78,11 @@ public final class SetupRepairs
     {
         for (File file : unsavedFiles(owner.lacking))
         {
-            if (owner.folder().equals(file.getParentFile()) && file.isFile() && !Integer.valueOf(Arrays.hashCode(
-                Files.readAllBytes(file.toPath()))).equals(owner.lacking.known.get(file)))
+            if (!owner.folder().equals(file.getParentFile())) continue;
+            int there;
+            try { there = Arrays.hashCode(Files.readAllBytes(file.toPath())); }
+            catch (IOException goneOrHeld) { continue; }
+            if (!Integer.valueOf(there).equals(owner.lacking.known.get(file)))
             {
                 owner.lacking.unsaved.keySet().removeIf(kept -> owner.folder().equals(kept.getParentFile()));
                 owner.lacking.overtaken.add(owner.folder().getParentFile().getParentFile());
