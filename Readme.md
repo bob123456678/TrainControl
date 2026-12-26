@@ -27,7 +27,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 
 ## What you need
 
-* **Java 8 or newer**, from any vendor. Java 21 is recommended, and also looks sharp on displays scaled above 100%.
+* **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper if Windows is set to a scale above 125%.
 * **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
@@ -35,7 +35,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 
 | Controller | What works |
 | --- | --- |
-| Central Station 2 | Everything |
+| Central Station 2 | Everything. After a start, a sensor may show an old state until it next changes. Click a wrong one to correct it |
 | Central Station 3 or 3 Plus, software 2.5.0 or newer | Everything. Track diagrams are imported from the Track Boards |
 | Central Station 3 with older software | Everything except importing track diagrams. You can [draw them in TrainControl](#track-diagrams) instead |
 | Mobile Station 2 | Not supported. Control is theoretically possible with custom CAN hardware and code modifications |
@@ -46,19 +46,21 @@ Locomotives can be MM2, MFX or DCC, and switches and signals MM2 or DCC. Full au
 
 ## Getting started
 
-**1. Install Java**, if you don't have it yet. We suggest the free [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Keep the installer's default options, so that `.jar` files open with Java.
+**1. Install Java**, if you don't have it yet. We suggest Java 8, the standard download on [java.com](https://www.java.com/download/), which is free for personal use. Keep the installer's default options, so that `.jar` files open with Java.
 
 **2. Download [the latest `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest)** and put it in a folder of its own, such as `Documents\TrainControl`. TrainControl saves its data next to it.
 
-**3. Start TrainControl and connect.** Make sure the track is clear, because TrainControl turns the track power on when it starts. (You can turn this off later under `Preferences` > `Startup`.) Then run `TrainControl.jar`. If Windows Firewall asks, allow Java on private networks.
+**3. Start TrainControl and connect.** Make sure the track is clear, because TrainControl turns the track power on when it starts. (You can turn this off later under `Preferences` > `Startup`.) Then double-click `TrainControl.jar`. If Windows Firewall asks, allow Java on private networks.
 
 When asked for the Central Station's IP address, press `Auto-Detect`. It finds the Central Station if your computer is on the same network. Once connected, the address is shown on the first tab, to the right of `Primary Keyboard Controls`. Write it down for the next step. If a warning says that no CAN messages have been detected, step 4 takes care of it.
 
-You can also enter the address yourself. A Central Station 3 shows it under `System` > `IP`, and a Central Station 2 under `Setup` > `IP`.
+We recommend that you set a fixed (static) IP address on the Central Station, and enter that one. You set it under `System` > `IP` on a Central Station 3, and under `Setup` > `IP` on a Central Station 2. Without a fixed address, your router can assign a new one. TrainControl then asks for it again when it starts, and you press `Auto-Detect` each time.
+
+TrainControl stays in front of your other windows, such as the browser with this page. To turn this off, untick `Preferences` > `Window Always on Top`.
 
 **4. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
 
-* **Central Station 3:** tap the `System` icon at the upper left, then `IP`. Scroll down to `Settings CAN` and choose `broadcast`.
+* **Central Station 3:** tap the `System` icon at the upper left, then `IP`. Scroll down to `Settings CAN`, tap it to open it, and set `Start CAN gateway` to `broadcast`.
 * **Central Station 2:** open the `Setup` tab at the upper right, then its `CAN` tab, and choose the same setting.
 * **On both:** set the `Destination Address` to your network's broadcast address. This is usually the Central Station's IP address with 255 as the last number, such as `192.168.1.255`.
 
@@ -71,13 +73,13 @@ Tap the **System** icon in the upper-left corner of the main screen. Then tap **
 
 <img src="assets/network1.png?raw=true" alt="Marklin Central Station 3 System page, where network settings are opened" width="718" height="442">
 
-With *auto (DHCP)*, your router assigns the *IP Address*. You can also set a static one here.
+With *auto (DHCP)*, your router assigns the *IP Address*, and it can change. We recommend that you set a static one here.
 
 In this example, the Central Station has the address 192.168.50.25. For a static address, the *IP Gateway* and *DNS Server* are your router's address, here 192.168.50.1, and the *IP Network Template* is 255.255.255.0.
 
 <img src="assets/network3.png?raw=true" alt="Central Station 3 IP settings page, with the network mode and the boxes for the IP address, network template, gateway and DNS server" width="711" height="442">
 
-Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *Destination Address* to your network's broadcast address, here 192.168.50.255. You can ignore the warning icon.
+Scroll down to **Settings CAN**, tap it to open it, and set *Start CAN gateway* to *broadcast*. Set the *Destination Address* to your network's broadcast address, here 192.168.50.255. You can ignore the warning icon.
 
 <img src="assets/network2.png?raw=true" alt="Central Station 3 CAN settings page with broadcast enabled and the destination address set" width="710" height="442">
 
@@ -85,11 +87,11 @@ Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *D
 
 </details>
 
-**5. Check your data.** TrainControl imports your locomotives, which can take a moment. Your track diagram is on the second tab at the left. If the Central Station has none that TrainControl can read, a small editable sample opens instead.
+**5. Check your data.** TrainControl imports your locomotives, which can take a moment. At first, only one of them has a key, **Q**. You give the others a key in steps 6 and 7. Your track diagram is on the second tab at the left. If the Central Station has none that TrainControl can read, a small editable sample opens instead.
 
-**6. Drive.** Press **W**, then **Control+A**, and pick a locomotive that is on your tracks. It is now mapped to **W**, and you can run it. Use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power.
+**6. Drive.** Press **W**, then **Control+A**, and pick a locomotive that is on your tracks. It is now mapped to **W**, and you can run it. Use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power, and **Alt+G** turns it on again.
 
-**7. Map your other locomotives.** Click an empty key in the window and pick a locomotive for it.
+**7. Map your other locomotives.** On the first tab at the left, click an empty key and pick a locomotive for it.
 
 If something doesn't work, see [Troubleshooting](#troubleshooting).
 
@@ -127,7 +129,8 @@ The most important keys:
 | Up and down arrow | Faster and slower |
 | 1 to 0 | Set the speed, from stopped to full |
 | Left and right arrow | Change direction |
-| F1 to F24 | Toggle the locomotive's functions, such as lights and sounds |
+| Alt+0, or 0 on the number pad | Turn the lights (F0) on or off |
+| F1 to F24 | Turn the other functions, such as sounds, on or off |
 | Shift | Slow to a gentle stop |
 | Spacebar | Stop at once |
 | Enter | Stop all locomotives |
@@ -162,7 +165,7 @@ Also:
 * A warning triangle next to `Address` means that another locomotive uses it too. Click it to see which.
 * You can't edit a locomotive while autonomy is running, or while it is moving with the power on.
 * The `Locomotives` menu can also turn off all functions, turn on all lights, and copy your locomotives to another computer (`Export to CSV...` and `Import from CSV...`).
-* To change one function, right-click its button. With the track power off, the wrench on the large picture opens the locomotive's menu.
+* To change one function, right-click its button. With the track power off, point at the large picture to see a wrench, which opens the locomotive's menu.
 
 ### Track diagrams
 
@@ -179,7 +182,7 @@ You can also draw your own. Press `Edit` under the diagram. If the diagram comes
 
 **Drawing a new one.** Choose `Layouts` > `Create New Layout...` and pick a folder. The new layout starts with a small sample that you can change or delete. In the editor, the icons under `Page` add, duplicate, rename, delete and move pages, and the `Tools` menu has the rest, such as `Sort Pages by Name`.
 
-**Copying the one on your Central Station.** Choose `Layouts` > `Switch to Central Station Layout`, then `Download Central Station Layout Files...`. TrainControl saves the copy in a folder you choose and uses it from then on.
+**Copying the one on your Central Station.** Choose `Layouts` > `Download Central Station Layout Files...`. TrainControl saves the copy in a folder you choose and uses it from then on. If you have a layout of your own open, choose `Switch to Central Station Layout` first.
 
 **Opening one you already have.** Choose `Layouts` > `Open Layout...` and pick the folder with the layout files. There is an example in the `cs2_sample_layout` folder of this project. If you change the files outside TrainControl, choose `Locomotives` > `Sync Database w/ Central Station` to read them again.
 
@@ -217,7 +220,7 @@ Right-click a station and choose `Station Settings...` to choose what trains may
 
 <img src="assets/station_settings.png?raw=true" alt="The Station Settings window for a station called Bramley, with its name, what trains may do there, which sides trains may arrive from, side by side, and a picture of the station" width="731">
 
-If a train stays where it is, `Why Not Moving?` in the autonomy editor shows where it can go, and what keeps it from the other stations.
+If a train stays where it is, stop autonomy and use `Why Not Moving?` in the autonomy editor. It shows where the train can go, and what keeps it from the other stations.
 
 <img src="assets/automation/08-why-not-moving.png?raw=true" alt="Why Not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them drawn in yellow, while Thornbury, where ICE 3 is standing, is marked gray" width="800">
 
@@ -262,21 +265,21 @@ The `Signals & Switches` tab has a key for each of the 2,048 digital addresses, 
 
 See how long each locomotive has run, and how much your trains ran each day.
 
-<img src="assets/stats23.png?raw=true" alt="Locomotive usage statistics in TrainControl, showing runtime per locomotive over the past 30 days" width="792">
+<img src="assets/stats23.png?raw=true" alt="Locomotive usage statistics in TrainControl, listing how long each locomotive has run in total and today, and when it first and last ran" width="792">
 
 ### Updates and backups
 
 **Updating.** When there is a new version, the `Help` menu shows a "*" and the item `Download Update`, which downloads and installs it for you. You can also replace `TrainControl.jar` with the new file yourself. Make a backup first.
 
-**Making a backup.** Choose `File` > `Back Up TrainControl Data...`. This saves one zip file in the `tc_backup` folder, next to TrainControl, with your locomotives and their pictures, letter keys, routes, track diagrams and autonomy setups. If your track diagram is on the Central Station, TrainControl offers to download it first, so that it is included. With a CS3, the Central Station's own locomotives, routes and accessories are saved too.
+**Making a backup.** Choose `File` > `Back Up TrainControl Data...`. This saves one zip file in the `tc_backup` folder, next to TrainControl, with your locomotives and their pictures, letter keys, routes, track diagrams and autonomy setups. If your track diagram is on the Central Station, TrainControl offers to add a copy of it. With a CS3, this copy also has the Central Station's own locomotives, routes and accessories. TrainControl does not put this copy back when you restore the backup.
 
-**Going back to a backup, or moving to another computer.** Choose `File` > `Restore from Backup...` and pick the zip file. TrainControl shows what will be replaced, saves what you have now as a backup whose name ends in `before-restore`, restores the backup, and closes. Start it again to go on. To undo the restore, restore the `before-restore` file.
+**Going back to a backup, or moving to another computer.** Choose `File` > `Restore from Backup...` and pick the zip file. TrainControl shows what will be replaced, saves what you have now as a backup whose name ends in `before-restore`, restores the backup, and closes. Start it again to go on. To undo the restore, restore the `before-restore` file. Your choices in the `Preferences` menu are not in the backup, so set them again on another computer.
 
 ### Other features
 
 * The lower right of the main window shows how quickly the Central Station answers.
 * The `Log` tab lists what happened. You can search it, and show only information, warnings or errors.
-* `Preferences` > `Hide Hover Tooltips` hides tooltips and the shortcut keys in menus.
+* `Preferences` > `Hide Hover Tooltips` hides the tips and shortcut keys in menus.
 
 ## What's new in 3.1
 
@@ -334,8 +337,6 @@ Close TrainControl, unzip the backup next to `TrainControl.jar`, and start Train
 ### Java and Python API
 
 TrainControl implements the Marklin CAN protocol, so you can control the whole layout from your own Java programs ([see the API](AutomationAPI.md)) or [Python (Jython) scripts](src/org/traincontrol/examples/traincontrol_python_example.py).
-
-**Firewall.** TrainControl receives on UDP port 15730, sends to the Central Station on port 15731 (UDP, and TCP with a CS3), and reads its data over HTTP (port 80).
 
 ### Building from source
 
@@ -416,8 +417,8 @@ Close the other TrainControl window. If there is none, end the Java process or r
 
 * Check that the Central Station has finished starting.
 * Make sure that both are on the same network. Guest Wi-Fi networks are usually isolated.
-* Enter the address yourself, as in [step 3](#getting-started). If the Central Station shows none, look in your router's list of connected devices.
-* If it worked before, your router may have assigned a new address. Change it under `File` > `Change Central Station IP Address...`. To prevent this, reserve the address in your router or set a static one.
+* Enter the address yourself. Your router's list of connected devices shows it.
+* If it worked before, your router may have assigned a new address. Press `OK`, then press `Auto-Detect` or enter the new address. To prevent this, set a fixed address on the Central Station, as in [step 3](#getting-started).
 
 #### A warning says that no CAN messages have been detected
 
@@ -430,9 +431,15 @@ TrainControl received nothing from the Central Station for 15 seconds.
 #### The firewall blocks TrainControl
 
 * **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`.
-* **Other firewalls:** allow Java, or the [ports TrainControl uses](#java-and-python-api).
+* **Other firewalls:** allow Java, or the ports TrainControl uses. It receives on UDP port 15730, sends to the Central Station on port 15731 (UDP, and TCP with a CS3), and reads its data over HTTP (port 80).
 
 ### Your data and trains
+
+#### A locomotive does not move
+
+* Turn on the track power: press `ON` at the upper right, or Alt+G.
+* Check that the right locomotive is shown at the right of the window. If not, press its letter.
+* Try to drive it from the Central Station. If it does not move there either, check its address and the track.
 
 #### A small sample opens instead of my track diagram
 

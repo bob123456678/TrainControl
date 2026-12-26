@@ -339,7 +339,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns extends WindowPerClaimTest
 
             for (List<Edge> path : (List<List<Edge>>) Reflect.get(options.getClass(), options, "shown"))
             {
-                boolean clear = MainWindow.call(ui, "whyThisPathCannotBeTaken", railway(), path, train) == null;
+                boolean clear = railway().routes().whyItCannotFit(path, train) == null;
 
                 for (Edge e : path) clear &= e.getStart() == point || !taken.contains(e.getStart()) && !taken.contains(e.getEnd());
 

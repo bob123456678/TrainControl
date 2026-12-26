@@ -18,22 +18,22 @@ TrainControl pozwala sterować makietą kolejową z komputera. To bezpłatny pro
 
 * Märklin Central Station 2, 3 lub 3 Plus. Schemat torów z Central Station 3 można zaimportować, jeśli jej oprogramowanie ma wersję 2.5.0 lub nowszą.
 * Komputer w tej samej sieci, podłączony kablem lub przez Wi-Fi.
-* Java 8 lub nowsza. Zalecamy wersję 21.
+* Java 8 lub nowsza. Zalecamy wersję 8.
 * Do automatycznej jazdy także czujniki s88 i cyfrowe rozjazdy.
 
 ## Pobieranie
 
-1. Zainstaluj Javę, na przykład bezpłatną [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Zostaw domyślne opcje instalatora.
+1. Zainstaluj Javę 8 ze strony [java.com](https://www.java.com/download/). Do użytku osobistego jest bezpłatna. Zostaw domyślne opcje instalatora.
 2. Pobierz [najnowszy plik `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) i umieść go w osobnym folderze. TrainControl zapisuje tam również swoje dane.
 
 ## Pierwsze kroki
 
 1. **Sprawdź, czy tory są wolne.** Przy uruchomieniu TrainControl włącza zasilanie torów. Można to później zmienić w menu `Preferencje` > `Uruchamianie`.
-2. **Uruchom program.** Kliknij dwukrotnie plik `TrainControl.jar`. Jeśli zapora systemu Windows zapyta o zgodę, zezwól programowi Java na dostęp w sieciach prywatnych.
-3. **Połącz się.** Naciśnij `Wykryj automatycznie` albo wpisz adres IP Central Station.
+2. **Uruchom program.** Kliknij dwukrotnie plik `TrainControl.jar`. Jeśli zapora systemu Windows zapyta o zgodę, zezwól programowi Java na dostęp w sieciach prywatnych. Okno TrainControl pozostaje przed innymi oknami. Można to wyłączyć w menu `Preferencje` > `Okno zawsze na wierzchu`.
+3. **Połącz się.** Naciśnij `Wykryj automatycznie` albo wpisz adres IP Central Station. Zalecamy ustawienie w Central Station stałego adresu IP. Bez niego router może przydzielić jej nowy adres. TrainControl zapyta wtedy o adres ponownie przy uruchomieniu i za każdym razem trzeba nacisnąć `Wykryj automatycznie`.
 4. **Włącz rozgłaszanie CAN (broadcast) w Central Station.** Bez tego ustawienia TrainControl nie wie, co zmienia się na makiecie. [Przewodnik po angielsku](../../Readme.md#download-and-run-traincontrol) pokazuje je na zrzutach ekranu. Potem uruchom TrainControl ponownie.
-5. **Ruszaj.** Naciśnij **W**, następnie **Ctrl+A** i wybierz lokomotywę, która stoi na torach. Prędkość zmienia się strzałkami w górę i w dół, a kierunek jazdy strzałkami w lewo i w prawo. Spacja od razu zatrzymuje lokomotywę, a **Esc** wyłącza zasilanie torów.
-6. **Przypisz pozostałe lokomotywy.** Kliknij wolny klawisz w oknie i wybierz lokomotywę.
+5. **Ruszaj.** Naciśnij **W**, następnie **Ctrl+A** i wybierz lokomotywę, która stoi na torach. Prędkość zmienia się strzałkami w górę i w dół, a kierunek jazdy strzałkami w lewo i w prawo. Spacja od razu zatrzymuje lokomotywę, a **Esc** wyłącza zasilanie torów. **Alt+G** włącza je z powrotem.
+6. **Przypisz pozostałe lokomotywy.** Na początku tylko jedna lokomotywa ma swój klawisz: **Q**. Dla każdej następnej kliknij wolny klawisz w oknie i wybierz lokomotywę.
 
 TrainControl używa języka ustawionego w systemie.
 

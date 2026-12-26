@@ -201,7 +201,7 @@ public final class PathLocks
             }
             else
             {
-                owner.control.logf(
+                owner.logStep(
                     "autolayout.infoConfiguringAccessory",
                     acc.getName(),
                     state.toString().toLowerCase()

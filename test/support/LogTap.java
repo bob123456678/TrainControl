@@ -3,6 +3,8 @@ package support;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
+import java.util.regex.Pattern;
+import org.traincontrol.util.I18n;
 
 /**
  * A log handler that keeps each record's message, for a test that reads what the program logged.  The caller adds it
@@ -66,6 +68,17 @@ public final class LogTap extends Handler
     @Override
     public void close()
     {
+    }
+
+    /** Whether a line is the message of `key`, whatever its arguments. */
+    public static boolean says(String text, String key)
+    {
+        String[] parts = I18n.f(key, "\u0001", "\u0001", "\u0001", "\u0001").split("\u0001", -1);
+        StringBuilder regex = new StringBuilder("(?s)");
+
+        for (int i = 0; i < parts.length; i++) regex.append(i > 0 ? ".*" : "").append(Pattern.quote(parts[i]));
+
+        return text.matches(regex.toString());
     }
 
     /** Keeps what the model logs from now on, for {@link #logged}; opening a window through `SandboxedWindow` does it. */
