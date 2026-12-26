@@ -16290,7 +16290,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
-            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over))
+            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over, going))
             {
                 if (from == null) this.layoutFileActions.deleteConfirmedPage(going, null);
                 else from.stepOutFor(() -> this.layoutFileActions.deleteConfirmedPage(going, from));

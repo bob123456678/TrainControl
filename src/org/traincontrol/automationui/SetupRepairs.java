@@ -41,7 +41,7 @@ public final class SetupRepairs
         final Map<File, List<String>> read = Collections.synchronizedMap(new LinkedHashMap<>());
         /** Per setup folder out of reach at a rename (D224's held folder), the repairs all its configurations lack. */
         final Map<File, List<String[]>> folders = Collections.synchronizedMap(new LinkedHashMap<>());
-        /** Per setup file a page edit or the exit could not write, what it is to say, read in its place (OB-777). */
+        /** Per setup file a save could not write, what it is to say, read in its place (OB-777). */
         final Map<File, JSONObject> unsaved = Collections.synchronizedMap(new LinkedHashMap<>());
     }
     /** Uses a window's record of what its files lack (see `Lacking`); null keeps this store's own. */
@@ -50,10 +50,13 @@ public final class SetupRepairs
         if (record != null) owner.lacking = record;
     }
 
-    /** After a save that stopped partway: every read takes the setup as it is in memory, until written (OB-777). */
-    public void keepUnsaved()
+    /**
+     * After a save that stopped partway: every read takes the setup as it is in memory, until written (OB-777).  False
+     * when the last save wrote everything.
+     */
+    public boolean keepUnsaved()
     {
-        if (!owner.stoppedPartway) return;
+        if (!owner.stoppedPartway) return false;
         JSONObject now = owner.snapshotSetup(), configurations = now.getJSONObject("configurations");
         owner.lacksNothing(true);
         owner.lacking.unsaved.put(owner.setupFile(),
@@ -63,6 +66,14 @@ public final class SetupRepairs
             owner.lacking.unsaved.put(owner.configurationFile(name),
                 configurations.getJSONObject(name).put("name", name));
         }
+        return true;
+    }
+    /** The files a save writes. */
+    public List<File> files()
+    {
+        List<File> out = new ArrayList<>(Collections.singletonList(owner.setupFile()));
+        for (String name : owner.configurations.keySet()) out.add(owner.configurationFile(name));
+        return out;
     }
     /** Whether a file of this setup still lacks what `keepUnsaved` kept. */
     public boolean hasUnsaved()
@@ -156,11 +167,12 @@ public final class SetupRepairs
         }
         return out;
     }
-    /** Those of these configurations whose files `record` says lack a repair. */
+    /** Those of these configurations whose files `record` says lack a repair, or all of the setup as it is. */
     public List<String> lacking(Lacking record, List<String> configurations)
     {
         List<String> out = new ArrayList<>(configurations);
-        out.removeIf(name -> !record.files.containsKey(owner.configurationFile(name)));
+        out.removeIf(name -> !record.files.containsKey(owner.configurationFile(name))
+            && !record.unsaved.containsKey(owner.configurationFile(name)));
         return out;
     }
 

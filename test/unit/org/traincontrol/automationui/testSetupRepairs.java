@@ -175,7 +175,8 @@ public class testSetupRepairs
      * write of each file; a renamed or deleted configuration takes its own with it (OB-777).
      *
      * MUTATION: in `ConfigurationFiles.renameConfiguration` or `deleteConfiguration`, leave out `unsaved.remove`; in
-     * `keepUnsaved`, keep without asking `stoppedPartway`; and this fails.
+     * `keepUnsaved`, keep without asking `stoppedPartway`, or leave `activeConfiguration` out, and the first
+     * configuration is the one in use; and this fails.
      */
     @Test
     public void testWhatAPageEditCouldNotWriteIsReadUntilItIsWritten() throws Exception
@@ -191,6 +192,7 @@ public class testSetupRepairs
             store.configurations.put("Night", naming("Old"));
             store.setActiveConfiguration("Main");
             store.save();
+            store.setActiveConfiguration("Night");
             store.repairs().keepUnsaved();
             assertFalse(store.repairs().hasUnsaved(), "a save that wrote everything left something kept");
 
@@ -199,12 +201,15 @@ public class testSetupRepairs
             store.stoppedPartway = true;
             store.repairs().keepUnsaved();
             assertEquals(SetupRepairs.layoutsLacking(record), Collections.singleton(layout));
+            assertEquals(store.repairs().lacking(record, Arrays.asList("Main", "Spare")),
+                Collections.singletonList("Main"), "a rename's own message takes a file kept whole for one written");
 
             AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
             read.repairs().shareLacking(record);
             read.load();
             assertEquals(read.snapshotSetup().toString(), store.snapshotSetup().toString(), "what the next read takes");
             assertTrue(read.getConfiguration("Main").toString().contains("New"), "the read took the file");
+            assertEquals(read.getActiveConfiguration(), "Night", "the configuration in use");
 
             read.configurationFiles().renameConfiguration("Main", "Day");
             read.configurationFiles().deleteConfiguration("Night");

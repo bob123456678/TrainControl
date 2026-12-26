@@ -529,6 +529,49 @@ public class testRestoreFromBackup
     }
 
     /**
+     * What a save of the setup could not write is written before the backup a restore takes first, as that exit saves
+     * nothing: while the file is held it is asked about (OB-777).
+     *
+     * MUTATION: leave `writeRenamesBeforeExit` out of `RestoreAction.restoreFromBackup`, and nothing is asked.
+     */
+    @Test(timeOut = 180000)
+    public void testARestoreWritesWhatWasKeptFirst() throws Exception
+    {
+        File archive = backUp(), setup = new File(sandbox.getFolder(), "config/autonomy/setup.json");
+        org.traincontrol.automationui.AutonomySession session = Components.onTheEventThread(ui::getAutonomySession);
+
+        Components.run(() -> session.save());
+
+        byte[] written = Files.readAllBytes(setup.toPath());
+        RandomAccessFile held = new RandomAccessFile(setup, "r");
+
+        Components.run(() ->
+        {
+            session.getStore().setTileLength(new org.traincontrol.automationui.TileGraph.TileKey("1 - Main", 2, 1), 9);
+            assertFalse(session.saveQuietly(), "precondition: the held setup was saved");
+        });
+
+        String notWritten = I18n.t("ui.exitSetupNotWritten");
+        int exits = guard.exits().size();
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.startsWith(notWritten)) closeQuietly(held);
+
+            return message.contains("\u2022") ? Answering.press(RESTORE) : Answering.pressAt(0);
+        }).choosing(archive))
+        {
+            pressInTheFileMenu("restoreData");
+            assertTrue(answering.awaitAsked(3, 120000), "the restore asked " + answering.asked());
+            assertTrue(answering.asked().get(1).startsWith(notWritten), "before its backup it asked " + answering.asked());
+            if (Components.waitFor(() -> guard.exits().size() > exits, 30000)) FaultWatch.takeExpected("no exit in a test");
+        }
+
+        assertFalse(Arrays.equals(DiskState.entriesOf(newBeforeRestore()).get(layout() + "/config/autonomy/setup.json"),
+            written), "the backup taken before the restore holds the setup without what was kept");
+    }
+
+    /**
      * A restore that stops part way (an icon cannot be written: the icon folder's name is taken by a file) says so,
      * names the backup of the data from before it, and closes TrainControl, as the data is already part replaced.
      *

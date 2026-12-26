@@ -420,7 +420,7 @@ public class testEveryLanguageFitsThePopups
                     throw new AssertionError("precondition: the setup was saved");
                 }), exits));
                 found.addAll(popup("popup-page-edit-held", language, m -> Answering.pressAt(0), null,
-                    later(() -> railway.ui.layoutFileActions().refusedForAHeldFile(railway.ui)), exits));
+                    later(() -> railway.ui.layoutFileActions().refusedForAHeldFile(railway.ui, null)), exits));
             }
             finally
             {

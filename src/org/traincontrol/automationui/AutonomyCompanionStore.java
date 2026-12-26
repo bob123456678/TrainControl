@@ -532,10 +532,14 @@ public class AutonomyCompanionStore
         // Parsed before anything is dropped too; a bare JSONException is unchecked and escapes the IOException catches.
         Map<String, JSONObject> loaded = new LinkedHashMap<>();
 
-        File[] files = folder().listFiles();
+        File[] there = folder().listFiles();
 
-        if (files != null)
+        if (there != null)
         {
+            // With those kept that have no file yet
+            Set<File> files = new LinkedHashSet<>(Arrays.asList(there));
+            for (File kept : SetupRepairs.unsavedFiles(lacking)) if (folder().equals(kept.getParentFile())) files.add(kept);
+
             for (File file : files)
             {
                 String name = file.getName();
