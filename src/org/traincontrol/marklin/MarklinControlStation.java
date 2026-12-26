@@ -451,7 +451,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.logf("app.uititle", I18n.f("app.title", MarklinControlStation.versionForDisplay()));
         this.logf("log.restoring");
 
-        // Restore state
+        // Restore state, the window's too, once a file a killed save took away is back
+        Util.sweepStaleStaging(new File(Util.dataPath("")).getAbsoluteFile());
+
         for (MarklinSimpleComponent c : this.restoreState(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)))
         {            
             if (c.getLocType() != null)
@@ -600,6 +602,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
                 try
                 {
+                    for (String saved : new String[] {"config", "config/gleisbilder", "config/autonomy"})
+                    {
+                        Util.sweepStaleStaging(new File(overrideLayoutPath, saved));
+                    }
+
                     // syncLayouts replaces the pages in use itself, once it has read others
                     payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();

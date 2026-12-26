@@ -354,7 +354,7 @@ public class Util
 
         // Each archive has a name of its own, so writeAtomically's sweep never meets a killed backup's staging file;
         // the backup folder, ours alone, is swept of every one
-        if (parent != null && BACKUP_FOLDER.equals(parent.getName())) sweepStaleStaging(parent, ".*");
+        if (parent != null && BACKUP_FOLDER.equals(parent.getName())) sweepStaleStaging(parent);
 
         // Staged, so a backup cut off part way leaves nothing under the archive's name
         try
@@ -539,7 +539,7 @@ public class Util
     private static void replaceInSteps(File staging, File target) throws IOException
     {
         // Not by REPLACE_EXISTING: it deletes the target, which is gone if the move then fails.  A kill midway leaves the
-        // old contents in `.part.old`.
+        // old contents in `.part.old`, which `putBack` returns.
         boolean replaces = target.exists();
         File old = new File(staging.getPath() + ".old");
 
@@ -611,23 +611,61 @@ public class Util
     /** How old a staging file no write owns must be before the next write of its target takes it as a killed write's. */
     private static final long STALE_STAGING_MS = 60_000;
 
+    /** Sweeps a folder of what killed writes left, before its files are read: `sweepStaleStaging`, for every target. */
+    public static void sweepStaleStaging(File folder)
+    {
+        sweepStaleStaging(folder, ".*");
+    }
+
     /**
-     * Deletes the staging files a killed write left for targets matching the pattern `target`: a minute old, owned by
-     * no write.
+     * Clears what killed writes left for targets matching the pattern `target`, and no write owns: a file one took away
+     * and did not replace is put back, the newest contents first (OB-811), and the rest is deleted once a minute old.
      */
     private static void sweepStaleStaging(File folder, String target)
     {
-        File[] left = folder.listFiles((at, name) -> name.matches(target + "\\.tmp\\d+\\.part"));
+        File[] left = folder.listFiles((at, name) -> name.matches(target + "\\.tmp\\d+\\.part(\\.old)?"));
 
         if (left == null) return;
 
+        java.util.Arrays.sort(left, java.util.Comparator.comparingLong(File::lastModified).reversed()
+            .thenComparing(File::getName));
+
         for (File one : left)
         {
+            if (stagingInProgress.stream().anyMatch(mine -> one.getName().startsWith(mine.getName()))) continue;
+
             // Litter, not data: retried at the next write
-            if (!stagingInProgress.contains(one) && System.currentTimeMillis() - one.lastModified() > STALE_STAGING_MS)
-            {
-                one.delete();
-            }
+            if (!putBack(one) && System.currentTimeMillis() - one.lastModified() > STALE_STAGING_MS) one.delete();
+        }
+    }
+
+    /** Gives a killed `replaceInSteps`'s file its name again, if the target is gone; whether the sweep leaves it alone. */
+    private static boolean putBack(File left)
+    {
+        // The new contents are whole once the old ones are aside
+        File target = new File(left.getPath().replaceFirst("\\.tmp\\d+\\.part(\\.old)?$", ""));
+
+        if (target.exists() || !left.getName().endsWith(".old") && !new File(left.getPath() + ".old").exists()) return false;
+
+        try
+        {
+            // Another TrainControl may be between its two moves just now
+            Thread.sleep(200);
+
+            Files.move(left.toPath(), target.toPath());
+
+            return true;
+        }
+        catch (IOException stays)
+        {
+            // Kept for a later sweep while the file is missing
+            return !target.exists();
+        }
+        catch (InterruptedException stop)
+        {
+            Thread.currentThread().interrupt();
+
+            return true;
         }
     }
 
