@@ -219,7 +219,8 @@ public class LayoutPageEdit
             }
             catch (java.io.IOException e)
             {
-                // The rekey stands in memory either way; failing to write it must not stop the rename.
+                // The rekey stands in memory, where the caller keeps it for the next read (`SetupRepairs.keepUnsaved`);
+                // failing to write it must not stop the rename.
                 if (log != null) log.log(e);
             }
         }

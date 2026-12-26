@@ -514,14 +514,11 @@ public class AutonomyCompanionStore
         }
 
         // Read and parse BEFORE anything is thrown away: a failed load must leave the setup as it was.
-        String contents = new String(
-            Files.readAllBytes(setupFile().toPath()), StandardCharsets.UTF_8);
-
         JSONObject root;
 
         try
         {
-            root = new JSONObject(contents);
+            root = read(setupFile());
         }
         catch (JSONException e)
         {
@@ -549,8 +546,7 @@ public class AutonomyCompanionStore
 
                 try
                 {
-                    configuration = new JSONObject(
-                        new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+                    configuration = read(file);
                 }
                 catch (JSONException e)
                 {
@@ -622,9 +618,20 @@ public class AutonomyCompanionStore
         lacking.read.put(folder(), new ArrayList<>(configurations.keySet()));
     }
 
+    /** What a file of the setup says: what could not be written into it, while that waits (OB-777), else its text. */
+    private JSONObject read(File file) throws IOException
+    {
+        JSONObject unsaved = lacking.unsaved.get(file);
+        return new JSONObject(unsaved != null ? unsaved.toString()
+            : new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+    }
+
+    /** Whether the last save stopped partway, so what it did not write is in memory alone. */
+    boolean stoppedPartway;
     /** Writes the setup and every configuration through Util.writeAtomically, so no half-written file is left. */
     public void save() throws IOException
     {
+        stoppedPartway = true;
         unwritten.clear();
         unwritten.addAll(configurations.keySet());
         if (!isUsable()) throw new IOException(I18n.t(ERROR_NOT_LOCAL));
@@ -649,6 +656,7 @@ public class AutonomyCompanionStore
         }
         // Every configuration the folder has is written: a file that is not one of them is gone
         lacksNothing(false);
+        stoppedPartway = false;
         lacking.read.put(folder(), new ArrayList<>(configurations.keySet()));
     }
 
@@ -658,6 +666,10 @@ public class AutonomyCompanionStore
         synchronized (lacking.files)
         {
             lacking.files.keySet().removeIf(file -> folder().equals(file.getParentFile()));
+        }
+        synchronized (lacking.unsaved)
+        {
+            lacking.unsaved.keySet().removeIf(file -> folder().equals(file.getParentFile()));
         }
         if (all) lacking.folders.remove(folder());
     }
@@ -1890,6 +1902,7 @@ public class AutonomyCompanionStore
         pageIdConflicts.clear();
         configurations.clear();
         activeConfiguration = null;
+        stoppedPartway = false;
     }
 
     File folder()
@@ -1933,6 +1946,7 @@ public class AutonomyCompanionStore
                 out.write(bytes);
             }
         });
+        lacking.unsaved.remove(target);
     }
 
     // captions

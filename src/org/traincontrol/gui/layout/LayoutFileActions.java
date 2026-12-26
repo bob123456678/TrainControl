@@ -173,8 +173,10 @@ public final class LayoutFileActions
                 this.ui.getModel().log(e);
             }
 
-            this.ui.layoutEditingComplete(from == null ? null
-                : () -> from.arriveOn(String.valueOf(this.ui.shownPage())));
+            refreshAfterAPageEdit(over, () ->
+            {
+                if (from != null) from.arriveOn(String.valueOf(this.ui.shownPage()));
+            });
 
             arriving = true;
         }
@@ -526,6 +528,7 @@ public final class LayoutFileActions
             return;
         }
 
+        if (refusedForAHeldFile(over)) return;
         final Runnable work = () -> combineOnAWorker(from, combined, pages, editor);
 
         if (editor == null) work.run();
@@ -554,6 +557,8 @@ public final class LayoutFileActions
     private void combineOnAWorker(final String from, final String combined, final List<String> pages,
         final DiagramEditing editor)
     {
+        final Component over = editor == null ? this.ui.frame() : editor.frame();
+
         // On a worker, because it parses every page twice
         new Thread(() ->
         {
@@ -564,7 +569,7 @@ public final class LayoutFileActions
                 // Asked before the new page is written (FR-018), as the delete path does: a Cancel at the index write
                 // would leave a page nothing references.
                 Collection<String> keepAbsent = this.ui.settleTheAbsentPages(
-                    this.ui.getModel().getLayoutList(), null, null, editor == null ? this.ui.frame() : editor.frame());
+                    this.ui.getModel().getLayoutList(), null, null, over);
 
                 if (keepAbsent == null) return;
 
@@ -581,7 +586,7 @@ public final class LayoutFileActions
 
                 fillCombinedPage(combined, pages);
 
-                SwingUtilities.invokeLater(() -> this.ui.layoutEditingComplete(() ->
+                SwingUtilities.invokeLater(() -> refreshAfterAPageEdit(over, () ->
                 {
                     this.ui.showPage(combined);
                     this.ui.repaintLayout();
@@ -599,7 +604,7 @@ public final class LayoutFileActions
                 this.ui.getModel().log(ex);
 
                 SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(editor == null ? this.ui.frame() : editor.frame(),
+                    JOptionPane.showMessageDialog(over,
                         I18n.f("layout.ui.errorSavingLayoutWithMessage", ex.getMessage())));
             }
             finally
@@ -737,6 +742,54 @@ public final class LayoutFileActions
         return false;
     }
 
+    /** How long a page edit waits for a file another program holds before it is refused, in milliseconds. */
+    private static final long HELD_FILE_MS = 2000;
+
+    /**
+     * True, and said over `over`, when another program holds a file a page edit may write, or it is read-only (OB-777):
+     * asked last, before anything is written or an editor steps aside.
+     */
+    public boolean refusedForAHeldFile(Component over)
+    {
+        File config = new File(this.ui.localLayoutPath(), "config");
+        List<File> written = new ArrayList<>(Collections.singletonList(new File(config, "gleisbild.cs2")));
+        for (String folder : new String[] {"gleisbilder", "autonomy"})
+        {
+            File[] there = new File(config, folder).listFiles((at, name) -> name.endsWith(".cs2")
+                || name.endsWith(".json"));
+            if (there != null) Collections.addAll(written, there);
+        }
+
+        java.nio.file.FileSystemException why = Util.whyNotReplaceable(written, HELD_FILE_MS);
+        if (why == null) return false;
+        boolean denied = why instanceof java.nio.file.AccessDeniedException;
+        warn(over, I18n.f(denied ? "layout.ui.errorFileReadOnly" : "layout.ui.errorFileInUse",
+            denied ? why.getFile() : new File(why.getFile()).getName()));
+        return true;
+    }
+
+    private void warn(Component over, String message)
+    {
+        Dialogs.option(over, this.ui.frame(), message, I18n.t("ui.main.toolbar.modifyLayout"), JOptionPane.DEFAULT_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, null);
+    }
+
+    /** Refreshes, then runs `after`; an autonomy setup left unsaved is read as kept, and said over `over` (OB-777). */
+    private void refreshAfterAPageEdit(final Component over, final Runnable after)
+    {
+        AutonomySession edited = this.ui.autonomySession();
+        if (edited != null) edited.getStore().repairs().keepUnsaved();
+        this.ui.layoutEditingComplete(() ->
+        {
+            after.run();
+            AutonomySession now = this.ui.autonomySession();
+            if (now != null && now.getStore().repairs().hasUnsaved())
+            {
+                SwingUtilities.invokeLater(() -> warn(over, I18n.t("layout.ui.infoSetupKeptUntilSaved")));
+            }
+        });
+    }
+
     /** What a page edit does once it is allowed: true when it wrote the layout, false when the user stopped it. */
     private interface PageEdit
     {
@@ -753,6 +806,7 @@ public final class LayoutFileActions
     {
         final Component over = from == null ? this.ui.frame() : from.frame();
 
+        if (refusedForAHeldFile(over)) return;
         final Runnable work = () ->
         {
             boolean arriving = false;
@@ -761,7 +815,7 @@ public final class LayoutFileActions
             {
                 if (edit.write())
                 {
-                    this.ui.layoutEditingComplete(() ->
+                    refreshAfterAPageEdit(over, () ->
                     {
                         // Posted, so it lands after the two below
                         if (from != null) from.arriveOn(editorShows);

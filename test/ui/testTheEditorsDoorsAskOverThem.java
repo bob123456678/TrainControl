@@ -1,8 +1,11 @@
 package ui;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
@@ -40,8 +43,7 @@ import support.RouteListDoors;
  */
 public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
 {
-    private Process holding;
-    private File letGo;
+    private FileChannel locked;
 
     @BeforeMethod
     public void openTheWindow() throws Exception
@@ -520,31 +522,32 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
         return door;
     }
 
-    /** Holds the layout index locked from a JVM of its own, as a sync client's lock does, so that reading it fails. */
-    private void lockTheIndex() throws Exception
+    /** Holds the layout index locked, as a sync client does, so that reading it fails. */
+    private void lockTheIndex() throws IOException
     {
-        File index = new File(sandbox.getFolder(), "config/gleisbild.cs2");
-
-        File ready = new File(sandbox.getFolder(), "ready");
-
-        letGo = new File(sandbox.getFolder(), "stop");
-
-        holding = new ProcessBuilder(new File(System.getProperty("java.home"), "bin/java").getPath(), "-cp",
-            System.getProperty("java.class.path"), "support.HoldsALock", index.getPath(), ready.getPath(), letGo.getPath())
-            .redirectErrorStream(true).redirectOutput(new File(sandbox.getFolder(), "holding.log")).start();
-
-        assertTrue(Components.waitFor(ready::isFile, PATIENCE_MS), "precondition: the index could not be locked");
+        locked = FileChannel.open(new File(sandbox.getFolder(), "config/gleisbild.cs2").toPath(),
+            StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_READ, ExtendedOpenOption.NOSHARE_WRITE,
+            ExtendedOpenOption.NOSHARE_DELETE);
     }
 
-    private void letTheIndexGo() throws Exception
+    /**
+     * Presses a page door and locks the index once the door has asked whether it can write its files (OB-777), before the
+     * work it posted meets it.
+     */
+    private void pressThenLockTheIndex(AbstractButton door)
     {
-        if (holding == null) return;
+        Components.run(() ->
+        {
+            door.doClick();
+            lockTheIndex();
+        });
+    }
 
-        java.nio.file.Files.write(letGo.toPath(), new byte[] {1});
+    private void letTheIndexGo() throws IOException
+    {
+        if (locked != null) locked.close();
 
-        holding.waitFor();
-
-        holding = null;
+        locked = null;
     }
 
     /**
@@ -591,17 +594,14 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             : I18n.f("layout.ui.errorSavingLayoutWithMessage", why.getMessage()));
     }
 
-    /** Delete Current Page from this button, answered Yes, on a page whose index cannot be read. */
-    private void assertDeleteMeetsTheIndex(AbstractButton door, Window over) throws Exception
+    /** The delete of a page whose index cannot be read, as its door does it once answered and past its check. */
+    private void assertDeleteMeetsTheIndex(Components.Action delete, Window over) throws Exception
     {
         lockTheIndex();
 
-        final String confirm = I18n.f("layout.ui.confirmDeleteLayoutPageAreYouSure", PAGE);
-
-        try (Answering answering = Answering.start(message -> confirm.equals(message)
-            ? Answering.press(I18n.t("ui.yes")) : null))
+        try (Answering answering = Answering.start(message -> null))
         {
-            Components.press(door);
+            Components.run(delete);
 
             assertTheIndexMessageOver(answering, over);
         }
@@ -623,7 +623,8 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     {
         openTheEditor();
 
-        assertDeleteMeetsTheIndex(onTheStrip("ui.main.toolbar.deleteCurrentPage"), editor);
+        assertDeleteMeetsTheIndex(() -> editor.stepOutFor(() -> ui.layoutFileActions().deleteConfirmedPage(PAGE,
+            editor)), editor);
     }
 
     /**
@@ -638,7 +639,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
 
         Components.settle();
 
-        assertDeleteMeetsTheIndex((AbstractButton) Reflect.get(TrainControlUI.class, ui, "deleteLayoutMenuItem"), ui);
+        assertDeleteMeetsTheIndex(() -> ui.layoutFileActions().deleteConfirmedPage(PAGE, null), ui);
     }
 
     private javax.swing.JComboBox<?> pageList() throws Exception
@@ -657,11 +658,9 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     {
         openTheEditor();
 
-        lockTheIndex();
-
         try (Answering answering = Answering.start(message -> null))
         {
-            Components.press(onTheStrip("ui.main.toolbar.duplicateCurrentPage"));
+            pressThenLockTheIndex(onTheStrip("ui.main.toolbar.duplicateCurrentPage"));
 
             assertTheIndexMessageOver(answering, editor);
         }
@@ -681,14 +680,12 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     {
         openTheEditor();
 
-        lockTheIndex();
-
         final String prompt = I18n.t("layout.ui.promptCombinedPageName");
 
         try (Answering answering = Answering.start(message -> message.startsWith(prompt)
             ? Answering.type("OB-324 combined") : Answering.pressAt(0)))
         {
-            Components.press(Components.withText(editor, I18n.t("layout.ui.menuCombineLinkedPages")));
+            pressThenLockTheIndex(Components.withText(editor, I18n.t("layout.ui.menuCombineLinkedPages")));
 
             assertTheIndexMessageOver(answering, editor);
         }
@@ -708,11 +705,9 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     {
         openTheEditor();
 
-        lockTheIndex();
-
         try (Answering answering = Answering.start(message -> null))
         {
-            Components.press(onTheStrip("layout.ui.tooltipMovePageDown"));
+            pressThenLockTheIndex(onTheStrip("layout.ui.tooltipMovePageDown"));
 
             assertTheIndexMessageOver(answering, editor);
         }
@@ -730,8 +725,6 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     {
         openTheEditor();
 
-        lockTheIndex();
-
         final String prompt = I18n.t("layout.ui.promptCombinedPageName");
 
         try (Answering answering = Answering.start(message ->
@@ -744,7 +737,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
             return Answering.type("OB-324 combined");
         }))
         {
-            Components.press(Components.withText(editor, I18n.t("layout.ui.menuCombineLinkedPages")));
+            pressThenLockTheIndex(Components.withText(editor, I18n.t("layout.ui.menuCombineLinkedPages")));
 
             assertIsTheIndexMessage(awaitTheIndexMessage(answering), ui);
         }

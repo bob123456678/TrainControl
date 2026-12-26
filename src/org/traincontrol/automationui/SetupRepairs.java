@@ -41,6 +41,8 @@ public final class SetupRepairs
         final Map<File, List<String>> read = Collections.synchronizedMap(new LinkedHashMap<>());
         /** Per setup folder out of reach at a rename (D224's held folder), the repairs all its configurations lack. */
         final Map<File, List<String[]>> folders = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Per setup file a page edit or the exit could not write, what it is to say, read in its place (OB-777). */
+        final Map<File, JSONObject> unsaved = Collections.synchronizedMap(new LinkedHashMap<>());
     }
     /** Uses a window's record of what its files lack (see `Lacking`); null keeps this store's own. */
     public void shareLacking(Lacking record)
@@ -48,6 +50,33 @@ public final class SetupRepairs
         if (record != null) owner.lacking = record;
     }
 
+    /** After a save that stopped partway: every read takes the setup as it is in memory, until written (OB-777). */
+    public void keepUnsaved()
+    {
+        if (!owner.stoppedPartway) return;
+        JSONObject now = owner.snapshotSetup(), configurations = now.getJSONObject("configurations");
+        owner.lacksNothing(true);
+        owner.lacking.unsaved.put(owner.setupFile(),
+            now.getJSONObject("shared").put("activeConfiguration", owner.activeConfiguration));
+        for (String name : configurations.keySet())
+        {
+            owner.lacking.unsaved.put(owner.configurationFile(name),
+                configurations.getJSONObject(name).put("name", name));
+        }
+    }
+    /** Whether a file of this setup still lacks what `keepUnsaved` kept. */
+    public boolean hasUnsaved()
+    {
+        return unsavedFiles(owner.lacking).stream().anyMatch(file -> owner.folder().equals(file.getParentFile()));
+    }
+    /** The files `record` keeps the text of (see `keepUnsaved`). */
+    public static List<File> unsavedFiles(Lacking record)
+    {
+        synchronized (record.unsaved)
+        {
+            return new ArrayList<>(record.unsaved.keySet());
+        }
+    }
     /** Notes in `record` that these configurations' files lack a repair. */
     public void lacks(Lacking record, List<String> configurations, String from, String to)
     {
@@ -89,7 +118,7 @@ public final class SetupRepairs
     {
         record.folders.computeIfAbsent(owner.folder(), k -> new ArrayList<>()).add(new String[] {from, to});
     }
-    /** The layout folders whose setups `record` says still lack a repair. */
+    /** The layout folders whose setups `record` says still lack a repair or a page edit. */
     public static Set<File> layoutsLacking(Lacking record)
     {
         Set<File> out = new LinkedHashSet<>();
@@ -98,6 +127,7 @@ public final class SetupRepairs
         {
             for (File file : record.files.keySet()) out.add(file.getParentFile().getParentFile().getParentFile());
         }
+        for (File file : unsavedFiles(record)) out.add(file.getParentFile().getParentFile().getParentFile());
         synchronized (record.folders)
         {
             for (File folder : record.folders.keySet()) out.add(folder.getParentFile().getParentFile());

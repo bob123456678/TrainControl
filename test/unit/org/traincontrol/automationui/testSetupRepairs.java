@@ -171,6 +171,59 @@ public class testSetupRepairs
     }
 
     /**
+     * What a page edit's save could not write is read in the files' place, by every store of the window's record, until a
+     * write of each file; a renamed or deleted configuration takes its own with it (OB-777).
+     *
+     * MUTATION: in `ConfigurationFiles.renameConfiguration` or `deleteConfiguration`, leave out `unsaved.remove`; in
+     * `keepUnsaved`, keep without asking `stoppedPartway`; and this fails.
+     */
+    @Test
+    public void testWhatAPageEditCouldNotWriteIsReadUntilItIsWritten() throws Exception
+    {
+        File layout = Files.createTempDirectory("setuprepairs").toFile();
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+
+        try
+        {
+            AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
+            store.repairs().shareLacking(record);
+            store.configurations.put("Main", naming("Old"));
+            store.configurations.put("Night", naming("Old"));
+            store.setActiveConfiguration("Main");
+            store.save();
+            store.repairs().keepUnsaved();
+            assertFalse(store.repairs().hasUnsaved(), "a save that wrote everything left something kept");
+
+            store.repairs().locomotiveRenamed("Old", "New");
+            store.setLinkName(new TileGraph.TileKey("Yard", 1, 1), "Kept");
+            store.stoppedPartway = true;
+            store.repairs().keepUnsaved();
+            assertEquals(SetupRepairs.layoutsLacking(record), Collections.singleton(layout));
+
+            AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
+            read.repairs().shareLacking(record);
+            read.load();
+            assertEquals(read.snapshotSetup().toString(), store.snapshotSetup().toString(), "what the next read takes");
+            assertTrue(read.getConfiguration("Main").toString().contains("New"), "the read took the file");
+
+            read.configurationFiles().renameConfiguration("Main", "Day");
+            read.configurationFiles().deleteConfiguration("Night");
+            assertEquals(SetupRepairs.unsavedFiles(record), Collections.singletonList(read.setupFile()),
+                "a configuration written, renamed or deleted is still kept");
+
+            read.save();
+            assertFalse(read.repairs().hasUnsaved(), "the save left something kept");
+        }
+        finally
+        {
+            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(layout.toPath()))
+            {
+                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
+            }
+        }
+    }
+
+    /**
      * Timetable entries an older build set aside come back after the entry each followed, first when it followed none,
      * and the list goes.
      *

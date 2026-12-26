@@ -1,5 +1,6 @@
 package org.traincontrol.util;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import java.awt.Desktop;
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -526,6 +527,57 @@ public class Util
         finally
         {
             stagingInProgress.remove(staging);
+        }
+    }
+
+    /**
+     * What keeps the first of these files that cannot be replaced from being so, asked again for `waitMs`; null when all
+     * can (OB-777).  Nothing is touched: a file opened for reading that shares nothing opens only while nobody else has
+     * it open.  An `AccessDeniedException` is a read-only file or no permission, any other a file another program holds.
+     * Only Windows keeps an open file from being replaced; elsewhere the option is not known and the file is free.
+     */
+    public static java.nio.file.FileSystemException whyNotReplaceable(Iterable<File> files, long waitMs)
+    {
+        final long until = System.nanoTime() + waitMs * 1_000_000;
+        for (File file : files)
+        {
+            for (java.nio.file.FileSystemException why = whyHeld(file); why != null; why = whyHeld(file))
+            {
+                if ((why instanceof java.nio.file.AccessDeniedException && !file.canWrite())
+                    || System.nanoTime() - until >= 0) return why;
+                try
+                {
+                    Thread.sleep(50);
+                }
+                catch (InterruptedException stop)
+                {
+                    Thread.currentThread().interrupt();
+                    return why;
+                }
+            }
+        }
+        return null;
+    }
+    private static java.nio.file.FileSystemException whyHeld(File file)
+    {
+        try (java.nio.channels.FileChannel alone = java.nio.channels.FileChannel.open(file.toPath(),
+            java.nio.file.StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_READ, ExtendedOpenOption.NOSHARE_WRITE,
+            ExtendedOpenOption.NOSHARE_DELETE))
+        {
+            return file.canWrite() ? null : new java.nio.file.AccessDeniedException(file.getPath());
+        }
+        catch (UnsupportedOperationException | java.nio.file.NoSuchFileException free)
+        {
+            return null;
+        }
+        catch (java.nio.file.FileSystemException held)
+        {
+            return held;
+        }
+        catch (IOException unknown)
+        {
+            // The write itself will say what is wrong
+            return null;
         }
     }
 

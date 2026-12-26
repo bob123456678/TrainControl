@@ -476,6 +476,11 @@ public final class AutonomyLifecycle
         // everything, and a re-download would drop every placement, home and setting made since the last save.
         ui.captureRunningLayout();
 
+        // What a page edit could not write is kept as it is now, with what was set since (OB-777)
+        if (run.autonomySession != null && run.autonomySession.getStore().repairs().hasUnsaved())
+        {
+            run.autonomySession.getStore().repairs().keepUnsaved();
+        }
         run.autonomySession = null;
 
         // The driver holds indexes derived from the old session and would light tiles from a stale graph.
@@ -833,11 +838,18 @@ public final class AutonomyLifecycle
         return I18n.f(quoted.size() == 1 ? "autosetup.ui.setupNamed" : "autosetup.ui.setupsNamed",
             I18n.andJoined(quoted));
     }
-    /** At exit, writes once more the setups renames left lacking; while one still lacks, asks Retry or Exit Anyway. */
+    /** At exit, writes once more what is still unwritten of the setups; while some is, asks Retry or Exit Anyway. */
     public void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
+        String path = ui.localLayoutPath();
+        // Where the trains stand too, if the exit's own save could not write it (OB-779); a rename's question covers it
+        if (run.autonomySession != null && path != null
+            && !SetupRepairs.layoutsLacking(lacking).contains(new File(path)))
+        {
+            run.autonomySession.getStore().repairs().keepUnsaved();
+        }
         // With the database unsaved, only log: the next start reads the old names, which the setups still have
-        if (!databaseSaved)
+        if (!databaseSaved && SetupRepairs.unsavedFiles(lacking).isEmpty())
         {
             logDroppedAtExit(Collections.emptyList());
             return;
@@ -845,7 +857,6 @@ public final class AutonomyLifecycle
         Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
         while (true)
         {
-            String path = ui.localLayoutPath();
             for (File layout : SetupRepairs.layoutsLacking(lacking))
             {
                 try
@@ -862,18 +873,23 @@ public final class AutonomyLifecycle
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
             routes.addAll(SetupRepairs.routesLacking(lacking));
-            if (left.isEmpty() && routes.isEmpty()) return;
+            // And the files a page edit or the exit could not write (OB-777)
+            List<File> pages = SetupRepairs.unsavedFiles(lacking);
+            if (left.isEmpty() && routes.isEmpty() && pages.isEmpty()) return;
             // Each kind's advice, said once when they share it: gone only when none of its files is there
             boolean gone = left.keySet().stream().noneMatch(File::exists);
-            boolean idsGone = routes.stream().map(File::new).noneMatch(File::exists);
+            List<String> files = new ArrayList<>(routes);
+            for (File page : pages) if (!files.contains(page.getPath())) files.add(page.getPath());
+            boolean filesGone = files.stream().map(File::new).noneMatch(File::exists);
             String said = left.isEmpty() ? ""
                 : "  " + I18n.t(gone ? "ui.exitRenamesFolderGone" : "ui.exitRenamesNotWritten");
-            if (!routes.isEmpty() && (left.isEmpty() || gone != idsGone))
+            if (!files.isEmpty() && (left.isEmpty() || gone != filesGone))
             {
-                said = "  " + I18n.t(idsGone ? "ui.exitFolderGoneThenRetry" : "ui.exitCloseThenRetry") + said;
+                said = "  " + I18n.t(filesGone ? "ui.exitFolderGoneThenRetry" : "ui.exitCloseThenRetry") + said;
             }
-            if (!routes.isEmpty()) said = I18n.t("route.ui.exitIdsNotWritten") + said;
-            List<String> lines = new ArrayList<>(routes);
+            if (!routes.isEmpty()) said = "  " + I18n.t("route.ui.exitIdsNotWritten") + said;
+            if (!pages.isEmpty()) said = I18n.t("ui.exitSetupNotWritten") + said;
+            List<String> lines = files;
             if (!lines.isEmpty() && !left.isEmpty()) lines.add("");
             lines.addAll(byFolder(left));
             if (JOptionPane.showOptionDialog(c, DetailsArea.message(said.trim(), lines),

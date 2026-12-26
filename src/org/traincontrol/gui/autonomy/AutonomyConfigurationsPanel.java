@@ -830,8 +830,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             // length comes up atomic, with the reason in the log.  This is the only door into `parseAuto` (OB-254).
             ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
 
-            // remembered for next start
-            save();
+            // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
+            save(!interactive && session().getStore().repairs().hasUnsaved());
 
             // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
             // jump to the diagram - in one place, shared with the startup resume
@@ -1658,6 +1658,11 @@ public class AutonomyConfigurationsPanel extends JPanel
     /** Saves the setup; false when it could not, which the user has been told. */
     private boolean save()
     {
+        return save(saveFailureSaid);
+    }
+    /** The same, `quietly` where something else tells the user that it could not. */
+    private boolean save(boolean quietly)
+    {
         try
         {
             // The reconciliation the save returns is SHOWN, not dropped: it reports what the save had to let go (a
@@ -1678,7 +1683,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (IOException e)
         {
-            if (!saveFailureSaid) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            if (!quietly) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
             return false;
         }
     }

@@ -6,6 +6,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.io.Closeable;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
@@ -2760,20 +2761,34 @@ public class testLeavingWithUnsavedWork extends EditedPages
         {
             final boolean rename = words[1].equals("rename"), fail = words[0].equals("fail");
 
-            // A file held open cannot be moved or written
-            try (RandomAccessFile held = !fail ? null : new RandomAccessFile(rename
-                    ? new File(sandbox.getFolder(), "config/gleisbild.cs2") : pageFile(editor.page()), "r");
+            final String page = editor.page();
+            final RandomAccessFile[] held = new RandomAccessFile[1];
+
+            try (Closeable letGo = () -> { if (held[0] != null) held[0].close(); };
                 Answering answering = Answering.start(message -> message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork"))
                     ? Answering.press(I18n.t(CANCEL)) : aboutThePage(message, "Renamed")))
             {
                 SwingUtilities.invokeLater(() ->
                 {
                     if (rename) ui.renamePageFromTheEditor(window);
+                    else if (fail) window.stepOutFor(() -> ui.layoutFileActions().deleteConfirmedPage(page, window));
                     else ui.deletePageFromTheEditor(window);
+
+                    // A file held open cannot be moved or written: taken once the door has asked for it (OB-777)
+                    try
+                    {
+                        if (fail) held[0] = new RandomAccessFile(rename ? new File(sandbox.getFolder(),
+                            "config/gleisbild.cs2") : pageFile(page), "r");
+                    }
+                    catch (java.io.IOException e)
+                    {
+                        throw new java.io.UncheckedIOException(e);
+                    }
                 });
-                assertTrue(answering.awaitAsked(2, 15000), step + ": " + answering.asked());
+                final int asks = fail && !rename ? 1 : 2;
+                assertTrue(answering.awaitAsked(asks, 15000), step + ": " + answering.asked());
                 Components.settle();
-                assertEquals(answering.asked().get(1).startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage").replace("{0}", "")),
+                assertEquals(answering.asked().get(asks - 1).startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage").replace("{0}", "")),
                     fail, step + ": " + answering.asked());
                 assertTrue(Components.waitFor(() -> !EditorWindow.isSwitching(window), 15000), "the editor did not arrive");
             }
