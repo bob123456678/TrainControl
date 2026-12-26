@@ -87,7 +87,7 @@ final class LaterSensors
             if (later.hasS88() && !under.contains(later.getS88())) ahead.putIfAbsent(later.getS88(), j + 1);
         }
     }
-    /** Reads the sensors ahead: a change counts once held; a clear begins again where not `watched` since the last. */
+    /** Reads the sensors ahead; a clear begins again where not `watched` since the last. */
     void look(boolean watched)
     {
         long now = clock.getAsLong();
@@ -96,7 +96,7 @@ final class LaterSensors
         {
             SensorReading r = readings.get(each.getKey());
             boolean occupied = isOccupied(each.getKey());
-            // With the option off a press is none, and none later either once the option is on
+            // With the option off a press is none, nor later once it is on
             if (r == null || r.occupied && !watched || occupied && !Layout.COUNT_LATER_SENSORS)
                 readings.put(each.getKey(), r = new SensorReading());
             if (r.isPress(now, occupied)) counted = Math.max(counted, each.getValue());
@@ -115,7 +115,7 @@ final class LaterSensors
         if (!seen) return NEXT;
         seen = false;
         SensorReading own = new SensorReading();
-        own.occupied = false; // its press may have begun before
+        own.occupied = false;
         for (; !over.getAsBoolean(); loc.delay(10))
         {
             look(true);
