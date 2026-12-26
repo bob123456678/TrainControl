@@ -170,6 +170,14 @@ public class testSetupRepairs
         }
     }
 
+    private static AutonomyCompanionStore sharing(SetupRepairs.Lacking record, File layout)
+    {
+        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
+        store.repairs().shareLacking(record);
+
+        return store;
+    }
+
     /**
      * What a page edit's save could not write is read in the files' place, by every store of the window's record, until a
      * write of each file; a renamed or deleted configuration takes its own with it (OB-777).
@@ -186,8 +194,7 @@ public class testSetupRepairs
 
         try
         {
-            AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-            store.repairs().shareLacking(record);
+            AutonomyCompanionStore store = sharing(record, layout);
             store.configurations.put("Main", naming("Old"));
             store.configurations.put("Night", naming("Old"));
             store.setActiveConfiguration("Main");
@@ -204,8 +211,7 @@ public class testSetupRepairs
             assertEquals(store.repairs().lacking(record, Arrays.asList("Main", "Spare")),
                 Collections.singletonList("Main"), "a rename's own message takes a file kept whole for one written");
 
-            AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
-            read.repairs().shareLacking(record);
+            AutonomyCompanionStore read = sharing(record, layout);
             read.load();
             assertEquals(read.snapshotSetup().toString(), store.snapshotSetup().toString(), "what the next read takes");
             assertTrue(read.getConfiguration("Main").toString().contains("New"), "the read took the file");
@@ -221,10 +227,7 @@ public class testSetupRepairs
         }
         finally
         {
-            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(layout.toPath()))
-            {
-                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
+            support.Trees.delete(layout);
         }
     }
 
@@ -243,8 +246,7 @@ public class testSetupRepairs
 
         try
         {
-            AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-            store.repairs().shareLacking(record);
+            AutonomyCompanionStore store = sharing(record, layout);
             store.configurations.put("Main", naming("Old"));
             store.save();
             store.repairs().locomotiveRenamed("Old", "Kept");
@@ -254,8 +256,7 @@ public class testSetupRepairs
             File file = store.configurationFile("Main");
             assertTrue(file.setLastModified(file.lastModified() + 60000), "precondition: the file could not be touched");
             assertTrue(store.setupFile().isFile(), "precondition: no setup file");
-            AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
-            read.repairs().shareLacking(record);
+            AutonomyCompanionStore read = sharing(record, layout);
             read.load();
             assertTrue(read.getConfiguration("Main").toString().contains("Kept"), "a file only touched won");
 
@@ -268,10 +269,7 @@ public class testSetupRepairs
         }
         finally
         {
-            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(layout.toPath()))
-            {
-                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
+            support.Trees.delete(layout);
         }
     }
 
