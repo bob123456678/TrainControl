@@ -84,8 +84,8 @@ neither holds Java.
 
 ### Layer 5: the features
 
-- `gui.autonomy` (25 files, 13,095 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
-  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,945, `TailCrossedPrompt` 1,304,
+- `gui.autonomy` (25 files, 12,622 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
+  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,350, `TailCrossedPrompt` 1,304,
   `AutonomyLifecycle` 1,156, `AutonomyLocomotiveStatus` 916.
 - `gui.autonomyeditor` (20 files, 15,907 lines): the autonomy editor and Station Settings.  `AutonomyEditorPanel`
   4,763, `StationSettingsWindow` 1,320, `StationSettingsForm` 1,235, `EditorTileMenus` 991.

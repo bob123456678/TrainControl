@@ -93,10 +93,9 @@ public class testWindowSetupHost
         host.captureRunningLayout();
         host.configurationRenamed("Evening", "Night");
         host.configurationDeleted();
-        host.configurationsChanged();
 
         assertTrue(calls().containsAll(Arrays.asList("captureRunningLayout", "autonomySetupRenamed[Evening, Night]",
-            "autonomySetupDeleted", "configurationsChanged")), calls().toString());
+            "autonomySetupDeleted")), calls().toString());
     }
 
     /**

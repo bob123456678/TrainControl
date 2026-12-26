@@ -271,9 +271,8 @@ public final class AutonomyLifecycle
         // No local copy, no setup (OB-254): the menu above is what such a layout gets.
         if (session == null) return;
 
+        // The home of the actions the Autonomy menu runs.
         if (autonomyViewerPanel == null) autonomyViewerPanel = ui.newAutonomyViewerPanel(session);
-
-        // Built but not shown: it stays as the home of the actions the Autonomy menu runs.
     }
 
     /** Shows or hides the tabs that only mean something with a valid autonomy layout loaded. */
@@ -1070,7 +1069,6 @@ public final class AutonomyLifecycle
 
                     if (actions == null || actions.refusedWhileRunning()) return;
 
-                    actions.setSelectedConfiguration(chosen);
                     actions.load(chosen, true);
 
                     ui.autonomyMenuActed();

@@ -3729,19 +3729,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             autonomyOverlayToggle != null && autonomyOverlayToggle.isOverlayShown());
     }
 
-    /** Shows the tab where locomotives are placed and autonomy is started; guarded like `setAutoTabEnabled`. */
-    public void showAutonomyRunTab()
-    {
-        if (this.KeyboardTab.getTabCount() <= 2 || !this.KeyboardTab.isEnabledAt(2)) return;
-
-        this.KeyboardTab.setSelectedIndex(2);
-
-        if (locCommandPanels.indexOfComponent(this.locCommandTab) >= 0)
-        {
-            this.locCommandPanels.setSelectedComponent(this.locCommandTab);
-        }
-    }
-
     /** Shows the settings tab for the whole setup, found by component as the inner tabs are reinserted on load. */
     public void showAutonomySettingsTab()
     {
@@ -3770,12 +3757,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public String whyEditingHoldsARun()
     {
         return RunGates.whyEditingHoldsARun(this);
-    }
-
-    @Override
-    public void configurationsChanged()
-    {
-        if (getAutonomyViewerPanel() != null) getAutonomyViewerPanel().refresh();
     }
 
     /** Loads a configuration quietly, as the Autonomy tab's choice; false without the tab. */

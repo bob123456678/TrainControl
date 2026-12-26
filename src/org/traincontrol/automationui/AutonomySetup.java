@@ -89,10 +89,6 @@ public final class AutonomySetup
         default void configurationDeleted()
         {
         }
-        /** After each configuration step: the window shows the configurations as they are now. */
-        default void configurationsChanged()
-        {
-        }
         /** Inside `write`: loads a configuration quietly, as the Autonomy tab's choice; false without a window. */
         default boolean load(String name, boolean imported)
         {
@@ -1004,10 +1000,6 @@ public final class AutonomySetup
                 {
                     refuse(ConfigurationFiles.nameRefused(e, named, null));
                     throw new UncheckedIOException(e);
-                }
-                finally
-                {
-                    host.configurationsChanged();
                 }
             });
         }
