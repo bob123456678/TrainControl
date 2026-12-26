@@ -479,9 +479,10 @@ public final class AutonomyLifecycle
         // everything, and a re-download would drop every placement, home and setting made since the last save.
         ui.captureRunningLayout();
 
-        // What the last save could not write is kept as it is now, and said (OB-777): posted twice, to come after what
-        // a page edit's refresh posts, its editor's return with it
-        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved())
+        // What the last save could not write is tried once more, else kept as it is now, and said (OB-777): posted twice,
+        // to come after what a page edit's refresh posts, its editor's return with it
+        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved()
+            && !run.autonomySession.saveQuietly())
         {
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> warn(ui.openLayoutEditorWindow(),
                 I18n.t("layout.ui.infoSetupKeptUntilSaved"))));

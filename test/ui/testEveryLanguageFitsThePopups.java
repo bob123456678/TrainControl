@@ -468,7 +468,9 @@ public class testEveryLanguageFitsThePopups
             try
             {
                 found.addAll(refusal("popup-setup-gone", language, false, I18n.t("autosetup.ui.folderNotFound"), unsaid));
-                // Held since the start: the read the refusal makes first finds it still away
+                // Held since the start, so with no save that failed: the read the refusal makes first finds it still away
+                Reflect.set(org.traincontrol.automationui.AutonomyCompanionStore.class, railway.session.getStore(),
+                    "stoppedPartway", false);
                 Reflect.set(MarklinControlStation.class, railway.model, "layoutFolderHeld",
                     railway.ui.localLayoutPath());
                 found.addAll(refusal("popup-setup-held-folder", language, false, I18n.t("autosetup.ui.fixFolderHeld"),
