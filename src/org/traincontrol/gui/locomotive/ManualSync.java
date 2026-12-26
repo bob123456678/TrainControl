@@ -29,10 +29,8 @@ import org.traincontrol.util.I18n;
 public final class ManualSync
 {
     /** What the answers need of the main window: the railway, a run, the rename. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        /** The railway the answers change. */
-        ViewListener getModel();
         /** Whether a run refuses the renames now, said over c. */
         boolean refuseWhileAutonomyRunning(Component c);
         /** Renames r's locomotive to the station's name over c (`renamed`); the outcome's log key. */
@@ -51,7 +49,6 @@ public final class ManualSync
         /** The operations a rename goes through, and the Locomotive Settings window while one is open. */
         LocomotiveActions locomotiveActions();
         LocomotiveSettingsWindow locomotiveSettings();
-        java.awt.Frame frame();
         /** The layout's folder, or null for the Central Station's layout. */
         String localLayoutPath();
     }

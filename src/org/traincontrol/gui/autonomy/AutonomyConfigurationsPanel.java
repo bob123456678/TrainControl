@@ -49,16 +49,12 @@ public class AutonomyConfigurationsPanel
         void captureRunningLayout();
         boolean carryTheTrainsAcross(Runnable load);
         DiagramTrainKeys diagramLocGestures();
-        AutonomySession getAutonomySession();
         String getConfigurationTheResetForgot();
-        org.traincontrol.model.ViewListener getModel();
-        boolean isAutonomyBusy();
         boolean isSetupNewerThanTheRunningLayout();
         void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
         void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
         boolean refuseUntilTheTrainsStop(Component source);
         boolean refusedWhileSomethingElseRuns();
-        void repaintLayout();
         RunningLayoutSync runningLayoutSync();
         void setupNewerThanTheRailway(boolean newer);
         void showFileExplorer(File path);

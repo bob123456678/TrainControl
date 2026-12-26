@@ -113,18 +113,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public static enum tool {MOVE, COPY};
 
     /** The window as the track editor sees it: the diagram's host, and what the editor asks of it besides. */
-    public interface Main extends DiagramHost
+    public interface Main extends DiagramHost, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        AutonomySession getAutonomySession();
         void autonomySetupChanged();
         void rebuildRunningLayoutFromSetup(Map<String, String[]> standingBefore);
         void standTheTrainsBack(Map<String, String[]> standing);
         Map<String, String[]> whereTheTrainsAre();
         void refreshStaticAutonomyLayer();
         String getEditedConfiguration();
-        boolean aRunHoldsTheSetup();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
-        void repaintLayout();
         void layoutEditingCompleteThen(Runnable after);
         void layoutEditingCompleteFromTheEditor();
         void addBlankPageFromTheEditor(LayoutEditor editor);

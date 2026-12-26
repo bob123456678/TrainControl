@@ -21,18 +21,14 @@ import org.traincontrol.util.I18n;
 public final class TimetableTab
 {
     /** What the tab and its entry menu ask of the main window; documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
-        org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession autonomySession();
         java.util.concurrent.ExecutorService autonomyRenderer();
-        java.awt.Frame frame();
         String getActiveDiagramConfiguration();
         Object getTimetableEntryAtCursor(java.awt.event.MouseEvent evt);
         int getTimetableIndexAtCursor(java.awt.event.MouseEvent evt);
         void prepareTimetableColumns();
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocListLite();
         String stationLabel(org.traincontrol.automation.Point point);
         String timetableSignature(List<TimetablePath> timeTable);

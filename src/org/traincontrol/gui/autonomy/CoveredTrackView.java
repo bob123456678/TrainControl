@@ -19,10 +19,9 @@ import org.traincontrol.gui.util.SettledQuestion;
 public final class CoveredTrackView extends SettledQuestion
 {
     /** What the covered track asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyLoaded();
         void repaintTheWashWhereItChanged(Map<TileGraph.TileKey, Set<TileGraph.RouteId>> was,
             Map<TileGraph.TileKey, Set<TileGraph.RouteId>> now,

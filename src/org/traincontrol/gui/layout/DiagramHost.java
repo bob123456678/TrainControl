@@ -16,9 +16,8 @@ import org.traincontrol.gui.util.RouteConflict;
  * Each member is documented where `TrainControlUI` implements it; the hooks answer for the features the diagram may
  * not name.
  */
-public interface DiagramHost
+public interface DiagramHost extends org.traincontrol.gui.util.FeatureMain
 {
-    org.traincontrol.model.ViewListener getModel();
     Locomotive getActiveLoc();
     DiagramTileRegistry getDiagramTileRegistry();
     void forgetClosedWindows();
@@ -47,7 +46,6 @@ public interface DiagramHost
     void updateVisiblePoints();
     void log(String message);
     void log(String message, java.util.logging.Level level);
-    java.awt.Frame frame();
 
     // Hooks: what the diagram asks of the features.
     void showTileMenu(TileGraph.TileKey station, TileGraph.TileKey here, Component at, int x, int y);

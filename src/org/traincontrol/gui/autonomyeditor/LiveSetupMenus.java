@@ -18,7 +18,6 @@ public final class LiveSetupMenus
         boolean isLocalLayout();
         void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
         void refreshStaticAutonomyLayer();
-        void repaintLayout();
         void updateVisiblePoints();
     }
 

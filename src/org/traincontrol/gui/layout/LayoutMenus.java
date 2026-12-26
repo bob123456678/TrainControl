@@ -29,9 +29,8 @@ public final class LayoutMenus
     private final Main ui;
     private final Controls controls;
     /** What the Layouts menu asks of the main window (FR-259); it draws the picture export through it too. */
-    public interface Main extends DiagramHost
+    public interface Main extends DiagramHost, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
         void applyLayoutEditingAvailability();
         JMenuItem goToOpenEditorItem();
@@ -42,16 +41,13 @@ public final class LayoutMenus
         void refreshCaptionVisibility();
         Object shownPage();
         boolean unattended();
-        boolean isAutonomyBusy();
         boolean isLocalLayout();
         String localLayoutPath();
         void log(String message);
         void openLayoutEditor(String page, Boolean autonomy,
             org.traincontrol.automationui.TileGraph.TileKey reveal);
         boolean openLayoutFolder(File folder);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
-        void repaintLayout();
         void repaintPathLabel();
         void showFileExplorer(File path);
         void showStaticAutonomyLayer(boolean show);

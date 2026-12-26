@@ -51,25 +51,21 @@ public final class LayoutFileActions
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
     public static final String RESOURCE_PATH = "resources/";
     /** What the layout file actions ask of the main window; the widgets they read on the window itself (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         AutonomySession autonomySession();
         void captureRunningLayout();
         void createAndApplyEmptyLayout(String folderName, boolean verify);
-        org.traincontrol.model.ViewListener getModel();
         boolean isLocalLayout();
         void layoutEditingComplete(Runnable after);
         JFileChooser layoutFolderChooser(boolean selectIt);
         String localLayoutPath();
         boolean openLayoutFolder(File folder, String notSwitched);
         int pageIdFloor();
-        java.awt.Frame frame();
         void countRefresh(int by);
         Object shownPage();
         void showPage(Object page);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
-        void repaintLayout();
         Collection<String> settleTheAbsentPages(List<String> layoutList, Map<String, String> renamedFromTo,
             Collection<String> deliberatelyRemoved, Component over);
         void showLayoutTab();

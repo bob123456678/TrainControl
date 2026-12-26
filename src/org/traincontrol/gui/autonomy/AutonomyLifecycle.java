@@ -38,7 +38,7 @@ import org.json.JSONObject;
 public final class AutonomyLifecycle
 {
     /** What the lifecycle asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         void arrangeFileMenu();
         AutonomyMenu autonomyMenu();
@@ -48,7 +48,6 @@ public final class AutonomyLifecycle
         org.traincontrol.gui.layout.DiagramMonitorDriver diagramMonitorDriver();
         void findRoute();
         void forgetLiveSetupMenus();
-        java.awt.Frame frame();
         org.traincontrol.gui.layout.DiagramTileRegistry getDiagramTileRegistry();
         void layoutEditorFollowsRename(String from, String to);
         JMenu layoutMenu();
@@ -75,10 +74,7 @@ public final class AutonomyLifecycle
         DiagramTrainKeys diagramLocGestures();
         void disableReturnHome(String reason);
         void forgetTheRailway();
-        AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         String heldLayoutFolder();
-        boolean isAutonomyBusy();
         boolean isPageExcludedFromAutonomy(String page);
         String localLayoutPath();
         void newRoute();
@@ -86,7 +82,6 @@ public final class AutonomyLifecycle
         void refreshConfigurationTitles();
         void refreshCoveredTrack();
         void refreshWhatWaitsForTheTrains();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
         boolean refusedWhileSomethingElseRuns();
         void repaintAutoLocListLite();
