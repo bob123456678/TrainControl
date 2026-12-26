@@ -1023,7 +1023,7 @@ public class testWhyStuck
 
     /**
      * The list with one route to a station has the stations of the full list, in its order, each by one of its routes,
-     * and is there at once: past twelve pairs of stations the 4096 routes to the last took minutes (OB-787).
+     * and is there at once: past fifteen pairs of stations the 32768 routes to the last took minutes (OB-787).
      *
      * MUTATION: take the `break` for `oneEach` out of `RouteSearch.routesFrom`.
      */
@@ -1042,6 +1042,6 @@ public class testWhyStuck
         assertTrue(all.containsAll(one), "a route that is not in the full list: " + one);
         assertEquals(one.stream().map(testWhyStuck::endOf).toArray(), all.stream().map(testWhyStuck::endOf).distinct().toArray());
 
-        assertEquals(pairsInARow(47760, 12).getPossiblePaths(train(), true).size(), 24, "the stations reached");
+        assertEquals(pairsInARow(47760, 15).getPossiblePaths(train(), true).size(), 30, "the stations reached");
     }
 }

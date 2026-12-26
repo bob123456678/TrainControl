@@ -156,8 +156,7 @@ public class testAnOldSetupReadsAsItDid
             assertFalse(shutOne.isPathClear(edges, model.getLocomotives().get(0), false),
                 "a route ran through a square out of service: " + edges);
 
-            assertTrue(Layout.getLastError().startsWith(
-                org.traincontrol.util.I18n.f("autolayout.errorInactiveIntermediatePoint", "").trim()),
+            assertTrue(support.LogTap.says(Layout.getLastError(), "autolayout.errorInactiveIntermediatePoint"),
                 "refused, but not for being out of service: " + Layout.getLastError());
 
             assertFalse(session.stations().isStopOnly(station), "a square out of service reads stop-only");
