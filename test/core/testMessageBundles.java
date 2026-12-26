@@ -1266,7 +1266,8 @@ public class testMessageBundles
     }
 
     /**
-     * A sentence that sends the user to a control names it as the control does, in every language (OB-789).
+     * A sentence that sends the user to a control, and the title of the window it opens, name it as the control does, in
+     * every language (OB-789).
      *
      * MUTATION: write "Remarks" for "Notes" in the English search.ui.errorNoRailwayOrStartYear, and this fails.
      */
@@ -1276,7 +1277,12 @@ public class testMessageBundles
         String[][] named =
         {
             { "ui.deviceNotCentralStationOrUnreachable", "ui.main.toolbar.file", "ui.main.toolbar.changeIP" },
-            { "search.ui.errorNoRailwayOrStartYear", "loc.ui.settingsTabNotes", "loc.ui.settingsTitle" }
+            { "search.ui.errorNoRailwayOrStartYear", "loc.ui.settingsTabNotes", "loc.ui.settingsTitle" },
+            { "autosetup.ui.tooltipNeedsLocalLayout", "ui.main.toolbar.layouts", "ui.main.toolbar.downloadCSLayout" },
+            { "autosetup.ui.labelLocomotiveExclusionsAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichBlack" },
+            { "autosetup.ui.labelLocomotivesAllowedAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichWhite" },
+            { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
+            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
         };
         List<String> wrong = new ArrayList<>();
 
@@ -1287,7 +1293,7 @@ public class testMessageBundles
             for (String[] sentence : named) for (String control : Arrays.copyOfRange(sentence, 1, sentence.length))
             {
                 String label = values.getProperty(control).replaceAll("([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
-                if (!values.getProperty(sentence[0]).contains(label))
+                if (!values.getProperty(sentence[0]).toLowerCase(Locale.ROOT).contains(label.toLowerCase(Locale.ROOT)))
                 {
                     wrong.add(bundle.getName() + " " + sentence[0] + " does not name \"" + label + "\"");
                 }
@@ -1295,5 +1301,36 @@ public class testMessageBundles
         }
 
         assertTrue(wrong.isEmpty(), "a sentence names a control in other words than the control: " + wrong);
+    }
+
+    /**
+     * One thing has one name (OB-789): no bundle writes a shortcut with "Control+", and the English one has no second word
+     * for a switch, a railway or the Autonomy tab.
+     *
+     * MUTATION: put back "(Control+K)" in any layout.ui.tooltipGrid, or "the Auto tab" in autosetup.ui.infoResumeFailed,
+     * and this fails.
+     */
+    @Test
+    public void testOneThingHasOneName() throws Exception
+    {
+        Pattern shortcut = Pattern.compile("\\bControl ?\\+|\\+Control\\b");
+        Pattern second = Pattern.compile("(?i)\\bturnouts?\\b|\\brailroads?\\b|three-way point|\\bAuto tab\\b|\\bLayout Editor\\b");
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String key : values.stringPropertyNames())
+            {
+                String text = values.getProperty(key);
+                if (shortcut.matcher(text).find() || bundle.getName().equals(ENGLISH_BUNDLE) && second.matcher(text).find())
+                {
+                    wrong.add(bundle.getName() + " " + key + ": " + text);
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a second name for one thing: " + wrong);
     }
 }

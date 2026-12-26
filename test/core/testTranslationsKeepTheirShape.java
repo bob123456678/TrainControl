@@ -80,6 +80,7 @@ public class testTranslationsKeepTheirShape
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = cs da es fr it nl pl sv; "
         + "loc.multiUnit = da es fr; loc.multiUnitLinked = cs da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = cs da de es fr it nl pl sv; loc.ui.settingsColumnTest = cs nl sv; "
@@ -106,7 +107,7 @@ public class testTranslationsKeepTheirShape
         + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = cs da de es fr it nl pl sv; "
         + "ui.main.toolbar.qwertzKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.routes = nl; "
         + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = cs da de fr it nl pl sv; "
-        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
+        + "ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
         + "ui.update.download = da;"); // Danish says Download throughout the update dialog
 
     /**

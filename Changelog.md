@@ -13,7 +13,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
             - The log is shorter while trains run in autonomy.  The single steps of a trip are now shown only in debug mode.
-            - Messages are shorter and clearer in every language.  Some options and windows have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, `Path Debugging` is now `Check Paths`, `Open the Full Editor...` is now `Open Autonomy Editor...`, and the windows `Layout Editor` and `Locomotive Selector` are now `Track Diagram Editor` and `Locomotive Database`.
+            - Messages are shorter and clearer in every language.  Some options and windows have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, `Path Debugging` is now `Check Paths`, `Open the Full Editor...` is now `Open Autonomy Editor...`, `Sync Full Function State w/ Central Station...` is now `Read All Functions from Central Station...`, and the windows `Layout Editor` and `Locomotive Selector` are now `Track Diagram Editor` and `Locomotive Database`.
             - TrainControl is now available in Czech.
     - Bug Fixes
         - Autonomy
@@ -22,7 +22,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a switch could be moved under a train's own cars when the train left a station after turning around, or on a route that loops back over that switch, in autonomy.  Such routes are no longer offered.
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
             - Fixed a bug where a paused train was set going again when you pressed `Cancel` in the autonomy editor, or deleted or moved a square in the track diagram editor.
-            - Fixed a bug where changes to the settings and the timetable on the Auto tab were undone when you deleted or moved a square in the track diagram editor.
+            - Fixed a bug where changes to the settings and the timetable on the Autonomy tab were undone when you deleted or moved a square in the track diagram editor.
             - Fixed a bug where a train lost its place, its home and its timetable entries when an error ended its trip during `Execute Timetable`.
             - Fixed a bug where a guard signal was green in front of a standing train when another train had set it, or had just left, in autonomy.
             - Fixed a bug where a train could leave before a switch was set when that switch had been thrown the other way just before in autonomy with `Path Integrity Validation` on.
@@ -49,7 +49,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the wrong reason was given when `Return Home` could not bring a train home in autonomy.
             - Fixed a bug where your `Yes` was ignored when you chose an item such as `Clear All Track Lengths` while another page was opening in the autonomy editor.
             - Fixed a bug where an empty list opened when you chose `Place a Locomotive Here...` with no locomotives in the autonomy editor.
-            - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
+            - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Autonomy tab.
             - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had fixed when you used Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
             - Fixed a bug where the log gave directions as English letters in every language when an older autonomy setup was opened.
@@ -90,6 +90,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
             - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
             - Fixed a bug where the message did not say which numbers are allowed when you entered an arrival speed or a locomotive address that is out of range.
+            - Fixed a bug where `Bulk Enable` and `Bulk Disable` said that they change every route, in Danish and Dutch, on the `Routes` tab.
+            - Fixed a bug where some tooltips and a `Help` menu item were shown in English in every language in the main window.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -103,8 +105,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where `Turn On All Lights` did nothing when you had cleared a key in the locomotive keyboard.
             - Fixed a bug where a function button showed the last locomotive's icon when you changed locomotives in the main window.
             - Fixed a bug where the message about having no locomotives appeared twice when you changed the locomotive of an empty key in the locomotive keyboard.
-            - Fixed a bug where TrainControl asked for a name or offered a sync when you used Quick Find or `Sync Full Function State` before there were any locomotives.
-            - Fixed a bug where the window froze for several seconds when you chose `Sync Full Function State w/ Central Station` with many locomotives and a full log.
+            - Fixed a bug where TrainControl asked for a name or offered a sync when you used Quick Find or `Read All Functions from Central Station...` before there were any locomotives.
+            - Fixed a bug where the window froze for several seconds when you chose `Read All Functions from Central Station...` with many locomotives and a full log.
             - Fixed a bug where a key was shown again when you repeated Quick Find after deleting a page of the locomotive keyboard.
             - Fixed a bug where the search for similar locomotives failed when a key was cleared on the current page of the locomotive keyboard.
             - Fixed a bug where long and renamed locomotives were not found when you filtered the Multi-Unit list in `Locomotive Settings`.

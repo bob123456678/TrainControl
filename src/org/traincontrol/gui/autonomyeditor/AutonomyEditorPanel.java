@@ -389,11 +389,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     final Map<TileKey, TileAnnotation.ToolMark> whyMarks = new HashMap<>();
 
     /** The keys `LayoutEditor` binds to this panel's actions, as their tooltips name them (OB-214). */
-    public static final String SHORTCUT_HOME = "Control+H";
+    public static final String SHORTCUT_HOME = "Ctrl+H";
 
-    public static final String SHORTCUT_NAME = "Control+S";
+    public static final String SHORTCUT_NAME = "Ctrl+S";
 
-    public static final String SHORTCUT_LENGTHS = "Control+G";
+    public static final String SHORTCUT_LENGTHS = "Ctrl+G";
 
     /** Names the parked train instead of the station (FR-030); off by default. */
     private final JCheckBox showParkedTrains =
@@ -819,7 +819,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         captions.setFocusable(false);
 
         // Control+L steps through these (OB-272).
-        captions.setToolTipText("Control+L");
+        captions.setToolTipText("Ctrl+L");
 
         showParkedTrains.setFocusable(false);
         showHomeLocomotives.setFocusable(false);
