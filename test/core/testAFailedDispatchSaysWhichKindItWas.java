@@ -916,7 +916,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * (FR-344): without it, the train is taken for a deleted one at its hand-over.  It waits until the end is done, an
      * arrival's or a failure's (OB-666, OB-778).
      *
-     * MUTATION: in `executePath`, end a failed trip before its track is given back.
+     * MUTATION: in `executePath`, end a failed trip outside the railway's monitor.
      */
     @Test
     public void testADispatchAcceptedAsATripEndsKeepsItsClaim() throws Exception
