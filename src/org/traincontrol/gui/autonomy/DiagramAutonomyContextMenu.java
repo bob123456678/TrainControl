@@ -96,7 +96,9 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     private static javax.swing.Timer asked;
 
     /** The line shown while the railway looks for this train's destinations; null on a menu that opened complete. */
-    private javax.swing.JMenu looking;
+    private JMenuItem looking;
+    /** Takes that line's place once there are destinations: only then has the line an arrow. */
+    private javax.swing.JMenu sendTo;
     private Locomotive lookingFor;
     private java.awt.Window from;
 
@@ -572,7 +574,8 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         if (locomotive != null && options == LOOKING)
         {
             lookingFor = locomotive;
-            looking = new javax.swing.JMenu(I18n.t("autolayout.ui.menuLooking"));
+            sendTo = new javax.swing.JMenu(UiStyle.withoutColon(I18n.f("autolayout.ui.menuSendTo", locomotive.getName())));
+            looking = new JMenuItem(I18n.t("autolayout.ui.menuLooking"));
             looking.setEnabled(false);
             add(looking);
         }
@@ -595,19 +598,17 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     /** The looking line as large as anything it may come to say, as the open menu does not grow (FR-355). */
     private void makeRoomForTheAnswer()
     {
-        java.awt.Dimension size = new java.awt.Dimension();
-        for (String each : new String[] {I18n.t("autolayout.ui.noAvailPaths"), sendToLookingFor(), looking.getText()})
+        java.awt.Dimension size = looking.getPreferredSize();
+        for (JMenuItem each : new JMenuItem[] {new JMenuItem(I18n.t("autolayout.ui.menuNoDestinations")), sendTo})
         {
-            looking.setText(each);
-            size.width = Math.max(size.width, looking.getPreferredSize().width);
-            size.height = Math.max(size.height, looking.getPreferredSize().height);
+            // Measured on this menu, whose items share their columns
+            add(each);
+            size.width = Math.max(size.width, each.getPreferredSize().width);
+            size.height = Math.max(size.height, each.getPreferredSize().height);
+            remove(each);
         }
         looking.setPreferredSize(size);
-    }
-
-    private String sendToLookingFor()
-    {
-        return UiStyle.withoutColon(I18n.f("autolayout.ui.menuSendTo", lookingFor.getName()));
+        sendTo.setPreferredSize(size);
     }
 
     /** The answer, on the open menu: a submenu, as listed in place it would push another item under the pointer (FR-355). */
@@ -617,20 +618,26 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
         // Another railway by now: nothing found on the old one can be sent
         boolean any = offersAny(lookingFor, options) && options.railway == ui.getModel().getAutoLayoutIfLoaded();
-        looking.setText(any ? sendToLookingFor() : I18n.t("autolayout.ui.noAvailPaths"));
-        if (!any) return;
-
-        listDestinations(looking.getPopupMenu(), lookingFor, options);
-        TooltipText.wrapTheTooltips(looking);
-        ui.itemsPressFromWindow(looking, from);
-        looking.setEnabled(true);
-
-        // A submenu opens as the pointer comes, and one resting here has come already
-        if (looking.getMousePosition() != null
-            && javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length == 1)
+        if (!any)
         {
-            javax.swing.MenuSelectionManager.defaultManager().setSelectedPath(
-                new javax.swing.MenuElement[] {this, looking, looking.getPopupMenu()});
+            looking.setText(I18n.t("autolayout.ui.menuNoDestinations"));
+            return;
+        }
+
+        listDestinations(sendTo.getPopupMenu(), lookingFor, options);
+        TooltipText.wrapTheTooltips(sendTo);
+        ui.itemsPressFromWindow(sendTo, from);
+        int line = getComponentIndex(looking);
+        remove(line);
+        add(sendTo, line);
+        validate();
+        repaint();
+
+        // A submenu opens as the pointer comes, and one resting on the line has come already
+        javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
+        if (java.util.Arrays.asList(menus.getSelectedPath()).contains(looking))
+        {
+            menus.setSelectedPath(new javax.swing.MenuElement[] {this, sendTo, sendTo.getPopupMenu()});
         }
     }
 

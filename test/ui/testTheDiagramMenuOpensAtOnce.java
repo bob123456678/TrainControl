@@ -30,6 +30,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.LanguageFit;
 import support.MainWindow;
 import support.Menus;
 import support.Mouse;
@@ -83,7 +84,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
      * While another thread holds the railway's monitor the menu opens within a second, whole but for one grayed line
      * where the destinations go; that line lists them, in the usual order, once the railway is free.
      *
-     * MUTATION: show the menu from `showFor`'s answer alone, and this fails.
+     * MUTATION: show the menu from `showFor`'s answer alone, or make `looking` a JMenu, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheMenuOpensAtOnceAndFillsIn() throws Exception
@@ -108,6 +109,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
             assertEquals(direct(open), usual, "the menu shown while the railway is busy");
             assertFalse(Menus.item(open, I18n.t(LOOKING)).isEnabled(), "the looking line can be chosen");
+            assertFalse(Menus.item(open, I18n.t(LOOKING)) instanceof JMenu, "the looking line has a submenu's arrow");
 
             return open;
         });
@@ -128,18 +130,15 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     @Test(timeOut = 120000)
     public void testNothingUnderThePointerChanges() throws Exception
     {
-        final Map<Component, Rectangle> before = new LinkedHashMap<>();
+        final List<Rectangle> before = new ArrayList<>();
         final JMenu[] setup = new JMenu[1];
 
         JPopupMenu menu = whileHeld(() ->
         {
             JPopupMenu open = rightClick(first);
 
-            setup[0] = (JMenu) Menus.item(open, I18n.t("autosetup.ui.menuAutonomySetup"));
-
-            Components.run(() -> MenuSelectionManager.defaultManager().setSelectedPath(
-                new MenuElement[] {open, setup[0], setup[0].getPopupMenu()}));
-            before.putAll(places(open));
+            setup[0] = openSetup(open);
+            before.addAll(places(open));
 
             return open;
         });
@@ -151,12 +150,11 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
         Components.run(() ->
         {
-            for (Map.Entry<Component, Rectangle> each : before.entrySet())
+            for (Component each : menu.getComponents())
             {
-                Point middle = new Point(each.getValue().width / 2, each.getValue().height / 2);
-                Point inMenu = SwingUtilities.convertPoint(each.getKey(), middle, menu);
+                Point inMenu = SwingUtilities.convertPoint(each, each.getWidth() / 2, each.getHeight() / 2, menu);
 
-                if (each.getKey() != menu) assertSame(SwingUtilities.getDeepestComponentAt(menu, inMenu.x, inMenu.y), each.getKey());
+                assertSame(SwingUtilities.getDeepestComponentAt(menu, inMenu.x, inMenu.y), each);
             }
         });
 
@@ -164,8 +162,8 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     }
 
     /**
-     * The line that looked has room for what it says once the destinations are there, with a long name and in a language
-     * where that is the longest line of the menu.
+     * With a long name and in every language, the line that looked has room for what it says once the destinations are
+     * there, and nothing on the menu moves.
      *
      * MUTATION: drop `makeRoomForTheAnswer()` in `show`, and this fails.
      */
@@ -177,21 +175,105 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
         try
         {
-            I18n.setLocale(Locale.GERMAN);
             train.rename("Baureihe 103 der Deutschen Bundesbahn mit Rheingold-Wagen");
 
-            JMenu line = awaitFilled(whileHeld(() -> rightClick(first)), first);
+            for (String each : LanguageFit.BUNDLED)
+            {
+                Components.run(() -> I18n.setLocale(new Locale(each)));
 
-            int has = line.getWidth();
+                final List<Rectangle> before = new ArrayList<>();
+                JPopupMenu menu = whileHeld(() ->
+                {
+                    JPopupMenu open = rightClick(first);
 
-            Components.run(() -> line.setPreferredSize(null));
+                    before.addAll(places(open));
 
-            assertTrue(has >= line.getPreferredSize().width, "\"" + line.getText() + "\" has " + has + " of "
-                + line.getPreferredSize().width + " pixels");
+                    return open;
+                });
+                JMenu line = awaitFilled(menu, first);
+
+                assertEquals(places(menu), before, "the menu's items moved as the destinations came, in " + each);
+
+                int has = line.getWidth();
+
+                Components.run(() -> line.setPreferredSize(null));
+
+                assertTrue(has >= line.getPreferredSize().width, "\"" + line.getText() + "\" has " + has + " of "
+                    + line.getPreferredSize().width + " pixels");
+
+                Mouse.closeMenus();
+            }
         }
         finally
         {
             I18n.setLocale(language);
+        }
+    }
+
+    /**
+     * Destinations that come while the pointer rests on the line open by themselves, also when the pointer came by way
+     * of an open Autonomy Setup.
+     *
+     * MUTATION: drop `setSelectedPath` in `fillIn`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheDestinationsOpenUnderARestingPointer() throws Exception
+    {
+        for (boolean bySetup : new boolean[] {false, true})
+        {
+            JMenu filled = awaitFilled(whileHeld(() ->
+            {
+                JPopupMenu open = rightClick(first);
+
+                if (bySetup) openSetup(open);
+
+                Mouse.enter(Menus.item(open, I18n.t(LOOKING)));
+
+                return open;
+            }), first);
+
+            String by = bySetup ? ", with Autonomy Setup open before" : "";
+
+            assertTrue(filled.isPopupMenuVisible(), "the destinations did not open under a resting pointer" + by);
+            assertTrue(filled.isSelected(), "the line under the pointer is not highlighted" + by);
+
+            Mouse.closeMenus();
+        }
+    }
+
+    /**
+     * An Autonomy Setup the user is in stays open as the destinations come, and they stay closed: with the pointer on
+     * Autonomy Setup or on one of its items, also when it crossed the line that looks before.
+     *
+     * MUTATION: open the destinations in `fillIn` whatever is selected, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnAutonomySetupTheUserIsInStaysOpen() throws Exception
+    {
+        for (boolean onAnItem : new boolean[] {false, true})
+        {
+            final JMenu[] setup = new JMenu[1];
+
+            JMenu filled = awaitFilled(whileHeld(() ->
+            {
+                JPopupMenu open = rightClick(first);
+
+                Mouse.enter(Menus.item(open, I18n.t(LOOKING)));
+                Mouse.exit(Menus.item(open, I18n.t(LOOKING)));
+
+                setup[0] = openSetup(open);
+
+                Mouse.enter(onAnItem ? setup[0].getMenuComponent(0) : setup[0]);
+
+                return open;
+            }), first);
+
+            String where = onAnItem ? "one of its items" : "Autonomy Setup";
+
+            assertTrue(setup[0].isPopupMenuVisible(), "Autonomy Setup closed with the pointer on " + where);
+            assertFalse(filled.isPopupMenuVisible(), "the destinations opened with the pointer on " + where);
+
+            Mouse.closeMenus();
         }
     }
 
@@ -306,7 +388,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     }
 
     /**
-     * Destinations found on a railway unloaded meanwhile are not offered: the line says there are none.
+     * Destinations found on a railway unloaded meanwhile are not offered: the line says there are none, with nothing to open.
      *
      * MUTATION: drop the comparison with `getAutoLayoutIfLoaded()` in `fillIn`, and this fails.
      */
@@ -329,8 +411,36 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
         awaitAnswered();
 
         assertNotSame(model.getAutoLayoutIfLoaded(), old, "precondition: the railway is still loaded");
-        assertTrue(Menus.has(menu, I18n.t("autolayout.ui.noAvailPaths")) && destinations(menu).isEmpty(),
-            "after its railway was unloaded the menu says " + Menus.texts(menu));
+        assertOffersNone(menu);
+    }
+
+    /**
+     * Destinations found for another train, put on the square before its search began, are not offered to the train the
+     * menu is about.
+     *
+     * MUTATION: drop `locomotive.equals(options.locomotive)` in `offersAny`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testDestinationsOfAnotherTrainAreNotOffered() throws Exception
+    {
+        JPopupMenu menu = whileHeld(() ->
+        {
+            // The first search waits for the railway, so the second menu's has not begun as its train changes
+            rightClick(second);
+            awaitASearchThatWaits();
+
+            JPopupMenu open = rightClick(first);
+
+            Reflect.call(org.traincontrol.automation.Point.class, pointAt(first), "assign",
+                pointAt(second).getCurrentLocomotive());
+
+            return open;
+        });
+
+        awaitAnswered();
+
+        assertFalse(destinations(complete(first)).isEmpty(), "precondition: the other train has no destinations here");
+        assertOffersNone(menu);
     }
 
     /**
@@ -345,8 +455,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
         for (TileKey square : railway.session().getStationIndex().squares())
         {
-            org.traincontrol.automation.Point point = Components.onTheEventThread(() ->
-                ui.stationCaptions().getAutonomyPointForTile(square));
+            org.traincontrol.automation.Point point = pointAt(square);
 
             if (square.getPage().equals(first.getPage()) && point != null && point.getCurrentLocomotive() == null) empty = square;
         }
@@ -464,9 +573,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     /** This square's menu as it opens with the railway free, never shown. */
     private JPopupMenu complete(TileKey square) throws Exception
     {
-        org.traincontrol.automation.Point standing = Components.onTheEventThread(() ->
-            ui.stationCaptions().getAutonomyPointForTile(square));
-        Object options = Reflect.call(DiagramAutonomyContextMenu.class, null, "gatherPathOptions", ui, standing);
+        Object options = Reflect.call(DiagramAutonomyContextMenu.class, null, "gatherPathOptions", ui, pointAt(square));
 
         if (options != null) Components.run(() ->
             Reflect.call(options.getClass(), options, "sortAsRead", railway.session()));
@@ -488,8 +595,33 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
     private String trainOn(TileKey square)
     {
-        return Components.onTheEventThread(() ->
-            ui.stationCaptions().getAutonomyPointForTile(square).getCurrentLocomotive().getName());
+        return pointAt(square).getCurrentLocomotive().getName();
+    }
+
+    private org.traincontrol.automation.Point pointAt(TileKey square)
+    {
+        return Components.onTheEventThread(() -> ui.stationCaptions().getAutonomyPointForTile(square));
+    }
+
+    /** Opens the menu's Autonomy Setup submenu. */
+    private static JMenu openSetup(JPopupMenu menu)
+    {
+        JMenu setup = (JMenu) Menus.item(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
+
+        Components.run(() -> MenuSelectionManager.defaultManager().setSelectedPath(
+            new MenuElement[] {menu, setup, setup.getPopupMenu()}));
+
+        return setup;
+    }
+
+    /** The line that looked says there are no destinations, and has no arrow. */
+    private static void assertOffersNone(JPopupMenu menu)
+    {
+        JMenuItem line = Menus.direct(menu, I18n.t("autolayout.ui.menuNoDestinations"));
+
+        assertNotNull(line, "the menu does not say there are no destinations: " + Menus.texts(menu));
+        assertFalse(line instanceof JMenu || line.isEnabled(), "the line has a submenu's arrow, or can be chosen");
+        assertTrue(destinations(menu).isEmpty(), "the menu lists destinations: " + Menus.texts(menu));
     }
 
     /** Until no right-click waits for its answer, and what the answer did is done. */
@@ -535,16 +667,16 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
         return out;
     }
 
-    /** Where each part of the menu, and the menu itself, is on the screen. */
-    private static Map<Component, Rectangle> places(JPopupMenu menu)
+    /** Where each part of the menu, top to bottom, and the menu itself, is on the screen. */
+    private static List<Rectangle> places(JPopupMenu menu)
     {
         return Components.onTheEventThread(() ->
         {
-            Map<Component, Rectangle> out = new LinkedHashMap<>();
+            List<Rectangle> out = new ArrayList<>();
 
-            for (Component each : menu.getComponents()) out.put(each, new Rectangle(each.getLocationOnScreen(), each.getSize()));
+            for (Component each : menu.getComponents()) out.add(new Rectangle(each.getLocationOnScreen(), each.getSize()));
 
-            out.put(menu, new Rectangle(menu.getLocationOnScreen(), menu.getSize()));
+            out.add(new Rectangle(menu.getLocationOnScreen(), menu.getSize()));
 
             return out;
         });
