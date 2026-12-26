@@ -283,8 +283,15 @@ send is not waited for: the send gate refuses it while the power is off.
 **Outside debug mode the log of a run holds its routes and its trouble** (OB-780; Adam: *"we only want to show to this kind
 of info in debug mode"*): each route set off and finished, every refusal, warning and error, and once for each timetable
 entry that it has to wait. The steps between (switches set, speeds, points reached, turns, no free path, yielding, a
-timetable's waits) go through `Layout.logStep`, which writes in debug mode only. A refusal is still written at each new
-try of a waiting entry, once another line has come between.
+timetable's waits) go through `Layout.logStep`, which writes in debug mode only. A waiting entry says its reason once,
+and again when the reason changes, not at each try (OB-785). `core.testTheLogDuringARun`.
+
+**A dispatch that is refused keeps its own reason** (OB-785): every refusal between the send and the setting off goes
+through `RouteSearch.notSent`, which keeps the sentence for the thread that sent the train (`whyRefused`) and logs it. The
+hand doors show that sentence, and a timetable's entry writes it itself, so the engine logs an entry's refusals in debug
+mode only. The entry's line has the refusal's level (`refusedAt`): a notice for track in use or its own train still
+under way, else a warning or an error; after a stop it is the reason alone, as nothing waits any more.
+`ui.testAPageWindowsMenuAsksOverIt.testADispatchRefusedIsSaidOverTheWindow`.
 
 **What the station says about a trip is in the log when it changes something** (OB-780, D554 B). From the claim on its route to
 its end, a line for the speed, functions or direction of its train and that train's multi-unit, or for a switch or signal

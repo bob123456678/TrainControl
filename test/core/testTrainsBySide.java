@@ -537,10 +537,10 @@ public class testTrainsBySide
             assertEquals(railway.getLocomotiveLocation(q), plainCopy, "a trip from MainPlatform moved Q");
 
             // Refused by the lock (MainPlatform taken), then after it: a stop, the power off, the connection replaced
-            for (String why : new String[] {"autolayout.errorPathOccupied", "autolayout.log.notSentAfterTheStop",
+            for (String why : new String[] {"autolayout.log.notSent", "autolayout.log.notSentAfterTheStop",
                 "autolayout.log.notSentPowerOff", "autolayout.log.notSentReconnecting"})
             {
-                railway.getPoint("MainPlatform").setLocomotive(why.contains("Occupied") ? mx : null);
+                railway.getPoint("MainPlatform").setLocomotive(why.endsWith("notSent") ? mx : null);
 
                 power.invoke(scenario.getModel(), !why.contains("PowerOff"));
 
@@ -549,7 +549,8 @@ public class testTrainsBySide
 
                 assertEquals(parkedThenSent(railway, meanwhile, () -> railway.executePath(sent, q, 30, null))[0],
                     Boolean.FALSE, "Q set off: " + why);
-                assertTrue(said.contains(org.traincontrol.util.I18n.f(why, q.getName())), "not refused, " + why + said);
+                assertTrue(said.stream().anyMatch(line -> line.startsWith(q.getName()) && support.LogTap.says(line, why)),
+                    "not refused, " + why + said);
                 assertEquals(q.goingForward(), forward, "a set-off refused turned Q: " + why);
 
                 for (Point each : copies(railway))

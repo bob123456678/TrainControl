@@ -51,6 +51,9 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
+            - Fixed a bug where `Why Not Moving?` could give another reason for the same station when you asked twice, and gave its reasons in technical terms, in autonomy.
+            - Fixed a bug where you were not told why when a train you sent by hand could not set off, or a timetable entry had to wait, in autonomy.  The message and the log now give the reason, once.
+            - Fixed a bug where the list of a train's destinations took seconds or minutes to open when many stations with parallel tracks follow each other in autonomy.
             - Fixed a bug where the wrong reason was given when `Return Home` could not bring a train home in autonomy.
             - Fixed a bug where your `Yes` was ignored when you chose an item such as `Clear All Track Lengths` while another page was opening in the autonomy editor.
             - Fixed a bug where an empty list opened when you chose `Place a Locomotive Here...` with no locomotives in the autonomy editor.

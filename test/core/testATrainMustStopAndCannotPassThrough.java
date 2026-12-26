@@ -324,8 +324,8 @@ public class testATrainMustStopAndCannotPassThrough
     /**
      * A trip sent by hand along the way through is refused, says why in the log, and nothing moves or is held.
      *
-     * MUTATION: take the rule out of `Layout.isPathClear`, or say `errorPathOccupied` for it in
-     * `Layout.configureAndLockPath`, and this fails.
+     * MUTATION: take the rule out of `RouteSearch.isPathClear`, or the reason out of the line
+     * `PathLocks.configureAndLockPath` writes, and this fails.
      */
     @Test
     public void testAHandSentTripIsRefusedWithItsMessage() throws Exception
@@ -343,10 +343,8 @@ public class testATrainMustStopAndCannotPassThrough
                 "the refused trip held squares it was refused: " + watched.squares());
         }
 
-        assertTrue(LOGGED.contains(sentence("Approach")), "the log does not say why the trip was refused: " + LOGGED);
-
-        assertFalse(LOGGED.contains(I18n.t("autolayout.errorPathOccupied")),
-            "the log calls a standing rule busy track, which sends the operator to look for a train");
+        assertTrue(LOGGED.contains(I18n.f("autolayout.log.notSent", train.getName(), sentence("Approach"))),
+            "the log does not say why the trip was refused: " + LOGGED);
 
         // The doors a person uses offer only the station itself
         assertEquals(Scenario.endsOffered(railway, train), Arrays.asList(copyArrivingFromTheWest(railway).getName()),

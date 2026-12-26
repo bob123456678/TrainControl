@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
+import java.util.logging.Level;
 import org.traincontrol.util.I18n;
 
 /** The timetable's run: recording its entries and sending them, each train on its own thread. */
@@ -331,7 +332,7 @@ public final class TimetableRun
                         try
                         {
                             int attempts = 0;
-                            boolean saidItWaits = false;
+                            String saidWhy = null;
 
                             // When this entry first refused, so a parallel run can give up on time
                             long refusingSince = 0;
@@ -348,6 +349,7 @@ public final class TimetableRun
                                 if (ttp.getLoc().getPreferredSpeed() < 1
                                     || ttp.getLoc().getPreferredSpeed() > 100)
                                 {
+                                    owner.control.logf("autolayout.errorInvalidSpeedSpecified");
                                     owner.control.logf("autolayout.errorFailedToRunLocomotive",
                                         ttp.getLoc().getName());
 
@@ -381,6 +383,23 @@ public final class TimetableRun
                                     : System.currentTimeMillis() - refusingSince >= Layout.TIMETABLE_STUCK_MS);
 
                                 final String cannotFit = cut ? null : whyItsTrainCannotFit(ttp);
+                                final String why = owner.routes().whyRefused();
+                                final Level level = owner.routes().refusedAt.get();
+                                // Once, and again when the reason changes; every try only in debug mode (OB-780, OB-785)
+                                if (cannotFit == null && !owner.running)
+                                {
+                                    // Stopped, it waits no more
+                                    if (level != Level.INFO) owner.control.log(why, level);
+                                }
+                                else if (cannotFit == null && !java.util.Objects.equals(why, saidWhy))
+                                {
+                                    owner.control.logf(level, "autolayout.infoTimetableEntryNotYetExecutable", ttp.toString(), why);
+                                }
+                                else if (cannotFit == null && !stuck)
+                                {
+                                    owner.logStep("autolayout.infoTimetableEntryNotYetExecutable", ttp, why);
+                                }
+                                saidWhy = why;
                                 if (stuck || cannotFit != null)
                                 {
                                     // Nothing will free the path: stop and say so rather than spin.
@@ -396,11 +415,6 @@ public final class TimetableRun
                                     giveUp.accept(ttp, cannotFit);
                                     break;
                                 }
-
-                                // Once for each entry; every try only in debug mode (OB-780)
-                                if (!saidItWaits) owner.control.logf("autolayout.infoTimetableEntryNotYetExecutable", ttp.toString());
-                                else owner.logStep("autolayout.infoTimetableEntryNotYetExecutable", ttp);
-                                saidItWaits = true;
 
                                 // A pause any stop cuts short.  A sequential run is paced on its own, as the delay
                                 // settings may be zero.

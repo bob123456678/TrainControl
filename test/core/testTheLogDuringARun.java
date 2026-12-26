@@ -19,6 +19,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
@@ -198,14 +199,15 @@ public class testTheLogDuringARun
         assertFalse(railway.executeTimetable(), "precondition: the refused entry ran: " + LOGGED);
 
         assertEquals(timesSaid("infoTimetableEntryNotYetExecutable"), debug ? 2 : 1, "said that the entry waits: " + LOGGED);
-        assertTrue(timesSaid("errorPathOccupied") > 0, "not said why the entry waits: " + LOGGED);
+        assertTrue(LOGGED.contains(I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", refused,
+            I18n.f(AUTO + "errorFeedbackNotClear", railway.getPoint("LG D").getS88()))), "not said why the entry waits: " + LOGGED);
         assertEquals(timesSaid("errorReturnToHomeEntryStuck"), 1, "said that the run stopped at the entry: " + LOGGED);
 
         if (!debug)
         {
             assertSaidOnly("infoExecutionStartedFromIndex", "infoExecutingPathForLocomotive",
-                "infoLocomotiveFinishedPath", "infoTimetableEntryNotYetExecutable", "errorPathOccupied",
-                "errorReturnToHomeEntryStuck", "infoTimetableExecutionFinished");
+                "infoLocomotiveFinishedPath", "infoTimetableEntryNotYetExecutable", "errorReturnToHomeEntryStuck",
+                "infoTimetableExecutionFinished");
             return;
         }
 
@@ -216,11 +218,140 @@ public class testTheLogDuringARun
         }
     }
 
+    /** Waits until the entry was refused three times more: each refusal records its reason. */
+    private static void triedAgain() throws Exception
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            support.Reflect.setStatic(Layout.class, "lastError", null);
+            assertTrue(Settle.until(() -> Layout.getLastError() != null, 20000), "precondition: not tried again: " + LOGGED);
+        }
+    }
+
+    /**
+     * An entry that waits says why once, however often it tries, again when the reason changes, and again in the next run
+     * (OB-785).
+     *
+     * MUTATION: in `TimetableRun`, say it at each try, or only the first time; or log a timetable's refusals in
+     * `RouteSearch.logRefusal`.
+     */
+    @Test(timeOut = 120000)
+    public void testAWaitingEntrySaysItsReasonAgainWhenItChanges() throws Exception
+    {
+        TimetablePath waits = new TimetablePath(waiter, TrackPlan.path(railway, "LG C", "LG D"), 0);
+        String sensor = railway.getPoint("LG D").getS88();
+        List<String> expected = Arrays.asList(
+            I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", waits, I18n.f(AUTO + "errorFeedbackNotClear", sensor)),
+            I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", waits, I18n.f(AUTO + "errorEdgeOccupied", "LG C -> LG D")));
+
+        railway.setTimetable(Arrays.asList(waits));
+        model.debug(false);
+
+        for (int run = 0; run < 2; run++)
+        {
+            LOGGED.clear();
+            model.setFeedbackState(sensor, true);
+
+            Thread timetable = new Thread(railway::executeTimetable, "timetable-under-test");
+            timetable.start();
+            assertTrue(Settle.until(() -> LOGGED.contains(expected.get(0)), 20000), "the first reason: " + LOGGED);
+            triedAgain();
+
+            railway.getEdge("LG C", "LG D").setOccupied();
+            model.setFeedbackState(sensor, false);
+            assertTrue(Settle.until(() -> LOGGED.contains(expected.get(1)), 20000), "the second reason: " + LOGGED);
+            triedAgain();
+
+            railway.stopLocomotives();
+            timetable.join(20000);
+            railway.getEdge("LG C", "LG D").setUnoccupied();
+
+            List<String> refusals = new ArrayList<>(LOGGED);
+            refusals.removeIf(line -> !line.contains(waiter.getName()));
+            assertEquals(refusals, expected, "run " + run + ": every line about the waiting train");
+        }
+    }
+
+    /**
+     * An entry whose switch does not confirm says so once, as an error; one stopped while its route is set says that
+     * alone, as a warning, and not that it waits (OB-785).
+     *
+     * MUTATION: in `TimetableRun`, say the entry waits at `Level.INFO`, or also once `running` is false.
+     */
+    @Test(dataProvider = "stoppedOrNot", timeOut = 120000)
+    public void testARefusedEntryIsMarkedAsItsRefusalIs(boolean stopped) throws Exception
+    {
+        String points = model.newSwitch(72, Accessory.accessoryDecoderType.MM2, false).getName();
+        TimetablePath entry = new TimetablePath(waiter, TrackPlan.path(railway, "LG C", "LG D"), 0);
+        railway.getEdge("LG C", "LG D").addConfigCommand(points, Accessory.accessorySetting.TURN);
+        model.setFeedbackState(railway.getPoint("LG D").getS88(), false);
+        // So the switch goes unconfirmed
+        railway.setSimulate(false);
+        railway.setTimetable(Arrays.asList(entry));
+        railway.setTimetableSequential(true);
+        model.debug(false);
+
+        List<String> marked = linesWithTheirLevels();
+        int waited = Layout.PATH_VALIDATION_MS;
+        try
+        {
+            Layout.PATH_VALIDATION_MS = stopped ? 20000 : 100;
+
+            Thread timetable = new Thread(railway::executeTimetable, "timetable-under-test");
+            timetable.start();
+            if (stopped)
+            {
+                assertTrue(Settle.until(() -> railway.runs().isAlreadyUnderway(waiter), 20000), "precondition: no route set");
+                railway.stopEveryTrainWhereItIs();
+            }
+            timetable.join(60000);
+        }
+        finally
+        {
+            Layout.PATH_VALIDATION_MS = waited;
+        }
+
+        marked.removeIf(line -> !line.contains(waiter.getName()));
+        assertEquals(marked, stopped
+            ? Arrays.asList("WARNING " + I18n.f(AUTO + "log.notSentAfterTheStop", waiter.getName()))
+            : Arrays.asList("SEVERE " + I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", entry,
+                I18n.f(AUTO + "errorPathMisconfigured", waiter.getName(), points + " (turn)")),
+                "SEVERE " + I18n.f(AUTO + "errorReturnToHomeEntryStuck", entry)));
+    }
+
+    /** What the railway logs from now on, each line after its level. */
+    private List<String> linesWithTheirLevels() throws Exception
+    {
+        List<String> marked = Collections.synchronizedList(new ArrayList<>());
+
+        support.Reflect.set(Layout.class, railway, "control", java.lang.reflect.Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if (method.getName().equals("logf"))
+                {
+                    boolean plain = args[0] instanceof String;
+                    marked.add((plain ? I18n.levelOf((String) args[0]) : args[0]) + " "
+                        + I18n.f((String) args[plain ? 0 : 1], (Object[]) args[plain ? 1 : 2]));
+                }
+                else if (method.getName().equals("log")) marked.add((args.length > 1 ? args[1] : "INFO") + " " + args[0]);
+
+                return method.invoke(model, args);
+            }));
+
+        return marked;
+    }
+
+    @DataProvider
+    public static Object[][] stoppedOrNot()
+    {
+        return new Object[][] {{false}, {true}};
+    }
+
     /**
      * What a person asked for and did not get is answered outside debug too: a train sent by hand to an occupied
      * station, and a start with no train that can run.
      *
-     * MUTATION: write `errorPathOccupied` or `errorNoLocomotivesCouldBeStarted` with `logStep`.
+     * MUTATION: write every refusal with `logStep` in `RouteSearch.logRefusal`, or `errorNoLocomotivesCouldBeStarted`.
      */
     @Test
     public void testARefusalIsSaidOutsideDebug() throws Exception
@@ -229,7 +360,9 @@ public class testTheLogDuringARun
 
         assertFalse(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG C", "LG D"), waiter, 40,
             Layout.ALWAYS_REVERSE, -1), "precondition: the train was sent to an occupied station");
-        assertEquals(timesSaid("errorPathOccupied"), 1, "a refused hand send says nothing: " + LOGGED);
+        assertEquals(Collections.frequency(LOGGED, I18n.f(AUTO + "log.notSent", waiter.getName(),
+            I18n.f(AUTO + "errorFeedbackNotClear", railway.getPoint("LG D").getS88()))), 1, "a refused hand send does not"
+            + " say why: " + LOGGED);
 
         for (Locomotive train : Arrays.asList(mover, waiter)) train.setPreferredSpeed(0);
         railway.runLocomotives();

@@ -73,7 +73,10 @@ hand the reasons are the ones the right-click menu meets: autonomy's standing ba
 on the way or at the end) are not reasons there. **What the menu itself leaves out is still a reason by hand**: a
 station that excludes the train, and a terminus autonomy may choose for a train that cannot reverse (OB-205), asked
 through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A switched-off station is still
-refused by hand and says it is switched off. Where only autonomy will not start the train (paused, say), the answer says
+refused by hand and says it is switched off. Of several refused routes to a station the reason of one is told, the same
+each time (OB-786, `LayoutExplanations.rankOf`): a route only the traffic closes before one this train can never take,
+one that reverses after both, then the one with the fewest stretches, then by name. So *"Every route there runs through a
+reversing point."* is said only where every route does. `core.testWhyStuck`. Where only autonomy will not start the train (paused, say), the answer says
 so over the table and no station can go now; where nothing may move it, that one reason is the answer.
 `gui.autonomy.DestinationTable`, over `Layout.explainDestinationsGrouped(Locomotive, boolean)` asked for each tier;
 `regression.testPathTypeRedrawsTheTestInTheEditor.testWhyNotMovingShowsBothTiersInATable`.
@@ -92,7 +95,7 @@ Return Home is manual operation (§1), so he chose *"menu and
 autonomy only"*. A lap is available to the planner when it is the only way home, and
 `HomeStaging.auditAgainstRuntime` exempts such a destination as a deliberate tier difference: `isPathClear` exempts an
 intermediate copy of the train's own square as occupied by that train. A station left unreachable by it is reported with
-a reason of its own, *"The only way there passes the same place twice."*, rather than as missing track, chosen from the route the track question found.
+a reason of its own, *"The way there passes the same place twice."*, rather than as missing track, chosen from the route the track question found.
 `core.testARouteIsFoundPastATerminus.testNoRoutePassesAnotherCopyOfTheTrainsOwnSquare`,
 `testNoRoutePassesAnotherCopyOfItsDestination` and `testWhyNotMovingSaysTheOnlyWayThereIsALap`.
 
