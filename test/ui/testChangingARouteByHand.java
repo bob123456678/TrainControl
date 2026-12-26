@@ -641,4 +641,38 @@ public class testChangingARouteByHand
 
         return out.toString();
     }
+
+    /**
+     * Test Condition answers from the conditions alone (OB-788).  The yard route fires when a train leaves sensor 7: with
+     * the sensor clear, as it is when the route fires, and the conditions met, it said "would not be triggered".
+     *
+     * MUTATION: in `RouteEditorWindow.testAgainstTheRailway`, make `held` also ask for sensor 7 to be occupied, and this
+     * fails.
+     */
+    @Test
+    public void testTestConditionAnswersFromTheConditions() throws Exception
+    {
+        RouteEditorWindow frame = edit(aYardRoute("Yard tested"));
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
+        {
+            model.setFeedbackState("7", false);
+            model.setFeedbackState("6", false);
+
+            for (boolean met : new boolean[] {true, false})
+            {
+                int asked = answering.asked().size();
+                model.setFeedbackState("5", met);
+                press(frame, "route.ui.testCondition");
+
+                assertTrue(answering.awaitAsked(asked + 1, 15000), "Test Condition said nothing");
+                assertEquals(answering.asked().get(asked),
+                    I18n.t(met ? "route.ui.testConditionsMet" : "route.ui.testConditionsNotMet"));
+            }
+        }
+        finally
+        {
+            closeEditors();
+        }
+    }
 }

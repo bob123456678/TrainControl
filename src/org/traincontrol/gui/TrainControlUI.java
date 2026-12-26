@@ -618,6 +618,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             importRoutesMenuItem), CustomTableRenderer::new);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
+
+        // Tooltips the form does not have, or holds as English text
+        LayoutList.setToolTipText(I18n.t("ui.main.tooltip.pageMinusPlus"));
+        locKeyTabs.setToolTipText(I18n.t("ui.main.tooltip.locPageKeys"));
+        BulkEnable.setToolTipText(I18n.t("ui.main.tooltip.bulkEnable"));
+        BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
+        for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
+        {
+            held.setToolTipText(held.getToolTipText().replace("Control", "Ctrl"));
+        }
+
         this.locMappingPages = new LocomotiveKeyboardPages(this, new LocomotiveKeyboardPages.Controls(
             LocMappingNumberLabel, locKeyTabs, locomotiveControlMenu, showPageTabsPreference));
         this.layoutMenus = new LayoutMenus(this, new LayoutMenus.Controls(autonomyToolbarMenu,
@@ -705,6 +716,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             this.functionMapping.put(functions[i], i);
             this.rFunctionMapping.put(i, functions[i]);
+
+            String keys = functions[i].getToolTipText();
+            if (keys != null) functions[i].setToolTipText(keys.replace("Control", "Ctrl").replace('-', '+'));
         }
 
         // Each letter's key code, and its speed slider both ways
@@ -4077,7 +4091,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         this.downloadUpdateMenuItem.setVisible(true);
                         this.downloadUpdateMenuItem.setToolTipText(
                             updateItemTooltip(SelfUpdate.runningJar(TrainControlUI.class) != null));
-                        this.viewReleasesMenuItem.setText("v" + latest + " Update Info");
+                        this.viewReleasesMenuItem.setText(I18n.f("ui.main.whatsNewIn", latest));
 
                         if (!this.helpMenu.getText().endsWith("*")) this.helpMenu.setText(this.helpMenu.getText() + "*");
                     });

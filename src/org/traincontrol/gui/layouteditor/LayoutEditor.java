@@ -628,6 +628,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public LayoutEditor(LayoutDiagram l, int size, Main ui, int pageIndex)
     {
         initComponents();
+        showTextCheckbox.setToolTipText("Ctrl+L");
+        showAddressCheckbox.setToolTipText("Ctrl+D");
         ApplicationLook.applyWindowIcon(this);
 
         // Bold 12 like every other button; the designer drew these at 11.
