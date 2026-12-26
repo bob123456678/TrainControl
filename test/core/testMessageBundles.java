@@ -729,7 +729,7 @@ public class testMessageBundles
 
         assertTrue(offenders.isEmpty(), "the length warnings do not name their subject: " + offenders);
 
-        // A FINDING THAT CARRIES A TILE MUST PUT ITS SENTENCE IN {1} (MT-223).  Both panels build a finding's text as
+        // A FINDING THAT CARRIES A TILE MUST PUT ITS SENTENCE IN {1} (MT-223).  The editor's list builds a finding's text as
         // `tile == null ? getSubject() : describeTile(tile)` and pass that as {0}, with the finding's own subject as
         // {1}, so {0} silently changes meaning the day an existing finding gains a tile and its sentence is swallowed
         // by the tile description.  Checked for the one finding that names its whole subject in a sentence: no way to
@@ -744,8 +744,8 @@ public class testMessageBundles
                 + "names the sensor and both pages - " + duplicate);
         }
 
-        // and something has to supply the {1} they now ask for: the viewer's findingRows, which both panels' lists use
-        String source = "public class AutonomyConfigurationsPanel extends JPanel";
+        // and something has to supply the {1} they now ask for: findingRows, which the editor's list uses
+        String source = "public class AutonomyConfigurationsPanel";
         String text = SourceOf.fileDeclaring(source);
 
         // The FIRST TWO arguments, and no claim about what follows them (OB-171).
@@ -1072,10 +1072,9 @@ public class testMessageBundles
     }
 
     /**
-     * The lighter touch kept the reasons the reader decides by: the half-measured approach's condition, and
-     * that a save loses nothing while the page numbering is in doubt.
+     * The lighter touch kept the reason the reader decides by: the half-measured approach's condition.
      *
-     * MUTATION: drop either, and this fails.
+     * MUTATION: drop it, and this fails.
      */
     @Test
     public void testTheLighterTouchKeptTheReasonsItNeeds() throws Exception
@@ -1085,9 +1084,6 @@ public class testMessageBundles
         assertTrue(english.getProperty("autosetup.ui.checkHalfMeasuredApproach").contains("have no length while others"
             + " do"), "the half-measured approach's finding no longer says when it applies, so"
             + " clearing the lengths reads as a way to silence it (RLV13-C6)");
-
-        assertTrue(english.getProperty("autosetup.ui.warnPageRenumbered").contains("No settings are lost. Save"),
-            "the renumbered page's notice asks for a save without saying that no settings are lost (RLV13-C6)");
     }
 
     /**

@@ -68,7 +68,7 @@ public class testTranslationsKeepTheirShape
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
-        + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
+        + "autosetup.ui.findingOnPage = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
         + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "

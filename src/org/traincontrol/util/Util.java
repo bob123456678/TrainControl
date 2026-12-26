@@ -529,6 +529,33 @@ public class Util
         }
     }
 
+    /**
+     * The first of these files that cannot be replaced now, asked again for `waitMs` unless it is write-protected; null
+     * when all can (OB-777).  Only Windows keeps an open or write-protected file from being replaced, and there a
+     * rename to its own name fails while one is held and changes nothing, no time stamp either, while it is not.
+     */
+    public static File notReplaceable(Iterable<File> files, long waitMs)
+    {
+        final long until = System.nanoTime() + waitMs * 1_000_000;
+        for (File file : files)
+        {
+            while (File.separatorChar == '\\' && file.exists() && !(file.canWrite() && file.renameTo(file)))
+            {
+                if (!file.canWrite() || System.nanoTime() - until >= 0) return file;
+                try
+                {
+                    Thread.sleep(50);
+                }
+                catch (InterruptedException stop)
+                {
+                    Thread.currentThread().interrupt();
+                    return file;
+                }
+            }
+        }
+        return null;
+    }
+
     /** The staging files of the writes under way, which a sweep leaves alone however old. */
     private static final Set<File> stagingInProgress = java.util.concurrent.ConcurrentHashMap.newKeySet();
 

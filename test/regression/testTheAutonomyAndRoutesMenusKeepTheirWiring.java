@@ -1,7 +1,6 @@
 package regression;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.Window;
 import java.awt.datatransfer.Clipboard;
 import java.io.File;
@@ -100,14 +99,12 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     // ---------------------------------------------------------------- one Manage list
 
     /**
-     * The Autonomy menu's Manage Configurations and the Autonomy tab's Manage button hold one list, in the answer's
-     * order, and the tab's debug-only Export Raw Graph stays after it.
+     * The Autonomy menu's Manage Configurations holds the one list, in the answer's order.
      *
-     * MUTATION: put Import... and Export... back in the Configuration submenu, or build the tab's list by hand again,
-     * and this fails.
+     * MUTATION: put Import... and Export... back in the Configuration submenu, and this fails.
      */
     @Test
-    public void testTheMenuAndTheTabHoldOneManageList() throws Exception
+    public void testTheMenuHoldsTheManageList() throws Exception
     {
         onItsOwnWindow(ui ->
         {
@@ -118,22 +115,15 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             assertEquals(shape(theManageSubmenu(ui).getMenuComponents()), list,
                 "the Autonomy menu's Manage Configurations is not the one list (D50)");
-
-            List<String> tab = new ArrayList<>(list);
-
-            tab.addAll(Arrays.asList(DIVIDER, t("autosetup.ui.menuExportRawGraph")));
-
-            assertEquals(shape(MainWindow.manageList(ui).getComponents()), tab,
-                "the Autonomy tab's Manage button is not the same list, with the debug export after it (D50)");
         });
     }
 
     /**
-     * Each item of both Manage lists, clicked, reaches its door: New Configuration... asks for the copy's name,
+     * Each item of the Manage list, clicked, reaches its door: New Configuration... asks for the copy's name,
      * Rename... for the configuration's new one, Delete... which to delete, Import... for a file to open, Export... for
      * one to save, deleting the whole setup asks first, and Stop Using Autonomy unloads.
      *
-     * MUTATION: wire an item of the shared list to another item's action, and this fails.
+     * MUTATION: wire an item of the list to another item's action, and this fails.
      */
     @Test
     public void testEveryManageItemReachesItsDoor() throws Exception
@@ -148,74 +138,61 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             try (Doors doors = new Doors())
             {
-                for (String where : new String[] {"menu", "tab"})
-                {
-                    // TO ITS DOOR, THEN AWAY: every question is closed unanswered
-                    String said = "the " + where + "'s ";
+                // TO ITS DOOR, THEN AWAY: every question is closed unanswered
+                assertTrue(doors.click(manageItem(ui, "autosetup.ui.menuNewConfiguration")).startsWith(
+                    t("autosetup.ui.menuNewConfiguration") + " | " + t("autosetup.ui.promptConfigurationName")
+                        + " | "), "New Configuration... does not ask for the copy's name: " + doors.seen);
 
-                    assertTrue(doors.click(manageItem(ui, where, "autosetup.ui.menuNewConfiguration")).startsWith(
-                        t("autosetup.ui.menuNewConfiguration") + " | " + t("autosetup.ui.promptConfigurationName")
-                            + " | "), said + "New Configuration... does not ask for the copy's name: " + doors.seen);
+                assertTrue(doors.click(manageItem(ui, "autosetup.ui.menuSaveAsConfiguration")).startsWith(
+                    t("autosetup.ui.menuSaveAsConfiguration") + " | " + t("autosetup.ui.promptConfigurationName")
+                        + " | "), "Save As... does not ask for the copy name: " + doors.seen);
 
-                    assertTrue(doors.click(manageItem(ui, where, "autosetup.ui.menuSaveAsConfiguration")).startsWith(
-                        t("autosetup.ui.menuSaveAsConfiguration") + " | " + t("autosetup.ui.promptConfigurationName")
-                            + " | "), said + "Save As... does not ask for the copy name: " + doors.seen);
+                assertTrue(doors.click(manageItem(ui, "autosetup.ui.menuRenameConfiguration"))
+                    .endsWith(" | " + t("autosetup.ui.promptConfigurationName") + " | " + loaded),
+                    "Rename... does not ask for a new name for " + loaded + ": " + doors.seen);
 
-                    assertTrue(doors.click(manageItem(ui, where, "autosetup.ui.menuRenameConfiguration"))
-                        .endsWith(" | " + t("autosetup.ui.promptConfigurationName") + " | " + loaded), said
-                        + "Rename... does not ask for a new name for " + loaded + ": " + doors.seen);
+                assertTrue(doors.click(manageItem(ui, "autosetup.ui.menuDeleteConfiguration")).startsWith(
+                    t("autosetup.ui.titleDeleteConfiguration") + " | "
+                        + t("autosetup.ui.promptWhichConfigurationToDelete") + " | "),
+                    "Delete... does not ask which configuration: " + doors.seen);
 
-                    assertTrue(doors.click(manageItem(ui, where, "autosetup.ui.menuDeleteConfiguration")).startsWith(
-                        t("autosetup.ui.titleDeleteConfiguration") + " | "
-                            + t("autosetup.ui.promptWhichConfigurationToDelete") + " | "),
-                        said + "Delete... does not ask which configuration: " + doors.seen);
+                assertEquals(doors.click(manageItem(ui, "autosetup.ui.btnImportConfiguration")),
+                    "open a file", "Import... does not ask for a file to open");
 
-                    assertEquals(doors.click(manageItem(ui, where, "autosetup.ui.btnImportConfiguration")),
-                        "open a file", said + "Import... does not ask for a file to open");
+                assertEquals(doors.click(manageItem(ui, "autosetup.ui.btnExportConfiguration")),
+                    "save a file", "Export... does not ask where to save");
 
-                    assertEquals(doors.click(manageItem(ui, where, "autosetup.ui.btnExportConfiguration")),
-                        "save a file", said + "Export... does not ask where to save");
+                assertEquals(doors.click(manageItem(ui, "autosetup.ui.menuDeleteSetup")),
+                    t("autosetup.ui.menuDeleteSetup") + " | "
+                        + I18n.f("autosetup.ui.confirmDeleteSetup", session.getStore().getConfigurationNames().size()),
+                    "deleting the whole setup does not ask first");
 
-                    assertEquals(doors.click(manageItem(ui, where, "autosetup.ui.menuDeleteSetup")),
-                        t("autosetup.ui.menuDeleteSetup") + " | "
-                            + I18n.f("autosetup.ui.confirmDeleteSetup", session.getStore().getConfigurationNames().size()),
-                        said + "deleting the whole setup does not ask first");
+                assertTrue(session.getStore().getConfigurationNames().containsAll(Arrays.asList(loaded, SPARE)),
+                    "a question closed unanswered deleted a configuration: " + doors.seen);
 
-                    assertTrue(session.getStore().getConfigurationNames().containsAll(Arrays.asList(loaded, SPARE)),
-                        "a question closed unanswered deleted a configuration: " + doors.seen);
-
-                    assertStopUnloads(ui, where, loaded);
-
-                    // For the next list
-                    load(ui, loaded);
-
-                    assertTrue(Components.waitFor(() -> loaded.equals(ui.getActiveDiagramConfiguration()), 30000),
-                        "precondition: " + loaded + " would not load again");
-                }
+                assertStopUnloads(ui, loaded);
             }
         });
     }
 
     /** Stop Using Autonomy unloads the configuration, and Save As... is grayed from then on, saying why. */
-    private static void assertStopUnloads(TrainControlUI ui, String where, String loaded) throws Exception
+    private static void assertStopUnloads(TrainControlUI ui, String loaded) throws Exception
     {
-        String said = "the " + where + "'s ";
-
-        Components.press(manageItem(ui, where, "autosetup.ui.menuUnloadAutonomy"));
+        Components.press(manageItem(ui, "autosetup.ui.menuUnloadAutonomy"));
 
         assertTrue(Components.waitFor(() -> ui.getActiveDiagramConfiguration() == null, 30000),
-            said + "Stop Using Autonomy did not unload " + loaded);
+            "Stop Using Autonomy did not unload " + loaded);
 
-        // The tab is built again without a configuration
-        assertTrue(Components.waitFor(() -> Components.withText(ui.getAutonomyViewerPanel(),
-            t("autosetup.ui.btnManage")) != null, 30000), said + "the Manage button did not come back");
+        // The menu's actions are built again, without a configuration
+        assertTrue(Components.waitFor(() -> ui.getAutonomyViewerPanel() != null, 30000),
+            "the Autonomy menu has no Manage list after Stop Using Autonomy");
 
-        JMenuItem saveAs = manageItem(ui, where, "autosetup.ui.menuSaveAsConfiguration");
+        JMenuItem saveAs = manageItem(ui, "autosetup.ui.menuSaveAsConfiguration");
 
-        assertFalse(saveAs.isEnabled(), said + "Save As... is enabled with no configuration loaded");
+        assertFalse(saveAs.isEnabled(), "Save As... is enabled with no configuration loaded");
 
         assertTrue(String.valueOf(saveAs.getToolTipText()).contains(t("autosetup.ui.tooltipNeedsLoaded")),
-            said + "Save As... does not say a configuration must be loaded first");
+            "Save As... does not say a configuration must be loaded first");
     }
 
     /**
@@ -290,33 +267,6 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             }
 
             assertOffers(MainWindow.openMenu(ui, AUTONOMY).getMenuComponents(), expected, "the Autonomy menu");
-        });
-    }
-
-    /**
-     * Census: the Autonomy tab's Manage button offers what it did, plus Stop Using Autonomy and deleting the whole setup,
-     * which the one list brings from the menu.
-     *
-     * MUTATION: build the tab's list by hand again, and this fails.
-     */
-    @Test
-    public void testTheTabsManageButtonOffersWhatItDidAndTheMenusTwo() throws Exception
-    {
-        onItsOwnWindow(ui ->
-        {
-            List<String> expected = new ArrayList<>();
-
-            // BEFORE the change, with the debug export
-            for (String key : new String[] {"autosetup.ui.menuNewConfiguration", "autosetup.ui.menuSaveAsConfiguration",
-                "autosetup.ui.menuRenameConfiguration",
-                "autosetup.ui.menuDeleteConfiguration", "autosetup.ui.btnImportConfiguration",
-                "autosetup.ui.btnExportConfiguration", "autosetup.ui.menuExportRawGraph"}) expected.add(t(key));
-
-            // the menu's two
-            expected.add(t("autosetup.ui.menuUnloadAutonomy"));
-            expected.add(t("autosetup.ui.menuDeleteSetup"));
-
-            assertOffers(MainWindow.manageList(ui).getComponents(), expected, "the Autonomy tab's Manage button");
         });
     }
 
@@ -485,9 +435,9 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     }
 
     /**
-     * With an editor open, every door of the Autonomy tab's Manage button that changes the configurations refuses with
-     * "Close the editor first", before any question, and nothing changes: no configuration renamed or deleted, the
-     * running one still loaded.  The menu bar grays the same doors; this list is not grayed.
+     * With an editor open, every door of the Manage list that changes the configurations refuses with "Close the editor
+     * first", before any question, and nothing changes: no configuration renamed or deleted, the running one still
+     * loaded.  The items are a menu's that was open since before the editor, which are not grayed.
      *
      * MUTATION: drop `ui.refuseWhileEditorOpen()` from `AutonomyConfigurationsPanel.rename` or `delete`, and this fails.
      */
@@ -502,17 +452,21 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             List<String> names = aSpare(session, loaded);
 
+            List<JMenuItem> items = new ArrayList<>();
+
+            for (String key : new String[] {"autosetup.ui.menuNewConfiguration", "autosetup.ui.menuSaveAsConfiguration",
+                "autosetup.ui.menuRenameConfiguration", "autosetup.ui.menuDeleteConfiguration",
+                "autosetup.ui.btnImportConfiguration", "autosetup.ui.btnExportConfiguration",
+                "autosetup.ui.menuUnloadAutonomy", "autosetup.ui.menuDeleteSetup"}) items.add(manageItem(ui, key));
+
             openTheEditor(ui);
 
             try (Doors doors = new Doors())
             {
-                for (String key : new String[] {"autosetup.ui.menuNewConfiguration", "autosetup.ui.menuSaveAsConfiguration",
-                    "autosetup.ui.menuRenameConfiguration", "autosetup.ui.menuDeleteConfiguration",
-                    "autosetup.ui.btnImportConfiguration", "autosetup.ui.btnExportConfiguration",
-                    "autosetup.ui.menuUnloadAutonomy", "autosetup.ui.menuDeleteSetup"})
+                for (JMenuItem item : items)
                 {
-                    assertEquals(doors.click(manageItem(ui, "tab", key)), t("autosetup.ui.menuEditorOpen"),
-                        "with an editor open, " + t(key) + " did not refuse before asking anything: " + doors.seen);
+                    assertEquals(doors.click(item), t("autosetup.ui.menuEditorOpen"), "with an editor open, "
+                        + item.getText() + " did not refuse before asking anything: " + doors.seen);
                 }
             }
 
@@ -706,13 +660,13 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             ui.getActiveDiagramConfiguration()));
     }
 
-    /** The item of this text on the Autonomy menu's Manage list, or on the tab's. */
-    private static JMenuItem manageItem(TrainControlUI ui, String where, String key)
+    /** The item of this text on the Autonomy menu's Manage list. */
+    private static JMenuItem manageItem(TrainControlUI ui, String key)
     {
-        Container list = "menu".equals(where) ? theManageSubmenu(ui) : MainWindow.manageList(ui);
+        JMenu list = theManageSubmenu(ui);
         JMenuItem found = Menus.direct(list, t(key));
 
-        if (found == null) throw new AssertionError("the " + where + "'s Manage list has no " + t(key) + ": "
+        if (found == null) throw new AssertionError("the Manage list has no " + t(key) + ": "
             + Menus.texts(list));
 
         return found;

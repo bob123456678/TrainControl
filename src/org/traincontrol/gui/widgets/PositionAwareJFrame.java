@@ -181,6 +181,7 @@ public class PositionAwareJFrame extends JFrame
                             this.setExtendedState(state);
                         }
                     }
+                    if (ApplicationLook.windowsEnlarges()) keepOnTheScreen();
                 }
             }
         }
@@ -193,6 +194,15 @@ public class PositionAwareJFrame extends JFrame
         }
     }
     
+    /** Whole on its screen, which holds fewer pixels once Windows enlarges the program (OB-793). */
+    private void keepOnTheScreen()
+    {
+        Rectangle screen = usableScreen();
+        if (isResizable()) setSize(Math.min(getWidth(), screen.width), Math.min(getHeight(), screen.height));
+        setLocation(Math.max(screen.x, Math.min(getX(), screen.x + screen.width - getWidth())),
+            Math.max(screen.y, Math.min(getY(), screen.y + screen.height - getHeight())));
+    }
+
     /**
      * Shows or hides the window - and, shown, maximizes it where it was remembered maximized, and brings it forward
      * (OB-328).
