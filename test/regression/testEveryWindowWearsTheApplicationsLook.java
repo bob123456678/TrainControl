@@ -314,7 +314,7 @@ public class testEveryWindowWearsTheApplicationsLook
             }).start();
 
             // The look states its scale right after it asked the display; a first start then waits for an answer
-            for (int i = 0; i < 1000 && System.getProperty("flatlaf.uiScale") == null; i++) Thread.sleep(50);
+            Components.waitFor(() -> System.getProperty("flatlaf.uiScale") != null, 60000);
 
             System.out.println("dpiaware " + System.getProperty("sun.java2d.dpiaware") + ", "
                 + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi");
