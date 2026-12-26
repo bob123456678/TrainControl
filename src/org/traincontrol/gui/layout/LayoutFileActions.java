@@ -756,21 +756,30 @@ public final class LayoutFileActions
         File[] pages = new File(config, "gleisbilder").listFiles((at, name) -> name.endsWith(".cs2")
             && (name.equals(own) || new File(at, name).canWrite()));
         if (pages != null) Collections.addAll(written, pages);
+        written.addAll(setupFiles());
         return refusedOver(over, written);
     }
 
-    /** The same before the track editor's Save, which writes this page and the setup alone (FR-361). */
+    /**
+     * The same before the track editor's Save, which writes this page and the setup alone (FR-361).  A setup that is
+     * write-protected does not stop the track: it is kept for a later save.
+     */
     public boolean refusedToSaveOverAHeldFile(Component over, String page)
     {
-        return refusedOver(over, new ArrayList<>(Collections.singletonList(new File(this.ui.localLayoutPath(),
-            "config/gleisbilder/" + Util.sanitizeFilename(page) + ".cs2"))));
+        List<File> written = setupFiles();
+        written.removeIf(file -> !file.canWrite());
+        written.add(0, new File(this.ui.localLayoutPath(), "config/gleisbilder/" + Util.sanitizeFilename(page) + ".cs2"));
+        return refusedOver(over, written);
     }
 
-    /** The same for these files and the setup's. */
+    private List<File> setupFiles()
+    {
+        return this.ui.autonomySession() == null ? new ArrayList<>()
+            : this.ui.autonomySession().getStore().repairs().files();
+    }
+
     private boolean refusedOver(Component over, List<File> written)
     {
-        if (this.ui.autonomySession() != null) written.addAll(this.ui.autonomySession().getStore().repairs().files());
-
         File held = Util.notReplaceable(written, HELD_FILE_MS);
         if (held == null) return false;
         Dialogs.option(over, this.ui.frame(), held.canWrite() ? I18n.f("layout.ui.errorFileInUse", held.getName())

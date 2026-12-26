@@ -350,10 +350,11 @@ public class testTheLayoutEditorManagesPages extends EditedPages
     /**
      * Save Changes, and Save and Continue on the way to another page, are refused while another program holds the page's
      * file or one of the setup's: a page edit's words, over the editor, which stays as it was with its unsaved work.
-     * Another page's held file stops neither (FR-361).
+     * Another page's held file, or a write-protected setup, stops neither (FR-361).
      *
      * MUTATION: leave `refusedToSaveOverAHeldFile` out of `saveButtonActionPerformed` or `saveBeforeLeaving`, or the page
-     * or the setup out of the files it asks about; or ask `refusedForAHeldFile` instead, and page 1's file stops the Save.
+     * or the setup out of the files it asks about; or ask `refusedForAHeldFile` instead, and page 1's file stops the Save;
+     * or ask about a setup file that cannot be written, and the write-protected one does.
      */
     @Test
     public void testAHeldFileStopsTheTrackEditorsSave() throws Exception
@@ -392,6 +393,9 @@ public class testTheLayoutEditorManagesPages extends EditedPages
             }
         }
 
+        File setupFile = new File(setup, "setup.json");
+        assertTrue(setupFile.setWritable(false));
+
         try (AutoCloseable held = held(pageFile(other), true); Answering answering = Answering.start(m -> Answering.pressAt(0)))
         {
             SwingUtilities.invokeLater(() -> EditorWindow.saveButton(editor.window).doClick(0));
@@ -399,6 +403,10 @@ public class testTheLayoutEditorManagesPages extends EditedPages
                 + answering.asked());
             Components.settle();
             assertEquals(answering.asked(), Collections.emptyList(), "what Save said with another page's file held");
+        }
+        finally
+        {
+            setupFile.setWritable(true);
         }
 
         assertEquals(model.getLayout(page).getComponent(turned[0], turned[1]).getOrientation(), turned[2], "the turn is not in"
