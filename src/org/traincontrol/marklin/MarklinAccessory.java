@@ -200,7 +200,7 @@ public class MarklinAccessory extends Accessory
 
                 this.updateTiles(false);
                                                 
-                this.network.logf(
+                if (this.network.logsEchoOf(runs -> runs.isOnATrip(this))) this.network.logf(
                     "acc.setting",
                     this.getName(),
                     switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT)

@@ -24,6 +24,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -179,6 +181,70 @@ public class testTheLogIsStampedAndExports
                 "the marks beside notice, model notice, warning, error, exception, uncaught error, short circuit, bad data file, missing route command");
 
             exportedAsShown(ui, shown, new File(temporaryFolder(), "marked-log.txt"));
+        }
+    }
+
+    /**
+     * An uncaught error on a thread of any kind is in the log once, not again for each like it that follows within a
+     * second, and an error that drawing the log brings with each line does not go round for ever (OB-792).
+     *
+     * MUTATION: in `MarklinControlStation.THREAD_ERRORS`, log whether it comes again or not.
+     */
+    @Test(timeOut = 180000)
+    public void testAnUncaughtErrorIsLoggedOnceNotForEver() throws Exception
+    {
+        final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+
+        try (Railway railway = Railway.open("live-snapshot"))
+        {
+            Thread.setDefaultUncaughtExceptionHandler(MarklinControlStation.THREAD_ERRORS);
+
+            for (int i = 0; i < 100; i++)
+            {
+                final int nth = i;
+                Thread worker = new Thread(() -> { throw new UnsupportedOperationException("OB792 worker " + nth); });
+
+                worker.start();
+                worker.join();
+            }
+
+            assertTrue(Components.waitFor(() -> MainWindow.logText(railway.ui).contains("OB792 worker 0"), 5000),
+                "a background thread's error is not in the log");
+            Components.settle();
+            assertFalse(MainWindow.logText(railway.ui).contains("OB792 worker 99"), "a hundred of one error are logged");
+
+            final java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
+            final JTextArea area = Components.all(MainWindow.log(railway.ui), JTextArea.class, null).get(0);
+            final DocumentListener broken = new DocumentListener()
+            {
+                @Override
+                public void insertUpdate(DocumentEvent e)
+                {
+                    throw new IllegalStateException("OB792 drawing " + drawn.incrementAndGet());
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent e)
+                {
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent e)
+                {
+                }
+            };
+
+            SwingUtilities.invokeAndWait(() -> area.getDocument().addDocumentListener(broken));
+            railway.ui.log("OB792 a line");
+
+            // The time an endless round would take to pass any count
+            Thread.sleep(1500);
+            SwingUtilities.invokeAndWait(() -> area.getDocument().removeDocumentListener(broken));
+            assertTrue(drawn.get() > 0 && drawn.get() <= 5, drawn + " errors from drawing the log, each bringing the next");
+        }
+        finally
+        {
+            Thread.setDefaultUncaughtExceptionHandler(before);
         }
     }
 

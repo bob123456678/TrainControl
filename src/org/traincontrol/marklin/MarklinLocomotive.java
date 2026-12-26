@@ -465,6 +465,8 @@ public class MarklinLocomotive extends Locomotive
         {
             return;
         }
+
+        final int speedBefore = this.getSpeed();
                       
         if (m.getCommand().equals(CS2Message.CMD_LOCO_DIRECTION))
         {
@@ -495,7 +497,8 @@ public class MarklinLocomotive extends Locomotive
                     this._setDirection(locDirection.DIR_BACKWARD);
                 }
                 
-                this.network.logf(
+                this.logEcho(
+                    speedBefore,
                     "loc.settingDirection",
                     this.getName(),
                     (this.goingForward() ? I18n.t("loc.forwardShort") : I18n.t("loc.backwardShort"))
@@ -511,7 +514,8 @@ public class MarklinLocomotive extends Locomotive
                 
                 this._setF(fNumber, fValue);
                 
-                this.network.logf(
+                this.logEcho(
+                    speedBefore,
                     "loc.settingFunction",
                     this.getName(),
                     fNumber,
@@ -535,7 +539,8 @@ public class MarklinLocomotive extends Locomotive
                 
                 this._setSpeed(speed);
                 
-                this.network.logf(
+                this.logEcho(
+                    speedBefore,
                     "loc.settingSpeed",
                     this.getName(),
                     speed
@@ -547,6 +552,15 @@ public class MarklinLocomotive extends Locomotive
         {
             this._setSpeed(0);
             this.network.logf("loc.settingSpeed", this.getName(), 0);
+        }
+    }
+
+    /** Logs a train's echo; during its trip only in debug mode, or when the station's word has stopped it (OB-780). */
+    private void logEcho(int speedBefore, String key, Object... args)
+    {
+        if (speedBefore > 0 && this.getSpeed() == 0 || this.network.logsEchoOf(runs -> runs.isOnATrip(this)))
+        {
+            this.network.logf(key, args);
         }
     }
     
