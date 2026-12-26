@@ -173,7 +173,7 @@ public class testTheWordingSaysWhatIsThere
                 + p.getProperty("autosetup.ui.promptLinkName"));
 
             // German keyboards say Strg
-            String control = LANGS[i].equals("_de") ? "Strg+" : "Control+";
+            String control = LANGS[i].equals("_de") ? "Strg+" : "Ctrl+";
 
             assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains(control), which + ": the longest"
                 + " train's tooltip names its key in itself, so the diagram's menu, where the key does not work, shows it");
