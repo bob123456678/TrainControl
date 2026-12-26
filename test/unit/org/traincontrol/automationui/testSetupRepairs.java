@@ -160,12 +160,17 @@ public class testSetupRepairs
         }
         finally
         {
-            for (File root : new File[] {layout, bare})
+            delete(layout, bare);
+        }
+    }
+
+    private static void delete(File... roots) throws Exception
+    {
+        for (File root : roots)
+        {
+            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(root.toPath()))
             {
-                try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(root.toPath()))
-                {
-                    walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
-                }
+                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
             }
         }
     }
@@ -227,7 +232,7 @@ public class testSetupRepairs
         }
         finally
         {
-            support.Trees.delete(layout);
+            delete(layout);
         }
     }
 
@@ -269,7 +274,7 @@ public class testSetupRepairs
         }
         finally
         {
-            support.Trees.delete(layout);
+            delete(layout);
         }
     }
 
