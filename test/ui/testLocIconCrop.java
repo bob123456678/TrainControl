@@ -23,6 +23,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -728,6 +729,94 @@ public class testLocIconCrop
     }
 
     /**
+     * While the Central Station holds a picture back, the windows stay in use beside the busy sign (the stop keys:
+     * `testTheKeyMapReachesTheWholeWindow.testAStopKeyWorksBesideABusySign`).  Its Cancel takes the sign down at once,
+     * and closing Locomotive Settings gives the picture up too: nothing opens or is said when it comes after all, and a
+     * canceled one is not kept (OB-812).
+     *
+     * MUTATION: run the fetch through `BusyDialog.run` again; drop `runBeside`'s `windowClosed`; offer no
+     * cancel in `cropTheCentralStationPicture`, or drop its `isCancelled` test.
+     */
+    @Test
+    public void testFetchingAPictureHoldsNoWindowAndCanBeCanceled() throws Exception
+    {
+        final Semaphore letGo = new Semaphore(0);
+        final AtomicInteger asked = new AtomicInteger();
+        final ExecutorService pool = Executors.newCachedThreadPool();
+        final java.io.ByteArrayOutputStream picture = new java.io.ByteArrayOutputStream();
+
+        ImageIO.write(new BufferedImage(400, 160, BufferedImage.TYPE_INT_RGB), "png", picture);
+
+        final HttpServer station = aStation(pool, asked, () -> letGo.tryAcquire(60, TimeUnit.SECONDS), picture.toByteArray());
+
+        try
+        {
+            onAWindow((ui, model) ->
+            {
+                final Locomotive loc = aLocomotive(model, 72, "OB-812 slow picture");
+                final File kept = new File(new File(Util.locIconFolder(), LocomotiveIconActions.CENTRAL_STATION_PICTURES),
+                    Util.sanitizeFilename(loc.getName()) + ".png");
+                final String fetching = "Central Station picture", crop = I18n.t("loc.ui.cropTitle");
+
+                try
+                {
+                    assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
+
+                    final LocomotiveSettingsWindow window = SettingsWindow.awaited();
+                    final Runnable press = () -> ui.locIconActions().recropLocIcon(loc, window);
+
+                    loc.setImageURL("http://127.0.0.1:" + station.getAddress().getPort() + "/ob812.png");
+                    SwingUtilities.invokeLater(press);
+
+                    final BusyDialog sign = await(() -> busySign(), 10000);
+
+                    assertNotNull(sign, "no busy sign while the picture is fetched");
+                    assertFalse(sign.isModal(), "the sign holds every window, so no train can be stopped");
+                    assertFalse(sign.isFocusableWindow(), "the sign can take the keyboard, and the stop keys with it");
+
+                    // CANCEL, while the station still holds the picture back
+                    assertTrue(Settle.until(() -> asked.get() == 1, 10000), "the crop mark did not fetch the picture");
+                    Components.press(Components.withText(sign, I18n.t("ui.cancel")));
+                    assertTrue(Components.waitFor(() -> busySign() == null, 5000), "Cancel did not take the sign down");
+
+                    letGo.release();
+                    assertTrue(Components.waitForThreadsNamed(fetching, 20000), "the picture never came");
+                    Components.settle();
+                    assertNull(Questions.titled(crop), "a canceled picture was opened or reported all the same");
+                    assertFalse(kept.exists(), "a canceled picture was kept");
+
+                    // CLOSING THE WINDOW THAT ASKED
+                    SwingUtilities.invokeLater(press);
+                    assertTrue(Settle.until(() -> asked.get() == 2, 10000), "a press after a Cancel fetched nothing");
+                    assertNotNull(await(() -> busySign(), 10000), "no busy sign for the second fetch");
+                    SettingsWindow.closeIfOpen();
+                    assertTrue(Components.waitForThreadsNamed("BusyDialog worker", 5000), "the fetch holds the crop mark after its window"
+                        + " was closed");
+
+                    letGo.release();
+                    assertTrue(Components.waitForThreadsNamed(fetching, 20000), "the picture never came");
+                    Components.settle();
+                    assertNull(Questions.titled(crop), "the crop window opened for a settings window that was closed");
+                    assertNull(busySign(), "the busy sign stayed up");
+                    assertNull(loc.getLocalImageURL(), "an icon was set");
+                }
+                finally
+                {
+                    letGo.release(5);
+                    SettingsWindow.closeIfOpen();
+                    kept.delete();
+                }
+            });
+        }
+        finally
+        {
+            letGo.release(5);
+            station.stop(0);
+            pool.shutdownNow();
+        }
+    }
+
+    /**
      * Fetching the Central Station's picture shows the busy sign, a second press while it waits fetches nothing more,
      * and a failure is said in front of the window rather than only in the log, as an error in words with its remedy,
      * the URL left to the log (OB-597).
@@ -743,26 +832,7 @@ public class testLocIconCrop
         final CountDownLatch letGo = new CountDownLatch(1);
         final AtomicInteger asked = new AtomicInteger();
         final ExecutorService pool = Executors.newCachedThreadPool();
-        final HttpServer station = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-
-        station.setExecutor(pool);
-        station.createContext("/", exchange ->
-        {
-            asked.incrementAndGet();
-
-            try
-            {
-                letGo.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            exchange.sendResponseHeaders(404, -1);
-            exchange.close();
-        });
-        station.start();
+        final HttpServer station = aStation(pool, asked, () -> letGo.await(30, TimeUnit.SECONDS), null);
 
         try
         {
@@ -1016,6 +1086,41 @@ public class testLocIconCrop
     private static boolean offersACrop(Locomotive loc)
     {
         return Reflect.<Boolean>call(LocomotiveIconActions.class, null, "offersACrop", loc);
+    }
+
+    /** A station that counts what it is asked and answers once `held` returns: this picture, or that it has none. */
+    private static HttpServer aStation(ExecutorService pool, AtomicInteger asked, Callable<?> held, byte[] picture) throws Exception
+    {
+        final HttpServer station = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+
+        station.setExecutor(pool);
+        station.createContext("/", exchange ->
+        {
+            asked.incrementAndGet();
+
+            try
+            {
+                held.call();
+            }
+            catch (Exception e)
+            {
+                Thread.currentThread().interrupt();
+            }
+
+            exchange.sendResponseHeaders(picture == null ? 404 : 200, picture == null ? -1 : picture.length);
+            if (picture != null) exchange.getResponseBody().write(picture);
+            exchange.close();
+        });
+        station.start();
+
+        return station;
+    }
+
+    /** The busy sign on screen, or null. */
+    private static BusyDialog busySign()
+    {
+        return Components.onTheEventThread(() -> (BusyDialog) Arrays.stream(Window.getWindows())
+            .filter(w -> w instanceof BusyDialog && w.isShowing()).findFirst().orElse(null));
     }
 
     /** One of the picture's marks, a private icon of `LocomotiveIconActions`. */
