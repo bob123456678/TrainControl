@@ -69,15 +69,8 @@ public final class LiveSetupMenus
             {
                 if (!listening[0]) return;
 
-                try
-                {
-                    // Logged rather than shown: this fires on every edit.
-                    ui.noteIfTheSetupWasNotTidied(session.save());
-                }
-                catch (java.io.IOException e)
-                {
-                    ui.getModel().log(e);
-                }
+                // Logged rather than shown: this fires on every edit.
+                ui.noteIfTheSetupWasNotTidied(session.saveOrLog(ui.getModel()));
 
                 ui.refreshStaticAutonomyLayer();
                 ui.updateVisiblePoints();

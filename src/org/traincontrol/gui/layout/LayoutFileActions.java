@@ -756,6 +756,19 @@ public final class LayoutFileActions
         File[] pages = new File(config, "gleisbilder").listFiles((at, name) -> name.endsWith(".cs2")
             && (name.equals(own) || new File(at, name).canWrite()));
         if (pages != null) Collections.addAll(written, pages);
+        return refusedOver(over, written);
+    }
+
+    /** The same before the track editor's Save, which writes this page and the setup alone (FR-361). */
+    public boolean refusedToSaveOverAHeldFile(Component over, String page)
+    {
+        return refusedOver(over, new ArrayList<>(Collections.singletonList(new File(this.ui.localLayoutPath(),
+            "config/gleisbilder/" + Util.sanitizeFilename(page) + ".cs2"))));
+    }
+
+    /** The same for these files and the setup's. */
+    private boolean refusedOver(Component over, List<File> written)
+    {
         if (this.ui.autonomySession() != null) written.addAll(this.ui.autonomySession().getStore().repairs().files());
 
         File held = Util.notReplaceable(written, HELD_FILE_MS);

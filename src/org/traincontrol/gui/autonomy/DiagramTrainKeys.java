@@ -499,12 +499,8 @@ public final class DiagramTrainKeys
                 }
 
                 // Saved with an editor open, as a followed turn is: the railway's, not the editor's work to ask about
-                if (wrote && ui.isLayoutEditorOpen()) session.saveWithoutReconciling(unsaved);
+                if (wrote && ui.isLayoutEditorOpen()) session.saveOrLog(unsaved, ui.getModel());
             }
-        }
-        catch (java.io.IOException notSaved)
-        {
-            if (ui.getModel() != null) ui.getModel().log(notSaved);
         }
         finally
         {
@@ -619,17 +615,7 @@ public final class DiagramTrainKeys
 
         // Not a setup the window has let go: one replaced in the wait was written by the reset that replaced it, and
         // saving it now would reconcile against pages the editor changed in place.
-        if (!setupStands) return;
-
-        try
-        {
-            report.accept(session.save());
-        }
-        catch (java.io.IOException e)
-        {
-            // The placement stands either way; only the memory of it is at risk
-            ui.getModel().log(e);
-        }
+        if (setupStands) report.accept(session.saveOrLog(ui.getModel()));
     }
 
     /**

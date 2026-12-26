@@ -227,17 +227,7 @@ public class TailCrossedPrompt
 
         if (window != null && window.anEditorIsOpenOrOnItsWay()) return null;
 
-        try
-        {
-            return session.save();
-        }
-        catch (java.io.IOException cannotSave)
-        {
-            // The placement stands either way, and the door's own save after the answer tries again
-            if (window != null && window.getModel() != null) window.getModel().log(cannotSave);
-
-            return null;
-        }
+        return session.saveOrLog(window == null ? null : window.getModel());
     }
 
     /**
