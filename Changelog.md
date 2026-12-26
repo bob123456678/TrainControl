@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. Back to the [Readme](Readme.md).
 
+* v3.1.9
+    - New Features
+        - Track Diagram
+            - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where a first autonomy setup that could not be saved was lost when the layout was read again.
 * v3.1.8
     - New Features
         - Autonomy
