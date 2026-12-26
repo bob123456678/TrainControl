@@ -27,7 +27,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 
 ## What you need
 
-* **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper on displays scaled above 100%.
+* **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper if Windows is set to a scale above 125%.
 * **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
