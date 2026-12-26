@@ -564,7 +564,11 @@ public class testRestoreFromBackup
             pressInTheFileMenu("restoreData");
             assertTrue(answering.awaitAsked(3, 120000), "the restore asked " + answering.asked());
             assertTrue(answering.asked().get(1).startsWith(notWritten), "before its backup it asked " + answering.asked());
-            if (Components.waitFor(() -> guard.exits().size() > exits, 30000)) FaultWatch.takeExpected("no exit in a test");
+            assertTrue(Components.waitFor(() -> guard.exits().size() > exits, 30000), "TrainControl did not close");
+
+            // Once the refused exit has been thrown
+            Components.settle();
+            FaultWatch.takeExpected("no exit in a test");
         }
 
         assertFalse(Arrays.equals(DiskState.entriesOf(newBeforeRestore()).get(layout() + "/config/autonomy/setup.json"),
