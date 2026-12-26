@@ -1316,7 +1316,6 @@ public class testMessageBundles
         {
             { "autosetup.ui.errorCannotBuildDetail", "autolayout.ui.errorCannotStartWithErrors" },
             { "autolayout.ui.errorCannotEditMultiUnitsWhileRunning", "autolayout.ui.errorCannotEditLocomotivesWhileRunning" },
-            { "ui.main.errorNoEditsWhileRunning", "autolayout.ui.errorCannotEditLocomotivesWhileRunning" },
             { "route.ui.testConditionsNotMet", "route.ui.testConditionsMet" }
         };
 
