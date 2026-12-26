@@ -148,8 +148,8 @@ You can try all of this [without a Central Station](#trying-it-out-without-a-cen
 | Track Directions | What it shows |
 | --- | --- |
 | `Show All` | Every direction, open and closed |
-| `Restrictions only` | Only the directions you have closed |
-| `Allowed only` | Only the directions trains may run |
+| `Restrictions Only` | Only the directions you have closed |
+| `Allowed Only` | Only the directions trains may run |
 | `Hide All` | No arrows |
 | `Station Arrivals` | At each station where a way in is closed, an arrow at each end: yellow where trains may arrive, gray where they may not |
 
@@ -203,7 +203,7 @@ While trains are running you can look at a station's settings, but the only thin
 | --- | --- |
 | *train* `Is Active` | Untick it to pause the train. Autonomy and Return Home then leave it where it stands. On the track diagram this also works while trains are running |
 | `Change Direction (now facing` *East* `)` | Turns the train standing here around. If you are not sure which way it faces, leave it: autonomy corrects it the first time the train runs |
-| `Change Arrived From (currently` *West* `)` | Changes the side the train came in by, which is where its tail lies |
+| `Change Arrival Side (now` *West* `)` | Changes the side the train came in by, which is where its tail lies |
 | *train*`'s Tail Reaches Back To...` | Sets how far back the train's tail lies, where that matters. `Pick on the Diagram...` lets you click the sensor |
 | `Station Settings...` | Opens [the Station Settings window](#the-station-settings-window) |
 | `Place a Locomotive Here...` or `Place Another Locomotive Here...`, `Change Train at` *station* `...` | Opens [the Train Placement tab](#the-train-placement-tab), to put a train here or change the one that is here |
@@ -214,11 +214,11 @@ While trains are running you can look at a station's settings, but the only thin
 | `Show a Station Name Here...`, `Stop Showing` *station* | Puts a station's caption on this square, or takes it off. Each page shows a station once, so a caption already on the page moves here |
 | `Bulk Tools` | See [Bulk Tools](#bulk-tools) |
 
-`Change Direction` and `Change Arrived From` are grayed or left out where the track gives you no other choice.
+`Change Direction` and `Change Arrival Side` are grayed or left out where the track gives you no other choice.
 
 ### On track, switches and signals
 
-`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed - No Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by (shown in green), or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
+`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed to Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by (shown in green), or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
 
 `Segment Length...` and `Show a Station Name Here...` work as on a station. Names cannot be shown on switches or signals.
 
@@ -462,7 +462,7 @@ Make the three sensor squares stations with the `Station` button, choose `Bulk T
 
 When you start, the train at A goes to C, the only free station. That leaves A free, so the next trip can be the other train's. TrainControl reserves the track of each trip before the train leaves, so two trains never need the same piece of track. With more stations than this, several trains run at once wherever their routes do not overlap.
 
-**Try this.** In the editor, click the track on one side of B until the message strip says it is closed. The track now ends at B, so `Things to look at` lists under `Must be fixed` that a train sent there could never leave. Set `Changing direction` to `Must` in B's `Station Settings`, and the setup can run again. Trains now turn around at B, and those that cannot change direction go to C. Closed track is marked on the diagram when `Track Directions` is set to `Restrictions only`.
+**Try this.** In the editor, click the track on one side of B until the message strip says it is closed. The track now ends at B, so `Things to look at` lists under `Must be fixed` that a train sent there could never leave. Set `Changing direction` to `Must` in B's `Station Settings`, and the setup can run again. Trains now turn around at B, and those that cannot change direction go to C. Closed track is marked on the diagram when `Track Directions` is set to `Restrictions Only`.
 
 ![A run of track closed by clicking it: two red arrows on its square, and the message strip saying it is now closed](assets/automation/09-loop-closed.png)
 
@@ -793,7 +793,7 @@ Look in these places first:
 | --- | --- |
 | The setup has an error | Click the count above the track diagram, and fix what is under `Must be fixed` |
 | The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself |
-| The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Opened Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
+| The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Open Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
 | `Station Settings` is open from the track diagram | Close it |
 | A route is running | Wait for it to finish. The message names it |
 | The connection to the Central Station was lost | See [below](#the-connection-to-the-central-station) |
@@ -805,7 +805,7 @@ Look in these places first:
 | Cause | What to do |
 | --- | --- |
 | Every station is occupied | Take a train off, or make another station. There must be a free station for a train to go to |
-| The track is closed | Set `Track Directions` to `Restrictions only` to see it, or try `Test a Path` |
+| The track is closed | Set `Track Directions` to `Restrictions Only` to see it, or try `Test a Path` |
 | A station on the way does not let trains through | Tick `Trains can pass through` there |
 | Another train is in the way | A long train at a short platform reaches further back than you may expect. The orange line shows how far; see [Track lengths](#track-lengths) |
 
