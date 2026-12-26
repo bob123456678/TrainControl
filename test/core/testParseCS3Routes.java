@@ -404,6 +404,116 @@ public class testParseCS3Routes
             "and the pause belongs on the last command of the item, where it delays the next item");
     }
 
+    /** The commands of a made-up route of these items, read against these accessories; null if the route is skipped. */
+    private static List<RouteCommand> commandsOf(String items, org.json.JSONArray mags) throws Exception
+    {
+        List<MarklinRoute> parsed = new CS2File(null, null).parseRoutesCS3(
+            new org.json.JSONArray("[{\"id\":\"9010\",\"name\":\"R\",\"items\":[" + items + "]}]"), mags,
+            new org.json.JSONArray());
+
+        return parsed.isEmpty() ? null : parsed.get(0).getRoute();
+    }
+
+    /**
+     * Every route of the CS3 file sets the switch at address 1 as the CS2 file of the same railway does: 12 set it, in
+     * items that lack `magnetartikel`, as a CS3 leaves the id 0 out (OB-810).
+     *
+     * MUTATION: in `CS2File.parseRoutesCS3`, read a switch item only where it has `magnetartikel`.
+     */
+    @Test
+    public void testTheSwitchAtAddressOneIsReadAsFromACS2() throws Exception
+    {
+        int with = 0, equal = 0;
+
+        List<MarklinRoute> routesCS2 = parser.parseRoutes(CS2File.parseFile(fetchURL(
+            getClass().getResource("/fahrstrassen.cs2").toURI().toString())), new ArrayList<>());
+
+        for (MarklinRoute cs3 : routesCS3)
+        {
+            MarklinRoute cs2 = routesCS2.stream().filter(r -> r.getName().equals(cs3.getName())).findFirst().get();
+            List<RouteCommand> first = new ArrayList<>(cs2.getRoute());
+            List<RouteCommand> read = new ArrayList<>(cs3.getRoute());
+            first.removeIf(c -> c.getAddress() != 1);
+            read.removeIf(c -> c.getAddress() != 1);
+
+            assertEquals(read, first, cs3.getName());
+            with += first.isEmpty() ? 0 : 1;
+            equal += !first.isEmpty() && described(cs3.getRoute()).equals(described(cs2.getRoute())) ? 1 : 0;
+        }
+
+        assertEquals(with, 12, "routes that set address 1");
+        assertEquals(equal, 11, "of those, the same addresses, settings and pauses: one was edited between the two files");
+    }
+
+    /**
+     * An item without `magnetartikel` is the accessory of id 0, wherever the end tracks of that id stand in the list,
+     * and everything else its item says is read as for any other; without that accessory the rest of the route is read.
+     *
+     * MUTATION: in `CS2File.getCS3MagById`, take id 0 from any record, with a protocol or without.
+     */
+    @Test
+    public void testAnItemWithoutItsArticleIsTheAccessoryOfIdZero() throws Exception
+    {
+        String endTrack = "{\"id\":0,\"address\":1,\"typ\":\"gleisende\",\"states\":0}";
+        String second = "{\"id\":2,\"address\":2,\"typ\":\"linksweiche\",\"states\":2,\"prot\":\"mm\"}";
+        String then2 = ",{\"typ\":\"mag\",\"magnetartikel\":\"2\",\"stellung\":\"1\"}";
+        org.json.JSONArray threeWay = new org.json.JSONArray("[" + endTrack + "," + second
+            + ",{\"id\":0,\"address\":1,\"typ\":\"dreiwegweiche\",\"states\":3,\"prot\":\"mm\"}]");
+        org.json.JSONArray none = new org.json.JSONArray("[" + endTrack + "," + second + "]");
+        org.json.JSONArray unread = new org.json.JSONArray("[" + endTrack + "," + second + ",7]");
+        org.json.JSONArray cs3v261 = parseJSONArray(fetchURL(new java.io.File("test/cs3_v261/app/api/mags.json").toURI().toString()));
+
+        Object[][] rows =
+        {
+            {cs3v261, "{\"typ\":\"mag\"}" + then2, "1 true 0, 2 false 0"},
+            {cs3v261, "{\"typ\":\"mag\",\"stellung\":\"1\",\"sekunde\":0.5}" + then2, "1 false 500, 2 false 0"},
+            {threeWay, "{\"typ\":\"mag\"}", "2 false " + MarklinRoute.THREEWAY_ROUTE_DELAY_MS + ", 1 true 0"},
+            {none, "{\"typ\":\"mag\"}" + then2, "2 false 0"},
+            {none, "{\"typ\":\"mag\",\"magnetartikel\":\"0\"}" + then2, "2 false 0"},
+            {unread, "{\"typ\":\"mag\"}" + then2, null},
+            {new org.json.JSONArray(), "{\"typ\":\"mag\"}" + then2, ""},
+            {cs3v261, "{\"typ\":\"mag\",\"magnetartikel\":null}" + then2, null},
+            {cs3v261, "{\"typ\":\"mag\",\"magnetartikel\":\"x\"}" + then2, null}
+        };
+
+        for (Object[] row : rows)
+        {
+            assertEquals(described(commandsOf((String) row[1], (org.json.JSONArray) row[0])), row[2], (String) row[1]);
+        }
+    }
+
+    /**
+     * Where no item of the whole answer has `magnetartikel`, it is id 0 unless the item carries a key not known here:
+     * then the key was renamed, and the item is left out.
+     *
+     * MUTATION: in `CS2File.parseRoutesCS3`, set `namesArticles` to true, or to false.
+     */
+    @Test
+    public void testARenamedArticleIsNotTheSwitchAtAddressOne() throws Exception
+    {
+        org.json.JSONArray mags = parseJSONArray(fetchURL(cs3_mags));
+        String renamed = "{\"typ\":\"mag\",\"key\":\"000\",\"article\":\"2\"}";
+        String without = "{\"typ\":\"mag\",\"key\":\"001\"}";
+        String thrown = "{\"typ\":\"mag\",\"key\":\"002\",\"stellung\":\"1\"}";
+        String[][] rows =
+        {
+            {without, "1 true 0"},
+            {without + "," + thrown, "1 true 0, 1 false 0"},
+            {renamed + "," + renamed, ""},
+            {renamed + "," + without, "1 true 0"},
+            {renamed + ",{\"typ\":\"mag\",\"magnetartikel\":\"2\"}", "1 true 0, 2 true 0"}
+        };
+
+        for (String[] row : rows) assertEquals(described(commandsOf(row[0], mags)), row[1], row[0]);
+    }
+
+    /** Each command as address, setting and delay; null for a route that was skipped. */
+    private static String described(List<RouteCommand> commands)
+    {
+        return commands == null ? null : commands.stream().map(c -> c.getAddress() + " " + c.getSetting() + " " + c.getDelay())
+            .collect(java.util.stream.Collectors.joining(", "));
+    }
+
     /**
      * Two routes are equal when their id, sensor, enabled flag, trigger, conditions and commands agree; `equalsUnordered`
      * asks the same but takes the commands in any order, which is how the CS2 and CS3 parses are compared above.
