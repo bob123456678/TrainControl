@@ -18,7 +18,7 @@ import support.StandInStation;
  * Every CS3 JSON input the repository holds parses as it did before the CS3 readers were hardened: the locomotive lists
  * (2.5 and 2.6), the route lists read against each accessory list, the accessory positions, and the track plans.  The
  * golden is `test/baseline/cs3_parse_golden.txt`, written by this class on dev at e9bbd789; a mismatch writes what this
- * run saw to `build/cs3_parse_actual.txt`.
+ * run saw to `build/cs3_parse_actual.txt`, and later changes are listed in `test/baseline/cs3_parse_golden_changes.tsv`.
  *
  * MUTATION: scale a route's locomotive speed by 10 instead of 100 (parseRoutesCS3, the "speed" item), and the routes of
  * test/CS3_automatics_lok.json differ.
