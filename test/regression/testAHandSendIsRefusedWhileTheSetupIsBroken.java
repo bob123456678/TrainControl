@@ -417,14 +417,14 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * Both hand doors say when a train would run into its own tail, after the berth's refusal and before the reversal
      * question (MT-262).
      *
-     * MUTATION: take the own-tail block out of either door, and this fails naming it.
+     * MUTATION: take the own-tail question out of `RouteSearch.whyItCannotFit`, and this fails.
      */
     @Test
     public void testBothHandDoorsSayWhenATrainWouldMeetItsOwnTail()
     {
-        // ONE PLACE FOR BOTH: the standing rules are `whyThisPathCannotBeTaken`, which the one hand door asks before
+        // ONE PLACE FOR BOTH: the standing rules are `RouteSearch.whyItCannotFit`, which the one hand door asks before
         // the reversal question
-        String body = SourceOf.codeOf("static String whyThisPathCannotBeTaken(");
+        String body = SourceOf.codeOf("String whyItCannotFit(List<Edge> path, Locomotive loc, OnePass pass)");
 
         int berth = body.indexOf("whyABerthCannotHoldIt(");
         int ownTail = body.indexOf("whyItWouldMeetItsOwnTail(");
@@ -436,7 +436,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
         String send = SourceOf.codeOf("void sendATrainByHand(");
 
-        int asked = send.indexOf("whyThisPathCannotBeTaken(");
+        int asked = send.indexOf("whyItCannotFit(");
         int question = send.indexOf("ManualReversalPrompt.forJourney(");
 
         assertTrue(asked > 0 && question > asked, "the one hand door asks the reversal question before the standing"

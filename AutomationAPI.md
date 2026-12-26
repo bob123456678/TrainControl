@@ -101,7 +101,7 @@ import org.traincontrol.base.Accessory;
 
 **With the TrainControl window open,** the setup is the one the window uses, and `save` also updates the running railway.  The window may save your changes with its own before you call `save`.  You can call the setup from any thread.
 
-**Without a window,** the setup is read from the layout folder on your computer, and `save` writes it there.  After loading another layout, call `getAutonomySetup` again.
+**Without a window,** the setup is read from the layout folder on your computer, and `save` writes it there for the next start of TrainControl.  Each call of `getAutonomySetup` reads the files again, so keep the setup you got, change that one, and save it.  After loading another layout, call `getAutonomySetup` again.
 
 **Errors.**  Reading always works while a setup is loaded.  Changes can throw:
 
@@ -164,18 +164,18 @@ These are the [autonomy settings](Automation.md#autonomy-settings) of the config
 
 | Call on `setup` | What it sets |
 | --- | --- |
-| `setMinDelay(2)`, `setMaxDelay(10)` | How long a train waits before it leaves again, in seconds |
+| `setMaxDelay(10)`, `setMinDelay(2)` | How long a train waits before it leaves again, in seconds.  The minimum can't be above the maximum, so to raise both, set the maximum first.  Use a minimum of at least 1, or a waiting train may never get its turn |
 | `setDefaultLocSpeed(40)` | The speed of locomotives without a preferred speed, from 1 to 100 |
 | `setPreArrivalSpeedReduction(50)` | The speed on the approach, from 1 to 100 percent of the train's speed |
 | `setMaxActiveTrains(3)` | How many trains may run at once, or 0 for no limit |
 | `setPrioritizeAfterMinutes(10)` | After how many minutes a waiting train goes first, or 0 for never |
 | `setPathPreference(Layout.PathPreference.BALANCED_PRIORITY)` | [How trains pick their route](#path-preference) |
 | `setAtomicRoutes(false)` | Whether a train holds its whole route until it arrives.  With the window open, `false` is refused while any track or train has no length |
-| `setMaxLatency(500)` | Turns the power off when the network is slower than this, in milliseconds.  Below 100 turns the check off |
+| `setMaxLatency(500)` | Turns the power off when the network is slower than this while trains are running, in milliseconds.  Below 100 turns the check off.  Only the TrainControl window makes this check |
 | `setTurnOnFunctionsOnDeparture(true)`, `setTurnOffFunctionsOnArrival(true)` | Whether functions are switched as trains leave and arrive |
 | `setActivateRoutes(true)`, `setActivateRouteIDs(Arrays.asList(4, 7))` | Which routes are switched on with this configuration.  Every other route is switched off |
 
-`isSimulate()` tells you whether the railway is simulated.
+`isSimulate()` tells you whether the railway running in the window is simulated.
 
 ### Names and pages
 
@@ -271,8 +271,13 @@ Stop autonomy first.  `deleteLoc` takes the locomotive out of your database, and
 ```java
 Locomotive loc = data.getLocByName("BR 111");
 data.deleteLoc("BR 111");
-data.getAutoLayout().locDeleted(loc);
+Layout railway = data.getAutoLayoutIfLoaded();    // null if no configuration is running
+if (railway != null) railway.locDeleted(loc);
 ```
+
+For a [railway in code](#building-a-railway-in-code), call `locDeleted` on your own `layout`.
+
+Without the window, also call `data.saveState(false)`, or the locomotive is back the next time.  The setup still names it until TrainControl next loads that configuration.  To clear its home at once, call `setHome(null)` on the station and `save`.
 
 ### Configurations
 
@@ -296,10 +301,10 @@ setup.setActiveConfiguration("Monday");
 
 ### The timetable
 
-The timetable belongs to the running railway, `data.getAutoLayout()`.  Change it only while no trains are running.
+The timetable belongs to the railway running in the window.  `data.getAutoLayoutIfLoaded()` returns that railway, or `null` if there is none.  Get it again after `setup.save()`, which builds a new one.  For a [railway in code](#building-a-railway-in-code), use your own `layout`.  Change the timetable only while no trains are running.
 
 ```java
-Layout railway = data.getAutoLayout();
+Layout railway = data.getAutoLayoutIfLoaded();
 for (TimetablePath entry : railway.getTimetable())
 {
     System.out.println(entry.getLoc().getName() + ": " + entry.getStartName() + " to " + entry.getEndName());
@@ -311,11 +316,14 @@ railway.removeTimetableEntry(1, second);     // Delete Entry
 ```
 
 * `setSecondsToNext` takes milliseconds, despite its name.  The first entry never waits.
-* `emptyTimetable()` empties the list, but the configuration keeps its own copy until the window next saves it.  If the railway is rebuilt before then, the old entries come back.  To clear both, use `Clear Timetable` in TrainControl.
+* `emptyTimetable()` empties the list.
+* Your changes are kept in the configuration when the window next saves it, or when you call `setup.save()`.
 
 ## Building a railway in code
 
 You can also describe your layout to TrainControl in code and let its trains run.  Such a railway is separate from the autonomy editor, and is not drawn on the track diagram.
+
+Only one railway can run.  Building or loading another one, also in the TrainControl window, ends this one for good.  So keep your `layout` and call its methods.  Don't call `data.getAutoLayout()`, which builds an empty railway if none is loaded.
 
 The only hardware requirement is that you have feedback modules (S88 sensors) configured at your stations.  The minimum is one S88 per station, but we recommend having sensors before, at, and after the stopping point for the smoothest and most versatile operation.
 
@@ -451,7 +459,6 @@ Set a preferred speed for each locomotive, as above.  A locomotive without one i
 You can also set *optional* pre-departure, pre-arrival, and post-arrival callbacks to turn on functions and lights as desired.  In these lambda functions, `loc` is a reference to the locomotive itself.
 
 ```java
-// You can also use layout.applyDefaultLocCallbacks(data.getLocByName("SNCF 422365")) to use the preferred functions set in the TrainControl UI
 data.getLocByName("SNCF 422365").setCallback(Layout.CB_ROUTE_START, (loc) -> {loc.lightsOn().delay(1, 3);});
 data.getLocByName("140 024-1 DB AG").setCallback(Layout.CB_ROUTE_START, (loc) -> {loc.lightsOn().delay(1, 3).toggleF(11);});
 
@@ -474,7 +481,17 @@ data.getLocByName("140 024-1 DB AG").setCallback(Layout.CB_ROUTE_PROG, (lc) ->
 });
 ```
 
-A callback runs on the train's own thread, so the train waits until it is done.
+A callback runs on the train's own thread.  A standing train leaves once it is done, but a moving train rolls on, and TrainControl only looks for its next sensor after the callback.  So keep `CB_ROUTE_PROG` and `CB_PRE_ARRIVAL` short.
+
+Setting a callback replaces the one before.  To take one off, set one that does nothing, `(loc) -> {}`, and not `null`.
+
+`layout.applyDefaultLocCallbacks(loc)` sets callbacks that turn on the locomotive's departure and arrival functions for a moment.  To switch the functions preset in the TrainControl UI, use these instead:
+
+```java
+Locomotive train = data.getLocByName("SNCF 422365");
+train.setCallback(Layout.CB_ROUTE_START, (loc) -> {loc.applyPreferredFunctions().delay(1, 3);});
+train.setCallback(Layout.CB_ROUTE_END, (loc) -> {loc.delay(1, 3).functionsOff();});
+```
 
 When the code in `FullAutonomyExample.java` is executed, the following things will happen:
 * For both locomotives, the graph will try to pick a path to an unoccupied destination station, as long as that path is not blocked by other trains.
@@ -488,21 +505,22 @@ If you want to try this out for yourself, be sure to change the locomotive names
 
 A few additional notes:
 * Each locomotive must already be set to go in the direction modeled in the graph (i.e., forward).  You can also set this in the code by calling `Locomotive.setDirection`.
-* `layout.stopLocomotives()` lets each train finish its journey and then stops.  `layout.stopEveryTrainWhereItIs()` stops them all at once.
-* Upon reaching the second-to-last point in its path, each locomotive's speed is halved to make for a more natural stop.  Change this with `layout.setPreArrivalSpeedReduction` (default 0.5, or 50%.  Range 0.01 to 1.00, where 1.00 means no reduction).  The more S88's you have, the better!
+* `layout.stopLocomotives()` lets each train finish its journey and then stops.  `layout.stopEveryTrainWhereItIs()` stops them all at once.  Each train then still holds its route.  To go on, call `layout.runs().endTheStoppedJourneys()` and wait until `layout.isRunning()` is `false`.  Each train then counts as standing at the last point it passed.  If that is not a station, send it on with `executePath`, as `runLocomotives` starts trains only from stations.
+* `layout.setMaxDelay(10)` and `layout.setMinDelay(2)` set how long a train waits before it leaves again, in seconds (default 1 to 5).  To raise both, set the maximum first.  Use a minimum of at least 1, or a waiting train may never get its turn.
+* Upon reaching the second-to-last point in its path, each locomotive's speed is halved to make for a more natural stop.  Change this with `layout.setPreArrivalSpeedReduction` (default 0.5, or 50%.  Above 0 and up to 1.00, where 1.00 means no reduction).  The more S88's you have, the better!
 
 ### Improving the layout
 
 How could this layout be modified to be a bit more exciting?  Suppose we wanted to allow trains to arrive at the opposite station.
-To accomplish this, we can convert "Main Track" to a valid station (second argument to `true`) and give it an S88 sensor (hypothetically at address 4):
+To accomplish this, we can make "Main Track" a valid station (second argument to `true`) with an S88 sensor (hypothetically at address 4), by changing the line that creates it:
 
 ```java
 layout.createPoint("Main Track", true, "4");
 ```
 
-With this setup, a train at "Station 1" or "Station 2" could go to "Main Track" after the other train reaches "Pre Arrival".  But there's a problem!  Since the path from "Station 1" to "Main Track" shares no edges with "Station 2" to "Main Track", the graph might allow two trains to proceed at the same time.
+With this setup, a train at "Station 1" or "Station 2" could go to "Main Track" after the other train reaches "Pre Arrival".  Two trains can't head for "Main Track" at the same time, because only one train can be sent to a point.
 
-One solution would be to add an imaginary point between the two stations and "Main Track", similar to what we already did with "Pre Arrival".  Alternatively, we can list additional edges that should be locked whenever an edge is chosen:
+But the graph doesn't know about tracks that cross or touch without sharing a point.  One solution is to add an imaginary point that both routes share, as "Main Track" was in the first graph.  Alternatively, we can list additional edges that should be locked whenever an edge is chosen.  If the two edges into "Main Track" crossed each other:
 
 ```java
 layout.getEdge("Station 1", "Main Track").addLockEdge(
@@ -513,11 +531,11 @@ layout.getEdge("Station 2", "Main Track").addLockEdge(
 );
 ```
 
-This is essential when your layout includes crossings, since these can't easily be modeled with a directed graph.
+Do this for every crossing on your layout.
 
 ### Settings and JSON
 
-`layout.toJSON()` writes the railway to JSON, and `Layout.fromJSON(json, data)` reads it back.  The format is the one [v2.8.2 and older](#autonomy-in-v282-and-older) used, and its keys and settings still apply here.  Since v3.0.0 there are some more keys:
+`layout.toJSON()` writes the railway to JSON, and `Layout.fromJSON(json, data)` reads it back.  The format is the one [v2.8.2 and older](#autonomy-in-v282-and-older) used, and its keys and settings still apply here.  Only `maxLatency`, `activateRoutes`, `activateRouteIDs`, `turnOnFunctionsOnDeparture` and `turnOffFunctionsOnArrival` do nothing on a railway in code.  Since v3.0.0 there are some more keys:
 
 | JSON key | Where | What it sets |
 | --- | --- | --- |
@@ -536,9 +554,17 @@ To see the graph TrainControl builds from your track diagram in this format, use
 
 These calls do what `Return Home` does.  Trains must be stopped first.
 
-* `layout.setHomeLocomotive("Station 1", "BR 111")` sets a station's home locomotive, and `null` removes it.  A locomotive without one goes back to the station it was first placed on.  `clearHomeLocomotives()` removes them all, and `hasHomeLocomotives()` tells you whether there are any.
-* `layout.triageReturnToHome()` tells you if there is nothing to do, and `layout.planReturnToHome()` works out the moves.
-* `layout.loadReturnToHomeTimetable()` puts the moves in the timetable, and `layout.executeTimetable()` runs them.  It returns once every train has arrived.  Your own timetable is put back afterwards.
+* `layout.setHomeLocomotive("Station 1", "BR 111")` sets a station's home locomotive, and `null` removes it.  Set one for each locomotive.  One without goes back to where it stood when you last called `setHomeLocomotive` or `clearHomeLocomotives`.  `clearHomeLocomotives()` removes them all, and `hasHomeLocomotives()` tells you whether there are any.
+* `layout.triageReturnToHome()` tells you why there is nothing to do, or returns `null` if there may be moves, and `layout.planReturnToHome()` works out the moves.
+* `layout.loadReturnToHomeTimetable()` puts the moves in the timetable in place of your own, and `layout.executeTimetable()` runs them.  It returns once every train has arrived, or `false` if one could not go on.
+
+Keep your own timetable first, and put it back afterwards:
+
+```java
+List<TimetablePath> own = new ArrayList<>(layout.getTimetable());
+if (layout.loadReturnToHomeTimetable().isPossible()) layout.executeTimetable();
+layout.setTimetable(own);
+```
 
 ### What changed in v3.0.0
 
@@ -785,7 +811,7 @@ You can optionally mark any point as inactive (`"active" : false`).  Automatical
 
 Locomotives inactive longer than `maxLocInactiveSeconds` seconds will be prioritized until they get a chance to run.  Set to 0 to disable.
 
-`preArrivalSpeedReduction` is the speed on the approach (default 0.5, or 50%.  Range 0.01 to 1.00, where 1.00 means no reduction).
+`preArrivalSpeedReduction` is the speed on the approach (default 0.5, or 50%.  Above 0 and up to 1.00, where 1.00 means no reduction).
 
 ### Functions (sounds / lighting)
 

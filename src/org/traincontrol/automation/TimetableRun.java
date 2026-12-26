@@ -134,7 +134,7 @@ public final class TimetableRun
             List<Edge> path = owner.trips.containsKey(ttp.getLoc()) ? null
                 : owner.journeys().pathFromWhereItStands(ttp.getPath(), ttp.getLoc());
             return path == null ? null
-                : owner.routes().whyItCannotFit(path, ttp.getLoc(), owner.routes().new OnePass(ttp.getLoc()));
+                : owner.routes().whyItCannotFit(path, ttp.getLoc());
         }
     }
 
@@ -277,14 +277,14 @@ public final class TimetableRun
 
                 if (previous != null && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
                 {
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoWaitingForNextTimetableEntry",
                         (ttp.getSecondsToNext() - (System.currentTimeMillis() - startTime)) / 1000
                     );
                 }
                 else if (previous != null && !previous.isExecuted())
                 {
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoWaitingForPreviousRouteToStart"
                     );
                 }
@@ -292,7 +292,7 @@ public final class TimetableRun
                     && owner.activeLocomotives.containsKey(previous.getLoc()))
                 {
                     // Sequential mode waits for the train ahead to ARRIVE, not merely to set off
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoWaitingForPreviousRouteToFinish"
                     );
                 }
@@ -315,9 +315,9 @@ public final class TimetableRun
                 }
                 else
                 {
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoStartingTimetableRoute",
-                        ttp.toString()
+                        ttp
                     );
                     startTime = System.currentTimeMillis();
 
@@ -331,6 +331,7 @@ public final class TimetableRun
                         try
                         {
                             int attempts = 0;
+                            boolean saidItWaits = false;
 
                             // When this entry first refused, so a parallel run can give up on time
                             long refusingSince = 0;
@@ -396,10 +397,10 @@ public final class TimetableRun
                                     break;
                                 }
 
-                                owner.control.logf(
-                                    "autolayout.infoTimetableEntryNotYetExecutable",
-                                    ttp.toString()
-                                );
+                                // Once for each entry; every try only in debug mode (OB-780)
+                                if (!saidItWaits) owner.control.logf("autolayout.infoTimetableEntryNotYetExecutable", ttp.toString());
+                                else owner.logStep("autolayout.infoTimetableEntryNotYetExecutable", ttp);
+                                saidItWaits = true;
 
                                 // A pause any stop cuts short.  A sequential run is paced on its own, as the delay
                                 // settings may be zero.
@@ -422,7 +423,7 @@ public final class TimetableRun
                                 replacementsAtAttempt = owner.control.getReplacementEpoch();
                             }
 
-                            owner.control.logf("autolayout.infoTimetablePathFinished");
+                            owner.logStep("autolayout.infoTimetablePathFinished");
                         }
                         // Throwable: an Error escaping here would skip the block below that clears `running`.
                         catch (Throwable e)
