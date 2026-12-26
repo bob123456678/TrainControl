@@ -331,6 +331,39 @@ public class testANewLayoutNeverReplacesOne
         isOpen(found, pages);
     }
 
+    /**
+     * Create New Layout needs nothing of the folder the program was started in, which can be read-only (OB-814), and
+     * leaves no archive behind.  A folder in the archive's old place stands in for one that takes no file.
+     *
+     * MUTATION: in `LayoutFileActions.initializeEmptyLayout`, unpack through `new File(DEMO_LAYOUT_ZIP)`, or drop the
+     * `to.delete()`.
+     */
+    @Test(timeOut = 120000)
+    public void testANewLayoutNeedsNoRoomInTheWorkingFolder() throws Exception
+    {
+        File inTheWay = new File(org.traincontrol.gui.layout.LayoutFileActions.DEMO_LAYOUT_ZIP), folder = new File(root, "from read-only");
+        List<String> before = archivesUnpacked();
+
+        assertTrue(inTheWay.mkdir(), "precondition: " + inTheWay.getAbsolutePath() + " could not be made");
+
+        try
+        {
+            assertEquals(attended(() -> press(CREATE, folder, 1)).size(), 1, "more than the folder was asked about");
+        }
+        finally
+        {
+            inTheWay.delete();
+        }
+
+        isOpen(folder, SAMPLE_PAGES);
+        assertEquals(archivesUnpacked(), before, "the archive was left behind");
+    }
+
+    private static List<String> archivesUnpacked()
+    {
+        return Arrays.asList(new File(System.getProperty("java.io.tmpdir")).list((at, name) -> name.matches("sample_layout\\d+\\.zip")));
+    }
+
     private List<String> firstLaunchIn(File folder) throws Exception
     {
         return during(null, 0, () -> ui.createAndApplyEmptyLayout(folder.getPath(), false));

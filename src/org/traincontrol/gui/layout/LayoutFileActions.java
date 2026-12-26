@@ -215,19 +215,19 @@ public final class LayoutFileActions
         try
         {
             String from = RESOURCE_PATH + DEMO_LAYOUT_ZIP;
-            File to = new File(DEMO_LAYOUT_ZIP);
-
-            copyResource(from, to);
-
-            this.ui.getModel().logf(
-                "layout.ui.infoAttemptingExtractDemoLayout",
-                to.getAbsolutePath()
-            );
-
+            // Not in the working folder, which may be read-only
+            File to = File.createTempFile("sample_layout", ".zip");
             File outputFolder = new File(folderName);
 
             try
             {
+                copyResource(from, to);
+
+                this.ui.getModel().logf(
+                    "layout.ui.infoAttemptingExtractDemoLayout",
+                    to.getAbsolutePath()
+                );
+
                 this.unzipFile(Paths.get(to.getPath()), outputFolder.getAbsolutePath());
             }
             finally
