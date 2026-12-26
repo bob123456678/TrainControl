@@ -151,11 +151,11 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
 
         openAdd();
 
-        String tooLong = "AD" + new String(new char[LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE]).replace('\0', 'x');
+        String tooLong = String.format("%-" + (LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE + 1) + "s", "AD").replace(' ', 'x');
 
         Object[][] cases = {
             { " ", "x", decoderType.DCC, I18n.t("loc.errorNameMissing") },
-            { tooLong, "12", decoderType.DCC, I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE) },
+            { tooLong, "12", decoderType.DCC, I18n.f("loc.ui.errorLocomotiveNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE) },
             { "AD a,b", "12", decoderType.DCC, I18n.t("loc.ui.errorLocomotiveNameUnusable") },
             { MADE, "x12", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },
             { MADE, "0x10", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },
@@ -181,6 +181,32 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         assertEquals(type(ALONE, "12", decoderType.DCC, "settings.save"),
             java.util.Collections.singletonList(I18n.t("loc.errorNameExists")), "a taken name was not refused");
         assertEquals(fixture.model.getLocByName(ALONE).getAddress(), 1907, "a refused Add changed the locomotive of that name");
+    }
+
+    /**
+     * Add takes a name of exactly the 30 characters its field lets one type, as a rename and the CSV import do (OB-815).
+     *
+     * MUTATION: compare with `>=` in `LocomotiveActions.addLocomotive`, and this fails.
+     */
+    @Test
+    public void testAddTakesANameAsLongAsItsFieldAllows() throws Exception
+    {
+        final String longest = String.format("%-" + LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE + "s", "AD").replace(' ', 'y');
+
+        fixture.forget(longest);
+
+        openAdd();
+
+        try
+        {
+            assertEquals(type(longest, "12", decoderType.DCC, "settings.save"),
+                java.util.Collections.singletonList(I18n.t("loc.infoAddedSuccessfully")), "a name of " + longest.length());
+            assertNotNull(fixture.model.getLocByName(longest), "Add made no locomotive of that name");
+        }
+        finally
+        {
+            fixture.forget(longest);
+        }
     }
 
     /**

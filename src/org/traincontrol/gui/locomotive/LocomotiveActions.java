@@ -319,10 +319,10 @@ public final class LocomotiveActions
             return null;
         }
 
-        if (locName.length() >= LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
+        if (locName.length() > LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
         {
             JOptionPane.showMessageDialog(source,
-                I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
+                I18n.f("loc.ui.errorLocomotiveNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
             return null;
         }
 
