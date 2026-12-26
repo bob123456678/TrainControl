@@ -777,6 +777,7 @@
         <test-one-class class="testAnExportUnderANameWindowsCannotHold"/>
         <test-one-class class="testANewLayoutNeverReplacesOne"/>
         <test-one-class class="testMovingTheKeyboardPages"/>
+        <test-one-class class="testTheDiagramMenuOpensAtOnce"/>
         <test-one-class class="testTheLogDuringARun"/>
         <test-one-class class="testStartingWithThePowerOff"/>
     </target>

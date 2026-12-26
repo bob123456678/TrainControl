@@ -988,21 +988,29 @@ public class testAPageWindowsMenuAsksOverIt
 
     /**
      * A path the train is too long for, grown since the menu opened, is refused over the window with the reason it is
-     * too long, and nothing is sent.
+     * too long, and nothing is sent; also from a menu that opened while the railway was busy (FR-355).
      *
      * MUTATION: `this` for `asked` at that message in `sendATrainByHand`, and it hangs off the main window; or show
      * `RunGates.WAIT_FOR_THE_TRAINS` there in place of the path's reason, and the message is wrong.
+     * MUTATION: drop `itemsPressFromWindow` in `DiagramAutonomyContextMenu.fillIn`, and it hangs off the main window.
      */
     @Test
     public void testAPathThatCannotBeTakenIsSaidOverTheWindow() throws Exception
     {
-        for (Window window : bothWindows())
+        Window[] windows = {ui, page, page};
+
+        for (int i = 0; i < windows.length; i++)
         {
+            Window window = windows[i];
+
             train.setTrainLength(0);
 
             stands(mainB);
 
-            JMenuItem destination = aDestination(menuOn(window, mainB), end -> !turnsThere(end));
+            JPopupMenu menu = i < 2 ? menuOn(window, mainB) : MainWindow.withItsDestinations(Components.withTheMonitorHeld(
+                railway(), () -> Mouse.rightClick(MainWindow.awaitTileIn(ui, window, mainB), 10000)));
+
+            JMenuItem destination = aDestination(menu, end -> !turnsThere(end));
 
             List<Edge> path = null;
 

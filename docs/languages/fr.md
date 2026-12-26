@@ -18,22 +18,22 @@ TrainControl vous permet de piloter votre réseau miniature depuis votre ordinat
 
 * Une Märklin Central Station 2, 3 ou 3 Plus. Pour importer le plan de voies d’une Central Station 3, il faut la version 2.5.0 de son logiciel ou une version plus récente.
 * Un ordinateur sur le même réseau informatique, par câble ou en Wi-Fi.
-* Java 8 ou plus récent. Nous conseillons Java 21.
+* Java 8 ou plus récent. Nous conseillons Java 8.
 * Pour la conduite automatique, des capteurs s88 et des aiguillages numériques.
 
 ## Télécharger
 
-1. Installez Java, par exemple [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), qui est gratuit. Gardez les options proposées par l’installateur.
+1. Installez Java 8 depuis [java.com](https://www.java.com/download/). Il est gratuit pour un usage personnel. Gardez les options proposées par l’installateur.
 2. Téléchargez [la dernière version de `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) et placez le fichier dans un dossier à part. TrainControl y enregistre aussi ses données.
 
 ## Premiers pas
 
 1. **Vérifiez que les voies sont libres.** TrainControl met les voies sous tension au démarrage. Vous pourrez changer cela dans `Préférences` > `Démarrage`.
-2. **Lancez le programme.** Double-cliquez sur `TrainControl.jar`. Si le pare-feu de Windows vous le demande, autorisez Java sur les réseaux privés.
-3. **Connectez-vous.** Cliquez sur `Détection automatique` ou saisissez l’adresse IP de la Central Station.
+2. **Lancez le programme.** Double-cliquez sur `TrainControl.jar`. Si le pare-feu de Windows vous le demande, autorisez Java sur les réseaux privés. TrainControl reste devant les autres fenêtres. Vous pouvez changer cela dans `Préférences` > `Fenêtre toujours au premier plan`.
+3. **Connectez-vous.** Cliquez sur `Détection automatique` ou saisissez l’adresse IP de la Central Station. Nous vous conseillons de donner une adresse IP fixe à la Central Station. Sinon, le routeur peut lui en attribuer une nouvelle. TrainControl vous redemande alors l’adresse au démarrage, et vous cliquez chaque fois sur `Détection automatique`.
 4. **Activez la diffusion CAN (broadcast) sur la Central Station.** Sans ce réglage, TrainControl ne voit pas ce qui change sur votre réseau miniature. Le [guide en anglais](../../Readme.md#download-and-run-traincontrol) le montre en images. Redémarrez ensuite TrainControl.
-5. **Roulez.** Appuyez sur **W**, puis sur **Ctrl+A**, et choisissez une locomotive posée sur la voie. Les flèches haut et bas règlent la vitesse, les flèches gauche et droite le sens de marche. La barre d’espace arrête aussitôt la locomotive, et **Échap** coupe le courant.
-6. **Affectez vos autres locomotives.** Cliquez sur une touche libre dans la fenêtre et choisissez une locomotive.
+5. **Roulez.** Appuyez sur **W**, puis sur **Ctrl+A**, et choisissez une locomotive posée sur la voie. Les flèches haut et bas règlent la vitesse, les flèches gauche et droite le sens de marche. La barre d’espace arrête aussitôt la locomotive, et **Échap** coupe le courant. **Alt+G** le rétablit.
+6. **Affectez vos autres locomotives.** Au début, une seule locomotive a une touche, la touche **Q**. Pour chacune des autres, cliquez sur une touche libre dans la fenêtre et choisissez la locomotive.
 
 TrainControl s’affiche dans la langue de votre ordinateur. Si vous avez un clavier français, choisissez `Préférences` > `Contrôle des locomotives` > `AZERTY`.
 

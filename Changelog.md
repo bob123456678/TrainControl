@@ -16,6 +16,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - The log is shorter while trains run in autonomy.  The single steps of a trip are now shown only in debug mode.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
             - TrainControl is now available in Czech.
+        - Track Diagram
+            - A train's right-click menu now opens at once while TrainControl is setting switches for another train.  The train's destinations appear under `Send ... To` as soon as they are found.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where another train could be sent into a standing train's cars after that train had changed direction, moved on to its next station or been placed by hand in autonomy.
