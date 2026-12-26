@@ -73,3 +73,7 @@ date	commit	class	outcome	first failure
 2026-12-26	7f7bdedde	regression.testTheAutoTabWaitsForTheTrains	flaky	regression.testTheAutoTabWaitsForTheTrains: Total tests run: 15, Failures: 1, Skips: 0 (testAStartThatStartsNothingGivesTheAutoTabBack)
 2026-12-26	7f7bdedde	regression.testTheOverlayBoxDuringARun	flaky	regression.testTheOverlayBoxDuringARun: Total tests run: 8, Failures: 1, Skips: 0 (testTogglingTheBoxWhileATrainRunsCostsTheRunNothing)
 2026-12-26	028445658	ui.testTheAutoTabSaysWhyATrainWaits	flaky	ui.testTheAutoTabSaysWhyATrainWaits: Total tests run: 15, Failures: 1, Skips: 0 (testATallListIsCutShortInTheTooltipAndWholeInTheWindow)
+2026-12-26	415800584	regression.testTheAutonomyAndRoutesMenusKeepTheirWiring	flaky	regression.testTheAutonomyAndRoutesMenusKeepTheirWiring: Total tests run: 8, Failures: 1, Skips: 0 (testManageRefusesWhileAnEditorIsOpen)
+2026-12-26	415800584	regression.testTheStartUpQuestionsAreAskedOnTheEventThread	flaky	regression.testTheStartUpQuestionsAreAskedOnTheEventThread: Total tests run: 16, Failures: 2, Skips: 0 (testTheNoticeIsOffWhileTheAddressIsAskedAgain,testTheNoticeIsUpWhileTheStationIsSlowToAnswer)
+2026-12-26	415800584	ui.testFindAPoint	flaky	ui.testFindAPoint: Total tests run: 11, Failures: 1, Skips: 0 (testAFindingOnAnotherPageAsksAboutUnsavedWork)
+2026-12-26	415800584	ui.testTheLocomotiveDoorsAskOverTheirWindow	flaky	ui.testTheLocomotiveDoorsAskOverTheirWindow: Total tests run: 19, Failures: 1, Skips: 18 (openTheDatabase,testADrivingRouteIsSaidOverTheWindowThatAsked)
