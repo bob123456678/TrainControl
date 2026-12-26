@@ -451,8 +451,7 @@ public class Util
 
     /**
      * Writes a file without ever leaving the target truncated: the content is staged in a sibling file and moved into
-     * place only once complete (REPLACE_EXISTING, as ATOMIC_MOVE is not supported everywhere); a failed write deletes
-     * the staging file and leaves the previous contents.
+     * place only once complete; a failed write or move deletes the staging file and leaves the previous contents.
      *
      * @param target the file to end up with
      * @param body writes the content to the stream it is given; need not close it
@@ -508,7 +507,14 @@ public class Util
         // corrupt target; nothing reads it.
         try
         {
-            Files.move(staging.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            try
+            {
+                Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch (IOException refused)
+            {
+                replaceInSteps(staging, target);
+            }
         }
         catch (IOException moveFailed)
         {
@@ -527,6 +533,44 @@ public class Util
         {
             stagingInProgress.remove(staging);
         }
+    }
+
+    /** Replaces a file whose reader shares it, which Windows refuses in one step (OB-800). */
+    private static void replaceInSteps(File staging, File target) throws IOException
+    {
+        // Not by REPLACE_EXISTING: it deletes the target, which is gone if the move then fails.  A kill midway leaves the
+        // old contents in `.part.old`.
+        boolean replaces = target.exists();
+        File old = new File(staging.getPath() + ".old");
+
+        if (replaces)
+        {
+            // Refused as before, though it could be renamed
+            if (!target.isFile() || !target.canWrite()) throw new java.nio.file.AccessDeniedException(target.getPath());
+
+            try
+            {
+                Files.move(target.toPath(), old.toPath());
+            }
+            catch (java.nio.file.FileSystemException held)
+            {
+                // The user reads this message: the file's own name only
+                throw new java.nio.file.FileSystemException(target.getPath(), null, held.getReason());
+            }
+        }
+
+        try
+        {
+            Files.move(staging.toPath(), target.toPath());
+        }
+        catch (IOException failed)
+        {
+            if (replaces) Files.move(old.toPath(), target.toPath());
+
+            throw failed;
+        }
+
+        if (replaces && !old.delete()) old.deleteOnExit();
     }
 
     /**

@@ -69,9 +69,9 @@ public class testAtomicWrite
      * A wrapper that throws in its constructor does not leak the stream underneath it.  `restoreState` opened the
      * database as `new ObjectInputStream(new FileInputStream(file))` in one try-with-resources; the constructor THROWS
      * on a corrupt header, so nothing is closed and the `FileInputStream` stays open.  Then the
-     * keep-aside-and-write-fresh recovery fails, because `writeAtomically` ends with `Files.move(REPLACE_EXISTING)` and
-     * Windows will not replace a file somebody holds open: the corrupt file stays, and each run adds another copy to
-     * `tc_backup`.
+     * keep-aside-and-write-fresh recovery fails, because `writeAtomically` ends by moving a file over this one, and
+     * Windows will not replace a file a `FileInputStream` holds open: the corrupt file stays, and each run adds another
+     * copy to `tc_backup`.
      *
      * Tested directly (a wrapper that throws mid-construction, then the same `writeAtomically`) rather than through
      * `restoreState`, which would need a corrupt `LocDB.data` in the operator's own working directory.
@@ -119,7 +119,7 @@ public class testAtomicWrite
             assertEquals(new String(java.nio.file.Files.readAllBytes(target.toPath()), "UTF-8"),
                 "recovered",
                 "the file could not be replaced after a failed read.  That is the leaked handle: the "
-                + "keep-aside-and-write-fresh recovery ends in Files.move(REPLACE_EXISTING), Windows "
+                + "keep-aside-and-write-fresh recovery ends in a move over the file, Windows "
                 + "will not replace a file somebody has open, and the session's database changes are "
                 + "lost with one log line while the corrupt file stays put for the next run (AC3-B1)");
 
@@ -420,6 +420,132 @@ public class testAtomicWrite
         assertEquals(contents(), BEFORE, "asking changed the file");
         assertEquals(Files.getLastModifiedTime(target.toPath()), written, "asking touched the file");
         assertEquals(dir.toFile().list().length, 2, "asking left a file behind");
+    }
+
+    /**
+     * A move into place that fails leaves the old file, tells the caller and leaves nothing beside it (OB-800).  Staged
+     * by a reader of the staging file, as a virus scanner is, which only Windows minds.
+     *
+     * MUTATION: move with REPLACE_EXISTING in `Util.writeAtomically`, or leave out the move back in
+     * `Util.replaceInSteps`, and the old file is gone.
+     */
+    @Test
+    public void testAFailedMoveLeavesTheOldFile() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        java.io.FileInputStream[] scanner = new java.io.FileInputStream[1];
+
+        try
+        {
+            Util.writeAtomically(target, out ->
+            {
+                out.write("new".getBytes(StandardCharsets.UTF_8));
+                scanner[0] = new java.io.FileInputStream(dir.toFile().listFiles((at, name) -> name.endsWith(".part"))[0]);
+            });
+            fail("the refused move was not reported");
+        }
+        catch (IOException expected)
+        {
+        }
+        finally
+        {
+            scanner[0].close();
+        }
+
+        assertTrue(target.exists(), "the save that failed deleted the file it was to replace");
+        assertEquals(contents(), BEFORE, "the old file");
+        assertFalse(Arrays.toString(dir.toFile().list()).contains(".old"), "the old file was left under another name");
+    }
+
+    /**
+     * A file open in a reader that lets others replace it (another Java program, a browser) is saved, with nothing left
+     * beside it; a write-protected one is refused, open or not, and the message names the file alone (OB-800).
+     *
+     * MUTATION: drop the call of `Util.replaceInSteps`, and the open file is not saved; its `canWrite`, and the
+     * write-protected one is replaced; its `held` catch, and the message names a `.part.old` file.
+     */
+    @Test
+    public void testAFileItsReaderLetsGoIsSavedAndAProtectedOneIsNot() throws Exception
+    {
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(target.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            Util.writeAtomically(target, out -> out.write("new".getBytes(StandardCharsets.UTF_8)));
+        }
+
+        assertEquals(contents(), "new", "the save past a sharing reader");
+        assertEquals(dir.toFile().list(), new String[] {target.getName()}, "what the save left");
+
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        assertTrue(target.setWritable(false), "precondition: the file could not be made read-only");
+
+        try
+        {
+            assertEquals(whyNotSaved(target), target.getPath(), "the refusal of a write-protected file");
+        }
+        finally
+        {
+            target.setWritable(true);
+        }
+
+        try (java.io.FileInputStream held = new java.io.FileInputStream(target))
+        {
+            String said = whyNotSaved(target);
+            assertTrue(said.startsWith(target.getPath() + ": ") && !said.contains(".part"), said);
+        }
+
+        assertEquals(contents(), "new", "a refused save changed the file");
+    }
+
+    /** What the refused save of this file says. */
+    private static String whyNotSaved(File file)
+    {
+        try
+        {
+            Util.writeAtomically(file, out -> out.write("refused".getBytes(StandardCharsets.UTF_8)));
+        }
+        catch (IOException refused)
+        {
+            return refused.getMessage();
+        }
+
+        throw new AssertionError("the save was not refused");
+    }
+
+    /**
+     * On a network folder a save past a reader that shares the file reaches it, where the file used to vanish when the
+     * reader closed (OB-800).  Skipped where this computer's own share does not answer.
+     *
+     * MUTATION: move with REPLACE_EXISTING in `Util.writeAtomically`, and the file is gone.
+     */
+    @Test
+    public void testASaveOnANetworkFolderKeepsTheFile() throws Exception
+    {
+        File share = new File("\\\\localhost\\" + target.getAbsolutePath().replaceFirst(":", "\\$"));
+
+        if (File.separatorChar != '\\' || !share.isFile())
+        {
+            throw new org.testng.SkipException("no network path to " + target + " here: not tested");
+        }
+
+        IOException refused = null;
+
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(share.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            Util.writeAtomically(share, out -> out.write("new".getBytes(StandardCharsets.UTF_8)));
+        }
+        catch (IOException e)
+        {
+            refused = e;
+        }
+
+        assertTrue(target.exists(), "the save deleted the file: " + refused);
+        assertNull(refused, "the save past a sharing reader");
+        assertEquals(contents(), "new", "the saved file");
+        assertEquals(dir.toFile().list(), new String[] {target.getName()}, "what the save left");
     }
 
     /**
