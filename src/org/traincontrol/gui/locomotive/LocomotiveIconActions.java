@@ -19,6 +19,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collections;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -721,8 +724,8 @@ public final class LocomotiveIconActions
 
     /**
      * Crops a locomotive's Central Station picture into an icon of this computer's (FR-104).  The picture is fetched
-     * behind the busy sign, one fetch at a time (OB-597), and kept outside the crops proper (`Util.isLocIconFile`), so
-     * replacing a crop does not delete it.
+     * beside the busy sign, one fetch at a time (OB-597), which its Cancel or closing `parent` gives up, and kept outside
+     * the crops proper (`Util.isLocIconFile`), so replacing a crop does not delete it.
      */
     private void cropTheCentralStationPicture(Locomotive l, Component parent)
     {
@@ -732,10 +735,15 @@ public final class LocomotiveIconActions
         if (fetchingAPicture) return;
         fetchingAPicture = true;
 
-        BusyDialog.run(LocomotiveIconCropDialog.ownerOf(parent), I18n.t("ui.busySyncingWithCS"),
-            () -> kept[0] = keepTheCentralStationPicture(l, url), () ->
+        final FutureTask<BufferedImage> picture = new FutureTask<>(() -> CS2File.readPicture(url));
+
+        BusyDialog.runBeside(LocomotiveIconCropDialog.ownerOf(parent), I18n.t("ui.busySyncingWithCS"),
+            () -> picture.cancel(false), () -> !picture.isDone(),
+            () -> kept[0] = keepTheCentralStationPicture(l, picture), () ->
             {
                 fetchingAPicture = false;
+
+                if (picture.isCancelled()) return;
 
                 if (kept[0] == null)
                 {
@@ -768,13 +776,18 @@ public final class LocomotiveIconActions
 
     /**
      * The Central Station's picture of a locomotive, written into the icon folder's own folder for them (FR-104), or
-     * null where it could not be read or written, which is logged.
+     * null where it could not be read or written, which is logged, or was given up.
      */
-    private File keepTheCentralStationPicture(Locomotive l, String url)
+    private File keepTheCentralStationPicture(Locomotive l, FutureTask<BufferedImage> read)
     {
+        // On a thread of its own, as a read that waits for the station cannot be stopped, only left
+        Thread reading = new Thread(read, "Central Station picture");
+        reading.setDaemon(true);
+        reading.start();
+
         try
         {
-            BufferedImage picture = CS2File.readPicture(url);
+            BufferedImage picture = read.get();
 
             if (picture == null) return null;
 
@@ -795,7 +808,11 @@ public final class LocomotiveIconActions
 
             return target;
         }
-        catch (IOException | RuntimeException e)
+        catch (CancellationException givenUp)
+        {
+            return null;
+        }
+        catch (IOException | ExecutionException | InterruptedException | RuntimeException e)
         {
             this.ui.getModel().log(e);
 

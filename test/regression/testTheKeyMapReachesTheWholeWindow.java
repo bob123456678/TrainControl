@@ -3,15 +3,19 @@ package regression;
 import java.awt.Component;
 import java.awt.KeyboardFocusManager;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.datatransfer.Clipboard;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import javax.swing.JButton;
@@ -40,6 +44,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
@@ -233,6 +238,56 @@ public class testTheKeyMapReachesTheWholeWindow
         finally
         {
             showTab(wasOn);
+        }
+    }
+
+    /**
+     * A sign that shows beside the windows (`BusyDialog.runBeside`) leaves the keyboard where it was: the space bar
+     * stops the train on show while the work goes on (OB-812).
+     *
+     * MUTATION: in `BusyDialog.run`, leave out `setModalityType` or `setFocusableWindowState`, and this fails.
+     */
+    @Test
+    public void testAStopKeyWorksBesideABusySign() throws Exception
+    {
+        final Locomotive train = model.newMM2Locomotive("OB-812 running", 73);
+        final CountDownLatch letGo = new CountDownLatch(1), done = new CountDownLatch(1);
+
+        try
+        {
+            MainWindow.showOnKeyA(ui, train);
+            focusOn(tabs());
+            train.setSpeed(40);
+
+            Components.run(() -> BusyDialog.runBeside(ui, "working", () -> false, () -> true, () ->
+            {
+                try
+                {
+                    letGo.await(60, TimeUnit.SECONDS);
+                }
+                catch (InterruptedException stop)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }, done::countDown));
+
+            assertTrue(Components.waitFor(() -> Arrays.stream(Window.getWindows()).anyMatch(w -> w instanceof BusyDialog && w.isShowing()),
+                10000), "precondition: no busy sign");
+
+            // The keyboard follows a window that takes it a moment after it shows
+            Components.waitFor(() -> focusOwner() != tabs(), 1000);
+
+            assertSame(focusOwner(), tabs(), "the sign took the keyboard from the window");
+
+            post(focusOwner(), KeyEvent.VK_SPACE, 0);
+
+            assertTrue(Components.waitFor(() -> train.getSpeed() == 0, 5000), "the space bar did not stop the train beside the sign");
+        }
+        finally
+        {
+            letGo.countDown();
+            assertTrue(done.await(10, TimeUnit.SECONDS), "the work's end was not told");
+            model.deleteLoc(train.getName());
         }
     }
 

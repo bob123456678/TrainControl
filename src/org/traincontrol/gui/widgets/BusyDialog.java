@@ -228,17 +228,45 @@ public final class BusyDialog extends JDialog
     public static void run(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, Runnable work,
         Runnable whenDone)
     {
+        run(true, parent, message, cancel, offered, work, whenDone);
+    }
+    /**
+     * The same for work that replaces nothing: the windows stay in use, and the keyboard stays where it was, so the stop
+     * keys keep working (OB-812); closing `parent`, which takes the sign with it, cancels too.  It returns at once.
+     */
+    public static void runBeside(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered,
+        Runnable work, Runnable whenDone)
+    {
+        run(false, parent, message, cancel, offered, work, whenDone);
+    }
+    private static void run(boolean holdsTheWindows, Window parent, String message, BooleanSupplier cancel,
+        BooleanSupplier offered, Runnable work, Runnable whenDone)
+    {
         // Called from the event thread, always: the dispose below is posted with invokeLater and the show blocks until
         // it runs, so off the EDT the two race, and the dispose can run first, leaving an undecorated application-modal
         // window nothing can close and hanging the program.  Bounced rather than refused, so a caller on the wrong
         // thread still works.
         if (!SwingUtilities.isEventDispatchThread())
         {
-            SwingUtilities.invokeLater(() -> run(parent, message, cancel, offered, work, whenDone));
+            SwingUtilities.invokeLater(() -> run(holdsTheWindows, parent, message, cancel, offered, work, whenDone));
             return;
         }
 
         final BusyDialog dialog = new BusyDialog(parent, message, cancel, offered, I18n.t("ui.busyCancelTip"));
+
+        if (!holdsTheWindows)
+        {
+            dialog.setModalityType(Dialog.ModalityType.MODELESS);
+            dialog.setFocusableWindowState(false);
+            dialog.addWindowListener(new java.awt.event.WindowAdapter()
+            {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e)
+                {
+                    cancel.getAsBoolean();
+                }
+            });
+        }
 
         Thread worker = new Thread(() ->
         {
@@ -262,7 +290,7 @@ public final class BusyDialog extends JDialog
         worker.setDaemon(true);
         worker.start();
 
-        // Blocks here until the worker disposes it.  Safe because the dialog is shown from the event
+        // A modal one blocks here until the worker disposes it.  Safe because the dialog is shown from the event
         // thread and Swing runs a nested event loop for a modal one, so the spinner still animates.
         dialog.setVisible(true);
     }
