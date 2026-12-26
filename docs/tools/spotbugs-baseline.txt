@@ -649,9 +649,6 @@ SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.base.Route	toCSV		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$exportDataActionPerformed		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.marklin.MarklinRoute	toCSV		1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyBanner		followingViewport	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRelatedRows	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRows	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		initialSession	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		layout	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		paths	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyOverlayToggle		firstFinding	1

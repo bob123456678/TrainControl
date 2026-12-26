@@ -998,7 +998,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
         }
 
         doors.put("Add a Configuration", ui.getAutonomyViewerPanel()::initialize);
-        doors.put("Load", () -> ui.getAutonomyViewerPanel().loadByRequest(ui.getActiveDiagramConfiguration()));
         doors.put("Combine Pages", () -> ui.layoutFileActions().combineLinkedPages(null));
         doors.put("Move Page", () -> ui.layoutFileActions().movePage(1, null));
         doors.put("Backup", ui::foldForABackup);

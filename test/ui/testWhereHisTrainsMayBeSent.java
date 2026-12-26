@@ -189,7 +189,7 @@ public class testWhereHisTrainsMayBeSent
 
     /**
      * No message on either right-click menu (the diagram's autonomy menu, the track-diagram editor's) belongs to the
-     * menu itself, none on the autonomy viewer panel to the panel, and the setup's tidy report is a message too.  The
+     * menu itself, nor one of the Autonomy menu's actions to those, and the setup's tidy report is a message too.  The
      * claim above drives one refusal; the rest are read here.
      *
      * MUTATION: put `this` back as any one of their owners, a tidy report's included, and this fails naming the line.
@@ -200,9 +200,8 @@ public class testWhereHisTrainsMayBeSent
         List<String> onAMenu = new ArrayList<>();
         int messages = 0;
 
-        // The panel is built and never shown, so a message parented on it belongs to the hidden frame as a menu's does
         for (String path : new String[] {"final class DiagramAutonomyContextMenu extends JPopupMenu",
-            "final class LayoutEditorContextMenu extends JPopupMenu", "public class AutonomyConfigurationsPanel extends JPanel"})
+            "final class LayoutEditorContextMenu extends JPopupMenu", "public class AutonomyConfigurationsPanel"})
         {
             // Each class, found by its declaration
             String[] lines = SourceOf.fileDeclaring(path).split("\n");
@@ -236,8 +235,7 @@ public class testWhereHisTrainsMayBeSent
 
         assertTrue(messages > 10, "precondition: the two menus show only " + messages + " messages");
 
-        // AND THE SETUP'S TIDY REPORT: the viewer panel is built and never shown, so a report
-        // parented on it belonged to the hidden frame too.
+        // AND THE SETUP'S TIDY REPORT
         assertTrue(SourceOf.allCode().contains("AutonomyReport.show(ui.frame(), report)"), "the setup's tidy report is not parented on"
             + " the main window (IND9X-C4, RLU3-C3)");
 

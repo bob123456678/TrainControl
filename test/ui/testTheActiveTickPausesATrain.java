@@ -12,6 +12,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
@@ -2002,6 +2003,13 @@ public class testTheActiveTickPausesATrain
             + " nothing here can show a sort");
     }
 
+    /** The Auto tab, then its commands tab, each as a click on it shows it. */
+    private static void showTheCommandsTab()
+    {
+        MainWindow.<JTabbedPane>part(ui, "KeyboardTab").setSelectedIndex(2);
+        MainWindow.<JTabbedPane>part(ui, "locCommandPanels").setSelectedComponent(MainWindow.part(ui, "locCommandTab"));
+    }
+
     /** The commands tab opened: away to the settings tab and back, as a click on each tab does. */
     private static void openTheCommandsTab() throws Exception
     {
@@ -2009,7 +2017,7 @@ public class testTheActiveTickPausesATrain
 
         Components.drain(1);
 
-        Components.run(() -> ui.showAutonomyRunTab());
+        Components.run(() -> showTheCommandsTab());
 
         settleTheCards();
     }
@@ -2043,7 +2051,7 @@ public class testTheActiveTickPausesATrain
     public void testComingBackToTheAutoTabSortsTheCommandsTabToo() throws Exception
     {
         // The commands tab is the one showing, and the user then leaves for the track diagram and returns
-        Components.run(() -> ui.showAutonomyRunTab());
+        Components.run(() -> showTheCommandsTab());
 
         Components.drain(1);
 
@@ -2056,7 +2064,7 @@ public class testTheActiveTickPausesATrain
         assertNotEquals(cardOrder(), SORTED, "leaving the Auto tab re-sorted the cards, which are due to be sorted when"
             + " it is opened");
 
-        Components.run(() -> ui.showAutonomyRunTab());
+        Components.run(() -> showTheCommandsTab());
 
         settleTheCards();
 

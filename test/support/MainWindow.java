@@ -48,7 +48,6 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.accessory.AccessoryKeyboard;
 import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
 import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.autonomy.FacingPrompt;
@@ -366,19 +365,6 @@ public final class MainWindow
         Object menu = part(ui, "autonomyMenu");
         return (JMenu) (menu != null ? menu
             : part(ui, "autonomyTopMenu"));
-    }
-
-    /**
-     * The list of the Manage button of the panel behind the Autonomy menu, as a press opens it: the panel is built, as
-     * the home of the menu's actions, but not shown, so the button cannot be pressed on the screen.
-     */
-    public static JPopupMenu manageList(TrainControlUI ui)
-    {
-        Assert.assertNotNull(Components.withText(ui.getAutonomyViewerPanel(), I18n.t("autosetup.ui.btnManage")),
-            "precondition: the Autonomy tab has no Manage button");
-
-        return Components.onTheEventThread(() -> Reflect.call(AutonomyConfigurationsPanel.class, ui.getAutonomyViewerPanel(),
-            "manageMenu"));
     }
 
     /**
