@@ -496,13 +496,11 @@ public final class LayoutExplanations
         java.util.Set<Point> reached = new java.util.HashSet<>();
         LinkedList<List<Edge>> ways = new LinkedList<>();
         ways.add(new LinkedList<>());
-
         while (!ways.isEmpty())
         {
             List<Edge> way = ways.remove();
             List<Edge> onward = owner.getNeighbors(way.isEmpty() ? start : way.get(way.size() - 1).getEnd());
             onward.sort(java.util.Comparator.comparing(Edge::getName));
-
             for (Edge next : onward)
             {
                 Point to = next.getEnd();
@@ -515,7 +513,6 @@ public final class LayoutExplanations
                 ways.add(longer);
             }
         }
-
         return null;
     }
 
@@ -543,7 +540,6 @@ public final class LayoutExplanations
             do
             {
                 path = owner.bfs(start, end, seenPaths);
-
                 // A longer way the search passes over by chance, a shorter one that reverses having led there first
                 if (path == null && turns && !around)
                 {
@@ -551,7 +547,6 @@ public final class LayoutExplanations
                     path = wayAroundReversing(start, end);
                     if (seenPaths.contains(path)) path = null;
                 }
-
                 if (path == null) break;
 
                 seenPaths.add(path);
@@ -564,7 +559,6 @@ public final class LayoutExplanations
                 {
                     // Clear, but not found by the search autonomy sends by
                     if (around) break;
-
                     if (accepted != null) accepted.add(byHand ? path : owner.routes().rankedFrom(path, loc, start, end, seenPaths));
 
                     return null;
@@ -581,8 +575,7 @@ public final class LayoutExplanations
                         ? I18n.t("autolayout.why.blockedWhileRunning") : owner.routes().whyRefused();
 
                 whys.put(rankOf(path, reverses ? 2 : owner.routes().isNeverOpenTo(path, loc, pass) ? 1 : 0), why);
-
-            } while (path != null);
+            } while (!around);
         }
         catch (Exception e)
         {

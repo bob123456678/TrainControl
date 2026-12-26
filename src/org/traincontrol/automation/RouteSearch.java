@@ -224,7 +224,6 @@ public final class RouteSearch
 
     /** This thread's last refusal: `lastError` is every train's (OB-776). */
     final ThreadLocal<String> whyRefused = new ThreadLocal<>();
-
     /** The level a timetable's entry says it at. */
     final ThreadLocal<Level> refusedAt = new ThreadLocal<>();
 
@@ -262,10 +261,8 @@ public final class RouteSearch
     void logRefusal(Trip mine, String key, Object... args)
     {
         Level level = I18n.levelOf(key) == Level.INFO ? Level.WARNING : Level.SEVERE;
-
         // Waiting for track, or for its own train's earlier trip, is no fault
         refusedAt.set(key.equals("autolayout.log.notSent") || key.equals("autolayout.errorLocomotiveBusy") ? Level.INFO : level);
-
         if (!mine.ofATimetable || owner.control.isDebug()) owner.control.logf(level, key, args);
     }
 
