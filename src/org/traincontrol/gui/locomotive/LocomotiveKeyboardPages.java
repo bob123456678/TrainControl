@@ -27,7 +27,6 @@ import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
-import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 import org.traincontrol.util.Preference;
@@ -53,7 +52,7 @@ public final class LocomotiveKeyboardPages
         org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
 
     /** What the pages read and change of the main window. */
-    public interface Keyboard
+    public interface Keyboard extends org.traincontrol.gui.util.FeatureMain
     {
         /** How many pages there are. */
         int getNumLocMappings();
@@ -71,8 +70,6 @@ public final class LocomotiveKeyboardPages
         void releaseActiveLoc();
         /** These pages, which the page menu acts on. */
         LocomotiveKeyboardPages locMappingPages();
-        /** The frame the page dialogs hang off. */
-        java.awt.Frame frame();
         /** Redraws the active locomotive's controls. */
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         /** Redraws the keys. */
@@ -89,8 +86,6 @@ public final class LocomotiveKeyboardPages
         void switchLocMapping(int number);
         /** The keys of the keyboard, in the order they lie on it. */
         Set<JButton> keyButtons();
-        /** The railway's model: the locomotives by name. */
-        ViewListener getModel();
         /** The keys, on any page, that hold `l`. */
         List<String> getAllLocButtonMappings(Locomotive l);
         /** Shows the locomotive on the Q key, the first. */

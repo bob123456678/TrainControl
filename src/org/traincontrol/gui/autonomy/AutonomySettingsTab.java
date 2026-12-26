@@ -31,17 +31,13 @@ import org.traincontrol.util.I18n;
 public final class AutonomySettingsTab
 {
     /** What the Autonomy settings tab asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         void applyAutoRouteListSelections();
         AutonomySession autonomySession();
-        AutonomySession getAutonomySession();
-        java.awt.Frame frame();
-        org.traincontrol.model.ViewListener getModel();
         boolean isAutoLayoutRunning();
         void refreshActivateRoutesControls();
         void refreshRouteList();
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source, Runnable putBack);
         String whyNonAtomicRoutesAreRefused();
     }

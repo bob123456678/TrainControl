@@ -23,12 +23,11 @@ import org.traincontrol.gui.layout.StationCaption;
 public final class StationCaptionText
 {
     /** What the caption text asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         String getActiveDiagramConfiguration();
         AutonomySession getAutonomySession();
         java.util.Set<JLabel> getLayoutStations(TileGraph.TileKey station);
-        org.traincontrol.model.ViewListener getModel();
     }
 
     private final Main ui;

@@ -30,9 +30,8 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     }
 
     /** What the locomotive database, its tiles and their menu reach of the main window. */
-    public interface Main extends LocomotiveMenuItems.Main
+    public interface Main extends LocomotiveMenuItems.Main, org.traincontrol.gui.util.FeatureMain
     {
-        ViewListener getModel();
         void childWindowKeyEvent(KeyEvent evt);
         void doSync(Component c);
         boolean isAlwaysOnTop();

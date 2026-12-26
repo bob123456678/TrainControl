@@ -26,7 +26,7 @@ public final class RunningLayoutSync
 {
     private final Main ui;
     /** What the sync asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         AutonomyLifecycle autonomyLifecycle();
         AutonomySession autonomySession();
@@ -35,7 +35,6 @@ public final class RunningLayoutSync
         void autonomySetupChanged();
         void blockedTrackChanged();
         String getActiveDiagramConfiguration();
-        org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
         void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
         String settingsAtRest(Object railway);

@@ -39,10 +39,8 @@ import org.traincontrol.util.ImageUtil;
 public class UsageChart extends JFrame
 {
     /** What the chart and the locomotive stats ask of the main window. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        ViewListener getModel();
-        java.awt.Frame frame();
         boolean isAlwaysOnTop();
         void resetFocus();
     }

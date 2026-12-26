@@ -22,20 +22,15 @@ public final class EditorWindows
 {
     private final TrainControlUI ui;
     /** What the editors ask of the main window; its widgets and editor fields they read there itself (FR-259). */
-    interface Main
+    interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         AutonomyLifecycle autonomyLifecycle();
         void captureRunningLayout();
         void editorGone();
-        AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         boolean isLocalLayout();
         void rebuildRunningLayoutFromSetup();
         void refreshPopupsWhoseCaptionsChanged();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
-        void repaintLayout();
         String whyTheSetupCannotBeRead();
         void windowAlwaysOnTopAsChosen();
     }

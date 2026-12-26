@@ -21,7 +21,7 @@ import org.traincontrol.model.ViewListener;
 public final class RunGates
 {
     /** What a gate asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
@@ -29,7 +29,6 @@ public final class RunGates
         boolean autonomyHasErrors();
         java.awt.Window dialogParent();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         java.awt.Window stillShowing(java.awt.Window asked);
     }
     private RunGates()

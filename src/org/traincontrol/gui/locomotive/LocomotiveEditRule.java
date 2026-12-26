@@ -18,11 +18,9 @@ public final class LocomotiveEditRule
     }
 
     /** What the rule asks of the main window, which is also its refusal's parent. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         boolean powerIsOn();
-        java.awt.Frame frame();
     }
 
     /** Why a locomotive cannot be edited. */

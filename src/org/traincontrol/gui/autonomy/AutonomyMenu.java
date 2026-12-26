@@ -32,19 +32,15 @@ public class AutonomyMenu extends JMenu
     /** What the Autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
     public interface Main extends Manage
     {
-        boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
         boolean autonomyMenuIsUsable();
         boolean canCreateNewLayout();
         void createNewLayout();
         void downloadCentralStationLayout();
         void forceEndAutonomy();
-        AutonomySession getAutonomySession();
         AutonomyConfigurationsPanel getAutonomyViewerPanel();
-        org.traincontrol.model.ViewListener getModel();
         boolean hasPagesToDownload();
         String heldLayoutFolder();
-        boolean isAutonomyBusy();
         boolean isCentralStationConnected();
         boolean isRemoteLayout();
         List<String> locomotivesMoving();
@@ -59,14 +55,12 @@ public class AutonomyMenu extends JMenu
     }
 
     /** What the Manage list and its actions ask of the main window. */
-    public interface Manage
+    public interface Manage extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         AutonomyLifecycle autonomyLifecycle();
         void autonomyMenuActed();
         void autonomySetupDeleted();
-        java.awt.Frame frame();
         String getActiveDiagramConfiguration();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
     }
 

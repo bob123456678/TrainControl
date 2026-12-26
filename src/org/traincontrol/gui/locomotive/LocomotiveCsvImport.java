@@ -40,13 +40,11 @@ public final class LocomotiveCsvImport
     }
 
     /** What the import asks of the main window, besides its place on screen (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
         LocomotiveActions locomotiveActions();
-        java.awt.Frame frame();
         boolean isShowing();
         int getWidth();
         void forgetUnrepaired();

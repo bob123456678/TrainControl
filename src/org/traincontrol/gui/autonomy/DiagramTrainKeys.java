@@ -15,17 +15,14 @@ import org.traincontrol.util.I18n;
 public final class DiagramTrainKeys
 {
     /** What the keys ask of the main window (FR-259). */
-    public interface Main extends TailCrossedPrompt.Main
+    public interface Main extends TailCrossedPrompt.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         void closeOpenMenu();
         String getActiveDiagramConfiguration();
         Locomotive getActiveLoc();
         boolean isPageExcludedFromAutonomy(String page);
         void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
         boolean overlayShown();
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
         Object shownPage();
         StationCaptionText stationCaptions();

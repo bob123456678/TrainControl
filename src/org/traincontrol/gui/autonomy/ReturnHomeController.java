@@ -68,20 +68,15 @@ public final class ReturnHomeController extends SettledQuestion
     private final ExecutorService ReturnHomeTriageRenderer = CoalescedWorker.daemon("ReturnHomeTriageRenderer");
 
     /** What Return Home asks of the main window; its widgets it reads there itself (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
         AutonomyLifecycle autonomyLifecycle();
         boolean canUseAutonomy();
         int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging, int gracefulAtPress);
         java.awt.Window dialogParent();
         boolean diagramRefreshUnderWay();
-        java.awt.Frame frame();
-        AutonomySession getAutonomySession();
         void giveBackTheRunButtons(boolean ours);
-        org.traincontrol.model.ViewListener getModel();
-        boolean isAutonomyBusy();
         boolean isDisplayable();
         boolean isLocalLayout();
         boolean isReturnHomeOffered();

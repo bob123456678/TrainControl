@@ -14,10 +14,8 @@ import org.traincontrol.util.I18n;
 public final class LogExport
 {
     /** What the export asks of the main window. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         JFileChooser getFileChooser(int type, String extension);
         void log(String message);
         String logText();
