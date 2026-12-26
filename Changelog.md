@@ -81,6 +81,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the trains kept running when a program asked autonomy to stop while it was starting, or when you pressed `Gracefully Stop Autonomy` after a program had started it.
             - Fixed a bug where each log line was printed several times when a program closed and reopened the connection.
             - Fixed a bug where `Return Home` blamed a blocked path when a program had made the autonomy setup invalid.
+            - Fixed a bug where `Return Home` could still set trains off behind a question when you had closed the program while it was planning.
             - Fixed a bug where a station was open to another train, and its own train left on no point, when a program's route passed through its own destination.
         - Central Station
             - Fixed a bug where a train could be sent into an occupied station, or set off too soon, when the connection to a CS3 was lost or had just come back in autonomy.
