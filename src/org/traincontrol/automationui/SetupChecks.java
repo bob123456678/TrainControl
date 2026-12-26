@@ -698,14 +698,12 @@ public final class SetupChecks
     /** Everything check() and its callees read that can change; a new input to the check belongs here too. */
     private List<Object> whatTheCheckReads()
     {
-        List<Object> key = new ArrayList<>();
+        List<Object> key = whatTheSetupAndTheSquaresSay();
 
         // Only `rebuild` replaces the graph and the reduction; point-property doors derive the index anew too
         key.add(new Same(owner.graph));
         key.add(new Same(owner.stationIndex));
-        key.add(owner.store.snapshotSetup().toString());
         key.add(owner.pagesStale);
-        key.add(I18n.getLocale());
 
         // The railway is read only through `railwayTrains`
         StringBuilder trains = new StringBuilder();
@@ -730,6 +728,17 @@ public final class SetupChecks
 
         key.add(trains.toString());
 
+        return key;
+    }
+
+    /** The half of the key `AutonomySession.rebuild` reads too: the setup, the squares and the language, as they are now. */
+    List<Object> whatTheSetupAndTheSquaresSay()
+    {
+        List<Object> key = new ArrayList<>();
+
+        key.add(owner.store.snapshotSetup().toString());
+        key.add(I18n.getLocale());
+
         StringBuilder squares = new StringBuilder();
 
         for (LayoutDiagram page : owner.pages)
@@ -751,7 +760,7 @@ public final class SetupChecks
     }
 
     /** An object in a key by identity: the same one, not an equal one. */
-    private static final class Same
+    static final class Same
     {
         private final Object what;
 

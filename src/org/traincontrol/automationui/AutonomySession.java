@@ -320,6 +320,9 @@ public class AutonomySession
     /** Re-derives everything from the diagram and the stored decisions; runs after every edit. */
     public final void rebuild()
     {
+        List<Object> reads = whatARebuildReads();
+        rebuiltFrom = null;
+
         // Not nulled: a feedback-thread reader (updateStationLabels) sees the old immutable index until the new one is
         // out
         graph = new TileGraph(pages, store.getExcludedPages());
@@ -369,6 +372,41 @@ public class AutonomySession
         stationless = checks().squaresNoStationReaches(graph);
 
         leadersNow = directions().runLeaders();
+
+        reads.add(new SetupChecks.Same(stationIndex));
+        rebuiltFrom = reads;
+    }
+
+    /** What the last rebuild read, taken before it wrote anything, and the station index it made. */
+    private List<Object> rebuiltFrom;
+
+    /** `rebuild`, unless all it reads, and the index, are as the last one had them: an edit's reload and save (OB-797). */
+    public final void rebuildIfChanged()
+    {
+        List<Object> reads = whatARebuildReads();
+        reads.add(new SetupChecks.Same(stationIndex));
+
+        if (!reads.equals(rebuiltFrom)) rebuild();
+    }
+
+    /** Everything `rebuild` reads that can change; a new input to it belongs here too. */
+    private List<Object> whatARebuildReads()
+    {
+        List<Object> key = checks().whatTheSetupAndTheSquaresSay();
+
+        key.add(new HashSet<>(turned));
+
+        for (LayoutDiagram page : pages)
+        {
+            for (LayoutDiagramComponent square : page.getAll())
+            {
+                // By identity, as the graph holds the piece itself
+                key.add(Arrays.asList(square, square.getProtocol(),
+                    square.getAccessory2() == null ? null : square.getAccessory2().getName()));
+            }
+        }
+
+        return key;
     }
 
     /** Track no station can be reached along, as the latest build found it (OB-353). */
@@ -1367,7 +1405,7 @@ public class AutonomySession
 
         dirty = false;
 
-        rebuild();
+        rebuildIfChanged();
         return report;
     }
 

@@ -377,7 +377,7 @@ public class AutonomyConfigurationsPanel
         // up; what it removed is gone from the setup, so a later load finds nothing to say again.
         adviseOfLocomotivesLeftOut(name, session().trains().forgetLocomotivesNotInTheDatabase(name, ui.getModel()));
 
-        session().rebuild();
+        session().rebuildIfChanged();
 
         if (session().checks().hasBlockingProblems())
         {
