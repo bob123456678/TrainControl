@@ -10,6 +10,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Reflect;
+import support.Settle;
+import support.TrackPlan;
 
 /**
  * The limit on how many trains may be out at once is a limit, not a suggestion.
@@ -321,5 +323,64 @@ public class testMaxActiveTrains
     private static List<Edge> routeTwo(Layout layout)
     {
         return Arrays.asList(layout.getEdge("CAP_c", "CAP_d"));
+    }
+
+    /**
+     * Trains that share track take turns when the minimum delay is 0 (OB-790): neither of two trains over one crossing
+     * goes four times in a row, as the one that arrives would by choosing again before the other looks.
+     *
+     * MUTATION: in `Layout.runLocomotive`, delay by `getMinDelay() * 1000` after a trip whatever the minimum is, and it
+     * fails without a maximum; in `Layout.pickPath`, wait `delay(minDelay, maxDelay)` whatever the minimum is, and with one.
+     */
+    @Test(dataProvider = "maximumDelays", timeOut = 120000)
+    public void testTrainsThatShareTrackTakeTurnsWithoutADelay(int maximum) throws Exception
+    {
+        final TrackPlan plan = TrackPlan.on(model, 47700).stations("TT A1", "TT A2", "TT A3", "TT A4", "TT B1", "TT B2",
+            "TT B3", "TT B4").unsensed("TT M");
+
+        for (String station : new String[] {"TT A1", "TT A2", "TT A3", "TT A4", "TT B1", "TT B2", "TT B3", "TT B4"})
+        {
+            plan.rail(station, "TT M").rail("TT M", station);
+        }
+
+        final Layout layout = plan.simulated();
+        final List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+        layout.setMinDelay(0);
+        layout.setMaxDelay(maximum);
+
+        for (int i = 1; i <= 2; i++)
+        {
+            Locomotive train = model.newMM2Locomotive("TT train " + i, 73 + i);
+
+            train.setReversible(true);
+            train.setPreferredSpeed(40);
+            train.setCallback(Layout.CB_ROUTE_START, loc -> order.add(loc.getName()));
+            assertTrue(layout.moveLocomotive(train.getName(), "TT A" + i, false), "precondition: not placed");
+        }
+
+        layout.runLocomotives();
+
+        try
+        {
+            assertTrue(Settle.until(() -> order.size() >= 16, 90000), "precondition: too few trips: " + order);
+        }
+        finally
+        {
+            layout.stopLocomotives();
+            Settle.idle(layout, 30000);
+        }
+
+        for (int at = 3; at < order.size(); at++)
+        {
+            assertTrue(new java.util.HashSet<>(order.subList(at - 3, at + 1)).size() > 1,
+                "one train went four times in a row while the other waited: " + order);
+        }
+    }
+
+    @org.testng.annotations.DataProvider
+    public static Object[][] maximumDelays()
+    {
+        return new Object[][] {{0}, {2}};
     }
 }
