@@ -586,10 +586,13 @@ public class testControlStationFaults
     {
         File locomotives = runsOwnFile(MarklinControlStation.DATA_FILE_NAME), window = runsOwnFile(BackupAction.DATA_FILE_NAME);
         SavedData found = SavedData.take();
-        support.LayoutSandbox sandbox = support.LayoutSandbox.open();
+        support.LayoutSandbox sandbox = null;
 
         try
         {
+            // Inside the try (OB-111)
+            sandbox = support.LayoutSandbox.open();
+
             final String name = "OB811 kept";
             File config = new File(sandbox.getFolder(), "config");
             File[] saved = {locomotives, window, new File(config, "gleisbild.cs2"), new File(config, "gleisbilder/1 - Main.cs2"),
@@ -611,7 +614,7 @@ public class testControlStationFaults
         }
         finally
         {
-            sandbox.close();
+            if (sandbox != null) sandbox.close();
             found.putBack();
         }
     }
