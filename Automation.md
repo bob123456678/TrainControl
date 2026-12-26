@@ -785,7 +785,7 @@ Look in these places first:
 1. Above the track diagram: a red count means the setup has errors.
 2. On the train's card on the Auto tab: click "No available paths" to see the reason for each station.
 3. In the editor: [`Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
-4. In the log, which names the train, the route and the reason.
+4. In the log, which lists each route that sets off or finishes, and every warning and error.
 
 ### Nothing is sent at all
 

@@ -27,7 +27,6 @@ import java.util.function.BiFunction;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -48,6 +47,7 @@ import org.traincontrol.model.ModelListener;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.FastSimulation;
+import support.LogTap;
 import support.Packets;
 import support.Reflect;
 import support.StandInStation;
@@ -1128,7 +1128,7 @@ public class testAutonomyRidesOutADroppedConnection
         {
             for (Stamped<String> line : this.log)
             {
-                boolean starting = says(line.what, "autolayout.infoExecutingPathForLocomotive");
+                boolean starting = LogTap.says(line.what, "autolayout.infoExecutingPathForLocomotive");
 
                 if (starting && line.at >= from && line.at < to) n++;
             }
@@ -1146,7 +1146,7 @@ public class testAutonomyRidesOutADroppedConnection
     {
         synchronized (this.log)
         {
-            for (Stamped<String> line : this.log) if (line.at >= at && says(line.what, key)) return line;
+            for (Stamped<String> line : this.log) if (line.at >= at && LogTap.says(line.what, key)) return line;
         }
 
         return null;
@@ -1157,17 +1157,6 @@ public class testAutonomyRidesOutADroppedConnection
         assertTrue(until(() -> said(key), ms), "never logged: " + I18n.t(key) + ": " + texts());
 
         return lineAfter(key, 0);
-    }
-
-    /** Whether a line is the message of `key`, whatever its arguments. */
-    private static boolean says(String text, String key)
-    {
-        String[] parts = I18n.f(key, "\u0001", "\u0001", "\u0001").split("\u0001", -1);
-        StringBuilder regex = new StringBuilder("(?s)");
-
-        for (int i = 0; i < parts.length; i++) regex.append(i > 0 ? ".*" : "").append(Pattern.quote(parts[i]));
-
-        return text.matches(regex.toString());
     }
 
     private String texts()
