@@ -64,9 +64,11 @@ that rebuild would ask to abandon it, and either answer is wrong.
 
 **Conditions hold back the route's own firing, not a route somebody runs by hand.** A route's conditions are read in
 two places only: the s88 monitor thread that fires the route on its trigger, and the editor's Test button, which reports
-what that thread would decide. `execRoute` does not read them, so the play button, the right-click Execute item and a
-route tile on the diagram run the route whatever its conditions say: the same rule as the tiered destination lists in
-§1, and the same reason as letting a person answer OK above. The help text says which firing the conditions hold back.
+what that thread would decide. The thread asks once, as the trigger comes: where they are false the route does not run,
+and nothing runs it later but the next trigger (OB-781). `execRoute` does not read them, so the play button, the
+right-click Execute item and a route tile on the diagram run the route whatever its conditions say: the same rule as the
+tiered destination lists in §1, and the same reason as letting a person answer OK above. The help text says which firing
+the conditions hold back.
 
 ## 7c. The signals a station commands: the exit guard and the entry guard
 

@@ -249,7 +249,6 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import org.traincontrol.automation.TrainFit;
 
 /**
  * UI for controlling trains and switches using the keyboard
@@ -3135,23 +3134,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Why this train cannot take this path whatever the minute, or null: the standing rules a hand send explains up
-     * front (train length, MT-262; a berth that cannot hold it; a loop into its own tail, OB-294).
-     */
-    private static String whyThisPathCannotBeTaken(Layout railway, List<Edge> path, Locomotive train)
-    {
-        String why = TrainFit.whyTooLongForThisRoute(path, train);
-
-        if (why == null) why = TrainFit.whyABerthCannotHoldIt(path, train);
-
-        if (why == null) why = railway.routes().whyItWouldMeetItsOwnTail(path, train);
-
-        return why;
-    }
-
-    /**
      * Sends one train along one path by hand, the one door for both hand doors.  On the event thread it asks, in order,
-     * `refusedToSendATrain`, `whyThisPathCannotBeTaken`, the reversal question, `refusedForAnEditorOnItsWay` again
+     * `refusedToSendATrain`, `RouteSearch.whyItCannotFit`, the reversal question, `refusedForAnEditorOnItsWay` again
      * and the atomic-routes gate; the dispatch then runs on its own thread, as it holds the railway's monitor (OB-192).
      */
     public void sendATrainByHand(final Layout railway, final List<Edge> path,
@@ -3164,7 +3148,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final Window asked = dialogParent();
 
         // Asked again at the click: a run may have begun since the menu or list offered the path
-        String why = RunGates.mayBeSentByHandNow(this, railway, train) ? whyThisPathCannotBeTaken(railway, path, train)
+        String why = RunGates.mayBeSentByHandNow(this, railway, train) ? railway.routes().whyItCannotFit(path, train)
             : I18n.t(RunGates.WAIT_FOR_THE_TRAINS);
 
         if (why != null)

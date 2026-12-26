@@ -96,13 +96,13 @@ Stop your trains first: the editor does not open while autonomy or a route is ru
 
 **4. Make your stations.** Right-click each sensor where trains should stop, choose `Station Settings...` and click `Station`. TrainControl asks for a name. For a station at the end of a line, click `Terminus` (see [Example 3](#example-3-a-terminus-and-trains-that-must-turn-around)). Leave the sensors that trains only pass as they are. The station's name appears next to it on the diagram. On an s88 double curve, only the curve with the sensor contact is a station. Trains pass along the other curve without stopping.
 
-**Open your switches.** On a new setup, trains can run through a switch only from its single end to its two ends. Right-click any square, choose `Bulk Tools` > `Allow Every Path`, and trains can use every switch both ways. Then close, or make one way, the track they should not use.
+**5. Open your switches.** On a new setup, trains can run through a switch only from its single end to its two ends. Right-click any square, choose `Bulk Tools` > `Allow Every Path`, and trains can use every switch both ways. Then close, or make one way, the track they should not use.
 
-**5. Measure your trains and your track (recommended).** Pick a unit and use it everywhere. `Bulk Tools` > `Mass Assign Train Lengths (... missing)...` asks for each train's length, and `Mass Assign Lengths...` for the track's. Without lengths, autonomy cannot tell whether a train fits a station, or how much track it covers while it stands there. [Track lengths](#track-lengths) says what to measure first.
+**6. Measure your trains and your track (recommended).** Pick a unit and use it everywhere. `Bulk Tools` > `Mass Assign Train Lengths (... missing)...` asks for each train's length, and `Mass Assign Lengths...` for the track's. Without lengths, autonomy cannot tell whether a train fits a station, or how much track it covers while it stands there. [Track lengths](#track-lengths) says what to measure first.
 
-**6. Place your trains.** Right-click the station where a train is standing, choose `Place a Locomotive Here...`, and pick the train in the `Train` list. If it is not listed, choose `Another Locomotive...` at the end of the list.
+**7. Place your trains.** Right-click the station where a train is standing, choose `Place a Locomotive Here...`, and pick the train in the `Train` list. If it is not listed, choose `Another Locomotive...` at the end of the list. When a locomotive is selected in the main window, the menu has `Place` *train* `Here` for that one, and `Place Another Locomotive Here...` for all others.
 
-**7. Check, save and start.** `Things to look at` lists what is still to be done. When the line under it says the setup is ready to run, press `Save Changes`, then `Start Autonomous Operation` above the track diagram.
+**8. Check, save and start.** `Things to look at` lists what is still to be done. When the line under it says the setup is ready to run, press `Save Changes`, then `Start Autonomous Operation` above the track diagram.
 
 You can try all of this [without a Central Station](#trying-it-out-without-a-central-station) first.
 
@@ -206,7 +206,7 @@ While trains are running you can look at a station's settings, but the only thin
 | `Change Arrived From (currently` *West* `)` | Changes the side the train came in by, which is where its tail lies |
 | *train*`'s Tail Reaches Back To...` | Sets how far back the train's tail lies, where that matters. `Pick on the Diagram...` lets you click the sensor |
 | `Station Settings...` | Opens [the Station Settings window](#the-station-settings-window) |
-| `Place a Locomotive Here...`, `Change Train at` *station* `...` | Opens [the Train Placement tab](#the-train-placement-tab), to put a train here or change the one that is here |
+| `Place a Locomotive Here...` or `Place Another Locomotive Here...`, `Change Train at` *station* `...` | Opens [the Train Placement tab](#the-train-placement-tab), to put a train here or change the one that is here |
 | `Place` *train* `Here` | Puts the train selected in the main window here |
 | `Remove` *train* | Takes the train off this square |
 | `Edit` *train* `...` | On the track diagram: opens the `Autonomy` tab of the train's `Locomotive Settings` |
@@ -354,7 +354,7 @@ Each of these stays switched on until you press its button again, press Escape, 
 
 ![Test a Path from Ashby to Carlton: the route there is drawn in yellow, and the message strip counts the routes](assets/automation/07-test-path.png)
 
-**`Why Not Moving?`** shows why a train is not being sent anywhere. Click the square the train is standing on. For each station, the message strip says whether the train can go there now, can go by hand only, or cannot go, and why. The stations are marked green, purple and gray on the diagram in the same order. This tool reads the setup as you last saved it.
+**`Why Not Moving?`** shows why a train is not being sent anywhere. Click the square the train is standing on. For each station, the message strip says whether the train can go there now, can go by hand only, or cannot go, and why. The stations are marked green, purple and gray on the diagram in the same order. This tool reads the setup as you last saved it. It is not available during a run, so stop autonomy first.
 
 ![Why Not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them in yellow, while Thornbury, where ICE 3 is standing, is gray](assets/automation/08-why-not-moving.png)
 
@@ -430,7 +430,7 @@ Make the configuration and open the editor as in steps 1 and 2 of [Getting start
 
 **B. Make station B.** Right-click the sensor square at B. The open window now shows B, so click `Terminus` again.
 
-**C. Place the train.** Right-click station A, choose `Place a Locomotive Here...`, and pick the train in the `Train` list. On a new setup it is behind `Another Locomotive...`, at the end of the list. The train must really be standing at A. Then click `Locomotive Settings...` in the same window and tick `Can change direction`, as only trains that can run both ways are sent to a terminus.
+**C. Place the train.** Right-click station A, choose `Place a Locomotive Here...` (or `Place Another Locomotive Here...`), and pick the train in the `Train` list. On a new setup it is behind `Another Locomotive...`, at the end of the list. The train must really be standing at A. Then click `Locomotive Settings...` in the same window and tick `Can change direction`, as only trains that can run both ways are sent to a terminus.
 
 ![Steps A and C on a station's right-click menu: Station Settings..., and Place a Locomotive Here...](assets/automation/04-station-menu.png)
 
@@ -584,7 +584,7 @@ When a train is refused because of a loop, the message gives the longest train t
 
 | To... | Do this |
 | --- | --- |
-| Start | Press `Start Autonomous Operation` above the track diagram or on the Auto tab, or Control+G in the main window |
+| Start | Press `Start Autonomous Operation` above the track diagram or on the Auto tab (`Autonomy`, the third icon on the left of the main window), or Control+G in the main window |
 | Stop | Press `Graceful Stop`, or Control+Q in the main window. Every train finishes its route and stops |
 | End a run that will not stop | Choose `Autonomy` > `Force End Autonomy...`. It stops every train and turns the track power off |
 
@@ -624,7 +624,7 @@ If you typed text labels such as `Point:StationName` for an older version, Train
 
 ### On the Auto tab
 
-The Auto tab (the third icon on the left of the main window) is grayed until a configuration is loaded. It has the tabs `Autonomous Locomotive Commands`, [`Timetable`](#timetables) and [`Settings`](#autonomy-settings).
+The Auto tab is grayed until a configuration is loaded. It has the tabs `Autonomous Locomotive Commands`, [`Timetable`](#timetables) and [`Settings`](#autonomy-settings).
 
 ![The Auto tab while autonomy runs: Graceful Stop, and a card for each train saying where it is and where it is going](assets/automation/13-auto-tab.png)
 
@@ -632,7 +632,7 @@ The Auto tab (the third icon on the left of the main window) is grayed until a c
 
 - Double-click a station on a card to send the train there.
 - Press the pause button to keep a train where it is. The other trains carry on.
-- Click "No available paths" to see why the train cannot go to each station.
+- With autonomy stopped, click "No available paths" to see why the train cannot go to each station.
 - `*` after a station marks the start of the timetable, and `-` marks a station that autonomy never chooses for this train. A small house means the train is at home.
 
 ### Routes while autonomy is running
@@ -646,7 +646,7 @@ A route cannot throw a switch under a running train, or turn a signal green at a
 In simulation, trains move on the diagram and nothing is sent to a Central Station. It is a good way to check your setup before you power up the layout.
 
 1. Open the folder where you keep `TrainControl.jar`. On Windows, click the address bar of the File Explorer window, type `cmd` and press Enter.
-2. Run `java -jar TrainControl.jar 0 debug simulate`. All 3 words at the end are needed. If `java` is not recognized, install Java first ([Requirements](Readme.md#requirements)).
+2. Run `java -jar TrainControl.jar 0 debug simulate`. All 3 words at the end are needed. If `java` is not recognized, install Java first ([What you need](Readme.md#requirements)).
 3. Press `Simulate Autonomous Operation`, above the track diagram.
 
 To start this way again, save the command in a `.bat` file (`.sh` on Mac and Linux) in the same folder.
@@ -783,9 +783,9 @@ The configuration you used last is loaded when TrainControl starts. To prevent t
 Look in these places first:
 
 1. Above the track diagram: a red count means the setup has errors.
-2. On the train's card on the Auto tab: click "No available paths" to see the reason for each station.
-3. In the editor: [`Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
-4. In the log, which names the train, the route and the reason.
+2. On the train's card on the Auto tab, with autonomy stopped: click "No available paths" to see the reason for each station.
+3. In the editor, also with autonomy stopped: [`Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
+4. In the log, which lists each route that sets off or finishes, and every warning and error.
 
 ### Nothing is sent at all
 

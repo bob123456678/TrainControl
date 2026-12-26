@@ -118,7 +118,7 @@ public final class Journeys
             moveToCopy(arrived, sibling, loc);
 
             // The station, not the copy (see placeNameOf).
-            owner.control.logf("autolayout.log.stoodOnTheCopyItFaces", Layout.placeNameOf(arrived));
+            owner.logStep("autolayout.log.stoodOnTheCopyItFaces", Layout.placeNameOf(arrived));
 
             return;
         }
@@ -961,7 +961,7 @@ public final class Journeys
 
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
         int setOffAt = owner.runs().drive(loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
-        if (setOffAt >= 0) owner.control.logf("autolayout.infoLocomotiveStarted", loc.getName());
+        if (setOffAt >= 0) owner.logStep("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
         // Edges waiting to be released, each { index into path, distance the head has gone since its end, where it ends
@@ -1004,7 +1004,7 @@ public final class Journeys
                     // Not after a stop since dispatch: a stopped train braking onto the next sensor gets no speed back.
                     if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(loc, calculatedSpeed, stopsAtDispatch))
                     {
-                        owner.control.logf(
+                        owner.logStep(
                             "autolayout.infoAdjustingSpeedForLocomotive",
                             calculatedSpeed,
                             loc.getName()
@@ -1072,7 +1072,7 @@ public final class Journeys
                         }
                     }
 
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoIntermediateReversingForLocomotive",
                         loc.getName()
                     );
@@ -1202,7 +1202,7 @@ public final class Journeys
                     if (owner.runs().drive(loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
                         current.getSpeedMultiplier())), stopsAtDispatch))
                     {
-                        owner.control.logf(
+                        owner.logStep(
                             "autolayout.infoPreArrivalSpeedForLocomotive",
                             loc.getSpeed(),
                             loc.getName()
@@ -1235,7 +1235,7 @@ public final class Journeys
                     }
 
                     this.stop(loc, mine);
-                    owner.control.logf(
+                    owner.logStep(
                         "autolayout.infoLocomotiveStopping",
                         loc.getName()
                     );
@@ -1259,10 +1259,10 @@ public final class Journeys
                 return true;
             }
 
-            owner.control.logf(
+            owner.logStep(
                 "autolayout.infoLocomotiveReachedMilestone",
                 loc.getName(),
-                current.toString()
+                current
             );
 
             synchronized (owner.activeLocomotives)
@@ -1330,7 +1330,7 @@ public final class Journeys
         // Asked once, in this one expression: testTheRunAsksThatRule reads this file and asserts this statement.
         if (turnsOnArrival(arrived, loc, reversals))
         {
-            owner.control.logf(
+            owner.logStep(
                 "autolayout.infoLocomotiveReachedTerminusOrFinalReversingStation",
                 loc.getName()
             );

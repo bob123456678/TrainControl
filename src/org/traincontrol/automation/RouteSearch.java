@@ -903,7 +903,16 @@ public final class RouteSearch
             wanted, Layout.placeNameOf(start));
     }
 
-    /** Why this train fits no such path whatever others do, or null: its length (MT-262), a road its cars block, its own tail (OB-294). */
+    /**
+     * Why this train fits no such path whatever others do, or null: its length (MT-262), a road its cars block, its
+     * own tail (OB-294).  Not synchronized: the hand doors ask it on the event thread.  The path starts at the train.
+     */
+    public String whyItCannotFit(List<Edge> path, Locomotive loc)
+    {
+        return whyItCannotFit(path, loc, new OnePass(loc));
+    }
+
+    /** The same, within a pass over many routes. */
     String whyItCannotFit(List<Edge> path, Locomotive loc, OnePass pass)
     {
         String why = TrainFit.whyTooLongForThisRoute(path, loc);
@@ -911,10 +920,7 @@ public final class RouteSearch
         return why != null ? why : pass.whyItWouldMeetItsOwnTail(path);
     }
 
-    /**
-     * Why this train would run into its own tail on this route, or null (OB-294).  Not synchronized, like isPathClear:
-     * the manual doors ask it on the event thread.  The path starts where the train stands.
-     */
+    /** The last of those questions alone: why this train would run into its own tail on this route, or null. */
     public String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc)
     {
         return new OnePass(loc).whyItWouldMeetItsOwnTail(path);
