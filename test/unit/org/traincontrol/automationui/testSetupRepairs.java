@@ -229,6 +229,53 @@ public class testSetupRepairs
     }
 
     /**
+     * What is kept is let go when a file it is kept for was written by others: the next read takes the files, and the
+     * folder is named once (OB-777).  Touched alone, a file changes nothing; nor does one that is gone.
+     *
+     * MUTATION: leave `letTheirFilesWin` out of `AutonomyCompanionStore.load`, and the read takes what was kept; leave
+     * `known.put` out of `writeJson`, and what is kept goes though nobody else wrote.
+     */
+    @Test
+    public void testFilesWrittenByOthersWinOverWhatWasKept() throws Exception
+    {
+        File layout = Files.createTempDirectory("setuprepairs").toFile();
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+
+        try
+        {
+            AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
+            store.repairs().shareLacking(record);
+            store.configurations.put("Main", naming("Old"));
+            store.save();
+            store.repairs().locomotiveRenamed("Old", "Kept");
+            store.stoppedPartway = true;
+            store.repairs().keepUnsaved();
+
+            File file = store.configurationFile("Main");
+            assertTrue(file.setLastModified(file.lastModified() + 60000), "precondition: the file could not be touched");
+            assertTrue(store.setupFile().isFile(), "precondition: no setup file");
+            AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
+            read.repairs().shareLacking(record);
+            read.load();
+            assertTrue(read.getConfiguration("Main").toString().contains("Kept"), "a file only touched won");
+
+            Files.write(file.toPath(), naming("Theirs").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            read.load();
+            assertTrue(read.getConfiguration("Main").toString().contains("Theirs"), "what was kept won");
+            assertFalse(read.repairs().hasUnsaved(), "something is still kept over their files");
+            assertEquals(SetupRepairs.nextOvertaken(record), layout);
+            assertNull(SetupRepairs.nextOvertaken(record), "named twice");
+        }
+        finally
+        {
+            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(layout.toPath()))
+            {
+                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
+            }
+        }
+    }
+
+    /**
      * Timetable entries an older build set aside come back after the entry each followed, first when it followed none,
      * and the list goes.
      *

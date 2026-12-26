@@ -3,6 +3,7 @@ package org.traincontrol.automationui;
 import org.traincontrol.util.I18n;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -43,6 +44,10 @@ public final class SetupRepairs
         final Map<File, List<String[]>> folders = Collections.synchronizedMap(new LinkedHashMap<>());
         /** Per setup file a save could not write, what it is to say, read in its place (OB-777). */
         final Map<File, JSONObject> unsaved = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Per setup file, a hash of what was last read from it or written to it. */
+        final Map<File, Integer> known = new java.util.concurrent.ConcurrentHashMap<>();
+        /** The layout folders whose files were changed by others and taken instead of what was kept, until said. */
+        final java.util.Queue<File> overtaken = new java.util.concurrent.ConcurrentLinkedQueue<>();
     }
     /** Uses a window's record of what its files lack (see `Lacking`); null keeps this store's own. */
     public void shareLacking(Lacking record)
@@ -67,6 +72,25 @@ public final class SetupRepairs
                 configurations.getJSONObject(name).put("name", name));
         }
         return true;
+    }
+    /** What is kept for this setup goes when a file it is kept for holds what TrainControl neither read nor wrote. */
+    void letTheirFilesWin() throws IOException
+    {
+        for (File file : unsavedFiles(owner.lacking))
+        {
+            if (owner.folder().equals(file.getParentFile()) && file.isFile() && !Integer.valueOf(Arrays.hashCode(
+                Files.readAllBytes(file.toPath()))).equals(owner.lacking.known.get(file)))
+            {
+                owner.lacking.unsaved.keySet().removeIf(kept -> owner.folder().equals(kept.getParentFile()));
+                owner.lacking.overtaken.add(owner.folder().getParentFile().getParentFile());
+                return;
+            }
+        }
+    }
+    /** The next layout folder whose files won over what was kept, each named once; null when all were. */
+    public static File nextOvertaken(Lacking record)
+    {
+        return record.overtaken.poll();
     }
     /** The files a save writes. */
     public List<File> files()

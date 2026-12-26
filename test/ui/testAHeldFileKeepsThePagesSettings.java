@@ -358,6 +358,42 @@ public class testAHeldFileKeepsThePagesSettings
         assertTrue(configurations().contains("Day"), "gone after a restart: " + configurations());
     }
 
+    /**
+     * Another layout opened, and the first one's configuration then written by another computer: the exit leaves that file
+     * as it is and says so once, and no file of either folder is asked about (OB-777).
+     *
+     * MUTATION: leave `letTheirFilesWin` out of `AutonomyCompanionStore.load`, and the exit writes over the file.
+     */
+    @Test
+    public void testANewerFileIsNotWrittenOver() throws Exception
+    {
+        final File first = restart.getFolder(), configuration = inTheSetup(CONFIGURATION);
+
+        final File second = Files.createTempDirectory("another-layout").toFile();
+
+        support.Trees.copyForTheRun(support.Scenario.folderFor("live-snapshot"), second);
+
+        // Held until the other layout is open
+        try (RandomAccessFile held = edited(CONFIGURATION, false, () -> ui().movePage(1, null)); Answering answering = Answering.start(m -> Answering.press(I18n.t("ui.ok"))))
+        {
+            Components.run(() -> ui().openLayoutFolder(second));
+            assertTrue(Components.waitFor(() -> second.getPath().equals(new File(ui().localLayoutPath()).getPath()), 30000),
+                "precondition: the other layout did not open: " + ui().localLayoutPath());
+            Components.settle();
+            Questions.awaitAnswered();
+        }
+
+        JSONObject theirs = new JSONObject(new String(Files.readAllBytes(configuration.toPath()), "UTF-8"));
+        theirs.put("fromTheOtherComputer", true);
+        Files.write(configuration.toPath(), theirs.toString().getBytes("UTF-8"));
+
+        assertEquals(atExit("ui.ok", null), Collections.singletonList(I18n.f("layout.ui.infoSetupChangedElsewhere",
+            first.getPath())), "what the exit said");
+
+        assertTrue(theirs.similar(new JSONObject(new String(Files.readAllBytes(configuration.toPath()), "UTF-8"))),
+            "the newer file was written over");
+    }
+
     /** A setup that stays write-protected does not keep TrainControl open: Exit Anyway goes on, asked once (OB-779). */
     @Test
     public void testAWriteProtectedSetupCanBeLeft() throws Exception

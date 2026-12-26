@@ -401,6 +401,7 @@ public final class AutonomyLifecycle
             for (String name : ui.getModel().getLayoutListByName()) pages.add(ui.getModel().getLayout(name));
 
             session.open(pages);
+            SwingUtilities.invokeLater(this::sayWhoseFilesWon);
 
             // A setup left mid-edit is put back to how it was (OB-108), after open and before anything can save.  Not
             // while the layout editor is open: `resetAutonomySession` throws the session away mid-edit.
@@ -520,6 +521,15 @@ public final class AutonomyLifecycle
     {
         Dialogs.option(over, ui.frame(), message, I18n.t("autolayout.ui.tabAutonomy"), JOptionPane.DEFAULT_OPTION,
             JOptionPane.WARNING_MESSAGE, null, null);
+    }
+
+    /** Says once which setups were changed by others meanwhile and read in place of what was kept (OB-777). */
+    private void sayWhoseFilesWon()
+    {
+        for (File in = SetupRepairs.nextOvertaken(lacking); in != null; in = SetupRepairs.nextOvertaken(lacking))
+        {
+            warn(ui.openLayoutEditorWindow(), I18n.f("layout.ui.infoSetupChangedElsewhere", in.getPath()));
+        }
     }
 
     /** The confirm-and-stop gate for loading a configuration from the diagram (OB-254); true to proceed. */
@@ -879,6 +889,7 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
+            sayWhoseFilesWon();
             Map<File, String> left = SetupRepairs.renamesLacking(lacking, WrappingOptionPaneUI::names);
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());

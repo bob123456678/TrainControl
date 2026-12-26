@@ -513,6 +513,8 @@ public class AutonomyCompanionStore
             return;
         }
 
+        repairs().letTheirFilesWin();
+
         // Read and parse BEFORE anything is thrown away: a failed load must leave the setup as it was.
         JSONObject root;
 
@@ -626,8 +628,10 @@ public class AutonomyCompanionStore
     private JSONObject read(File file) throws IOException
     {
         JSONObject unsaved = lacking.unsaved.get(file);
-        return new JSONObject(unsaved != null ? unsaved.toString()
-            : new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        if (unsaved != null) return new JSONObject(unsaved.toString());
+        byte[] bytes = Files.readAllBytes(file.toPath());
+        lacking.known.put(file, Arrays.hashCode(bytes));
+        return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
     }
 
     /** Whether the last save stopped partway, so what it did not write is in memory alone. */
@@ -1950,6 +1954,7 @@ public class AutonomyCompanionStore
                 out.write(bytes);
             }
         });
+        lacking.known.put(target, Arrays.hashCode(bytes));
         lacking.unsaved.remove(target);
     }
 
