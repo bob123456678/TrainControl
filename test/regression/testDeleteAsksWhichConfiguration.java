@@ -111,6 +111,47 @@ public class testDeleteAsksWhichConfiguration
     }
 
     /**
+     * With nothing loaded, New Configuration copies the one last in use without its trains, station settings included.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.selected`, answer the configuration loaded, and the new one is empty.
+     */
+    @Test
+    public void testANewConfigurationWithNothingLoadedCopiesTheOneLastInUse() throws Exception
+    {
+        SandboxedWindow.with("live-snapshot", ui ->
+        {
+            assertTrue(Components.onTheEventThread(() -> ui.autonomyLifecycle().unloadAutonomy()),
+                "precondition: autonomy could not be unloaded");
+            assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration is still loaded");
+
+            AutonomySession session = ui.getAutonomySession();
+            String made = "New by menu";
+            String prompt = I18n.t("autosetup.ui.promptConfigurationName");
+
+            session.getStore().configurationFiles().createConfiguration(SPARE, session.getStore().getActiveConfiguration(),
+                false);
+
+            String wanted = session.getStore().getConfiguration(SPARE).toString().replace(SPARE, made);
+
+            assertTrue(wanted.length() > 1000, "precondition: the frozen railway's configuration has no settings: " + wanted);
+
+            try (Answering answering = Answering.start(asked -> prompt.equals(asked) ? Answering.type(made) : null))
+            {
+                Components.press(Menus.find(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"),
+                    I18n.t("autosetup.ui.menuNewConfiguration")));
+                Components.waitFor(() -> session.getStore().getConfigurationNames().contains(made), 60000);
+                Components.settle();
+
+                assertTrue(session.getStore().getConfigurationNames().contains(made), "New Configuration made none: "
+                    + answering.asked());
+            }
+
+            assertEquals(session.getStore().getConfiguration(made).toString(), wanted,
+                "the new configuration is not a copy of the one last in use");
+        });
+    }
+
+    /**
      * A load that fails after the railway was replaced leaves the store on the configuration the railway now runs
      * (OB-510): the setup the captions read and the next start resumes is the one running.
      *
