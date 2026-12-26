@@ -12,7 +12,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
-            - The log is shorter while trains run in autonomy.  The single steps of a trip, and the speeds, functions, switches and signals the Central Station repeats back for it, are now shown only in debug mode.
+            - The log is shorter while trains run in autonomy.  The single steps of a trip, and what the Central Station only repeats back for it, are now shown only in debug mode.  Changes made at the station are still shown.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
             - TrainControl is now available in Czech.
     - Bug Fixes

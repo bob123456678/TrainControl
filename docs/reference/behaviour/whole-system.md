@@ -284,13 +284,16 @@ send is not waited for: the send gate refuses it while the power is off.
 of info in debug mode"*): each route set off and finished, every refusal, warning and error, and once for each timetable
 entry that it has to wait. The steps between (switches set, speeds, points reached, turns, no free path, yielding, a
 timetable's waits) go through `Layout.logStep`, which writes in debug mode only. A refusal is still written at each new
-try of a waiting entry, once another line has come between. What the station repeats back for a trip is left out too, from
-the claim on its route to its end (D554 B): speed, functions and direction of its train and that train's multi-unit, and
-the switches and signals of its route, also when sent by hand meanwhile. A train the station stops is logged, and so is
-an echo that comes after the trip's end. `core.testTheLogDuringARun`.
+try of a waiting entry, once another line has come between.
+
+**What the station says about a trip is in the log when it changes something** (OB-780, D554 B). From the claim on its route to
+its end, a line for the speed, functions or direction of its train and that train's multi-unit, or for a switch or signal
+of its route, is left out only when the program's own state already said the same: its own commands come back so, those
+given by hand in its window too. What is changed at the station is logged, and so is every line of other trains and
+switches. `core.testTheLogDuringARun`.
 
 **An error nobody catches is in the log** (OB-792), whatever thread it ended, the event thread too: `TrainControl.main`
-makes `THREAD_ERRORS` the default handler. A second of its kind within a second is on the console only. A program using the
+makes `THREAD_ERRORS` the default handler. A second of its kind, thrown at the same line within a second, is on the console only. A program using the
 API without `main` keeps its own default handler.
 `regression.testTheLogIsStampedAndExports.testAnUncaughtErrorIsLoggedOnceNotForEver`.
 

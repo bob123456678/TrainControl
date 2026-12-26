@@ -188,7 +188,7 @@ public class testTheLogIsStampedAndExports
      * An uncaught error on a thread of any kind is in the log once, not again for each like it that follows within a
      * second, and an error that drawing the log brings with each line does not go round for ever (OB-792).
      *
-     * MUTATION: in `MarklinControlStation.THREAD_ERRORS`, log whether it comes again or not.
+     * MUTATION: in `MarklinControlStation.THREAD_ERRORS`, log whether it comes again or not, or go by the kind alone.
      */
     @Test(timeOut = 180000)
     public void testAnUncaughtErrorIsLoggedOnceNotForEver() throws Exception
@@ -212,6 +212,12 @@ public class testTheLogIsStampedAndExports
                 "a background thread's error is not in the log");
             Components.settle();
             assertFalse(MainWindow.logText(railway.ui).contains("OB792 worker 99"), "a hundred of one error are logged");
+
+            Thread elsewhere = new Thread(() -> { throw new UnsupportedOperationException("OB792 elsewhere"); });
+
+            elsewhere.start();
+            assertTrue(Components.waitFor(() -> MainWindow.logText(railway.ui).contains("OB792 elsewhere"), 5000),
+                "the same kind of error from another place, right after, is not in the log");
 
             final java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
             final JTextArea area = Components.all(MainWindow.log(railway.ui), JTextArea.class, null).get(0);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import org.testng.annotations.AfterClass;
@@ -228,82 +229,150 @@ public class testTheLogDuringARun
         return I18n.f(key, args);
     }
 
-    /** Sends the station's words, and waits until the log has the last of them, `marker` at a speed it had not. */
-    private static void stationSays(MarklinLocomotive marker, int speed, CS2Message... words)
+    /** What the log has after the station's words, once they are read: `marker`, on no trip, is told a new speed last. */
+    private static List<String> loggedOf(MarklinLocomotive marker, List<CS2Message> words)
     {
-        for (CS2Message word : words) model.receiveMessage(word);
+        final int speed = marker.getSpeed() + 1;
 
+        LOGGED.clear();
+        for (CS2Message word : words) model.receiveMessage(word);
         model.receiveMessage(Packets.speedEcho(marker, speed * 10));
         assertTrue(Settle.until(() -> LOGGED.contains(line("loc.settingSpeed", marker.getName(), speed)), 5000),
             "a train on no trip: the station's word is not logged, or waits for a lock a trip holds: " + LOGGED);
+
+        return new ArrayList<>(LOGGED);
+    }
+
+    /** Adds the station's words for these trains and switches, as the program has them or all changed, and their lines. */
+    private static void tell(List<?> devices, boolean changed, List<CS2Message> words, List<String> lines)
+    {
+        for (Object device : devices)
+        {
+            if (device instanceof MarklinAccessory)
+            {
+                MarklinAccessory accessory = (MarklinAccessory) device;
+                boolean red = accessory.isSwitched() != changed;
+
+                words.add(Packets.accessoryEcho(accessory, red));
+                lines.add(line("acc.setting", accessory.getName(), Accessory.switchedToAccessorySetting(red,
+                    accessory.getType()).toString().toLowerCase(java.util.Locale.ROOT)));
+                continue;
+            }
+
+            MarklinLocomotive train = (MarklinLocomotive) device;
+            boolean on = train.getF(2) != changed, forward = train.goingForward() != changed;
+            int speed = changed ? 35 : train.getSpeed();
+
+            words.addAll(Arrays.asList(Packets.functionEcho(train, 2, on), Packets.directionEcho(train, forward),
+                Packets.speedEcho(train, speed * 10)));
+            lines.addAll(Arrays.asList(line("loc.settingFunction", train.getName(), 2, on ? "1" : "0"),
+                line("loc.settingDirection", train.getName(), I18n.t(forward ? "loc.forwardShort" : "loc.backwardShort")),
+                line("loc.settingSpeed", train.getName(), speed)));
+        }
     }
 
     /**
-     * What the station repeats back for a trip (OB-780): outside debug the speed, functions and direction of its train
-     * and of a locomotive in its multi-unit, and the switch and signals of its route, are not logged; in debug they are.
-     * Logged either way: another train, another switch, a train the station stops, and all of it once the trip is over.
+     * The station repeats how all of these are, changes them all, and back, and stops the train twice.
+     *
+     * @param hidden whether what changes nothing about `trip` stays out of the log
+     */
+    private static void theStationSpeaks(String when, boolean hidden, List<?> trip, List<?> elsewhere)
+    {
+        final MarklinLocomotive train = (MarklinLocomotive) trip.get(0), marker = (MarklinLocomotive) elsewhere.get(0);
+        final List<CS2Message> words = new ArrayList<>();
+        final List<String> lines = new ArrayList<>();
+
+        tell(elsewhere, false, words, lines);
+        final List<String> expected = new ArrayList<>(lines);
+        tell(trip, false, words, lines);
+        List<String> logged = loggedOf(marker, words);
+        logged.retainAll(lines);
+        assertEquals(logged, hidden ? expected : lines, when + ", logged of what changed nothing");
+
+        for (String way : new String[] {" changed", " changed back"})
+        {
+            words.clear();
+            lines.clear();
+            tell(trip, true, words, lines);
+            logged = loggedOf(marker, words);
+            logged.retainAll(lines);
+            assertEquals(logged, lines, when + ", logged of what the station" + way);
+        }
+
+        for (boolean moving : new boolean[] {true, false})
+        {
+            logged = loggedOf(marker, Collections.singletonList(Packets.trainStop(train.getIntUID(), true)));
+            assertEquals(logged.contains(line("loc.settingSpeed", train.getName(), 0)), moving || !hidden,
+                when + ", logged of a stop, the train moving: " + moving);
+        }
+    }
+
+    /**
+     * What the station says about a trip, while its route is being set and on the way (OB-780): outside debug mode what
+     * changes nothing about its train, a locomotive in the multi-unit, or the switch and signals of its route is not
+     * logged, and every change is.  Another train and switch, debug mode, and all once the trip is over: logged.
      * The railway's locks are held meanwhile, and no word waits for them.
      *
-     * MUTATION: in `RunControl.isOnATrip`, leave out the multi-unit, the route's commands or any of the three signals;
-     * in `MarklinLocomotive.logEcho`, leave out the stop; in `MarklinControlStation.logsEchoOf`, leave out the debug mode,
-     * or ask `getActiveAccs` in a method synchronized on the railway.
+     * MUTATION: in `RunControl.isOnATrip`, leave out the multi-unit, the route's commands or any of the three signals,
+     * skip the trips still `claimed`, or ask `activeLocomotives`; pass `logEcho` false or true for the change of a speed,
+     * function, direction, switch or stop; in `logEcho`, leave out the debug mode, or ask in a method synchronized on
+     * the railway.
      */
     @Test(dataProvider = "outsideDebugAndInIt", timeOut = 120000)
-    public void testWhatTheStationRepeatsForATrip(boolean debug) throws Exception
+    public void testWhatTheStationSaysAboutATrip(boolean debug) throws Exception
     {
-        final MarklinLocomotive train = (MarklinLocomotive) mover, other = (MarklinLocomotive) waiter;
+        final MarklinLocomotive train = (MarklinLocomotive) mover;
         final MarklinLocomotive second = model.newMM2Locomotive("LG second engine", 73);
         final MarklinAccessory points = model.newSwitch(71, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory spare = model.newSwitch(75, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory leaving = model.newSignal(76, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory guard = model.newSignal(77, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory entry = model.newSignal(78, Accessory.accessoryDecoderType.MM2, false);
+        final List<?> elsewhere = Arrays.asList(waiter, spare);
+        final List<String> times = Collections.synchronizedList(new ArrayList<>());
+        final AtomicReference<Throwable> failure = new AtomicReference<>();
 
         railway.getPoint("LG A").setProtectingSignal(leaving.getName());
         railway.getPoint("LG B").setProtectingSignal(guard.getName());
         railway.getPoint("LG B").setEntrySignals(Collections.singletonList(entry.getName()));
+        railway.setMaxDelay(0);
         assertEquals(train.setLinkedLocomotives(Collections.singletonMap(second.getName(), 1.0)), 1,
             "precondition: no multi-unit");
 
-        final CS2Message[] repeated = {Packets.functionEcho(train, 2, true), Packets.functionEcho(second, 3, true),
-            Packets.speedEcho(train, 330), Packets.speedEcho(second, 340), Packets.directionEcho(train, true),
-            Packets.accessoryEcho(points, true), Packets.accessoryEcho(leaving, false), Packets.accessoryEcho(guard, true),
-            Packets.accessoryEcho(entry, true)};
-        final List<String> theirs = Arrays.asList(line("loc.settingFunction", train.getName(), 2, "1"),
-            line("loc.settingFunction", second.getName(), 3, "1"), line("loc.settingSpeed", train.getName(), 33),
-            line("loc.settingSpeed", second.getName(), 34),
-            line("loc.settingDirection", train.getName(), I18n.t("loc.forwardShort")), said(points, true), said(leaving, false),
-            said(guard, true), said(entry, true));
-        final List<String> onTheTrip = new ArrayList<>(), stopped = new ArrayList<>();
-        final java.util.concurrent.CountDownLatch told = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.atomic.AtomicReference<Throwable> failure =
-            new java.util.concurrent.atomic.AtomicReference<>();
+        // The signal it leaves by is commanded as its route is set, by a thread that holds that signal and the railway
+        model.setSentMessageObserver(m ->
+        {
+            if (m.extractUID() != leaving.getUID() || !times.isEmpty()) return;
 
-        railway.setMaxDelay(0);
+            times.add("setting " + !railway.getActiveLocomotives().containsKey(train));
+            try
+            {
+                theStationSpeaks("while the route is set", !debug, Arrays.asList(train, second, points, guard, entry), elsewhere);
+            }
+            catch (Throwable e)
+            {
+                failure.compareAndSet(null, e);
+            }
+        });
         train.setCallback(Layout.CB_ROUTE_PROG, loc ->
         {
-            if (told.getCount() == 0) return;
+            if (times.size() != 1) return;
 
+            times.add("driving " + railway.getActiveLocomotives().containsKey(train));
             synchronized (railway)
             {
                 synchronized (railway.getActiveLocomotives())
                 {
                     try
                     {
-                        LOGGED.clear();
-                        stationSays(other, 21, repeated);
-                        onTheTrip.addAll(LOGGED);
-                        LOGGED.clear();
-                        stationSays(other, 22, Packets.speedEcho(train, 0), Packets.accessoryEcho(spare, true));
-                        stopped.addAll(LOGGED);
+                        theStationSpeaks("on the way", !debug, Arrays.asList(train, second, points, leaving, guard, entry), elsewhere);
                     }
                     catch (Throwable e)
                     {
-                        failure.set(e);
+                        failure.compareAndSet(null, e);
                     }
                 }
             }
-            told.countDown();
         });
 
         try
@@ -311,30 +380,82 @@ public class testTheLogDuringARun
             model.debug(debug);
             assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), train, 40,
                 Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
-            assertEquals(told.getCount(), 0, "precondition: the trip passed no point");
-            if (failure.get() != null) throw new AssertionError("on the trip", failure.get());
+            if (failure.get() != null) throw new AssertionError("on the trip: " + failure.get().getMessage(), failure.get());
+            assertEquals(times, Arrays.asList("setting true", "driving true"), "precondition: when the station spoke");
 
-            onTheTrip.retainAll(theirs);
-            assertEquals(onTheTrip, debug ? theirs : Collections.<String>emptyList(), "logged of the station's words for the trip");
-            assertTrue(stopped.contains(line("loc.settingSpeed", train.getName(), 0)), "the station stopped the train: " + stopped);
-            assertTrue(stopped.contains(said(spare, true)), "a switch on no route: " + stopped);
-
-            LOGGED.clear();
-            stationSays(other, 23, repeated);
-            List<String> afterwards = new ArrayList<>(LOGGED);
-            afterwards.retainAll(theirs);
-            assertEquals(afterwards.size(), theirs.size(), "logged once the trip is over: " + LOGGED);
+            theStationSpeaks("once the trip is over", false, Arrays.asList(train, second, points, leaving, guard, entry), elsewhere);
         }
         finally
         {
-            train.setCallback(Layout.CB_ROUTE_PROG, null);
+            model.setSentMessageObserver(null);
+            train.setCallback(Layout.CB_ROUTE_PROG, loc -> { });
             train.setLinkedLocomotives(Collections.<String, Double>emptyMap());
         }
     }
 
-    private static String said(MarklinAccessory accessory, boolean switched)
+    /**
+     * What a trip commands changes nothing when it comes back, as the program has set its own state before it sends
+     * (OB-780): a station that answers at once, before the setter returns, leaves no line outside debug mode.
+     *
+     * MUTATION: in `MarklinLocomotive.setSpeed`, `setDirection` or `sendFunction`, or in `MarklinAccessory.setSwitched`,
+     * send first and set the state after.
+     */
+    @Test(dataProvider = "outsideDebugAndInIt", timeOut = 120000)
+    public void testATripsOwnCommandsComeBackUnlogged(boolean debug) throws Exception
     {
-        return line("acc.setting", accessory.getName(),
-            Accessory.switchedToAccessorySetting(switched, accessory.getType()).toString().toLowerCase(java.util.Locale.ROOT));
+        final MarklinLocomotive train = (MarklinLocomotive) mover;
+        final MarklinLocomotive second = model.newMM2Locomotive("LG second engine", 73);
+        final MarklinAccessory points = model.newSwitch(71, Accessory.accessoryDecoderType.MM2, false);
+        final List<String> answered = Collections.synchronizedList(new ArrayList<>());
+
+        railway.setMaxDelay(0);
+        assertEquals(train.setLinkedLocomotives(Collections.singletonMap(second.getName(), -0.5)), 1,
+            "precondition: no multi-unit");
+        train.setCallback(Layout.CB_ROUTE_START, loc -> loc.setF(2, true));
+        train.setCallback(Layout.CB_ROUTE_END, loc -> loc.setF(2, false));
+
+        try
+        {
+            model.debug(debug);
+            LOGGED.clear();
+            model.setSentMessageObserver(m ->
+            {
+                CS2Message answer = new CS2Message(m.getCommand(), m.getHash(), true, m.getData());
+
+                for (MarklinLocomotive loc : Arrays.asList(train, second))
+                {
+                    if (loc.getIntUID() == m.extractUID()) answered.add(loc.getName() + " " + m.getCommand());
+                    loc.parseMessage(answer);
+                }
+                if (points.getUID() == m.extractUID()) answered.add(points.getName() + " " + m.getCommand());
+                points.parseMessage(answer);
+            });
+
+            // There over the switch, back, and by the point it turns at
+            for (String[] way : new String[][] {{"LG A", "LG M", "LG B"}, {"LG B", "LG A"}, {"LG A", "LG R", "LG B"}})
+            {
+                assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, way), train, 40,
+                    Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
+            }
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            train.setCallback(Layout.CB_ROUTE_START, loc -> { });
+            train.setCallback(Layout.CB_ROUTE_END, loc -> { });
+            train.setLinkedLocomotives(Collections.<String, Double>emptyMap());
+        }
+
+        for (MarklinLocomotive loc : Arrays.asList(train, second))
+        {
+            for (int kind : new int[] {CS2Message.CMD_LOCO_VELOCITY, CS2Message.CMD_LOCO_DIRECTION, CS2Message.CMD_LOCO_FUNCTION})
+            {
+                assertTrue(answered.contains(loc.getName() + " " + kind), "precondition: no command " + kind + ": " + answered);
+            }
+        }
+        assertTrue(answered.contains(points.getName() + " " + CS2Message.CMD_ACC_SWITCH), "precondition: no switch: " + answered);
+
+        if (!debug) assertSaidOnly("infoExecutingPathForLocomotive", "infoLocomotiveFinishedPath");
+        else assertTrue(LOGGED.contains(line("loc.settingSpeed", train.getName(), 40)), "debug mode has the answers: " + LOGGED);
     }
 }

@@ -162,6 +162,7 @@ public class MarklinAccessory extends Accessory
                 int setting = CS2Message.mergeBytes(
                     new byte[] {m.getData()[4]}
                 );
+                final boolean before = this.switched;
                                         
                 if (setting == 0)
                 {
@@ -200,7 +201,8 @@ public class MarklinAccessory extends Accessory
 
                 this.updateTiles(false);
                                                 
-                if (this.network.logsEchoOf(runs -> runs.isOnATrip(this))) this.network.logf(
+                this.network.logEcho(
+                    this.switched != before, runs -> runs.isOnATrip(this),
                     "acc.setting",
                     this.getName(),
                     switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT)
