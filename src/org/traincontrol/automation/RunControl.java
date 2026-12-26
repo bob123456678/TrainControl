@@ -223,8 +223,7 @@ public final class RunControl
         forgetConfirmations(mine.path);
         owner.journeys().standBack(mine.path, stood, loc, mine);
 
-        // A hand send answers a false with "check log".
-        if (why != null) owner.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
+        if (why != null) owner.routes().notSent(mine, why, loc.getName());
     }
 
     /** A path given up or given back may still have its commands queued at the station: the next path waits for an

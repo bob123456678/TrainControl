@@ -10,6 +10,7 @@ final class Trip
     final List<Edge> path;
     final Layout.ReversalPolicy reversals;
 
+    boolean ofATimetable;
     List<Edge> roadBefore;
     String sideBefore;
 

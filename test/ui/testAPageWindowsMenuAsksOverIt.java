@@ -1024,9 +1024,10 @@ public class testAPageWindowsMenuAsksOverIt
 
     /**
      * A destination taken since the menu opened: the railway refuses at dispatch, said over the window from the send's
-     * own thread.
+     * own thread, with the reason (OB-785).
      *
-     * MUTATION: `this` for `stillShowing(asked)` at that message in `sendATrainByHand`, and it hangs off the main window.
+     * MUTATION: `this` for `stillShowing(asked)` at that message in `sendATrainByHand`, and it hangs off the main window;
+     * or another text for `refused`.
      */
     @Test
     public void testADispatchRefusedIsSaidOverTheWindow() throws Exception
@@ -1052,7 +1053,10 @@ public class testAPageWindowsMenuAsksOverIt
             assertTrue(Components.onTheEventThread(() -> railway().moveLocomotive(other.getName(), end[0].getName(), false, true)),
                 "precondition: nothing could stand on the destination");
 
-            Questions.assertSaid(messageFrom(destination), window, I18n.t("autolayout.ui.autoFailedCheckLog"));
+            Answering.Question said = messageFrom(destination);
+
+            Questions.assertSaid(said, window, org.traincontrol.automation.Layout.getLastError());
+            assertTrue(support.LogTap.says(said.message, "autolayout.errorEdgeOccupied"), "not the reason: " + said.message);
 
             Components.onTheEventThread(() -> railway().moveLocomotive(null, end[0].getName(), true));
         }

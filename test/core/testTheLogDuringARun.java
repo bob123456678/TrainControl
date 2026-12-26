@@ -17,6 +17,7 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.LayoutSandbox;
 import support.LogTap;
 import support.Settle;
@@ -177,14 +178,15 @@ public class testTheLogDuringARun
         assertFalse(railway.executeTimetable(), "precondition: the refused entry ran: " + LOGGED);
 
         assertEquals(timesSaid("infoTimetableEntryNotYetExecutable"), debug ? 2 : 1, "said that the entry waits: " + LOGGED);
-        assertTrue(timesSaid("errorPathOccupied") > 0, "not said why the entry waits: " + LOGGED);
+        assertTrue(LOGGED.contains(I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", refused,
+            I18n.f(AUTO + "errorFeedbackNotClear", railway.getPoint("LG D").getS88()))), "not said why the entry waits: " + LOGGED);
         assertEquals(timesSaid("errorReturnToHomeEntryStuck"), 1, "said that the run stopped at the entry: " + LOGGED);
 
         if (!debug)
         {
             assertSaidOnly("infoExecutionStartedFromIndex", "infoExecutingPathForLocomotive",
-                "infoLocomotiveFinishedPath", "infoTimetableEntryNotYetExecutable", "errorPathOccupied",
-                "errorReturnToHomeEntryStuck", "infoTimetableExecutionFinished");
+                "infoLocomotiveFinishedPath", "infoTimetableEntryNotYetExecutable", "errorReturnToHomeEntryStuck",
+                "infoTimetableExecutionFinished");
             return;
         }
 
@@ -195,11 +197,65 @@ public class testTheLogDuringARun
         }
     }
 
+    /** Waits until the entry was refused three times more: each refusal records its reason. */
+    private static void triedAgain() throws Exception
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            support.Reflect.setStatic(Layout.class, "lastError", null);
+            assertTrue(Settle.until(() -> Layout.getLastError() != null, 20000), "precondition: not tried again: " + LOGGED);
+        }
+    }
+
+    /**
+     * An entry that waits says why once, however often it tries, again when the reason changes, and again in the next run
+     * (OB-785).
+     *
+     * MUTATION: in `TimetableRun`, say it at each try, or only the first time; or log a timetable's refusals in
+     * `RouteSearch.logRefusal`.
+     */
+    @Test(timeOut = 120000)
+    public void testAWaitingEntrySaysItsReasonAgainWhenItChanges() throws Exception
+    {
+        TimetablePath waits = new TimetablePath(waiter, TrackPlan.path(railway, "LG C", "LG D"), 0);
+        String sensor = railway.getPoint("LG D").getS88();
+        List<String> expected = Arrays.asList(
+            I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", waits, I18n.f(AUTO + "errorFeedbackNotClear", sensor)),
+            I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", waits, I18n.f(AUTO + "errorEdgeOccupied", "LG C -> LG D")));
+
+        railway.setTimetable(Arrays.asList(waits));
+        model.debug(false);
+
+        for (int run = 0; run < 2; run++)
+        {
+            LOGGED.clear();
+            model.setFeedbackState(sensor, true);
+
+            Thread timetable = new Thread(railway::executeTimetable, "timetable-under-test");
+            timetable.start();
+            assertTrue(Settle.until(() -> LOGGED.contains(expected.get(0)), 20000), "the first reason: " + LOGGED);
+            triedAgain();
+
+            railway.getEdge("LG C", "LG D").setOccupied();
+            model.setFeedbackState(sensor, false);
+            assertTrue(Settle.until(() -> LOGGED.contains(expected.get(1)), 20000), "the second reason: " + LOGGED);
+            triedAgain();
+
+            railway.stopLocomotives();
+            timetable.join(20000);
+            railway.getEdge("LG C", "LG D").setUnoccupied();
+
+            List<String> refusals = new ArrayList<>(LOGGED);
+            refusals.removeIf(line -> !line.contains(waiter.getName()));
+            assertEquals(refusals, expected, "run " + run + ": every line about the waiting train");
+        }
+    }
+
     /**
      * What a person asked for and did not get is answered outside debug too: a train sent by hand to an occupied
      * station, and a start with no train that can run.
      *
-     * MUTATION: write `errorPathOccupied` or `errorNoLocomotivesCouldBeStarted` with `logStep`.
+     * MUTATION: write every refusal with `logStep` in `RouteSearch.logRefusal`, or `errorNoLocomotivesCouldBeStarted`.
      */
     @Test
     public void testARefusalIsSaidOutsideDebug() throws Exception
@@ -208,7 +264,9 @@ public class testTheLogDuringARun
 
         assertFalse(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG C", "LG D"), waiter, 40,
             Layout.ALWAYS_REVERSE, -1), "precondition: the train was sent to an occupied station");
-        assertEquals(timesSaid("errorPathOccupied"), 1, "a refused hand send says nothing: " + LOGGED);
+        assertEquals(Collections.frequency(LOGGED, I18n.f(AUTO + "log.notSent", waiter.getName(),
+            I18n.f(AUTO + "errorFeedbackNotClear", railway.getPoint("LG D").getS88()))), 1, "a refused hand send does not"
+            + " say why: " + LOGGED);
 
         for (Locomotive train : Arrays.asList(mover, waiter)) train.setPreferredSpeed(0);
         railway.runLocomotives();

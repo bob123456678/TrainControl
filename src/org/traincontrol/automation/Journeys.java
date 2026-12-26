@@ -675,6 +675,7 @@ public final class Journeys
         final boolean homeBound = ttp != null && ttp.isReturnHome() && loc != null && owner.returningHome.add(loc);
         // This dispatch's own, to tell its trip from another's: the maps are by train (OB-631).
         final Trip mine = new Trip(path, reversals);
+        mine.ofATimetable = ttp != null;
 
         // Every dispatch is counted, by hand too: activeLocomotives is written only after the lock phase, and
         // isRunning() must hold through it.
@@ -796,49 +797,40 @@ public final class Journeys
         // A stop ordered already sends nothing, and says so.
         if (owner.stopsOrdered.get() != stopsAtDispatch)
         {
-            owner.control.logf(java.util.logging.Level.WARNING, "autolayout.log.notSentAfterTheStop", loc.getName());
-
-            return false;
+            return owner.routes().notSent(mine, "autolayout.log.notSentAfterTheStop", loc.getName());
         }
 
         // Sanity check
         if (!owner.isValid())
         {
             // With the reason this layout recorded when invalidated, not lastError, which names the latest failure.
-            owner.control.logf("autolayout.errorConfigurationInvalidMustReload");
+            owner.routes().notSent(mine, "autolayout.errorConfigurationInvalidMustReload");
 
             if (owner.invalidReason != null) owner.control.log(owner.invalidReason);
 
             return false;
         }
 
-        // Retired graph: refuse before configureAndLockPath throws switches on a replaced layout's path.
-        if (!owner.isCurrentLayout()) return false;
-
         // A speed of 0 is not a dispatch: the thread would wait forever on a sensor a stationary train never reaches.
         if (speed < 1 || speed > 100)
         {
-            owner.control.logf("autolayout.errorInvalidSpeedSpecified");
-            return false;
+            return owner.routes().notSent(mine, "autolayout.errorInvalidSpeedSpecified");
         }
 
-        if (path.isEmpty())
-        {
-            owner.control.logf("autolayout.errorPathEmpty");
-            return false;
-        }
+        if (path.isEmpty()) return owner.routes().notSent(mine, "autolayout.errorPathEmpty");
 
-        if (loc == null)
+        if (loc == null) return owner.routes().notSent(mine, "autolayout.errorLocomotiveIsNull");
+
+        // Retired graph: refuse before configureAndLockPath throws switches on a replaced layout's path.
+        if (!owner.isCurrentLayout())
         {
-            owner.control.logf("autolayout.errorLocomotiveIsNull");
-            return false;
+            return owner.routes().notSent(mine, "autolayout.log.notSentReloaded", loc.getName());
         }
 
         // Already out, in either sense.
         if (owner.runs().isAlreadyUnderway(loc))
         {
-            owner.control.logf("autolayout.errorLocomotiveBusy", loc.getName());
-            return false;
+            return owner.routes().notSent(mine, "autolayout.errorLocomotiveBusy", loc.getName());
         }
 
         Point start = path.get(0).getStart();
@@ -849,15 +841,13 @@ public final class Journeys
 
         if (stood == null)
         {
-            owner.control.logf("autolayout.errorLocomotiveNotAtPathStart", loc.getName());
-            return false;
+            return owner.routes().notSent(mine, "autolayout.errorLocomotiveNotAtPathStart", loc.getName());
         }
 
         // A lap is refused: its arrival would take the train off the station it had just reached.
         if (start == path.get(path.size() - 1).getEnd())
         {
-            owner.control.logf("autolayout.errorPathEndsWhereItStarts", start.getName());
-            return false;
+            return owner.routes().notSent(mine, "autolayout.errorPathEndsWhereItStarts", start.getName());
         }
 
         // No signal sweep here (OB-166): see runLocomotives.
@@ -865,13 +855,12 @@ public final class Journeys
         // No new route while the connection to the station is replaced; trains on their way carry on (FR-186).
         if (owner.control.isReplacingConnection())
         {
-            owner.control.logf(java.util.logging.Level.WARNING, "autolayout.log.notSentReconnecting", loc.getName());
-            return false;
+            return owner.routes().notSent(mine, "autolayout.log.notSentReconnecting", loc.getName());
         }
 
         if (!owner.locks().configureAndLockPath(mine, loc, stood))
         {
-            // configureAndLockPath has already logged the reason; every refusal inside it dropped its own claim.
+            // Every refusal inside it dropped its own claim.
             return false;
         }
         else

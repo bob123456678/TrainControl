@@ -243,7 +243,8 @@ public class testAStalledCutOrHandDrivenTrain
             j.rail.setTimetable(Arrays.asList(entry));
             j.rail.setTimetableSequential(oneAtATime);
 
-            String waiting = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", entry.toString());
+            String waiting = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", entry.toString(),
+                I18n.f("autolayout.errorFeedbackNotClear", j.s88(destination)));
 
             run = new Thread(() -> j.rail.executeTimetable(), "timetable-under-test");
             run.setDaemon(true);

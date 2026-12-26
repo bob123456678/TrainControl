@@ -73,7 +73,9 @@ hand the reasons are the ones the right-click menu meets: autonomy's standing ba
 on the way or at the end) are not reasons there. **What the menu itself leaves out is still a reason by hand**: a
 station that excludes the train, and a terminus autonomy may choose for a train that cannot reverse (OB-205), asked
 through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A switched-off station is still
-refused by hand and says it is switched off. Where only autonomy will not start the train (paused, say), the answer says
+refused by hand and says it is switched off. Of several refused routes to a station the reason of one is told, the same
+each time (OB-786, `LayoutExplanations.rankOf`): a route only the traffic closes before one this train can never take,
+then the one with the fewest stretches, then by name. `core.testWhyStuck`. Where only autonomy will not start the train (paused, say), the answer says
 so over the table and no station can go now; where nothing may move it, that one reason is the answer.
 `gui.autonomy.DestinationTable`, over `Layout.explainDestinationsGrouped(Locomotive, boolean)` asked for each tier;
 `regression.testPathTypeRedrawsTheTestInTheEditor.testWhyNotMovingShowsBothTiersInATable`.

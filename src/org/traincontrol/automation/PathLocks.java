@@ -191,7 +191,7 @@ public final class PathLocks
                 // An opposite configuration was already issued - invalidate!
                 if (preConfigure.configHistory.containsKey(acc) && !preConfigure.configHistory.get(acc).equals(state))
                 {
-                    preConfigure.invalidConfigs.add(acc.getName() + " " + state);
+                    if (!preConfigure.invalidConfigs.contains(acc.getName())) preConfigure.invalidConfigs.add(acc.getName());
                     preConfigure.configIsValid = false;
                 }
                 else
@@ -269,28 +269,24 @@ public final class PathLocks
             // Already out, asked again in the monitor that takes the claim: the outer check can be seconds stale.
             if (owner.runs().isAlreadyUnderway(loc))
             {
-                owner.control.logf("autolayout.errorLocomotiveBusy", loc.getName());
-                return false;
+                return owner.routes().notSent(mine, "autolayout.errorLocomotiveBusy", loc.getName());
             }
 
             // Retired since the outer check
-            if (!owner.isCurrentLayout()) return false;
+            if (!owner.isCurrentLayout())
+            {
+                return owner.routes().notSent(mine, "autolayout.log.notSentReloaded", loc.getName());
+            }
             // Sent only from where this dispatch found it: gone or moved since, the start may be another's (OB-666).
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
             {
-                owner.control.logf("autolayout.errorLocomotiveNotAtPathStart", loc.getName());
-                return false;
+                return owner.routes().notSent(mine, "autolayout.errorLocomotiveNotAtPathStart", loc.getName());
             }
 
             // Return if this path isn't clear
             if (!owner.isPathClear(path, loc))
             {
-                // A standing rule is no busy track: said as itself, as nothing else tells the operator (FR-111).
-                Point mustStopAt = owner.returningHome.contains(loc) ? null : owner.routes().stopOnlyStationRunThrough(path);
-
-                if (mustStopAt != null) owner.control.log(RouteSearch.whyNotThroughStopOnly(mustStopAt));
-                else owner.control.logf("autolayout.errorPathOccupied");
-
+                owner.routes().logRefusal(mine, "autolayout.log.notSent", loc.getName(), owner.routes().whyRefused());
                 return false;
             }
 
@@ -563,7 +559,7 @@ public final class PathLocks
 
         String accList = String.join(", ", misconfigured);
 
-        owner.control.logf("autolayout.errorPathMisconfigured", loc.getName(), accList);
+        owner.routes().notSent(mine, "autolayout.errorPathMisconfigured", loc.getName(), accList);
 
         // A popup only once failures cross the threshold, and at most once per Layout; the log suffices after.
         boolean alert;

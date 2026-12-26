@@ -182,7 +182,7 @@ public final class LayoutExplanations
     {
         if (loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return null;
 
-        String why = null;
+        java.util.TreeMap<String, String> whys = new java.util.TreeMap<>();
 
         try
         {
@@ -197,11 +197,12 @@ public final class LayoutExplanations
 
                 seenPaths.add(path);
 
-                why = owner.routes().whyItCannotFit(path, loc);
+                String why = owner.routes().whyItCannotFit(path, loc);
 
                 // A route that can hold it is a route the operator can be sent along, whatever the others say.
                 if (why == null) return null;
 
+                whys.put(rankOf(path, true), why);
             } while (path != null);
         }
         catch (Exception e)
@@ -211,7 +212,7 @@ public final class LayoutExplanations
             return null;
         }
 
-        return why;
+        return whys.isEmpty() ? null : whys.firstEntry().getValue();
     }
 
     /**
@@ -482,9 +483,16 @@ public final class LayoutExplanations
         return trip != null && trip.claimed && !trip.path.isEmpty() ? trip.path : owner.activeLocomotives.get(loc);
     }
 
+    /** The refused route that sorts first tells why: one this train could take before one it never can, then the most
+     * direct, then by name, so the answer stays the same (OB-786). */
+    private static String rankOf(List<Edge> path, boolean never)
+    {
+        return String.format("%d %5d %s", never ? 1 : 0, path.size(), path);
+    }
+
     /**
-     * Null when some route from start to end is clear, and otherwise why the last one was not.  Where `accepted` is
-     * given, the route taken goes into it: the first clear one by hand, else the one `pickPath` would run.
+     * Null when some route from start to end is clear, and otherwise why the one `rankOf` puts first was not.  Where
+     * `accepted` is given, the route taken goes into it: the first clear one by hand, else the one `pickPath` would run.
      *
      * The reason comes from isPathClear itself, through whyRefused, which it sets whether or not it is
      * logging.  Enumerating the alternatives matters: a layout with a train parked across one way
@@ -497,7 +505,8 @@ public final class LayoutExplanations
         List<Edge> path;
         List<List<Edge>> seenPaths = new LinkedList<>();
 
-        String why = null;
+        java.util.TreeMap<String, String> whys = new java.util.TreeMap<>();
+        RouteSearch.OnePass pass = owner.routes().new OnePass(loc);
 
         try
         {
@@ -510,13 +519,9 @@ public final class LayoutExplanations
                 seenPaths.add(path);
 
                 // Autonomy's rule, not a hand send's: isPathClear does not ask reversesAlongTheWay.
-                if (!byHand && owner.routes().reversesAlongTheWay(path))
-                {
-                    why = I18n.t("autolayout.why.throughReversing");
-                    continue;
-                }
+                boolean reverses = !byHand && owner.routes().reversesAlongTheWay(path);
 
-                if (owner.routes().isPathClear(path, loc, false, byHand, false, owner.routes().new OnePass(loc)))
+                if (!reverses && owner.routes().isPathClear(path, loc, false, byHand, false, pass))
                 {
                     if (accepted != null) accepted.add(byHand ? path : owner.routes().rankedFrom(path, loc, start, end, seenPaths));
 
@@ -526,17 +531,14 @@ public final class LayoutExplanations
                 // FR-001 before any other reason, by the rule isPathClear refuses on, in every tier (OB-295).
                 Point[] held = heldBackAlong(path, loc);
 
-                if (held != null)
-                {
-                    why = I18n.f("autolayout.errorDestinationBlockedByPoint",
-                        Layout.placeNameOf(held[0]), Layout.placeNameOf(held[1]));
-
-                    continue;
-                }
-
                 // For a train on its way the route in progress is its own
-                why = owner.isAutoRunning() && pathHeldBy(loc) != null
-                    ? I18n.t("autolayout.why.blockedWhileRunning") : owner.routes().whyRefused.get();
+                String why = reverses ? I18n.t("autolayout.why.throughReversing")
+                    : held != null ? I18n.f("autolayout.errorDestinationBlockedByPoint",
+                        Layout.placeNameOf(held[0]), Layout.placeNameOf(held[1]))
+                    : owner.isAutoRunning() && pathHeldBy(loc) != null
+                        ? I18n.t("autolayout.why.blockedWhileRunning") : owner.routes().whyRefused();
+
+                whys.put(rankOf(path, reverses || owner.routes().isNeverOpenTo(path, loc, pass)), why);
 
             } while (path != null);
         }
@@ -547,7 +549,7 @@ public final class LayoutExplanations
 
         // No route at all is a different answer from every route blocked.  But the search above never passes a
         // terminus or a copy of either end, so ask the track once more: if a route exists that way, name what is in it.
-        if (why == null)
+        if (whys.isEmpty())
         {
             try
             {
@@ -584,6 +586,6 @@ public final class LayoutExplanations
             }
         }
 
-        return why == null ? I18n.t("autolayout.why.noRoute") : why;
+        return whys.isEmpty() ? I18n.t("autolayout.why.noRoute") : whys.firstEntry().getValue();
     }
 }
