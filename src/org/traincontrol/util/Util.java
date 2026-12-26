@@ -536,9 +536,8 @@ public class Util
     }
 
     /**
-     * Replaces a file whose reader shares it, which Windows refuses in one step.  Not by REPLACE_EXISTING, which deletes
-     * the target first: it is gone when the move then fails (OB-800).  A kill between the moves leaves the old contents
-     * in `.part.old`, which no sweep deletes.
+     * Replaces a file whose reader shares it, which Windows refuses in one step.  Not by REPLACE_EXISTING: it deletes the
+     * target, which is gone if the move then fails (OB-800).  A kill midway leaves the old contents in `.part.old`.
      */
     private static void replaceInSteps(File staging, File target) throws IOException
     {
@@ -572,7 +571,7 @@ public class Util
             throw failed;
         }
 
-        if (replaces) old.delete();
+        if (replaces && !old.delete()) old.deleteOnExit();
     }
 
     /**
