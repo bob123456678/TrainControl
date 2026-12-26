@@ -18,12 +18,12 @@ Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis
 
 * En Märklin Central Station 2, 3 eller 3 Plus. Spårplanen i en Central Station 3 kan hämtas om dess programvara är version 2.5.0 eller nyare.
 * En dator i samma nätverk, med kabel eller wifi.
-* Java 8 eller nyare. Vi rekommenderar Java 21.
+* Java 8 eller nyare. Vi rekommenderar Java 8.
 * För automatisk körning även s88-sensorer och digitala växlar.
 
 ## Ladda ner
 
-1. Installera Java, till exempel [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), som är gratis. Välj `JRE` för ditt system: `.msi`-filen för Windows eller `.pkg`-filen för Mac. Behåll de val som installationsprogrammet föreslår.
+1. Installera Java 8 från [java.com](https://www.java.com/download/). Det är gratis för personligt bruk. Behåll de val som installationsprogrammet föreslår.
 2. Ladda ner [den senaste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) och lägg filen i en egen mapp. TrainControl sparar också sina data där.
 
 ## Kom i gång

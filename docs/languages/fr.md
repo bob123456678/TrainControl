@@ -18,12 +18,12 @@ TrainControl vous permet de piloter votre réseau miniature depuis votre ordinat
 
 * Une Märklin Central Station 2, 3 ou 3 Plus. Pour importer le plan de voies d’une Central Station 3, il faut la version 2.5.0 de son logiciel ou une version plus récente.
 * Un ordinateur sur le même réseau informatique, par câble ou en Wi-Fi.
-* Java 8 ou plus récent. Nous conseillons Java 21.
+* Java 8 ou plus récent. Nous conseillons Java 8.
 * Pour la conduite automatique, des capteurs s88 et des aiguillages numériques.
 
 ## Télécharger
 
-1. Installez Java, par exemple [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), qui est gratuit. Prenez le `JRE` pour votre système : le fichier `.msi` sous Windows, le fichier `.pkg` sur Mac. Gardez les options proposées par l’installateur.
+1. Installez Java 8 depuis [java.com](https://www.java.com/download/). Il est gratuit pour un usage personnel. Gardez les options proposées par l’installateur.
 2. Téléchargez [la dernière version de `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) et placez le fichier dans un dossier à part. TrainControl y enregistre aussi ses données.
 
 ## Premiers pas

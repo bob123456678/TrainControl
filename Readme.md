@@ -27,7 +27,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 
 ## What you need
 
-* **Java 8 or newer**, from any vendor. Java 21 is recommended, and also looks sharp on displays scaled above 100%.
+* **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper on displays scaled above 100%.
 * **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
@@ -46,7 +46,7 @@ Locomotives can be MM2, MFX or DCC, and switches and signals MM2 or DCC. Full au
 
 ## Getting started
 
-**1. Install Java**, if you don't have it yet. We suggest the free [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). On that page, take the `JRE` for your system: the `.msi` file on Windows, or the `.pkg` file on a Mac. Keep the installer's default options, so that `.jar` files open with Java.
+**1. Install Java**, if you don't have it yet. We suggest Java 8, the standard download on [java.com](https://www.java.com/download/), which is free for personal use. Keep the installer's default options, so that `.jar` files open with Java.
 
 **2. Download [the latest `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest)** and put it in a folder of its own, such as `Documents\TrainControl`. TrainControl saves its data next to it.
 
