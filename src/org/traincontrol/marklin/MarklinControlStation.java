@@ -332,8 +332,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     // DAEMONS.  These serve inbound CAN messages and have no meaning without the application they serve,
     // but the default factory makes ordinary threads, which would outlive every caller and keep the JVM up.
     /**
-     * Where a task that ended in an error nobody caught is reported, for the pools and, in the program, for every other
-     * thread: the stack trace on stderr, as the JVM's own handler prints it, and a line in the log window naming the thread, through the
+     * Where an error nobody caught is reported, for the pools' threads and, in the program, for every other: the stack
+     * trace on stderr, as the JVM's own handler prints it, and a line in the log window naming the thread, through the
      * station started last (the Logger alone when none has started).  Not one more of a kind within a second: drawing
      * the log may be what fails (OB-792).
      */
