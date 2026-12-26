@@ -632,6 +632,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         UiStyle.plain(this.LocMappingNumberLabel);
         UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
+        // The form fixes the height of Power OFF alone; the taller of the two rules at every scale.
+        ((javax.swing.GroupLayout) this.LocFunctionsPanel.getLayout()).linkSize(SwingConstants.VERTICAL, this.PowerOff,
+            this.OnButton);
+
         installCurrentKeyRow();
 
         installConnectionMark();
