@@ -348,6 +348,72 @@ public class testTheLayoutEditorManagesPages extends EditedPages
     }
 
     /**
+     * Save Changes, and Save and Continue on the way to another page, are refused while another program holds the page's
+     * file or one of the setup's: a page edit's words, over the editor, which stays as it was with its unsaved work.
+     * Another page's held file, or a write-protected setup, stops neither (FR-361).
+     *
+     * MUTATION: leave `refusedToSaveOverAHeldFile` out of `saveButtonActionPerformed` or `saveBeforeLeaving`, or the page
+     * or the setup out of the files it asks about; or ask `refusedForAHeldFile` instead, and page 1's file stops the Save;
+     * or ask about a setup file that cannot be written, and the write-protected one does.
+     */
+    @Test
+    public void testAHeldFileStopsTheTrackEditorsSave() throws Exception
+    {
+        String page = "5 - Test", other = "1 - Main";
+        File setup = new File(sandbox.getFolder(), "config/autonomy");
+        Watched editor = editPage(page, false);
+        int[] turned = turnASquare(editor);
+        Map<String, String> before = fingerprint();
+
+        for (File file : new File[] {pageFile(page), new File(setup, "configuration-Main.json"), new File(setup, "setup.json")})
+        {
+            for (boolean leaving : new boolean[] {false, true})
+            {
+                String what = (leaving ? "Save and Continue" : "Save Changes") + " with " + file.getName() + " held";
+                int asks = leaving ? 2 : 1;
+
+                try (AutoCloseable held = held(file, true); Answering answering = Answering.start(m -> Answering.pressAt(0)))
+                {
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        if (leaving) EditorWindow.call(editor.window, "leaveFor", other, false);
+                        else EditorWindow.saveButton(editor.window).doClick(0);
+                    });
+
+                    awaitQuestions(answering, asks, what);
+                    Components.settle();
+
+                    assertEquals(answering.asked().size(), asks, what + " asked " + answering.asked());
+                    assertEquals(answering.asked().get(asks - 1), I18n.f("layout.ui.errorFileInUse", file.getName()), what);
+                    assertSame(answering.questions().get(asks - 1).owner, editor.window, what);
+                }
+
+                assertNothingChanged(before, what);
+                editor.isAsItWas(page);
+            }
+        }
+
+        File setupFile = new File(setup, "setup.json");
+        assertTrue(setupFile.setWritable(false));
+
+        try (AutoCloseable held = held(pageFile(other), true); Answering answering = Answering.start(m -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(() -> EditorWindow.saveButton(editor.window).doClick(0));
+            assertTrue(Components.waitFor(() -> editors().isEmpty(), 15000), "Save did not close the editor, and asked "
+                + answering.asked());
+            Components.settle();
+            assertEquals(answering.asked(), Collections.emptyList(), "what Save said with another page's file held");
+        }
+        finally
+        {
+            setupFile.setWritable(true);
+        }
+
+        assertEquals(model.getLayout(page).getComponent(turned[0], turned[1]).getOrientation(), turned[2], "the turn is not in"
+            + " the page as read back from its file");
+    }
+
+    /**
      * A file let go within the two seconds the check waits bothers nobody: the rename goes through and says nothing.
      *
      * MUTATION: `HELD_FILE_MS` 0, and the rename is refused.

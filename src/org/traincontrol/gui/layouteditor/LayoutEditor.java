@@ -130,6 +130,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void combinePagesFromTheEditor(LayoutEditor editor);
         void sortPagesByName(DiagramEditing from);
         void movePage(int by, DiagramEditing from);
+        boolean refusedToSaveOverAHeldFile(Component over, String page);
         void editRoute(String name);
         void pressFromWindow(java.awt.Window from, Runnable handler);
         void openAutonomyEditor(TileGraph.TileKey where);
@@ -4220,6 +4221,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 return true;
             }
 
+            if (parent.refusedToSaveOverAHeldFile(this, layout.getName())) return false;
             layout.saveChanges(null, false);
 
             // Taken again, as above: Cancel puts back what is edited after the save, and nothing from before it (OB-654)
@@ -5396,6 +5398,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 return;
             }
 
+            if (parent.refusedToSaveOverAHeldFile(this, layout.getName())) return;
             layout.saveChanges(null, false);
 
             // Dropped: the snapshot exists only for Cancel.

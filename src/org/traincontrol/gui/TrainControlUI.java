@@ -558,16 +558,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             session.getStore().editNote().updateRecordInTheUnfinishedEditNote(l.getName(), each.getKey(), each.getValue());
         }
 
-        if (!changed) return;
-
-        try
-        {
-            session.saveWithoutReconciling(unsaved);
-        }
-        catch (IOException e)
-        {
-            this.model.log(e);
-        }
+        if (changed) session.saveOrLog(unsaved, this.model);
     }
 
     /** Closes the Locomotive Settings window if it is showing this locomotive, which has left the database. */
@@ -3463,6 +3454,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         layoutFileActions.sortPagesByName(from);
     }
     
+    @Override
+    public boolean refusedToSaveOverAHeldFile(Component over, String page)
+    {
+        return layoutFileActions.refusedToSaveOverAHeldFile(over, page);
+    }
+
     @Override
     public void movePage(int by, DiagramEditing from)
     {
@@ -6626,18 +6623,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("autosetup.infoFacingFollowedDirection", name, String.valueOf(moved));
 
         // The train's, not the open editor's work: its Cancel, its undo and the crash note keep it (`turnedSince`)
-        if (this.editorWindows.anEditorWindow() != null)
-        {
-            // Saved, as a preset speed is, or the open editor would ask about it at Cancel
-            try
-            {
-                session.saveWithoutReconciling(unsaved);
-            }
-            catch (IOException e)
-            {
-                this.model.log(e);
-            }
-        }
+        // Saved, as a preset speed is, or the open editor would ask about it at Cancel
+        if (this.editorWindows.anEditorWindow() != null) session.saveOrLog(unsaved, this.model);
 
         autonomySetupChanged();
 

@@ -301,6 +301,96 @@ public class testAHeldFileKeepsThePagesSettings
     }
 
     /**
+     * Each door that logs a save it could not make, the file its change is in, and what the user is told at once: the
+     * railway built again after an edit from the menu saves too, and says that it could not (FR-361).
+     */
+    @DataProvider
+    public Object[][] doors()
+    {
+        return new Object[][] {{"speed", CONFIGURATION, 0}, {"length", SETUP, 1}, {"train", CONFIGURATION, 0}};
+    }
+
+    /**
+     * A train's speed saved, a length set from the diagram's own menu and a train taken off by key, their file held: the
+     * change stays when the setup is read again, told once then, and once let go the next save writes it, once.
+     *
+     * MUTATION: leave `stoppedPartway = true` out of `AutonomyCompanionStore.save`, or answer null without a save in
+     * `AutonomySession.saveOrLog`, and nothing is kept.
+     */
+    @Test(dataProvider = "doors")
+    public void testADoorThatOnlyLogsLosesNothing(String door, String file, int told) throws Exception
+    {
+        Components.run(() -> ui().captureRunningLayout());
+
+        final TileKey square = Components.onTheEventThread(() -> ui().getAutonomySession().trains().tilesWithALocomotive()
+            .stream().filter(at -> at.getPage().equals(PAGE)).findFirst().get());
+
+        if (door.equals("speed")) keepASpeedInTheSetup(square);
+
+        final String before = setup();
+        final byte[] written = Files.readAllBytes(inTheSetup(file).toPath());
+        final String changed;
+
+        try (RandomAccessFile held = new RandomAccessFile(inTheSetup(file), "r"))
+        {
+            try (Answering answering = Answering.start(m -> Answering.press(I18n.t("ui.ok"))))
+            {
+                Components.run(() -> press(door, square));
+                Components.settle();
+                assertEquals(answering.asked().size(), told, "what the door said: " + answering.asked());
+            }
+
+            changed = setup();
+            assertFalse(changed.equals(before), "precondition: the setup was not changed");
+            assertEquals(Files.readAllBytes(inTheSetup(file).toPath()), written, "precondition: the held file was written");
+            assertEquals(refreshed(() -> { }), KEPT, "what was said once the setup was read again");
+            assertEquals(setup(), changed, "the setup once it was read again");
+        }
+
+        assertTrue(Components.onTheEventThread(() -> ui().getAutonomySession().saveQuietly()), "the next save");
+        assertEquals(atExit(null), Collections.emptyList(), "the exit asked though all was written");
+
+        restart.again();
+
+        assertEquals(setup(), changed, "the setup after a restart");
+    }
+
+    /** The train here with a speed of its own in the setup, as an old one keeps it, with autonomy unloaded: a fold drops it. */
+    private void keepASpeedInTheSetup(TileKey square)
+    {
+        Components.run(() ->
+        {
+            ui().autonomyLifecycle().unloadAutonomy();
+            ui().getAutonomySession().stations().setPointProperty(square, "loc", new JSONObject()
+                .put("name", ui().getAutonomySession().trains().getLocomotiveNameAt(square)).put("speed", 20));
+            assertTrue(ui().getAutonomySession().saveQuietly(), "precondition: the setup was not saved");
+        });
+    }
+
+    private void press(String door, TileKey square) throws Exception
+    {
+        if (door.equals("length"))
+        {
+            // Builds the live panel, as the right-click menu does
+            ui().stationSettingsItem(square);
+            support.Reflect.liveSetupPanel(ui()).setRunLength(new TileKey(PAGE, 2, 1), 7);
+        }
+        else if (door.equals("train"))
+        {
+            ui().diagramLocGestures().setHoveredDiagramTile(PAGE, square.getX(), square.getY());
+            ui().diagramLocGestures().locomotiveGestureOnDiagram(java.awt.event.KeyEvent.VK_DELETE, false);
+        }
+        else
+        {
+            org.traincontrol.base.Locomotive train = model().getLocByName(ui().getAutonomySession().trains()
+                .getLocomotiveNameAt(square));
+
+            train.setPreferredSpeed(37);
+            ui().recordInTheSetup(train, Collections.singletonMap("speed", 37));
+        }
+    }
+
+    /**
      * Unload Autonomy with the configuration held: told once, and loaded again the trains stand where they stood; the
      * exit asks (OB-777).
      *
@@ -386,6 +476,60 @@ public class testAHeldFileKeepsThePagesSettings
         restart.again();
 
         assertTrue(configurations().contains("Day"), "gone after a restart: " + configurations());
+    }
+
+    /**
+     * A layout's first setup, its folder blocked: there once the setup is read again; the exit asks, and its Retry, the
+     * folder free, writes it for the next start (OB-817).
+     *
+     * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, and it is gone.
+     */
+    @Test
+    public void testAFirstSetupThatCouldNotBeSavedStays() throws Exception
+    {
+        final File folder = inTheSetup("");
+
+        refreshed(() ->
+        {
+            ui().autonomyLifecycle().unloadAutonomy();
+            ui().getAutonomySession().getStore().configurationFiles().deleteEverything();
+            assertTrue(!folder.exists() && folder.createNewFile(), "precondition: the setup's folder is not blocked");
+        });
+        assertEquals(configurations(), Collections.emptySet(), "precondition: the layout has a setup");
+
+        assertEquals(refreshed(() ->
+        {
+            try
+            {
+                ui().getAutonomySession().initialize("First");
+                throw new AssertionError("precondition: the setup was saved");
+            }
+            catch (java.io.IOException blocked)
+            {
+                // As the menu's door, which says so and leaves the configuration
+            }
+        }), KEPT, "what was said");
+        assertEquals(configurations(), Collections.singleton("First"), "once the setup was read again");
+
+        final int[] asked = new int[1];
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (++asked[0] == 1) assertTrue(folder.delete(), "the folder is still blocked");
+
+            return Answering.press(I18n.t(asked[0] < 3 ? "ui.exitSaveRetry" : "ui.exitAnyway"));
+        }))
+        {
+            Components.run(() -> ui().autonomyLifecycle().writeRenamesBeforeExit(ui(), true));
+            Questions.awaitAnswered();
+            assertEquals(answering.asked().size(), 1, "the exit asked " + answering.asked());
+        }
+
+        // As the next start reads it; a railway with no station does not load in one
+        org.traincontrol.automationui.AutonomyCompanionStore next
+            = new org.traincontrol.automationui.AutonomyCompanionStore(restart.getFolder());
+        next.load();
+        assertEquals(next.getConfigurationNames().toString(), "[First]", "what the exit wrote");
     }
 
     /**
