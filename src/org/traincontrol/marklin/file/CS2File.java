@@ -1474,9 +1474,11 @@ public final class CS2File
         return output;
     }
     
+    /** The accessory of that id; end tracks and texts are listed under id 0 as well, without a protocol. */
     private JSONObject getCS3MagById(int searchId, JSONArray mags)
     {
-        return findCS3(this.magList, searchId, mags, o -> o.optInt("id", Integer.MIN_VALUE) == searchId);
+        return findCS3(this.magList, searchId, mags, o -> o.optInt("id", Integer.MIN_VALUE) == searchId
+            && (searchId != 0 || !o.optString("prot").isEmpty()));
     }
     
     private JSONObject getCS3LocById(String searchId, JSONArray locs)
@@ -1571,6 +1573,9 @@ public final class CS2File
         return null;
     }
 
+    /** What a CS3 route's switch item holds besides its article. */
+    private static final List<String> MAG_ITEM_KEYS = Arrays.asList("typ", "key", "stellung", "sekunde");
+
     public List<MarklinRoute> parseRoutesCS3(JSONArray routeList, JSONArray mags, JSONArray locs)
     {
         this.cs3Mags = mags;
@@ -1594,6 +1599,10 @@ public final class CS2File
         
         if (routeList != null && routeList instanceof JSONArray)
         {
+            // A switch item without `magnetartikel` means id 0, which the station leaves out (OB-810); where no item of
+            // the answer has the key, one that carries a key unknown here has it renamed, and is left out
+            boolean namesArticles = routeList.toString().contains("\"magnetartikel\":");
+
             for (int i = 0 ; i < routeList.length(); i++)
             {
                 try
@@ -1636,10 +1645,12 @@ public final class CS2File
                                 r.addItem(rc);
                             }
                         }
-                        else if (item.has("typ") && "mag".equals(item.getString("typ")) && item.has("magnetartikel"))
+                        else if (item.has("typ") && "mag".equals(item.getString("typ"))
+                            && (namesArticles || MAG_ITEM_KEYS.containsAll(item.keySet())))
                         {
                             // To get the address, we need to look up this accessory in the accessory DB
-                            JSONObject accessory = getCS3MagById(item.getInt("magnetartikel"), mags);
+                            JSONObject accessory = getCS3MagById(
+                                item.has("magnetartikel") ? item.getInt("magnetartikel") : 0, mags);
 
                             if (accessory == null && magHeldBack != null) throw magHeldBack;
 
@@ -1768,7 +1779,7 @@ public final class CS2File
                                         r.setTriggerType(MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR);
                                     }
 
-                                    if (2 == item.getInt("mode"))
+                                    if (2 == item.optInt("mode"))
                                     {
                                         // This value indicates that the route will automatically fire
                                         // As this would duplicate functionality with the CS3, we leave it disabled

@@ -37,6 +37,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the places of your trains could be lost without a message when you closed TrainControl while another program was using the files of the autonomy setup.
             - Fixed a bug where shortcuts such as Ctrl+V and Delete used the wrong square when you had scrolled without moving the mouse in the autonomy editor or the track diagram editor.
             - Fixed a bug where a page made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding or closed the window before the page had opened in the autonomy editor.
+            - Fixed a bug where another page was left out of autonomy when you gave a page a number such as 1 as its name in `Combine Linked Pages`.
             - Fixed a bug where clicks on sensors stopped working when you closed the question about where a train's tail is, or moved the train, on the track diagram.
             - Fixed a bug where your answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
             - Fixed a bug where a train you had cut was forgotten when you pressed Ctrl+X again, or Delete, over an empty station on the track diagram.
@@ -81,11 +82,14 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the trains kept running when a program asked autonomy to stop while it was starting, or when you pressed `Gracefully Stop Autonomy` after a program had started it.
             - Fixed a bug where each log line was printed several times when a program closed and reopened the connection.
             - Fixed a bug where `Return Home` blamed a blocked path when a program had made the autonomy setup invalid.
+            - Fixed a bug where `Return Home` could still set trains off behind a question when you had closed the program while it was planning.
             - Fixed a bug where a station was open to another train, and its own train left on no point, when a program's route passed through its own destination.
         - Central Station
             - Fixed a bug where a train could be sent into an occupied station, or set off too soon, when the connection to a CS3 was lost or had just come back in autonomy.
             - Fixed a bug where your layout was gone when you chose `Switch to Central Station Layout` in the `Layouts` menu and pressed `Close` on the `Sync failed` message.
             - Fixed a bug where the track diagram kept old switch addresses and protocols when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout`.
+            - Fixed a bug where a route left out the switch or signal at address 1 when it was imported from a CS3.
+            - Fixed a bug where a route could be missing when its sensor had no mode on the CS3.
             - Fixed a bug where `Sync Database w/ Central Station` said everything matched when pages had been added, removed or renamed.
             - Fixed a bug where no message appeared when an automatic sync failed after you changed a route or a locomotive.
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
@@ -126,6 +130,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Routes
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
+            - Fixed a bug where autonomy switched off the routes you had chosen in its settings when you used `Import Routes` on the `Routes` tab.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
             - Fixed a bug where `Help` in the route editor said that a route waits for its conditions.  They are checked once, each time its sensor triggers it.
             - Fixed a bug where `Test Condition` said that a route set to run when a train leaves would not run, when it would, in the route editor.

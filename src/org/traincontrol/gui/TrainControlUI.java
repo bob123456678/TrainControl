@@ -13482,8 +13482,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             System.exit(0);
         }
 
-        // A start still pending sets no train off behind the questions below (FR-357)
-        if (autonomyLifecycle.run().isStartPending() && !this.model.getAutoLayout().isRunning())
+        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357)
+        if ((autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
+                && !this.model.getAutoLayout().isRunning())
             this.model.getAutoLayout().runs().stopGracefully();
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in

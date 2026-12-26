@@ -146,16 +146,8 @@ public final class LayoutFileActions
                     // Before forgetting the page, or the capture would write its settings back.
                     this.ui.captureRunningLayout();
 
-                    // The IDs just written: a page that shared the deleted one's may have a new one.  A page that was
-                    // not read stays out, as in `AutonomySession.open`.
-                    Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
-                    Map<String, String> ids = new java.util.LinkedHashMap<>();
-                    for (LayoutDiagram page : this.everyLoadedPage())
-                    {
-                        Integer id = page.isUnreadable() ? null : written.get(page.getName());
-                        if (id != null) ids.put(page.getName(), id.toString());
-                    }
-                    if (!ids.isEmpty()) session.getStore().pages().setPageIds(ids);
+                    // A page that shared the deleted one's id may have a new one
+                    this.readTheIdsJustWritten(session, null);
 
                     // The session's page list loses it too, or the reset below would write it back.
                     int forgotten = from == null ? session.deletePage(going) : from.followPage(going, null);
@@ -619,6 +611,20 @@ public final class LayoutFileActions
         this.ui.countRefresh(1);
     }
 
+    /** Tells the setup the page ids just written, a page just made (or null) too; an unreadable page stays out. */
+    private void readTheIdsJustWritten(AutonomySession session, String made) throws java.io.IOException
+    {
+        Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
+        Map<String, String> ids = new java.util.LinkedHashMap<>();
+        for (LayoutDiagram page : this.everyLoadedPage())
+        {
+            Integer id = page.isUnreadable() ? null : written.get(page.getName());
+            if (id != null) ids.put(page.getName(), id.toString());
+        }
+        if (written.get(made) != null) ids.put(made, written.get(made).toString());
+        if (!ids.isEmpty()) session.getStore().pages().setPageIds(ids);
+    }
+
     /** Keeps a page made of other pages' track out of autonomy; whether a setup now leaves it out, on disk too (OB-661). */
     private boolean leaveOutOfAutonomy(String page)
     {
@@ -627,6 +633,15 @@ public final class LayoutFileActions
         // re-read, so no build walks it.
         AutonomySession session = this.ui.autonomySession();
         if (session == null) return false;
+        try
+        {
+            // Without its id the page is saved by name, and a name such as "1" is read back as another page's id
+            this.readTheIdsJustWritten(session, page);
+        }
+        catch (java.io.IOException e)
+        {
+            this.ui.getModel().log(e);
+        }
         session.setPageExcluded(page, true);
         if (!session.exists()) return false;
         if (session.saveQuietly()) return true;
