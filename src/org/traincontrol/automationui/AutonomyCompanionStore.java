@@ -490,7 +490,7 @@ public class AutonomyCompanionStore
         return layoutFolder != null && layoutFolder.isDirectory();
     }
 
-    /** Whether a setup has been created for this layout yet, also one that could not be written (OB-810). */
+    /** Whether a setup has been created for this layout yet, also one that could not be written (OB-817). */
     public boolean exists()
     {
         return isUsable() && (setupFile().isFile() || lacking.unsaved.containsKey(setupFile()));

@@ -238,7 +238,7 @@ public class testSetupRepairs
 
     /**
      * A first setup whose folder cannot be made is a setup all the same: the next read takes it, and once the folder can
-     * be made it is written (OB-810).
+     * be made it is written (OB-817).
      *
      * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, or in `load`, skip a folder that is not there.
      */

@@ -480,7 +480,7 @@ public class testAHeldFileKeepsThePagesSettings
 
     /**
      * A layout's first setup, its folder blocked: there once the setup is read again; the exit asks, and its Retry, the
-     * folder free, writes it for the next start (OB-810).
+     * folder free, writes it for the next start (OB-817).
      *
      * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, and it is gone.
      */
