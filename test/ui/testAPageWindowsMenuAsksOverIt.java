@@ -1055,8 +1055,10 @@ public class testAPageWindowsMenuAsksOverIt
 
             Answering.Question said = messageFrom(destination);
 
-            Questions.assertSaid(said, window, org.traincontrol.automation.Layout.getLastError());
-            assertTrue(support.LogTap.says(said.message, "autolayout.errorEdgeOccupied"), "not the reason: " + said.message);
+            // Not Layout.getLastError(): the window's own questions overwrite it
+            Questions.assertSaid(said, window, Questions.ANY_MESSAGE);
+            assertTrue(support.LogTap.says(said.message, "autolayout.errorEdgeOccupied")
+                && String.valueOf(said.message).contains(end[0].getName()), "not the reason: " + said.message);
 
             Components.onTheEventThread(() -> railway().moveLocomotive(null, end[0].getName(), true));
         }
