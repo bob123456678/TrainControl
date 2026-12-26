@@ -608,6 +608,51 @@ public class testAPageWindowsMenuAsksOverIt
     }
 
     /**
+     * What follows the yes to the power stays over the window that asked: the word that the station did not confirm it,
+     * and the pressed door's own refusal, an editor on its way since.
+     *
+     * MUTATION: in `RunGates.offerThePower`, press the door without `pressFromWindow`, and both hang off the main window.
+     */
+    @Test
+    public void testWhatFollowsTheYesToThePowerIsOverTheWindow() throws Exception
+    {
+        stands(mainA);
+
+        final String on = I18n.t("layout.ui.optionTurnPowerOnAndProceed");
+
+        try
+        {
+            for (Window window : bothWindows())
+            {
+                for (boolean confirms : new boolean[] {false, true})
+                {
+                    MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+                    powerOn();
+                    JMenuItem start = startIn(window);
+                    model.stop();
+                    assertTrue(model.waitForPowerState(false, PATIENCE_MS), "precondition: the power did not go off");
+                    MarklinControlStation.DEBUG_SIMULATE_PACKETS = confirms;
+                    model.setSentMessageObserver(sent -> MainWindow.setEditorOnItsWay(ui, confirms));
+
+                    Questions.assertSaid(Menus.choose(start, message -> message.equals(I18n.t(
+                        "autolayout.ui.confirmPowerOnToStart")) ? Answering.press(on) : null, 2).get(1), window,
+                        I18n.t(confirms ? "autosetup.ui.menuEditorOpen" : "autolayout.ui.errorPowerNotConfirmed"));
+                    assertFalse(railway().isAutoRunning(), "the refused start ran");
+
+                    model.setSentMessageObserver(null);
+                    MainWindow.setEditorOnItsWay(ui, false);
+                }
+            }
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            MainWindow.setEditorOnItsWay(ui, false);
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        }
+    }
+
+    /**
      * Start with no train to run says so over the window, from the worker it goes on to.
      *
      * MUTATION: `this` for `stillShowing(asked)` at that message in `startAutonomyActionPerformed`, and it hangs off the

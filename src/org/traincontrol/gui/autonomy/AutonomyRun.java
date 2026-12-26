@@ -14,7 +14,7 @@ public final class AutonomyRun
     volatile boolean gracefulStopRequested = false;
     // From Return Home's commit until its worker ends; planning is not `isRunning()`.
     volatile boolean stagingFlowActive = false;
-    // From Start's or Execute Timetable's press until it offers Graceful Stop or ends (OB-615).
+    // From Start's or Execute Timetable's press until it offers Graceful Stop or ends (OB-615), or the power is on.
     volatile boolean startPending;
     // Both doors can be pressed at once.
     private int pressesPending;

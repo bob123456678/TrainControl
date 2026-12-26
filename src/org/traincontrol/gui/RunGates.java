@@ -2,6 +2,8 @@ package org.traincontrol.gui;
 
 import java.awt.Component;
 import java.awt.Window;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Layout;
@@ -200,8 +202,9 @@ public final class RunGates
         return startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
     }
 
-    /** Whether a door that sends a train stops here: told why, or offered the power, on which it is pressed `again`. */
-    static boolean refusedToSendATrain(TrainControlUI ui, boolean startingAutonomy, Runnable again)
+    /** Whether a door that sends a train stops here: told why, or offered the power, on which it is pressed `again`.
+     * `refused`, the door's own questions, is asked before the power; true once it has said why not. */
+    static boolean refusedToSendATrain(TrainControlUI ui, boolean startingAutonomy, BooleanSupplier refused, Runnable again)
     {
         // Another press waits for the power: only one start may come of it
         if (ui.powerAsked) return true;
@@ -211,7 +214,7 @@ public final class RunGates
         final Window asked = ui.dialogParent();
         final Runnable say = () ->
         {
-            if (why == null) offerThePower(ui, asked, again);
+            if (why == null) offerThePower(ui, asked, refused, again);
             else JOptionPane.showMessageDialog(ui.stillShowing(asked), why);
         };
         if (SwingUtilities.isEventDispatchThread()) say.run();
@@ -219,40 +222,59 @@ public final class RunGates
         return true;
     }
 
-    /** Asks to turn the power on for a door, and presses it again from the same window once it is on. */
-    private static void offerThePower(TrainControlUI ui, Window asked, Runnable again)
+    /** Asks to turn the power on for a door, and presses it again from the same window once it is on.  From the yes the
+     * start is pending: a stop or a power cut since drops it without a word, as a stop does a pressed door's (OB-615). */
+    private static void offerThePower(TrainControlUI ui, Window asked, BooleanSupplier refused, Runnable again)
     {
         if (ui.powerAsked) return;
 
-        final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
         boolean yes = false;
         ui.powerAsked = true;
         try
         {
-            yes = TrackPower.ask(asked, ui, I18n.t("autolayout.ui.confirmPowerOnToStart"), false) == TrackPower.TURN_ON;
+            yes = !refused.getAsBoolean() && TrackPower.ask(asked, ui, I18n.t("autolayout.ui.confirmPowerOnToStart"), false)
+                == TrackPower.TURN_ON;
         }
         finally
         {
             ui.powerAsked = yes;
         }
         if (!yes) return;
-
+        final ViewListener model = ui.getModel();
+        final Layout railway = model.getAutoLayout();
+        // Each only goes up, the epoch by one as the power comes on
+        final IntSupplier stops = () -> railway.runs().gracefulStops() + railway.runs().stopsOrdered() + model.getPowerEpoch();
+        final int unstopped = stops.getAsInt() + (model.getPowerState() ? 0 : 1);
+        ui.aStartIsPending();
         new Thread(() ->
         {
             boolean confirmed = false;
             try
             {
-                confirmed = TrackPower.turnOn(ui.getModel());
+                confirmed = TrackPower.turnOn(model);
             }
             finally
             {
                 // The press was for the railway loaded then: a path of another is not this one's
                 final String why = !confirmed ? "autolayout.ui.errorPowerNotConfirmed"
-                    : ui.getModel().getAutoLayoutIfLoaded() != railway ? "autosetup.ui.errorDiagramRefreshing" : null;
+                    : model.getAutoLayoutIfLoaded() != railway ? "autosetup.ui.errorDiagramRefreshing" : null;
                 SwingUtilities.invokeLater(() ->
                 {
                     ui.powerAsked = false;
-                    ui.pressFromWindow(asked, why == null ? again : () -> ui.refusedByKey(I18n.t(why), true));
+                    ui.giveBackWhatARefusalGrayed();
+                    try
+                    {
+                        if (stops.getAsInt() <= unstopped)
+                            ui.pressFromWindow(asked, why == null ? again : () -> ui.refusedByKey(I18n.t(why), true));
+                        // Again for one taken as the door was pressed, which it may have counted as an earlier run's
+                        if (stops.getAsInt() > unstopped) railway.runs().stopGracefully();
+                    }
+                    finally
+                    {
+                        ui.autonomyLifecycle().run().setStartPending(false);
+                        // Grayed again by an answer that came during a message above
+                        ui.returnHomeController().refreshReturnHomeButton();
+                    }
                 });
             }
         }, "TrainControl power on").start();

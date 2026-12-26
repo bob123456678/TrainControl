@@ -88,7 +88,7 @@ public final class ReturnHomeController extends SettledQuestion
         void placeEveryTrainAtHomeByHand(String confirmKey, java.util.function.Supplier<String> whyNot,
             java.util.function.Consumer<String> said);
         void refreshWhatWaitsForTheTrains();
-        boolean refusedToSendATrain(boolean startingAutonomy, Runnable again);
+        boolean refusedToSendATrain(boolean startingAutonomy, java.util.function.BooleanSupplier refused, Runnable again);
         void repaintAutoLocList(boolean external);
         String sayWhyAutonomyEditorCannotOpen(String why);
         javax.swing.KeyStroke shortcutKeys(String row);
@@ -123,11 +123,22 @@ public final class ReturnHomeController extends SettledQuestion
      */
     public void requestReturnToHome()
     {
-        // As Start Autonomy: through the one gate (editor, setup per MT-263, power) every train-moving door uses
-        if (this.ui.refusedToSendATrain(false, this::requestReturnToHome)) return;
-
         // The window that pressed it, for what the worker below has to say
         final java.awt.Window asked = this.ui.dialogParent();
+
+        final java.util.function.BooleanSupplier refused = () ->
+        {
+            final boolean busy = this.ui.isAutonomyBusy();
+            final Layout loaded = this.ui.getModel().getAutoLayout();
+            if (!busy && loaded.isValid()) return false;
+            refreshReturnHomeButton();
+            JOptionPane.showMessageDialog(asked, busy
+                ? describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null) : whyTheRailwayIsInvalid(loaded));
+            return true;
+        };
+
+        // As Start Autonomy: through the one gate (editor, setup per MT-263, power) every train-moving door uses
+        if (this.ui.refusedToSendATrain(false, refused, this::requestReturnToHome)) return;
 
         final Layout layout = this.ui.getModel().getAutoLayout();
 
@@ -135,13 +146,11 @@ public final class ReturnHomeController extends SettledQuestion
         // Before the claim, from which a Graceful Stop is taken (OB-615).
         final int stopsAtPress = layout.runs().stopsOrdered();
         final int gracefulAtPress = layout.runs().gracefulStops();
+        if (refused.getAsBoolean()) return;
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        final boolean busy = this.ui.isAutonomyBusy();
-        if (busy || !layout.isValid() || layout.runs().claimTheRun(true) == 0)
+        if (layout.runs().claimTheRun(true) == 0)
         {
-            refreshReturnHomeButton();
-            JOptionPane.showMessageDialog(asked, busy || layout.isValid()
-                ? describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null) : whyTheRailwayIsInvalid(layout));
+            refused.getAsBoolean(); // a run begun since
             return;
         }
 
