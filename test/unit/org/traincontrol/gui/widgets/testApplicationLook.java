@@ -1,8 +1,10 @@
 package org.traincontrol.gui.widgets;
 
+import com.formdev.flatlaf.util.SystemInfo;
 import java.awt.Image;
 import java.net.URL;
 import java.util.List;
+import java.util.Properties;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 
@@ -51,6 +53,41 @@ public class testApplicationLook
                 "off Windows, Java 9 and later no longer get 3.1.0's scale at " + dpis[i] + " dpi");
             assertEquals(ApplicationLook.uiScaleFor(dpis[i], true, true), "1.0",
                 "where Java scales the window itself, the application adds a scale of its own at " + dpis[i] + " dpi");
+        }
+    }
+
+    /**
+     * On Java 8 a display above 125% is left to Windows to enlarge; 100% and 125% stay as they were, and so does every
+     * display on Java 9 and later, on a Mac and on Linux (OB-793).
+     *
+     * MUTATION: `>=` for `>` in `ApplicationLook.letWindowsEnlarge`, and 125% is enlarged, so soft.
+     */
+    @Test
+    public void testWindowsEnlargesWhatTheWindowCannot()
+    {
+        Properties was = (Properties) System.getProperties().clone();
+        String left = SystemInfo.isWindows && !SystemInfo.isJava_9_orLater ? "false" : null;
+
+        try
+        {
+            for (int dpi : new int[] {96, 120, 144, 168, 192})
+            {
+                System.setProperty("tc.dpi", String.valueOf(dpi));
+                System.clearProperty("sun.java2d.dpiaware");
+
+                ApplicationLook.letWindowsEnlarge();
+
+                assertEquals(System.getProperty("sun.java2d.dpiaware"), dpi > 120 ? left : null, "at " + dpi + " dpi");
+            }
+
+            System.setProperty("sun.java2d.dpiaware", "true");
+            ApplicationLook.letWindowsEnlarge();
+
+            assertEquals(System.getProperty("sun.java2d.dpiaware"), "true", "the command line's answer was replaced");
+        }
+        finally
+        {
+            System.setProperties(was);
         }
     }
 
