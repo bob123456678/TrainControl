@@ -526,6 +526,7 @@ public final class LayoutFileActions
             return;
         }
 
+        if (refusedForAHeldFile(over, null)) return;
         final Runnable work = () -> combineOnAWorker(from, combined, pages, editor);
 
         if (editor == null) work.run();
@@ -554,6 +555,8 @@ public final class LayoutFileActions
     private void combineOnAWorker(final String from, final String combined, final List<String> pages,
         final DiagramEditing editor)
     {
+        final Component over = editor == null ? this.ui.frame() : editor.frame();
+
         // On a worker, because it parses every page twice
         new Thread(() ->
         {
@@ -564,7 +567,7 @@ public final class LayoutFileActions
                 // Asked before the new page is written (FR-018), as the delete path does: a Cancel at the index write
                 // would leave a page nothing references.
                 Collection<String> keepAbsent = this.ui.settleTheAbsentPages(
-                    this.ui.getModel().getLayoutList(), null, null, editor == null ? this.ui.frame() : editor.frame());
+                    this.ui.getModel().getLayoutList(), null, null, over);
 
                 if (keepAbsent == null) return;
 
@@ -599,7 +602,7 @@ public final class LayoutFileActions
                 this.ui.getModel().log(ex);
 
                 SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(editor == null ? this.ui.frame() : editor.frame(),
+                    JOptionPane.showMessageDialog(over,
                         I18n.f("layout.ui.errorSavingLayoutWithMessage", ex.getMessage())));
             }
             finally
@@ -690,7 +693,7 @@ public final class LayoutFileActions
     {
         if (refusedAsAPageEdit(from)) return;
 
-        runPageEdit(from, page, editorPage, () -> { }, () ->
+        runPageEdit(from, null, page, editorPage, () -> { }, () ->
         {
             List<String> next = order.apply(this.ui.getModel().getLayoutList());
 
@@ -737,6 +740,32 @@ public final class LayoutFileActions
         return false;
     }
 
+    /** How long a page edit waits for a file another program holds before it is refused, in milliseconds. */
+    private static final long HELD_FILE_MS = 2000;
+
+    /**
+     * True, and said over `over`, when another program holds a file a page edit may write, or one it does write is
+     * write-protected (OB-777): asked last, before anything is written or an editor steps aside.  `page`, or null: the
+     * page whose own file the edit renames or deletes; another page's counts only while it can be written at all.
+     */
+    public boolean refusedForAHeldFile(Component over, String page)
+    {
+        File config = new File(this.ui.localLayoutPath(), "config");
+        List<File> written = new ArrayList<>(Collections.singletonList(new File(config, "gleisbild.cs2")));
+        String own = page == null ? null : Util.sanitizeFilename(page) + ".cs2";
+        File[] pages = new File(config, "gleisbilder").listFiles((at, name) -> name.endsWith(".cs2")
+            && (name.equals(own) || new File(at, name).canWrite()));
+        if (pages != null) Collections.addAll(written, pages);
+        if (this.ui.autonomySession() != null) written.addAll(this.ui.autonomySession().getStore().repairs().files());
+
+        File held = Util.notReplaceable(written, HELD_FILE_MS);
+        if (held == null) return false;
+        Dialogs.option(over, this.ui.frame(), held.canWrite() ? I18n.f("layout.ui.errorFileInUse", held.getName())
+            : I18n.f("layout.ui.errorFileReadOnly", held.getPath()), I18n.t("ui.main.toolbar.modifyLayout"),
+            JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, null);
+        return true;
+    }
+
     /** What a page edit does once it is allowed: true when it wrote the layout, false when the user stopped it. */
     private interface PageEdit
     {
@@ -746,13 +775,14 @@ public final class LayoutFileActions
     /**
      * Runs a page edit where the Layouts menu or the layout editor that asked (which steps aside first) runs it, then
      * refreshes the layout and shows `show`, the editor `editorShows` (null: the page it left), and then runs `shown`; a
-     * failure is reported over the asker and the editor told to arrive back.
+     * failure is reported over the asker and the editor told to arrive back.  `written`: see `refusedForAHeldFile`.
      */
-    private void runPageEdit(final DiagramEditing from, final String show, final String editorShows,
-        final Runnable shown, final PageEdit edit)
+    private void runPageEdit(final DiagramEditing from, final String written, final String show,
+        final String editorShows, final Runnable shown, final PageEdit edit)
     {
         final Component over = from == null ? this.ui.frame() : from.frame();
 
+        if (refusedForAHeldFile(over, written)) return;
         final Runnable work = () ->
         {
             boolean arriving = false;
@@ -832,7 +862,7 @@ public final class LayoutFileActions
         }
 
         final boolean[] leftOut = new boolean[1];
-        runPageEdit(from, newLayoutName, newLayoutName, () ->
+        runPageEdit(from, rename ? this.ui.shownPage().toString() : null, newLayoutName, newLayoutName, () ->
         {
             if (leftOut[0])
             {

@@ -197,3 +197,4 @@ not fix it. Name the square.
 - `regression.testTheLocomotiveFeaturesHoldTheirWindow`
 - `ui.testLeavingWithUnsavedWork`
 - `ui.testTheDiagramMenuOpensAtOnce`
+- `ui.testAHeldFileKeepsThePagesSettings`

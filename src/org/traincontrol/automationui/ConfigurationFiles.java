@@ -180,6 +180,7 @@ public final class ConfigurationFiles
 
                 owner.writeJson(now, configuration);
                 owner.lacking.files.remove(old);
+                owner.lacking.unsaved.remove(old);
                 owner.lacking.files.remove(now);
             }
             catch (IOException e)
@@ -223,6 +224,7 @@ public final class ConfigurationFiles
         }
 
         owner.lacking.files.remove(file);
+        owner.lacking.unsaved.remove(file);
         owner.configurations.remove(name);
 
         if (name.equals(owner.activeConfiguration))
