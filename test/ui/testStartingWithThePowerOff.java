@@ -37,6 +37,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
 import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -772,6 +773,47 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
         }
 
         assertEquals(claims(), before, "a run was claimed");
+        assertTrue(Components.waitFor(() -> grayed().isEmpty(), PATIENCE_MS), "doors left grayed: " + grayed());
+    }
+
+    /**
+     * The same behind the question about an unsaved route, the first thing the exit asks.
+     *
+     * MUTATION: in `WindowClosed`, stop the pending start after `everyOpenWindowMaySettle`.
+     */
+    @Test
+    public void testNoTrainSetsOffBehindTheExitsFirstQuestion() throws Exception
+    {
+        final RouteEditorWindow editor = Components.onTheEventThread(() -> new RouteEditorWindow(ui, null, null));
+        final Object was = MainWindow.part(ui, "routeEditor");
+        try
+        {
+            Components.run(() -> editor.setVisible(true));
+            MainWindow.set(ui, "routeEditor", editor);
+            Components.run(() -> editor.appendCommand("Switch 90,turn"));
+
+            try (Answering answering = Answering.start(answers(true)))
+            {
+                pressAndWaitForTheStation(Door.START);
+            }
+            Questions.awaitAnswered();
+            System.setSecurityManager(new NoExit());
+            SwingUtilities.invokeLater(() -> MainWindow.call(ui, "WindowClosed", (Object) null));
+            Questions.awaitPane(null, PATIENCE_MS);
+
+            theStationAnswers();
+            assertTrue(Components.waitForThreadsNamed(WAIT, PATIENCE_MS), "the wait did not end");
+            Components.settle();
+            assertFalse(railway().isRunning(), "trains set off behind the exit's question");
+        }
+        finally
+        {
+            Questions.closeAll();
+            Components.settle();
+            MainWindow.set(ui, "routeEditor", was);
+            Components.run(editor::dispose);
+            System.setSecurityManager(null);
+        }
         assertTrue(Components.waitFor(() -> grayed().isEmpty(), PATIENCE_MS), "doors left grayed: " + grayed());
     }
 

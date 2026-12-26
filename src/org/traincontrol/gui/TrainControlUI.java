@@ -1791,6 +1791,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return carried;
     }
 
+    /** Writes what a held file kept out, or asks, the database already saved (`AutonomyLifecycle`). */
+    public void writeRenamesBeforeExit()
+    {
+        autonomyLifecycle.writeRenamesBeforeExit(this, true);
+    }
+
     /** Folds where a stopped run left the trains into the setup, and writes it (`RunningLayoutSync`). */
     public void captureRunningLayout()
     {
@@ -13476,6 +13482,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             System.exit(0);
         }
 
+        // A start still pending sets no train off behind the questions below (FR-357)
+        if (autonomyLifecycle.run().isStartPending() && !this.model.getAutoLayout().isRunning())
+            this.model.getAutoLayout().runs().stopGracefully();
+
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
         // writes the discarded work, as a Save does not clear `canUndo()`.  Cancel cancels the exit.
@@ -13505,8 +13515,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Anything but Yes (Escape, the close box) keeps the application open with trains at speed.
                 if (dialogResult != JOptionPane.YES_OPTION) return;
             }
-            // A start still pending sets no train off behind the questions below (FR-357)
-            else if (autonomyLifecycle.run().isStartPending()) this.model.getAutoLayout().runs().stopGracefully();
         }
         
         // The only save of the session's locomotive and key page changes: one that fails is asked about until it works
