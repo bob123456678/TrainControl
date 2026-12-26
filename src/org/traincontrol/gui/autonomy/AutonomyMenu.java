@@ -58,7 +58,7 @@ public class AutonomyMenu extends JMenu
         String whyTheSetupCannotBeRead();
     }
 
-    /** What the Manage list asks of the main window, from the Autonomy menu and the configurations panel alike. */
+    /** What the Manage list and its actions ask of the main window. */
     public interface Manage
     {
         AutonomyLifecycle autonomyLifecycle();
@@ -307,7 +307,6 @@ public class AutonomyMenu extends JMenu
                 {
                     if (actions.refusedWhileRunning()) return;
 
-                    actions.setSelectedConfiguration(name);
                     actions.load(name, true);
 
                     ui.autonomyMenuActed();
@@ -451,10 +450,10 @@ public class AutonomyMenu extends JMenu
     }
 
     /**
-     * Fills the one Manage list, for the Autonomy menu and the Autonomy tab's Manage button.  Each door keeps its own
-     * refusal; what acts on the configuration in use is grayed until one is, Delete (OB-319) only with none to delete.
+     * Fills the Manage list.  What acts on the configuration in use is grayed until one is, Delete (OB-319) only with
+     * none to delete.
      */
-    static void addManageItems(java.awt.Container into, final Manage ui, final AutonomyConfigurationsPanel actions,
+    private static void addManageItems(java.awt.Container into, final Manage ui, final AutonomyConfigurationsPanel actions,
         final AutonomySession session)
     {
         boolean loaded = ui.getActiveDiagramConfiguration() != null;

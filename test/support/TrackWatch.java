@@ -17,8 +17,8 @@ import org.traincontrol.base.Locomotive;
  * naming the two trains, the edge and the time since the watch began; `requireOverlap` fails a run on which two trains
  * were never out at once, which would have passed the claim for nothing.
  *
- * Held means the edges of a running path its tail has not given back, read inside the monitor the dispatcher writes
- * `activeLocomotives` and `Trip.releasedEarly` under, so a poll never sees a release half done.  Two trains clash when one
+ * Held means the edges of a running path its tail has not given back, read inside the monitor a running train gives its
+ * edges back under, so a poll never sees one half done; a train whose trip ends meanwhile holds none.  Two trains clash when one
  * holds an edge the other holds or lists as a lock edge, or one is headed for the square the other stands on.
  */
 public final class TrackWatch
@@ -54,6 +54,9 @@ public final class TrackWatch
                 {
                     if (!given.contains(e)) still.add(e);
                 }
+
+                // Off the list before its trip goes, so still there what was given back was read in time
+                if (layout.getActiveLocomotives().get(journey.getKey()) != path) continue;
 
                 held.put(journey.getKey(), still);
                 heading.put(journey.getKey(), path.get(path.size() - 1).getEnd());

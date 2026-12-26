@@ -290,7 +290,24 @@ and again when the reason changes, not at each try (OB-785). `core.testTheLogDur
 through `RouteSearch.notSent`, which keeps the sentence for the thread that sent the train (`whyRefused`) and logs it. The
 hand doors show that sentence, and a timetable's entry writes it itself, so the engine logs an entry's refusals in debug
 mode only. The entry's line has the refusal's level (`refusedAt`): a notice for track in use or its own train still
-under way, else a warning or an error; after a stop it is the reason alone, as nothing waits any more. `ui.testAPageWindowsMenuAsksOverIt.testADispatchRefusedIsSaidOverTheWindow`.
+under way, else a warning or an error; after a stop it is the reason alone, as nothing waits any more.
+`ui.testAPageWindowsMenuAsksOverIt.testADispatchRefusedIsSaidOverTheWindow`.
+
+**What the station says about a trip is in the log when it changes something** (OB-780, D554 B). From the claim on its route to
+its end, a line for the speed, functions or direction of its train and that train's multi-unit, or for a switch or signal
+of its route, is left out only when the program's own state already said the same: its own commands come back so, those
+given by hand in its window too. What is changed at the station is logged, and so is every line of other trains and
+switches. `core.testTheLogDuringARun`.
+
+**An error nobody catches is in the log** (OB-792), whatever thread it ended, the event thread too: `TrainControl.main`
+makes `THREAD_ERRORS` the default handler. A second of its kind, thrown at the same line within a second, is on the console only. A program using the
+API without `main` keeps its own default handler.
+`regression.testTheLogIsStampedAndExports.testAnUncaughtErrorIsLoggedOnceNotForEver`.
+
+**Trains that share track take turns at a minimum delay of 0** (OB-790): a train looks for a route again 250 ms after a trip,
+and as long after a look that found none, so the one that waits looks before the one that arrived chooses again. With a
+minimum above 0 the two delays set the pace.
+`core.testMaxActiveTrains.testTrainsThatShareTrackTakeTurnsWithoutADelay`.
 
 **No new journey starts while a lost connection to a CS3 is replaced** (FR-186). While the station's TCP connection is
 being replaced, Autonomy, Execute Timetable and Return Home wait before they choose a journey, as for the power, and the

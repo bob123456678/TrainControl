@@ -453,7 +453,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends ChangeRouteIdWindo
         List<Answering.Question> asked = leftReadOnlyThenRetriedAtExit(id, to, null);
 
         assertTrue(asked.size() == 1 && asked.get(0).message.startsWith(I18n.t("route.ui.exitIdsNotWritten") + "  "
-            + I18n.t("ui.exitCloseThenRetry")) && asked.get(0).message.contains(page.getPath()) && asked.get(0).message.contains(configuration.getPath()),
+            + I18n.t("ui.exitAllowThenRetry")) && asked.get(0).message.contains(page.getPath()) && asked.get(0).message.contains(configuration.getPath()),
             "the exit did not ask once, naming the page and the setup: " + asked);
         assertTrue(textOf(page.toPath()).contains(".artikel=" + to + "\r\n"), "Retry did not write the page");
         assertEquals(activatedOnDisk(), Collections.singletonList(to), "Retry did not write the setup");

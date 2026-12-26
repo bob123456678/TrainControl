@@ -126,6 +126,27 @@ public final class RunControl
         return this.claimedPaths().containsKey(loc) || owner.activeLocomotives.containsKey(loc);
     }
 
+    /** Whether a trip drives this locomotive, alone or in the train's multi-unit.  Takes no lock of the railway's. */
+    public boolean isOnATrip(Locomotive loc)
+    {
+        return owner.trips.keySet().stream().anyMatch(
+            train -> train == loc || train.getLinkedLocomotives().containsKey(loc));
+    }
+
+    /** Whether the route of a trip, until its end, has this switch or signal.  Takes no lock of the railway's. */
+    public boolean isOnATrip(Accessory accessory)
+    {
+        for (Trip trip : owner.trips.values()) for (Edge e : trip.path)
+        {
+            if (owner.locks().names(e.getConfigCommands().keySet(), accessory)
+                || owner.locks().names(e.getStart().getProtectingSignals(), accessory)
+                || owner.locks().names(e.getEnd().getProtectingSignals(), accessory)
+                || owner.locks().names(e.getEnd().getEntrySignals(), accessory)) return true;
+        }
+
+        return false;
+    }
+
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim
      * only once the train is there, so it is then found in one of the two. */
     Map<Locomotive, List<Edge>> claimedPaths()

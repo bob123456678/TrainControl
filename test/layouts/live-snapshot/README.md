@@ -196,4 +196,6 @@ not fix it. Name the square.
 - `regression.testTheFeaturesHoldTheirWindow`
 - `regression.testTheLocomotiveFeaturesHoldTheirWindow`
 - `ui.testLeavingWithUnsavedWork`
+- `ui.testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont`
 - `ui.testTheDiagramMenuOpensAtOnce`
+- `ui.testAHeldFileKeepsThePagesSettings`

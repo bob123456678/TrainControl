@@ -715,7 +715,7 @@ public final class PathLocks
 
         for (Point point : owner.getPoints())
         {
-            if (point.getCurrentLocomotive() != null && this.isProtectedBy(point, accessory)) return true;
+            if (point.getCurrentLocomotive() != null && this.names(point.getProtectingSignals(), accessory)) return true;
         }
 
         return false;
@@ -733,7 +733,7 @@ public final class PathLocks
         {
             Locomotive holding = point.getCurrentLocomotive();
 
-            if (holding == null || !this.isProtectedBy(point, accessory)) continue;
+            if (holding == null || !this.names(point.getProtectingSignals(), accessory)) continue;
 
             if (point.isSamePlaceAs(owner.standingTrains().whereTheTrainIs(holding))) return true;
         }
@@ -741,10 +741,10 @@ public final class PathLocks
         return false;
     }
 
-    /** Whether this signal is one of a point's protecting signals, by name or by the accessory a name resolves to. */
-    private boolean isProtectedBy(Point point, Accessory accessory)
+    /** Whether one of these is the accessory, by name or by the accessory the name resolves to. */
+    boolean names(java.util.Collection<String> names, Accessory accessory)
     {
-        for (String name : point.getProtectingSignals())
+        for (String name : names)
         {
             if (name == null) continue;
 

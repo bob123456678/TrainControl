@@ -1201,8 +1201,8 @@ public class testNoSetupEditWhileARouteRuns
      * goes ahead.  While autonomy itself is busy the loads keep their offer to stop the trains.  Unload is refused the
      * same way.
      *
-     * MUTATION: send the enable button, `loadByRequest` or the banner to `load` directly, or have Export ask
-     * `isAutonomyBusy` alone, and this fails naming the door.
+     * MUTATION: drop `refusedWhileRunning` from the menu's choice of a configuration or from the banner, or have Export
+     * ask `isAutonomyBusy` alone, and this fails naming the door.
      */
     @Test
     public void testTheLoadAndExportDoorsWaitForARoute() throws Exception
@@ -1216,14 +1216,14 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNotNull(active, "precondition: the live snapshot has no configuration to load");
 
-            final JButton enable = (JButton) Reflect.get(AutonomyConfigurationsPanel.class, panel, "enable");
+            // Of a menu open since before the route, whose items are not grayed
+            final JMenuItem choice = Menus.item(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), active);
 
             heard.start();
 
             Map<String, Action> doors = new LinkedHashMap<>();
 
-            doors.put("Autonomy: the enable button", enable::doClick);
-            doors.put("Autonomy: the list", () -> panel.loadByRequest(active));
+            doors.put("Autonomy: the list", choice::doClick);
             doors.put("Autonomy: Export", panel::exportConfiguration);
 
             final Action unload = () -> ui.autonomyLifecycle().unloadAutonomy();
@@ -1256,16 +1256,11 @@ public class testNoSetupEditWhileARouteRuns
 
                 String offer = I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives");
 
-                for (String door : new String[] {"Autonomy: the enable button", "Autonomy: the list"})
-                {
-                    List<String> said = heard.by(doors.get(door));
+                assertEquals(heard.by(doors.get("Autonomy: the list")), Collections.singletonList(offer), "Autonomy: the list"
+                    + " did not make its offer to stop the trains while autonomy is busy, as it did before routes were refused");
 
-                    assertEquals(said, Collections.singletonList(offer), door + " did not make its offer"
-                        + " to stop the trains while autonomy is busy, as it did before routes were refused");
-
-                    assertTrue(model.getAutoLayoutIfLoaded() == railway, door + " replaced the railway though the offer"
-                        + " was declined");
-                }
+                assertTrue(model.getAutoLayoutIfLoaded() == railway, "Autonomy: the list replaced the railway though the"
+                    + " offer was declined");
 
                 // YES, with a route running (or begun while the question was up): the stop is autonomy's and the load would
                 // go ahead under the route, so it is refused after the answer, with the railway as it was
@@ -1273,7 +1268,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 whileARouteRuns(ui, () ->
                 {
-                    for (String door : new String[] {"Autonomy: the enable button", "Autonomy: the list", "Unload"})
+                    for (String door : new String[] {"Autonomy: the list", "Unload"})
                     {
                         List<String> said = heard.by(door.equals("Unload") ? unload : doors.get(door));
 
