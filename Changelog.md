@@ -13,7 +13,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
             - The log is shorter while trains run in autonomy.  The single steps of a trip, and what the Central Station only repeats back for it, are now shown only in debug mode.  Changes made at the station are still shown.
-            - Messages are shorter and clearer in every language.  Some options and windows have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, `Path Debugging` is now `Check Paths`, `Open the Full Editor...` is now `Open Autonomy Editor...`, `Sync Full Function State w/ Central Station...` is now `Read All Functions from Central Station...`, and the windows `Layout Editor` and `Locomotive Selector` are now `Track Diagram Editor` and `Locomotive Database`.
+            - Messages are shorter and clearer in every language.  Some options and windows have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, `Path Debugging` is now `Check Paths`, `Change Arrived From` is now `Change Arrival Side`, `Open the Full Editor...` is now `Open Autonomy Editor...`, `Sync Full Function State w/ Central Station...` is now `Read All Functions from Central Station...`, and the windows `Layout Editor` and `Locomotive Selector` are now `Track Diagram Editor` and `Locomotive Database`.
             - TrainControl is now available in Czech.
         - Track Diagram
             - A train's right-click menu now opens at once while TrainControl is setting switches for another train.  The train's destinations appear under `Send ... To` as soon as they are found.
@@ -44,10 +44,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the wrong entry number was shown when you deleted an entry on the `Timetable` tab.
             - Fixed a bug where a timetable waited three minutes and then asked you to clear the way when a train was too long for its next entry on the `Timetable` tab.
             - Fixed a bug where a timetable stopped and asked you to clear the way when a train's trip ran more than three minutes past the start of its next one on the `Timetable` tab.
-            - Fixed a bug where `Why Not Moving?` blamed a train or a route in progress when a route needed the same switch both ways while autonomy was running.
             - Fixed a bug where the wrong entry number was shown when an error stopped `Execute Timetable` on the `Timetable` tab.
             - Fixed a bug where TrainControl said there were no timetable entries when you pressed `Execute Timetable` with an error in the saved autonomy setup.
-            - Fixed a bug where `Why Not Moving?` blamed another train or route when a train was too long for its station or track while autonomy was running.
             - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
