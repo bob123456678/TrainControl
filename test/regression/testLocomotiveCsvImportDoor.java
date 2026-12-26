@@ -224,6 +224,58 @@ public class testLocomotiveCsvImportDoor
     }
 
     /**
+     * A Replace holds after the setup is loaded again: an old setup keeps a copy of a standing train's length, direction,
+     * functions and speed beside its name, and a load reads them back over the train's (OB-816).
+     *
+     * MUTATION: leave `recordInTheSetup` out of `LocomotiveCsvImport.open`, and this fails.
+     */
+    @Test
+    public void testAReplacedStandingTrainKeepsTheFilesDetailsAtTheNextLoad() throws Exception
+    {
+        inAWindow((ui, model) ->
+        {
+            final String was = "OB816 door here", name = "OB816 door replaced";
+            final int address = freeAddress(model, 13000);
+            final Locomotive here = model.newMFXLocomotive(was, address);
+            final org.traincontrol.automationui.TileGraph.TileKey square =
+                support.StandingTrain.squareNamed(ui.getAutonomySession(), "BottomMainB");
+            final File file = write(HEADER + name + ",,MFX," + address + ",25,0:00:00,1960,0,DB,\n");
+
+            // As the program's own start wires them, so a rename reaches the setup
+            support.Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+            try
+            {
+                support.StandingTrain.standOn(model, ui.getAutonomySession(), was, square);
+                Components.run(() -> ui.getAutonomySession().stations().setPointProperty(square, "loc", new org.json.JSONObject()
+                    .put("name", was).put("trainLength", 7).put("reversible", true).put("departureFunc", 3).put("arrivalFunc", 4)
+                    .put("speed", 60)));
+                support.StandingTrain.reloadWithoutFolding(ui, ui.getActiveDiagramConfiguration());
+                assertEquals(details(here), "7 true 3 4 60", "precondition: what the old setup gives the train");
+
+                pressLooking(ui, file, IMPORT, s -> !s.said.isEmpty(), () -> click(name + ":REPLACE", null));
+                assertEquals(here.getName() + " " + details(here), name + " 0 false null null 25", "precondition: Replace");
+
+                support.StandingTrain.reloadWithoutFolding(ui, ui.getActiveDiagramConfiguration());
+                assertNotNull(model.getAutoLayout().getLocomotiveLocation(here), "precondition: the train stands no more");
+                assertEquals(details(here), "0 false null null 25", "a load brought the replaced details back");
+            }
+            finally
+            {
+                file.delete();
+                model.deleteLoc(name);
+                model.deleteLoc(was);
+                support.Reflect.set(MarklinControlStation.class, model, "view", null);
+            }
+        });
+    }
+
+    private static String details(Locomotive l)
+    {
+        return l.getTrainLength() + " " + l.isReversible() + " " + l.getDepartureFunc() + " " + l.getArrivalFunc() + " " + l.getPreferredSpeed();
+    }
+
+    /**
      * Presses the item with the file chosen (null cancels the chooser) and the question answered with `answer`, and
      * waits for `until`.
      */
