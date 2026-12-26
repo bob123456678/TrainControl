@@ -70,3 +70,6 @@ date	commit	class	outcome	first failure
 2026-12-25	81e9160ee	core.testAFailedDispatchSaysWhichKindItWas	flaky	core.testAFailedDispatchSaysWhichKindItWas: Total tests run: 84, Failures: 1, Skips: 0 (testATrainWithNoCopyToStandOnIsToldOnlyWhereTurningWasAChoice)
 2026-12-25	81e9160ee	ui.testStationSettingsWindow	flaky	ui.testStationSettingsWindow: Total tests run: 179, Failures: 1, Skips: 0 (testASecondUnavailableWhilePressDuringTheHandOverLeavesNoMessage)
 2026-12-25	8d5a86565	regression.testTheWindowTakesTheKeyboard	flaky	regression.testTheWindowTakesTheKeyboard: Total tests run: 10, Failures: 1, Skips: 0 (testComingToTheForegroundGivesTheOnTopSettingBack)
+2026-12-26	7f7bdedde	regression.testTheAutoTabWaitsForTheTrains	flaky	regression.testTheAutoTabWaitsForTheTrains: Total tests run: 15, Failures: 1, Skips: 0 (testAStartThatStartsNothingGivesTheAutoTabBack)
+2026-12-26	7f7bdedde	regression.testTheOverlayBoxDuringARun	flaky	regression.testTheOverlayBoxDuringARun: Total tests run: 8, Failures: 1, Skips: 0 (testTogglingTheBoxWhileATrainRunsCostsTheRunNothing)
+2026-12-26	028445658	ui.testTheAutoTabSaysWhyATrainWaits	flaky	ui.testTheAutoTabSaysWhyATrainWaits: Total tests run: 15, Failures: 1, Skips: 0 (testATallListIsCutShortInTheTooltipAndWholeInTheWindow)
