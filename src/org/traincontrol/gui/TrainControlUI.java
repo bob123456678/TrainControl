@@ -222,6 +222,7 @@ import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.SystemClipboard;
+import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
 import org.json.JSONObject;
@@ -1790,6 +1791,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return carried;
     }
 
+    /** Writes what a held file kept out, or asks, the database already saved (`AutonomyLifecycle`). */
+    public void askAboutHeldFiles()
+    {
+        autonomyLifecycle.writeRenamesBeforeExit(this, true);
+    }
+
     /** Folds where a stopped run left the trains into the setup, and writes it (`RunningLayoutSync`). */
     public void captureRunningLayout()
     {
@@ -3082,23 +3089,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return RunGates.whyNoTrainMayBeSent(this, startingAutonomy);
     }
 
-    /** Refuses a send where `whyNoTrainMayBeSent` says so, on the event thread; true when the door must not send. */
-    public boolean refusedToSendATrain(boolean startingAutonomy)
+    public boolean refusedToSendATrain(boolean startingAutonomy, java.util.function.BooleanSupplier refused, Runnable again)
     {
-        final String why = whyNoTrainMayBeSent(startingAutonomy);
-
-        if (why == null) return false;
-
-        if (SwingUtilities.isEventDispatchThread())
-        {
-            JOptionPane.showMessageDialog(dialogParent(), why);
-        }
-        else
-        {
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, why));
-        }
-
-        return true;
+        return RunGates.refusedToSendATrain(this, startingAutonomy, refused, again);
     }
 
     /**
@@ -3144,6 +3137,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return true;
     }
 
+    /** A hand send's reversal answer, given before the power was offered, for the press that follows (FR-357). */
+    private Layout.ReversalPolicy answeredBeforeThePower;
+
     /**
      * Sends one train along one path by hand, the one door for both hand doors.  On the event thread it asks, in order,
      * `refusedToSendATrain`, `RouteSearch.whyItCannotFit`, the reversal question, `refusedForAnEditorOnItsWay` again
@@ -3154,26 +3150,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         if (railway == null || path == null || path.isEmpty() || train == null) return;
 
-        if (refusedToSendATrain(false)) return;
-
         final Window asked = dialogParent();
-
-        // Asked again at the click: a run may have begun since the menu or list offered the path
-        String why = RunGates.mayBeSentByHandNow(this, railway, train) ? railway.routes().whyItCannotFit(path, train)
-            : I18n.t(RunGates.WAIT_FOR_THE_TRAINS);
-
-        if (why != null)
+        final Layout.ReversalPolicy[] answer = {answeredBeforeThePower};
+        answeredBeforeThePower = null;
+        final java.util.function.BooleanSupplier refused = () ->
         {
-            JOptionPane.showMessageDialog(asked, why);
+            // Asked again at the click: a run may have begun since the menu or list offered the path
+            String why = RunGates.mayBeSentByHandNow(this, railway, train) ? railway.routes().whyItCannotFit(path, train)
+                : I18n.t(RunGates.WAIT_FOR_THE_TRAINS);
 
-            return;
-        }
+            if (why != null) JOptionPane.showMessageDialog(asked, why);
+            else if (answer[0] == null) answer[0] =
+                ManualReversalPrompt.forJourney(getAutonomySession(), this, path, train, railway);
+            return why != null;
+        };
 
-        final Layout.ReversalPolicy answered =
-            ManualReversalPrompt.forJourney(getAutonomySession(), this, path, train, railway);
+        if (refusedToSendATrain(false, refused, () ->
+        {
+            answeredBeforeThePower = answer[0];
+            sendATrainByHand(railway, path, train);
+        }) || refused.getAsBoolean() || refusedForAnEditorOnItsWay()) return;
 
-        if (refusedForAnEditorOnItsWay()) return;
-
+        final Layout.ReversalPolicy answered = answer[0];
         keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
 
         // Stops counted at the click, carried to the journey: a reload's Yes before the dispatch's thread is obeyed.
@@ -3191,8 +3189,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 if (!railway.journeys().executePathByHand(path, train, train.getPreferredSpeed(), answered, stopsAtClick))
                 {
-                    final String refused = railway.routes().whyRefused();
-                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), refused));
+                    final String whyNot = railway.routes().whyRefused();
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), whyNot));
                 }
             }
             finally
@@ -13218,20 +13216,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 TrainControlUI ui = key.ui;
 
                 // Busy as the diagram's menu reads it, which offers no Start: Return Home planning, a hand send
-                if (ui.keysAsking > 0 || ui.refusedByKey(!ui.model.hasAutoLayout() ? I18n.t("autolayout.ui.noAutonomyToStart")
+                if (ui.keysAsking > 0 || ui.powerAsked || ui.refusedByKey(!ui.model.hasAutoLayout() ? I18n.t("autolayout.ui.noAutonomyToStart")
                     : ui.isAutonomyBusy() ? ui.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
                     : null, false)
                     || (ui.canStartAutonomy() ? ui.refusedByKey(ui.whyNoTrainMayBeSent(true), true) : ui.refusedByKey(
                         ui.whyAutonomyWillNotStart(), ui.isRemoteLayout() || ui.autonomyHasErrors()))) return;
 
-                try
-                {
-                    ui.requestStartAutonomy();
-                }
-                catch (Exception e)
-                {
-                    ui.refusedByKey(e.getMessage(), true);
-                }
+                ui.startOrSayWhyNot();
             });
             row("return locomotives home", Held.CONTROL_ONLY.on(KeyEvent.VK_H), key -> key.ui.returnHomeByKey());
             row("stop autonomy gracefully", Held.CONTROL_ONLY.on(KeyEvent.VK_Q), key ->
@@ -13490,6 +13481,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             org.traincontrol.util.SelfUpdate.reportStarted();
             System.exit(0);
         }
+
+        // A start still pending sets no train off behind the questions below (FR-357)
+        if (autonomyLifecycle.run().isStartPending() && !this.model.getAutoLayout().isRunning())
+            this.model.getAutoLayout().runs().stopGracefully();
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
@@ -14445,34 +14440,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // The power question, which the diagram tile asks (MT-261): a command sent with the power off does nothing.
         // Asked first, as the tile does.
-        if (!this.model.getPowerState())
+        final int power = this.model.getPowerState() ? TrackPower.WITHOUT
+            : TrackPower.ask(this, this, I18n.t("layout.ui.confirmAccessorySwitchPowerOff"), true);
+        // The autonomy questions follow either yes
+        if (power != TrackPower.TURN_ON && power != TrackPower.WITHOUT || !keyboardAutonomyAllows(address, red))
         {
-            Object[] powerOptions = {
-                I18n.t("layout.ui.optionTurnPowerOnAndProceed"),
-                I18n.t("layout.ui.optionProceed"),
-                I18n.t("ui.cancel")
-            };
-
-            int answer = javax.swing.JOptionPane.showOptionDialog(this,
-                I18n.t("layout.ui.confirmAccessorySwitchPowerOff"),
-                I18n.t("layout.ui.dialogPleaseConfirm"),
-                javax.swing.JOptionPane.YES_NO_CANCEL_OPTION,
-                javax.swing.JOptionPane.QUESTION_MESSAGE,
-                null, powerOptions, powerOptions[0]);
-
-            // Anything but the two yeses is a no, Escape and the close box included.
-            if (answer != 0 && answer != 1) return KeyboardSwitch.REFUSED;
-
-            // The autonomy questions still follow, so this answer is remembered rather than returned here.
-            if (answer == 0)
-            {
-                return keyboardAutonomyAllows(address, red)
-                    ? KeyboardSwitch.POWER_ON_THEN_PROCEED : KeyboardSwitch.REFUSED;
-            }
+            return KeyboardSwitch.REFUSED;
         }
 
-        return keyboardAutonomyAllows(address, red)
-            ? KeyboardSwitch.PROCEED : KeyboardSwitch.REFUSED;
+        return power == TrackPower.TURN_ON ? KeyboardSwitch.POWER_ON_THEN_PROCEED : KeyboardSwitch.PROCEED;
     }
 
     /** What a keyboard click may do, once the operator has answered whatever had to be asked. */
@@ -14554,29 +14530,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         new Thread(() ->
             {
-                // Bounded wait, as on the diagram tile: unbounded, it parks this thread on a switched-off station.
-                if (allowed == KeyboardSwitch.POWER_ON_THEN_PROCEED)
-                {
-                    this.model.go();
-
-                    if (this.model.getNetworkCommState())
-                    {
-                        try
-                        {
-                            if (!this.model.waitForPowerState(true,
-                                org.traincontrol.marklin.MarklinControlStation.POWER_STATE_TIMEOUT))
-                            {
-                                this.model.logf("layout.warnPowerNotConfirmed", switchId);
-                            }
-
-                            Thread.sleep(1000);
-                        }
-                        catch (InterruptedException ex)
-                        {
-                            Thread.currentThread().interrupt();
-                        }
-                    }
-                }
+                if (allowed == KeyboardSwitch.POWER_ON_THEN_PROCEED) TrackPower.turnOnToSwitch(this.model, switchId);
 
                 this.model.setAccessoryState(switchId, protocol, red);
             }, KEYBOARD_SWITCH_THREAD).start();
@@ -15351,13 +15305,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
+    /** Start's door for its key, and for a press again once the power is on; a grayed Start says why. */
+    private void startOrSayWhyNot()
+    {
+        try
+        {
+            requestStartAutonomy();
+        }
+        catch (Exception e)
+        {
+            refusedByKey(e.getMessage(), true);
+        }
+    }
+
     public void requestReturnToHome()
     {
         this.returnHomeController.requestReturnToHome();
     }
 
     /** Says a key's refusal, `shown` in a message as the button does, else in the log; whether there was one. */
-    private boolean refusedByKey(String why, boolean shown)
+    boolean refusedByKey(String why, boolean shown)
     {
         if (why != null && shown) askedByKey(() -> JOptionPane.showMessageDialog(dialogParent(), why));
         else if (why != null) this.model.log(why);
@@ -15367,6 +15334,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** How many key messages or Control+H questions are up; while any is, a held key shows nothing more. */
     private int keysAsking;
+
+    /** Up from a run door's question to turn the power on until its press goes on: every other press does nothing. */
+    volatile boolean powerAsked;
 
     /** Shows a key's message or question counted in `keysAsking`. */
     private void askedByKey(Runnable ask)
@@ -15386,7 +15356,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void returnHomeByKey()
     {
         // The item's questions, which the door does not ask, in the log; then the door's own gate, on screen.
-        if (keysAsking > 0 || refusedByKey(isAutonomyBusy() ? this.returnHomeController.describeStagingOutcome(
+        if (keysAsking > 0 || powerAsked || refusedByKey(isAutonomyBusy() ? this.returnHomeController.describeStagingOutcome(
             HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null) : isReturnHomeOffered() ? null : this.returnHomeController.reason(), false)
             || !isReturnHomeOffered() || refusedByKey(whyNoTrainMayBeSent(false), true)) return;
 
@@ -16477,25 +16447,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     private void executeTimetableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_executeTimetableActionPerformed
 
-        // Not under an open editor, as Start Autonomy is not (MT-135): this button starts trains too, over a diagram
-        // the editor may still be changing. Refused BEFORE the button is grayed, so a refusal cannot leave it dead. One
-        // gate covers the editor, the setup, the power and the Simulate warning.
-        if (refusedToSendATrain(false)) return;
-
-        this.executeTimetable.setEnabled(false);
-
-        final Layout pressed = this.model.getAutoLayout();
-        final int gracefulThen = pressed.runs().gracefulStops();
-        autonomyLifecycle.run().setStartPending(true);
-        final Runnable turn = () ->
+        final java.util.function.BooleanSupplier refused = () ->
             {
                 if (this.isAutonomyBusy())
                 {
                     JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
-                    giveBackTheRunButtons(false);
-                    return;
+                    return true;
                 }
-
                 // A graceful stop of an earlier run excuses nothing in this one: its flag kept the stop dialog from
                 // being shown. Lowered once the busy refusal has passed, as Return Home does.
                 autonomyLifecycle.run().setStopRequested(false);
@@ -16504,27 +16462,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 if (!this.model.getAutoLayout().isValid())
                 {
                     sayWhyStartIsRefused(this, this.model.getAutoLayout());
-                    giveBackTheRunButtons(false);
-                    return;
+                    return true;
                 }
                 if (this.model.getAutoLayout().getTimetable().isEmpty())
                 {
-                    JOptionPane.showMessageDialog(
-                        this,
-                        I18n.t("timetable.ui.errorNoEntriesCaptureCommandsFirst")
-                    );
-                    giveBackTheRunButtons(false);
-                    return;
+                    JOptionPane.showMessageDialog(this, I18n.t("timetable.ui.errorNoEntriesCaptureCommandsFirst"));
+                    return true;
                 }
 
-                if (!conditionalRoutesAccepted(this))
-                {
-                    // The other early returns re-enable the button; without this, declining the warning killed it for
-                    // the session.
-                    giveBackTheRunButtons(false);
-                    return;
-                }
-
+                if (!conditionalRoutesAccepted(this)) return true;
                 TimetablePath notThere = this.model.getAutoLayout().timetable().aTrainNotAtItsStart();
 
                 if (notThere != null)
@@ -16533,14 +16479,29 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     // start's square to move where it stood.
                     String facing = notThere.getStart() == null ? null : notThere.getStart().getCopyFacing();
 
-                    JOptionPane.showMessageDialog(
-                        this,
-                        facing == null
+                    JOptionPane.showMessageDialog(this, facing == null
                             ? I18n.f("timetable.ui.infoLocomotiveMustBeMovedToStart", notThere.getLoc().getName(),
                                 this.timetableTab.timetableStop(notThere, true))
                             : I18n.f("timetable.ui.infoLocomotiveMustBeMovedToStartFacing", notThere.getLoc().getName(),
-                                this.timetableTab.timetableStop(notThere, true), I18n.t("autosetup.ui.facing" + facing))
-                    );
+                                this.timetableTab.timetableStop(notThere, true), I18n.t("autosetup.ui.facing" + facing)));
+                }
+                return notThere != null;
+            };
+
+        // Not under an open editor, as Start Autonomy is not (MT-135): this button starts trains too, over a diagram
+        // the editor may still be changing. Refused BEFORE the button is grayed, so a refusal cannot leave it dead. One
+        // gate covers the editor, the setup, the power and the Simulate warning.
+        if (refusedToSendATrain(false, refused, () -> executeTimetableActionPerformed(null))) return;
+
+        this.executeTimetable.setEnabled(false);
+
+        final Layout pressed = this.model.getAutoLayout();
+        final int gracefulThen = pressed.runs().gracefulStops();
+        autonomyLifecycle.run().setStartPending(true);
+        final Runnable turn = () ->
+            {
+                if (refused.getAsBoolean())
+                {
                     giveBackTheRunButtons(false);
                     return;
                 }
@@ -16641,6 +16602,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return claim;
     }
 
+    /** A start is pending (OB-615): Start grays, and Return Home, saying why; every run door as it waits for the power. */
+    void aStartIsPending()
+    {
+        this.startAutonomy.setEnabled(false);
+        if (powerAsked) this.executeTimetable.setEnabled(false);
+        autonomyLifecycle.run().setStartPending(true);
+        this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+    }
+
     /** Offers Graceful Stop for the run just claimed, unless it was stopped since (OB-615). */
     private void offerGracefulStop(Layout railway)
     {
@@ -16659,19 +16629,44 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         refreshWhatWaitsForTheTrains();
     }
 
+    /** The same where nothing started, and not over another door's run, which offers Graceful Stop and gives Start back. */
+    void giveBackWhatARefusalGrayed()
+    {
+        giveBackTheRunButtons(!this.gracefulStop.isEnabled());
+    }
+
     private void returnHomeButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_returnHomeButtonActionPerformed
         requestReturnToHome();
     }//GEN-LAST:event_returnHomeButtonActionPerformed
 
     private void startAutonomyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_startAutonomyActionPerformed
 
+        // The window that pressed it, for what the workers below have to say
+        final java.awt.Window asked = dialogParent();
+
+        final java.util.function.BooleanSupplier refused = () ->
+        {
+            // An invalid railway has no trains because of what is wrong with it: refused below, with that (OB-680)
+            if (this.model.getAutoLayout().isValid() && !conditionalRoutesAccepted(asked)) return true;
+
+            final Layout loaded = this.model.getAutoLayout();
+            if (loaded.isValid() && loaded.getLocomotivesToRun().isEmpty())
+            {
+                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked),
+                    I18n.t(this.model.getLocomotives().isEmpty() ? "error.noLocs"
+                        : "autolayout.ui.infoPleaseAddLocomotivesToGraph")));
+                return true;
+            }
+            if (loaded.isValid() && !this.isAutonomyBusy()) return false;
+
+            sayWhyStartIsRefused(asked, loaded);
+            return true;
+        };
+
         // Not under an open editor or a setup with errors (MT-135): starting underneath runs trains over a diagram
         // still being changed. Both are refused BEFORE the button is grayed below, since graying first would leave it
         // dead. One gate covers the editor, the setup, the power and the Simulate warning.
-        if (refusedToSendATrain(true)) return;
-
-        // The window that pressed it, for what the workers below have to say
-        final java.awt.Window asked = dialogParent();
+        if (refusedToSendATrain(true, refused, this::startOrSayWhyNot)) return;
 
         // Counted before the flag is lowered, so a stop asked as this is pressed claims nothing (OB-615)
         final Layout pressed = this.model.getAutoLayout();
@@ -16688,9 +16683,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Grayed here, on the EDT, before anything is dispatched: three doors press it (this button, the diagram strip,
         // the station right-click item), and two quick presses would each spawn a worker.  Return Home with it, so a
         // click on it before the worker claims does nothing (MT-1168); its tooltip says trains are moving.
-        this.startAutonomy.setEnabled(false);
-        autonomyLifecycle.run().setStartPending(true);
-        this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+        aStartIsPending();
 
         final java.util.concurrent.atomic.AtomicBoolean started =
         new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -16699,107 +16692,86 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 try
                 {
-                    // An invalid railway has no trains because of what is wrong with it: refused below, with that (OB-680)
-                    if (this.model.getAutoLayout().isValid() && !conditionalRoutesAccepted(asked)) return;
+                    if (refused.getAsBoolean()) return;
 
-                    if (this.model.getAutoLayout().isValid() && this.model.getAutoLayout().getLocomotivesToRun().isEmpty())
+                    final Layout starting = this.model.getAutoLayout();
+                    // The atomic routes gate, after every refusal and on the event thread where the checkbox lives;
+                    // a failing gate stops Start and the finally below gives the button back. Also no editor come
+                    // since the click: one asked for after the press, with nothing running yet, is on its way.
+                    final boolean[] editorCame = {false};
+
+                    try
                     {
-                        javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                            stillShowing(asked),
-                            I18n.t(this.model.getLocomotives().isEmpty() ? "error.noLocs"
-                                : "autolayout.ui.infoPleaseAddLocomotivesToGraph")
-                        ));
+                        javax.swing.SwingUtilities.invokeAndWait(() ->
+                        {
+                            editorCame[0] = refusedForAnEditorOnItsWay(asked);
+
+                            if (!editorCame[0]) keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        });
+                    }
+                    catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
+                    {
+                        this.model.log(gate);
                         return;
                     }
 
-                    final Layout starting = this.model.getAutoLayout();
-                    if (starting.isValid() && !this.isAutonomyBusy())
+                    if (editorCame[0]) return;
+
+                    // Claimed in one step with the railway's own check: another door may have claimed it since.
+                    final int gracefulAtPress = gracefulStopsAtThePress(starting, pressed, gracefulThen);
+                    final int claim = starting.runs().claimTheRun(false, gracefulAtPress);
+                    if (claim == 0)
                     {
-                        // The atomic routes gate, after every refusal and on the event thread where the checkbox lives;
-                        // a failing gate stops Start and the finally below gives the button back. Also no editor come
-                        // since the click: one asked for after the press, with nothing running yet, is on its way.
-                        final boolean[] editorCame = {false};
+                        // Not where a stop asked since the press is why
+                        if (starting.runs().gracefulStops() == gracefulAtPress) sayWhyStartIsRefused(asked, starting);
+                        return;
+                    }
+                    started.set(true);
 
-                        try
-                        {
-                            javax.swing.SwingUtilities.invokeAndWait(() ->
+                        // On the EDT, and posted BEFORE the run's thread starts, so its word that nothing started
+                        // lands after them.
+                        javax.swing.SwingUtilities.invokeLater(() ->
                             {
-                                editorCame[0] = refusedForAnEditorOnItsWay(asked);
+                                // Pending until the stop is offered, so one asked meanwhile finds it (OB-615)
+                                offerGracefulStop(starting);
+                                autonomyLifecycle.run().setStartPending(false);
+                                this.startAutonomy.setEnabled(false);
 
-                                if (!editorCame[0]) keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                                // grayed with Graceful Stop offered, before the run's thread is counted
+                                refreshWhatWaitsForTheTrains();
                             });
-                        }
-                        catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
+
+                    new Thread( () ->
                         {
-                            this.model.log(gate);
-                            return;
-                        }
-
-                        if (editorCame[0]) return;
-
-                        // Claimed in one step with the railway's own check: another door may have claimed it since.
-                        final int gracefulAtPress = gracefulStopsAtThePress(starting, pressed, gracefulThen);
-                        final int claim = starting.runs().claimTheRun(false, gracefulAtPress);
-                        if (claim == 0)
-                        {
-                            // Not where a stop asked since the press is why
-                            if (starting.runs().gracefulStops() == gracefulAtPress) sayWhyStartIsRefused(asked, starting);
-                            return;
-                        }
-                        started.set(true);
-
-                            // On the EDT, and posted BEFORE the run's thread starts, so its word that nothing started
-                            // lands after them.
-                            javax.swing.SwingUtilities.invokeLater(() ->
-                                {
-                                    // Pending until the stop is offered, so one asked meanwhile finds it (OB-615)
-                                    offerGracefulStop(starting);
-                                    autonomyLifecycle.run().setStartPending(false);
-                                    this.startAutonomy.setEnabled(false);
-
-                                    // grayed with Graceful Stop offered, before the run's thread is counted
-                                    refreshWhatWaitsForTheTrains();
-                                });
-
-                        new Thread( () ->
+                            boolean ran = false;
+                            try
                             {
-                                boolean ran = false;
-                                try
-                                {
-                                    if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
-                                    starting.runLocomotives(claim);
-                                    ran = starting.isRunning();
-                                }
-                                finally
-                                {
-                                    // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
-                                    // started
-                                    giveBackOnceItRests(starting, ran);
-                                    // Said, not only logged, once the buttons are back; not where the railway gave up
-                                    // on a train, which says so itself, nor where the operator stopped it.
-                                    if (!ran && starting.isValid() && !autonomyLifecycle.run().stopRequested())
-                                    {
-                                        javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                            stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));
-                                    }
-                                }
-                            }).start();
+                                if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
+                                starting.runLocomotives(claim);
+                                ran = starting.isRunning();
                             }
-                            else sayWhyStartIsRefused(asked, starting);
+                            finally
+                            {
+                                // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
+                                // started
+                                giveBackOnceItRests(starting, ran);
+                                // Said, not only logged, once the buttons are back; not where the railway gave up
+                                // on a train, which says so itself, nor where the operator stopped it.
+                                if (!ran && starting.isValid() && !autonomyLifecycle.run().stopRequested())
+                                {
+                                    javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                                        stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));
+                                }
+                            }
+                        }).start();
                         }
                         finally
                         {
-                            // Given back on every path that started nothing; on the path that did, the run gives it
-                            // back.
+                            // Given back on every path that started nothing; a run started gives it back itself
                             if (!started.get())
                             {
                                 autonomyLifecycle.run().setStartPending(false);
-                                javax.swing.SwingUtilities.invokeLater(() ->
-                                {
-                                    // Not over another door's run, which offers Graceful Stop and gives Start back
-                                    if (!this.gracefulStop.isEnabled()) this.startAutonomy.setEnabled(true);
-                                    this.returnHomeController.refreshReturnHomeButton();
-                                });
+                                javax.swing.SwingUtilities.invokeLater(this::giveBackWhatARefusalGrayed);
                             }
                         }
                     }).start();

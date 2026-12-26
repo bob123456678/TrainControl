@@ -566,8 +566,11 @@ public class Util
         catch (IOException failed)
         {
             // Another save was first: its file stays
-            if (target.exists()) old.delete();
-            else if (replaces) Files.move(old.toPath(), target.toPath());
+            if (!target.exists())
+            {
+                if (replaces) Files.move(old.toPath(), target.toPath());
+            }
+            else if (!old.delete()) old.deleteOnExit();
 
             throw failed;
         }

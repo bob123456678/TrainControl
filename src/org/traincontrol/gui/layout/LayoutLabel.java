@@ -30,6 +30,7 @@ import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
+import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 
@@ -387,47 +388,21 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
                                     if (!tcUI.getModel().getPowerState())
                                     {
-                                        Object[] options = {
-                                            I18n.t("layout.ui.optionTurnPowerOnAndProceed"),
-                                            I18n.t("layout.ui.optionProceed"),
-                                            I18n.t("ui.cancel")
-                                        };
-
-                                        int choice = Dialogs.option(
-                                            asked, tcUI.frame(),
-                                            I18n.t("layout.ui.confirmAccessorySwitchPowerOff"),
-                                            I18n.t("layout.ui.dialogPleaseConfirm"),
-                                            JOptionPane.YES_NO_CANCEL_OPTION,
-                                            JOptionPane.QUESTION_MESSAGE,
-                                            options,
-                                            options[0]
-                                        );
-                                        // Anything but the two yeses is a no: closing the question must not throw the accessory.
-                                        switch (choice)
-                                        {
-                                            case 0: // Power on, then proceed
-                                                // Done on the worker below, with the wait that follows it
-                                                powerOnFirst = true;
-                                                break;
-                                            case 1: // Proceed with the power off
-                                                break;
-                                            default: // Cancel, Escape, or the close box
-                                                return;
-                                        }
+                                        int choice = TrackPower.ask(asked, tcUI.frame(),
+                                            I18n.t("layout.ui.confirmAccessorySwitchPowerOff"), true);
+                                        if (choice != TrackPower.TURN_ON && choice != TrackPower.WITHOUT) return;
+                                        powerOnFirst = choice == TrackPower.TURN_ON;
                                     }
-                                    // Asked whether or not the power was on, so "power on and proceed" does not clear
-                                    // protection at an occupied platform unmentioned; remembered so the worker below
-                                    // does not refuse a click already accepted.
+                                    // Asked after either yes too; remembered so the worker below does not refuse a click
+                                    // already accepted.
                                     boolean askedAboutProtection = false;
 
                                     if (tcUI.getModel().hasAutoLayout() && tcUI.getModel().isAutonomyRunning())
                                     {
                                         Collection<Accessory> activeAccs = tcUI.getModel().getAutoLayout().getActiveAccs();
-                                        // The protecting-signal half: a platform's protecting signal is usually driven
-                                        // by occupancy, so a route setting it green is refused and a click must be too.
-                                        // Asked of the layout so this and MarklinRoute.heldReason cannot drift; only
-                                        // green (red is what protection does); tested on the command, as a three-way's
-                                        // `execSwitching` bypasses `Accessory.doSwitch()`.
+                                        // A platform's protecting signal, usually driven by occupancy: green is refused
+                                        // to a route, so to a click too (one answer with `MarklinRoute.heldReason`).
+                                        // Tested on the command, as a three-way bypasses `Accessory.doSwitch()`.
                                         boolean protecting =
                                             aboutToClearProtection(tcUI, component.getAccessory())
                                             || aboutToClearProtection(tcUI, component.getAccessory2());
@@ -468,9 +443,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                         }                                
                                     }
 
-                                    // The same for a route tile, which has no accessory of its own
-                                    // (`activeAccs.contains(null)` is false); every route here is a MarklinRoute, the
-                                    // only kind that knows the autonomy graph.
+                                    // The same for a route tile, which has no accessory of its own; only a MarklinRoute
+                                    // knows the autonomy graph.
                                     final org.traincontrol.marklin.MarklinRoute onTile =
                                         component.isRoute()
                                             && component.getRoute() instanceof org.traincontrol.marklin.MarklinRoute
@@ -478,49 +452,15 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
                                     lastClicked = System.currentTimeMillis();
 
-                                    // Everything below blocks, so none of it belongs on the event thread: a three-way
-                                    // sleeps between its two drives and turning the power on waits a further second.
-                                    //
-                                    // The sends and the gap between them stay together on one worker; the dialogs above
-                                    // are already answered.
+                                    // On one worker: turning the power on waits, and a three-way sleeps between its drives.
                                     final boolean powerOn = powerOnFirst;
                                     final boolean warnedAboutProtection = askedAboutProtection;
 
                                     submitSwitching(() ->
                                     {
-                                        if (powerOn)
-                                        {
-                                            tcUI.getModel().go();
+                                        if (powerOn) TrackPower.turnOnToSwitch(tcUI.getModel(), component.getAddress());
 
-                                            if (tcUI.getModel().getNetworkCommState())
-                                            {
-                                                try
-                                                {
-                                                    // Bounded, and switching goes ahead either way: a wait with no
-                                                    // deadline would park the pool's only thread, and so every tile.
-                                                    if (!tcUI.getModel().waitForPowerState(true,
-                                                        org.traincontrol.marklin.MarklinControlStation.POWER_STATE_TIMEOUT))
-                                                    {
-                                                        // Names the tile, which also gets the message said: the log
-                                                        // drops a line identical to the one before it.
-                                                        tcUI.getModel().logf(
-                                                            "layout.warnPowerNotConfirmed",
-                                                            component.getAddress());
-                                                    }
-
-                                                    // We need a significant delay because the power might take some time to come on
-                                                    Thread.sleep(1000);
-                                                }
-                                                catch (InterruptedException ex)
-                                                {
-                                                    Thread.currentThread().interrupt();
-                                                }
-                                            }
-                                        }
-
-                                        // The route conflict is asked here, not before the worker: asked earlier,
-                                        // "power on and proceed" would run the route into dead track with the power
-                                        // off.
+                                        // Asked here, once the power is on, or the route would run into dead track.
                                         if (onTile != null)
                                         {
                                             // Off this worker before anything can block on a person: submitSwitching
@@ -529,9 +469,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             {
                                                 tcUI.routesStartHereFrom(asked);
 
-                                                // One question, three answers: a conflict that cleared before the
-                                                // dialog must not come back as "override", which runs the route with
-                                                // every guard off unasked.
+                                                // Three answers: a conflict that cleared before the dialog must not
+                                                // come back as "override", which runs the route unguarded.
                                                 RouteConflict answer =
                                                     tcUI.askAboutRouteConflict(onTile, tcUI.stillShowing(asked), null);
 
@@ -550,11 +489,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             return;
                                         }
 
-                                        // And ask again, here, where the command goes: `PathLocks.refreshOneSignal` can
-                                        // drive the same accessory from an occupancy change between the dialog and this
-                                        // thread (a train arrives, protection sets the signal red, this sets it green
-                                        // over an occupied platform).  Refused rather than re-asked, as asking would
-                                        // hold the one switching thread; skipped for a click already accepted.
+                                        // Asked again where the command goes: a train may have arrived since the dialog,
+                                        // and protection set the signal red.  Refused, not re-asked, which would hold
+                                        // the one switching thread; skipped for a click already accepted.
                                         if (!warnedAboutProtection
                                             && (aboutToClearProtection(tcUI, component.getAccessory())
                                                 || aboutToClearProtection(tcUI, component.getAccessory2())))

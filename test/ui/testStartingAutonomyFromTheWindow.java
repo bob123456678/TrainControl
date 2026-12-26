@@ -49,6 +49,7 @@ import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
@@ -1751,20 +1752,19 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Control+G with the power off starts nothing and says why on screen, once, as Start does: in the log alone, Adam
-     * saw no effect (MT-1048).
+     * Control+G with the power off asks on screen, once, to turn it on, as Start does (MT-1048); Cancel starts nothing.
      *
-     * MUTATION: pass `false` for `shown` at the row's second `refusedByKey`, and the refusal is only logged.
+     * MUTATION: refuse the power in `whyNoTrainMayBeSent` again, and it is a message.
      */
     @Test
-    public void testControlGWithThePowerOffSaysWhyOnScreen() throws Exception
+    public void testControlGWithThePowerOffAsksOnScreen() throws Exception
     {
         MainWindow.power(ui, model, false);
 
         try
         {
-            assertEquals(control(KeyEvent.VK_G), Collections.singletonList(
-                I18n.t("autolayout.ui.powerOnToStart")), "Control+G with the power off did not say why on screen, once");
+            assertEquals(control(KeyEvent.VK_G, pressing("ui.cancel")), Collections.singletonList(
+                I18n.t("autolayout.ui.confirmPowerOnToStart")), "Control+G with the power off did not ask on screen, once");
 
             assertFalse(model.getAutoLayout().isAutoRunning(), "Control+G started the run with the power off");
         }
@@ -1813,13 +1813,13 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Control+G held with the power off says why once: repeats of Control+G and Control+H that reach the key table while
-     * its message is up show nothing more.
+     * Control+G held with the power off asks once: repeats of Control+G and Control+H that reach the key table while
+     * the question is up show nothing more.
      *
-     * MUTATION: drop `ui.keysAsking > 0 ||` from the "start autonomous operation" row, and the repeat says it again.
+     * MUTATION: drop `powerAsked ||` from `returnHomeByKey`, and the repeat asks about Return Home over it.
      */
     @Test
-    public void testControlGHeldSaysWhyOnce() throws Exception
+    public void testControlGHeldAsksOnce() throws Exception
     {
         MainWindow.power(ui, model, false);
 
@@ -1833,10 +1833,10 @@ public class testStartingAutonomyFromTheWindow
             {
                 if (repeated.compareAndSet(false, true)) repeat(keyboard(), KeyEvent.VK_G, KeyEvent.VK_H);
 
-                return null;
+                return Answering.press(I18n.t("ui.cancel"));
             });
 
-            assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.confirmPowerOnToStart")),
                 "Control+G held said more over its own message");
         }
         finally
@@ -1846,13 +1846,14 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Control+G on a page window with the power off says why over that window, once: repeats on the page and on the
-     * main window show nothing more.
+     * Control+G on a page window with the power off asks over that window, once: repeats on the page and on the main
+     * window show nothing more.
      *
-     * MUTATION: `this` for `dialogParent()` in `refusedByKey`, and the message hangs off the main window.
+     * MUTATION: `ui` for `ui.dialogParent()` in `RunGates.refusedToSendATrain`, and the question hangs off the main
+     * window.
      */
     @Test
-    public void testControlGOnAPageWindowSaysWhyOverItOnce() throws Exception
+    public void testControlGOnAPageWindowAsksOverItOnce() throws Exception
     {
         MainWindow.power(ui, model, false);
 
@@ -1872,7 +1873,7 @@ public class testStartingAutonomyFromTheWindow
                     repeat(keyboard(), KeyEvent.VK_G);
                 }
 
-                return null;
+                return Answering.press(I18n.t("ui.cancel"));
             }))
             {
                 repeat(opened, KeyEvent.VK_G);
@@ -1881,10 +1882,10 @@ public class testStartingAutonomyFromTheWindow
 
                 Components.settle();
 
-                assertEquals(answering.asked(), Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
-                    "Control+G on a page window did not say why once");
+                assertEquals(answering.asked(), Collections.singletonList(I18n.t("autolayout.ui.confirmPowerOnToStart")),
+                    "Control+G on a page window did not ask once");
 
-                Questions.assertSaid(answering.questions().get(0), opened, I18n.t("autolayout.ui.powerOnToStart"));
+                assertSame(answering.questions().get(0).owner, opened, "the question hangs off another window");
             }
         }
         finally
@@ -1896,13 +1897,13 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Control+H with the power off and Return Home offered (the power does not gray it) asks nothing and says why on
-     * screen, as the button does.
+     * Control+H with the power off and Return Home offered (the power does not gray it) asks its own question, then to
+     * turn the power on, as the button does; Cancel sets nothing off.
      *
-     * MUTATION: pass `false` for `shown` at `returnHomeByKey`'s second `refusedByKey`, and the refusal is only logged.
+     * MUTATION: read any answer of `TrackPower.ask` as its yes in `RunGates.offerThePower`, and the trains go home.
      */
     @Test
-    public void testControlHWithThePowerOffSaysWhyOnScreen() throws Exception
+    public void testControlHWithThePowerOffAsksOnScreen() throws Exception
     {
         MainWindow.power(ui, model, false);
 
@@ -1910,8 +1911,11 @@ public class testStartingAutonomyFromTheWindow
         {
             List<Boolean> grayed = offerReturnHome();
 
-            assertEquals(control(KeyEvent.VK_H), Collections.singletonList(
-                I18n.t("autolayout.ui.powerOnToStart")), "Control+H with the power off did not say why on screen, once");
+            String home = I18n.t("autolayout.ui.confirmReturnToHome");
+
+            assertEquals(control(KeyEvent.VK_H, message -> Answering.press(home.equals(message) ? Questions.YES
+                : I18n.t("ui.cancel"))), Arrays.asList(home, I18n.t("autolayout.ui.confirmPowerOnToStart")),
+                "Control+H with the power off did not ask on screen, once");
 
             assertEquals(grayed, new ArrayList<Boolean>(), "Control+H with the power off set off for home");
         }

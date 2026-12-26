@@ -55,7 +55,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     private static final String REFUSAL = "whyAHandSendIsRefused()";
 
     /** The one gate every sending door asks, which asks REFUSAL for every door but Start. */
-    private static final String GATE = "refusedToSendATrain(false)";
+    private static final String GATE = "refusedToSendATrain(false, ";
 
     /**
      * The setup's own words, with however many things there are to deal with - and never autonomy's.
@@ -705,6 +705,9 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             + " moved manually ... which should throw an error instead\"");
 
         int question = body.indexOf("ManualReversalPrompt.forJourney(");
+        // Written above the gate among the door's own questions, it is asked where these are called (FR-357)
+        int own = body.indexOf("refused = () ->");
+        if (own >= 0 && own < question && question < asked) question = body.indexOf("refused.getAsBoolean()");
         // THE DISPATCH, by either name: a hand send goes out through executePathByHand, which marks it as one for the cap
         // on trains out
         int plain = body.indexOf("executePath(");
