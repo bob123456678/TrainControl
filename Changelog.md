@@ -2,6 +2,9 @@
 
 What changed in each version, newest first. Back to the [Readme](Readme.md).
 
+* v3.1.9
+    - Bug Fixes
+        - Fixed a bug where a file could disappear when saving it failed because another program was using it
 * v3.1.8
     - New Features
         - Autonomy
