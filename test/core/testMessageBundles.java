@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -1229,5 +1230,70 @@ public class testMessageBundles
         }
 
         assertTrue(wrong.isEmpty(), "a sentence names Return Home in words its button does not carry: " + wrong);
+    }
+
+    /**
+     * A refused number is told its range, in every language (OB-789): 250 was answered with "enter a valid integer", and
+     * an address with "out of range", which name no range.  The address limits are the model's own.
+     *
+     * MUTATION: put back "Bitte geben Sie eine g\u00fcltige Ganzzahl ein" in the German
+     * autolayout.ui.errorInvalidSpeedMultiplier, or write 81 for 80 in any loc.errorMM2AddressOutOfRange, and this fails.
+     */
+    @Test
+    public void testARefusedNumberIsToldItsRange() throws Exception
+    {
+        String[][] ranges =
+        {
+            { "autolayout.ui.errorInvalidSpeedMultiplier", "200" },
+            { "loc.errorMM2AddressOutOfRange", String.valueOf(Locomotive.MM2_MAX_ADDR) },
+            { "loc.errorDCCAddressOutOfRange", String.valueOf(Locomotive.DCC_MAX_ADDR) },
+            { "loc.errorMFXAddressOutOfRange", String.valueOf(Locomotive.MFX_MAX_ADDR) }
+        };
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String[] range : ranges)
+            {
+                String text = values.getProperty(range[0]);
+                if (!text.matches(".*\\b1\\b.*\\b" + range[1] + "\\b.*")) wrong.add(bundle.getName() + " " + range[0] + ": " + text);
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a refused number is not told its range: " + wrong);
+    }
+
+    /**
+     * A sentence that sends the user to a control names it as the control does, in every language (OB-789).
+     *
+     * MUTATION: write "Remarks" for "Notes" in the English search.ui.errorNoRailwayOrStartYear, and this fails.
+     */
+    @Test
+    public void testASentenceNamesTheControlItSendsTo() throws Exception
+    {
+        String[][] named =
+        {
+            { "ui.deviceNotCentralStationOrUnreachable", "ui.main.toolbar.file", "ui.main.toolbar.changeIP" },
+            { "search.ui.errorNoRailwayOrStartYear", "loc.ui.settingsTabNotes", "loc.ui.settingsTitle" }
+        };
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String[] sentence : named) for (String control : Arrays.copyOfRange(sentence, 1, sentence.length))
+            {
+                String label = values.getProperty(control).replaceAll("([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
+                if (!values.getProperty(sentence[0]).contains(label))
+                {
+                    wrong.add(bundle.getName() + " " + sentence[0] + " does not name \"" + label + "\"");
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a sentence names a control in other words than the control: " + wrong);
     }
 }

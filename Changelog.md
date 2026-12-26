@@ -89,6 +89,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
             - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
+            - Fixed a bug where the message did not say which numbers are allowed when you entered an arrival speed or a locomotive address that is out of range.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -114,6 +115,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
             - Fixed a bug where `Help` in the route editor said that a route waits for its conditions.  They are checked once, each time its sensor triggers it.
+            - Fixed a bug where `Test Condition` said that a route set to run when a train leaves would not run, when it would, in the route editor.
             - Improved input validation on route IDs.
         - Track Diagram
             - Fixed a bug where Czech and Polish letters in station names were shown as empty boxes on the track diagram.
@@ -144,6 +146,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a station kept the direction of a deleted locomotive when you discarded changes in the track diagram editor.
             - Fixed a bug where TrainControl used more and more memory when you opened and closed track diagram windows.
             - Fixed a bug where track diagram symbols that TrainControl does not support were saved one square off when you had undone a shift in the track diagram editor.
+            - Fixed a bug where `Clear Diagram` asked whether to delete everything on the track diagram, when it clears only the page you are on, in the track diagram editor.
     - Notes
         - For developers: some public methods outside the documented Java API moved or changed, and code that used them must be updated.  Many methods of `Layout` are now in its parts: `runs()`, `journeys()`, `standingTrains()`, `timetable()`, `routes()`, `locks()`, `fit()` and `explanations()`, such as `layout.runs().stopGracefully()`.  `Preference` is now in `org.traincontrol.util`, `ViewListener` has a new method, `MarklinLocomotiveCsv.read` and `CSDetect.detectCentralStation` take one more argument, and `addTile` takes a `DeviceTile`.  Some methods of `TrainControlUI` are no longer public.
 * v3.1.7 [12/09/2026]
