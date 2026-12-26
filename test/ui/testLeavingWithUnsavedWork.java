@@ -359,7 +359,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     /**
      * Save in the track editor that cannot write the page says so and keeps the editor and its unsaved turn.
      *
-     * MUTATION: in `saveBeforeLeaving`, return true from the catch.
+     * MUTATION: in `saveBeforeLeaving`, return true where `refusedToSaveOverAHeldFile` refuses.
      */
     @Test
     public void testASaveThatCannotWriteThePageKeepsTheTrackEditorAndItsTurn() throws Exception
