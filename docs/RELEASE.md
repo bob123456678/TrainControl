@@ -10,7 +10,8 @@ never has a merge to resolve.
 1. The validator rounds have converged (up to three), each fix round checked first by one reader per fix, and Adam has
    ruled on what is left open.
 2. On `dev`: `IS_PRE_RELEASE = false` in `MarklinControlStation`, and the heading in `Changelog.md` dated, as
-   `* v3.0.1 [MM/DD/YYYY]`.  `core.testTheBuildSaysWhatItIs` and `regression.testTheKeyMapReachesTheWholeWindow`
+   `* v3.0.1 [MM/DD/YYYY]`.  The Readme's Changelog section sums up the two newest versions in a few lines each: update
+   and date it too.  `core.testTheBuildSaysWhatItIs` and `regression.testTheKeyMapReachesTheWholeWindow`
    branch on the flag; run them.
 3. Push `dev`.
 
