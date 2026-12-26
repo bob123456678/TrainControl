@@ -205,10 +205,12 @@ public class testMenusAreNoSmallerThanTheWindowsText
 
         assertScaleOne();
 
-        LayoutSandbox sandbox = LayoutSandbox.open();
+        LayoutSandbox sandbox = null;
 
         try
         {
+            sandbox = LayoutSandbox.open();
+
             Components.run(() ->
             {
                 TrainControlUI ui = new TrainControlUI();
@@ -226,7 +228,7 @@ public class testMenusAreNoSmallerThanTheWindowsText
         }
         finally
         {
-            sandbox.close();
+            if (sandbox != null) sandbox.close();
         }
     }
 }

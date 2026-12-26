@@ -16,6 +16,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.Startup;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import support.Components;
@@ -296,9 +297,24 @@ public class testEveryWindowWearsTheApplicationsLook
     {
         public static void main(String[] args) throws Exception
         {
-            if (args[0].equals("api")) org.traincontrol.marklin.MarklinControlStation.init(null, true, false, false, false);
-            else Class.forName("TrainControl").getMethod("main", String[].class).invoke(null,
-                (Object) new String[] {"0", "debug", "simulate"});
+            java.lang.reflect.Method program = Class.forName("TrainControl").getMethod("main", String[].class);
+
+            new Thread(() ->
+            {
+                try
+                {
+                    // What `init` does first, for an API program too
+                    if (args[0].equals("api")) new Startup().installLook();
+                    else program.invoke(null, (Object) new String[] {"0", "debug", "simulate"});
+                }
+                catch (Exception e)
+                {
+                    e.printStackTrace();
+                }
+            }).start();
+
+            // The look states its scale right after it asked the display; a first start then waits for an answer
+            for (int i = 0; i < 1000 && System.getProperty("flatlaf.uiScale") == null; i++) Thread.sleep(50);
 
             System.out.println("dpiaware " + System.getProperty("sun.java2d.dpiaware") + ", "
                 + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi");
