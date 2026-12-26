@@ -10,6 +10,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -58,13 +59,46 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     public void show(java.awt.Component invoker, int x, int y)
     {
         TooltipText.wrapTheTooltips(this);
-
-        ui.itemsPressFromWindow(this, javax.swing.SwingUtilities.getWindowAncestor(invoker));
-
+        from = javax.swing.SwingUtilities.getWindowAncestor(invoker);
+        ui.itemsPressFromWindow(this, from);
+        if (looking != null) makeRoomForTheAnswer();
         super.show(invoker, x, y);
     }
 
     public static final int MAX_PATHS = 12;
+
+    /**
+     * How long the menu waits for its destinations, in ms (FR-355): with the railway free a search takes a fraction of
+     * it, so the menu opens complete, and a click answered within about 200 ms still feels answered at once.
+     */
+    private static final int SHOWN_AFTER_MS = 150;
+
+    /** Stands for the answer while the railway still looks for it. */
+    private static final PathOptions LOOKING = new PathOptions(null, null, null, null);
+    /** One search at a time, and behind it only the newest: one waiting for the railway's monitor can't be stopped (FR-355). */
+    private static final java.util.concurrent.ThreadPoolExecutor SEARCHES = searches();
+
+    private static java.util.concurrent.ThreadPoolExecutor searches()
+    {
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(1, 1, 10,
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.ArrayBlockingQueue<>(1), search ->
+            {
+                Thread worker = new Thread(search, "DiagramAutonomyContextMenu options");
+                worker.setDaemon(true);
+                worker.setUncaughtExceptionHandler(org.traincontrol.marklin.MarklinControlStation.THREAD_ERRORS);
+                return worker;
+            }, new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    /** The last right-click still waiting for its answer, on the event thread; an answer to any other is dropped. */
+    private static javax.swing.Timer asked;
+
+    /** The line shown while the railway looks for this train's destinations; null on a menu that opened complete. */
+    private javax.swing.JMenu looking;
+    private Locomotive lookingFor;
+    private java.awt.Window from;
 
     /** Kept so the actions built below can reach them when they fire, after the constructor has returned. */
     private final Main ui;
@@ -104,40 +138,67 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         if (routeOnly && (ui == null || !route)) return;
         if (ui != null && !routeOnly) ui.stationWindowsFollow(here != null ? here : station);
 
-        // The railway is asked first, off the event thread (OB-192): `getPossiblePaths` is `synchronized` on the
+        // The railway is asked off the event thread (OB-192): `getPossiblePaths` is `synchronized` on the
         // `Layout`, and a dispatch holds that monitor across a `CONFIGURE_SLEEP` per accessory.  The square is resolved
         // here, on the event thread, as `getAutonomyPointForTile` goes through the LAZY `getAutonomySession()`; only
         // the Point, a value, crosses to the worker.
         final Point standing = !routeOnly && ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
             ? ui.stationCaptions().getAutonomyPointForTile(station != null ? station : here) : null;
 
-        Thread gathering = new Thread(() ->
+        final java.util.function.Function<PathOptions, DiagramAutonomyContextMenu> open = options ->
         {
-            final PathOptions options = gatherPathOptions(ui, standing);
-
-            javax.swing.SwingUtilities.invokeLater(() ->
+            DiagramAutonomyContextMenu menu = routeOnly ? new DiagramAutonomyContextMenu(ui, square)
+                : new DiagramAutonomyContextMenu(ui, station, here, options);
+            menu.addRouteItem(square);
+            // An empty menu is not worth showing.
+            if (menu.getComponentCount() > 0)
             {
-                if (options != null) options.sortAsRead(ui.getAutonomySession());
-                DiagramAutonomyContextMenu menu = routeOnly ? new DiagramAutonomyContextMenu(ui, square)
-                    : new DiagramAutonomyContextMenu(ui, station, here, options);
-                menu.addRouteItem(square);
+                // After the count, deliberately: a heading is not an item, and putting one on first would turn
+                // "nothing to offer here" into a gray box with a station name in it.
+                menu.headline();
+                // Still on screen: `JPopupMenu.show` throws on a component taken off screen.
+                if (at.isShowing()) menu.show(at, x, y);
+            }
+            return menu;
+        };
 
-                // An empty menu is not worth showing.
-                if (menu.getComponentCount() > 0)
+        if (asked != null) asked.stop();
+        asked = null;
+        final org.traincontrol.automation.Layout railway = standing == null ? null : ui.getModel().getAutoLayoutIfLoaded();
+        final Locomotive train = standing == null ? null : standing.getCurrentLocomotive();
+
+        // No destinations to look for: no wait
+        if (railway == null || train == null || !ui.mayBeSentByHandNow(railway, train))
+        {
+            javax.swing.SwingUtilities.invokeLater(() -> open.apply(null));
+            return;
+        }
+
+        final DiagramAutonomyContextMenu[] menu = new DiagramAutonomyContextMenu[1];
+        final javax.swing.Timer wait = new javax.swing.Timer(SHOWN_AFTER_MS, event -> menu[0] = open.apply(LOOKING));
+        wait.setRepeats(false);
+        asked = wait;
+        SEARCHES.execute(() ->
+        {
+            final PathOptions[] options = new PathOptions[1];
+            try
+            {
+                options[0] = gatherPathOptions(ui, standing);
+            }
+            finally
+            {
+                javax.swing.SwingUtilities.invokeLater(() ->
                 {
-                    // After the count, deliberately: a heading is not an item, and putting one on first would turn
-                    // "nothing to offer here" into a gray box with a station name in it.
-                    menu.headline();
-
-                    // Still on screen: `JPopupMenu.show` throws on a component taken off screen.
-                    if (at.isShowing()) menu.show(at, x, y);
-                }
-            });
-        }, "DiagramAutonomyContextMenu options");
-
-        gathering.setDaemon(true);
-
-        gathering.start();
+                    if (asked != wait) return;
+                    wait.stop();
+                    asked = null;
+                    if (options[0] != null) options[0].sortAsRead(ui.getAutonomySession());
+                    if (menu[0] == null) open.apply(options[0]);
+                    else menu[0].fillIn(options[0]);
+                });
+            }
+        });
+        wait.start();
     }
 
     /** What the paths section needs from the railway, gathered off the event thread: answers, not questions. */
@@ -278,7 +339,8 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * `station` is the sensor the caption is about, or null for the diagram-wide menu: a square rather than a name,
      * since a station is several Points and none is called what the caption says.  `here` is the square that was
      * clicked, or null where the click was not on one.  `options` is what `showFor` gathered off the event thread, or
-     * null where there is nothing to list.  NOTHING IN THIS CONSTRUCTOR MAY ASK THE RAILWAY ITSELF (see `showFor`).
+     * null where there is nothing to list, or LOOKING.  NOTHING IN THIS CONSTRUCTOR MAY ASK THE RAILWAY ITSELF (see
+     * `showFor`).
      */
     private DiagramAutonomyContextMenu(Main ui,
         org.traincontrol.automationui.TileGraph.TileKey station,
@@ -504,25 +566,82 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         if (locomotive != null) add(editLocomotiveItem(locomotive));
     }
 
-    /**
-     * The standing train's destinations under "Send <name> To:" (MT-922), from the answer gathered for it (equality says it is about the
-     * train standing here now); true when it added any.
-     */
-    private boolean addDestinations(Locomotive locomotive, PathOptions options)
+    /** The standing train's destinations under "Send <name> To:" (MT-922), or the line that looks for them (FR-355). */
+    private void addDestinations(Locomotive locomotive, PathOptions options)
     {
-        if (locomotive == null || options == null || !locomotive.equals(options.locomotive)
-            || options.shown.isEmpty() && options.other.isEmpty()) return false;
+        if (locomotive != null && options == LOOKING)
+        {
+            lookingFor = locomotive;
+            looking = new javax.swing.JMenu(I18n.t("autolayout.ui.menuLooking"));
+            looking.setEnabled(false);
+            add(looking);
+        }
+        else if (offersAny(locomotive, options))
+        {
+            JMenuItem whose = new JMenuItem(I18n.f("autolayout.ui.menuSendTo", locomotive.getName()));
+            whose.setEnabled(false);
+            add(whose);
+            listDestinations(this, locomotive, options);
+        }
+    }
 
-        JMenuItem whose = new JMenuItem(I18n.f("autolayout.ui.menuSendTo", locomotive.getName()));
-        whose.setEnabled(false);
-        add(whose);
+    /** Whether there is a destination in the answer, and it is about the train standing here now. */
+    private static boolean offersAny(Locomotive locomotive, PathOptions options)
+    {
+        return locomotive != null && options != null && locomotive.equals(options.locomotive)
+            && !(options.shown.isEmpty() && options.other.isEmpty());
+    }
 
+    /** The looking line as large as anything it may come to say, as the open menu does not grow (FR-355). */
+    private void makeRoomForTheAnswer()
+    {
+        java.awt.Dimension size = new java.awt.Dimension();
+        for (String each : new String[] {I18n.t("autolayout.ui.noAvailPaths"), sendToLookingFor(), looking.getText()})
+        {
+            looking.setText(each);
+            size.width = Math.max(size.width, looking.getPreferredSize().width);
+            size.height = Math.max(size.height, looking.getPreferredSize().height);
+        }
+        looking.setPreferredSize(size);
+    }
+
+    private String sendToLookingFor()
+    {
+        return UiStyle.withoutColon(I18n.f("autolayout.ui.menuSendTo", lookingFor.getName()));
+    }
+
+    /** The answer, on the open menu: a submenu, as listed in place it would push another item under the pointer (FR-355). */
+    private void fillIn(PathOptions options)
+    {
+        if (looking == null || !isVisible()) return;
+
+        // Another railway by now: nothing found on the old one can be sent
+        boolean any = offersAny(lookingFor, options) && options.railway == ui.getModel().getAutoLayoutIfLoaded();
+        looking.setText(any ? sendToLookingFor() : I18n.t("autolayout.ui.noAvailPaths"));
+        if (!any) return;
+
+        listDestinations(looking.getPopupMenu(), lookingFor, options);
+        TooltipText.wrapTheTooltips(looking);
+        ui.itemsPressFromWindow(looking, from);
+        looking.setEnabled(true);
+
+        // A submenu opens as the pointer comes, and one resting here has come already
+        if (looking.getMousePosition() != null
+            && javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length == 1)
+        {
+            javax.swing.MenuSelectionManager.defaultManager().setSelectedPath(
+                new javax.swing.MenuElement[] {this, looking, looking.getPopupMenu()});
+        }
+    }
+
+    private void listDestinations(JPopupMenu into, Locomotive locomotive, PathOptions options)
+    {
         // Counted rather than measured off the menu, which also holds other items.
         int shown = 0;
 
         for (List<Edge> path : options.shown)
         {
-            add(destinationItem(ui, options.railway, path, locomotive));
+            into.add(destinationItem(ui, options.railway, path, locomotive));
 
             // The way through whenever there were more destinations than fitted (FR-058), decided here alone
             if (++shown >= Math.min(MAX_PATHS, options.shown.size())
@@ -530,7 +649,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             {
                 JMenuItem rest = new JMenuItem("...");
                 rest.addActionListener(event -> ui.jumpToAutonomyLocTab());
-                add(rest);
+                into.add(rest);
                 break;
             }
         }
@@ -543,10 +662,8 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
             for (List<Edge> path : options.other) more.add(destinationItem(ui, options.railway, path, locomotive));
 
-            add(more);
+            into.add(more);
         }
-
-        return true;
     }
 
     /** The Is Active tick (FR-117), as the train's Auto tab card has it. */

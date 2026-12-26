@@ -88,7 +88,8 @@ requires **every** call to one of them from `gui/` or `automationui/` to be writ
 clicked, a placement made from a modal dialog). A census cannot prove a thread, so
 `testTheDiagramRefreshDoesNotWaitOnTheRailway` *measures* the doors that matter with the monitor actually held.
 
-Doors already shut: the diagram's **right-click menu**, which gathers its path list on a worker before the menu is built;
+Doors already shut: the diagram's **right-click menu**, which gathers its path list on a worker and opens without it when the
+answer takes longer than 150 ms, filling it in as a submenu so nothing under the pointer moves (FR-355);
 the **station captions**, whose "can autonomy choose this square" answer is worked out on `CoveredTrackRenderer` and read
 from a field; and the editor's **"why is this train not moving"** tool, which asks the railway on its own worker.
 
