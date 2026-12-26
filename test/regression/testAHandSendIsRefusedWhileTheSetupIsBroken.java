@@ -417,7 +417,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
      * Both hand doors say when a train would run into its own tail, after the berth's refusal and before the reversal
      * question (MT-262).
      *
-     * MUTATION: take the own-tail block out of either door, and this fails naming it.
+     * MUTATION: take the own-tail question out of `RouteSearch.whyItCannotFit`, and this fails.
      */
     @Test
     public void testBothHandDoorsSayWhenATrainWouldMeetItsOwnTail()

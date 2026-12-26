@@ -540,6 +540,11 @@ public class testStandingTrains
         assertTrue(why == null || why.equals(I18n.f("autolayout.errorTrackCoveredByStandingTrain", train.getName(),
             Layout.placeNameOf(out.get(out.size() - 1)))), "it says another reason: " + why);
 
+        // The rule the hand doors ask says the same, unless the train is too long for the road or the berth
+        String tooLong = TrainFit.whyTooLongForThisRoute(out, train);
+        if (tooLong == null) tooLong = TrainFit.whyABerthCannotHoldIt(out, train);
+        assertEquals(railway.routes().whyItCannotFit(out, train), tooLong != null ? tooLong : why, "the hand doors' rule");
+
         return why != null;
     }
 
