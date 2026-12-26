@@ -18,12 +18,12 @@ Mit TrainControl steuern Sie Ihre Modellbahn vom Computer aus. Das Programm ist 
 
 * Eine Märklin Central Station 2, 3 oder 3 Plus. Das Gleisbild einer Central Station 3 lässt sich ab Softwareversion 2.5.0 übernehmen.
 * Einen Computer im selben Netzwerk, per Kabel oder WLAN.
-* Java 8 oder neuer. Wir empfehlen Java 21.
+* Java 8 oder neuer. Wir empfehlen Java 8.
 * Für den automatischen Betrieb außerdem s88-Rückmelder und digitale Weichen.
 
 ## Herunterladen
 
-1. Installieren Sie Java, zum Beispiel das kostenlose [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Nehmen Sie dort das `JRE` für Ihr System: unter Windows die `.msi`-Datei, auf dem Mac die `.pkg`-Datei. Lassen Sie die Voreinstellungen des Installers unverändert.
+1. Installieren Sie Java 8 von [java.com](https://www.java.com/download/). Für den privaten Gebrauch ist es kostenlos. Lassen Sie die Voreinstellungen des Installers unverändert.
 2. Laden Sie [die neueste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) herunter und legen Sie sie in einen eigenen Ordner. Dort speichert TrainControl auch seine Daten.
 
 ## Erste Schritte

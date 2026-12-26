@@ -163,12 +163,21 @@ public final class MainWindow
         Components.settle();
     }
 
-    /** Right-clicks the square in this window, as the mouse does; the menu that opens. */
+    /** Right-clicks the square in this window, as the mouse does; the menu that opens, its destinations found. */
     public static JPopupMenu menuOn(TrainControlUI ui, Window window, TileKey square)
     {
         JPopupMenu menu = Mouse.rightClick(awaitTileIn(ui, window, square), PATIENCE_MS);
 
         Assert.assertNotNull(menu, "no menu opened on " + square);
+
+        return withItsDestinations(menu);
+    }
+
+    /** The diagram's menu once it no longer looks for destinations, as it does while the railway is busy (FR-355). */
+    public static JPopupMenu withItsDestinations(JPopupMenu menu)
+    {
+        Assert.assertTrue(Components.waitFor(() -> !Menus.has(menu, I18n.t("autolayout.ui.menuLooking")), PATIENCE_MS),
+            "the menu's destinations never came");
 
         return menu;
     }

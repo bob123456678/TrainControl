@@ -18,12 +18,12 @@ Con TrainControl controlli il tuo plastico ferroviario dal computer. È un progr
 
 * Una Märklin Central Station 2, 3 o 3 Plus. Per importare lo schema dei binari da una Central Station 3 serve la versione 2.5.0 del suo software, o una più recente.
 * Un computer sulla stessa rete, via cavo o Wi-Fi.
-* Java 8 o più recente. Consigliamo Java 21.
+* Java 8 o più recente. Consigliamo Java 8.
 * Per la circolazione automatica, anche sensori s88 e scambi digitali.
 
 ## Scaricare il programma
 
-1. Installa Java, per esempio [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), che è gratuito. Scegli il `JRE` per il tuo sistema: il file `.msi` su Windows, il file `.pkg` su Mac. Lascia le opzioni proposte dal programma di installazione.
+1. Installa Java 8 da [java.com](https://www.java.com/download/). È gratuito per uso personale. Lascia le opzioni proposte dal programma di installazione.
 2. Scarica [l’ultima versione di `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) e metti il file in una cartella tutta sua. TrainControl salva lì anche i suoi dati.
 
 ## Primi passi
