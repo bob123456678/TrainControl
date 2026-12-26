@@ -23,17 +23,17 @@ Con TrainControl controlli il tuo plastico ferroviario dal computer. È un progr
 
 ## Scaricare il programma
 
-1. Installa Java, per esempio [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), che è gratuito. Lascia le opzioni proposte dal programma di installazione.
+1. Installa Java, per esempio [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), che è gratuito. Scegli il `JRE` per il tuo sistema: il file `.msi` su Windows, il file `.pkg` su Mac. Lascia le opzioni proposte dal programma di installazione.
 2. Scarica [l’ultima versione di `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) e metti il file in una cartella tutta sua. TrainControl salva lì anche i suoi dati.
 
 ## Primi passi
 
 1. **Controlla che i binari siano liberi.** All’avvio TrainControl dà corrente ai binari. Puoi cambiare questa impostazione in `Preferenze` > `Avvio`.
-2. **Avvia il programma.** Fai doppio clic su `TrainControl.jar`. Se il firewall di Windows lo chiede, consenti a Java l’accesso alle reti private.
-3. **Collegati.** Premi `Rilevamento automatico` oppure inserisci tu l’indirizzo IP della Central Station.
+2. **Avvia il programma.** Fai doppio clic su `TrainControl.jar`. Se il firewall di Windows lo chiede, consenti a Java l’accesso alle reti private. TrainControl resta davanti alle altre finestre. Puoi cambiare questa impostazione in `Preferenze` > `Finestra sempre in primo piano`.
+3. **Collegati.** Premi `Rilevamento automatico` oppure inserisci tu l’indirizzo IP della Central Station. Ti consigliamo di impostare un indirizzo IP fisso sulla Central Station. Altrimenti il router può assegnargliene uno nuovo. In quel caso TrainControl chiede di nuovo l’indirizzo all’avvio e ogni volta devi premere `Rilevamento automatico`.
 4. **Attiva il broadcast CAN sulla Central Station.** Senza questa impostazione TrainControl non si accorge di ciò che cambia sul plastico. La [guida in inglese](../../Readme.md#download-and-run-traincontrol) la mostra con le immagini. Poi riavvia TrainControl.
-5. **Fai partire una locomotiva.** Premi **W**, poi **Ctrl+A**, e scegli una locomotiva che si trova sul binario. Le frecce su e giù cambiano la velocità, quelle a sinistra e a destra il senso di marcia. La barra spaziatrice ferma subito la locomotiva ed **Esc** toglie corrente ai binari.
-6. **Assegna le altre locomotive.** Fai clic su un tasto libero nella finestra e scegli una locomotiva.
+5. **Fai partire una locomotiva.** Premi **W**, poi **Ctrl+A**, e scegli una locomotiva che si trova sul binario. Le frecce su e giù cambiano la velocità, quelle a sinistra e a destra il senso di marcia. La barra spaziatrice ferma subito la locomotiva ed **Esc** toglie corrente ai binari. **Alt+G** la ridà.
+6. **Assegna le altre locomotive.** All’inizio solo una locomotiva ha un tasto, **Q**. Per ciascuna delle altre fai clic su un tasto libero nella finestra e scegli la locomotiva.
 
 TrainControl usa la lingua del tuo computer.
 
