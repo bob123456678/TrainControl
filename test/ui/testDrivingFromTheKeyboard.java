@@ -2096,7 +2096,7 @@ public class testDrivingFromTheKeyboard
     /**
      * With the power off, a click asks first; Cancel leaves both halves as they were and sends nothing.
      *
-     * MUTATION: let a Cancel through in `keyboardSwitchAllowed` (answer `0` for any), and this fails.
+     * MUTATION: let a Cancel through in `keyboardSwitchAllowed` (go on whatever `TrackPower.ask` answers), and this fails.
      */
     @Test
     public void testWithThePowerOffCancelLeavesTheAccessoryAlone() throws Exception
@@ -2130,7 +2130,7 @@ public class testDrivingFromTheKeyboard
     /**
      * With the power off, "Proceed" switches the accessory and leaves the power off.
      *
-     * MUTATION: answer 1 as a refusal in `keyboardSwitchAllowed`, and this fails.
+     * MUTATION: take `WITHOUT` as a refusal in `keyboardSwitchAllowed`, and this fails.
      */
     @Test
     public void testWithThePowerOffProceedSwitchesAndLeavesThePowerOff() throws Exception
@@ -2153,7 +2153,7 @@ public class testDrivingFromTheKeyboard
     /**
      * With the power off, "Turn the power on and proceed" sends the power-on command, and the accessory's after it.
      *
-     * MUTATION: take `this.model.go()` out of `keyboardKeyClicked`, and this fails.
+     * MUTATION: take `model.go()` out of `TrackPower.turnOn` and `turnOnToSwitch`, and this fails.
      */
     @Test
     public void testWithThePowerOffTurningItOnComesFirst() throws Exception

@@ -74,7 +74,7 @@ neither holds Java.
 
 ### Layer 2 to 4: the shared UI
 
-- `gui.util` (16 files, 1,161 lines): small Swing helpers and the doors of section 3.  `TypedText` 156, `UiStyle` 152,
+- `gui.util` (17 files, 1,216 lines): small Swing helpers and the doors of section 3.  `TypedText` 156, `UiStyle` 152,
   `HandPointer` 152, `TooltipText` 95; also `Dialogs` and `SystemClipboard`.
 - `gui.widgets` (23 files, 4,235 lines): reusable drawn parts: the tile, switch and train art, `PillButton`,
   `InfoMark`, file choosers.  `RowIcons` 614, `QuickFileChooser` 487, `PositionAwareJFrame` 299, `LoadingSpinner` 279.
@@ -104,7 +104,7 @@ neither holds Java.
 ### Layer 6: the window
 
 - `gui` (7 files, 20,530 lines): the main window and what only it may do.  `TrainControlUI` 18,860 (its `.form` holds
-  the generated controls), `EditorWindows` 552 (opening the editors), `Startup` 273, `RunGates` 255; also
+  the generated controls), `EditorWindows` 552 (opening the editors), `Startup` 273, `RunGates` 310; also
   `ConnectingNotice`, `WindowSetupHost`, `HoverTooltips`.
 
 ## 3. Doors

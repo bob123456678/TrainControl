@@ -88,7 +88,7 @@ public final class ReturnHomeController extends SettledQuestion
         void placeEveryTrainAtHomeByHand(String confirmKey, java.util.function.Supplier<String> whyNot,
             java.util.function.Consumer<String> said);
         void refreshWhatWaitsForTheTrains();
-        boolean refusedToSendATrain(boolean startingAutonomy);
+        boolean refusedToSendATrain(boolean startingAutonomy, Runnable again);
         void repaintAutoLocList(boolean external);
         String sayWhyAutonomyEditorCannotOpen(String why);
         javax.swing.KeyStroke shortcutKeys(String row);
@@ -124,7 +124,7 @@ public final class ReturnHomeController extends SettledQuestion
     public void requestReturnToHome()
     {
         // As Start Autonomy: through the one gate (editor, setup per MT-263, power) every train-moving door uses
-        if (this.ui.refusedToSendATrain(false)) return;
+        if (this.ui.refusedToSendATrain(false, this::requestReturnToHome)) return;
 
         // The window that pressed it, for what the worker below has to say
         final java.awt.Window asked = this.ui.dialogParent();

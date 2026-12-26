@@ -577,12 +577,12 @@ public class testAPageWindowsMenuAsksOverIt
     }
 
     /**
-     * Start with the power gone off since the menu opened says so over the window, and starts nothing.
+     * Start with the power gone off since the menu opened asks over the window to turn it on, and Cancel starts nothing.
      *
-     * MUTATION: `this` for `dialogParent()` at the message in `refusedToSendATrain`, and it hangs off the main window.
+     * MUTATION: `ui` for `ui.dialogParent()` in `RunGates.refusedToSendATrain`, and it hangs off the main window.
      */
     @Test
-    public void testStartWithThePowerOffSaysSoOverTheWindow() throws Exception
+    public void testStartWithThePowerOffAsksOverTheWindow() throws Exception
     {
         stands(mainA);
 
@@ -596,9 +596,14 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTrue(model.waitForPowerState(false, PATIENCE_MS), "precondition: the power did not go off");
 
-            Questions.assertSaid(messageFrom(start), window, I18n.t("autolayout.ui.powerOnToStart"));
+            String on = I18n.t("layout.ui.optionTurnPowerOnAndProceed");
+            String cancel = I18n.t("ui.cancel");
 
-            assertFalse(railway().isAutoRunning(), "a refused Start started");
+            Questions.assertAsked(Menus.choose(start, message -> Answering.press(cancel), 1).get(0), window,
+                I18n.t("layout.ui.dialogPleaseConfirm"), I18n.t("autolayout.ui.confirmPowerOnToStart"),
+                JOptionPane.QUESTION_MESSAGE, on, on, cancel);
+
+            assertFalse(railway().isAutoRunning() || model.getPowerState(), "Cancel started, or turned the power on");
         }
     }
 

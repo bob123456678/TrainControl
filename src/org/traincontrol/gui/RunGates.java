@@ -1,10 +1,13 @@
 package org.traincontrol.gui;
 
 import java.awt.Component;
+import java.awt.Window;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.util.I18n;
 import org.traincontrol.model.ViewListener;
 
@@ -176,7 +179,7 @@ public final class RunGates
     }
 
     /**
-     * What stops a train being sent now, or null: the one question every door that sends a train asks.  An open editor
+     * What but the power stops a train being sent now, or null; `refusedToSendATrain` asks for the doors.  An open editor
      * holds the diagram and no setup edit is made during a run (OB-047); a setup with errors sends nothing (MT-263).
      * What a door asks besides is its own (`RouteSearch.whyItCannotFit` for a hand send's path).  `startingAutonomy`:
      * the door is Start, which words a broken setup its own way.
@@ -194,13 +197,65 @@ public final class RunGates
         if (ViewListener.aRouteIsExecuting(ui.getModel())) return TrainControlUI.routeRunningRefusal(
             ViewListener.executingRouteNames(ui.getModel()));
 
-        String broken = startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
+        return startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
+    }
 
-        if (broken != null) return broken;
+    /** Whether a door that sends a train stops here: told why, or offered the power, on which it is pressed `again`. */
+    static boolean refusedToSendATrain(TrainControlUI ui, boolean startingAutonomy, Runnable again)
+    {
+        // Another press waits for the power: only one start may come of it
+        if (ui.powerAsked) return true;
+        final String why = whyNoTrainMayBeSent(ui, startingAutonomy);
+        if (why == null && ui.getModel().getPowerState()) return false;
 
-        if (ui.getModel() == null || !ui.getModel().getPowerState()) return I18n.t("autolayout.ui.powerOnToStart");
+        final Window asked = ui.dialogParent();
+        final Runnable say = () ->
+        {
+            if (why == null) offerThePower(ui, asked, again);
+            else JOptionPane.showMessageDialog(ui.stillShowing(asked), why);
+        };
+        if (SwingUtilities.isEventDispatchThread()) say.run();
+        else SwingUtilities.invokeLater(say);
+        return true;
+    }
 
-        return null;
+    /** Asks to turn the power on for a door, and presses it again from the same window once it is on. */
+    private static void offerThePower(TrainControlUI ui, Window asked, Runnable again)
+    {
+        if (ui.powerAsked) return;
+
+        final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
+        boolean yes = false;
+        ui.powerAsked = true;
+        try
+        {
+            yes = TrackPower.ask(asked, ui, I18n.t("autolayout.ui.confirmPowerOnToStart"), false) == TrackPower.TURN_ON;
+        }
+        finally
+        {
+            ui.powerAsked = yes;
+        }
+        if (!yes) return;
+
+        new Thread(() ->
+        {
+            boolean confirmed = false;
+            try
+            {
+                confirmed = TrackPower.turnOn(ui.getModel());
+            }
+            finally
+            {
+                // The press was for the railway loaded then: a path of another is not this one's
+                final String why = !confirmed ? "autolayout.ui.errorPowerNotConfirmed"
+                    : ui.getModel().getAutoLayoutIfLoaded() != railway ? "autosetup.ui.errorDiagramRefreshing" : null;
+                SwingUtilities.invokeLater(() ->
+                {
+                    ui.powerAsked = false;
+                    ui.pressFromWindow(asked, why == null ? again : () -> ui.refusedByKey(I18n.t(why), true));
+                });
+            }
+        }, "TrainControl power on").start();
     }
 
     /**

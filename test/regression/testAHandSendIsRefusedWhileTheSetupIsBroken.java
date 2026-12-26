@@ -55,7 +55,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     private static final String REFUSAL = "whyAHandSendIsRefused()";
 
     /** The one gate every sending door asks, which asks REFUSAL for every door but Start. */
-    private static final String GATE = "refusedToSendATrain(false)";
+    private static final String GATE = "refusedToSendATrain(false, ";
 
     /**
      * The setup's own words, with however many things there are to deal with - and never autonomy's.

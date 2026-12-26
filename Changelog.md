@@ -9,6 +9,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - On an s88 double curve, only the curve with the sensor contact is now a station.  Trains pass along the other curve without stopping.
             - A train placed on that other curve must be placed again before autonomy can start, and a timetable stops at an entry that starts or ends there.  Other settings saved for that curve are removed the next time you save.
             - The arrows showing where trains may arrive are now all one size and clear of the rails and station names.  `Station Arrivals` in the autonomy editor shows them only where a way in is closed.
+            - When you start trains with the track power off, TrainControl now offers to turn it on.
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
