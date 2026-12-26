@@ -178,8 +178,7 @@ public class testTheAutoTabWaitsForTheTrains
             {
                 for (List<Edge> candidate : railway.getPossiblePaths(loc, true))
                 {
-                    if ((path == null || candidate.size() > path.size()) && MainWindow.<String>call(ui, "whyThisPathCannotBeTaken",
-                        railway, candidate, loc) == null)
+                    if ((path == null || candidate.size() > path.size()) && railway.routes().whyItCannotFit(candidate, loc) == null)
                     {
                         path = candidate;
                         train = loc;

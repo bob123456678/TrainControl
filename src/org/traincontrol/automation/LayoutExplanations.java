@@ -197,7 +197,7 @@ public final class LayoutExplanations
 
                 seenPaths.add(path);
 
-                why = owner.routes().whyItCannotFit(path, loc, owner.routes().new OnePass(loc));
+                why = owner.routes().whyItCannotFit(path, loc);
 
                 // A route that can hold it is a route the operator can be sent along, whatever the others say.
                 if (why == null) return null;
