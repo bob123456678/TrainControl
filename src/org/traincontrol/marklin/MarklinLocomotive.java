@@ -465,7 +465,6 @@ public class MarklinLocomotive extends Locomotive
         {
             return;
         }
-
         final java.util.function.Predicate<org.traincontrol.automation.RunControl> onATrip = runs -> runs.isOnATrip(this);
         final int speedBefore = this.getSpeed();
                       

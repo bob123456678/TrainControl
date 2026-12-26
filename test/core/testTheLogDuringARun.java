@@ -98,6 +98,20 @@ public class testTheLogDuringARun
         railway.stopLocomotives();
         Settle.idle(railway, 30000);
         model.debug(true);
+        model.setSentMessageObserver(null);
+        for (String at : new String[] {Layout.CB_ROUTE_START, Layout.CB_ROUTE_PROG, Layout.CB_ROUTE_END}) mover.setCallback(at, loc -> { });
+        mover.setLinkedLocomotives(Collections.<String, Double>emptyMap());
+    }
+
+    /** A second engine in the mover's multi-unit, at this share of its speed. */
+    private MarklinLocomotive secondEngine(double share) throws Exception
+    {
+        MarklinLocomotive second = model.newMM2Locomotive("LG second engine", 73);
+
+        assertEquals(mover.setLinkedLocomotives(Collections.singletonMap(second.getName(), share)), 1, "precondition: no multi-unit");
+        railway.setMaxDelay(0);
+
+        return second;
     }
 
     @DataProvider
@@ -322,7 +336,7 @@ public class testTheLogDuringARun
     public void testWhatTheStationSaysAboutATrip(boolean debug) throws Exception
     {
         final MarklinLocomotive train = (MarklinLocomotive) mover;
-        final MarklinLocomotive second = model.newMM2Locomotive("LG second engine", 73);
+        final MarklinLocomotive second = this.secondEngine(1);
         final MarklinAccessory points = model.newSwitch(71, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory spare = model.newSwitch(75, Accessory.accessoryDecoderType.MM2, false);
         final MarklinAccessory leaving = model.newSignal(76, Accessory.accessoryDecoderType.MM2, false);
@@ -335,9 +349,6 @@ public class testTheLogDuringARun
         railway.getPoint("LG A").setProtectingSignal(leaving.getName());
         railway.getPoint("LG B").setProtectingSignal(guard.getName());
         railway.getPoint("LG B").setEntrySignals(Collections.singletonList(entry.getName()));
-        railway.setMaxDelay(0);
-        assertEquals(train.setLinkedLocomotives(Collections.singletonMap(second.getName(), 1.0)), 1,
-            "precondition: no multi-unit");
 
         // The signal it leaves by is commanded as its route is set, by a thread that holds that signal and the railway
         model.setSentMessageObserver(m ->
@@ -375,22 +386,13 @@ public class testTheLogDuringARun
             }
         });
 
-        try
-        {
-            model.debug(debug);
-            assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), train, 40,
-                Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
-            if (failure.get() != null) throw new AssertionError("on the trip: " + failure.get().getMessage(), failure.get());
-            assertEquals(times, Arrays.asList("setting true", "driving true"), "precondition: when the station spoke");
+        model.debug(debug);
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), train, 40,
+            Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
+        if (failure.get() != null) throw new AssertionError("on the trip: " + failure.get().getMessage(), failure.get());
+        assertEquals(times, Arrays.asList("setting true", "driving true"), "precondition: when the station spoke");
 
-            theStationSpeaks("once the trip is over", false, Arrays.asList(train, second, points, leaving, guard, entry), elsewhere);
-        }
-        finally
-        {
-            model.setSentMessageObserver(null);
-            train.setCallback(Layout.CB_ROUTE_PROG, loc -> { });
-            train.setLinkedLocomotives(Collections.<String, Double>emptyMap());
-        }
+        theStationSpeaks("once the trip is over", false, Arrays.asList(train, second, points, leaving, guard, entry), elsewhere);
     }
 
     /**
@@ -404,46 +406,33 @@ public class testTheLogDuringARun
     public void testATripsOwnCommandsComeBackUnlogged(boolean debug) throws Exception
     {
         final MarklinLocomotive train = (MarklinLocomotive) mover;
-        final MarklinLocomotive second = model.newMM2Locomotive("LG second engine", 73);
+        final MarklinLocomotive second = this.secondEngine(-0.5);
         final MarklinAccessory points = model.newSwitch(71, Accessory.accessoryDecoderType.MM2, false);
         final List<String> answered = Collections.synchronizedList(new ArrayList<>());
 
-        railway.setMaxDelay(0);
-        assertEquals(train.setLinkedLocomotives(Collections.singletonMap(second.getName(), -0.5)), 1,
-            "precondition: no multi-unit");
         train.setCallback(Layout.CB_ROUTE_START, loc -> loc.setF(2, true));
         train.setCallback(Layout.CB_ROUTE_END, loc -> loc.setF(2, false));
 
-        try
+        model.debug(debug);
+        LOGGED.clear();
+        model.setSentMessageObserver(m ->
         {
-            model.debug(debug);
-            LOGGED.clear();
-            model.setSentMessageObserver(m ->
-            {
-                CS2Message answer = new CS2Message(m.getCommand(), m.getHash(), true, m.getData());
+            CS2Message answer = new CS2Message(m.getCommand(), m.getHash(), true, m.getData());
 
-                for (MarklinLocomotive loc : Arrays.asList(train, second))
-                {
-                    if (loc.getIntUID() == m.extractUID()) answered.add(loc.getName() + " " + m.getCommand());
-                    loc.parseMessage(answer);
-                }
-                if (points.getUID() == m.extractUID()) answered.add(points.getName() + " " + m.getCommand());
-                points.parseMessage(answer);
-            });
-
-            // There over the switch, back, and by the point it turns at
-            for (String[] way : new String[][] {{"LG A", "LG M", "LG B"}, {"LG B", "LG A"}, {"LG A", "LG R", "LG B"}})
+            for (MarklinLocomotive loc : Arrays.asList(train, second))
             {
-                assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, way), train, 40,
-                    Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
+                if (loc.getIntUID() == m.extractUID()) answered.add(loc.getName() + " " + m.getCommand());
+                loc.parseMessage(answer);
             }
-        }
-        finally
+            if (points.getUID() == m.extractUID()) answered.add(points.getName() + " " + m.getCommand());
+            points.parseMessage(answer);
+        });
+
+        // There over the switch, back, and by the point it turns at
+        for (String[] way : new String[][] {{"LG A", "LG M", "LG B"}, {"LG B", "LG A"}, {"LG A", "LG R", "LG B"}})
         {
-            model.setSentMessageObserver(null);
-            train.setCallback(Layout.CB_ROUTE_START, loc -> { });
-            train.setCallback(Layout.CB_ROUTE_END, loc -> { });
-            train.setLinkedLocomotives(Collections.<String, Double>emptyMap());
+            assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, way), train, 40,
+                Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
         }
 
         for (MarklinLocomotive loc : Arrays.asList(train, second))

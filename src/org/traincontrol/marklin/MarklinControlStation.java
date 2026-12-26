@@ -343,7 +343,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         final String fault = error.getClass() + Arrays.toString(Arrays.copyOf(error.getStackTrace(), 1));
         final Long before = ERROR_LAST_AT.put(fault, System.nanoTime());
-
         if (before == null || System.nanoTime() - before >= 1_000_000_000L)
         {
             logThroughLatest(I18n.f("error.uncaughtInThread", thread.getName(), error), Level.SEVERE);
@@ -3251,14 +3250,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
     }
 
-    /**
-     * Logs what the station sent about a train or switch; outside debug mode not when it is on a trip and nothing
-     * changed, as TrainControl's own commands come back (OB-780).  Takes no lock of the railway's.
-     */
+    /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */
     void logEcho(boolean changed, java.util.function.Predicate<RunControl> onATrip, String key, Object... args)
     {
         final Layout layout = this.autoLayout;
-
         if (changed || this.debug || layout == null || !onATrip.test(layout.runs())) this.logf(key, args);
     }
 
