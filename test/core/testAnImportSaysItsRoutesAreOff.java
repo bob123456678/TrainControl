@@ -15,6 +15,7 @@ import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -147,6 +148,50 @@ public class testAnImportSaysItsRoutesAreOff
 
         assertFalse(model.getRoute("REG2-C7 probe 0").isEnabled(), "answered No, the import still turned automatic"
             + " firing on");
+    }
+
+    /**
+     * An import keeps autonomy's choice of routes to activate for each route that comes back under its id and name, so
+     * the next start leaves it on; one that is gone, or whose number another route took, is out of it (OB-807).
+     *
+     * MUTATION: take `restoreRouteActivation` out of `importRoutes`, or restore whatever holds the id, and this fails.
+     */
+    @Test
+    public void testAnImportKeepsTheRoutesAutonomyActivates() throws Exception
+    {
+        JSONObject stays = armed(route("OB-807 stays", 9870, 305, 8882));
+        JSONObject unchosen = armed(route("OB-807 not chosen", 9873, 308, 8885));
+
+        assertEquals(model.importRoutes(fileOf(stays, armed(route("OB-807 renumbered", 9871, 306, 8883)),
+            armed(route("OB-807 goes", 9872, 307, 8884)), unchosen), true), 4, "precondition: four routes to replace");
+
+        Layout layout = model.getAutoLayout();
+        boolean activates = layout.isActivateRoutes();
+
+        try
+        {
+            layout.setActivateRoutes(true);
+            layout.setActivateRouteIDs(Arrays.asList(9870, 9871, 9872));
+
+            assertEquals(model.importRoutes(fileOf(stays, armed(route("OB-807 another", 9871, 306, 8883)), unchosen),
+                true), 3, "precondition: the file's three routes were not all imported");
+
+            assertEquals(layout.getActivateRouteIDs(), Collections.singletonList(9870), "after an import, the routes"
+                + " autonomy activates are not the chosen ones that came back under their id and name");
+
+            // What a start of autonomy does to every route
+            model.applyAutonomyRouteActivations();
+
+            assertTrue(model.getRoute("OB-807 stays").isEnabled(), "the start after an import switched off a route"
+                + " chosen for autonomy, though the import brought it back and was told to turn it on");
+            assertFalse(model.getRoute("OB-807 not chosen").isEnabled(), "a route not chosen for autonomy stayed on");
+        }
+        finally
+        {
+            layout.setActivateRoutes(activates);
+            layout.setActivateRouteIDs(new ArrayList<>());
+            for (MarklinRoute r : model.getRoutes()) r.disable();
+        }
     }
 
     /**
