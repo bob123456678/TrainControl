@@ -18,22 +18,22 @@ S programem TrainControl ovládáte modelovou železnici z počítače. Program 
 
 * Märklin Central Station 2, 3 nebo 3 Plus. Schéma z Central Station 3 lze načíst, pokud má software verze 2.5.0 nebo novější.
 * Počítač ve stejné síti, připojený kabelem nebo přes Wi-Fi.
-* Javu 8 nebo novější. Doporučujeme verzi 21.
+* Javu 8 nebo novější. Doporučujeme verzi 8.
 * Pro automatický provoz také snímače s88 a digitální výhybky.
 
 ## Stažení
 
-1. Nainstalujte Javu, například [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), která je zdarma. Výchozí volby instalátoru ponechte.
+1. Nainstalujte Javu 8 z [java.com](https://www.java.com/download/). Pro osobní použití je zdarma. Výchozí volby instalátoru ponechte.
 2. Stáhněte si [nejnovější soubor `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) a uložte ho do samostatné složky. TrainControl si do ní ukládá i svá data.
 
 ## První kroky
 
 1. **Zkontrolujte, že jsou koleje volné.** TrainControl po spuštění zapne napájení kolejí. Později to můžete změnit v nabídce `Předvolby` > `Spuštění`.
-2. **Spusťte program.** Dvakrát klikněte na `TrainControl.jar`. Pokud se zeptá brána firewall systému Windows, povolte Javě přístup v soukromých sítích.
-3. **Připojte se.** Klikněte na `Najít automaticky` nebo zadejte IP adresu Central Station sami.
+2. **Spusťte program.** Dvakrát klikněte na `TrainControl.jar`. Pokud se zeptá brána firewall systému Windows, povolte Javě přístup v soukromých sítích. Okno TrainControl zůstává před ostatními okny. Můžete to vypnout v nabídce `Předvolby` > `Okno vždy navrchu`.
+3. **Připojte se.** Klikněte na `Najít automaticky` nebo zadejte IP adresu Central Station sami. Doporučujeme nastavit v Central Station pevnou IP adresu. Jinak jí router může přidělit novou. TrainControl se pak při spuštění na adresu zeptá znovu a pokaždé je třeba kliknout na `Najít automaticky`.
 4. **Zapněte na Central Station vysílání CAN (broadcast).** Bez tohoto nastavení se TrainControl nedozví, co se na kolejišti mění. [Anglický návod](../../Readme.md#download-and-run-traincontrol) ho ukazuje na obrázcích. Potom TrainControl spusťte znovu.
-5. **Rozjeďte první lokomotivu.** Stiskněte **W**, potom **Ctrl+A** a vyberte lokomotivu, která stojí na kolejích. Šipkami nahoru a dolů měníte rychlost, šipkami doleva a doprava směr jízdy. Mezerník lokomotivu okamžitě zastaví a **Esc** vypne napájení kolejí.
-6. **Přiřaďte další lokomotivy.** Klikněte v okně na volnou klávesu a vyberte lokomotivu.
+5. **Rozjeďte první lokomotivu.** Stiskněte **W**, potom **Ctrl+A** a vyberte lokomotivu, která stojí na kolejích. Šipkami nahoru a dolů měníte rychlost, šipkami doleva a doprava směr jízdy. Mezerník lokomotivu okamžitě zastaví a **Esc** vypne napájení kolejí. **Alt+G** ho znovu zapne.
+6. **Přiřaďte další lokomotivy.** Na začátku má klávesu jen jedna lokomotiva, a to **Q**. Pro každou další klikněte v okně na volnou klávesu a vyberte lokomotivu.
 
 TrainControl se zobrazí v jazyce vašeho počítače. Máte-li českou klávesnici s rozložením QWERTZ, zvolte `Předvolby` > `Ovládání lokomotiv` > `QWERTZ`.
 

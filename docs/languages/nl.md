@@ -18,22 +18,22 @@ Met TrainControl bestuurt u uw modelspoorbaan vanaf de computer. Het is een grat
 
 * Een Märklin Central Station 2, 3 of 3 Plus. Het sporenplan van een Central Station 3 is over te nemen vanaf softwareversie 2.5.0.
 * Een computer in hetzelfde netwerk, via een kabel of wifi.
-* Java 8 of nieuwer. Wij raden Java 21 aan.
+* Java 8 of nieuwer. Wij raden Java 8 aan.
 * Voor automatisch rijden ook s88-sensoren en digitale wissels.
 
 ## Downloaden
 
-1. Installeer Java, bijvoorbeeld de gratis [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Laat de standaardopties van het installatieprogramma staan.
+1. Installeer Java 8 van [java.com](https://www.java.com/download/). Voor persoonlijk gebruik is het gratis. Laat de standaardopties van het installatieprogramma staan.
 2. Download [de nieuwste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) en zet het bestand in een eigen map. TrainControl bewaart daar ook zijn gegevens.
 
 ## Eerste stappen
 
 1. **Controleer of de sporen vrij zijn.** TrainControl zet bij het opstarten spanning op de baan. Later kunt u dat uitzetten onder `Voorkeuren` > `Opstarten`.
-2. **Start het programma.** Dubbelklik op `TrainControl.jar`. Vraagt de firewall van Windows iets, geef Java dan toegang tot privénetwerken.
-3. **Maak verbinding.** Klik op `Automatisch detecteren` of vul zelf het IP-adres van de Central Station in.
+2. **Start het programma.** Dubbelklik op `TrainControl.jar`. Vraagt de firewall van Windows iets, geef Java dan toegang tot privénetwerken. TrainControl blijft vóór de andere vensters staan. U kunt dat uitzetten onder `Voorkeuren` > `Venster altijd op de voorgrond`.
+3. **Maak verbinding.** Klik op `Automatisch detecteren` of vul zelf het IP-adres van de Central Station in. We raden u aan de Central Station een vast IP-adres te geven. Anders kan de router een nieuw adres toewijzen. TrainControl vraagt dan bij het opstarten opnieuw om het adres, en u klikt elke keer op `Automatisch detecteren`.
 4. **Zet CAN-broadcast aan op de Central Station.** Zonder deze instelling merkt TrainControl niet wat er op de baan verandert. De [Engelse handleiding](../../Readme.md#download-and-run-traincontrol) laat met afbeeldingen zien hoe het moet. Start TrainControl daarna opnieuw.
-5. **Ga rijden.** Druk op **W**, dan op **Ctrl+A**, en kies een locomotief die op het spoor staat. Met de pijlen omhoog en omlaag regelt u de snelheid, met de pijlen naar links en rechts de rijrichting. De spatiebalk stopt de locomotief meteen en **Esc** haalt de spanning van de baan.
-6. **Wijs uw andere locomotieven toe.** Klik in het venster op een lege toets en kies een locomotief.
+5. **Ga rijden.** Druk op **W**, dan op **Ctrl+A**, en kies een locomotief die op het spoor staat. Met de pijlen omhoog en omlaag regelt u de snelheid, met de pijlen naar links en rechts de rijrichting. De spatiebalk stopt de locomotief meteen en **Esc** haalt de spanning van de baan. Met **Alt+G** zet u die er weer op.
+6. **Wijs uw andere locomotieven toe.** In het begin heeft maar één locomotief een toets, namelijk **Q**. Klik voor elke andere locomotief in het venster op een lege toets en kies de locomotief.
 
 TrainControl gebruikt de taal van uw computer.
 
