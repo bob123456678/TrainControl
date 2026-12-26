@@ -535,12 +535,11 @@ public class Util
         }
     }
 
-    /**
-     * Replaces a file whose reader shares it, which Windows refuses in one step.  Not by REPLACE_EXISTING: it deletes the
-     * target, which is gone if the move then fails (OB-800).  A kill midway leaves the old contents in `.part.old`.
-     */
+    /** Replaces a file whose reader shares it, which Windows refuses in one step (OB-800). */
     private static void replaceInSteps(File staging, File target) throws IOException
     {
+        // Not by REPLACE_EXISTING: it deletes the target, which is gone if the move then fails.  A kill midway leaves the
+        // old contents in `.part.old`.
         boolean replaces = target.exists();
         File old = new File(staging.getPath() + ".old");
 
