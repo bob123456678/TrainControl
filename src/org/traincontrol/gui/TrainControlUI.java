@@ -1792,7 +1792,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Writes what a held file kept out, or asks, the database already saved (`AutonomyLifecycle`). */
-    public void writeRenamesBeforeExit()
+    public void askAboutHeldFiles()
     {
         autonomyLifecycle.writeRenamesBeforeExit(this, true);
     }

@@ -92,6 +92,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where no message appeared when a locomotive's Central Station picture could not be read in `Locomotive Settings`.
         - Interface
             - Fixed a bug where an export was not saved, without a message, when its file name had a character Windows does not allow, such as a colon.  TrainControl now says why, and keeps the `Save` window open.
+            - Fixed a bug where a file could disappear when TrainControl saved it while another program was using it, most of all on a network folder.
             - Fixed a bug where an existing file was replaced without asking when you exported under its name.
             - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
             - Fixed a bug where the window could freeze for a moment shortly after start-up, or when you first opened the track diagram editor.

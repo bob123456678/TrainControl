@@ -2684,8 +2684,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         // THE STREAM IN ITS OWN RESOURCE, because the one wrapping it can throw before it exists: ObjectInputStream's
         // constructor throws on a corrupt header, so in a single resource the FileInputStream stays open and the
-        // recovery fails, since writeAtomically's Files.move(REPLACE_EXISTING) cannot replace a file somebody has open
-        // on Windows.  Buffered, as ObjectInputStream reads a byte at a time; the buffer holds no file handle.
+        // recovery fails, since on Windows writeAtomically cannot replace a file that a FileInputStream holds open.
+        // Buffered, as ObjectInputStream reads a byte at a time; the buffer holds no file handle.
         try (FileInputStream file_in = new FileInputStream(dataFile);
             ObjectInputStream obj_in = new CustomObjectInputStream(new BufferedInputStream(file_in)))
         {

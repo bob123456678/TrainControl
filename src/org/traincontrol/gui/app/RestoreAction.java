@@ -47,13 +47,13 @@ public final class RestoreAction
     /** What a restore asks of the main window. */
     public interface Main extends BackupAction.Main
     {
+        void askAboutHeldFiles();
         BackupAction.BackupOutcome backupData(boolean askAboutTheStationLayout);
         void captureRunningLayout();
         boolean closeTheEditors();
         void dispose();
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         boolean refuseWhileASyncRuns();
-        void writeRenamesBeforeExit();
     }
     private final Main ui;
 
@@ -108,7 +108,7 @@ public final class RestoreAction
         // Where a stopped run left the trains, into the setup before the backup taken first and the exit without saves
         this.ui.captureRunningLayout();
         // And what was kept for want of a file that can be written, which the exit below would drop (OB-777)
-        this.ui.writeRenamesBeforeExit();
+        this.ui.askAboutHeldFiles();
 
         final String[] said = new String[1];
 
