@@ -128,7 +128,6 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
             - Fixed a bug where autonomy switched off the routes you had chosen in its settings when you used `Import Routes` on the `Routes` tab.
-            - Fixed a bug where a route's automatic execution was turned off when you deleted the route and made it again on the Central Station.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
             - Fixed a bug where `Help` in the route editor said that a route waits for its conditions.  They are checked once, each time its sensor triggers it.
             - Fixed a bug where `Test Condition` said that a route set to run when a train leaves would not run, when it would, in the route editor.

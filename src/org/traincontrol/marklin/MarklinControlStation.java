@@ -2231,15 +2231,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             this.logf("route.deletingDuplicateName", r.getName());
 
-            // The station's own, made again there under a new id, keeps both as below; one made here does not (OB-806)
-            MarklinRoute held = this.routeDB.getByName(r.getName());
-
-            if (!isLocalRouteId(held.getId()))
-            {
-                wasActivated = this.isRouteActivatedByAutonomy(held.getId());
-                wasArmed = held.isEnabled();
-            }
-
             this.deleteRoute(r.getName());
         }
 

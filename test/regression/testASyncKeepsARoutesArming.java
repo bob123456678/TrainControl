@@ -291,66 +291,6 @@ public class testASyncKeepsARoutesArming
     }
 
     /**
-     * A route deleted and made again on the Central Station comes in under a new id: the sync that puts it in the old
-     * one's place keeps it armed, and in autonomy's choice of routes to activate under its new id (OB-806).
-     *
-     * MUTATION: in the same-name branch of `MarklinControlStation.adoptCentralStationRoute`, take out `wasArmed = ...`
-     * or `wasActivated = ...`.
-     */
-    @Test(timeOut = 120000)
-    public void testAnArmedRouteMadeAgainOnTheStationStaysArmed() throws Exception
-    {
-        int contact = 434, newId = 435;
-
-        connected(contact, (rig, station, served) ->
-        {
-            rig.model.getAutoLayout().setActivateRouteIDs(Collections.singletonList(contact));
-
-            MarklinRoute after = armedThenSynced(rig, served, contact,
-                route(contact, "1", true).put("id", String.valueOf(newId)));
-
-            assertEquals(after.getId(), newId, "precondition: the route did not come in under its new id");
-            keptArmed(rig, after, contact, "made again on the station");
-            assertEquals(rig.model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(newId),
-                "autonomy's choice of routes did not follow the route to its new id");
-        });
-    }
-
-    /**
-     * A station's route is not armed, nor chosen for autonomy, by a route made in TrainControl that has its name.
-     *
-     * MUTATION: in the same-name branch of `MarklinControlStation.adoptCentralStationRoute`, take out the
-     * `isLocalRouteId` test.
-     */
-    @Test(timeOut = 120000)
-    public void testAStationsRouteIsNotArmedByYourOwnOfItsName() throws Exception
-    {
-        int contact = 436, stationId = 437;
-
-        connected(contact, (rig, station, served) ->
-        {
-            MarklinRoute was = rig.model.getRoute(name(contact));
-
-            rig.model.deleteRoute(was.getName());
-            assertTrue(rig.model.newRoute(was.getName(), was.getRoute(), was.getS88(), was.getTriggerType(), true, null),
-                "precondition: the user's own route was not made");
-
-            int own = rig.model.getRoute(was.getName()).getId();
-            rig.model.getAutoLayout().setActivateRouteIDs(Collections.singletonList(own));
-
-            served.set(route(contact, "1", true).put("id", String.valueOf(stationId)));
-            assertTrue(rig.model.syncWithCS2() >= 0, "the sync failed: " + rig.model.getLastSyncError());
-
-            MarklinRoute theirs = rig.model.getRoute(stationId);
-
-            assertFalse(theirs != null && theirs.isEnabled(), "the sync armed the station's route, which the user never"
-                + " armed, because a route made here had its name");
-            assertFalse(rig.model.getAutoLayout().getActivateRouteIDs().contains(stationId), "the sync chose the"
-                + " station's route for autonomy because a route made here had its name");
-        });
-    }
-
-    /**
      * A route the user left unarmed stays unarmed through the same replaces, sensor gone and back, with no watch on its
      * sensor and nothing said of arming.
      *
