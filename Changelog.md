@@ -12,6 +12,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
+            - The log is shorter while trains run.  It shows each route that sets off or finishes, and every warning and error; in debug mode it still shows every step.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
             - TrainControl is now available in Czech.
     - Bug Fixes
@@ -112,6 +113,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
+            - Fixed a bug where `Help` said that a route waits for its conditions when it is triggered by a sensor in the route editor.  They are checked once each time.
             - Improved input validation on route IDs.
         - Track Diagram
             - Fixed a bug where Czech and Polish letters in station names were shown as empty boxes on the track diagram.

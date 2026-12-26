@@ -280,6 +280,11 @@ send is not waited for: the send gate refuses it while the power is off.
 `core.testATrainIsDispatchedOnce.testAutonomySendsNothingWhileThePowerIsOff`,
 `testATimetableStartsNothingWhileThePowerIsOff`.
 
+**Outside debug mode the log of a run holds its routes and its trouble** (OB-780; Adam: *"we only want to show to this kind
+of info in debug mode"*): each route set off and finished, every refusal, warning and error, and once for each timetable
+entry that it has to wait. The steps between (switches set, speeds, points reached, turns, no free path, yielding, a
+timetable's waits) go through `Layout.logStep`, which writes in debug mode only. `core.testTheLogDuringARun`.
+
 **No new journey starts while a lost connection to a CS3 is replaced** (FR-186). While the station's TCP connection is
 being replaced, Autonomy, Execute Timetable and Return Home wait before they choose a journey, as for the power, and the
 log says once that they are held and once that they resume. A journey still setting its route when the replacement

@@ -873,6 +873,12 @@ public class Layout
 
     private static final String NL_REASONS = "\n";
 
+    /** Logs a step every trip or every try repeats, in debug mode only (OB-780). */
+    void logStep(String key, Object... args)
+    {
+        if (this.control.isDebug()) this.control.logf(key, args);
+    }
+
     /**
      * @return every reason this layout was invalidated for, in the order they were found, one per line - or null while
      *     it is still valid
@@ -1886,7 +1892,7 @@ public class Layout
         {
             int waited = (int) ((currentLoc.getLastPathTime() - minLoc.getLastPathTime()) / 1000);
             
-            this.control.logf(
+            this.logStep(
                 "autolayout.infoLocomotiveYieldingForInactive",
                 currentLoc.getName(),
                 YIELD_SECONDS,
@@ -2102,7 +2108,7 @@ public class Layout
             }
         }
 
-        this.control.logf(
+        this.logStep(
             "autolayout.infoLocomotiveNoFreePaths",
             loc.getName()
         );          
