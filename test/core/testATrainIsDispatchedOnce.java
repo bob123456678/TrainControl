@@ -3356,14 +3356,15 @@ public class testATrainIsDispatchedOnce
         assertTrue(until(() -> arriving.getSpeed() == 0 && arrival.getState() == Thread.State.BLOCKED, 5000),
             "precondition: the arrived train does not wait for the third's route to be set");
 
-        sensor(rail, "OS", true);
-        until(() -> running.getSpeed() == 15 || !Trips.isClaimed(rail, third), 20000);
-        assertTrue(running.getSpeed() == 15 && Trips.isClaimed(rail, third), "the train did not slow down for its station"
-            + " until the third's route was set: its speed is " + running.getSpeed());
+        for (boolean last : new boolean[] {false, true})
+        {
+            final int speed = last ? 0 : 15;
 
-        sensor(rail, "OT", true);
-        until(() -> running.getSpeed() == 0 || !Trips.isClaimed(rail, third), 20000);
-        assertTrue(running.getSpeed() == 0 && Trips.isClaimed(rail, third), "the train did not stop at its station until the"
-            + " third's route was set: its speed is " + running.getSpeed());
+            sensor(rail, last ? "OT" : "OS", true);
+            until(() -> running.getSpeed() == speed || !Trips.isClaimed(rail, third), 20000);
+            assertTrue(running.getSpeed() == speed && Trips.isClaimed(rail, third), "the train did not "
+                + (last ? "stop at" : "slow down for") + " its station until the third's route was set: its speed is "
+                + running.getSpeed());
+        }
     }
 }

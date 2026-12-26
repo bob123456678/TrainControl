@@ -1013,12 +1013,21 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertNull(two.layout.getLocomotiveLocation(two.train), "it still stands on the railway");
     }
 
+    /** Each way a trip gives its track back, and its first sensor. */
+    @DataProvider
+    public static Object[][] waysToGiveTrackBack()
+    {
+        return new Object[][] {{"arrives", 2420}, {"fails on its way", 2424}, {"fails before it sets off", 2428},
+            {"is deleted at its hand-over", 2432}};
+    }
+
     /**
      * However a trip ends, its thread never holds the lock every running train needs at its sensors together with the
-     * railway's, which a dispatch holds for seconds; nor does the railway call a listener inside its own (OB-778).
+     * railway's, which a dispatch holds for seconds; nor does the railway call a listener inside its own (OB-778).  The
+     * trip ends inside the railway's.
      *
      * MUTATION: in `Journeys`, one at a time, the arrival's `synchronized (owner)`, the failed trip's in `executePath`, or the
-     * deleted train's at the hand-over, inside a `synchronized (owner.activeLocomotives)`.
+     * deleted train's at the hand-over, inside a `synchronized (owner.activeLocomotives)`; or without it.
      */
     @Test(dataProvider = "waysToGiveTrackBack")
     public void testNoTripHoldsTheTrainsLockAndTheRailways(String how, int sensor) throws Exception
@@ -1032,7 +1041,10 @@ public class testAFailedDispatchSaysWhichKindItWas
 
             if (trains || railway) held.add(trains && railway ? "both" : trains ? "the trains' lock" : "the railway's lock");
         };
-        two.watchTrips(look);
+        two.watchTrips(look, () ->
+        {
+            if (!Thread.holdsLock(two.layout)) held.add("a trip ended outside the railway's lock");
+        });
         underWay.removing = look;
         underWay.adding = () ->
         {
@@ -1072,18 +1084,12 @@ public class testAFailedDispatchSaysWhichKindItWas
             + "it at its next sensor while a route is being set");
         assertFalse(held.contains("the railway's lock, calling a listener"), how + ": a listener that waits for a thread asking "
             + "the railway something would deadlock with it");
+        assertFalse(held.contains("a trip ended outside the railway's lock"), how + ": another dispatch of the train could claim"
+            + " its route halfway through the end, and lose it");
         assertFalse(two.edge.isLockHeld(null), how + ": its track is still held");
         assertEquals(held.contains("the trains' lock"), !how.equals("fails before it sets off"), how + ": precondition: whether "
             + "the trains' lock was seen held");
         assertTrue(held.contains("the railway's lock"), how + ": precondition: the railway's lock was never seen held");
-    }
-
-    /** Each way a trip gives its track back, and its first sensor. */
-    @DataProvider
-    public static Object[][] waysToGiveTrackBack()
-    {
-        return new Object[][] {{"arrives", 2420}, {"fails on its way", 2424}, {"fails before it sets off", 2428},
-            {"is deleted at its hand-over", 2432}};
     }
 
     /**
@@ -2118,8 +2124,8 @@ public class testAFailedDispatchSaysWhichKindItWas
             return hooked;
         }
 
-        /** Runs this whenever the railway's trips are read or changed, from now on. */
-        void watchTrips(Runnable look) throws Exception
+        /** Runs `look` whenever the railway's trips are read or changed, from now on, and `ending` as one is taken off. */
+        void watchTrips(Runnable look, Runnable ending) throws Exception
         {
             support.Reflect.set(Layout.class, layout, "trips",
                 new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>(support.Trips.all(layout))
@@ -2138,6 +2144,7 @@ public class testAFailedDispatchSaysWhichKindItWas
                 public boolean remove(Object train, Object trip)
                 {
                     look.run();
+                    ending.run();
 
                     return super.remove(train, trip);
                 }

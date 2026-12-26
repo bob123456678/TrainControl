@@ -720,7 +720,7 @@ public final class Journeys
                 {
                     owner.runs().logFailure(stopFailure);
                 }
-                // To the end, so no path can reserve `reached` between the unlock and the placement.
+                // So no path reserves `reached` between unlock and placement.
                 synchronized (owner)
                 {
                     try
@@ -928,7 +928,6 @@ public final class Journeys
                 else
                 {
                     mine.unrunAt = null;
-                    // Fire callbacks
                     for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
                     {
                         owner.runs().fireCallback(callback, path, loc, true);
@@ -1284,7 +1283,6 @@ public final class Journeys
                         // Repaint other routes in non-atomic route mode
                         if (!owner.atomicRoutes)
                         {
-                            // Entries, which keep their path though the train arrives meanwhile
                             for (Map.Entry<Locomotive, List<Edge>> other : owner.activeLocomotives.entrySet())
                             {
                                 // Our loc is still active, so skip repainting it
@@ -1372,8 +1370,7 @@ public final class Journeys
             loc.getCallback(Layout.CB_ROUTE_END).accept(loc);
         }
 
-        // One step: no dispatch or deletion comes between (OB-666).  Not in the trains' lock: a dispatch can keep this
-        // waiting for seconds (OB-778).
+        // One step: no dispatch or deletion comes between (OB-666).  Not in the trains' lock (OB-778).
         synchronized (owner)
         {
             owner.unlockPath(path, loc, mine);
@@ -1391,7 +1388,6 @@ public final class Journeys
 
         synchronized (owner.activeLocomotives)
         {
-            // Fire callbacks
             for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
             {
                 if (callback != null)
