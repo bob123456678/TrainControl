@@ -136,7 +136,7 @@ public class testWhereHisTrainsMayBeSent
 
     /**
      * A send the right-click refuses says why in a message that belongs to the main window: with the power off, "-> a
-     * station" tells him to turn the power on.  A refusal parented on the popup menu belongs to Swing's hidden frame
+     * station" asks to turn the power on.  A refusal parented on the popup menu belongs to Swing's hidden frame
      * and opens beneath the main window (Window Always on Top is the default).
      *
      * MUTATION: parent the refusal on the menu again, and this fails.
@@ -165,7 +165,7 @@ public class testWhereHisTrainsMayBeSent
 
             Components.press(destination(secondary, offered.get(0)));
 
-            String refusal = I18n.t("autolayout.ui.powerOnToStart");
+            String refusal = I18n.t("autolayout.ui.confirmPowerOnToStart");
 
             JOptionPane said = Questions.awaitPane(null, 10000);
 

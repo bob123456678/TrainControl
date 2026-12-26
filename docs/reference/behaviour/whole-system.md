@@ -276,7 +276,13 @@ An attempt the power cut does not count against a timetable's entry as a refusal
 (`testPowerCutsDoNotEndAReturnHomeLeg`). A journey that has set off is not touched. The power reads on until the Central
 Station says otherwise (at start-up, and always in a simulation without Echo Sent Commands), so a state nobody has
 reported never holds a run. Instant Stop is a halt, not a power cut, and autonomy runs on through it (OB-251). A hand
-send is not waited for: the send gate refuses it while the power is off.
+send is not waited for. Start, Execute Timetable, Return Home and a hand send pressed while the power is off, and refused
+for nothing else, offer to turn it on (`TrackPower`), after the door's own refusals and questions: after the yes the power
+is sent, and once the station confirms it the press is made again from its start, so all but a question already answered is
+asked as it is then. If the station does not confirm within 2 s, or another configuration was loaded meanwhile, that is
+said and nothing starts. Until then the start is pending, as a pressed Start is (OB-615): the run doors are grayed, and a
+Graceful Stop, a power cut or the exit drops it without a word. Only Return Home's plan is worked out after the power is on.
+`ui.testStartingWithThePowerOff`,
 `core.testATrainIsDispatchedOnce.testAutonomySendsNothingWhileThePowerIsOff`,
 `testATimetableStartsNothingWhileThePowerIsOff`.
 

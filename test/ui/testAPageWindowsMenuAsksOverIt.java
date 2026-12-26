@@ -577,12 +577,12 @@ public class testAPageWindowsMenuAsksOverIt
     }
 
     /**
-     * Start with the power gone off since the menu opened says so over the window, and starts nothing.
+     * Start with the power gone off since the menu opened asks over the window to turn it on, and Cancel starts nothing.
      *
-     * MUTATION: `this` for `dialogParent()` at the message in `refusedToSendATrain`, and it hangs off the main window.
+     * MUTATION: `ui` for `ui.dialogParent()` in `RunGates.refusedToSendATrain`, and it hangs off the main window.
      */
     @Test
-    public void testStartWithThePowerOffSaysSoOverTheWindow() throws Exception
+    public void testStartWithThePowerOffAsksOverTheWindow() throws Exception
     {
         stands(mainA);
 
@@ -596,9 +596,59 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTrue(model.waitForPowerState(false, PATIENCE_MS), "precondition: the power did not go off");
 
-            Questions.assertSaid(messageFrom(start), window, I18n.t("autolayout.ui.powerOnToStart"));
+            String on = I18n.t("layout.ui.optionTurnPowerOnAndProceed");
+            String cancel = I18n.t("ui.cancel");
 
-            assertFalse(railway().isAutoRunning(), "a refused Start started");
+            Questions.assertAsked(Menus.choose(start, message -> Answering.press(cancel), 1).get(0), window,
+                I18n.t("layout.ui.dialogPleaseConfirm"), I18n.t("autolayout.ui.confirmPowerOnToStart"),
+                JOptionPane.QUESTION_MESSAGE, on, on, cancel);
+
+            assertFalse(railway().isAutoRunning() || model.getPowerState(), "Cancel started, or turned the power on");
+        }
+    }
+
+    /**
+     * What follows the yes to the power stays over the window that asked: the word that the station did not confirm it,
+     * and the pressed door's own refusal, an editor on its way since.
+     *
+     * MUTATION: in `RunGates.offerThePower`, press the door without `pressFromWindow`, and both hang off the main window.
+     */
+    @Test
+    public void testWhatFollowsTheYesToThePowerIsOverTheWindow() throws Exception
+    {
+        stands(mainA);
+
+        final String on = I18n.t("layout.ui.optionTurnPowerOnAndProceed");
+
+        try
+        {
+            for (Window window : bothWindows())
+            {
+                for (boolean confirms : new boolean[] {false, true})
+                {
+                    MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+                    powerOn();
+                    JMenuItem start = startIn(window);
+                    model.stop();
+                    assertTrue(model.waitForPowerState(false, PATIENCE_MS), "precondition: the power did not go off");
+                    MarklinControlStation.DEBUG_SIMULATE_PACKETS = confirms;
+                    model.setSentMessageObserver(sent -> MainWindow.setEditorOnItsWay(ui, confirms));
+
+                    Questions.assertSaid(Menus.choose(start, message -> message.equals(I18n.t(
+                        "autolayout.ui.confirmPowerOnToStart")) ? Answering.press(on) : null, 2).get(1), window,
+                        I18n.t(confirms ? "autosetup.ui.menuEditorOpen" : "autolayout.ui.errorPowerNotConfirmed"));
+                    assertFalse(railway().isAutoRunning(), "the refused start ran");
+
+                    model.setSentMessageObserver(null);
+                    MainWindow.setEditorOnItsWay(ui, false);
+                }
+            }
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            MainWindow.setEditorOnItsWay(ui, false);
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
         }
     }
 

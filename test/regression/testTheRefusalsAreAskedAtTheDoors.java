@@ -113,7 +113,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     private static final String SETUP = "refuseWhileARunHoldsTheSetup(";
 
     /**
-     * The one gate every door that sends a train asks: the editor, the setup and the power, in `whyNoTrainMayBeSent`.
+     * The one gate every door that sends a train asks: the editor and the setup, in `whyNoTrainMayBeSent`, then the power.
      */
     private static final String GATE = "refusedToSendATrain(";
 
@@ -274,19 +274,24 @@ public class testTheRefusalsAreAskedAtTheDoors
      * doors in the other two files send through the one door that asks it. The editor is asked as one open OR on its
      * way: Edit Layout posts the editor's build, and a send queued ahead of it would find no editor and run under it.
      *
-     * MUTATION: take any of the three out of `whyNoTrainMayBeSent` (the editor through `whyEditingHoldsARun`), or send from a hand door past the one door, and
-     * this fails.
+     * MUTATION: take the editor (through `whyEditingHoldsARun`) or the setup out of `whyNoTrainMayBeSent`, or the power
+     * out of `refusedToSendATrain`, or send from a hand door past the one door, and this fails.
      */
     @Test
     public void testTheOneGateAsksTheEditorTheSetupAndThePower() throws Exception
     {
         String gate = code("static String whyNoTrainMayBeSent(TrainControlUI ui");
 
-        for (String asked : new String[] {"whyEditingHoldsARun(ui)", "whyAutonomyStartIsRefused()", "whyAHandSendIsRefused()",
-            "getPowerState()"})
+        for (String asked : new String[] {"whyEditingHoldsARun(ui)", "whyAutonomyStartIsRefused()", "whyAHandSendIsRefused()"})
         {
             assertTrue(gate.contains(asked), "the one gate every sending door asks no longer asks " + asked);
         }
+
+        // The power last, as a question: whoever is refused for another reason is not offered it
+        String door = code("static boolean refusedToSendATrain(TrainControlUI ui");
+
+        assertTrue(door.indexOf("whyNoTrainMayBeSent(") > 0 && door.indexOf("whyNoTrainMayBeSent(") < door.indexOf("getPowerState()"),
+            "the one gate no longer asks the power after the rest");
 
         assertTrue(code("static String whyEditingHoldsARun(TrainControlUI ui").contains("anEditorIsOpenOrOnItsWay()"),
             "the gate's editing question no longer asks anEditorIsOpenOrOnItsWay()");
@@ -404,10 +409,10 @@ public class testTheRefusalsAreAskedAtTheDoors
         // Over the whole program's code.
         String source = SourceOf.allCode();
 
-        // One of each occurrence is the declaration of the method itself (`refuseWhileAutonomyRunning`'s is `RunGates`').
+        // One of each occurrence is the declaration of the method itself (`RunGates`' for two of them).
         // The rest that are no door: each interface's bodiless line (`ManualSync.Main` and the FR-259 ones), and the
-        // window's one-line delegator to `RunGates` (its declaration and its one call); `apply`, which calls it, is a door.
-        int seam = 2 + interfaceLines(source, EDITOR) + interfaceLines(source, AUTONOMY) + interfaceLines(source, GATE);
+        // window's two one-line delegators to `RunGates` (a declaration and a call each); `apply`, which calls one, is a door.
+        int seam = 4 + interfaceLines(source, EDITOR) + interfaceLines(source, AUTONOMY) + interfaceLines(source, GATE);
         int asked = occurrences(source, EDITOR) - 1 + occurrences(source, AUTONOMY) - 1 - seam
             + occurrences(source, GATE) - 1;
 

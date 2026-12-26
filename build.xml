@@ -780,6 +780,7 @@
         <test-one-class class="testTheDiagramMenuOpensAtOnce"/>
         <test-one-class class="testAHeldFileKeepsThePagesSettings"/>
         <test-one-class class="testTheLogDuringARun"/>
+        <test-one-class class="testStartingWithThePowerOff"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

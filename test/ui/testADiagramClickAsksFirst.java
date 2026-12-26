@@ -204,7 +204,7 @@ public class testADiagramClickAsksFirst
     /**
      * Turn Power On & Proceed sends the power on first, then throws the turnout.
      *
-     * MUTATION: drop `tcUI.getModel().go()` from the worker and the power stays off.
+     * MUTATION: drop `model.go()` from `TrackPower.turnOn` and `turnOnToSwitch` and the power stays off.
      */
     @Test
     public void testTurnPowerOnAndProceedDoesBoth() throws Exception
