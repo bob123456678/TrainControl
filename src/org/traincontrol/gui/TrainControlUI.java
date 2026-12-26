@@ -3191,8 +3191,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 if (!railway.journeys().executePathByHand(path, train, train.getPreferredSpeed(), answered, stopsAtClick))
                 {
-                    SwingUtilities.invokeLater(() ->
-                        JOptionPane.showMessageDialog(stillShowing(asked), I18n.t("autolayout.ui.autoFailedCheckLog")));
+                    final String refused = railway.routes().whyRefused();
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), refused));
                 }
             }
             finally

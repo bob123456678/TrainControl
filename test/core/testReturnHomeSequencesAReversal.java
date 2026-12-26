@@ -87,7 +87,7 @@ public class testReturnHomeSequencesAReversal
             "the two legs together were accepted as one path, so this fixture does not reproduce "
             + "the thing it is about - one switch asked for two settings on one route");
 
-        assertTrue(String.valueOf(Layout.getLastError()).toLowerCase().contains("conflicting"),
+        assertTrue(support.LogTap.says(String.valueOf(Layout.getLastError()), "autolayout.errorConflictingAccessoryCommands"),
             "the single path was refused, but for some other reason than the switch conflict - so "
             + "the fixture is what is wrong here, not the planner: " + Layout.getLastError());
 

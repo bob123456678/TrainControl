@@ -280,7 +280,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private Set<Integer> mixedAddresses = Collections.emptySet();
     
     // Automation controller
-    private Layout autoLayout;
+    private volatile Layout autoLayout;
     
     // Number of network messages processed
     private int numMessagesProcessed = 0;
@@ -327,19 +327,26 @@ public class MarklinControlStation implements ViewListener, ModelListener
      * comes, so two seconds never trips on a busy station and costs only a pause when it is off.
      */
     public static final long POWER_STATE_TIMEOUT = 2000;
+    private static final Map<String, Long> ERROR_LAST_AT = new java.util.concurrent.ConcurrentHashMap<>();
     // DAEMONS.  These serve inbound CAN messages and have no meaning without the application they serve,
     // but the default factory makes ordinary threads, which would outlive every caller and keep the JVM up.
     /**
-     * Where a task that ended in an error nobody caught is reported, for the pools' thread factories: the stack trace
-     * on stderr, as the JVM's own handler prints it, and a line in the log window naming the thread, through the
-     * station started last (the Logger alone when none has started).
+     * Where an error nobody caught is reported, for the pools' threads and, in the program, for every other: the stack
+     * trace on stderr, as the JVM's own handler prints it, and a line in the log window naming the thread, through the
+     * station started last (the Logger alone when none has started).  Not again for the same kind from the
+     * same line within a second: drawing the log may be what fails (OB-792).
      */
     public static final Thread.UncaughtExceptionHandler THREAD_ERRORS = (thread, error) ->
     {
         System.err.print("Exception in thread \"" + thread.getName() + "\" ");
         error.printStackTrace();
 
-        logThroughLatest(I18n.f("error.uncaughtInThread", thread.getName(), error), Level.SEVERE);
+        final String fault = error.getClass() + Arrays.toString(Arrays.copyOf(error.getStackTrace(), 1));
+        final Long before = ERROR_LAST_AT.put(fault, System.nanoTime());
+        if (before == null || System.nanoTime() - before >= 1_000_000_000L)
+        {
+            logThroughLatest(I18n.f("error.uncaughtInThread", thread.getName(), error), Level.SEVERE);
+        }
     };
 
     /** The station started last, which `THREAD_ERRORS` and `logThroughLatest` report through. */
@@ -3241,6 +3248,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             // Shut down, or stuck: waiting longer would hold new trips for ever
         }
+    }
+
+    /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */
+    void logEcho(boolean changed, java.util.function.Predicate<RunControl> onATrip, String key, Object... args)
+    {
+        final Layout layout = this.autoLayout;
+        if (changed || this.debug || layout == null || !onATrip.test(layout.runs())) this.logf(key, args);
+        // What the station changes next is new, though it reads like the line before
+        else this.lastMessage = null;
     }
 
     /**

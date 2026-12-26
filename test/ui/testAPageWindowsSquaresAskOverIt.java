@@ -466,7 +466,7 @@ public class testAPageWindowsSquaresAskOverIt
      * A platform's signal saved under its other name ("Switch 40" for "Signal 40") still protects it: over a standing
      * train a click that sets it green asks first, and a route that would is held; Cancel at each leaves it red.
      *
-     * MUTATION: drop `named != null && named.equals(accessory)` in `PathLocks.isProtectedBy`, and neither door asks.
+     * MUTATION: drop `named != null && named.equals(accessory)` in `PathLocks.names`, and neither door asks.
      */
     @Test
     public void testASignalSavedUnderItsOtherNameIsStillAskedAbout() throws Exception

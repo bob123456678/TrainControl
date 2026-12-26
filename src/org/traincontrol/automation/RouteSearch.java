@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.logging.Level;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
@@ -223,6 +224,8 @@ public final class RouteSearch
 
     /** This thread's last refusal: `lastError` is every train's (OB-776). */
     final ThreadLocal<String> whyRefused = new ThreadLocal<>();
+    /** The level a timetable's entry says it at. */
+    final ThreadLocal<Level> refusedAt = new ThreadLocal<>();
 
     /**
      * Records why a path was refused, and optionally says so in the log.
@@ -238,6 +241,29 @@ public final class RouteSearch
         {
             owner.control.logf("autolayout.errorLocomotivePathInvalid", loc.getName(), message, owner.pathToString(path));
         }
+    }
+
+    /** Why this thread's last dispatch was refused, ready to show. */
+    public String whyRefused()
+    {
+        return whyRefused.get();
+    }
+
+    /** Refuses a dispatch: answers false, its reason kept and logged. */
+    boolean notSent(Trip mine, String key, Object... args)
+    {
+        whyRefused.set(I18n.f(key, args));
+        logRefusal(mine, key, args);
+        return false;
+    }
+
+    /** Logs a refused dispatch; a timetable's entry says its reason itself, so its tries are a step (OB-785). */
+    void logRefusal(Trip mine, String key, Object... args)
+    {
+        Level level = I18n.levelOf(key) == Level.INFO ? Level.WARNING : Level.SEVERE;
+        // Waiting for track, or for its own train's earlier trip, is no fault
+        refusedAt.set(key.equals("autolayout.log.notSent") || key.equals("autolayout.errorLocomotiveBusy") ? Level.INFO : level);
+        if (!mine.ofATimetable || owner.control.isDebug()) owner.control.logf(level, key, args);
     }
 
     /** logPathError, then false: each refusal in isPathClear is one `return refuse(...)`. */
@@ -305,6 +331,21 @@ public final class RouteSearch
     {
         return whySwitchedOffAlong(path) == null && stopOnlyStationRunThrough(path) == null
             && previewConfiguration(path).configIsValid;
+    }
+
+    /** Whether this train could not take the route on empty track: barred, too long, or a switch needed two ways. */
+    boolean isNeverOpenTo(List<Edge> path, Locomotive loc, OnePass pass)
+    {
+        Map<String, Accessory.accessorySetting> commands = new HashMap<>();
+
+        for (Edge e : path)
+        {
+            commands = HomeStaging.withCommandsOf(e, commands);
+
+            if (commands == null || owner.journeys().barsPassing(e.getStart(), loc)) return true;
+        }
+
+        return whySwitchedOffAlong(path) != null || whyItCannotFit(path, loc, pass) != null;
     }
 
     /** The sentence for a route refused at a stop-only station (FR-111). */
@@ -564,7 +605,7 @@ public final class RouteSearch
         if (!validity.configIsValid)
         {
             return refuse(loc, path, logFailures, validity.errorMessage != null ? validity.errorMessage
-                : I18n.f("autolayout.errorConflictingAccessoryCommands", validity.invalidConfigs.toString()));
+                : I18n.f("autolayout.errorConflictingAccessoryCommands", String.join(", ", validity.invalidConfigs)));
         }
 
         return true;
@@ -624,7 +665,10 @@ public final class RouteSearch
 
             visited.add(point);
 
-            for (Edge next : owner.getNeighbors(point))
+            // By name, not shuffled: Why Not Moving? names what is on the route found (OB-786).
+            List<Edge> onward = owner.getNeighbors(point);
+            onward.sort(java.util.Comparator.comparing(Edge::getName));
+            for (Edge next : onward)
             {
                 if (next.getEnd().equals(end))
                 {
@@ -826,23 +870,11 @@ public final class RouteSearch
                 if (loc.equals(start.getCurrentLocomotive()))
                 {
                     final Point from = owner.journeys().setsOffFrom(start, loc);
+                    final OnePass pass = new OnePass(loc);
                     // The same block rule as above - a copy of an occupied square is occupied.
-                    routesFrom(from, goingHome, end -> end.getBlockLocomotive() == null,
-                        path -> this.isPathClear(path, loc, false, false, goingHome, new OnePass(loc)), path ->
+                    routesFrom(from, goingHome, uniqueDest, end -> end.getBlockLocomotive() == null,
+                        path -> this.isPathClear(path, loc, false, false, goingHome, pass), path ->
                         {
-                            // Only return unique starts and ends
-                            if (uniqueDest)
-                            {
-                                for (List<Edge> e : output)
-                                {
-                                    if (e.get(0).getStart().equals(from)
-                                        && e.get(e.size() - 1).getEnd().equals(path.get(path.size() - 1).getEnd()))
-                                    {
-                                        return false;
-                                    }
-                                }
-                            }
-
                             output.add(path);
 
                             return false;
@@ -858,9 +890,10 @@ public final class RouteSearch
 
     /**
      * getPossiblePaths' search from one start: every route to every other station `ends` accepts, the alternatives
-     * too, each `clear` accepts handed to `take` until it answers true.  Returns whether it did.
+     * too, each `clear` accepts handed to `take` until it answers true; with `oneEach` no more than one to a station,
+     * whose others are then not searched for (OB-787).  Returns whether it did.
      */
-    private boolean routesFrom(Point start, boolean goingHome, java.util.function.Predicate<Point> ends,
+    private boolean routesFrom(Point start, boolean goingHome, boolean oneEach, java.util.function.Predicate<Point> ends,
         java.util.function.Predicate<List<Edge>> clear, java.util.function.Predicate<List<Edge>> take, String asking)
     {
         for (Point end : new ArrayList<>(owner.points.values()))
@@ -876,7 +909,11 @@ public final class RouteSearch
                 {
                     path = this.bfs(start, end, seenPaths, false, goingHome);
 
-                    if (path != null && clear.test(path) && take.test(path)) return true;
+                    if (path != null && clear.test(path))
+                    {
+                        if (take.test(path)) return true;
+                        if (oneEach) break;
+                    }
                     if (path != null) seenPaths.add(path);
                 } while (path != null);
             }
@@ -899,7 +936,7 @@ public final class RouteSearch
         java.util.function.Predicate<List<Edge>> wanted)
     {
         // The train stands on its own square, so no copy of that is an end, as getPossiblePaths finds it occupied
-        return routesFrom(start, false, ends.and(end -> !end.isSamePlaceAs(start)), this::isClearByStandingRules,
+        return routesFrom(start, false, false, ends.and(end -> !end.isSamePlaceAs(start)), this::isClearByStandingRules,
             wanted, Layout.placeNameOf(start));
     }
 

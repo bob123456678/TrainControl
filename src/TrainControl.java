@@ -19,6 +19,9 @@ public class TrainControl
         // Before AWT starts; not in `init`, as an API program's own windows stay as they are (OB-793)
         org.traincontrol.gui.widgets.ApplicationLook.letWindowsEnlarge();
 
+        // Into the log too (OB-792)
+        Thread.setDefaultUncaughtExceptionHandler(org.traincontrol.marklin.MarklinControlStation.THREAD_ERRORS);
+
         try
         {
             boolean simulate = (args.length >= 3);

@@ -164,7 +164,7 @@ These are the [autonomy settings](Automation.md#autonomy-settings) of the config
 
 | Call on `setup` | What it sets |
 | --- | --- |
-| `setMaxDelay(10)`, `setMinDelay(2)` | How long a train waits before it leaves again, in seconds.  The minimum can't be above the maximum, so to raise both, set the maximum first.  Use a minimum of at least 1, or a waiting train may never get its turn |
+| `setMaxDelay(10)`, `setMinDelay(2)` | How long a train waits before it leaves again, in seconds.  The minimum can't be above the maximum, so to raise both, set the maximum first. |
 | `setDefaultLocSpeed(40)` | The speed of locomotives without a preferred speed, from 1 to 100 |
 | `setPreArrivalSpeedReduction(50)` | The speed on the approach, from 1 to 100 percent of the train's speed |
 | `setMaxActiveTrains(3)` | How many trains may run at once, or 0 for no limit |
@@ -506,7 +506,7 @@ If you want to try this out for yourself, be sure to change the locomotive names
 A few additional notes:
 * Each locomotive must already be set to go in the direction modeled in the graph (i.e., forward).  You can also set this in the code by calling `Locomotive.setDirection`.
 * `layout.stopLocomotives()` lets each train finish its journey and then stops.  `layout.stopEveryTrainWhereItIs()` stops them all at once.  Each train then still holds its route.  To go on, call `layout.runs().endTheStoppedJourneys()` and wait until `layout.isRunning()` is `false`.  Each train then counts as standing at the last point it passed.  If that is not a station, send it on with `executePath`, as `runLocomotives` starts trains only from stations.
-* `layout.setMaxDelay(10)` and `layout.setMinDelay(2)` set how long a train waits before it leaves again, in seconds (default 1 to 5).  To raise both, set the maximum first.  Use a minimum of at least 1, or a waiting train may never get its turn.
+* `layout.setMaxDelay(10)` and `layout.setMinDelay(2)` set how long a train waits before it leaves again, in seconds (default 1 to 5).  To raise both, set the maximum first.
 * Upon reaching the second-to-last point in its path, each locomotive's speed is halved to make for a more natural stop.  Change this with `layout.setPreArrivalSpeedReduction` (default 0.5, or 50%.  Above 0 and up to 1.00, where 1.00 means no reduction).  The more S88's you have, the better!
 
 ### Improving the layout
