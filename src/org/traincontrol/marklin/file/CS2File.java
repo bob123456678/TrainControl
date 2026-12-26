@@ -1779,7 +1779,7 @@ public final class CS2File
                                         r.setTriggerType(MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR);
                                     }
 
-                                    if (2 == item.getInt("mode"))
+                                    if (2 == item.optInt("mode"))
                                     {
                                         // This value indicates that the route will automatically fire
                                         // As this would duplicate functionality with the CS3, we leave it disabled

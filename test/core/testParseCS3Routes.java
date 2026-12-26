@@ -483,6 +483,18 @@ public class testParseCS3Routes
     }
 
     /**
+     * A sensor item without `mode`, which only says whether the station itself fires the route, costs no route (OB-830).
+     *
+     * MUTATION: in `CS2File.parseRoutesCS3`, read `mode` with `getInt`.
+     */
+    @Test
+    public void testASensorWithoutItsModeKeepsTheRoute() throws Exception
+    {
+        assertEquals(described(commandsOf("{\"typ\":\"s88\",\"id\":\"7\"},{\"typ\":\"mag\",\"magnetartikel\":\"2\"}",
+            parseJSONArray(fetchURL(cs3_mags)))), "2 true 0");
+    }
+
+    /**
      * Where no item of the whole answer has `magnetartikel`, it is id 0 unless the item carries a key not known here:
      * then the key was renamed, and the item is left out.
      *

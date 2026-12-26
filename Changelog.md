@@ -89,6 +89,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where your layout was gone when you chose `Switch to Central Station Layout` in the `Layouts` menu and pressed `Close` on the `Sync failed` message.
             - Fixed a bug where the track diagram kept old switch addresses and protocols when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout`.
             - Fixed a bug where a route left out the switch or signal at address 1 when it was imported from a CS3.
+            - Fixed a bug where a route could be missing when its sensor had no mode on the CS3.
             - Fixed a bug where `Sync Database w/ Central Station` said everything matched when pages had been added, removed or renamed.
             - Fixed a bug where no message appeared when an automatic sync failed after you changed a route or a locomotive.
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.

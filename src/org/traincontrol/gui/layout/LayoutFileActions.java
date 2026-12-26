@@ -611,10 +611,7 @@ public final class LayoutFileActions
         this.ui.countRefresh(1);
     }
 
-    /**
-     * Tells the setup the page ids just written, with the page just made, which is not loaded yet, or null.  A page that
-     * was not read stays out, as in `AutonomySession.open`.
-     */
+    /** Tells the setup the page ids just written, a page just made (or null) too; an unreadable page stays out. */
     private void readTheIdsJustWritten(AutonomySession session, String made) throws java.io.IOException
     {
         Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
