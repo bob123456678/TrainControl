@@ -1281,6 +1281,8 @@ public class testMessageBundles
             { "autosetup.ui.tooltipNeedsLocalLayout", "ui.main.toolbar.layouts", "ui.main.toolbar.downloadCSLayout" },
             { "autosetup.ui.labelLocomotiveExclusionsAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichBlack" },
             { "autosetup.ui.labelLocomotivesAllowedAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichWhite" },
+            { "autosetup.ui.infoResumeFailed", "autosetup.ui.colWarnings" },
+            { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
             { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
             { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
         };
