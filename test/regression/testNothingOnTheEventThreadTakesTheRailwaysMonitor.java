@@ -358,6 +358,39 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /**
+     * No block on the trains' lock asks the railway for its monitor: a running train takes that lock at every sensor,
+     * and would wait there for as long as another train's switches take (OB-778).
+     *
+     * MUTATION: in any block on `activeLocomotives`, call `owner.getHomeStations()` or take `synchronized (owner)`.
+     */
+    @Test
+    public void testNoBlockOnTheTrainsLockTakesTheMonitor()
+    {
+        Pattern taken = Pattern.compile("synchronized\\s*\\(\\s*(?:owner|this)\\s*\\)|\\b(?:"
+            + String.join("|", doorsOntoTheMonitor()) + ")\\s*\\(");
+        List<String> parts = new ArrayList<>(Arrays.asList(ITS_PARTS)), nested = new ArrayList<>();
+        parts.add(LAYOUT);
+        int blocks = 0;
+
+        for (String part : parts)
+        {
+            String code = SourceOf.codeOf(part);
+            Matcher block = Pattern.compile("synchronized\\s*\\(\\s*(?:owner|this)\\.activeLocomotives\\s*\\)").matcher(code);
+
+            for (; block.find(); blocks++)
+            {
+                int open = code.indexOf('{', block.end());
+                Matcher asked = taken.matcher(code.substring(open, SourceOf.closing(code, open)));
+
+                while (asked.find()) nested.add(SourceOf.memberAround(code, block.start()) + ": " + asked.group());
+            }
+        }
+
+        assertTrue(blocks >= 9, "only " + blocks + " blocks on the trains' lock were found; there were nine");
+        assertTrue(nested.isEmpty(), "the railway's monitor is asked for with the trains' lock held: " + nested);
+    }
+
+    /**
      * The narrow tripwire this generalizes is gone: two guards for one rule come to disagree.
      */
     @Test

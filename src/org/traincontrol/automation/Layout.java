@@ -207,6 +207,8 @@ public class Layout
         
     // List of all / active locomotives
     private final Set<Locomotive> locomotivesToRun;
+    /** Its monitor and the railway's are never held together (OB-778): a running train needs this one at each sensor,
+     * and a dispatch holds the railway's for as long as it sets switches. */
     final Map<Locomotive, List<Edge>> activeLocomotives;
 
     /** Each train's trip, from the claim on its route, before activeLocomotives has it, until `Journeys.endTrip`. */
@@ -1011,8 +1013,8 @@ public class Layout
      * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
      * counts a stop, which every journey checks around each speed it writes (`RunControl.drive`).
      *
-     * Takes only `stopLock`, never the journeys' lock or this monitor: an arrival holds the journeys' lock while it
-     * waits for this monitor, so taking either here deadlocks.  The event thread calls it.
+     * Takes only `stopLock`, never the journeys' lock or this monitor, which a dispatch holds for seconds: the event
+     * thread calls it.
      */
     public void stopEveryTrainWhereItIs()
     {
