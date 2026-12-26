@@ -94,9 +94,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where `Power OFF` and `ON` were not the same height in the main window at most display scales.
             - Fixed a bug where the main window was cut off when Windows was set to a scale above 125% on Java 8.  Windows now enlarges all of TrainControl evenly.
             - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
-            - Fixed a bug where the message did not say which numbers are allowed when you entered an arrival speed or a locomotive address that is out of range.
-            - Fixed a bug where `Bulk Enable` and `Bulk Disable` said that they change every route, in Danish and Dutch, on the `Routes` tab.
             - Fixed a bug where some tooltips and a `Help` menu item were shown in English in every language in the main window.
+            - Improved input validation on arrival speeds and locomotive addresses.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -154,7 +153,6 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a station kept the direction of a deleted locomotive when you discarded changes in the track diagram editor.
             - Fixed a bug where TrainControl used more and more memory when you opened and closed track diagram windows.
             - Fixed a bug where track diagram symbols that TrainControl does not support were saved one square off when you had undone a shift in the track diagram editor.
-            - Fixed a bug where `Clear Diagram` asked whether to delete everything on the track diagram, when it clears only the page you are on, in the track diagram editor.
     - Notes
         - For developers: some public methods outside the documented Java API moved or changed, and code that used them must be updated.  Many methods of `Layout` are now in its parts: `runs()`, `journeys()`, `standingTrains()`, `timetable()`, `routes()`, `locks()`, `fit()` and `explanations()`, such as `layout.runs().stopGracefully()`.  `Preference` is now in `org.traincontrol.util`, `ViewListener` has a new method, `MarklinLocomotiveCsv.read` and `CSDetect.detectCentralStation` take one more argument, and `addTile` takes a `DeviceTile`.  Some methods of `TrainControlUI` are no longer public.
 * v3.1.7 [12/09/2026]

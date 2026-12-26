@@ -1278,6 +1278,7 @@ public class testMessageBundles
             { "autosetup.ui.labelLocomotiveExclusionsAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichBlack" },
             { "autosetup.ui.labelLocomotivesAllowedAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichWhite" },
             { "autosetup.ui.infoResumeFailed", "autosetup.ui.colWarnings" },
+            { "autolayout.ui.confirmCannotBeHomeHere", "autosetup.ui.stationWhich" },
             { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
             { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
             { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
@@ -1299,6 +1300,37 @@ public class testMessageBundles
         }
 
         assertTrue(wrong.isEmpty(), "a sentence names a control in other words than the control: " + wrong);
+    }
+
+    /**
+     * What to do about one situation is said alike wherever it is met, in every language: the last sentence of each pair
+     * is the same (OB-788, OB-789).
+     *
+     * MUTATION: put back "Click the count at the top of the track diagram to see them." in the English
+     * autosetup.ui.errorCannotBuildDetail, or "so the route would not run" in route.ui.testConditionsNotMet, and this fails.
+     */
+    @Test
+    public void testOneRemedyIsSaidAlike() throws Exception
+    {
+        String[][] alike =
+        {
+            { "autosetup.ui.errorCannotBuildDetail", "autolayout.ui.errorCannotStartWithErrors" },
+            { "autolayout.ui.errorCannotEditMultiUnitsWhileRunning", "autolayout.ui.errorCannotEditLocomotivesWhileRunning" },
+            { "ui.main.errorNoEditsWhileRunning", "autolayout.ui.errorCannotEditLocomotivesWhileRunning" },
+            { "route.ui.testConditionsNotMet", "route.ui.testConditionsMet" }
+        };
+
+        for (File bundle : SourceOf.bundles()) for (String[] pair : alike)
+        {
+            assertEquals(lastSentence(bundle, pair[0]), lastSentence(bundle, pair[1]), bundle.getName() + " words " + pair[0]
+                + " and " + pair[1] + " in two ways");
+        }
+    }
+
+    private static String lastSentence(File bundle, String key) throws Exception
+    {
+        String text = SourceOf.messagesOf(bundle).getProperty(key);
+        return text.substring(text.lastIndexOf(". ") + 1).trim();
     }
 
     /**

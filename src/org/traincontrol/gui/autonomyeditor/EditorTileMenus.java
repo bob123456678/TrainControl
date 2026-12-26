@@ -769,7 +769,7 @@ final class EditorTileMenus
     }
 
     /**
-     * The station menu's items about the train standing here (FR-181): Change Direction, Change Arrived From and, where
+     * The station menu's items about the train standing here (FR-181): Change Direction, Change Arrival Side and, where
      * there is a choice, how far back the tail reaches.  Built once, here, for both surfaces (OB-348).
      * @return whether a locomotive stands here, so anything was added
      */
@@ -872,7 +872,7 @@ final class EditorTileMenus
         return buildArrivedFromMenu(target);
     }
 
-    /** "Change Arrived From (currently East)", or without the side where none is recorded. */
+    /** "Change Arrival Side (now East)", or without the side where none is recorded. */
     private static String changeArrivedFromLabel(String recorded)
     {
         return recorded == null ? I18n.t("autosetup.ui.menuChangeArrivedFromUnknown")

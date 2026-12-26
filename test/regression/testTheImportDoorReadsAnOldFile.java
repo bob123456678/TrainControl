@@ -1523,7 +1523,7 @@ public class testTheImportDoorReadsAnOldFile
             assertTrue(anEditIsDeclined(ui), "the flag came down, though the edit it guards still waits");
 
             assertFalse(LogTap.logged().substring(logFrom).contains(I18n.f("autosetup.ui.infoResumeFailed", inUse)), "the log"
-                + " says " + inUse + " could not be loaded at startup, about a load nobody made at start-up (RLV7-C4)");
+                + " says " + inUse + " could not be loaded, about a load nobody made at start-up (RLV7-C4)");
         }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 

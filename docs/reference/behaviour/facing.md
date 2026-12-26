@@ -44,7 +44,7 @@ offered. Such a square with more than one way out is one copy per way out; with 
 
   `core.testACurvedPlatformRecordsASideTheBuildUses`, on the `curve-into-platform` scenario with a straight platform
   as the control.
-- It can be **set** afterwards with **Change Arrived From (currently ...)** on the station's menu, beside Change Direction,
+- It can be **set** afterwards with **Change Arrival Side (now ...)** on the station's menu, beside Change Direction,
   in the editor and on the track diagram, from the one builder (`EditorTileMenus.addFacingItems`), so the editor never
   has a setting the viewer has not (FR-181).
 - **The sides offered are the ones the BUILD splits on**, not the compass direction of the neighboring point: a reduced
