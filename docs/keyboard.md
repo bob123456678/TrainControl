@@ -106,10 +106,10 @@ Every key in TrainControl, window by window. The [Readme](../Readme.md#the-keybo
 * Trains and saving
     * Control+V (place the locomotive selected in the main window on the hovered station)
     * Delete (take the train off the hovered station)
-    * Control+Enter (save changes; also works in Locomotive Settings, the route editor and Station Settings)
+    * Control+Enter (save changes)
 * What is shown
     * Control+G (show track lengths)
-    * Control+L (step through the station caption options)
+    * Control+L (go to the next choice under `Station Labels`)
     * Control+D (show address labels)
     * Control+K (show the grid)
 * Moving around
@@ -125,3 +125,25 @@ Every key in TrainControl, window by window. The [Readme](../Readme.md#the-keybo
 * Control+X (pick up the train standing there)
 * Control+V (put it, or the locomotive selected in the main window, down)
 * Delete (take the train off)
+
+## Route editor
+
+* The list of commands or conditions you clicked in
+    * Alt+up/down arrow (move the selected rows up/down)
+    * Delete (delete the selected rows)
+    * Control+Z (undo)
+    * Control+Y (redo)
+* Conditions
+    * Control+G (put the selected conditions in a group of their own)
+    * Control+Shift+G (ungroup: move the selected group's conditions into the group around it)
+    * Control+Shift+S (split the group above the selected condition)
+* The window
+    * Control+Enter (save changes)
+    * Escape (cancel)
+
+## Other windows
+
+* Locomotive Settings: Control+Enter (save changes), Escape (cancel)
+* Station Settings: Control+Enter (done editing), Escape (close)
+* The list of locomotives: Escape (close)
+* The search box of the Log tab: Escape (clear)
