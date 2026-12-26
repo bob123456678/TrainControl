@@ -396,6 +396,37 @@ public class testTheLogDuringARun
     }
 
     /**
+     * A speed the station sets over each of the trip's own is logged every time, though it is the same one (OB-780).
+     *
+     * MUTATION: in `logEcho`, keep `lastMessage` when a line is left out; or count a speed as changed only from or to 0.
+     */
+    @Test(timeOut = 120000)
+    public void testAStationsSpeedIsLoggedEachTimeOnATrip() throws Exception
+    {
+        final MarklinLocomotive train = (MarklinLocomotive) mover;
+        final List<CS2Message> own = Collections.synchronizedList(new ArrayList<>());
+
+        railway.setMaxDelay(0);
+        model.debug(false);
+        model.setSentMessageObserver(m ->
+        {
+            CS2Message answer = new CS2Message(m.getCommand(), m.getHash(), true, m.getData());
+
+            if (m.extractUID() != train.getIntUID() || m.getCommand() != CS2Message.CMD_LOCO_VELOCITY || train.getSpeed() == 0) return;
+
+            own.add(answer);
+            train.parseMessage(answer);
+            train.parseMessage(Packets.speedEcho(train, 350));
+        });
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), train, 40,
+            Layout.ALWAYS_REVERSE, -1), "precondition: not sent by hand: " + LOGGED);
+
+        assertTrue(own.size() >= 2, "precondition: the trip sets its speed twice: " + own);
+        assertEquals(Collections.frequency(new ArrayList<>(LOGGED), line("loc.settingSpeed", train.getName(), 35)), own.size(),
+            "each speed the station set: " + LOGGED);
+    }
+
+    /**
      * What a trip commands changes nothing when it comes back, as the program has set its own state before it sends
      * (OB-780): a station that answers at once, before the setter returns, leaves no line outside debug mode.
      *

@@ -3255,6 +3255,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         final Layout layout = this.autoLayout;
         if (changed || this.debug || layout == null || !onATrip.test(layout.runs())) this.logf(key, args);
+        // What the station changes next is new, though it reads like the line before
+        else this.lastMessage = null;
     }
 
     /**
