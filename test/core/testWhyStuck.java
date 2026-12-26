@@ -1,16 +1,21 @@
 package core;
 
 import java.awt.MediaTracker;
+import java.io.File;
 import java.lang.reflect.Constructor;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import org.testng.annotations.AfterMethod;
@@ -18,16 +23,19 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.DestinationTable;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.DiskState;
 import support.Reflect;
 import support.TestStation;
 import support.TrackPlan;
@@ -838,5 +846,245 @@ public class testWhyStuck
         assertNotNull(info, "a card with a reason to hover for has no (i): resources/info.gif was not found");
         assertEquals(info.getImageLoadStatus(), MediaTracker.COMPLETE, "the (i) did not load");
         assertTrue(info.getIconWidth() > 0, "the (i) is empty");
+    }
+
+    /** Every reason given for this station, asked again and again: by autonomy and by hand, or by hand alone. */
+    private static Set<String> reasonsFor(Layout layout, String station, boolean onlyByHand)
+    {
+        Set<String> said = new TreeSet<>();
+
+        for (int i = 0; i < 40; i++)
+        {
+            said.add(layout.explainDestinations(train(), true).get(station));
+            if (!onlyByHand) said.add(layout.explainDestinations(train(), false).get(station));
+        }
+
+        return said;
+    }
+
+    /** Two ways from WSR A to WSR B: over WSR One, and over WSR Two and as many more as are named. */
+    private static Layout twoWays(int sensors, String... more) throws Exception
+    {
+        List<String> longer = new ArrayList<>(Arrays.asList("WSR A", "WSR Two"));
+        longer.addAll(Arrays.asList(more));
+        longer.add("WSR B");
+
+        Layout layout = TrackPlan.on(model, sensors).stations("WSR A", "WSR B").plain("WSR One", "WSR Two").plain(more)
+            .line("WSR A", "WSR One", "WSR B").line(longer.toArray(new String[0])).layout();
+        standAt(layout, "WSR A");
+
+        return layout;
+    }
+
+    /**
+     * No reason is in the program's words (OB-784): each sentence the route check, the length rules and the explanation
+     * can give.
+     *
+     * MUTATION: write "edge" for "track" in `autolayout.errorEdgeOccupied`.
+     */
+    @Test
+    public void testAReasonIsInPlainWords() throws Exception
+    {
+        ResourceBundle english = ResourceBundle.getBundle("org.traincontrol.resources.messages", Locale.ROOT);
+        Set<String> asked = new TreeSet<>(), found = new TreeSet<>();
+
+        for (String source : new String[] {"RouteSearch", "LayoutExplanations", "TrainFit"})
+        {
+            Matcher key = Pattern.compile("I18n\\.[ft]\\(\"(autolayout\\.[\\w.]+)\"").matcher(
+                DiskState.text(new File("src/org/traincontrol/automation/" + source + ".java")));
+            while (key.find()) asked.add(key.group(1));
+        }
+
+        // A caller's mistake, not a reason
+        asked.remove("autolayout.errorInvalidPointsSpecified");
+        assertTrue(asked.size() > 30, "precondition: the reasons were not found: " + asked);
+
+        for (String key : asked)
+        {
+            if (english.getString(key).matches("(?is).*\\b(edge|feedback|trainLength|intermediate|inactive|commands|non-station"
+                + "|disallowed|excludes)\\b.*")) found.add(key + "=" + english.getString(key));
+        }
+
+        assertTrue(found.isEmpty(), "reasons in the program's words: " + found);
+    }
+
+    /**
+     * Two ways as long as each other, each closed for its own reason, tell the same one every time, in both tiers; and so
+     * where neither can hold the train, at a station autonomy does not choose (OB-786).
+     *
+     * MUTATION: rank every route the same in `LayoutExplanations.rankOf`, and the last one searched tells.
+     */
+    @Test
+    public void testTheSameQuestionHasTheSameAnswer() throws Exception
+    {
+        Layout busy = twoWays(47700);
+        busy.getEdge("WSR One", "WSR B").setOccupied();
+        busy.getEdge("WSR Two", "WSR B").setOccupied();
+
+        assertEquals(reasonsFor(busy, "WSR B", false).toString(),
+            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSR One -> WSR B") + "]", "of two busy ways");
+
+        Layout tight = twoWays(47710);
+        train().setTrainLength(9);
+        tight.getPoint("WSR B").setAutoDestination(false);
+
+        for (String way : new String[] {"WSR One", "WSR Two"})
+        {
+            tight.getPoint(way).setReversing(true);
+            tight.getEdge("WSR A", way).setLength(2);
+        }
+
+        Set<String> said = reasonsFor(tight, "WSR B", false);
+        assertEquals(said.size(), 1, "of two ways too short: " + said);
+        assertTrue(said.toString().contains("WSR One"), "not the way by name first: " + said);
+    }
+
+    @DataProvider
+    public static Object[][] whatClosesAWayForGood()
+    {
+        return new Object[][] {{"out of service"}, {"closed to the train"}, {"a switch both ways"}, {"too short"}};
+    }
+
+    /**
+     * The way told of is the one that opens when the traffic has passed, not the shorter one this train never takes
+     * (OB-786).
+     *
+     * MUTATION: drop one of the clauses of `RouteSearch.isNeverOpenTo`, or the flag from `LayoutExplanations.rankOf`.
+     */
+    @Test(dataProvider = "whatClosesAWayForGood")
+    public void testTheReasonIsTheOneThatPasses(String closed) throws Exception
+    {
+        Layout layout = twoWays(47720, "WSR More");
+        layout.getEdge("WSR A", "WSR Two").setOccupied();
+        // The way that never opens is busy as well, so its settings must be asked
+        layout.getEdge("WSR One", "WSR B").setOccupied();
+
+        if (closed.equals("out of service")) layout.getPoint("WSR One").setActive(false);
+        else if (closed.equals("closed to the train")) layout.getPoint("WSR One").getExcludedLocs().add(train());
+        else if (closed.equals("too short"))
+        {
+            train().setTrainLength(9);
+            layout.getPoint("WSR One").setReversing(true);
+            layout.getEdge("WSR A", "WSR One").setLength(2);
+        }
+        else
+        {
+            String points = model.newSwitch(73, Accessory.accessoryDecoderType.MM2, false).getName();
+            layout.getEdge("WSR A", "WSR One").addConfigCommand(points, Accessory.accessorySetting.TURN);
+            layout.getEdge("WSR One", "WSR B").addConfigCommand(points, Accessory.accessorySetting.STRAIGHT);
+        }
+
+        assertEquals(reasonsFor(layout, "WSR B", true).toString(),
+            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSR A -> WSR Two") + "]", closed);
+    }
+
+    /**
+     * That a way reverses is said of the most direct one, whatever closes the longer one, and so at every ask (OB-786).
+     *
+     * MUTATION: sort the longest way first in `LayoutExplanations.rankOf`.
+     */
+    @Test
+    public void testAReversingWayIsNamedAsTheMostDirectOne() throws Exception
+    {
+        Layout layout = twoWays(47750, "WSR Also");
+        layout.getPoint("WSR One").setReversing(true);
+        layout.getPoint("WSR Two").getExcludedLocs().add(train());
+
+        assertEquals(layout.explainDestinations(train(), false).get("WSR B"), I18n.t("autolayout.why.throughReversing"));
+    }
+
+    /**
+     * A station that does not accept the train says that on the copy trains turn at as well, not that every train must
+     * turn there: its other copy lets them run on.
+     *
+     * MUTATION: ask `excludes` after the terminus in `LayoutExplanations.barredFromAutonomy`.
+     */
+    @Test
+    public void testAnExcludedTrainIsNotToldThatEveryTrainTurns() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47800).stations("WSX A", "WSX B", "WSX B turns")
+            .rail("WSX A", "WSX B").rail("WSX A", "WSX B turns").layout();
+        layout.getPoint("WSX B turns").setTerminus(true);
+        train().setReversible(false);
+
+        for (String copy : new String[] {"WSX B", "WSX B turns"})
+        {
+            layout.getPoint(copy).setBlock("WSX square");
+            layout.getPoint(copy).getExcludedLocs().add(train());
+        }
+        standAt(layout, "WSX A");
+
+        for (String copy : new String[] {"WSX B", "WSX B turns"})
+        {
+            assertEquals(layout.explainDestinations(train(), false).get(copy),
+                I18n.f("autolayout.why.excluded", train().getName()), copy);
+        }
+    }
+
+    /**
+     * Where only track no route may use leads there, past a terminus one way and a station trains must stop at the other,
+     * the same one is named each time (OB-786).
+     *
+     * MUTATION: take the sort out of `RouteSearch.bfs`.
+     */
+    @Test
+    public void testTheSameObstacleIsNamedOnTrackNoRouteMayUse() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47730).stations("WSO A", "WSO B", "WSO End", "WSO Stop")
+            .line("WSO A", "WSO End", "WSO B").line("WSO A", "WSO Stop", "WSO B").layout();
+        layout.getPoint("WSO End").setTerminus(true);
+        layout.getPoint("WSO Stop").setStopOnly(true);
+        standAt(layout, "WSO A");
+
+        assertEquals(reasonsFor(layout, "WSO B", false).toString(),
+            "[" + I18n.t("autolayout.errorIntermediateTerminusStation") + "]");
+    }
+
+    /** `areas` pairs of stations in a row after WSD A, each joined to both of the next pair, the train on WSD A. */
+    private static Layout pairsInARow(int sensors, int areas) throws Exception
+    {
+        TrackPlan plan = TrackPlan.on(model, sensors).stations("WSD A");
+        List<String> before = Arrays.asList("WSD A");
+
+        for (int i = 0; i < areas; i++)
+        {
+            List<String> here = Arrays.asList("WSD l" + i, "WSD r" + i);
+            plan.stations(here.toArray(new String[0]));
+            for (String from : before) for (String to : here) plan.rail(from, to);
+            before = here;
+        }
+
+        standAt(plan.layout(), "WSD A");
+
+        return plan.layout();
+    }
+
+    private static String endOf(List<Edge> path)
+    {
+        return path.get(path.size() - 1).getEnd().getName();
+    }
+
+    /**
+     * The list with one route to a station has the stations of the full list, in its order, each by one of its routes,
+     * and is there at once: past fifteen pairs of stations the 32768 routes to the last took minutes (OB-787).
+     *
+     * MUTATION: take the `break` for `oneEach` out of `RouteSearch.routesFrom`.
+     */
+    @Test(timeOut = 30000)
+    public void testOneRouteToEachStationIsFoundAtOnce() throws Exception
+    {
+        Layout layout = pairsInARow(47740, 4);
+
+        for (String[] busy : new String[][] {{"WSD l0", "WSD l1"}, {"WSD A", "WSD r0"}, {"WSD l2", "WSD r3"}, {"WSD r2", "WSD r3"}})
+        {
+            layout.getEdge(busy[0], busy[1]).setOccupied();
+        }
+
+        List<List<Edge>> all = layout.getPossiblePaths(train(), false), one = layout.getPossiblePaths(train(), true);
+        assertTrue(all.size() > one.size(), "precondition: no station has two routes: " + all);
+        assertTrue(all.containsAll(one), "a route that is not in the full list: " + one);
+        assertEquals(one.stream().map(testWhyStuck::endOf).toArray(), all.stream().map(testWhyStuck::endOf).distinct().toArray());
+
+        assertEquals(pairsInARow(47760, 15).getPossiblePaths(train(), true).size(), 30, "the stations reached");
     }
 }

@@ -16,6 +16,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.Startup;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import support.Components;
@@ -225,6 +226,100 @@ public class testEveryWindowWearsTheApplicationsLook
         return source.contains("extends javax.swing.JFrame") || source.contains("extends JFrame")
             || source.contains("extends javax.swing.JDialog") || source.contains("extends JDialog")
             || source.contains("extends PositionAwareJFrame");
+    }
+
+    /**
+     * Windows' registry says of this display what Java does, without starting AWT.
+     *
+     * MUTATION: read the number as decimal in `ApplicationLook.windowsDpi`, and the answer is 0.
+     */
+    @Test(timeOut = 60000)
+    public void testTheRegistryKnowsTheDisplay() throws Exception
+    {
+        if (!SystemInfo.isWindows) return;
+
+        Display.needed("the display's own answer is what the registry's is compared with");
+
+        int dpi = (Integer) Reflect.method(ApplicationLook.class, "windowsDpi").invoke(null);
+
+        assertTrue(dpi >= 96, "the registry gave no scale: " + dpi);
+
+        if (!SystemInfo.isJava_9_orLater) assertEquals(dpi, Toolkit.getDefaultToolkit().getScreenResolution());
+    }
+
+    /**
+     * At 150% on Java 8 the program leaves the display to Windows in time: Java then sees 96 dpi whatever the display
+     * has.  A program that uses the API keeps its windows as they are.  Each in a JVM of its own, as this one has
+     * started AWT long ago (OB-793).
+     *
+     * MUTATION: remove the `letWindowsEnlarge` call from `TrainControl.main`, or move it into `Startup.installLook`, and
+     * this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testWindowsIsLetEnlargeBeforeJavaLooksAtTheDisplay() throws Exception
+    {
+        if (!SystemInfo.isWindows || SystemInfo.isJava_9_orLater) return;
+
+        Display.needed("start-up asks the display");
+
+        String program = startedAt150("program"), api = startedAt150("api");
+
+        assertTrue(program.contains("dpiaware false, 96 dpi"), "Java looked at the display itself: " + program);
+        assertTrue(api.contains("dpiaware null, " + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi"),
+            "a program that uses the API has its windows enlarged: " + api);
+    }
+
+    /** What {@link StartUp} says in a JVM of its own, on a display that says 150%. */
+    private static String startedAt150(String how) throws Exception
+    {
+        List<String> command = new ArrayList<>(java.util.Arrays.asList(System.getProperty("java.home") + "/bin/java",
+            "-Dtc.dpi=144", "-cp", System.getProperty("java.class.path")));
+
+        // The run's own data folder, preferences and port
+        for (String given : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())
+        {
+            if (given.startsWith("-Dtraincontrol.")) command.add(1, given);
+        }
+
+        command.add(StartUp.class.getName());
+        command.add(how);
+
+        // The errors apart: the logger closes System.err, which would take a merged output with it
+        Process started = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+
+        started.getOutputStream().close();
+
+        return new java.util.Scanner(started.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+    }
+
+    /** The other JVM's side of the claim above. */
+    public static final class StartUp
+    {
+        public static void main(String[] args) throws Exception
+        {
+            java.lang.reflect.Method program = Class.forName("TrainControl").getMethod("main", String[].class);
+
+            new Thread(() ->
+            {
+                try
+                {
+                    // What `init` does first, for an API program too
+                    if (args[0].equals("api")) new Startup().installLook();
+                    else program.invoke(null, (Object) new String[] {"0", "debug", "simulate"});
+                }
+                catch (Exception e)
+                {
+                    e.printStackTrace();
+                }
+            }).start();
+
+            // The look states its scale right after it asked the display; a first start then waits for an answer
+            Components.waitFor(() -> System.getProperty("flatlaf.uiScale") != null, 60000);
+
+            System.out.println("dpiaware " + System.getProperty("sun.java2d.dpiaware") + ", "
+                + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi");
+            Runtime.getRuntime().halt(0);
+        }
     }
 
     /** Whether this class extends another window under gui that asks for the look and feel. */

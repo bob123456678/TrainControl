@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -49,6 +50,7 @@ import support.Packets;
 import support.Pixels;
 import support.Questions;
 import support.Rendered;
+import support.Reflect;
 import support.RepaintRecorder;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -2036,5 +2038,36 @@ public class testTheRouteListShowsWhatRuns
         org.traincontrol.marklin.MarklinRoute route = model.getRoute(name);
 
         return route != null && route.isEnabled() == enabled;
+    }
+
+    /**
+     * The main window's tooltips come from the bundle and name keys as Ctrl (OB-789).  The page list's and the page tabs'
+     * were English in every language, and the bulk buttons did not say what they turn on.
+     *
+     * MUTATION: in the `TrainControlUI` constructor, drop the line that sets one of the four tooltips, or the one that
+     * replaces "Control" in the function buttons', and this fails.
+     */
+    @Test
+    public void testTheMainWindowsTooltipsComeFromTheBundle() throws Exception
+    {
+        String[][] tips =
+        {
+            { "LayoutList", "ui.main.tooltip.pageMinusPlus" }, { "locKeyTabs", "ui.main.tooltip.locPageKeys" },
+            { "BulkEnable", "ui.main.tooltip.bulkEnable" }, { "BulkDisable", "ui.main.tooltip.bulkDisable" }
+        };
+
+        for (String[] tip : tips)
+        {
+            assertEquals(((JComponent) Reflect.get(TrainControlUI.class, ui, tip[0])).getToolTipText(), I18n.t(tip[1]), tip[0]);
+        }
+
+        List<String> old = new ArrayList<>();
+
+        for (JComponent shown : Components.all(ui, JComponent.class, c -> c.getToolTipText() != null))
+        {
+            if (shown.getToolTipText().matches("(?s).*\\bControl ?[-+].*")) old.add(shown.getToolTipText());
+        }
+
+        assertTrue(old.isEmpty(), "tooltips that say Control: " + old);
     }
 }

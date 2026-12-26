@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -728,7 +729,7 @@ public class testMessageBundles
 
         assertTrue(offenders.isEmpty(), "the length warnings do not name their subject: " + offenders);
 
-        // A FINDING THAT CARRIES A TILE MUST PUT ITS SENTENCE IN {1} (MT-223).  Both panels build a finding's text as
+        // A FINDING THAT CARRIES A TILE MUST PUT ITS SENTENCE IN {1} (MT-223).  The editor's list builds a finding's text as
         // `tile == null ? getSubject() : describeTile(tile)` and pass that as {0}, with the finding's own subject as
         // {1}, so {0} silently changes meaning the day an existing finding gains a tile and its sentence is swallowed
         // by the tile description.  Checked for the one finding that names its whole subject in a sentence: no way to
@@ -743,8 +744,8 @@ public class testMessageBundles
                 + "names the sensor and both pages - " + duplicate);
         }
 
-        // and something has to supply the {1} they now ask for: the viewer's findingRows, which both panels' lists use
-        String source = "public class AutonomyConfigurationsPanel extends JPanel";
+        // and something has to supply the {1} they now ask for: findingRows, which the editor's list uses
+        String source = "public class AutonomyConfigurationsPanel";
         String text = SourceOf.fileDeclaring(source);
 
         // The FIRST TWO arguments, and no claim about what follows them (OB-171).
@@ -1071,10 +1072,9 @@ public class testMessageBundles
     }
 
     /**
-     * The lighter touch kept the reasons the reader decides by: the half-measured approach's condition, and
-     * that a save loses nothing while the page numbering is in doubt.
+     * The lighter touch kept the reason the reader decides by: the half-measured approach's condition.
      *
-     * MUTATION: drop either, and this fails.
+     * MUTATION: drop it, and this fails.
      */
     @Test
     public void testTheLighterTouchKeptTheReasonsItNeeds() throws Exception
@@ -1084,9 +1084,6 @@ public class testMessageBundles
         assertTrue(english.getProperty("autosetup.ui.checkHalfMeasuredApproach").contains("have no length while others"
             + " do"), "the half-measured approach's finding no longer says when it applies, so"
             + " clearing the lengths reads as a way to silence it (RLV13-C6)");
-
-        assertTrue(english.getProperty("autosetup.ui.warnPageRenumbered").contains("No settings are lost. Save"),
-            "the renumbered page's notice asks for a save without saying that no settings are lost (RLV13-C6)");
     }
 
     /**
@@ -1229,5 +1226,140 @@ public class testMessageBundles
         }
 
         assertTrue(wrong.isEmpty(), "a sentence names Return Home in words its button does not carry: " + wrong);
+    }
+
+    /**
+     * A refused number is told its range, in every language (OB-789): 250 was answered with "enter a valid integer", and
+     * an address with "out of range", which name no range.  The address limits are the model's own.
+     *
+     * MUTATION: put back "Bitte geben Sie eine g\u00fcltige Ganzzahl ein" in the German
+     * autolayout.ui.errorInvalidSpeedMultiplier, or write 81 for 80 in any loc.errorMM2AddressOutOfRange, and this fails.
+     */
+    @Test
+    public void testARefusedNumberIsToldItsRange() throws Exception
+    {
+        String[][] ranges =
+        {
+            { "autolayout.ui.errorInvalidSpeedMultiplier", "200" },
+            { "loc.errorMM2AddressOutOfRange", String.valueOf(Locomotive.MM2_MAX_ADDR) },
+            { "loc.errorDCCAddressOutOfRange", String.valueOf(Locomotive.DCC_MAX_ADDR) },
+            { "loc.errorMFXAddressOutOfRange", String.valueOf(Locomotive.MFX_MAX_ADDR) }
+        };
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String[] range : ranges)
+            {
+                String text = values.getProperty(range[0]);
+                if (!text.matches(".*\\b1\\b.*\\b" + range[1] + "\\b.*")) wrong.add(bundle.getName() + " " + range[0] + ": " + text);
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a refused number is not told its range: " + wrong);
+    }
+
+    /**
+     * A sentence that sends the user to a control, and the title of the window it opens, name it as the control does, in
+     * every language (OB-789).
+     *
+     * MUTATION: write "Remarks" for "Notes" in the English search.ui.errorNoRailwayOrStartYear, and this fails.
+     */
+    @Test
+    public void testASentenceNamesTheControlItSendsTo() throws Exception
+    {
+        String[][] named =
+        {
+            { "ui.deviceNotCentralStationOrUnreachable", "ui.main.toolbar.file", "ui.main.toolbar.changeIP" },
+            { "search.ui.errorNoRailwayOrStartYear", "loc.ui.settingsTabNotes", "loc.ui.settingsTitle" },
+            { "autosetup.ui.tooltipNeedsLocalLayout", "ui.main.toolbar.layouts", "ui.main.toolbar.downloadCSLayout" },
+            { "autosetup.ui.labelLocomotiveExclusionsAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichBlack" },
+            { "autosetup.ui.labelLocomotivesAllowedAt", "autosetup.ui.stationWhich", "autosetup.ui.stationWhichWhite" },
+            { "autosetup.ui.infoResumeFailed", "autosetup.ui.colWarnings" },
+            { "autolayout.ui.confirmCannotBeHomeHere", "autosetup.ui.stationWhich" },
+            { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
+            { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
+            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
+        };
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String[] sentence : named) for (String control : Arrays.copyOfRange(sentence, 1, sentence.length))
+            {
+                String label = values.getProperty(control).replaceAll("([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
+                if (!values.getProperty(sentence[0]).toLowerCase(Locale.ROOT).contains(label.toLowerCase(Locale.ROOT)))
+                {
+                    wrong.add(bundle.getName() + " " + sentence[0] + " does not name \"" + label + "\"");
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a sentence names a control in other words than the control: " + wrong);
+    }
+
+    /**
+     * What to do about one situation is said alike wherever it is met, in every language: the last sentence of each pair
+     * is the same (OB-788, OB-789).
+     *
+     * MUTATION: put back "Click the count at the top of the track diagram to see them." in the English
+     * autosetup.ui.errorCannotBuildDetail, or "so the route would not run" in route.ui.testConditionsNotMet, and this fails.
+     */
+    @Test
+    public void testOneRemedyIsSaidAlike() throws Exception
+    {
+        String[][] alike =
+        {
+            { "autosetup.ui.errorCannotBuildDetail", "autolayout.ui.errorCannotStartWithErrors" },
+            { "autolayout.ui.errorCannotEditMultiUnitsWhileRunning", "autolayout.ui.errorCannotEditLocomotivesWhileRunning" },
+            { "route.ui.testConditionsNotMet", "route.ui.testConditionsMet" }
+        };
+
+        for (File bundle : SourceOf.bundles()) for (String[] pair : alike)
+        {
+            assertEquals(lastSentence(bundle, pair[0]), lastSentence(bundle, pair[1]), bundle.getName() + " words " + pair[0]
+                + " and " + pair[1] + " in two ways");
+        }
+    }
+
+    private static String lastSentence(File bundle, String key) throws Exception
+    {
+        String text = SourceOf.messagesOf(bundle).getProperty(key);
+        return text.substring(text.lastIndexOf(". ") + 1).trim();
+    }
+
+    /**
+     * One thing has one name (OB-789): no bundle writes a shortcut with "Control+", and the English one has no second word
+     * for a switch, a railway or the Autonomy tab.
+     *
+     * MUTATION: put back "(Control+K)" in any layout.ui.tooltipGrid, or "the Auto tab" in autosetup.ui.infoResumeFailed,
+     * and this fails.
+     */
+    @Test
+    public void testOneThingHasOneName() throws Exception
+    {
+        Pattern shortcut = Pattern.compile("\\bControl ?\\+|\\+Control\\b");
+        Pattern second = Pattern.compile("(?i)\\bturnouts?\\b|\\brailroads?\\b|three-way point|\\bAuto tab\\b|\\bLayout Editor\\b");
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+
+            for (String key : values.stringPropertyNames())
+            {
+                String text = values.getProperty(key);
+                if (shortcut.matcher(text).find() || bundle.getName().equals(ENGLISH_BUNDLE) && second.matcher(text).find())
+                {
+                    wrong.add(bundle.getName() + " " + key + ": " + text);
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a second name for one thing: " + wrong);
     }
 }

@@ -81,7 +81,7 @@ The pictures in this guide show a small demo layout: an oval with stations Ashby
 
 ![Step 1: the Autonomy menu, with Add a Configuration... marked](assets/automation/02-add-configuration.png)
 
-**2. Open the editor.** Choose `Autonomy` > `Edit Autonomy on Page`, and pick your page. You can also right-click a square of the track diagram and choose `Autonomy Setup` > `Open the Full Editor...`, which opens the editor on that square. The `Edit` button under the diagram opens whichever editor you used last.
+**2. Open the editor.** Choose `Autonomy` > `Edit Autonomy on Page`, and pick your page. You can also right-click a square of the track diagram and choose `Autonomy Setup` > `Open Autonomy Editor...`, which opens the editor on that square. The `Edit` button under the diagram opens whichever editor you used last.
 
 ![Step 2: Edit Autonomy on Page in the Autonomy menu, with the page to open marked](assets/automation/03-edit-on-page.png)
 
@@ -148,8 +148,8 @@ You can try all of this [without a Central Station](#trying-it-out-without-a-cen
 | Track Directions | What it shows |
 | --- | --- |
 | `Show All` | Every direction, open and closed |
-| `Restrictions only` | Only the directions you have closed |
-| `Allowed only` | Only the directions trains may run |
+| `Restrictions Only` | Only the directions you have closed |
+| `Allowed Only` | Only the directions trains may run |
 | `Hide All` | No arrows |
 | `Station Arrivals` | At each station where a way in is closed, an arrow at each end: yellow where trains may arrive, gray where they may not |
 
@@ -203,7 +203,7 @@ While trains are running you can look at a station's settings, but the only thin
 | --- | --- |
 | *train* `Is Active` | Untick it to pause the train. Autonomy and Return Home then leave it where it stands. On the track diagram this also works while trains are running |
 | `Change Direction (now facing` *East* `)` | Turns the train standing here around. If you are not sure which way it faces, leave it: autonomy corrects it the first time the train runs |
-| `Change Arrived From (currently` *West* `)` | Changes the side the train came in by, which is where its tail lies |
+| `Change Arrival Side (now` *West* `)` | Changes the side the train came in by, which is where its tail lies |
 | *train*`'s Tail Reaches Back To...` | Sets how far back the train's tail lies, where that matters. `Pick on the Diagram...` lets you click the sensor |
 | `Station Settings...` | Opens [the Station Settings window](#the-station-settings-window) |
 | `Place a Locomotive Here...` or `Place Another Locomotive Here...`, `Change Train at` *station* `...` | Opens [the Train Placement tab](#the-train-placement-tab), to put a train here or change the one that is here |
@@ -214,11 +214,11 @@ While trains are running you can look at a station's settings, but the only thin
 | `Show a Station Name Here...`, `Stop Showing` *station* | Puts a station's caption on this square, or takes it off. Each page shows a station once, so a caption already on the page moves here |
 | `Bulk Tools` | See [Bulk Tools](#bulk-tools) |
 
-`Change Direction` and `Change Arrived From` are grayed or left out where the track gives you no other choice.
+`Change Direction` and `Change Arrival Side` are grayed or left out where the track gives you no other choice.
 
 ### On track, switches and signals
 
-`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed - No Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by (shown in green), or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
+`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed to Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by (shown in green), or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
 
 `Segment Length...` and `Show a Station Name Here...` work as on a station. Names cannot be shown on switches or signals.
 
@@ -462,7 +462,7 @@ Make the three sensor squares stations with the `Station` button, choose `Bulk T
 
 When you start, the train at A goes to C, the only free station. That leaves A free, so the next trip can be the other train's. TrainControl reserves the track of each trip before the train leaves, so two trains never need the same piece of track. With more stations than this, several trains run at once wherever their routes do not overlap.
 
-**Try this.** In the editor, click the track on one side of B until the message strip says it is closed. The track now ends at B, so `Things to look at` lists under `Must be fixed` that a train sent there could never leave. Set `Changing direction` to `Must` in B's `Station Settings`, and the setup can run again. Trains now turn around at B, and those that cannot change direction go to C. Closed track is marked on the diagram when `Track Directions` is set to `Restrictions only`.
+**Try this.** In the editor, click the track on one side of B until the message strip says it is closed. The track now ends at B, so `Things to look at` lists under `Must be fixed` that a train sent there could never leave. Set `Changing direction` to `Must` in B's `Station Settings`, and the setup can run again. Trains now turn around at B, and those that cannot change direction go to C. Closed track is marked on the diagram when `Track Directions` is set to `Restrictions Only`.
 
 ![A run of track closed by clicking it: two red arrows on its square, and the message strip saying it is now closed](assets/automation/09-loop-closed.png)
 
@@ -584,7 +584,7 @@ When a train is refused because of a loop, the message gives the longest train t
 
 | To... | Do this |
 | --- | --- |
-| Start | Press `Start Autonomous Operation` above the track diagram or on the Auto tab (`Autonomy`, the third icon on the left of the main window), or Control+G in the main window |
+| Start | Press `Start Autonomous Operation` above the track diagram or on the Autonomy tab (the third icon on the left of the main window), or Control+G in the main window |
 | Stop | Press `Graceful Stop`, or Control+Q in the main window. Every train finishes its route and stops |
 | End a run that will not stop | Choose `Autonomy` > `Force End Autonomy...`. It stops every train and turns the track power off |
 
@@ -622,11 +622,11 @@ With autonomy stopped, you can change most things from here. Changes are saved a
 
 If you typed text labels such as `Point:StationName` for an older version, TrainControl turns the ones it recognizes into captions. It keeps a `.bak` copy of the page.
 
-### On the Auto tab
+### On the Autonomy tab
 
-The Auto tab is grayed until a configuration is loaded. It has the tabs `Autonomous Locomotive Commands`, [`Timetable`](#timetables) and [`Settings`](#autonomy-settings).
+The Autonomy tab is grayed until a configuration is loaded. It has the tabs `Autonomous Locomotive Commands`, [`Timetable`](#timetables) and [`Settings`](#autonomy-settings).
 
-![The Auto tab while autonomy runs: Graceful Stop, and a card for each train saying where it is and where it is going](assets/automation/13-auto-tab.png)
+![The Autonomy tab while autonomy runs: Graceful Stop, and a card for each train saying where it is and where it is going](assets/automation/13-auto-tab.png)
 
 `Autonomous Locomotive Commands` has a card for each train.
 
@@ -659,7 +659,7 @@ TrainControl trips the sensors on each train's route for you, after a random wai
 
 ## Choosing how trains pick their route
 
-`Routing Logic`, on the Auto tab's `Settings`, sets how TrainControl chooses when a train can go more than one way.
+`Routing Logic`, on the Autonomy tab's `Settings`, sets how TrainControl chooses when a train can go more than one way.
 
 | Setting | What it does |
 | --- | --- |
@@ -682,7 +682,7 @@ The "most" and "longest" rules make a small layout look busier, as trains do not
 
 ## Timetables
 
-A timetable records trips and plays them back in the same order. It is on the Auto tab's `Timetable` tab.
+A timetable records trips and plays them back in the same order. It is on the Autonomy tab's `Timetable` tab.
 
 ![The Timetable tab with 5 captured entries](assets/automation/14-timetable.png)
 
@@ -698,7 +698,7 @@ End your recording with every train back where it began, and you can play it aga
 
 ## Sending every train home
 
-`Return Home` on the Auto tab, `Return Locomotives Home` on the track diagram's right-click menu, or Control+H in the main window sends every train back to its home station. Stop autonomy first.
+`Return Home` on the Autonomy tab, `Return Locomotives Home` on the track diagram's right-click menu, or Control+H in the main window sends every train back to its home station. Stop autonomy first.
 
 A train's home is the station it stood on when the configuration was loaded, unless you choose one at `Home locomotive` in a station's `Station Settings` (Control+H in the editor). `Bulk Tools` > `Home All Trains Where They Stand` sets the homes of all trains at once.
 
@@ -714,7 +714,7 @@ To see the homes on the diagram, set `Station Labels` to `Home Locs`. A caption 
 
 ## Autonomy settings
 
-These are on the Auto tab's `Settings` tab (`Autonomy` > `Autonomy Settings...`). They are saved with the configuration, and cannot be changed while trains are running.
+These are on the Autonomy tab's `Settings` tab (`Autonomy` > `Autonomy Settings...`). They are saved with the configuration, and cannot be changed while trains are running.
 
 | Setting | What it does |
 | --- | --- |
@@ -737,7 +737,7 @@ A few more are under `Preferences` > `Autonomy`. They are saved on this computer
 | --- | --- |
 | `Path Integrity Validation` | A train waits until the Central Station has confirmed every switch and signal on its route. If one is not confirmed, the train does not leave, and a message names it. On by default, and best left on |
 | `Skip Missed Sensors` | If a sensor misses a train, one further along the route can count for it. Off by default (see below) |
-| `Display Travel Restrictions`, `Display Allowed Directions` | Draw the red and green arrows on the track diagram |
+| `Show Travel Restrictions`, `Show Allowed Directions` | Draw the red and green arrows on the track diagram |
 | `Show Inactive Labels` | Shows the names of stations that autonomy never sends a train to |
 | `Gray Station Labels` | Draws the station captions in light gray. Unticked, they are blue |
 
@@ -772,7 +772,7 @@ The configuration you used last is loaded when TrainControl starts. To prevent t
 | Track directions and lengths | `Changing direction`, `Trains can pass through` and `May choose this station` |
 | Page links | Each station's home locomotive, `Maximum train length`, `Importance`, `Arrival speed` and `Allowed trains` |
 | `May arrive from`, `Closed while occupied`, and guard signals | The timetable |
-| The pages autonomy uses | Everything on the Auto tab's `Settings` tab |
+| The pages autonomy uses | Everything on the Autonomy tab's `Settings` tab |
 
 **Importing an `autonomy.json`.** Its stations, trains and settings are brought across. Its timetable, its linked routes, and the commands, lengths and locks of its connections are not, and the import lists what it left out. If you import into a configuration that already exists, the file only fills in what is not set there. A setting you left at its default counts as not set.
 
@@ -783,7 +783,7 @@ The configuration you used last is loaded when TrainControl starts. To prevent t
 Look in these places first:
 
 1. Above the track diagram: a red count means the setup has errors.
-2. On the train's card on the Auto tab, with autonomy stopped: click "No available paths" to see the reason for each station.
+2. On the train's card on the Autonomy tab, with autonomy stopped: click "No available paths" to see the reason for each station.
 3. In the editor, also with autonomy stopped: [`Why Not Moving?`](#test-a-path-why-not-moving-and-one-way-run) shows the same on the diagram.
 4. In the log, which lists each route that sets off or finishes, and every warning and error.
 
@@ -793,7 +793,7 @@ Look in these places first:
 | --- | --- |
 | The setup has an error | Click the count above the track diagram, and fix what is under `Must be fixed` |
 | The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself |
-| The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Opened Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
+| The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Open Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
 | `Station Settings` is open from the track diagram | Close it |
 | A route is running | Wait for it to finish. The message names it |
 | The connection to the Central Station was lost | See [below](#the-connection-to-the-central-station) |
@@ -805,7 +805,7 @@ Look in these places first:
 | Cause | What to do |
 | --- | --- |
 | Every station is occupied | Take a train off, or make another station. There must be a free station for a train to go to |
-| The track is closed | Set `Track Directions` to `Restrictions only` to see it, or try `Test a Path` |
+| The track is closed | Set `Track Directions` to `Restrictions Only` to see it, or try `Test a Path` |
 | A station on the way does not let trains through | Tick `Trains can pass through` there |
 | Another train is in the way | A long train at a short platform reaches further back than you may expect. The orange line shows how far; see [Track lengths](#track-lengths) |
 

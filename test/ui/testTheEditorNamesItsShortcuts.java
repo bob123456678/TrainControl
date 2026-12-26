@@ -1890,11 +1890,11 @@ public class testTheEditorNamesItsShortcuts extends FrozenWindowTest
         StationSettingsWindow window = StationDoors.open(panel, station);
 
         assertEquals(StationDoors.part(window, "station.name", JTextField.class).getToolTipText(),
-            AutonomyEditorPanel.SHORTCUT_NAME, "the Name field does not say Control+S, the key that names the square under"
+            AutonomyEditorPanel.SHORTCUT_NAME, "the Name field does not say Ctrl+S, the key that names the square under"
             + " the pointer");
 
         assertEquals(StationDoors.part(window, "station.home", JComboBox.class).getToolTipText(),
-            AutonomyEditorPanel.SHORTCUT_HOME, "the Home Locomotive list does not say Control+H");
+            AutonomyEditorPanel.SHORTCUT_HOME, "the Home Locomotive list does not say Ctrl+H");
 
         StationDoors.close(window);
 

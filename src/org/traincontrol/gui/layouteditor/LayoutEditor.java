@@ -628,6 +628,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public LayoutEditor(LayoutDiagram l, int size, Main ui, int pageIndex)
     {
         initComponents();
+        showTextCheckbox.setToolTipText("Ctrl+L");
+        showAddressCheckbox.setToolTipText("Ctrl+D");
         ApplicationLook.applyWindowIcon(this);
 
         // Bold 12 like every other button; the designer drew these at 11.
@@ -826,7 +828,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 newLabel.setText(defaultText);
             
                 newLabel.setForeground(Color.black);
-                newLabel.setFont(new Font("Sans Serif", Font.PLAIN, this.size / 2));
+                newLabel.setFont(new Font(Font.DIALOG, Font.PLAIN, this.size / 2));
                 newLabel.setVerticalTextPosition(JLabel.CENTER); 
                 newLabel.setHorizontalTextPosition(JLabel.CENTER);
             }

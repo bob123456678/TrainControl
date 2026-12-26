@@ -1161,10 +1161,8 @@ public class testATrainDoesNotRunIntoItsOwnTail
             int conflicts = 0;
             for (String at : rest.keySet())
             {
-                // Without the switches, named in no fixed order
-                String[] said = String.valueOf(rest.get(at)).split("\\["), now = String.valueOf(running.get(at)).split("\\[");
-                assertEquals(now[0], said[0], at + (byHand ? " by hand" : " by autonomy") + " while autonomy runs");
-                if (now[0].equals(I18n.f("autolayout.errorConflictingAccessoryCommands", "[").split("\\[")[0])) conflicts++;
+                assertEquals(running.get(at), rest.get(at), at + (byHand ? " by hand" : " by autonomy") + " while autonomy runs");
+                if (support.LogTap.says(String.valueOf(rest.get(at)), "autolayout.errorConflictingAccessoryCommands")) conflicts++;
             }
             assertEquals(onItsWay.get("BottomMainA (eastbound)"), I18n.t("autolayout.why.blockedWhileRunning"), "a train on its way");
             assertTrue(conflicts > 5, "precondition: switch commands conflict on the way to few stations: " + rest);

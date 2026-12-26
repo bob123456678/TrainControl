@@ -1,14 +1,18 @@
 package org.traincontrol.gui.widgets;
 
 import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.util.SystemInfo;
 import java.awt.Font;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.Window;
+import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 import javax.swing.ImageIcon;
 import javax.swing.UIManager;
 import org.traincontrol.gui.util.FallbackFonts;
@@ -46,6 +50,46 @@ public final class ApplicationLook
             : String.valueOf(dpi > 0 && !(javaScales && windows) ? dpi / (double) REFERENCE_DPI : 1.0);
     }
 
+    /** 125%, the most the main window's fixed sizes hold (OB-793). */
+    private static final int SHARP_DPI = 120;
+
+    /**
+     * On Java 8, leaves a display above 125% to Windows, which enlarges every window by one factor; later Javas do so
+     * themselves.  Before AWT starts, which settles it for the run; an answer on the command line stands.
+     */
+    public static void letWindowsEnlarge()
+    {
+        if (!SystemInfo.isWindows || SystemInfo.isJava_9_orLater || System.getProperty("sun.java2d.dpiaware") != null)
+            return;
+        if (Integer.getInteger("tc.dpi", windowsDpi()) > SHARP_DPI) System.setProperty("sun.java2d.dpiaware", "false");
+    }
+
+    static boolean windowsEnlarges()
+    {
+        return "false".equals(System.getProperty("sun.java2d.dpiaware"));
+    }
+
+    /** The display's dots per inch from the registry, as the Toolkit would start AWT; 0 if unknown. */
+    static int windowsDpi()
+    {
+        try
+        {
+            Process reg = new ProcessBuilder(System.getenv("SystemRoot") + "\\System32\\reg.exe", "query",
+                "HKCU\\Control Panel\\Desktop\\WindowMetrics", "/v", "AppliedDPI").redirectErrorStream(true).start();
+            // The start waits for this answer
+            if (!reg.waitFor(2, TimeUnit.SECONDS)) reg.destroyForcibly();
+            try (Scanner said = new Scanner(reg.getInputStream(), "US-ASCII"))
+            {
+                String dpi = said.findWithinHorizon("0x\\p{XDigit}+", 0);
+                return dpi == null ? 0 : Integer.decode(dpi);
+            }
+        }
+        catch (IOException | NumberFormatException | InterruptedException unknown)
+        {
+            return 0;
+        }
+    }
+
     /**
      * Installs the application's look and feel, idempotently.  A method because `MarklinControlStation.init` with
      * `showUI` false (the test suite) builds no window, and every dialog a test opened would be drawn in Metal.
@@ -67,7 +111,7 @@ public final class ApplicationLook
 
         // A system property, not a UI default, because FlatLaf reads it while installing; UI_SCALE overrides.
         System.setProperty("flatlaf.uiScale", uiScaleFor(dpi, com.formdev.flatlaf.util.UIScale.isSystemScalingEnabled(),
-            com.formdev.flatlaf.util.SystemInfo.isWindows));
+            SystemInfo.isWindows));
 
         // BEFORE setup(): FlatLaf reads these when it installs itself, and the window decorations are decided once.
         if (!MENUS_IN_THE_TITLE_BAR)

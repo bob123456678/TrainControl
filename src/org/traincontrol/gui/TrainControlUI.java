@@ -619,6 +619,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             importRoutesMenuItem), CustomTableRenderer::new);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
+
+        // Tooltips the form does not have, or holds as English text
+        LayoutList.setToolTipText(I18n.t("ui.main.tooltip.pageMinusPlus"));
+        locKeyTabs.setToolTipText(I18n.t("ui.main.tooltip.locPageKeys"));
+        BulkEnable.setToolTipText(I18n.t("ui.main.tooltip.bulkEnable"));
+        BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
+        for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
+        {
+            held.setToolTipText(held.getToolTipText().replace("Control", "Ctrl"));
+        }
+
         this.locMappingPages = new LocomotiveKeyboardPages(this, new LocomotiveKeyboardPages.Controls(
             LocMappingNumberLabel, locKeyTabs, locomotiveControlMenu, showPageTabsPreference));
         this.layoutMenus = new LayoutMenus(this, new LayoutMenus.Controls(autonomyToolbarMenu,
@@ -633,15 +644,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         UiStyle.plain(this.LocMappingNumberLabel);
         UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
+        // The form fixes the height of Power OFF alone; the taller of the two rules at every scale.
+        ((javax.swing.GroupLayout) this.LocFunctionsPanel.getLayout()).linkSize(SwingConstants.VERTICAL, this.PowerOff,
+            this.OnButton);
         installCurrentKeyRow();
-
         installConnectionMark();
-
         installShowPageNumbersMenuItem();
-
         installImportLocsFromCSVMenuItem();
         installExportLogMenuItem();
-
         returnHomeController.installMenu(returnHomeButton);
 
         // The windows it opens follow its always-on-top (MT-703).
@@ -660,9 +670,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Wrapped where a line will not hold them (FR-112): the generated block sets the tooltips and Swing draws one
         // on a single line.  Before the hand-built items join the bar; they wrap their own.
         TooltipText.wrapTheTooltips(this.mainMenuBar);
-
         arrangeMainMenus();
-
         installPopUpAllButton();
 
         // The autonomy menu's slot (OB-202): the configurations on disk cannot be read until the connect is over, so
@@ -709,6 +717,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             this.functionMapping.put(functions[i], i);
             this.rFunctionMapping.put(i, functions[i]);
+
+            String keys = functions[i].getToolTipText();
+            if (keys != null) functions[i].setToolTipText(keys.replace("Control", "Ctrl").replace('-', '+'));
         }
 
         // Each letter's key code, and its speed slider both ways
@@ -3172,8 +3183,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 if (!railway.journeys().executePathByHand(path, train, train.getPreferredSpeed(), answered, stopsAtClick))
                 {
-                    SwingUtilities.invokeLater(() ->
-                        JOptionPane.showMessageDialog(stillShowing(asked), I18n.t("autolayout.ui.autoFailedCheckLog")));
+                    final String whyNot = railway.routes().whyRefused();
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), whyNot));
                 }
             }
             finally
@@ -3721,19 +3732,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             autonomyOverlayToggle != null && autonomyOverlayToggle.isOverlayShown());
     }
 
-    /** Shows the tab where locomotives are placed and autonomy is started; guarded like `setAutoTabEnabled`. */
-    public void showAutonomyRunTab()
-    {
-        if (this.KeyboardTab.getTabCount() <= 2 || !this.KeyboardTab.isEnabledAt(2)) return;
-
-        this.KeyboardTab.setSelectedIndex(2);
-
-        if (locCommandPanels.indexOfComponent(this.locCommandTab) >= 0)
-        {
-            this.locCommandPanels.setSelectedComponent(this.locCommandTab);
-        }
-    }
-
     /** Shows the settings tab for the whole setup, found by component as the inner tabs are reinserted on load. */
     public void showAutonomySettingsTab()
     {
@@ -3762,12 +3760,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public String whyEditingHoldsARun()
     {
         return RunGates.whyEditingHoldsARun(this);
-    }
-
-    @Override
-    public void configurationsChanged()
-    {
-        if (getAutonomyViewerPanel() != null) getAutonomyViewerPanel().refresh();
     }
 
     /** Loads a configuration quietly, as the Autonomy tab's choice; false without the tab. */
@@ -4091,7 +4083,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         this.downloadUpdateMenuItem.setVisible(true);
                         this.downloadUpdateMenuItem.setToolTipText(
                             updateItemTooltip(SelfUpdate.runningJar(TrainControlUI.class) != null));
-                        this.viewReleasesMenuItem.setText("v" + latest + " Update Info");
+                        this.viewReleasesMenuItem.setText(I18n.f("ui.main.whatsNewIn", latest));
 
                         if (!this.helpMenu.getText().endsWith("*")) this.helpMenu.setText(this.helpMenu.getText() + "*");
                     });
@@ -16252,7 +16244,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
-            if (dialogResult == JOptionPane.YES_OPTION)
+            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over, going))
             {
                 if (from == null) this.layoutFileActions.deleteConfirmedPage(going, null);
                 else from.stepOutFor(() -> this.layoutFileActions.deleteConfirmedPage(going, from));

@@ -7,6 +7,7 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.io.File;
+import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -362,7 +363,8 @@ public class testEveryLanguageFitsThePopups
      * The autonomy setup's refusals and the exit's question fit in every language (OB-537): with OK alone, a damaged
      * configuration named by its long path at Save, a setup from a newer TrainControl at the Sync and a layout folder
      * that is gone at Save; with Retry, a held file at the Sync and a folder held since the start at Save; and the
-     * exit's question about renames left unwritten, for a folder that is gone and for a held file.
+     * exit's question about renames left unwritten, for a folder that is gone and for a held file, and about trains'
+     * places (OB-779), with a page edit's refusal over a held file (OB-777).
      *
      * MUTATION: in English, make `loc.ui.editSetupNotWritten` and `sync.ui.setupNotWritten` HTML, which is not wrapped,
      * and `ui.exitAnyway` 400 characters long; and this fails for each popup.
@@ -394,6 +396,8 @@ public class testEveryLanguageFitsThePopups
                 return lifecycle("writeRenamesBeforeExit", railway.ui, true);
             }), exits));
             forgetLacking();
+            // The language before ended with a folder read again, which drops the session
+            built(railway.session);
 
             try (AutoCloseable holding = holding(held))
             {
@@ -402,13 +406,30 @@ public class testEveryLanguageFitsThePopups
                     lackTheRename(layout, Collections.singletonList(railway.session.getStore().getActiveConfiguration()));
                     return lifecycle("writeRenamesBeforeExit", railway.ui, true);
                 }), exits));
+                found.addAll(popup("popup-exit-setup-held", language, m -> Answering.pressAt(1), null, later(() ->
+                {
+                    forgetLacking();
+                    try
+                    {
+                        railway.session.getStore().save();
+                    }
+                    catch (IOException stoppedAsMeant)
+                    {
+                        return lifecycle("writeRenamesBeforeExit", railway.ui, true);
+                    }
+                    throw new AssertionError("precondition: the setup was saved");
+                }), exits));
+                found.addAll(popup("popup-page-edit-held", language, m -> Answering.pressAt(0), null,
+                    later(() -> railway.ui.layoutFileActions().refusedForAHeldFile(railway.ui, null)), exits));
             }
             finally
             {
                 forgetLacking();
+                railway.session.getStore().save();
             }
 
-            if (exits.size() != 2 || !exits.get(0).contains(I18n.t("ui.exitRenamesFolderGone"))
+            if (exits.size() != 4 || !exits.get(2).contains(I18n.t("ui.exitSetupNotWritten"))
+                || !exits.get(3).equals(I18n.f("layout.ui.errorFileInUse", held.getName())) || !exits.get(0).contains(I18n.t("ui.exitRenamesFolderGone"))
                 || !exits.get(1).contains(I18n.t("ui.exitRenamesNotWritten")))
             {
                 unsaid.add("the exit's questions in " + language + ": " + exits);
@@ -447,7 +468,8 @@ public class testEveryLanguageFitsThePopups
             try
             {
                 found.addAll(refusal("popup-setup-gone", language, false, I18n.t("autosetup.ui.folderNotFound"), unsaid));
-                // Held since the start: the read the refusal makes first finds it still away
+                // Held since the start, so no setup is open: the read the refusal makes first finds it still away
+                built(null);
                 Reflect.set(MarklinControlStation.class, railway.model, "layoutFolderHeld",
                     railway.ui.localLayoutPath());
                 found.addAll(refusal("popup-setup-held-folder", language, false, I18n.t("autosetup.ui.fixFolderHeld"),
@@ -460,6 +482,7 @@ public class testEveryLanguageFitsThePopups
                     Reflect.set(MarklinControlStation.class, railway.model, field, null);
                 }
                 assertTrue(away.renameTo(layout), "the layout folder could not be put back");
+                built(railway.session);
                 forgetLacking();
             }
 
@@ -524,7 +547,7 @@ public class testEveryLanguageFitsThePopups
     /** Empties that record, as a refusal or the exit's question can leave it. */
     private static void forgetLacking() throws Exception
     {
-        for (String map : new String[] {"files", "folders"}) ((Map<?, ?>) Reflect.get(
+        for (String map : new String[] {"files", "folders", "unsaved"}) ((Map<?, ?>) Reflect.get(
             SetupRepairs.Lacking.class, lacking(), map)).clear();
     }
 

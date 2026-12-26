@@ -27,7 +27,6 @@ final class WindowSetupHost implements AutonomySetup.Window
         String getActiveDiagramConfiguration();
         void autonomySetupRenamed(String from, String to);
         void autonomySetupDeleted();
-        void configurationsChanged();
         boolean loadConfiguration(String name);
         void repaintLayout();
         void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
@@ -119,12 +118,6 @@ final class WindowSetupHost implements AutonomySetup.Window
     public void configurationDeleted()
     {
         ui.autonomySetupDeleted();
-    }
-
-    @Override
-    public void configurationsChanged()
-    {
-        ui.configurationsChanged();
     }
 
     @Override

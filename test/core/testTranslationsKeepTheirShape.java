@@ -68,7 +68,7 @@ public class testTranslationsKeepTheirShape
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
-        + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
+        + "autosetup.ui.findingOnPage = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
         + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "
@@ -80,6 +80,7 @@ public class testTranslationsKeepTheirShape
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = cs da es fr it nl pl sv; "
         + "loc.multiUnit = da es fr; loc.multiUnitLinked = cs da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = cs da de es fr it nl pl sv; loc.ui.settingsColumnTest = cs nl sv; "
@@ -99,14 +100,14 @@ public class testTranslationsKeepTheirShape
         + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = cs da de sv; ui.debug = da de it; "
         + "ui.details = de nl; ui.help = nl; ui.images = fr; ui.log.markError = es; "
         + "ui.log.showInfo = da de es it nl pl sv; ui.main.enterButton = cs da nl pl sv; "
-        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = cs da nl pl sv; "
+        + "ui.main.layoutLabel = fr; ui.main.pageLabel = fr; ui.main.shiftButton = cs da nl pl sv; "
         + "ui.main.sortByName = de; ui.main.station = cs da de es fr it nl pl sv; "
         + "ui.main.toolbar.azertyKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.debug = de it; "
         + "ui.main.toolbar.file = it; ui.main.toolbar.help = nl; ui.main.toolbar.layouts = da de; "
         + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = cs da de es fr it nl pl sv; "
         + "ui.main.toolbar.qwertzKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.routes = nl; "
         + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = cs da de fr it nl pl sv; "
-        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
+        + "ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
         + "ui.update.download = da;"); // Danish says Download throughout the update dialog
 
     /**

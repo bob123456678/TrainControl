@@ -15,6 +15,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.Util;
+import support.Components;
 
 /**
  * Tests Util.writeAtomically - the guarantee that a failed write cannot destroy what was there before.
@@ -356,6 +357,93 @@ public class testAtomicWrite
 
         assertEquals(entriesOf(zip), Arrays.asList("state.dat"), "the file that could not be read is in the archive"
             + " as an empty entry, which a restore writes over the real file");
+    }
+
+    /**
+     * The file another program holds is named, after the wait, and nothing about it is changed by the asking (OB-777); one
+     * that is free or missing is not, and one let go meanwhile is not.  Only Windows keeps a file so.
+     *
+     * MUTATION: leave `renameTo` out of `Util.notReplaceable`, and a held file is free; ask once, and the one let go is
+     * named; open the file sharing nothing instead, and one whose reader lets others replace it is named.
+     */
+    @Test
+    public void testAHeldFileIsNamedAndNotTouched() throws Exception
+    {
+        File free = new File(dir.toFile(), "free.json"), missing = new File(dir.toFile(), "missing.json");
+        Files.write(free.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+        List<File> files = Arrays.asList(missing, free, target);
+        Object written = Files.getLastModifiedTime(target.toPath());
+        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+
+        assertNull(Util.notReplaceable(files, 0), "a free file is held");
+
+        for (String mode : new String[] {"r", "rw"})
+        {
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(target, mode))
+            {
+                long asked = System.nanoTime();
+                File named = Util.notReplaceable(files, 300);
+                long took = (System.nanoTime() - asked) / 1_000_000;
+
+                assertEquals(named, windows ? target : null, "the held file");
+                assertTrue(!windows || took >= 300 && took < 2000, "the answer took " + took + " ms");
+            }
+        }
+
+        // A channel's reader lets others replace the file, and the write goes past it
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(target.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            assertNull(Util.notReplaceable(files, 0), "a file its reader lets others replace");
+        }
+
+        java.io.FileInputStream brief = new java.io.FileInputStream(target);
+        Thread asker = Thread.currentThread();
+        Thread letsGo = new Thread(() ->
+        {
+            try
+            {
+                // Once the question is waiting
+                Components.waitFor(() -> Arrays.toString(asker.getStackTrace()).contains("notReplaceable")
+                    && asker.getState() == Thread.State.TIMED_WAITING, 5000);
+                brief.close();
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+        letsGo.start();
+        assertNull(Util.notReplaceable(files, 10000), "a file let go within the wait is held");
+        letsGo.join();
+
+        assertEquals(contents(), BEFORE, "asking changed the file");
+        assertEquals(Files.getLastModifiedTime(target.toPath()), written, "asking touched the file");
+        assertEquals(dir.toFile().list().length, 2, "asking left a file behind");
+    }
+
+    /**
+     * A write-protected file is named at once, as waiting does not cure it (OB-777).
+     *
+     * MUTATION: leave `canWrite` out of the `while` of `Util.notReplaceable`, and it is free.
+     */
+    @Test
+    public void testAReadOnlyFileIsNamedAtOnce() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        assertTrue(target.setWritable(false), "precondition: the file could not be made read-only");
+
+        try
+        {
+            long asked = System.nanoTime();
+            assertEquals(Util.notReplaceable(Arrays.asList(target), 10000), target, "a read-only file");
+            assertTrue((System.nanoTime() - asked) / 1_000_000 < 5000, "a read-only file was waited for");
+        }
+        finally
+        {
+            target.setWritable(true);
+        }
     }
 
     /**

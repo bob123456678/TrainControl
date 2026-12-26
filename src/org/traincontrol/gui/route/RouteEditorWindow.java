@@ -2764,9 +2764,8 @@ public class RouteEditorWindow extends JFrame
     private JButton highlightButton;
 
     /**
-     * Answers "would this route fire now" off the event thread, as an autoloc condition can wait three seconds; the
-     * trigger and the conditions are asked apart, and the button stays disabled meanwhile, as a second press would
-     * start a second wait.
+     * Answers "would this route run when its sensor fires it" off the event thread, as an autoloc condition can wait
+     * three seconds; the button stays disabled meanwhile, as a second press would start a second wait.
      */
     private void testAgainstTheRailway()
     {
@@ -2776,16 +2775,12 @@ public class RouteEditorWindow extends JFrame
 
         final NodeExpression conditions;
 
-        final String s88;
-
         // Rows are read on the event thread, still inside a try, so the operator gets a sentence rather than a stack
         // trace.
         try
         {
             conditions = conditionsEditable
                 ? ConditionOutline.toExpression(this.conditions.rows) : conditionsAsFound;
-
-            s88 = s88Field.getText().trim();
         }
         catch (RuntimeException e)
         {
@@ -2802,15 +2797,10 @@ public class RouteEditorWindow extends JFrame
 
             try
             {
-                boolean sensor = parent.getModel().getFeedbackState(s88);
-
                 // No conditions is a route held up by nothing but its sensor: true, not unknown.
                 boolean held = conditions == null || conditions.evaluate(parent.getModel());
 
-                answer = I18n.f("route.ui.messageTriggeringConditionSummary",
-                    I18n.t(sensor ? "route.ui.valueTrue" : "route.ui.valueFalse"),
-                    I18n.t(held ? "route.ui.valueTrue" : "route.ui.valueFalse"),
-                    I18n.t(sensor && held ? "route.ui.valueWould" : "route.ui.valueWouldNot"));
+                answer = I18n.t(held ? "route.ui.testConditionsMet" : "route.ui.testConditionsNotMet");
             }
             catch (Exception e)
             {

@@ -79,7 +79,7 @@ public class testNonReversibleTrains
                 "the explainer says nothing at all about the terminus, so autonomy has no recorded "
                 + "reason for leaving it alone");
 
-            assertTrue(why.toLowerCase().contains("reversible") || why.toLowerCase().contains("terminus"),
+            assertEquals(why, org.traincontrol.util.I18n.f("autolayout.errorTerminusNotAllowedForNonReversibleLoc", loc.getName()),
                 "autonomy's reason for not choosing a terminus is not about reversing - it said: "
                 + why);
         }

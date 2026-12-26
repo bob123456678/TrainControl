@@ -10,6 +10,8 @@ import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -24,9 +26,13 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.util.FallbackFonts;
 import support.Components;
+import support.EditorWindow;
+import support.Railway;
 
 /**
  * FR-280: on a machine without Segoe UI or Tahoma (Linux, macOS), a window that asks for them by name shows the look
@@ -279,6 +285,48 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
         finally
         {
             if (frame[0] != null) SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        }
+    }
+
+    /**
+     * The main window with its train cards, and the track editor with its palette, ask for no font this computer does not
+     * have: Java opens every font file on the event thread to look for one (OB-791).
+     *
+     * MUTATION: in `AutonomyLocomotiveStatus`, ask for Arial Unicode MS whether it is installed or not; or in
+     * `LayoutEditor`, name the palette's font "Sans Serif", which is no family.
+     */
+    @Test(timeOut = 180000)
+    public void testNoFontIsAskedForThatIsNotInstalled() throws Exception
+    {
+        try (Railway railway = Railway.open("live-snapshot"))
+        {
+            final LayoutEditor editor = Components.onTheEventThread(() -> new LayoutEditor(
+                railway.model.getLayout(railway.model.getLayoutList().get(0)), 30, railway.ui, 0));
+
+            assertTrue(Components.waitFor(() -> !Components.all(railway.ui, AutonomyLocomotiveStatus.class, null).isEmpty(),
+                20000), "precondition: no train card");
+            assertFalse(Components.onTheEventThread(() -> EditorWindow.palette(editor)).isEmpty(), "precondition: no palette");
+
+            assertEquals(Components.onTheEventThread(() ->
+            {
+                Set<String> missing = new TreeSet<>();
+
+                for (Component root : new Component[] {railway.ui, editor})
+                {
+                    for (Component c : Components.all(root, Component.class, null))
+                    {
+                        String name = c.isFontSet() ? c.getFont().getName() : Font.DIALOG;
+
+                        if (!FallbackFonts.installed(name)) missing.add(c.getClass().getSimpleName() + " " + name);
+                    }
+                }
+
+                return missing;
+            }), new TreeSet<String>(), "fonts asked for that are not installed");
+        }
+        finally
+        {
+            EditorWindow.closeAll();
         }
     }
 }
