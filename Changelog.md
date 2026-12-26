@@ -122,7 +122,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the page changed when you right-clicked a page link in the track diagram.
             - Fixed a bug where some squares stopped updating when a switch, signal, sensor or route changed while the page was opening in its own window in the track diagram.
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
-            - Fixed a bug where trains and autonomy settings could be lost when you renamed, deleted, sorted or combined pages while OneDrive or another program was using the layout's files.
+            - Fixed a bug where trains and autonomy settings could be lost when you edited, renamed, deleted, sorted or combined pages, or unloaded autonomy, while OneDrive or another program was using the layout's files.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.

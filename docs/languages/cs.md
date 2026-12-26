@@ -18,12 +18,12 @@ S programem TrainControl ovládáte modelovou železnici z počítače. Program 
 
 * Märklin Central Station 2, 3 nebo 3 Plus. Schéma z Central Station 3 lze načíst, pokud má software verze 2.5.0 nebo novější.
 * Počítač ve stejné síti, připojený kabelem nebo přes Wi-Fi.
-* Javu 8 nebo novější. Doporučujeme verzi 21.
+* Javu 8 nebo novější. Doporučujeme verzi 8.
 * Pro automatický provoz také snímače s88 a digitální výhybky.
 
 ## Stažení
 
-1. Nainstalujte Javu, například [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), která je zdarma. Vyberte `JRE` pro svůj systém: soubor `.msi` pro Windows nebo soubor `.pkg` pro Mac. Výchozí volby instalátoru ponechte.
+1. Nainstalujte Javu 8 z [java.com](https://www.java.com/download/). Pro osobní použití je zdarma. Výchozí volby instalátoru ponechte.
 2. Stáhněte si [nejnovější soubor `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) a uložte ho do samostatné složky. TrainControl si do ní ukládá i svá data.
 
 ## První kroky

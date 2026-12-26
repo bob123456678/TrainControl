@@ -18,12 +18,12 @@ TrainControl pozwala sterować makietą kolejową z komputera. To bezpłatny pro
 
 * Märklin Central Station 2, 3 lub 3 Plus. Schemat torów z Central Station 3 można zaimportować, jeśli jej oprogramowanie ma wersję 2.5.0 lub nowszą.
 * Komputer w tej samej sieci, podłączony kablem lub przez Wi-Fi.
-* Java 8 lub nowsza. Zalecamy wersję 21.
+* Java 8 lub nowsza. Zalecamy wersję 8.
 * Do automatycznej jazdy także czujniki s88 i cyfrowe rozjazdy.
 
 ## Pobieranie
 
-1. Zainstaluj Javę, na przykład bezpłatną [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Wybierz `JRE` dla swojego systemu: plik `.msi` w systemie Windows albo plik `.pkg` na Macu. Zostaw domyślne opcje instalatora.
+1. Zainstaluj Javę 8 ze strony [java.com](https://www.java.com/download/). Do użytku osobistego jest bezpłatna. Zostaw domyślne opcje instalatora.
 2. Pobierz [najnowszy plik `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) i umieść go w osobnym folderze. TrainControl zapisuje tam również swoje dane.
 
 ## Pierwsze kroki

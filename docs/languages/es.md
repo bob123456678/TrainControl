@@ -18,12 +18,12 @@ Con TrainControl puede manejar su maqueta de trenes desde el ordenador. Es un pr
 
 * Una Märklin Central Station 2, 3 o 3 Plus. Para importar el diagrama de vías de una Central Station 3 hace falta la versión 2.5.0 de su software o una posterior.
 * Un ordenador en la misma red, por cable o wifi.
-* Java 8 o posterior. Recomendamos Java 21.
+* Java 8 o posterior. Recomendamos Java 8.
 * Para la circulación automática, también sensores s88 y desvíos digitales.
 
 ## Descargar
 
-1. Instale Java, por ejemplo [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), que es gratuito. Elija el `JRE` para su sistema: el archivo `.msi` en Windows o el archivo `.pkg` en Mac. Deje las opciones que propone el instalador.
+1. Instale Java 8 desde [java.com](https://www.java.com/download/). Es gratuito para uso personal. Deje las opciones que propone el instalador.
 2. Descargue [la última versión de `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) y guárdela en una carpeta aparte. TrainControl también guarda allí sus datos.
 
 ## Primeros pasos

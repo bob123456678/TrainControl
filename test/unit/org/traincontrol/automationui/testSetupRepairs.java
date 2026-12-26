@@ -160,14 +160,27 @@ public class testSetupRepairs
         }
         finally
         {
-            for (File root : new File[] {layout, bare})
+            delete(layout, bare);
+        }
+    }
+
+    private static void delete(File... roots) throws Exception
+    {
+        for (File root : roots)
+        {
+            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(root.toPath()))
             {
-                try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(root.toPath()))
-                {
-                    walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
-                }
+                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
             }
         }
+    }
+
+    private static AutonomyCompanionStore sharing(SetupRepairs.Lacking record, File layout)
+    {
+        AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
+        store.repairs().shareLacking(record);
+
+        return store;
     }
 
     /**
@@ -175,7 +188,8 @@ public class testSetupRepairs
      * write of each file; a renamed or deleted configuration takes its own with it (OB-777).
      *
      * MUTATION: in `ConfigurationFiles.renameConfiguration` or `deleteConfiguration`, leave out `unsaved.remove`; in
-     * `keepUnsaved`, keep without asking `stoppedPartway`; and this fails.
+     * `keepUnsaved`, keep without asking `stoppedPartway`, or leave `activeConfiguration` out, and the first
+     * configuration is the one in use; and this fails.
      */
     @Test
     public void testWhatAPageEditCouldNotWriteIsReadUntilItIsWritten() throws Exception
@@ -185,12 +199,12 @@ public class testSetupRepairs
 
         try
         {
-            AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
-            store.repairs().shareLacking(record);
+            AutonomyCompanionStore store = sharing(record, layout);
             store.configurations.put("Main", naming("Old"));
             store.configurations.put("Night", naming("Old"));
             store.setActiveConfiguration("Main");
             store.save();
+            store.setActiveConfiguration("Night");
             store.repairs().keepUnsaved();
             assertFalse(store.repairs().hasUnsaved(), "a save that wrote everything left something kept");
 
@@ -199,12 +213,14 @@ public class testSetupRepairs
             store.stoppedPartway = true;
             store.repairs().keepUnsaved();
             assertEquals(SetupRepairs.layoutsLacking(record), Collections.singleton(layout));
+            assertEquals(store.repairs().lacking(record, Arrays.asList("Main", "Spare")),
+                Collections.singletonList("Main"), "a rename's own message takes a file kept whole for one written");
 
-            AutonomyCompanionStore read = new AutonomyCompanionStore(layout);
-            read.repairs().shareLacking(record);
+            AutonomyCompanionStore read = sharing(record, layout);
             read.load();
             assertEquals(read.snapshotSetup().toString(), store.snapshotSetup().toString(), "what the next read takes");
             assertTrue(read.getConfiguration("Main").toString().contains("New"), "the read took the file");
+            assertEquals(read.getActiveConfiguration(), "Night", "the configuration in use");
 
             read.configurationFiles().renameConfiguration("Main", "Day");
             read.configurationFiles().deleteConfiguration("Night");
@@ -216,10 +232,49 @@ public class testSetupRepairs
         }
         finally
         {
-            try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(layout.toPath()))
-            {
-                walk.sorted(Collections.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
+            delete(layout);
+        }
+    }
+
+    /**
+     * What is kept is let go when a file it is kept for was written by others: the next read takes the files, and the
+     * folder is named once (OB-777).  Touched alone, a file changes nothing; nor does one that is gone.
+     *
+     * MUTATION: leave `letTheirFilesWin` out of `AutonomyCompanionStore.load`, and the read takes what was kept; leave
+     * `known.put` out of `writeJson`, and what is kept goes though nobody else wrote.
+     */
+    @Test
+    public void testFilesWrittenByOthersWinOverWhatWasKept() throws Exception
+    {
+        File layout = Files.createTempDirectory("setuprepairs").toFile();
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+
+        try
+        {
+            AutonomyCompanionStore store = sharing(record, layout);
+            store.configurations.put("Main", naming("Old"));
+            store.save();
+            store.repairs().locomotiveRenamed("Old", "Kept");
+            store.stoppedPartway = true;
+            store.repairs().keepUnsaved();
+
+            File file = store.configurationFile("Main");
+            assertTrue(file.setLastModified(file.lastModified() + 60000), "precondition: the file could not be touched");
+            assertTrue(store.setupFile().isFile(), "precondition: no setup file");
+            AutonomyCompanionStore read = sharing(record, layout);
+            read.load();
+            assertTrue(read.getConfiguration("Main").toString().contains("Kept"), "a file only touched won");
+
+            Files.write(file.toPath(), naming("Theirs").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            read.load();
+            assertTrue(read.getConfiguration("Main").toString().contains("Theirs"), "what was kept won");
+            assertFalse(read.repairs().hasUnsaved(), "something is still kept over their files");
+            assertEquals(SetupRepairs.nextOvertaken(record), layout);
+            assertNull(SetupRepairs.nextOvertaken(record), "named twice");
+        }
+        finally
+        {
+            delete(layout);
         }
     }
 

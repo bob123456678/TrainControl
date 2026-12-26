@@ -3,6 +3,7 @@ package org.traincontrol.automationui;
 import org.traincontrol.util.I18n;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -41,8 +42,12 @@ public final class SetupRepairs
         final Map<File, List<String>> read = Collections.synchronizedMap(new LinkedHashMap<>());
         /** Per setup folder out of reach at a rename (D224's held folder), the repairs all its configurations lack. */
         final Map<File, List<String[]>> folders = Collections.synchronizedMap(new LinkedHashMap<>());
-        /** Per setup file a page edit or the exit could not write, what it is to say, read in its place (OB-777). */
+        /** Per setup file a save could not write, what it is to say, read in its place (OB-777). */
         final Map<File, JSONObject> unsaved = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Per setup file, a hash of what was last read from it or written to it. */
+        final Map<File, Integer> known = new java.util.concurrent.ConcurrentHashMap<>();
+        /** The layout folders whose files were changed by others and taken instead of what was kept, until said. */
+        final java.util.Queue<File> overtaken = new java.util.concurrent.ConcurrentLinkedQueue<>();
     }
     /** Uses a window's record of what its files lack (see `Lacking`); null keeps this store's own. */
     public void shareLacking(Lacking record)
@@ -50,10 +55,13 @@ public final class SetupRepairs
         if (record != null) owner.lacking = record;
     }
 
-    /** After a save that stopped partway: every read takes the setup as it is in memory, until written (OB-777). */
-    public void keepUnsaved()
+    /**
+     * After a save that stopped partway: every read takes the setup as it is in memory, until written (OB-777).  False
+     * when the last save wrote everything.
+     */
+    public boolean keepUnsaved()
     {
-        if (!owner.stoppedPartway) return;
+        if (!owner.stoppedPartway) return false;
         JSONObject now = owner.snapshotSetup(), configurations = now.getJSONObject("configurations");
         owner.lacksNothing(true);
         owner.lacking.unsaved.put(owner.setupFile(),
@@ -63,6 +71,33 @@ public final class SetupRepairs
             owner.lacking.unsaved.put(owner.configurationFile(name),
                 configurations.getJSONObject(name).put("name", name));
         }
+        return true;
+    }
+    /** What is kept for this setup goes when a file it is kept for holds what TrainControl neither read nor wrote. */
+    void letTheirFilesWin() throws IOException
+    {
+        for (File file : unsavedFiles(owner.lacking))
+        {
+            if (owner.folder().equals(file.getParentFile()) && file.isFile() && !Integer.valueOf(Arrays.hashCode(
+                Files.readAllBytes(file.toPath()))).equals(owner.lacking.known.get(file)))
+            {
+                owner.lacking.unsaved.keySet().removeIf(kept -> owner.folder().equals(kept.getParentFile()));
+                owner.lacking.overtaken.add(owner.folder().getParentFile().getParentFile());
+                return;
+            }
+        }
+    }
+    /** The next layout folder whose files won over what was kept, each named once; null when all were. */
+    public static File nextOvertaken(Lacking record)
+    {
+        return record.overtaken.poll();
+    }
+    /** The files a save writes. */
+    public List<File> files()
+    {
+        List<File> out = new ArrayList<>(Collections.singletonList(owner.setupFile()));
+        for (String name : owner.configurations.keySet()) out.add(owner.configurationFile(name));
+        return out;
     }
     /** Whether a file of this setup still lacks what `keepUnsaved` kept. */
     public boolean hasUnsaved()
@@ -156,11 +191,12 @@ public final class SetupRepairs
         }
         return out;
     }
-    /** Those of these configurations whose files `record` says lack a repair. */
+    /** Those of these configurations whose files `record` says lack a repair, or all of the setup as it is. */
     public List<String> lacking(Lacking record, List<String> configurations)
     {
         List<String> out = new ArrayList<>(configurations);
-        out.removeIf(name -> !record.files.containsKey(owner.configurationFile(name)));
+        out.removeIf(name -> !record.files.containsKey(owner.configurationFile(name))
+            && !record.unsaved.containsKey(owner.configurationFile(name)));
         return out;
     }
 

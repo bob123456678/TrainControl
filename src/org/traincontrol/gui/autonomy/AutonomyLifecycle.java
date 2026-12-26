@@ -5,6 +5,7 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -56,6 +57,7 @@ public final class AutonomyLifecycle
         AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session);
         AutonomyOverlayToggle newAutonomyOverlayToggle();
         boolean openEditorIsDisplayable();
+        java.awt.Window openLayoutEditorWindow();
         java.util.Map<TileGraph.TileKey, org.traincontrol.base.LayoutDiagramComponent> squaresCut();
         void openAutonomyEditor(TileGraph.TileKey where);
         boolean refuseALinkOrSyncWhileEditorOpen(Component c);
@@ -398,6 +400,7 @@ public final class AutonomyLifecycle
             for (String name : ui.getModel().getLayoutListByName()) pages.add(ui.getModel().getLayout(name));
 
             session.open(pages);
+            SwingUtilities.invokeLater(this::sayWhoseFilesWon);
 
             // A setup left mid-edit is put back to how it was (OB-108), after open and before anything can save.  Not
             // while the layout editor is open: `resetAutonomySession` throws the session away mid-edit.
@@ -475,10 +478,13 @@ public final class AutonomyLifecycle
         // everything, and a re-download would drop every placement, home and setting made since the last save.
         ui.captureRunningLayout();
 
-        // What a page edit could not write is kept as it is now, with what was set since (OB-777)
-        if (run.autonomySession != null && run.autonomySession.getStore().repairs().hasUnsaved())
+        // What the last save could not write is tried once more, else kept as it is now, and said (OB-777): posted twice,
+        // to come after what a page edit's refresh posts, its editor's return with it
+        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved()
+            && !run.autonomySession.saveQuietly())
         {
-            run.autonomySession.getStore().repairs().keepUnsaved();
+            SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> warn(ui.openLayoutEditorWindow(),
+                I18n.t("layout.ui.infoSetupKeptUntilSaved"))));
         }
         run.autonomySession = null;
 
@@ -509,6 +515,21 @@ public final class AutonomyLifecycle
 
         // After the session is built again, which an autonomy editor's title asks (FR-127)
         ui.refreshConfigurationTitles();
+    }
+
+    private void warn(Component over, String message)
+    {
+        Dialogs.option(over, ui.frame(), message, I18n.t("autolayout.ui.tabAutonomy"), JOptionPane.DEFAULT_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, null);
+    }
+
+    /** Says once which setups were changed by others meanwhile and read in place of what was kept (OB-777). */
+    private void sayWhoseFilesWon()
+    {
+        for (File in = SetupRepairs.nextOvertaken(lacking); in != null; in = SetupRepairs.nextOvertaken(lacking))
+        {
+            warn(ui.openLayoutEditorWindow(), I18n.f("layout.ui.infoSetupChangedElsewhere", in.getPath()));
+        }
     }
 
     /** The confirm-and-stop gate for loading a configuration from the diagram (OB-254); true to proceed. */
@@ -868,11 +889,12 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
+            sayWhoseFilesWon();
             Map<File, String> left = SetupRepairs.renamesLacking(lacking, WrappingOptionPaneUI::names);
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
             routes.addAll(SetupRepairs.routesLacking(lacking));
-            // And the files a page edit or the exit could not write (OB-777)
+            // And the files a save could not write (OB-777)
             List<File> pages = SetupRepairs.unsavedFiles(lacking);
             if (left.isEmpty() && routes.isEmpty() && pages.isEmpty()) return;
             // Each kind's advice, said once when they share it: gone only when none of its files is there
@@ -884,7 +906,8 @@ public final class AutonomyLifecycle
                 : "  " + I18n.t(gone ? "ui.exitRenamesFolderGone" : "ui.exitRenamesNotWritten");
             if (!files.isEmpty() && (left.isEmpty() || gone != filesGone))
             {
-                said = "  " + I18n.t(filesGone ? "ui.exitFolderGoneThenRetry" : "ui.exitCloseThenRetry") + said;
+                said = "  " + I18n.t(filesGone ? "ui.exitFolderGoneThenRetry" : files.stream().map(File::new)
+                    .anyMatch(f -> f.exists() && !f.canWrite()) ? "ui.exitAllowThenRetry" : "ui.exitCloseThenRetry") + said;
             }
             if (!routes.isEmpty()) said = "  " + I18n.t("route.ui.exitIdsNotWritten") + said;
             if (!pages.isEmpty()) said = I18n.t("ui.exitSetupNotWritten") + said;

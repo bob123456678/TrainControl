@@ -424,7 +424,7 @@ public class AutonomyConfigurationsPanel
             ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
 
             // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
-            save(!interactive && session().getStore().repairs().hasUnsaved());
+            save(saveFailureSaid || !interactive && session().getStore().repairs().hasUnsaved());
 
             // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
             // jump to the diagram - in one place, shared with the startup resume

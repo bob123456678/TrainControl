@@ -394,7 +394,7 @@ public class testTheLayoutEditorManagesPages extends EditedPages
     private static boolean theCheckWaits()
     {
         return Thread.getAllStackTraces().values().stream().map(Arrays::toString)
-            .anyMatch(frames -> frames.contains("whyNotReplaceable"));
+            .anyMatch(frames -> frames.contains("notReplaceable"));
     }
 
     /** A read-only file is not one another program holds: the message says what it is and where. */

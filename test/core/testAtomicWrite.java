@@ -363,8 +363,8 @@ public class testAtomicWrite
      * The file another program holds is named, after the wait, and nothing about it is changed by the asking (OB-777); one
      * that is free or missing is not, and one let go meanwhile is not.  Only Windows keeps a file so.
      *
-     * MUTATION: open without `NOSHARE_READ` and the others in `Util.whyHeld`, and a file held by a reader is free; ask once
-     * in `whyNotReplaceable`, and the one let go is named.
+     * MUTATION: leave `renameTo` out of `Util.notReplaceable`, and a held file is free; ask once, and the one let go is
+     * named; open the file sharing nothing instead, and one whose reader lets others replace it is named.
      */
     @Test
     public void testAHeldFileIsNamedAndNotTouched() throws Exception
@@ -375,22 +375,26 @@ public class testAtomicWrite
         Object written = Files.getLastModifiedTime(target.toPath());
         boolean windows = System.getProperty("os.name", "").startsWith("Windows");
 
-        assertNull(Util.whyNotReplaceable(files, 0), "a free file is held");
+        assertNull(Util.notReplaceable(files, 0), "a free file is held");
 
-        for (java.nio.file.OpenOption[] shares : new java.nio.file.OpenOption[][] {
-            {java.nio.file.StandardOpenOption.READ},
-            {java.nio.file.StandardOpenOption.READ, java.nio.file.StandardOpenOption.WRITE}})
+        for (String mode : new String[] {"r", "rw"})
         {
-            try (java.nio.channels.FileChannel held = java.nio.channels.FileChannel.open(target.toPath(), shares))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(target, mode))
             {
                 long asked = System.nanoTime();
-                java.nio.file.FileSystemException why = Util.whyNotReplaceable(files, 300);
+                File named = Util.notReplaceable(files, 300);
                 long took = (System.nanoTime() - asked) / 1_000_000;
 
-                assertEquals(why == null ? null : why.getFile(), windows ? target.getPath() : null, "the held file");
-                assertFalse(why instanceof java.nio.file.AccessDeniedException, "a held file is taken for a read-only one");
+                assertEquals(named, windows ? target : null, "the held file");
                 assertTrue(!windows || took >= 300 && took < 2000, "the answer took " + took + " ms");
             }
+        }
+
+        // A channel's reader lets others replace the file, and the write goes past it
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(target.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            assertNull(Util.notReplaceable(files, 0), "a file its reader lets others replace");
         }
 
         java.io.FileInputStream brief = new java.io.FileInputStream(target);
@@ -400,7 +404,7 @@ public class testAtomicWrite
             try
             {
                 // Once the question is waiting
-                Components.waitFor(() -> Arrays.toString(asker.getStackTrace()).contains("whyNotReplaceable")
+                Components.waitFor(() -> Arrays.toString(asker.getStackTrace()).contains("notReplaceable")
                     && asker.getState() == Thread.State.TIMED_WAITING, 5000);
                 brief.close();
             }
@@ -410,7 +414,7 @@ public class testAtomicWrite
             }
         });
         letsGo.start();
-        assertNull(Util.whyNotReplaceable(files, 10000), "a file let go within the wait is held");
+        assertNull(Util.notReplaceable(files, 10000), "a file let go within the wait is held");
         letsGo.join();
 
         assertEquals(contents(), BEFORE, "asking changed the file");
@@ -419,9 +423,9 @@ public class testAtomicWrite
     }
 
     /**
-     * A read-only file is named at once as one there is no permission for, which waiting does not cure (OB-777).
+     * A write-protected file is named at once, as waiting does not cure it (OB-777).
      *
-     * MUTATION: leave `canWrite` out of `Util.whyHeld`, and it is free.
+     * MUTATION: leave `canWrite` out of the `while` of `Util.notReplaceable`, and it is free.
      */
     @Test
     public void testAReadOnlyFileIsNamedAtOnce() throws Exception
@@ -433,8 +437,7 @@ public class testAtomicWrite
         try
         {
             long asked = System.nanoTime();
-            assertTrue(Util.whyNotReplaceable(Arrays.asList(target), 10000) instanceof java.nio.file.AccessDeniedException,
-                "a read-only file");
+            assertEquals(Util.notReplaceable(Arrays.asList(target), 10000), target, "a read-only file");
             assertTrue((System.nanoTime() - asked) / 1_000_000 < 5000, "a read-only file was waited for");
         }
         finally
