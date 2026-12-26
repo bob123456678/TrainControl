@@ -913,8 +913,8 @@ public class testAFailedDispatchSaysWhichKindItWas
 
     /**
      * A dispatch sent as the train's trip ends, once that trip is off the list of trains under way, keeps its own claim
-     * (FR-344): without it, the train is taken for a deleted one at its hand-over.  A failure's end accepts it there and
-     * then; an arrival's makes it wait until the end is done (OB-666).
+     * (FR-344): without it, the train is taken for a deleted one at its hand-over.  It waits until the end is done, an
+     * arrival's or a failure's (OB-666, OB-778).
      *
      * MUTATION: in `Journeys.endTrip`, `owner.trips.remove(loc);`.  Or: in `executePath`, end a failed trip before its
      * track is given back.
@@ -933,7 +933,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         Two two = new Two("NX", sensor);
         RuntimeException failure = new IllegalStateException("deliberate");
         List<Edge> next = fails ? two.path : Collections.singletonList(two.onward("NX_NEXT", sensor + 3));
-        Boolean[] claimed = {null}, went = {null};
+        Boolean[] waits = {null}, went = {null};
         Thread second = new Thread(() -> went[0] = two.layout.executePath(next, two.train, 40, null), "next-dispatch");
 
         second.setDaemon(true);
@@ -942,8 +942,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             if (second.getState() != Thread.State.NEW) return;
 
             second.start();
-            claimed[0] = support.Settle.until(() -> fails ? support.Trips.isClaimed(two.layout, two.train)
-                : second.getState() == Thread.State.BLOCKED, 10000);
+            waits[0] = support.Settle.until(() -> second.getState() == Thread.State.BLOCKED, 10000);
         };
         two.train.setCallback(Layout.CB_ROUTE_START, l ->
         {
@@ -961,7 +960,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
 
         second.join(20000);
-        assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the next dispatch claimed its route, or waits to "
+        assertEquals(waits[0], Boolean.TRUE, what + "precondition: whether the next dispatch waits for the trip's end "
             + tail());
         assertEquals(went[0], Boolean.TRUE, what + "the next dispatch's answer");
         assertEquals(two.on(two.train), Collections.singletonList(next.get(0).getEnd().getName()),
@@ -978,8 +977,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     public void testATrainDeletedAtItsHandOverNeverSetsOff() throws Exception
     {
         Two two = new Two("HO", 1600);
-        CountDownLatch looked = new CountDownLatch(1), setOff = new CountDownLatch(1);
-        Thread sending = Thread.currentThread();
+        CountDownLatch looked = new CountDownLatch(1), givenUp = new CountDownLatch(1), setOff = new CountDownLatch(1);
         Thread program = new Thread(() -> two.layout.locDeleted(two.train), "program");
         UnderWay underWay = two.underWay();
         Boolean[] handedOver = {null};
@@ -993,13 +991,16 @@ public class testAFailedDispatchSaysWhichKindItWas
         };
         underWay.removed = () ->
         {
-            if (Thread.currentThread() != program) return;
+            if (Thread.currentThread() != program)
+            {
+                givenUp.countDown();
+                return;
+            }
 
             looked.countDown();
 
-            // Held up by the deletion's monitor once it has asked for its trip, or gone on without needing it
-            handedOver[0] = support.Settle.until(() -> underWay.containsKey(two.train)
-                && (sending.getState() == Thread.State.BLOCKED || setOff.getCount() == 0), 10000);
+            // Taken off again as its trip is gone, or sent off
+            handedOver[0] = support.Settle.until(() -> givenUp.getCount() == 0 || setOff.getCount() == 0, 10000);
         };
 
         two.layout.executePath(two.path, two.train, 40, null);
@@ -1010,6 +1011,79 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the deleted train still counts as under way");
         assertFalse(two.edge.isLockHeld(two.train), "its track is still held");
         assertNull(two.layout.getLocomotiveLocation(two.train), "it still stands on the railway");
+    }
+
+    /**
+     * However a trip ends, its thread never holds the lock every running train needs at its sensors together with the
+     * railway's, which a dispatch holds for seconds; nor does the railway call a listener inside its own (OB-778).
+     *
+     * MUTATION: in `Journeys`, one at a time, the arrival's `synchronized (owner)`, the failed trip's in `executePath`, or the
+     * deleted train's at the hand-over, inside a `synchronized (owner.activeLocomotives)`.
+     */
+    @Test(dataProvider = "waysToGiveTrackBack")
+    public void testNoTripHoldsTheTrainsLockAndTheRailways(String how, int sensor) throws Exception
+    {
+        Two two = new Two("BL", sensor);
+        UnderWay underWay = two.underWay();
+        java.util.Set<String> held = Collections.synchronizedSet(new java.util.TreeSet<String>());
+        Runnable look = () ->
+        {
+            boolean trains = Thread.holdsLock(underWay), railway = Thread.holdsLock(two.layout);
+
+            if (trains || railway) held.add(trains && railway ? "both" : trains ? "the trains' lock" : "the railway's lock");
+        };
+        two.watchTrips(look);
+        underWay.removing = look;
+        underWay.adding = () ->
+        {
+            look.run();
+            if (!how.equals("is deleted at its hand-over")) return;
+
+            Thread program = new Thread(() -> two.layout.locDeleted(two.train), "program");
+
+            program.setDaemon(true);
+            program.start();
+            support.Settle.until(() -> !program.isAlive(), 10000);
+        };
+        two.layout.setCallback("OB-778", (edges, l, started) ->
+        {
+            look.run();
+            if (Thread.holdsLock(two.layout)) held.add("the railway's lock, calling a listener");
+
+            return null;
+        });
+        two.hook((said, on) ->
+        {
+            if (how.equals("fails before it sets off") && said.equals(HAND_OVER) && two.edge.isLockHeld(null)
+                || how.equals("fails on its way") && said.equals(ON_ITS_WAY)) throw new IllegalStateException("deliberate");
+        });
+
+        try
+        {
+            assertTrue(two.layout.executePath(two.path, two.train, 40, null), how + ": the train was not sent " + tail());
+            assertFalse(how.startsWith("fails"), how + ": the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertEquals(thrown.getMessage(), "deliberate", how + ": another failure reached the caller");
+        }
+
+        assertFalse(held.contains("both"), how + ": the train's thread held both locks, so every running train would wait with "
+            + "it at its next sensor while a route is being set");
+        assertFalse(held.contains("the railway's lock, calling a listener"), how + ": a listener that waits for a thread asking "
+            + "the railway something would deadlock with it");
+        assertFalse(two.edge.isLockHeld(null), how + ": its track is still held");
+        assertEquals(held.contains("the trains' lock"), !how.equals("fails before it sets off"), how + ": precondition: whether "
+            + "the trains' lock was seen held");
+        assertTrue(held.contains("the railway's lock"), how + ": precondition: the railway's lock was never seen held");
+    }
+
+    /** Each way a trip gives its track back, and its first sensor. */
+    @DataProvider
+    public static Object[][] waysToGiveTrackBack()
+    {
+        return new Object[][] {{"arrives", 2420}, {"fails on its way", 2424}, {"fails before it sets off", 2428},
+            {"is deleted at its hand-over", 2432}};
     }
 
     /**
@@ -2042,6 +2116,32 @@ public class testAFailedDispatchSaysWhichKindItWas
             support.Reflect.set(Layout.class, layout, "activeLocomotives", hooked);
 
             return hooked;
+        }
+
+        /** Runs this whenever the railway's trips are read or changed, from now on. */
+        void watchTrips(Runnable look) throws Exception
+        {
+            support.Reflect.set(Layout.class, layout, "trips",
+                new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>(support.Trips.all(layout))
+            {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public Object get(Object train)
+                {
+                    look.run();
+
+                    return super.get(train);
+                }
+
+                @Override
+                public boolean remove(Object train, Object trip)
+                {
+                    look.run();
+
+                    return super.remove(train, trip);
+                }
+            });
         }
 
         /** Sends the train over this route, fails it as this is logged, and answers whether the signal was red then. */

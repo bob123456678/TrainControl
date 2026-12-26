@@ -2865,7 +2865,7 @@ public class testATrainIsDispatchedOnce
 
     /**
      * The Yes takes no lock an arriving journey holds: on the event thread it may not wait for another train to finish
-     * throwing its switches (an arrival takes the journeys' lock, then the railway's monitor).
+     * throwing its switches, nor on the lock the running trains share.
      *
      * MUTATION: take the journeys' lock in the Yes again, and this fails.
      */
@@ -3318,5 +3318,52 @@ public class testATrainIsDispatchedOnce
 
         assertFalse(starting.isAlive(), "the timetable's call did not return: its run started after the Yes"
             + " (RSA4-C2)");
+    }
+
+    /**
+     * A running train is not held up by another that has arrived while a third is given its route: at its last sensors it
+     * slows down and stops as it does alone, while that route is still being set (OB-778).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, the arrival's `synchronized (owner)` inside a
+     * `synchronized (owner.activeLocomotives)`.
+     */
+    @Test
+    public void testATrainStopsInTimeWhileAnotherArrivesAndAThirdIsGivenItsRoute() throws Exception
+    {
+        final Locomotive arriving = train(13), running = train(14), third = train(15);
+
+        // Setting it takes 150 ms an edge, 6 s: ten times what the running train needs for its two sensors
+        final String[] longWay = new String[41];
+        for (int i = 0; i < longWay.length; i++) longWay[i] = "OC" + i;
+
+        final Layout rail = railway(TrackPlan.on(model, 2101).stations("OA", "OB", "OR", "OT", "OC0", "OC40").plain("OS")
+            .unsensed(Arrays.copyOfRange(longWay, 1, 40)).line("OA", "OB").line("OR", "OS", "OT").line(longWay));
+        rail.setAtomicRoutes(false);
+        rail.getPoint("OA").setLocomotive(arriving);
+        rail.getPoint("OR").setLocomotive(running);
+        rail.getPoint("OC0").setLocomotive(third);
+
+        sendOn(rail, running, "OR", "OS", "OT");
+        assertTrue(until(() -> isUnderWay(rail, running), 10000), "precondition: the running train was not sent");
+
+        final Thread arrival = sendOn(rail, arriving, "OA", "OB");
+        assertTrue(until(() -> isUnderWay(rail, arriving), 10000), "precondition: the arriving train was not sent");
+
+        sendOn(rail, third, longWay);
+        assertTrue(until(() -> Trips.isClaimed(rail, third), 10000), "precondition: the third train claimed no route");
+
+        sensor(rail, "OB", true);
+        assertTrue(until(() -> arriving.getSpeed() == 0 && arrival.getState() == Thread.State.BLOCKED, 5000),
+            "precondition: the arrived train does not wait for the third's route to be set");
+
+        sensor(rail, "OS", true);
+        until(() -> running.getSpeed() == 15 || !Trips.isClaimed(rail, third), 20000);
+        assertTrue(running.getSpeed() == 15 && Trips.isClaimed(rail, third), "the train did not slow down for its station"
+            + " until the third's route was set: its speed is " + running.getSpeed());
+
+        sensor(rail, "OT", true);
+        until(() -> running.getSpeed() == 0 || !Trips.isClaimed(rail, third), 20000);
+        assertTrue(running.getSpeed() == 0 && Trips.isClaimed(rail, third), "the train did not stop at its station until the"
+            + " third's route was set: its speed is " + running.getSpeed());
     }
 }

@@ -132,7 +132,8 @@ Only what the code or its comments say.
   (`getAutoLayout`), apart from the model's monitor so the event thread does not wait behind other work.
 - **The running railway:** `automation.Layout`.  Its `synchronized` methods take the one monitor a driving thread holds
   for a whole dispatch, so a call from the event thread freezes the window; every call from a UI class is listed in
-  `regression.testNothingOnTheEventThreadTakesTheRailwaysMonitor` with the thread it runs on.  Flags the driving
+  `regression.testNothingOnTheEventThreadTakesTheRailwaysMonitor` with the thread it runs on.  Every running train
+  takes the lock of `activeLocomotives` at each sensor, so no thread holds the two together (OB-778).  Flags the driving
   threads read (`running`, `atomicRoutes`, the timetable's) are `volatile`.
 - **The autonomy setup:** `automationui.AutonomySession`, one per layout; every edit goes through it and re-derives.
   Every rebuild runs on the event thread; the reduced graph and the indexes it hands out are published through

@@ -720,15 +720,15 @@ public final class Journeys
                 {
                     owner.runs().logFailure(stopFailure);
                 }
-                synchronized (owner.activeLocomotives)
+                // To the end, so no path can reserve `reached` between the unlock and the placement.
+                synchronized (owner)
                 {
                     try
                     {
                         // Locked and never under way: given back as for a stop, with its claim (OB-631).
                         if (mine.unrunAt != null) owner.runs().giveBackUnrun(mine, loc, mine.unrunAt, null);
                         // Only a path this locomotive actually got: configureAndLockPath recovers a lock-phase failure.
-                        // In the railway's monitor, so no path can reserve `reached` between the unlock and the placement.
-                        else if (!mine.claimed) synchronized (owner)
+                        else if (!mine.claimed)
                         {
                             // Where the train really stands (whereTheTrainIs's rule); null once a program deleted it (OB-633).
                             final Point reached = owner.trips.get(loc) != mine ? null
@@ -909,6 +909,7 @@ public final class Journeys
                 loc.delay(owner.getMinDelay(), owner.getMaxDelay());
             }
 
+            final boolean gone;
             synchronized (owner.activeLocomotives)
             {                
                 // CopyOnWriteArrayList: only appended to and read by the UI, so reads iterate a snapshot with no lock.
@@ -917,30 +918,34 @@ public final class Journeys
                 // After the put, for readers (`claimedPaths`).  Then the trip is asked for, which locDeleted takes first:
                 // gone, the journey ends unrun, stamped so the next timetable entry goes (OB-581).
                 mine.claimed = false;
-                if (owner.trips.get(loc) != mine)
+                gone = owner.trips.get(loc) != mine;
+                if (gone)
                 {
                     // Sent again since, it is that trip's entry (OB-633).
                     if (others != null) owner.activeLocomotives.put(loc, others);
-                    owner.unlockPath(path, loc, mine);
+                    else owner.activeLocomotives.remove(loc);
+                }
+                else
+                {
                     mine.unrunAt = null;
-                    if (others == null) owner.activeLocomotives.remove(loc);
-                    this.endTrip(loc, mine);
-                    if (ttp != null) ttp.setExecutionTime(System.currentTimeMillis());
-                    return true;
-                }
-
-                mine.unrunAt = null;
-                // Fire callbacks
-                for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-                {
-                    owner.runs().fireCallback(callback, path, loc, true);
-                }
-
-                if (ttp != null)
-                {
-                    ttp.setExecutionTime(System.currentTimeMillis());
+                    // Fire callbacks
+                    for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
+                    {
+                        owner.runs().fireCallback(callback, path, loc, true);
+                    }
                 }
             }
+
+            // Only now, out of that lock (OB-778)
+            if (gone) synchronized (owner)
+            {
+                owner.unlockPath(path, loc, mine);
+                mine.unrunAt = null;
+                this.endTrip(loc, mine);
+            }
+
+            if (ttp != null) ttp.setExecutionTime(System.currentTimeMillis());
+            if (gone) return true;
 
             owner.control.logf(
                 "autolayout.infoExecutingPathForLocomotive",
@@ -1279,12 +1284,13 @@ public final class Journeys
                         // Repaint other routes in non-atomic route mode
                         if (!owner.atomicRoutes)
                         {
-                            for (Locomotive otherLoc : owner.getActiveLocomotives().keySet())
+                            // Entries, which keep their path though the train arrives meanwhile
+                            for (Map.Entry<Locomotive, List<Edge>> other : owner.activeLocomotives.entrySet())
                             {
                                 // Our loc is still active, so skip repainting it
-                                if (!otherLoc.equals(loc))
+                                if (!other.getKey().equals(loc))
                                 {
-                                    owner.runs().fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
+                                    owner.runs().fireCallback(callback, other.getValue(), other.getKey(), true);
                                 }
                             }
                         }     
@@ -1366,24 +1372,25 @@ public final class Journeys
             loc.getCallback(Layout.CB_ROUTE_END).accept(loc);
         }
 
+        // One step: no dispatch or deletion comes between (OB-666).  Not in the trains' lock: a dispatch can keep this
+        // waiting for seconds (OB-778).
+        synchronized (owner)
+        {
+            owner.unlockPath(path, loc, mine);
+
+            // A train a program deleted on the way is not this trip's to move (OB-633).
+            final boolean wasIts = this.endTrip(loc, mine);
+
+            // It may now be moved onto the copy it faces.
+            if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
+
+            // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
+            // drain.
+            else if (wasIts && restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
+        }
+
         synchronized (owner.activeLocomotives)
         {
-            // One step: no dispatch or deletion comes between (OB-666).
-            synchronized (owner)
-            {
-                owner.unlockPath(path, loc, mine);
-
-                // A train a program deleted on the way is not this trip's to move (OB-633).
-                final boolean wasIts = this.endTrip(loc, mine);
-
-                // It may now be moved onto the copy it faces.
-                if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
-
-                // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
-                // drain.
-                else if (wasIts && restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
-            }
-
             // Fire callbacks
             for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
             {
@@ -1394,9 +1401,9 @@ public final class Journeys
                     // Repaint other routes in non-atomic route mode
                     if (!owner.atomicRoutes)
                     {
-                        for (Locomotive otherLoc : owner.getActiveLocomotives().keySet())
+                        for (Map.Entry<Locomotive, List<Edge>> other : owner.activeLocomotives.entrySet())
                         {
-                            owner.runs().fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
+                            owner.runs().fireCallback(callback, other.getValue(), other.getKey(), true);
                         }
                     }                    
                 }
