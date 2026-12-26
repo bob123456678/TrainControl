@@ -81,7 +81,7 @@ The pictures in this guide show a small demo layout: an oval with stations Ashby
 
 ![Step 1: the Autonomy menu, with Add a Configuration... marked](assets/automation/02-add-configuration.png)
 
-**2. Open the editor.** Choose `Autonomy` > `Edit Autonomy on Page`, and pick your page. You can also right-click a square of the track diagram and choose `Autonomy Setup` > `Open the Full Editor...`, which opens the editor on that square. The `Edit` button under the diagram opens whichever editor you used last.
+**2. Open the editor.** Choose `Autonomy` > `Edit Autonomy on Page`, and pick your page. You can also right-click a square of the track diagram and choose `Autonomy Setup` > `Open Autonomy Editor...`, which opens the editor on that square. The `Edit` button under the diagram opens whichever editor you used last.
 
 ![Step 2: Edit Autonomy on Page in the Autonomy menu, with the page to open marked](assets/automation/03-edit-on-page.png)
 

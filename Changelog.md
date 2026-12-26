@@ -13,7 +13,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
             - The log is shorter while trains run in autonomy.  The single steps of a trip are now shown only in debug mode.
-            - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
+            - Messages are shorter and clearer in every language.  Some options and windows have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, `Path Debugging` is now `Check Paths`, `Open the Full Editor...` is now `Open Autonomy Editor...`, and the windows `Layout Editor` and `Locomotive Selector` are now `Track Diagram Editor` and `Locomotive Database`.
             - TrainControl is now available in Czech.
     - Bug Fixes
         - Autonomy

@@ -99,7 +99,7 @@ public class testTranslationsKeepTheirShape
         + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = cs da de sv; ui.debug = da de it; "
         + "ui.details = de nl; ui.help = nl; ui.images = fr; ui.log.markError = es; "
         + "ui.log.showInfo = da de es it nl pl sv; ui.main.enterButton = cs da nl pl sv; "
-        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = cs da nl pl sv; "
+        + "ui.main.layoutLabel = fr; ui.main.pageLabel = fr; ui.main.shiftButton = cs da nl pl sv; "
         + "ui.main.sortByName = de; ui.main.station = cs da de es fr it nl pl sv; "
         + "ui.main.toolbar.azertyKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.debug = de it; "
         + "ui.main.toolbar.file = it; ui.main.toolbar.help = nl; ui.main.toolbar.layouts = da de; "
