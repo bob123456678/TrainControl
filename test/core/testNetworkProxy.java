@@ -22,6 +22,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.NetworkProxy;
+import org.traincontrol.model.ModelListener;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.LogTap;
@@ -219,6 +220,51 @@ public class testNetworkProxy
         }
 
         return kb;
+    }
+
+    /**
+     * A datagram longer than a frame is no frame, and is dropped as a shorter one is, not cut to a command (OB-813); a
+     * frame on either side of it arrives.
+     *
+     * MUTATION: read into a buffer of a frame's length in `NetworkProxy.ReadMessages.run`.
+     */
+    @Test
+    public void testADatagramLongerThanAFrameIsDropped() throws Exception
+    {
+        final List<Integer> hashes = Collections.synchronizedList(new ArrayList<>());
+        final ModelListener recorder = (ModelListener) java.lang.reflect.Proxy.newProxyInstance(
+            ModelListener.class.getClassLoader(), new Class<?>[] {ModelListener.class}, (self, method, args) ->
+            {
+                if (!"receiveMessage".equals(method.getName())) return method.invoke(model, args);
+
+                hashes.add(((CS2Message) args[0]).getHash());
+
+                return null;
+            });
+        final int first = 0x4711, tooLong = 0x4712, last = 0x4713;
+
+        Reflect.set(NetworkProxy.class, proxy, "model", recorder);
+
+        try (DatagramSocket sender = new DatagramSocket())
+        {
+            for (int hash : new int[] {first, tooLong, last})
+            {
+                byte[] frame = new CS2Message(CS2Message.CAN_CMD_PING, hash, new byte[0]).getRawMessage();
+
+                sender.send(new DatagramPacket(Arrays.copyOf(frame, frame.length + 1), frame.length + (hash == tooLong ? 1 : 0),
+                    InetAddress.getLoopbackAddress(), socketOf(proxy).getLocalPort()));
+            }
+
+            assertTrue(Components.waitFor(() -> hashes.contains(last), 10000), "a frame did not arrive: " + hashes);
+        }
+        finally
+        {
+            Reflect.set(NetworkProxy.class, proxy, "model", model);
+        }
+
+        hashes.retainAll(Arrays.asList(first, tooLong, last));
+
+        assertEquals(hashes, Arrays.asList(first, last), "a datagram longer than a frame was read as one");
     }
 
     /**
