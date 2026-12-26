@@ -12,7 +12,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Ctrl+H over a station in the autonomy editor opens `Home locomotive` in its `Station Settings`.  Choose `Another Locomotive...` there to search all your locomotives.
         - Interface
             - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if `Show Locomotive Pages as Tabs` is ticked.
-            - The log is shorter while trains run in autonomy.  The single steps of a trip are now shown only in debug mode.
+            - The log is shorter while trains run in autonomy.  The single steps of a trip, and what the Central Station only repeats back for it, are now shown only in debug mode.  Changes made at the station are still shown.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
             - TrainControl is now available in Czech.
         - Track Diagram
@@ -23,6 +23,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the track under a train's last cars was not kept clear when the train was almost as long as its loop, its length was raised after it arrived, or a configuration was loaded or unloaded while it was moving in autonomy.
             - Fixed a bug where a switch could be moved under a train's own cars when the train left a station after turning around, or on a route that loops back over that switch, in autonomy.  Such routes are no longer offered.
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
+            - Fixed a bug where a train could wait for its turn without end when trains shared track and `Minimum Action Delay` was 0 in autonomy.
             - Fixed a bug where a train could slow down and stop late when another train arrived while a third was being sent off in autonomy.
             - Fixed a bug where a paused train was set going again when you pressed `Cancel` in the autonomy editor, or deleted or moved a square in the track diagram editor.
             - Fixed a bug where changes to the settings and the timetable on the Auto tab were undone when you deleted or moved a square in the track diagram editor.
@@ -91,6 +92,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where an export was not saved, without a message, when its file name had a character Windows does not allow, such as a colon.  TrainControl now says why, and keeps the `Save` window open.
             - Fixed a bug where an existing file was replaced without asking when you exported under its name.
             - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
+            - Fixed a bug where the window could freeze for a moment shortly after start-up, or when you first opened the track diagram editor.
+            - Fixed a bug where the log said nothing when an unexpected error happened.
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
             - Fixed a bug where `Power OFF` and `ON` were not the same height in the main window at most display scales.
             - Fixed a bug where the main window was cut off when Windows was set to a scale above 125% on Java 8.  Windows now enlarges all of TrainControl evenly.

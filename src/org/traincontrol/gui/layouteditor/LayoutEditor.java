@@ -826,7 +826,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 newLabel.setText(defaultText);
             
                 newLabel.setForeground(Color.black);
-                newLabel.setFont(new Font("Sans Serif", Font.PLAIN, this.size / 2));
+                newLabel.setFont(new Font(Font.DIALOG, Font.PLAIN, this.size / 2));
                 newLabel.setVerticalTextPosition(JLabel.CENTER); 
                 newLabel.setHorizontalTextPosition(JLabel.CENTER);
             }

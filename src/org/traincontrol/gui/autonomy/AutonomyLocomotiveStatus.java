@@ -26,6 +26,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
+import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
@@ -79,7 +80,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
         updateState(loc, null);
         
-        Font font = new Font("Arial Unicode MS", Font.PLAIN, 12); 
+        // Java opens every font file to look for a missing one (OB-791)
+        String name = "Arial Unicode MS";
+        Font font = new Font(FallbackFonts.installed(name) ? name : Font.DIALOG, Font.PLAIN, 12);
         if (font.canDisplay('\u23F8'))
         {
             pauseButton.setFont(font); 

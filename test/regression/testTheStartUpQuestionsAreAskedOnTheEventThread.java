@@ -590,21 +590,53 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     @Test(timeOut = 60000)
     public void testAHeadlessStartUpThrowsHeadlessException() throws Exception
     {
-        String jvm = new File(System.getProperty("java.home") + "/bin",
-            File.separatorChar == '\\' ? "java.exe" : "java").getPath();
-
-        Process headless = new ProcessBuilder(jvm, "-Djava.awt.headless=true", "-cp",
-            System.getProperty("java.class.path"), Headless.class.getName()).redirectErrorStream(true).start();
-
-        headless.getOutputStream().close();
-
-        String said = new Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+        String said = inAHeadlessJvm(Headless.class);
 
         assertTrue(said.contains("tell: java.awt.HeadlessException"), "tellAtStartUp headless: " + said);
         assertTrue(said.contains("init: java.awt.HeadlessException"), "init with a window, headless: " + said);
     }
 
-    /** The headless JVM's side of the claim above: what each call throws. */
+    /** What a class's `main` prints in a headless JVM of its own. */
+    private static String inAHeadlessJvm(Class<?> program) throws Exception
+    {
+        String jvm = new File(System.getProperty("java.home") + "/bin",
+            File.separatorChar == '\\' ? "java.exe" : "java").getPath();
+
+        Process headless = new ProcessBuilder(jvm, "-Djava.awt.headless=true", "-cp",
+            System.getProperty("java.class.path"), program.getName()).redirectErrorStream(true).start();
+
+        headless.getOutputStream().close();
+
+        return new Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+    }
+
+    /**
+     * The program sends an uncaught error of any thread to the log (OB-792).  Started in a headless JVM of its own, where
+     * it ends at once.
+     *
+     * MUTATION: leave out `Thread.setDefaultUncaughtExceptionHandler` in `TrainControl.main`.
+     */
+    @Test(timeOut = 60000)
+    public void testTheProgramLogsErrorsNobodyCatches() throws Exception
+    {
+        String said = inAHeadlessJvm(HeadlessStart.class);
+
+        assertTrue(said.contains("uncaught errors are logged: true"), said);
+    }
+
+    /** The headless JVM's side of the claim above. */
+    public static final class HeadlessStart
+    {
+        public static void main(String[] args) throws Exception
+        {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("uncaught errors are logged: "
+                + (Thread.getDefaultUncaughtExceptionHandler() == MarklinControlStation.THREAD_ERRORS))));
+
+            Class.forName("TrainControl").getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+        }
+    }
+
+    /** The headless JVM's side of `testAHeadlessStartUpThrowsHeadlessException`: what each call throws. */
     public static final class Headless
     {
         private interface Call

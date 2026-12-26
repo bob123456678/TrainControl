@@ -70,7 +70,7 @@ public class Layout
     // Maximum number of seconds another locomotive should yield for to the inactive locomotive
     public static final int YIELD_SECONDS = 30;
 
-    /** A boxed-in locomotive's wait between path searches when no delay is set: retrying flat out pegs a core. */
+    /** The wait between a train's path searches at a minimum delay of 0; after a trip too, so others go first (OB-790). */
     private static final long NO_PATH_IDLE_MS = 250;
 
     /**
@@ -1958,14 +1958,9 @@ public class Layout
                         this.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
                     }
                 }
-                else if (this.getMinDelay() <= 0)
-                {
-                    // Boxed in, and no delay configured to throttle the retry (see NO_PATH_IDLE_MS)
-                    loc.delay(NO_PATH_IDLE_MS);
-                }
 
                 // Not after a stop: it would only delay the thread exiting, which isRunning() waits for.
-                if (running) loc.delay(this.getMinDelay() * 1000);
+                if (running) loc.delay(this.getMinDelay() > 0 ? this.getMinDelay() * 1000 : NO_PATH_IDLE_MS);
 
                 // If another locomotive is falling behind, attempt to yield to it
                 if (this.isAutoRunning() && this.maxLocInactiveSeconds > 0)
@@ -2114,8 +2109,8 @@ public class Layout
             "autolayout.infoLocomotiveNoFreePaths",
             loc.getName()
         );          
-        // Throttles the retry while running; after a stop it would only delay the thread's exit.
-        if (running) loc.delay(minDelay, maxDelay);
+        // Throttles the retry while running, as NO_PATH_IDLE_MS does at a minimum of 0; else it delays the thread's exit
+        if (running && minDelay > 0) loc.delay(minDelay, maxDelay);
 
         return null;
     }
