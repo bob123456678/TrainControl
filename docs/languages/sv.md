@@ -23,17 +23,17 @@ Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis
 
 ## Ladda ner
 
-1. Installera Java, till exempel [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), som är gratis. Behåll de val som installationsprogrammet föreslår.
+1. Installera Java, till exempel [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), som är gratis. Välj `JRE` för ditt system: `.msi`-filen för Windows eller `.pkg`-filen för Mac. Behåll de val som installationsprogrammet föreslår.
 2. Ladda ner [den senaste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) och lägg filen i en egen mapp. TrainControl sparar också sina data där.
 
 ## Kom i gång
 
 1. **Se till att spåren är fria.** TrainControl slår på spårströmmen när det startar. Du kan stänga av det senare under `Inställningar` > `Start`.
-2. **Starta programmet.** Dubbelklicka på `TrainControl.jar`. Om Windows brandvägg frågar ska du ge Java åtkomst i privata nätverk.
-3. **Anslut.** Tryck på `Sök automatiskt` eller skriv in Central Stations IP-adress själv.
+2. **Starta programmet.** Dubbelklicka på `TrainControl.jar`. Om Windows brandvägg frågar ska du ge Java åtkomst i privata nätverk. TrainControl ligger kvar framför andra fönster. Du kan stänga av det under `Inställningar` > `Fönster alltid överst`.
+3. **Anslut.** Tryck på `Sök automatiskt` eller skriv in Central Stations IP-adress själv. Vi rekommenderar att du ställer in en fast IP-adress i Central Station. Annars kan routern ge den en ny. Då frågar TrainControl efter adressen igen vid start, och du trycker på `Sök automatiskt` varje gång.
 4. **Slå på CAN-broadcast i Central Station.** Utan den inställningen märker TrainControl inte vad som ändras på anläggningen. Den [engelska guiden](../../Readme.md#download-and-run-traincontrol) visar hur du gör, med bilder. Starta sedan om TrainControl.
-5. **Kör.** Tryck på **W** och sedan på **Ctrl+A**, och välj ett lok som står på spåret. Uppil och nedpil ändrar hastigheten, vänsterpil och högerpil byter riktning. Mellanslag stoppar loket direkt, och **Esc** bryter spårströmmen.
-6. **Koppla dina andra lok till tangenter.** Klicka på en tom tangent i fönstret och välj ett lok.
+5. **Kör.** Tryck på **W** och sedan på **Ctrl+A**, och välj ett lok som står på spåret. Uppil och nedpil ändrar hastigheten, vänsterpil och högerpil byter riktning. Mellanslag stoppar loket direkt, och **Esc** bryter spårströmmen. **Alt+G** slår på den igen.
+6. **Koppla dina andra lok till tangenter.** Från början har bara ett lok en tangent, **Q**. För vart och ett av de andra klickar du på en tom tangent i fönstret och väljer loket.
 
 TrainControl visas på det språk som din dator använder.
 

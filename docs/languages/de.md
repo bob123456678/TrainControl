@@ -23,17 +23,17 @@ Mit TrainControl steuern Sie Ihre Modellbahn vom Computer aus. Das Programm ist 
 
 ## Herunterladen
 
-1. Installieren Sie Java, zum Beispiel das kostenlose [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Lassen Sie die Voreinstellungen des Installers unverändert.
+1. Installieren Sie Java, zum Beispiel das kostenlose [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21). Nehmen Sie dort das `JRE` für Ihr System: unter Windows die `.msi`-Datei, auf dem Mac die `.pkg`-Datei. Lassen Sie die Voreinstellungen des Installers unverändert.
 2. Laden Sie [die neueste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) herunter und legen Sie sie in einen eigenen Ordner. Dort speichert TrainControl auch seine Daten.
 
 ## Erste Schritte
 
 1. **Prüfen, ob die Gleise frei sind.** TrainControl schaltet beim Start die Gleisspannung ein. Unter `Einstellungen` > `Start` können Sie das später abstellen.
-2. **Starten.** Doppelklicken Sie auf `TrainControl.jar`. Fragt die Windows-Firewall nach, erlauben Sie Java den Zugriff in privaten Netzwerken.
-3. **Verbinden.** Klicken Sie auf `Automatisch erkennen` oder geben Sie die IP-Adresse der Central Station selbst ein.
+2. **Starten.** Doppelklicken Sie auf `TrainControl.jar`. Fragt die Windows-Firewall nach, erlauben Sie Java den Zugriff in privaten Netzwerken. TrainControl bleibt vor den anderen Fenstern. Das können Sie unter `Einstellungen` > `Fenster immer im Vordergrund` abstellen.
+3. **Verbinden.** Klicken Sie auf `Automatisch erkennen` oder geben Sie die IP-Adresse der Central Station selbst ein. Wir empfehlen, an der Central Station eine feste IP-Adresse einzustellen. Sonst kann der Router ihr eine neue zuweisen. TrainControl fragt dann beim Start wieder nach der Adresse, und Sie klicken jedes Mal auf `Automatisch erkennen`.
 4. **CAN-Broadcast einschalten.** Diese Einstellung an der Central Station ist nötig, damit TrainControl Änderungen auf der Anlage mitbekommt. Die [englische Anleitung](../../Readme.md#download-and-run-traincontrol) zeigt sie mit Bildern. Starten Sie TrainControl danach neu.
-5. **Losfahren.** Drücken Sie **W**, dann **Strg+A**, und wählen Sie eine Lokomotive, die auf dem Gleis steht. Die Pfeiltasten nach oben und unten ändern die Geschwindigkeit, die nach links und rechts die Richtung. Die Leertaste hält die Lokomotive sofort an, und **Esc** schaltet die Gleisspannung ab.
-6. **Weitere Lokomotiven zuordnen.** Klicken Sie im Fenster auf eine freie Taste und wählen Sie eine Lokomotive aus.
+5. **Losfahren.** Drücken Sie **W**, dann **Strg+A**, und wählen Sie eine Lokomotive, die auf dem Gleis steht. Die Pfeiltasten nach oben und unten ändern die Geschwindigkeit, die nach links und rechts die Richtung. Die Leertaste hält die Lokomotive sofort an, und **Esc** schaltet die Gleisspannung ab. Mit **Alt+G** schalten Sie sie wieder ein.
+6. **Weitere Lokomotiven zuordnen.** Am Anfang liegt nur eine Lokomotive auf einer Taste, auf **Q**. Für jede weitere klicken Sie im Fenster auf eine freie Taste und wählen die Lokomotive aus.
 
 TrainControl erscheint in der Sprache Ihres Computers. Für eine deutsche Tastatur wählen Sie `Einstellungen` > `Lokomotivsteuerung` > `QWERTZ`.
 
