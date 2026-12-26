@@ -48,10 +48,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where "Pending Start" was shown in English in every language on the `Timetable` tab.
             - Fixed a bug where TrainControl asked you to add locomotives, instead of saying which setting was wrong, when you pressed `Start Autonomous Operation` with an error in the saved autonomy setup.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
-            - Fixed a bug where `Why Not Moving?` could give another reason for the same station when you asked twice in autonomy.  It now names what closes the shortest way there that this train may use.
-            - Fixed a bug where the reasons in `Why Not Moving?` and under `No available paths.` were in technical terms in autonomy.
-            - Fixed a bug where you were only told to check the log, and the log always said that the path was occupied, when a train you sent by hand could not set off in autonomy.  Both now give the reason.
-            - Fixed a bug where the log repeated the same line when a timetable entry had to wait on the `Timetable` tab.  It now gives the reason once, and again when the reason changes.
+            - Fixed a bug where `Why Not Moving?` could give another reason for the same station when you asked twice, and gave its reasons in technical terms, in autonomy.
+            - Fixed a bug where you were not told why when a train you sent by hand could not set off, or a timetable entry had to wait, in autonomy.  The message and the log now give the reason, once.
             - Fixed a bug where the list of a train's destinations took seconds or minutes to open when many stations with parallel tracks follow each other in autonomy.
             - Fixed a bug where the wrong reason was given when `Return Home` could not bring a train home in autonomy.
             - Fixed a bug where your `Yes` was ignored when you chose an item such as `Clear All Track Lengths` while another page was opening in the autonomy editor.

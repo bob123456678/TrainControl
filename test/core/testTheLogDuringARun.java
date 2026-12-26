@@ -17,6 +17,7 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -249,6 +250,81 @@ public class testTheLogDuringARun
             refusals.removeIf(line -> !line.contains(waiter.getName()));
             assertEquals(refusals, expected, "run " + run + ": every line about the waiting train");
         }
+    }
+
+    /**
+     * An entry whose switch does not confirm says so once, as an error; one stopped while its route is set says that
+     * alone, as a warning, and not that it waits (OB-785).
+     *
+     * MUTATION: in `TimetableRun`, say the entry waits at `Level.INFO`, or also once `running` is false.
+     */
+    @Test(dataProvider = "stoppedOrNot", timeOut = 120000)
+    public void testARefusedEntryIsMarkedAsItsRefusalIs(boolean stopped) throws Exception
+    {
+        String points = model.newSwitch(72, Accessory.accessoryDecoderType.MM2, false).getName();
+        TimetablePath entry = new TimetablePath(waiter, TrackPlan.path(railway, "LG C", "LG D"), 0);
+        railway.getEdge("LG C", "LG D").addConfigCommand(points, Accessory.accessorySetting.TURN);
+        model.setFeedbackState(railway.getPoint("LG D").getS88(), false);
+        // So the switch goes unconfirmed
+        railway.setSimulate(false);
+        railway.setTimetable(Arrays.asList(entry));
+        railway.setTimetableSequential(true);
+        model.debug(false);
+
+        List<String> marked = linesWithTheirLevels();
+        int waited = Layout.PATH_VALIDATION_MS;
+        try
+        {
+            Layout.PATH_VALIDATION_MS = stopped ? 20000 : 100;
+
+            Thread timetable = new Thread(railway::executeTimetable, "timetable-under-test");
+            timetable.start();
+            if (stopped)
+            {
+                assertTrue(Settle.until(() -> railway.runs().isAlreadyUnderway(waiter), 20000), "precondition: no route set");
+                railway.stopEveryTrainWhereItIs();
+            }
+            timetable.join(60000);
+        }
+        finally
+        {
+            Layout.PATH_VALIDATION_MS = waited;
+        }
+
+        marked.removeIf(line -> !line.contains(waiter.getName()));
+        assertEquals(marked, stopped
+            ? Arrays.asList("WARNING " + I18n.f(AUTO + "log.notSentAfterTheStop", waiter.getName()))
+            : Arrays.asList("SEVERE " + I18n.f(AUTO + "infoTimetableEntryNotYetExecutable", entry,
+                I18n.f(AUTO + "errorPathMisconfigured", waiter.getName(), points + " (turn)")),
+                "SEVERE " + I18n.f(AUTO + "errorReturnToHomeEntryStuck", entry)));
+    }
+
+    /** What the railway logs from now on, each line after its level. */
+    private List<String> linesWithTheirLevels() throws Exception
+    {
+        List<String> marked = Collections.synchronizedList(new ArrayList<>());
+
+        support.Reflect.set(Layout.class, railway, "control", java.lang.reflect.Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if (method.getName().equals("logf"))
+                {
+                    boolean plain = args[0] instanceof String;
+                    marked.add((plain ? I18n.levelOf((String) args[0]) : args[0]) + " "
+                        + I18n.f((String) args[plain ? 0 : 1], (Object[]) args[plain ? 1 : 2]));
+                }
+                else if (method.getName().equals("log")) marked.add((args.length > 1 ? args[1] : "INFO") + " " + args[0]);
+
+                return method.invoke(model, args);
+            }));
+
+        return marked;
+    }
+
+    @DataProvider
+    public static Object[][] stoppedOrNot()
+    {
+        return new Object[][] {{false}, {true}};
     }
 
     /**

@@ -202,7 +202,7 @@ public final class LayoutExplanations
                 // A route that can hold it is a route the operator can be sent along, whatever the others say.
                 if (why == null) return null;
 
-                whys.put(rankOf(path, true), why);
+                whys.put(rankOf(path, 1), why);
             } while (path != null);
         }
         catch (Exception e)
@@ -356,6 +356,8 @@ public final class LayoutExplanations
 
         if (!end.isAutoDestination()) return I18n.t("autolayout.why.notAutoDestination");
 
+        if (loc != null && end.excludes(loc)) return I18n.f("autolayout.why.excluded", loc.getName());
+
         // A terminus this locomotive could not leave: standing, and the one list pickPath filters by too.
         if (loc != null && end.isTerminus() && !loc.isReversible())
         {
@@ -367,8 +369,6 @@ public final class LayoutExplanations
         {
             return I18n.f("autolayout.why.terminusItCouldNotLeave", loc.getName());
         }
-
-        if (loc != null && end.excludes(loc)) return I18n.f("autolayout.why.excluded", loc.getName());
 
         return null;
     }
@@ -483,11 +483,40 @@ public final class LayoutExplanations
         return trip != null && trip.claimed && !trip.path.isEmpty() ? trip.path : owner.activeLocomotives.get(loc);
     }
 
-    /** The refused route that sorts first tells why: one this train could take before one it never can, then the most
-     * direct, then by name, so the answer stays the same (OB-786). */
-    private static String rankOf(List<Edge> path, boolean never)
+    /** The refused route that sorts first tells why: one this train could take (0), one it never can (1), one that
+     * reverses (2), then the most direct, then by name, so the answer stays the same (OB-786). */
+    private static String rankOf(List<Edge> path, int closed)
     {
-        return String.format("%d %5d %s", never ? 1 : 0, path.size(), path);
+        return String.format("%d %5d %s", closed, path.size(), path);
+    }
+
+    /** The most direct way autonomy may run without a reversing point on it, the same at every ask, or null. */
+    private List<Edge> wayAroundReversing(Point start, Point end)
+    {
+        java.util.Set<Point> reached = new java.util.HashSet<>();
+        LinkedList<List<Edge>> ways = new LinkedList<>();
+        ways.add(new LinkedList<>());
+
+        while (!ways.isEmpty())
+        {
+            List<Edge> way = ways.remove();
+            List<Edge> onward = owner.getNeighbors(way.isEmpty() ? start : way.get(way.size() - 1).getEnd());
+            onward.sort(java.util.Comparator.comparing(Edge::getName));
+
+            for (Edge next : onward)
+            {
+                Point to = next.getEnd();
+                List<Edge> longer = new LinkedList<>(way);
+                longer.add(next);
+
+                if (to.equals(end)) return longer;
+                if (to.isReversing() || to.isTerminus() || to.isStopOnly() || to.isSamePlaceAs(start)
+                    || to.isSamePlaceAs(end) || !reached.add(to)) continue;
+                ways.add(longer);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -507,6 +536,7 @@ public final class LayoutExplanations
 
         java.util.TreeMap<String, String> whys = new java.util.TreeMap<>();
         RouteSearch.OnePass pass = owner.routes().new OnePass(loc);
+        boolean turns = false, around = false;
 
         try
         {
@@ -514,15 +544,27 @@ public final class LayoutExplanations
             {
                 path = owner.bfs(start, end, seenPaths);
 
+                // A longer way the search passes over by chance, a shorter one that reverses having led there first
+                if (path == null && turns && !around)
+                {
+                    around = true;
+                    path = wayAroundReversing(start, end);
+                    if (seenPaths.contains(path)) path = null;
+                }
+
                 if (path == null) break;
 
                 seenPaths.add(path);
 
                 // Autonomy's rule, not a hand send's: isPathClear does not ask reversesAlongTheWay.
                 boolean reverses = !byHand && owner.routes().reversesAlongTheWay(path);
+                turns |= reverses;
 
                 if (!reverses && owner.routes().isPathClear(path, loc, false, byHand, false, pass))
                 {
+                    // Clear, but not found by the search autonomy sends by
+                    if (around) break;
+
                     if (accepted != null) accepted.add(byHand ? path : owner.routes().rankedFrom(path, loc, start, end, seenPaths));
 
                     return null;
@@ -538,7 +580,7 @@ public final class LayoutExplanations
                     : owner.isAutoRunning() && pathHeldBy(loc) != null
                         ? I18n.t("autolayout.why.blockedWhileRunning") : owner.routes().whyRefused();
 
-                whys.put(rankOf(path, reverses || owner.routes().isNeverOpenTo(path, loc, pass)), why);
+                whys.put(rankOf(path, reverses ? 2 : owner.routes().isNeverOpenTo(path, loc, pass) ? 1 : 0), why);
 
             } while (path != null);
         }

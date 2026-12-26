@@ -225,6 +225,9 @@ public final class RouteSearch
     /** This thread's last refusal: `lastError` is every train's (OB-776). */
     final ThreadLocal<String> whyRefused = new ThreadLocal<>();
 
+    /** The level a timetable's entry says it at. */
+    final ThreadLocal<Level> refusedAt = new ThreadLocal<>();
+
     /**
      * Records why a path was refused, and optionally says so in the log.
      *
@@ -258,9 +261,12 @@ public final class RouteSearch
     /** Logs a refused dispatch; a timetable's entry says its reason itself, so its tries are a step (OB-785). */
     void logRefusal(Trip mine, String key, Object... args)
     {
-        if (mine.ofATimetable) owner.logStep(key, args);
-        else if (I18n.levelOf(key) == Level.INFO) owner.control.logf(Level.WARNING, key, args);
-        else owner.control.logf(key, args);
+        Level level = I18n.levelOf(key) == Level.INFO ? Level.WARNING : Level.SEVERE;
+
+        // Waiting for track, or for its own train's earlier trip, is no fault
+        refusedAt.set(key.equals("autolayout.log.notSent") || key.equals("autolayout.errorLocomotiveBusy") ? Level.INFO : level);
+
+        if (!mine.ofATimetable || owner.control.isDebug()) owner.control.logf(level, key, args);
     }
 
     /** logPathError, then false: each refusal in isPathClear is one `return refuse(...)`. */

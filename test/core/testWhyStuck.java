@@ -979,6 +979,75 @@ public class testWhyStuck
     }
 
     /**
+     * That every route reverses is said only where each does: a longer way closed to the train tells its own reason,
+     * which the user can change (OB-786).
+     *
+     * MUTATION: rank a reversing route with the never-open ones in `LayoutExplanations.firstClearOrWhyNot`.
+     */
+    @Test
+    public void testAReversingWayHidesNoOtherReason() throws Exception
+    {
+        Layout layout = twoWays(47750, "WSR More");
+        layout.getPoint("WSR One").setReversing(true);
+        layout.getPoint("WSR Two").getExcludedLocs().add(train());
+
+        assertEquals(layout.explainDestinations(train(), false).get("WSR B"),
+            I18n.f("autolayout.errorIntermediatePointExcluded", "WSR Two"), "one way reverses");
+
+        layout.getPoint("WSR Two").setReversing(true);
+
+        assertEquals(layout.explainDestinations(train(), false).get("WSR B"), I18n.t("autolayout.why.throughReversing"),
+            "both ways reverse");
+    }
+
+    /**
+     * Nor where the longer way joins the one that reverses, so the search passes over it now and then: its reason is told
+     * at every ask (OB-786).
+     *
+     * MUTATION: leave `wayAroundReversing` out of `LayoutExplanations.firstClearOrWhyNot`.
+     */
+    @Test
+    public void testAWayTheSearchPassesOverStillTellsItsReason() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47792).stations("WSV A", "WSV B").plain("WSV Turn", "WSV One", "WSV Two", "WSV Join")
+            .line("WSV A", "WSV Turn", "WSV Join", "WSV B").line("WSV A", "WSV One", "WSV Two", "WSV Join").layout();
+        layout.getPoint("WSV Turn").setReversing(true);
+        layout.getEdge("WSV Join", "WSV B").setOccupied();
+        standAt(layout, "WSV A");
+
+        assertEquals(reasonsFor(layout, "WSV B", false).toString(),
+            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSV Join -> WSV B") + "]");
+    }
+
+    /**
+     * A station that does not accept the train says that on the copy trains turn at as well, not that every train must
+     * turn there: its other copy lets them run on.
+     *
+     * MUTATION: ask `excludes` after the terminus in `LayoutExplanations.barredFromAutonomy`.
+     */
+    @Test
+    public void testAnExcludedTrainIsNotToldThatEveryTrainTurns() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47800).stations("WSX A", "WSX B", "WSX B turns")
+            .rail("WSX A", "WSX B").rail("WSX A", "WSX B turns").layout();
+        layout.getPoint("WSX B turns").setTerminus(true);
+        train().setReversible(false);
+
+        for (String copy : new String[] {"WSX B", "WSX B turns"})
+        {
+            layout.getPoint(copy).setBlock("WSX square");
+            layout.getPoint(copy).getExcludedLocs().add(train());
+        }
+        standAt(layout, "WSX A");
+
+        for (String copy : new String[] {"WSX B", "WSX B turns"})
+        {
+            assertEquals(layout.explainDestinations(train(), false).get(copy),
+                I18n.f("autolayout.why.excluded", train().getName()), copy);
+        }
+    }
+
+    /**
      * Where only track no route may use leads there, past a terminus one way and a station trains must stop at the other,
      * the same one is named each time (OB-786).
      *

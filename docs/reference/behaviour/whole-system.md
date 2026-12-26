@@ -289,7 +289,8 @@ and again when the reason changes, not at each try (OB-785). `core.testTheLogDur
 **A dispatch that is refused keeps its own reason** (OB-785): every refusal between the send and the setting off goes
 through `RouteSearch.notSent`, which keeps the sentence for the thread that sent the train (`whyRefused`) and logs it. The
 hand doors show that sentence, and a timetable's entry writes it itself, so the engine logs an entry's refusals in debug
-mode only. `ui.testAPageWindowsMenuAsksOverIt.testADispatchRefusedIsSaidOverTheWindow`.
+mode only. The entry's line has the refusal's level (`refusedAt`): a notice for track in use or its own train still
+under way, else a warning or an error; after a stop it is the reason alone, as nothing waits any more. `ui.testAPageWindowsMenuAsksOverIt.testADispatchRefusedIsSaidOverTheWindow`.
 
 **No new journey starts while a lost connection to a CS3 is replaced** (FR-186). While the station's TCP connection is
 being replaced, Autonomy, Execute Timetable and Return Home wait before they choose a journey, as for the power, and the
