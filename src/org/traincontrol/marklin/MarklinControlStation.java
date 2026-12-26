@@ -334,8 +334,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /**
      * Where a task that ended in an error nobody caught is reported, for the pools and, in the program, for every other
      * thread: the stack trace on stderr, as the JVM's own handler prints it, and a line in the log window naming the thread, through the
-     * station started last (the Logger alone when none has started).  The log gets no second error of a kind within a
-     * second: one from drawing the log would bring the next without end (OB-792).
+     * station started last (the Logger alone when none has started).  Not one more of a kind within a second: drawing
+     * the log may be what fails (OB-792).
      */
     public static final Thread.UncaughtExceptionHandler THREAD_ERRORS = (thread, error) ->
     {
@@ -3250,10 +3250,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
     }
 
-    /**
-     * Whether an echo of the station is logged: always in debug mode, else not one a trip under way accounts for.
-     * Asked at every echo, so it takes no lock of the railway's (OB-780).
-     */
+    /** Whether an echo is logged: in debug mode, else when no trip accounts for it.  No lock of the railway's (OB-780). */
     boolean logsEchoOf(java.util.function.Predicate<RunControl> onATrip)
     {
         final Layout layout = this.autoLayout;

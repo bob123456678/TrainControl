@@ -70,10 +70,7 @@ public class Layout
     // Maximum number of seconds another locomotive should yield for to the inactive locomotive
     public static final int YIELD_SECONDS = 30;
 
-    /**
-     * A train's wait between path searches when no delay is set.  After a trip too: a train that chose again at once
-     * would take shared track every time, before the one waiting for it looks (OB-790).
-     */
+    /** The wait between a train's path searches at a minimum delay of 0; after a trip too, so others go first (OB-790). */
     private static final long NO_PATH_IDLE_MS = 250;
 
     /**
@@ -2110,8 +2107,7 @@ public class Layout
             "autolayout.infoLocomotiveNoFreePaths",
             loc.getName()
         );          
-        // Throttles the retry while running; after a stop it would only delay the thread's exit.  Not with a minimum of
-        // 0: the train whose trip ends beside it waits NO_PATH_IDLE_MS alone, and would always go first (OB-790).
+        // Throttles the retry while running, as NO_PATH_IDLE_MS does at a minimum of 0; else it delays the thread's exit
         if (running && minDelay > 0) loc.delay(minDelay, maxDelay);
 
         return null;

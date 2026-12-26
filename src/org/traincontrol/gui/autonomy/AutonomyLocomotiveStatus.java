@@ -80,7 +80,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
         updateState(loc, null);
         
-        // Only where Office brought it: Java opens every font file to look for a family that is missing (OB-791)
+        // Java opens every font file to look for a missing one (OB-791)
         String name = "Arial Unicode MS";
         Font font = new Font(FallbackFonts.installed(name) ? name : Font.DIALOG, Font.PLAIN, 12);
         if (font.canDisplay('\u23F8'))

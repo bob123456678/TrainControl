@@ -238,7 +238,7 @@ public class testTheLogIsStampedAndExports
             railway.ui.log("OB792 a line");
 
             // The time an endless round would take to pass any count
-            Thread.sleep(1500);
+            Components.waitFor(() -> drawn.get() > 100, 1500);
             SwingUtilities.invokeAndWait(() -> area.getDocument().removeDocumentListener(broken));
             assertTrue(drawn.get() > 0 && drawn.get() <= 5, drawn + " errors from drawing the log, each bringing the next");
         }

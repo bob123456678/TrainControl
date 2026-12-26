@@ -18,7 +18,7 @@ public class TrainControl
         // here: a version that fails in its own start-up after this line has not started.
         org.traincontrol.util.SelfUpdate.rememberArguments(args);
 
-        // An error nobody catches, on any thread, goes to the log as well as the console (OB-792)
+        // Into the log too (OB-792)
         Thread.setDefaultUncaughtExceptionHandler(org.traincontrol.marklin.MarklinControlStation.THREAD_ERRORS);
 
         try
