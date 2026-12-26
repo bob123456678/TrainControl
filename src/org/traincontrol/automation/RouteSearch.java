@@ -904,6 +904,12 @@ public final class RouteSearch
     }
 
     /** Why this train fits no such path whatever others do, or null: its length (MT-262), a road its cars block, its own tail (OB-294). */
+    public String whyItCannotFit(List<Edge> path, Locomotive loc)
+    {
+        return whyItCannotFit(path, loc, new OnePass(loc));
+    }
+
+    /** The same, within a pass over many routes. */
     String whyItCannotFit(List<Edge> path, Locomotive loc, OnePass pass)
     {
         String why = TrainFit.whyTooLongForThisRoute(path, loc);

@@ -178,7 +178,7 @@ public final class RunGates
     /**
      * What stops a train being sent now, or null: the one question every door that sends a train asks.  An open editor
      * holds the diagram and no setup edit is made during a run (OB-047); a setup with errors sends nothing (MT-263).
-     * What a door asks besides is its own (`whyThisPathCannotBeTaken` for a hand send's path).  `startingAutonomy`:
+     * What a door asks besides is its own (`RouteSearch.whyItCannotFit` for a hand send's path).  `startingAutonomy`:
      * the door is Start, which words a broken setup its own way.
      */
     static String whyNoTrainMayBeSent(TrainControlUI ui, boolean startingAutonomy)

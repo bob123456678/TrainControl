@@ -134,7 +134,7 @@ public final class TimetableRun
             List<Edge> path = owner.trips.containsKey(ttp.getLoc()) ? null
                 : owner.journeys().pathFromWhereItStands(ttp.getPath(), ttp.getLoc());
             return path == null ? null
-                : owner.routes().whyItCannotFit(path, ttp.getLoc(), owner.routes().new OnePass(ttp.getLoc()));
+                : owner.routes().whyItCannotFit(path, ttp.getLoc());
         }
     }
 
