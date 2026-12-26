@@ -237,6 +237,49 @@ public class testSetupRepairs
     }
 
     /**
+     * A first setup whose folder cannot be made is a setup all the same: the next read takes it, and once the folder can
+     * be made it is written (OB-810).
+     *
+     * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, or in `load`, skip a folder that is not there.
+     */
+    @Test
+    public void testAFirstSetupThatCouldNotBeWrittenIsReadUntilItIs() throws Exception
+    {
+        File layout = Files.createTempDirectory("setuprepairs").toFile();
+        File blocked = new File(layout, "config/autonomy");
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+
+        try
+        {
+            assertTrue(blocked.getParentFile().mkdir() && blocked.createNewFile(), "precondition: nothing is in the way");
+
+            AutonomyCompanionStore store = sharing(record, layout);
+            store.configurations.put("Main", naming("Kept"));
+            store.setActiveConfiguration("Main");
+            org.testng.Assert.assertThrows(java.io.IOException.class, store::save);
+            store.repairs().keepUnsaved();
+
+            AutonomyCompanionStore read = sharing(record, layout);
+            read.load();
+            assertTrue(read.exists(), "no setup, though one is kept");
+            assertTrue(String.valueOf(read.getConfiguration("Main")).contains("Kept"), "what the next read takes");
+            assertEquals(read.getActiveConfiguration(), "Main", "the configuration in use");
+
+            assertTrue(blocked.delete(), "precondition: the folder can still not be made");
+            assertTrue(SetupRepairs.saveOnDisk(layout, record), "nothing was written");
+            assertFalse(read.repairs().hasUnsaved(), "something is still kept");
+
+            AutonomyCompanionStore after = new AutonomyCompanionStore(layout);
+            after.load();
+            assertTrue(String.valueOf(after.getConfiguration("Main")).contains("Kept"), "what the files say");
+        }
+        finally
+        {
+            delete(layout);
+        }
+    }
+
+    /**
      * What is kept is let go when a file it is kept for was written by others: the next read takes the files, and the
      * folder is named once (OB-777).  Touched alone, a file changes nothing; nor does one that is gone.
      *

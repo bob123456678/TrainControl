@@ -479,6 +479,60 @@ public class testAHeldFileKeepsThePagesSettings
     }
 
     /**
+     * A layout's first setup, its folder blocked: there once the setup is read again; the exit asks, and its Retry, the
+     * folder free, writes it for the next start (OB-810).
+     *
+     * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, and it is gone.
+     */
+    @Test
+    public void testAFirstSetupThatCouldNotBeSavedStays() throws Exception
+    {
+        final File folder = inTheSetup("");
+
+        refreshed(() ->
+        {
+            ui().autonomyLifecycle().unloadAutonomy();
+            ui().getAutonomySession().getStore().configurationFiles().deleteEverything();
+            assertTrue(!folder.exists() && folder.createNewFile(), "precondition: the setup's folder is not blocked");
+        });
+        assertEquals(configurations(), Collections.emptySet(), "precondition: the layout has a setup");
+
+        assertEquals(refreshed(() ->
+        {
+            try
+            {
+                ui().getAutonomySession().initialize("First");
+                throw new AssertionError("precondition: the setup was saved");
+            }
+            catch (java.io.IOException blocked)
+            {
+                // As the menu's door, which says so and leaves the configuration
+            }
+        }), KEPT, "what was said");
+        assertEquals(configurations(), Collections.singleton("First"), "once the setup was read again");
+
+        final int[] asked = new int[1];
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (++asked[0] == 1) assertTrue(folder.delete(), "the folder is still blocked");
+
+            return Answering.press(I18n.t(asked[0] < 3 ? "ui.exitSaveRetry" : "ui.exitAnyway"));
+        }))
+        {
+            Components.run(() -> ui().autonomyLifecycle().writeRenamesBeforeExit(ui(), true));
+            Questions.awaitAnswered();
+            assertEquals(answering.asked().size(), 1, "the exit asked " + answering.asked());
+        }
+
+        // As the next start reads it; a railway with no station does not load in one
+        org.traincontrol.automationui.AutonomyCompanionStore next
+            = new org.traincontrol.automationui.AutonomyCompanionStore(restart.getFolder());
+        next.load();
+        assertEquals(next.getConfigurationNames().toString(), "[First]", "what the exit wrote");
+    }
+
+    /**
      * Another layout opened, and the first one's configuration then written by another computer: the exit leaves that file
      * as it is and says so once, and no file of either folder is asked about (OB-777).
      *

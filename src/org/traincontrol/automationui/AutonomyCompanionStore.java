@@ -490,10 +490,10 @@ public class AutonomyCompanionStore
         return layoutFolder != null && layoutFolder.isDirectory();
     }
 
-    /** Whether a setup has been created for this layout yet. */
+    /** Whether a setup has been created for this layout yet, also one that could not be written (OB-810). */
     public boolean exists()
     {
-        return isUsable() && setupFile().isFile();
+        return isUsable() && (setupFile().isFile() || lacking.unsaved.containsKey(setupFile()));
     }
 
     // loading and saving
@@ -536,10 +536,11 @@ public class AutonomyCompanionStore
 
         File[] there = folder().listFiles();
 
-        if (there != null)
+        // Null where the folder could not be made
+        if (there != null || repairs().hasUnsaved())
         {
             // With those kept that have no file yet
-            Set<File> files = new LinkedHashSet<>(Arrays.asList(there));
+            Set<File> files = new LinkedHashSet<>(Arrays.asList(there == null ? new File[0] : there));
             for (File kept : SetupRepairs.unsavedFiles(lacking)) if (folder().equals(kept.getParentFile())) files.add(kept);
 
             for (File file : files)
