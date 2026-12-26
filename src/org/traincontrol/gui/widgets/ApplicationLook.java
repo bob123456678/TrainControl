@@ -12,6 +12,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 import javax.swing.ImageIcon;
 import javax.swing.UIManager;
 import org.traincontrol.gui.util.FallbackFonts;
@@ -73,15 +74,17 @@ public final class ApplicationLook
     {
         try
         {
-            Process reg = new ProcessBuilder("reg", "query", "HKCU\\Control Panel\\Desktop\\WindowMetrics", "/v",
-                "AppliedDPI").redirectErrorStream(true).start();
+            Process reg = new ProcessBuilder(System.getenv("SystemRoot") + "\\System32\\reg.exe", "query",
+                "HKCU\\Control Panel\\Desktop\\WindowMetrics", "/v", "AppliedDPI").redirectErrorStream(true).start();
+            // The start waits for this answer
+            if (!reg.waitFor(2, TimeUnit.SECONDS)) reg.destroyForcibly();
             try (Scanner said = new Scanner(reg.getInputStream(), "US-ASCII"))
             {
                 String dpi = said.findWithinHorizon("0x\\p{XDigit}+", 0);
                 return dpi == null ? 0 : Integer.decode(dpi);
             }
         }
-        catch (IOException | NumberFormatException unknown)
+        catch (IOException | NumberFormatException | InterruptedException unknown)
         {
             return 0;
         }
