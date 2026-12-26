@@ -24,6 +24,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
@@ -225,8 +226,8 @@ public class testTheLayoutEditorManagesPages extends EditedPages
     }
 
     /**
-     * Delete Current Page that cannot remove the file says so, keeps the page listed and its file, and leaves the
-     * editor open.
+     * Delete Current Page that cannot remove the file, taken by another program after the door asked, says so, keeps the
+     * page listed and its file, and leaves the editor open.
      *
      * MUTATION: drop the message dialog from the `catch` of `LayoutFileActions.deleteConfirmedPage`, and this fails.
      */
@@ -236,14 +237,15 @@ public class testTheLayoutEditorManagesPages extends EditedPages
         String page = "4 - Combined";
         Watched editor = editPage(page, false);
 
-        try (RandomAccessFile held = new RandomAccessFile(pageFile(page), "r");
-            Answering answering = Answering.start(this::yesThenOk))
+        try (AutoCloseable held = held(pageFile(page), true); Answering answering = Answering.start(this::yesThenOk))
         {
-            click(editor, DELETE);
+            // As the menu's handler goes on once its question and its check are done
+            Components.run(() -> editor.window.stepOutFor(() -> ui.layoutFileActions().deleteConfirmedPage(page,
+                editor.window)));
 
-            awaitQuestions(answering, 2, "a delete that could not remove the file");
-            assertTrue(answering.asked().get(1).startsWith(savingFailed()), "what the refused delete said: "
-                + answering.asked().get(1));
+            awaitQuestions(answering, 1, "a delete that could not remove the file");
+            assertTrue(answering.asked().get(0).startsWith(savingFailed()), "what the refused delete said: "
+                + answering.asked().get(0));
         }
 
         assertTrue(model.getLayoutList().contains(page), "the page left the list though its file stayed");
@@ -255,49 +257,182 @@ public class testTheLayoutEditorManagesPages extends EditedPages
         editor.wasNeverClosed();
     }
 
+    /** Each page door, the file another program holds and whether it lets others read it (OB-777). */
+    private Object[][] heldFiles()
+    {
+        File setup = new File(sandbox.getFolder(), "config/autonomy");
+
+        File main = new File(setup, "configuration-Main.json");
+
+        return new Object[][] {{DELETE, pageFile("5 - Test"), true}, {RENAME, main, true},
+            {DUPLICATE, new File(setup, "setup.json"), false}, {ADD, indexFile(), true},
+            {COMBINE, pageFile("1 - Main"), false}, {null, main, false}, {null, indexFile(), true}};
+    }
+
     /**
-     * Delete, Rename and Combine while another program holds the page list say so and leave every file of the layout as
-     * it was; let go, the same delete removes the page, whose file stays gone though its arrows moved (OB-616).
+     * Every page edit of the Layouts menu, and Move Page, is refused while another program holds a file it may write: one
+     * message naming the file, and every file, the pages and the setup in memory as they were.  Let go, the same delete
+     * removes the page, whose file stays gone though its arrows moved (OB-616).
      *
-     * MUTATION: delete the file before the list is written, or drop `changed == gone` in `keepLinksAimedWithout`, and
-     * this fails.
+     * MUTATION: leave `refusedForAHeldFile` out of `runPageEdit`, `combineLinkedPages` or the window's
+     * `deleteLayoutMenuItemActionPerformed`, or a folder or the page list out of the files it asks about; and this fails.
      */
     @Test
-    public void testAHeldPageListLeavesThePagesAsTheyWereUntilItIsLetGo() throws Exception
+    public void testAHeldFileStopsEveryPageEditFromTheMenu() throws Exception
     {
         String page = "1 - Main";
 
         showInTheMainWindow(page);
 
-        // Where the trains stand, which every page edit writes into the setup before it begins
-        Components.run(() -> ui.captureRunningLayout());
-
-        Map<String, String> before = fingerprint();
-
-        try (RandomAccessFile held = new RandomAccessFile(indexFile(), "r"))
-        {
-            for (String item : new String[] {DELETE, RENAME, COMBINE})
-            {
-                try (Answering answering = Answering.start(message -> !message.startsWith(savingFailed())
-                    && !item.equals(DELETE) ? Answering.type("9 - Held") : yesThenOk(message)))
-                {
-                    choose(item);
-
-                    awaitQuestions(answering, 2, item + " with the page list held");
-                    Components.settle();
-
-                    assertTrue(answering.asked().size() == 2 && answering.asked().get(1).startsWith(savingFailed())
-                        && answering.asked().get(1).contains("gleisbild.cs2"), item + " with the page list held said: "
-                        + answering.asked());
-                }
-
-                assertNothingChanged(before, item + " with the page list held");
-            }
-        }
+        everyPageEditIsRefused(null, page);
 
         deleteFromTheMenu(page);
 
         assertThePageIsDeleted(page);
+    }
+
+    /**
+     * The same from the editor, whose message hangs off it, and which stays as it was with its unsaved work, not asked
+     * about.
+     *
+     * MUTATION: ask in the work `stepOutFor` is given instead of before it, and the unsaved work is asked about.
+     */
+    @Test
+    public void testAHeldFileStopsEveryPageEditFromTheEditor() throws Exception
+    {
+        String page = "1 - Main";
+        Watched editor = editPage(page, false);
+
+        turnASquare(editor);
+
+        everyPageEditIsRefused(editor, page);
+
+        editor.isAsItWas(page);
+    }
+
+    private void everyPageEditIsRefused(Watched editor, String page) throws Exception
+    {
+        // Where the trains stand, which every page edit writes into the setup before it begins
+        Components.run(() -> ui.captureRunningLayout());
+
+        Map<String, String> before = fingerprint();
+        String setup = theSetupInMemory();
+
+        for (Object[] each : heldFiles())
+        {
+            String item = (String) each[0];
+            File file = (File) each[1];
+            String refusal = I18n.f("layout.ui.errorFileInUse", file.getName());
+            int asks = item == null || item.equals(DUPLICATE) ? 1 : 2;
+
+            try (AutoCloseable held = held(file, (Boolean) each[2]);
+                Answering answering = Answering.start(message -> message.equals(refusal) || DELETE.equals(item)
+                    ? Answering.pressAt(0) : Answering.type("9 - Held")))
+            {
+                if (item == null) SwingUtilities.invokeLater(() -> ui.movePage(1, editor == null ? null : editor.window));
+                else if (editor == null) choose(item);
+                else click(editor, item);
+
+                awaitQuestions(answering, asks, item + " with " + file.getName() + " held");
+                Components.settle();
+
+                assertEquals(answering.asked().size(), asks, item + " asked " + answering.asked());
+                assertEquals(answering.asked().get(asks - 1), refusal, item + " with a held file");
+                assertSame(answering.questions().get(asks - 1).owner, editor == null ? ui : editor.window, item);
+            }
+
+            assertNothingChanged(before, item + " with " + file.getName() + " held");
+            assertEquals(theSetupInMemory(), setup, item + " with " + file.getName() + " held: the setup in memory");
+            assertEquals(String.valueOf(pageList().getSelectedItem()), page, item + " moved the main window's page");
+        }
+    }
+
+    /**
+     * A file let go within the two seconds the check waits bothers nobody: the rename goes through and says nothing.
+     *
+     * MUTATION: `HELD_FILE_MS` 0, and the rename is refused.
+     */
+    @Test
+    public void testAFileLetGoWithinASecondStopsNothing() throws Exception
+    {
+        String page = "5 - Test", renamed = "5 - Renamed", id = idInTheSetup(page);
+
+        showInTheMainWindow(page);
+
+        AutoCloseable held = held(new File(sandbox.getFolder(), "config/autonomy/configuration-Main.json"), false);
+        long since = System.nanoTime();
+        Thread letsGo = new Thread(() ->
+        {
+            try
+            {
+                // Held a second at least, and let go while the check waits
+                Components.waitFor(() -> System.nanoTime() - since > 1_000_000_000L && theCheckWaits(), 5000);
+                held.close();
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (!letsGo.isAlive()) letsGo.start();
+            return Answering.type(renamed);
+        }))
+        {
+            choose(RENAME);
+            awaitRenamed(page, renamed);
+            Components.settle();
+            assertEquals(answering.asked().size(), 1, "the rename asked " + answering.asked());
+        }
+
+        letsGo.join();
+        assertTheFileAndTheSetupAreRenamed(page, renamed, id);
+    }
+
+    private static boolean theCheckWaits()
+    {
+        return Thread.getAllStackTraces().values().stream().map(Arrays::toString)
+            .anyMatch(frames -> frames.contains("notReplaceable"));
+    }
+
+    /** A read-only file is not one another program holds: the message says what it is and where. */
+    @Test
+    public void testAReadOnlyFileIsSaidToBeOne() throws Exception
+    {
+        Map<String, String> before = fingerprint();
+        File file = indexFile();
+
+        assertTrue(file.setWritable(false), "precondition: the page list could not be made read-only");
+
+        try (Answering answering = typing("9 - Held"))
+        {
+            choose(ADD);
+            awaitQuestions(answering, 2, "Add Blank Page with a read-only page list");
+            assertEquals(answering.asked().get(1), I18n.f("layout.ui.errorFileReadOnly", file.getPath()));
+            Components.settle();
+        }
+        finally
+        {
+            file.setWritable(true);
+        }
+
+        assertNothingChanged(before, "Add Blank Page with a read-only page list");
+    }
+
+    /** Another program's hold on a file, sharing nothing or, as a sync client's, reading alone. */
+    private static AutoCloseable held(File file, boolean reading) throws IOException
+    {
+        return reading ? new RandomAccessFile(file, "r") : java.nio.channels.FileChannel.open(file.toPath(),
+            java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ,
+            com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE, com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE);
+    }
+
+    private String theSetupInMemory()
+    {
+        return Components.onTheEventThread(() ->
+            support.SetupDump.canonical(ui.getAutonomySession().edits().snapshotSetup()));
     }
 
     /**

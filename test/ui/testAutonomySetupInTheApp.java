@@ -53,6 +53,7 @@ import support.DiskState;
 import support.EditorWindow;
 import support.LogTap;
 import support.MainWindow;
+import support.Menus;
 import support.Mouse;
 import support.Narrowed;
 import support.Questions;
@@ -161,10 +162,10 @@ public class testAutonomySetupInTheApp
 
     /**
      * After a rename through the setup, the Autonomy menu's Save As copies the configuration the window runs, under its
-     * new name: the Autonomy tab, whose steps the menu's are, shows the configurations as they are after each step.
+     * new name.
      *
-     * MUTATION: in `WindowSetupHost.configurationsChanged`, do nothing and Save As copies a configuration
-     * that is gone: an empty one.
+     * MUTATION: in `AutonomyConfigurationsPanel.selected`, answer the name in use when the actions were built and Save As
+     * copies a configuration that is gone: an empty one.
      */
     @Test(timeOut = 120000)
     public void testTheMenusSaveAsCopiesTheRealConfigurationAfterARename() throws Exception
@@ -1251,12 +1252,12 @@ public class testAutonomySetupInTheApp
         }
     }
 
-    /** The configuration running, picked again through `loadByRequest`, as the Autonomy menu, banner and tab pick it. */
+    /** The configuration running, picked again on the Autonomy menu. */
     private static void reloadTheRunningConfiguration() throws Exception
     {
         Object railway = model.getAutoLayoutIfLoaded();
         String running = ui.getActiveDiagramConfiguration();
-        Components.run(() -> ui.getAutonomyViewerPanel().loadByRequest(running));
+        Components.press(Menus.item(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), running));
         Components.settle();
         assertNotSame(model.getAutoLayoutIfLoaded(), railway, "precondition: the reload did not replace the railway");
     }
@@ -1374,32 +1375,28 @@ public class testAutonomySetupInTheApp
     }
 
     /**
-     * After a Save As through the setup the Autonomy tab lists the copy, so its Manage actions can point at it; after
-     * a Delete of the one it points at, it points at one that exists.
+     * After a Save As through the setup the Autonomy menu lists the copy, and no longer once the setup deleted it.
      *
-     * MUTATION: in `AutonomySetup.configure`, tell the window only after a rename and the tab cannot point at the copy.
+     * MUTATION: in `AutonomyMenu`, fill the menu when it is built and not at each opening, and it never lists the copy.
      */
     @Test(timeOut = 120000)
-    public void testTheTabListsACopySavedThroughTheSetup() throws Exception
+    public void testTheMenuListsACopySavedThroughTheSetup() throws Exception
     {
         AutonomySetup setup = model.getAutonomySetup();
-        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
-        String copy = ui.getActiveDiagramConfiguration() + " pointed";
+        String copy = ui.getActiveDiagramConfiguration() + " listed";
 
         setup.saveConfigurationAs(copy);
 
         try
         {
-            Components.run(() -> tab.setSelectedConfiguration(copy));
-            assertEquals(Components.onTheEventThread(tab::selected), copy, "the tab does not list the copy");
+            assertTrue(Menus.has(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), copy), "the menu does not list the copy");
         }
         finally
         {
             setup.deleteConfiguration(copy);
         }
 
-        String after = Components.onTheEventThread(tab::selected);
-        assertTrue(setup.getConfigurationNames().contains(after), "the tab points at a deleted one: " + after);
+        assertFalse(Menus.has(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), copy), "the menu lists a deleted one");
     }
 
     /**

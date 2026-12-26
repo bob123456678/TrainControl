@@ -13,10 +13,11 @@ public class TrainControl
      */
     public static void main(String[] args)
     {            
-        // Kept for an update, which starts the new version with the same arguments (FR-125).  An update waiting to hear
-        // that this version started is told once its window is on screen (`SelfUpdate.reportStarted`, in `init`), not
-        // here: a version that fails in its own start-up after this line has not started.
+        // Kept for an update, which starts the new version with the same arguments (FR-125).  It hears that this version
+        // started once the window is on screen (`SelfUpdate.reportStarted`, in `init`): one that fails sooner has not.
         org.traincontrol.util.SelfUpdate.rememberArguments(args);
+        // Before AWT starts; not in `init`, as an API program's own windows stay as they are (OB-793)
+        org.traincontrol.gui.widgets.ApplicationLook.letWindowsEnlarge();
 
         // Into the log too (OB-792)
         Thread.setDefaultUncaughtExceptionHandler(org.traincontrol.marklin.MarklinControlStation.THREAD_ERRORS);

@@ -411,6 +411,10 @@ The two latest versions in short. The [full changelog](Changelog.md) lists every
 
 Close the other TrainControl window. If there is none, end the Java process or restart your computer.
 
+#### Part of the main window is off the screen
+
+Choose a lower scale in Windows, under `Settings` > `System` > `Display`. A Full HD screen (1920 x 1080) holds the main window at up to 150%.
+
 ### Connecting to the Central Station
 
 #### `No response from ...`, or `Auto-Detect` finds nothing

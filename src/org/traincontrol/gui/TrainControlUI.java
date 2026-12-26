@@ -632,15 +632,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         UiStyle.plain(this.LocMappingNumberLabel);
         UiStyle.plain((JComponent) this.timetable.getDefaultRenderer(Object.class));
 
+        // The form fixes the height of Power OFF alone; the taller of the two rules at every scale.
+        ((javax.swing.GroupLayout) this.LocFunctionsPanel.getLayout()).linkSize(SwingConstants.VERTICAL, this.PowerOff,
+            this.OnButton);
         installCurrentKeyRow();
-
         installConnectionMark();
-
         installShowPageNumbersMenuItem();
-
         installImportLocsFromCSVMenuItem();
         installExportLogMenuItem();
-
         returnHomeController.installMenu(returnHomeButton);
 
         // The windows it opens follow its always-on-top (MT-703).
@@ -659,9 +658,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Wrapped where a line will not hold them (FR-112): the generated block sets the tooltips and Swing draws one
         // on a single line.  Before the hand-built items join the bar; they wrap their own.
         TooltipText.wrapTheTooltips(this.mainMenuBar);
-
         arrangeMainMenus();
-
         installPopUpAllButton();
 
         // The autonomy menu's slot (OB-202): the configurations on disk cannot be read until the connect is over, so
@@ -3729,19 +3726,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             autonomyOverlayToggle != null && autonomyOverlayToggle.isOverlayShown());
     }
 
-    /** Shows the tab where locomotives are placed and autonomy is started; guarded like `setAutoTabEnabled`. */
-    public void showAutonomyRunTab()
-    {
-        if (this.KeyboardTab.getTabCount() <= 2 || !this.KeyboardTab.isEnabledAt(2)) return;
-
-        this.KeyboardTab.setSelectedIndex(2);
-
-        if (locCommandPanels.indexOfComponent(this.locCommandTab) >= 0)
-        {
-            this.locCommandPanels.setSelectedComponent(this.locCommandTab);
-        }
-    }
-
     /** Shows the settings tab for the whole setup, found by component as the inner tabs are reinserted on load. */
     public void showAutonomySettingsTab()
     {
@@ -3770,12 +3754,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public String whyEditingHoldsARun()
     {
         return RunGates.whyEditingHoldsARun(this);
-    }
-
-    @Override
-    public void configurationsChanged()
-    {
-        if (getAutonomyViewerPanel() != null) getAutonomyViewerPanel().refresh();
     }
 
     /** Loads a configuration quietly, as the Autonomy tab's choice; false without the tab. */
@@ -16290,7 +16268,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
-            if (dialogResult == JOptionPane.YES_OPTION)
+            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over, going))
             {
                 if (from == null) this.layoutFileActions.deleteConfirmedPage(going, null);
                 else from.stepOutFor(() -> this.layoutFileActions.deleteConfirmedPage(going, from));

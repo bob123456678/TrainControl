@@ -1,14 +1,9 @@
 package org.traincontrol.gui.autonomy;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridLayout;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,23 +11,12 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListModel;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
-import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -41,7 +25,6 @@ import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SystemClipboard;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -51,15 +34,14 @@ import org.json.JSONObject;
 import org.traincontrol.automationui.TileGraph;
 
 /**
- * Managing a layout's autonomy configurations, from the Auto tab: choosing which one runs, moving them between
- * machines, and checking that nothing looks wrong before trusting trains to it.  Hand written and mounted into a
- * container the main window already has.
+ * What the Autonomy menu does to a layout's autonomy configurations: loading one, and creating, copying, renaming,
+ * deleting, importing and exporting them.  Draws nothing itself; the fonts, colors and findings rows here are shared.
  *
  * @author Adam
  */
-public class AutonomyConfigurationsPanel extends JPanel
+public class AutonomyConfigurationsPanel
 {
-    /** What the configurations panel asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the configurations' actions ask of the main window; each member is documented where `TrainControlUI` implements it. */
     public interface Main extends AutonomyMenu.Manage
     {
         void autonomyLoadedFromDiagram(String name, boolean resumed);
@@ -74,22 +56,19 @@ public class AutonomyConfigurationsPanel extends JPanel
         boolean isSetupNewerThanTheRunningLayout();
         void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
         void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
-        void openAutonomyEditor(TileGraph.TileKey tile);
-        void openAutonomyEditor(TileGraph.TileKey tile, List<TileGraph.TileKey> related);
         boolean refuseUntilTheTrainsStop(Component source);
         boolean refusedWhileSomethingElseRuns();
         void repaintLayout();
         RunningLayoutSync runningLayoutSync();
         void setupNewerThanTheRailway(boolean newer);
-        void showAutonomyRunTab();
         void showFileExplorer(File path);
         void showLayoutTab();
         void whenTheConnectingNoticeIsGone(Runnable then);
     }
     /**
-     * The window's current session, asked for every time: the window replaces its own when the layout changes, and a
-     * panel holding the old one writes where nobody reads.  Falls back to the construction-time session when the window
-     * answers null.
+     * The window's current session, asked for every time: the window replaces its own when the layout changes, and what
+     * is written into the old one nobody reads.  Falls back to the construction-time session when the window answers
+     * null.
      */
     private AutonomySession session()
     {
@@ -100,90 +79,25 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     private final AutonomySession initialSession;
 
-    /**
-     * The main window, parent of every dialog raised here: this panel is no longer on screen, and a dialog parented to
-     * it would center on the display.
-     */
+    /** The main window; its frame is the parent of every dialog raised here. */
     private final Main ui;
-
-    private final JComboBox<String> configurations = new JComboBox<>();
-    private final DefaultListModel<String> roster = new DefaultListModel<>();
-    private final DefaultListModel<String> findingsModel = new DefaultListModel<>();
-    private final JList<String> findings = new JList<>(findingsModel);
-
-    // Which tile each row of the findings list refers to; null for a page heading.  Parallel to the
-    // model rather than a richer element type, so the list still renders as plain strings.
-    private final List<TileGraph.TileKey> findingRows = new ArrayList<>();
-
-    // The squares each row's finding names beside its own - a guard's signal - for the editor to outline when a click
-    // opens it there.  Parallel to the rows; null where there are none.
-    private final List<List<TileGraph.TileKey>> findingRelatedRows = new ArrayList<>();
-
-    // What each findings row is, so the renderer can color it and a click can act on it.  Parallel
-    // lists rather than a richer element type, so the list still renders as plain strings.
-    private final List<AutonomyChecks.Severity> findingSeverity = new ArrayList<>();
-
-    private final JButton initialize = new JButton(I18n.t("autosetup.ui.btnInitFromLayout"));
-    private final JButton enable = new JButton(I18n.t("autosetup.ui.btnEnable"));
-    private final JButton placeLocomotives =
-        new JButton(I18n.t("autosetup.ui.btnPlaceLocomotives"));
-
-    // Built in buildSteps rather than here, but held as a field so it can be hidden with the rest of
-    // step 3 - it leads to a tab that does not exist until a configuration is running.
-    private JButton startHere;
-
-    private final JLabel stepChoose = step(I18n.t("autosetup.ui.stepChoose"));
-    private final JLabel stepPages = step(I18n.t("autosetup.ui.stepPages"));
-    private final JLabel stepEnable = step(I18n.t("autosetup.ui.stepEnable"));
-    private final JLabel stepRun = step(I18n.t("autosetup.ui.stepRun"));
-
-    private final JLabel pagesSummary = new JLabel();
-
-    private final JLabel hint = new JLabel(I18n.t("autosetup.ui.hintClickToFix"));
-
-    private final JLabel status = new JLabel();
 
     public AutonomyConfigurationsPanel(AutonomySession session, Main ui)
     {
         // Fallback for session(); every use asks the window for the current one.
         this.initialSession = session;
         this.ui = ui;
-
-        // White, and no inset border: this panel stands inside a white container, and a default gray
-        // JPanel with padding read as a second surface floating on top of it.
-        setOpaque(true);
-        setBackground(Color.WHITE);
-        setLayout(new BorderLayout(0, 6));
-
-        add(buildSteps(), BorderLayout.NORTH);
-        add(buildFindings(), BorderLayout.CENTER);
-
-        // No preferred size: the scroll pane it lives in has scrolling off, so the viewport hands this panel the tab's
-        // space and the findings list scrolls inside its own box.
-        setBorder(BorderFactory.createEmptyBorder(6, 8, 8, 8));
-
-        unfocusable(this);
-
-        refresh();
     }
 
-    // Copied from the Autonomy Settings tab so the two read as one design: group headings Segoe UI Semibold 13 navy,
-    // labels and controls plain 14, buttons bold 12, boxes white with a 1px (204,204,204) line border.
-    static final Font FONT = new Font("Segoe UI", Font.PLAIN, 14);
-
+    // The Autonomy Settings tab's own, so the autonomy windows read as one design.
     public static final Font FONT_GROUP = new Font("Segoe UI Semibold", Font.PLAIN, 13);
 
     static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 12);
 
-    /** The findings and roster lists only: dense reading, and at 14 a real layout's list stops fitting. */
-    static final Font FONT_LIST = new Font("Segoe UI", Font.PLAIN, 12);
-
     public static final Color HEADING_COLOUR = new Color(0, 0, 115);
-    static final Color BOX_BORDER = new Color(204, 204, 204);
 
     static final Color ERROR_COLOUR = new Color(170, 0, 0);
     static final Color WARNING_COLOUR = new Color(150, 95, 0);
-    static final Color SUBHEADING_COLOUR = new Color(70, 70, 70);
 
     /**
      * Takes a whole panel out of the keyboard's reach, and returns it: the main window drives locomotives from bare key
@@ -204,293 +118,9 @@ public class AutonomyConfigurationsPanel extends JPanel
         return component;
     }
 
-    /** Applies the application's control font to a component, and returns it; bold for a button. */
-    static <T extends javax.swing.JComponent> T styled(T component, boolean bold)
-    {
-        component.setFont(bold ? FONT_BOLD : FONT);
-        return component;
-    }
-
-    /** A group heading, sitting above a boxed panel - the "Train Behavior" style. */
-    private JLabel group(String text)
-    {
-        JLabel label = new JLabel(text);
-        label.setFont(FONT_GROUP);
-        label.setForeground(HEADING_COLOUR);
-        label.setAlignmentX(LEFT_ALIGNMENT);
-        return label;
-    }
-
-    /** A field label inside a box - the "Minimum Action Delay (s)" style. */
-    private JLabel step(String text)
-    {
-        JLabel label = new JLabel(text);
-        label.setFont(FONT);
-        label.setForeground(HEADING_COLOUR);
-        return label;
-    }
-
-    /** A white box with the window's own hairline border, as the settings tab uses. */
-    private JPanel box()
-    {
-        JPanel panel = new JPanel();
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BOX_BORDER),
-            BorderFactory.createEmptyBorder(8, 10, 10, 10)));
-        panel.setAlignmentX(LEFT_ALIGNMENT);
-        return panel;
-    }
-
-    /** A row of controls that sits flush left under its field label. */
-    private JPanel row()
-    {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        panel.setOpaque(false);
-        return panel;
-    }
-
-    /** The step buttons share a width, so the box's left edge reads as one column. */
-    private JButton sized(JButton button)
-    {
-        styled(button, true);
-        button.setPreferredSize(new Dimension(BUTTON_WIDTH, 26));
-        return button;
-    }
-
-    static final int BUTTON_WIDTH = 170;
-
-    /** The workflow (choose, scope, enable, run) as a boxed group, each step a label with its controls beneath. */
-    private JPanel buildSteps()
-    {
-        JPanel outer = new JPanel();
-        outer.setOpaque(false);
-        outer.setLayout(new BoxLayout(outer, BoxLayout.Y_AXIS));
-
-        outer.add(group(I18n.t("autosetup.ui.headingConfiguration")));
-        outer.add(javax.swing.Box.createVerticalStrut(3));
-
-        JPanel panel = box();
-        panel.setLayout(new java.awt.GridBagLayout());
-
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1;
-
-        // --- step 1: which configuration ---
-        add(panel, gbc, stepChoose, 0);
-
-        initialize.addActionListener(e -> initialize());
-
-        JPanel initRow = row();
-        initRow.add(sized(initialize));
-        add(panel, gbc, initRow, 0);
-
-        JPanel choose = row();
-
-        configurations.setFont(FONT);
-        configurations.setMaximumRowCount(12);
-        configurations.setPreferredSize(new Dimension(BUTTON_WIDTH, 26));
-        choose.add(configurations);
-
-        // Everything that manages configurations lives behind one button and the combo's context menu: they are rare.
-        final JButton manage = new JButton(I18n.t("autosetup.ui.btnManage"));
-        manage.addActionListener(e -> manageMenu().show(manage, 0, manage.getHeight()));
-        choose.add(styled(manage, true));
-
-        // No ActionListener, deliberately: a configuration is chosen from the menu, not by selecting here.  Anything
-        // that adds one needs a guard around populate(), which sets the selection itself.
-        configurations.addMouseListener(OnMouse.pressed(e ->
-        {
-            if (SwingUtilities.isRightMouseButton(e)) manageMenu().show(configurations, e.getX(), e.getY());
-        }));
-
-        add(panel, gbc, choose, 0);
-
-        // --- which pages count ---
-        // On the surface, not the Manage menu: it decides which track is considered at all, so it is the first thing
-        // to reach for when the findings are about a page that is not part of the railway.
-        add(panel, gbc, stepPages, 10);
-
-        JPanel pageRow = row();
-
-        pageRow.add(styled(pagesSummary, false));
-
-        add(panel, gbc, pageRow, 0);
-
-        // --- step 2: turn it on ---
-        add(panel, gbc, stepEnable, 10);
-
-        enable.setToolTipText(I18n.t("autosetup.ui.tooltipLoadConfiguration"));
-        enable.addActionListener(e ->
-        {
-            Object selected = configurations.getSelectedItem();
-
-            if (selected != null) loadByRequest(String.valueOf(selected));
-        });
-
-        JPanel enableRow = row();
-        enableRow.add(sized(enable));
-        enableRow.add(styled(status, false));
-
-        add(panel, gbc, enableRow, 0);
-
-        // --- step 3: run ---
-        add(panel, gbc, stepRun, 10);
-
-        JPanel run = row();
-
-        // Opens the diagram editor, where a station is right-clicked and given a locomotive.
-        placeLocomotives.addActionListener(e -> ui.openAutonomyEditor(null));
-        run.add(sized(placeLocomotives));
-
-        // The step after placing, its own button so the run tab still has something pointing at it.
-        startHere = new JButton(I18n.t("autosetup.ui.btnGoToStart"));
-        startHere.setToolTipText(I18n.t("autosetup.ui.tooltipGoToStart"));
-        startHere.addActionListener(e -> ui.showAutonomyRunTab());
-        run.add(styled(startHere, true));
-
-        add(panel, gbc, run, 0);
-
-        outer.add(panel);
-
-        return outer;
-    }
-
-    /** Adds one full-width row to a GridBagLayout, with a gap above it. */
-    private void add(JPanel panel, GridBagConstraints gbc, Component component,
-        int gapAbove)
-    {
-        gbc.insets = new java.awt.Insets(gapAbove, 0, 2, 0);
-        panel.add(component, gbc);
-        gbc.gridy++;
-    }
-
-    /** Everything that manages configurations: the Autonomy menu's Manage list, built by the same method. */
-    private JPopupMenu manageMenu()
-    {
-        JPopupMenu menu = new JPopupMenu();
-
-        AutonomyMenu.addManageItems(menu, ui, this, session());
-
-        for (Component part : menu.getComponents())
-        {
-            if (part instanceof JMenuItem) styled((JMenuItem) part, false);
-        }
-
-        // Debug builds only, last on the menu (the flag is read fresh: the menu is rebuilt on every press).  It writes
-        // the derived graph as a diagnostic, so it is offered only with a setup free of blocking problems, as the
-        // Autonomy menu does.
-        if (ui.getModel() != null && ui.getModel().isDebug()
-            && session().exists() && !session().checks().hasBlockingProblems())
-        {
-            menu.addSeparator();
-            menu.add(item(I18n.t("autosetup.ui.menuExportRawGraph"), () -> inspect()));
-        }
-
-        return menu;
-    }
-
-    private JMenuItem item(String text, final Runnable action)
-    {
-        JMenuItem menuItem = new JMenuItem(text);
-        menuItem.addActionListener(e -> action.run());
-        return styled(menuItem, false);
-    }
-
-    /** The findings, errors first, each clickable; the one part of this tab that scrolls (in its own box). */
-    private JPanel buildFindings()
-    {
-        JPanel outer = new JPanel(new BorderLayout(0, 3));
-        outer.setOpaque(false);
-
-        JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
-        heading.add(group(I18n.t("autosetup.ui.headingFindings")));
-
-        hint.setFont(FONT_LIST);
-        hint.setForeground(SUBHEADING_COLOUR);
-        hint.setAlignmentX(LEFT_ALIGNMENT);
-        heading.add(hint);
-
-        outer.add(heading, BorderLayout.NORTH);
-
-        JPanel panel = box();
-        panel.setLayout(new BorderLayout(0, 6));
-
-        findings.setCellRenderer(new FindingRenderer(findingSeverity, findingRows, FONT, FONT_BOLD));
-        findings.setBackground(Color.WHITE);
-        findings.setFont(FONT_LIST);
-
-        // One click, straight to the square it is about, with the tools that can fix it already open.
-        findings.addMouseListener(OnMouse.clicked(e ->
-        {
-            int row = findings.locationToIndex(e.getPoint());
-
-            if (row < 0 || row >= findingRows.size()) return;
-
-            // locationToIndex answers the CLOSEST row for a click below the last one, so check the cell bounds.
-            java.awt.Rectangle bounds = findings.getCellBounds(row, row);
-
-            if (bounds == null || !bounds.contains(e.getPoint())) return;
-
-            // AND ITS TEXT ON THE CLIPBOARD, as the editor's list does (MT-767) - a notice only: a heading has no
-            // severity
-            if (row < findingSeverity.size() && findingSeverity.get(row) != null)
-            {
-                copyNoticeToClipboard(findings.getModel().getElementAt(row));
-            }
-
-            TileGraph.TileKey tile = findingRows.get(row);
-
-            // With the squares it names beside its own, outlined there as the editor's own list outlines them
-            if (tile != null)
-            {
-                ui.openAutonomyEditor(tile, row < findingRelatedRows.size() ? findingRelatedRows.get(row) : null);
-            }
-        }));
-
-        // The findings are the only thing here genuinely wider than the tab, so this is the only thing
-        // that scrolls sideways.  Everything else is bounded, so the tab itself never scrolls at all.
-        JScrollPane scroll = new JScrollPane(findings,
-            JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Color.WHITE);
-
-        panel.add(scroll, BorderLayout.CENTER);
-
-        JPanel bottom = new JPanel(new BorderLayout(0, 2));
-        bottom.setOpaque(false);
-
-        // A field label rather than a titled border: the settings tab labels its groups this way, and a
-        // box around a list inside a boxed group is a frame inside a frame.
-        bottom.add(step(I18n.t("autosetup.ui.labelLocomotiveRoster")), BorderLayout.NORTH);
-
-        JList<String> locomotives = new JList<>(roster);
-        locomotives.setFont(FONT_LIST);
-
-        JScrollPane rosterScroll = new JScrollPane(locomotives,
-            JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        rosterScroll.setBorder(BorderFactory.createLineBorder(BOX_BORDER));
-        rosterScroll.setPreferredSize(new Dimension(10, 80));
-        rosterScroll.getViewport().setBackground(Color.WHITE);
-
-        bottom.add(rosterScroll, BorderLayout.CENTER);
-
-        panel.add(bottom, BorderLayout.SOUTH);
-
-        outer.add(panel, BorderLayout.CENTER);
-
-        return outer;
-    }
-
     /**
      * Colors a row by what it is: a section heading, something that must be fixed, or something worth
-     * checking.  Color rather than a prefix, because the list is scanned rather than read.  The editor's list too.
+     * checking.  Color rather than a prefix, because the list is scanned rather than read.
      */
     public static final class FindingRenderer extends javax.swing.DefaultListCellRenderer
     {
@@ -538,21 +168,10 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
     }
 
-    // configurations
-
-    /**
-     * Points the Manage actions at a configuration, for a caller that has no combo box of its own.
-     */
-    public void setSelectedConfiguration(String name)
+    /** The configuration the Manage actions are about. */
+    private String selected()
     {
-        configurations.setSelectedItem(name);
-    }
-
-    public String selected()
-    {
-        Object chosen = configurations.getSelectedItem();
-
-        return chosen == null ? session().getStore().getActiveConfiguration() : String.valueOf(chosen);
+        return session().getStore().getActiveConfiguration();
     }
 
     /**
@@ -599,7 +218,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         String active = session().getStore().getActiveConfiguration();
 
         // Quietly: a modal before the window is up would tell a user who asked for nothing about something unknown; a
-        // failed resume goes to the log and leaves its reasons in the list.
+        // failed resume goes to the log.
         if (active != null) load(active, false);
     }
 
@@ -614,19 +233,6 @@ public class AutonomyConfigurationsPanel extends JPanel
     public boolean refusedWhileRunning()
     {
         return ui.refuseWhileEditorOpen() || ui.refusedWhileSomethingElseRuns();
-    }
-
-    /**
-     * A load the user asked for (enable button, Autonomy menu, diagram banner): refused while something other than
-     * autonomy holds the setup.  The application's own reloads at rest call `load` directly.
-     *
-     * @param name the configuration to load
-     */
-    public void loadByRequest(String name)
-    {
-        if (refusedWhileRunning()) return;
-
-        load(name, true);
     }
 
     /**
@@ -650,11 +256,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         // The same gate the JSON path applies before replacing the layout: confirm, then stop whatever
         // is moving.  Owned by the main window because stopping trains is its business, not a panel's.
-        if (!ui.autonomyLifecycle().prepareAutonomyReload())
-        {
-            refresh();
-            return;
-        }
+        if (!ui.autonomyLifecycle().prepareAutonomyReload()) return;
 
         // A load refused after the Yes ends the journeys it stopped, on the railway it leaves in use (OB-564)
         final Layout found = ui.getModel().getAutoLayoutIfLoaded();
@@ -684,8 +286,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (running != null && running.equals(name))
             {
                 ui.carryTheTrainsAcross(() -> loadPrepared(name, interactive, false));
-
-                refresh();
                 return;
             }
 
@@ -696,8 +296,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 final boolean carried = ui.carryTheTrainsAcross(() -> loadPrepared(running, false, false, false));
 
                 // NOT WHILE THE ONE RUNNING CANNOT BE USED WITH THE EDIT THAT WAITS: refused, it stays loaded (with its
-                // errors where it builds with them, so they can be fixed), the edit is kept, and what stops it is in
-                // the list.
+                // errors where it builds with them, so they can be fixed) and the edit is kept.
                 if (!carried && ui.isSetupNewerThanTheRunningLayout())
                 {
                     int things = Math.max(countBlocking(), session().checks().errorCount());
@@ -709,8 +308,6 @@ public class AutonomyConfigurationsPanel extends JPanel
                         why += "\n\n" + (things == 1 ? I18n.t("autosetup.ui.errorCannotBuildDetailOne")
                             : I18n.f("autosetup.ui.errorCannotBuildDetail", things));
                     }
-
-                    refresh();
 
                     if (interactive) JOptionPane.showMessageDialog(ui.frame(), why);
                     else if (ui.getModel() != null) ui.getModel().log(why);
@@ -784,9 +381,6 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (session().checks().hasBlockingProblems())
         {
-            // refreshed FIRST, so the reasons are on screen behind the message that refers to them
-            refresh();
-
             if (interactive)
             {
                 // One of these is far and away the commonest case, and "1 things" in the one message
@@ -803,7 +397,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             }
 
             revert(previous);
-            refresh();
             return;
         }
 
@@ -830,8 +423,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             // length comes up atomic, with the reason in the log.  This is the only door into `parseAuto` (OB-254).
             ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
 
-            // remembered for next start
-            save();
+            // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
+            save(saveFailureSaid || !interactive && session().getStore().repairs().hasUnsaved());
 
             // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
             // jump to the diagram - in one place, shared with the startup resume
@@ -844,8 +437,6 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             if (ui.getModel().getAutoLayoutIfLoaded() == railway) revert(previous);
         }
-
-        refresh();
     }
 
     /** The session's own count of problems that would stop the setup being built. */
@@ -902,8 +493,6 @@ public class AutonomyConfigurationsPanel extends JPanel
                 shut.size(), String.join(", ", shut)));
         }
 
-        refresh();
-
         // And run it, through load(): the same guarded path the chooser uses, so trains are stopped and the user asked
         // first.
         load(name.trim(), true);
@@ -915,8 +504,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             session().getStore().setActiveConfiguration(name.trim());
             session().rebuild();
-
-            refresh();
         }
 
         // Then show them what they made autonomy for: the stations appear on the track diagram, whose top strip says
@@ -1001,7 +588,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage())));
 
-            refresh();
             return;
         }
 
@@ -1091,8 +677,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             JOptionPane.showMessageDialog(ui.frame(), ConfigurationFiles.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
-
-        refresh();
     }
 
     /** Logs the squares a door brought to their arrows since they were last said, once each (OB-351). */
@@ -1431,8 +1015,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage())));
         }
-
-        refresh();
     }
 
     /**
@@ -1551,7 +1133,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         session().getStore().setActiveConfiguration(inUse != null ? inUse : name);
 
         save();
-        refresh();
     }
 
     public void rename()
@@ -1584,8 +1165,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             JOptionPane.showMessageDialog(ui.frame(),
                 ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
         }
-
-        refresh();
     }
 
     public void delete()
@@ -1648,8 +1227,6 @@ public class AutonomyConfigurationsPanel extends JPanel
             // a rule.
             JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
         }
-
-        refresh();
     }
 
     /** Whether the user has just been told the setup cannot be saved, so `save` does not say it again (OB-617). */
@@ -1657,6 +1234,11 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     /** Saves the setup; false when it could not, which the user has been told. */
     private boolean save()
+    {
+        return save(saveFailureSaid);
+    }
+    /** The same, `quietly` where something else tells the user that it could not. */
+    private boolean save(boolean quietly)
     {
         try
         {
@@ -1678,7 +1260,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (IOException e)
         {
-            if (!saveFailureSaid) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            if (!quietly) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
             return false;
         }
     }
@@ -1707,188 +1289,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
     }
 
-    // state
-
-    /** Re-reads everything and shows it. */
-    public final void refresh()
-    {
-        // Each step shows only when it is reachable.  Before a setup exists there is nothing to choose
-        // and nothing to enable; before a configuration is running there is nowhere to place a train.
-        boolean exists = session().exists() || !session().getStore().getConfigurationNames().isEmpty();
-        boolean running = ui.getActiveDiagramConfiguration() != null;
-
-        initialize.setVisible(!exists);
-        stepChoose.setText(I18n.t(exists
-            ? "autosetup.ui.stepChoose" : "autosetup.ui.stepInitialize"));
-
-        configurations.setVisible(exists);
-        stepEnable.setVisible(exists);
-        enable.setVisible(exists);
-
-        int total = session().getPages().size();
-
-        pagesSummary.setText(I18n.f("autosetup.ui.labelPagesSummary",
-            total - session().getStore().getExcludedPages().size(), total));
-
-        // Hidden rather than disabled until it works: the button goes to a tab that does not exist until then.
-        stepRun.setVisible(running);
-        placeLocomotives.setVisible(running);
-
-        if (startHere != null) startHere.setVisible(running);
-
-        status.setText(!exists ? I18n.t("autosetup.ui.statusNeverSetUp")
-            : running ? I18n.f("autosetup.ui.statusEnabled", ui.getActiveDiagramConfiguration())
-            : I18n.t("autosetup.ui.statusNotEnabled"));
-
-        configurations.removeAllItems();
-
-        for (String name : session().getStore().getConfigurationNames()) configurations.addItem(name);
-
-        String active = session().getStore().getActiveConfiguration();
-
-        if (active != null) configurations.setSelectedItem(active);
-
-        refreshRoster();
-        refreshFindings();
-    }
-
-    /**
-     * Where the locomotives are, beside the diagram as well as on it (the spatial view answers only for the page being
-     * looked at).
-     */
-    private void refreshRoster()
-    {
-        roster.clear();
-
-        // Asked, not built: `getAutoLayout` makes a Layout where there is none.
-        Layout layout = ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded();
-
-        if (layout == null) return;
-
-        for (Point point : layout.getPoints())
-        {
-            Locomotive locomotive = point.getCurrentLocomotive();
-
-            if (locomotive == null) continue;
-
-            roster.addElement(locomotive.getName() + "  -  " + point.getName());
-        }
-
-        if (roster.isEmpty()) roster.addElement(I18n.t("autosetup.ui.infoNoLocomotivesPlaced"));
-    }
-
-    /**
-     * The list of things to look at: what must be fixed first, then what is only worth checking.  Severity leads and
-     * the page groups within it, since the reader arrives asking "why will this not run".
-     */
-    private void refreshFindings()
-    {
-        findingsModel.clear();
-        findingRows.clear();
-        findingRelatedRows.clear();
-        findingSeverity.clear();
-
-        // The graph's own problems are among the findings.  Notices are dropped: this panel says whether anything is
-        // wrong, and the editor lists the rest.
-        Map<AutonomyChecks.Severity, List<Object[]>> sorted = findingRows(session().checks().check(), this::describeTile);
-
-        List<Object[]> errors = sorted.get(AutonomyChecks.Severity.ERROR);
-        List<Object[]> warnings = sorted.get(AutonomyChecks.Severity.WARNING);
-
-        // a page renumbered under the setup would silently reattach settings to the wrong track, so it
-        // is said out loud rather than left in a getter nobody calls
-        for (Map.Entry<String, String> entry : session().getStore().pages().getPageIdConflicts().entrySet())
-        {
-            warnings.add(new Object[] {null,
-                I18n.f("autosetup.ui.warnPageRenumbered", entry.getKey(), entry.getValue())});
-        }
-
-        section(I18n.f("autosetup.ui.headingErrors", errors.size()), errors,
-            AutonomyChecks.Severity.ERROR);
-        section(I18n.f("autosetup.ui.headingWarningsShort", warnings.size()), warnings,
-            AutonomyChecks.Severity.WARNING);
-
-        hint.setVisible(!errors.isEmpty() || !warnings.isEmpty());
-    }
-
-    /**
-     * What a square IS, for a message that would otherwise name a coordinate: a sensor with its s88 address, a switch
-     * with its address, plain track.
-     */
-    private String describeTile(TileGraph.TileKey tile)
-    {
-        String where = tile.getX() + "," + tile.getY();
-
-        org.traincontrol.base.LayoutDiagramComponent component =
-            session().getGraph() == null ? null : session().getGraph().getTiles().get(tile);
-
-        if (component == null) return where;
-
-        // a name the user gave it beats anything derived
-        String named = session().getStore().getPointName(tile);
-
-        if (named != null && !named.trim().isEmpty()) return named.trim() + " (" + where + ")";
-
-        if (component.isFeedback()) return I18n.f("autosetup.ui.describeSensor", where, component.getRawAddress());
-
-        if (component.getAccessory() != null)
-        {
-            return I18n.f("autosetup.ui.describeAccessory",
-                component.getUserFriendlyTypeName(), where, component.getAddress());
-        }
-
-        return I18n.f("autosetup.ui.describeTile", component.getUserFriendlyTypeName(), where);
-    }
-
-    /** Adds one severity section, with its findings grouped under the page each is on. */
-    private void section(String heading, List<Object[]> rows, AutonomyChecks.Severity severity)
-    {
-        if (rows.isEmpty()) return;
-
-        findingsModel.addElement(heading);
-        findingRows.add(null);
-        findingRelatedRows.add(null);
-        findingSeverity.add(null);
-
-        Map<String, List<Object[]>> byPage = new java.util.LinkedHashMap<>();
-
-        for (Object[] row : rows)
-        {
-            TileGraph.TileKey tile = (TileGraph.TileKey) row[0];
-
-            String page = tile == null ? "" : tile.getPage();
-
-            if (!byPage.containsKey(page)) byPage.put(page, new ArrayList<Object[]>());
-
-            byPage.get(page).add(row);
-        }
-
-        for (Map.Entry<String, List<Object[]>> entry : byPage.entrySet())
-        {
-            // no page heading for findings that belong to the whole layout rather than a square
-            if (!entry.getKey().isEmpty())
-            {
-                findingsModel.addElement("  " + I18n.f("autosetup.ui.labelPageHeading",
-                    entry.getKey()));
-                findingRows.add(null);
-                findingRelatedRows.add(null);
-                findingSeverity.add(null);
-            }
-
-            for (Object[] row : entry.getValue())
-            {
-                findingsModel.addElement("     " + row[1]);
-                findingRows.add((TileGraph.TileKey) row[0]);
-                findingSeverity.add(severity);
-
-                @SuppressWarnings("unchecked")
-                List<TileGraph.TileKey> related = row.length > 2 ? (List<TileGraph.TileKey>) row[2] : null;
-
-                findingRelatedRows.add(related);
-            }
-        }
-    }
-
     private static String describe(String key, Object... args)
     {
         try
@@ -1903,8 +1303,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     }
 
     /**
-     * Puts a clicked notice on the clipboard as the list shows it, unindented, for both lists of notices (MT-767); a
-     * busy or missing clipboard is silently skipped.
+     * Puts a clicked notice on the clipboard as the list shows it, unindented (MT-767); a busy or missing clipboard is silently skipped.
      */
     public static void copyNoticeToClipboard(String shown)
     {
@@ -1916,8 +1315,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     }
 
     /**
-     * The findings as rows {tile, text, related} by severity, in their order: the walk both finding lists make.  A
-     * finding about a square says what the square is in {0} and keeps its own subject in {1} (OB-153).
+     * The findings as rows {tile, text, related} by severity, in their order.  A finding about a square says what the square is in {0} and keeps its own subject in {1} (OB-153).
      *
      * @param findings what the check found
      * @param describeTile what a square is

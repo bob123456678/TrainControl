@@ -24,6 +24,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a switch could be moved under a train's own cars when the train left a station after turning around, or on a route that loops back over that switch, in autonomy.  Such routes are no longer offered.
             - Fixed a bug where a train kept driving, or never set off, and its track stayed reserved when TrainControl ran into an error during a trip in autonomy.
             - Fixed a bug where a train could wait for its turn without end when trains shared track and `Minimum Action Delay` was 0 in autonomy.
+            - Fixed a bug where a train could slow down and stop late when another train arrived while a third was being sent off in autonomy.
             - Fixed a bug where a paused train was set going again when you pressed `Cancel` in the autonomy editor, or deleted or moved a square in the track diagram editor.
             - Fixed a bug where changes to the settings and the timetable on the Auto tab were undone when you deleted or moved a square in the track diagram editor.
             - Fixed a bug where a train lost its place, its home and its timetable entries when an error ended its trip during `Execute Timetable`.
@@ -32,6 +33,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where TrainControl forgot from which side a standing train had arrived when the train before it reached its destination with `Atomic Routes` off in autonomy.
             - Fixed a bug where a captured journey got a delay of days or years when you captured it after `Restart Timetable`, or after loading a timetable from an earlier session, on the `Timetable` tab.
             - Fixed a bug where saved autonomy changes could be lost when you opened the autonomy editor right after closing the track diagram editor.
+            - Fixed a bug where the places of your trains could be lost without a message when you closed TrainControl while another program was using the files of the autonomy setup.
             - Fixed a bug where shortcuts such as Ctrl+V and Delete used the wrong square when you had scrolled without moving the mouse in the autonomy editor or the track diagram editor.
             - Fixed a bug where a page made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding or closed the window before the page had opened in the autonomy editor.
             - Fixed a bug where clicks on sensors stopped working when you closed the question about where a train's tail is, or moved the train, on the track diagram.
@@ -93,6 +95,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the window could freeze for a moment shortly after start-up, or when you first opened the track diagram editor.
             - Fixed a bug where the log said nothing when an unexpected error happened.
             - Fixed a bug where a menu closed by itself when you opened it right after start-up with `Window Always on Top` off.
+            - Fixed a bug where `Power OFF` and `ON` were not the same height in the main window at most display scales.
+            - Fixed a bug where the main window was cut off when Windows was set to a scale above 125% on Java 8.  Windows now enlarges all of TrainControl evenly.
             - Fixed a bug where names starting with an HTML tag were not shown as written in messages, for locomotives and on the page tabs of the locomotive keyboard.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
@@ -126,6 +130,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where the page changed when you right-clicked a page link in the track diagram.
             - Fixed a bug where some squares stopped updating when a switch, signal, sensor or route changed while the page was opening in its own window in the track diagram.
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
+            - Fixed a bug where trains and autonomy settings could be lost when you edited, renamed, deleted, sorted or combined pages, or unloaded autonomy, while OneDrive or another program was using the layout's files.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.

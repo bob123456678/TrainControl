@@ -84,8 +84,8 @@ neither holds Java.
 
 ### Layer 5: the features
 
-- `gui.autonomy` (25 files, 13,095 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
-  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,945, `TailCrossedPrompt` 1,304,
+- `gui.autonomy` (25 files, 12,622 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
+  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,350, `TailCrossedPrompt` 1,304,
   `AutonomyLifecycle` 1,156, `AutonomyLocomotiveStatus` 916.
 - `gui.autonomyeditor` (20 files, 15,907 lines): the autonomy editor and Station Settings.  `AutonomyEditorPanel`
   4,763, `StationSettingsWindow` 1,320, `StationSettingsForm` 1,235, `EditorTileMenus` 991.
@@ -132,7 +132,8 @@ Only what the code or its comments say.
   (`getAutoLayout`), apart from the model's monitor so the event thread does not wait behind other work.
 - **The running railway:** `automation.Layout`.  Its `synchronized` methods take the one monitor a driving thread holds
   for a whole dispatch, so a call from the event thread freezes the window; every call from a UI class is listed in
-  `regression.testNothingOnTheEventThreadTakesTheRailwaysMonitor` with the thread it runs on.  Flags the driving
+  `regression.testNothingOnTheEventThreadTakesTheRailwaysMonitor` with the thread it runs on.  Every running train
+  takes the lock of `activeLocomotives` at each sensor, so no thread holds the two together (OB-778).  Flags the driving
   threads read (`running`, `atomicRoutes`, the timetable's) are `volatile`.
 - **The autonomy setup:** `automationui.AutonomySession`, one per layout; every edit goes through it and re-derives.
   Every rebuild runs on the event thread; the reduced graph and the indexes it hands out are published through

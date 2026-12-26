@@ -198,3 +198,4 @@ not fix it. Name the square.
 - `ui.testLeavingWithUnsavedWork`
 - `ui.testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont`
 - `ui.testTheDiagramMenuOpensAtOnce`
+- `ui.testAHeldFileKeepsThePagesSettings`
