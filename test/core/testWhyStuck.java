@@ -979,44 +979,18 @@ public class testWhyStuck
     }
 
     /**
-     * That every route reverses is said only where each does: a longer way closed to the train tells its own reason,
-     * which the user can change (OB-786).
+     * That a way reverses is said of the most direct one, whatever closes the longer one, and so at every ask (OB-786).
      *
-     * MUTATION: rank a reversing route with the never-open ones in `LayoutExplanations.firstClearOrWhyNot`.
+     * MUTATION: sort the longest way first in `LayoutExplanations.rankOf`.
      */
     @Test
-    public void testAReversingWayHidesNoOtherReason() throws Exception
+    public void testAReversingWayIsNamedAsTheMostDirectOne() throws Exception
     {
-        Layout layout = twoWays(47750, "WSR More");
+        Layout layout = twoWays(47750, "WSR Also");
         layout.getPoint("WSR One").setReversing(true);
         layout.getPoint("WSR Two").getExcludedLocs().add(train());
 
-        assertEquals(layout.explainDestinations(train(), false).get("WSR B"),
-            I18n.f("autolayout.errorIntermediatePointExcluded", "WSR Two"), "one way reverses");
-
-        layout.getPoint("WSR Two").setReversing(true);
-
-        assertEquals(layout.explainDestinations(train(), false).get("WSR B"), I18n.t("autolayout.why.throughReversing"),
-            "both ways reverse");
-    }
-
-    /**
-     * Nor where the longer way joins the one that reverses, so the search passes over it now and then: its reason is told
-     * at every ask (OB-786).
-     *
-     * MUTATION: leave `wayAroundReversing` out of `LayoutExplanations.firstClearOrWhyNot`.
-     */
-    @Test
-    public void testAWayTheSearchPassesOverStillTellsItsReason() throws Exception
-    {
-        Layout layout = TrackPlan.on(model, 47792).stations("WSV A", "WSV B").plain("WSV Turn", "WSV One", "WSV Two", "WSV Join")
-            .line("WSV A", "WSV Turn", "WSV Join", "WSV B").line("WSV A", "WSV One", "WSV Two", "WSV Join").layout();
-        layout.getPoint("WSV Turn").setReversing(true);
-        layout.getEdge("WSV Join", "WSV B").setOccupied();
-        standAt(layout, "WSV A");
-
-        assertEquals(reasonsFor(layout, "WSV B", false).toString(),
-            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSV Join -> WSV B") + "]");
+        assertEquals(layout.explainDestinations(train(), false).get("WSR B"), I18n.t("autolayout.why.throughReversing"));
     }
 
     /**
