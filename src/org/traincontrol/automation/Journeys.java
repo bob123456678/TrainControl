@@ -720,7 +720,7 @@ public final class Journeys
                 {
                     owner.runs().logFailure(stopFailure);
                 }
-                // So no path reserves `reached` between unlock and placement.
+                // No path reserves `reached` between unlock and placement.
                 synchronized (owner)
                 {
                     try
@@ -935,7 +935,7 @@ public final class Journeys
                 }
             }
 
-            // Only now, out of that lock (OB-778)
+            // Outside that lock (OB-778)
             if (gone) synchronized (owner)
             {
                 owner.unlockPath(path, loc, mine);
@@ -1381,8 +1381,7 @@ public final class Journeys
             // It may now be moved onto the copy it faces.
             if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
 
-            // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
-            // drain.
+            // Or, turned, onto the copy it now faces on from, here: a timetable never reaches the idle drain.
             else if (wasIts && restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
         }
 
