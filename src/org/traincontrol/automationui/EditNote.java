@@ -142,7 +142,7 @@ public final class EditNote
         return forgetTheNote() == Note.GONE;
     }
 
-    /** What is left: nothing, a copy of the setup, or the old note. */
+    /** What is left: nothing, a copy of the setup, the old note. */
     public enum Note { GONE, REWRITTEN, STALE }
 
     /** `forgetBeforeEdit`, saying which outcome. */
