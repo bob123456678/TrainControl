@@ -2,6 +2,7 @@
 
 What changed in each version, newest first. Back to the [Readme](Readme.md).
 
+* v3.1.9
 * v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
