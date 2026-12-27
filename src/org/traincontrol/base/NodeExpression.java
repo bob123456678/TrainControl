@@ -135,7 +135,7 @@ public abstract class NodeExpression implements Serializable
             // We need to make this check to prevent invalid lookups of S88 addresses
             Accessory acc = null;
 
-            if (command.isAccessory())
+            if (command.isAccessory() && network != null)
             {
                 // Resolved by name, which carries the command's own protocol (getAccessoryType() is "Switch" or
                 // "Signal", not a decoder type).  Unlike getAccessoryByAddress it does not invent an accessory when the
