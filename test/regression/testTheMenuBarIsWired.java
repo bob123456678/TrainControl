@@ -801,7 +801,7 @@ public class testTheMenuBarIsWired
         {
             try
             {
-                return Reflect.get(type, null, name);
+                return Reflect.field(type, name).get(null);
             }
             catch (ReflectiveOperationException notHere)
             {

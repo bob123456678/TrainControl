@@ -3977,15 +3977,8 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
     private static TileAnnotation worn(LayoutLabel label)
     {
-        try
-        {
-            return (TileAnnotation) Reflect.get(LayoutLabel.class, label,
-                "autonomyAnnotation");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        return (TileAnnotation) Reflect.get(LayoutLabel.class, label,
+            "autonomyAnnotation");
     }
 
     // ------------------------------------------------------------------------------------------------------------ matrix

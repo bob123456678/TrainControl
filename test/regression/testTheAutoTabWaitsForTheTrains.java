@@ -965,14 +965,7 @@ public class testTheAutoTabWaitsForTheTrains
     @SuppressWarnings("unchecked")
     private static <T> T part(AutonomyOverlayToggle strip, String name)
     {
-        try
-        {
-            return (T) Reflect.get(AutonomyOverlayToggle.class, strip, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the strip: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyOverlayToggle.class, strip, name);
     }
 
     /**

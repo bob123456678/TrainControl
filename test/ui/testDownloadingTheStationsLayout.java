@@ -816,14 +816,7 @@ public class testDownloadingTheStationsLayout
     /** Whether route `name` lights `square` as it runs. */
     private boolean lights(String name, Object square)
     {
-        try
-        {
-            return ((Set<?>) Reflect.get(MarklinRoute.class, rig.model.getRoute(name), "tiles")).contains(square);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return ((Set<?>) Reflect.get(MarklinRoute.class, rig.model.getRoute(name), "tiles")).contains(square);
     }
 
     /**

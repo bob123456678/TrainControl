@@ -322,14 +322,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     /** Has the railway say that autonomy, or a timetable, runs, or no more. */
     private static void sayItRuns(Layout layout, boolean running)
     {
-        try
-        {
-            Reflect.set(Layout.class, layout, "running", running);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        Reflect.set(Layout.class, layout, "running", running);
     }
 
     /** Does this while the railway says autonomy runs. */

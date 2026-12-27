@@ -1853,14 +1853,7 @@ public class testNoSetupEditDuringARun
     @SuppressWarnings("unchecked")
     private static <T> T ofTheRailway(Layout railway, String name)
     {
-        try
-        {
-            return (T) Reflect.get(Layout.class, railway, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (T) Reflect.get(Layout.class, railway, name);
     }
 
     /** How many threads wait for the stop lock at the railway's claim. */

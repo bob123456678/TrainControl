@@ -1068,13 +1068,6 @@ public class testTheAutoTabSaysWhyATrainWaits
     @SuppressWarnings("unchecked")
     private static <T> T part(AutonomyLocomotiveStatus card, String name)
     {
-        try
-        {
-            return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the card: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
     }
 }

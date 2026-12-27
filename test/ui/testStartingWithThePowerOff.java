@@ -1051,14 +1051,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
     /** The railway's number of run claims made and taken up. */
     private static int claims()
     {
-        try
-        {
-            return (Integer) Reflect.get(Layout.class, railway(), "claims");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        return (Integer) Reflect.get(Layout.class, railway(), "claims");
     }
 
     private static void thePower(boolean on) throws Exception

@@ -2168,14 +2168,7 @@ public class testTheImportDoorReadsAnOldFile
     /** The squares the diagram washes as covered by a train. */
     private static Map<?, ?> theCoveredTrack(Object view)
     {
-        try
-        {
-            return (Map<?, ?>) Reflect.get(CoveredTrackView.class, view, "coveredTrack");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (Map<?, ?>) Reflect.get(CoveredTrackView.class, view, "coveredTrack");
     }
 
     /**

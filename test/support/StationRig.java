@@ -171,14 +171,7 @@ public final class StationRig implements AutoCloseable
     /** Whether the model is a simulation, whose failed syncs are said nowhere, or a user's, connected to a station. */
     public static void simulating(MarklinControlStation model, boolean on)
     {
-        try
-        {
-            Reflect.set(MarklinControlStation.class, model, "simulation", on);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(missing);
-        }
+        Reflect.set(MarklinControlStation.class, model, "simulation", on);
     }
 
     /** Layouts &gt; Switch to Central Station Layout. */

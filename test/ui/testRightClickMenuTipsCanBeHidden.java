@@ -1079,14 +1079,7 @@ public class testRightClickMenuTipsCanBeHidden
     /** A field of the tooltip manager, which keeps what it shows to itself. */
     private static Object tipManager(String name)
     {
-        try
-        {
-            return Reflect.get(ToolTipManager.class, ToolTipManager.sharedInstance(), name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(ToolTipManager.class, ToolTipManager.sharedInstance(), name);
     }
 
     /** A pointer move to the item's middle, posted to the window it is drawn in, which passes it on as AWT does. */

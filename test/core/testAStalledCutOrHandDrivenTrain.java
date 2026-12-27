@@ -1367,17 +1367,10 @@ public class testAStalledCutOrHandDrivenTrain
         /** Whether the journey is waiting on this point's sensor now. */
         boolean awaits(String point)
         {
-            try
-            {
-                java.util.Map<?, ?> pending =
-                    (java.util.Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
+            java.util.Map<?, ?> pending =
+                (java.util.Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
 
-                return s88(point).equals(pending.get(train));
-            }
-            catch (Exception e)
-            {
-                throw new AssertionError("cannot read which sensor the journey waits on", e);
-            }
+            return s88(point).equals(pending.get(train));
         }
 
         /** Returns once the journey is waiting on this point's sensor. */

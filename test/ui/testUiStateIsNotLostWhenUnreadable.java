@@ -34,14 +34,7 @@ public class testUiStateIsNotLostWhenUnreadable
 
     private static String dataFileName()
     {
-        try
-        {
-            return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new ExceptionInInitializerError(e);
-        }
+        return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
     }
 
     /**

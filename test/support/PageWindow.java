@@ -48,14 +48,7 @@ public final class PageWindow
     /** The page the window shows. */
     public static LayoutDiagram shows(LayoutPopupWindow page)
     {
-        try
-        {
-            return (LayoutDiagram) Reflect.get(LayoutPopupWindow.class, page, "layout");
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError("precondition: a page's window has no page: " + missing, missing);
-        }
+        return (LayoutDiagram) Reflect.get(LayoutPopupWindow.class, page, "layout");
     }
 
     /**

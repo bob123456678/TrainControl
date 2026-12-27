@@ -676,14 +676,7 @@ public class testTheLocomotiveUsageStats
     @SuppressWarnings("unchecked")
     private static <T> T part(String name)
     {
-        try
-        {
-            return (T) Reflect.get(LocomotiveStats.class, stats, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the statistics panel: " + missing, missing);
-        }
+        return (T) Reflect.get(LocomotiveStats.class, stats, name);
     }
 
     /** Types into the filter: the text, then the key's release that follows each letter, to the field's own listeners. */
