@@ -408,8 +408,7 @@ public class AutonomyConfigurationsPanel
         {
             ui.getModel().parseAuto(session().buildConfiguration());
 
-            // Whose state this railway's is from now on, for the folds: before the save, whose message may stand while
-            // Windows ends the session (OB-843), and whatever below throws (OB-510)
+            // For the folds: before the save's messages, under which Windows may end the session (OB-843, OB-510)
             ui.autonomyLifecycle().run().setActiveConfiguration(name);
 
             // The program's writes are built now, and a save the fold was refused with is too
@@ -426,8 +425,7 @@ public class AutonomyConfigurationsPanel
             // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
             save(saveFailureSaid || !interactive && session().getStore().repairs().hasUnsaved());
 
-            // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
-            // jump to the diagram - in one place, shared with the startup resume
+            // everything that follows success, in one place, shared with the startup resume
             ui.autonomyLoadedFromDiagram(name, !interactive);
         }
         catch (RuntimeException e)
