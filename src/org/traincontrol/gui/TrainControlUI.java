@@ -14295,6 +14295,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 setDiagramTabEnabled(false);
 
                 final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
+                final boolean folderOpen = isLocalLayout();
                 LayoutFileActions.layoutFolderIs("");
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
@@ -14305,7 +14306,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.editorWindows.updateLayoutLoaded();
 
-                fetchTheStationsPages(putBack, tabWas);
+                fetchTheStationsPages(putBack, folderOpen, tabWas);
             }
             catch (Exception e)
             {
@@ -14320,19 +14321,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A sync that
-     * did not run or failed runs `putBack` and reads the layout folder left again, its pages, page windows and the tab
-     * `tabWas` kept, as Open Layout does (FR-265); a failed one then offers Retry, which presses the switch again, so
-     * Close keeps the folder (OB-624).
+     * did not run or failed, or found no page while a folder was open (FR-348), runs `putBack` and reads the layout
+     * folder left again, its pages, page windows and the tab `tabWas` kept, as Open Layout does (FR-265); a failed one
+     * then offers Retry, which presses the switch again, so Close keeps the folder (OB-624).
      */
-    private void fetchTheStationsPages(Runnable putBack, int tabWas)
+    private void fetchTheStationsPages(Runnable putBack, boolean folderOpen, int tabWas)
     {
         final int synced = this.syncNow();
         final boolean turnedAway = syncTurnedAway(synced);
-        final Runnable say = () -> saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        final boolean none = synced >= 0 && folderOpen && this.model.getLayoutList().isEmpty();
+        final Runnable say = () ->
+        {
+            if (none) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNoLayoutFromCentralStation"));
+            else saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        };
 
-        if (synced < 0) putBack.run();
+        if (synced < 0 || none) putBack.run();
 
-        if (turnedAway || synced < 0 && !Preference.LAYOUT_FOLDER.text().isEmpty())
+        if (turnedAway || (synced < 0 || none) && !Preference.LAYOUT_FOLDER.text().isEmpty())
         {
             if (turnedAway) say.run();
             // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread.
