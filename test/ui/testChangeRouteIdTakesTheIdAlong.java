@@ -11,13 +11,16 @@ import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.EditorWindow;
 import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
@@ -188,6 +191,68 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
 
         Components.onTheEventThread(() -> Reflect.call(opened.getClass(), opened, "undoAutonomyEdits"));
         assertEquals(squaresOf(to), squares, "Cancel put the route's squares back on " + id + ", not " + to);
+    }
+
+    /**
+     * A route square cut as a group before Change Route ID, or copied before an Undo and it, is pasted with the new id, and
+     * the palette's own route piece, held, keeps its address.
+     *
+     * MUTATION: in `LayoutEditor.routeRenumbered`, leave out the group held, the piece held, or `this.lastX != -1`.
+     */
+    @Test
+    public void testARouteSquareHeldThroughChangeRouteIdIsPastedWithTheNewId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        final String name = model.getRoute(id).getName();
+        final List<String> squares = squaresOf(id);
+        final LayoutDiagramComponent route = model.getLayout(PAGE).getAll().stream()
+            .filter(c -> c != null && c.isRoute() && c.getAddress() == id).findFirst().get();
+        final int x = route.getX(), y = route.getY();
+
+        openTheEditor(false);
+
+        final LayoutEditor open = editor;
+        int now = id;
+
+        for (boolean group : new boolean[] {true, false})
+        {
+            final int from = now, to = aFreeLocalRouteId();
+
+            if (group) EditorWindow.pick(open, x, y, x, y);
+            Components.run(() ->
+            {
+                if (group) open.cutSelection();
+                else
+                {
+                    // Undo puts new pieces on the page, so the one held is no longer the page's
+                    open.initCopy(EditorWindow.square(open, x, y), null, false);
+                    open.undo();
+                    open.redo();
+                }
+            });
+            assertEquals(squaresOf(from).size(), squares.size() - (group ? 1 : 0), "precondition: the squares before it");
+
+            renumber(name, to);
+            Components.run(() ->
+            {
+                if (group) open.pasteSelection(x, y);
+                else open.executeTool(EditorWindow.square(open, x, y));
+            });
+            Components.settle();
+
+            assertEquals(squaresOf(to), squares, "a route square " + (group ? "cut" : "copied") + " at " + from
+                + " and pasted after Change Route ID made it " + to);
+            now = to;
+        }
+
+        if (model.getRoute(1) == null) aListedRoute("Route one", 1, 39);
+
+        final LayoutLabel palette = Components.find(open, LayoutLabel.class, each -> each.getComponent() != null
+            && each.getComponent().isRoute() && open.getGridX(each) < 0);
+
+        Components.run(() -> open.initCopy(palette, palette.getComponent(), false));
+        renumber(model.getRoute(1).getName(), aFreeLocalRouteId());
+        assertEquals(palette.getComponent().getAddress(), 1, "Change Route ID changed the palette's route piece");
     }
 
     /**
