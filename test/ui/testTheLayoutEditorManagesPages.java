@@ -42,6 +42,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.DiskState;
@@ -1100,6 +1101,39 @@ public class testTheLayoutEditorManagesPages extends EditedPages
         assertEquals(editors().size(), 1, "more than one editor is open: " + titles());
         assertNull(Components.popupShowing(), "a menu is showing");
         assertNotNull(iconOf(editorOn(page), ADD), "the editor Manage Pages... opened has no Add icon");
+    }
+
+    /**
+     * Edit/Add Pages... opens the track diagram editor though the autonomy editor was the last one used (FR-348), and
+     * leaves the Edit button's memory of that alone.
+     *
+     * MUTATION: in `LayoutMenus.openManagePages`, pass null for the mode as the Edit button does, and this fails.
+     */
+    @Test
+    public void testManagePagesOpensTheTrackEditorThoughAutonomyWasUsedLast() throws Exception
+    {
+        String page = "2 - Bottom";
+        String was = TrainControlUI.getPrefs().get(Preference.EDIT_OPENS_AUTONOMY.key, null);
+
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, true);
+
+        try
+        {
+            showInTheMainWindow(page);
+            openTheLayoutsMenu();
+            Components.press(managePages());
+
+            assertTrue(Components.waitFor(() -> editorOn(page) != null, 15000), "no editor on " + page + ": " + titles());
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(editorOn(page)::isAutonomyMode), "the autonomy editor opened");
+            assertTrue(Preference.EDIT_OPENS_AUTONOMY.flag(), "the Edit button forgot the editor used last");
+        }
+        finally
+        {
+            if (was == null) TrainControlUI.getPrefs().remove(Preference.EDIT_OPENS_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.EDIT_OPENS_AUTONOMY.key, was);
+        }
     }
 
     /**

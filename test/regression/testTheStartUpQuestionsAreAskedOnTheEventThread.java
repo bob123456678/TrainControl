@@ -13,6 +13,8 @@ import java.awt.event.HierarchyEvent;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
+import java.net.InetAddress;
+import java.nio.file.Files;
 import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,12 +23,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.prefs.PreferenceChangeListener;
 import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
@@ -43,9 +48,11 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CSDetect;
+import org.traincontrol.marklin.udp.NetworkProxy;
 import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.Display;
@@ -56,6 +63,7 @@ import support.Reflect;
 import support.SourceOf;
 import support.StandInStation;
 import support.StationRig;
+import support.Trees;
 
 /**
  * OB-445: start-up's questions to the user, the Central Station's address and the "no answer" message, are asked on
@@ -145,6 +153,142 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         assertTrue(watcher.seen().isEmpty(), "a start-up question was built or shown off the event thread (OB-445): "
             + watcher.seen());
+    }
+
+    /**
+     * Try Without a Central Station, the question's last button, starts a simulation as `simulate` does (FR-348): the
+     * window opens, sends to this computer alone and saves nothing at the session's end; closed, it leaves no address
+     * and only the files and preferences a session with a station leaves; and the next start asks again.
+     *
+     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the button; or in
+     * `LayoutMenus.mountDebugMenu`, the question about the echo; or in `Startup.theAddress`, `sameSizeButtons`.
+     */
+    @Test(timeOut = 240000)
+    public void testTryWithoutAStationIsASimulationThatTheNextStartForgets() throws Exception
+    {
+        final Set<String> withAStation = whatIsWritten(folder ->
+            new StationRig(folder, StandInStation.cs3("260", null), true, true).onItsWindow((rig, ui) ->
+            {
+                rig.connectAsAUser();
+                saveAsAClose(rig.model);
+            }));
+
+        // The rig puts an address back, and no layout
+        prefs.remove(Preference.CENTRAL_STATION_IP.key);
+        StationRig.layoutFolder(sandbox.getFolder().getPath());
+
+        final Set<String> without = whatIsWritten(folder ->
+        {
+            final String dataWas = System.getProperty(Util.DATA_DIR_PROPERTY);
+            final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+            System.setProperty(Util.DATA_DIR_PROPERTY, new File(folder, "data").getPath());
+
+            MarklinControlStation started = null;
+            final List<Integer> widths = Collections.synchronizedList(new ArrayList<>());
+
+            try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("ui.enterCentralStationIp"))
+                ? Answering.press(I18n.t("ui.tryWithoutCentralStation")) : null).looking(question ->
+                    widths.addAll(Arrays.asList(Components.withText(question, I18n.t("ui.ok")).getWidth(),
+                        Components.withText(question, I18n.t("ui.tryWithoutCentralStation")).getWidth()))))
+            {
+                started = MarklinControlStation.init(null, false, true, false, false);
+
+                final TrainControlUI ui = (TrainControlUI) started.getGUI();
+                final Object wire = Reflect.get(MarklinControlStation.class, started, "NetworkInterface");
+                final Answering.Question asked = answering.questions().get(0);
+
+                assertEquals(asked.buttons, Arrays.asList(I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect"),
+                    I18n.t("ui.tryWithoutCentralStation")), "the question's buttons");
+                assertEquals(asked.startsOn, I18n.t("ui.ok"), "Enter's button");
+                assertTrue(widths.get(0) < widths.get(1), "OK is as wide as the longest button: " + widths);
+                assertTrue(started.isSimulation() && started.isDebug(), "no simulation started");
+                assertTrue(((InetAddress) Reflect.get(NetworkProxy.class, wire, "transmitIP")).isLoopbackAddress(),
+                    "the session sends to another computer");
+                Components.drain(2);
+                assertTrue(ui.isShowing(), "no window on screen");
+                assertNull(MainWindow.sessionHook(ui), "saves at the session's end (OB-843)");
+                assertTrue(MarklinControlStation.DEBUG_SIMULATE_PACKETS, "the simulation answers no command");
+                Components.settle();
+                assertEquals(answering.asked().size(), 1, "more was asked or said: " + answering.asked());
+
+                saveAsAClose(started);
+            }
+            finally
+            {
+                disposeTheMainWindows();
+                if (started != null) started.stop();
+                MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+                if (dataWas == null) System.clearProperty(Util.DATA_DIR_PROPERTY);
+                else System.setProperty(Util.DATA_DIR_PROPERTY, dataWas);
+            }
+        });
+
+        assertTrue(without.contains("LocDB.data"), "precondition: the session saved its data: " + without);
+        assertNull(prefs.get(Preference.CENTRAL_STATION_IP.key, null), "an address was saved");
+        without.removeAll(withAStation);
+        assertEquals(without, Collections.emptySet(), "saved by a session without a station alone");
+        assertEquals(noExit.exits(), Collections.emptyList(), "a start ended");
+
+        try (Answering answering = Answering.start(message ->
+            NO_ADDRESS.equals(message) ? null : Answering.press(I18n.t("ui.cancel"))))
+        {
+            startUp();
+
+            assertEquals(answering.questions().get(0).title, I18n.t("ui.ipAddressInputTitle"),
+                "the next start did not ask: " + answering.asked());
+        }
+    }
+
+    private static void saveAsAClose(MarklinControlStation started)
+    {
+        Components.settle();
+        Components.run(() ->
+        {
+            started.saveState(false);
+            MainWindow.call((TrainControlUI) started.getGUI(), "saveState", false);
+        });
+    }
+
+    private interface Session
+    {
+        void run(File folder) throws Exception;
+    }
+
+    /** The files a session leaves in the `data` folder of a folder of its own, and the preferences it writes. */
+    private Set<String> whatIsWritten(Session session) throws Exception
+    {
+        final Set<String> wrote = Collections.synchronizedSet(new TreeSet<>());
+        final File folder = Files.createTempDirectory("tc-no-station").toFile();
+        final CountDownLatch told = new CountDownLatch(1);
+        final PreferenceChangeListener writes = change ->
+        {
+            if (change.getKey().equals("tc-told")) told.countDown();
+            else wrote.add(change.getKey());
+        };
+
+        Files.createDirectory(new File(folder, "data").toPath());
+        prefs.addPreferenceChangeListener(writes);
+
+        try
+        {
+            session.run(folder);
+
+            // Told on a thread of its own, in order
+            prefs.put("tc-told", "");
+            assertTrue(told.await(10, TimeUnit.SECONDS), "precondition: the preferences told no change");
+
+            for (String file : new File(folder, "data").list()) wrote.add(file);
+
+            return wrote;
+        }
+        finally
+        {
+            prefs.removePreferenceChangeListener(writes);
+            prefs.remove("tc-told");
+            Trees.delete(folder);
+        }
     }
 
     /**

@@ -892,6 +892,42 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
+     * Bulk Enable and Bulk Disable are gray while there are no routes, saying so, and lit with their own tooltips once
+     * there is one (FR-348).
+     *
+     * MUTATION: in `RouteListPanel.refreshRouteList`, leave out a button's `setEnabled` or `setToolTipText`, and this
+     * fails.
+     */
+    @Test
+    public void testTheBulkButtonsAreGrayWithNoRoutes() throws Exception
+    {
+        String none = I18n.t("route.ui.tooltipNoRoutes");
+
+        for (String name : new ArrayList<>(model.getRouteList())) model.deleteRoute(name);
+
+        ui.refreshRouteList();
+        Components.drain(2);
+        assertEquals(bulkButtons(), "false " + none + ", false " + none, "with no routes");
+
+        aRoute(PREFIX + "bulk first", 0, false, turning(248));
+        Components.drain(2);
+        assertEquals(bulkButtons(), "true " + I18n.t("ui.main.tooltip.bulkEnable") + ", true "
+            + I18n.t("ui.main.tooltip.bulkDisable"), "with a route");
+    }
+
+    /** Whether Bulk Enable and Bulk Disable are lit, each with its tooltip. */
+    private static String bulkButtons()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            AbstractButton on = button("ui.main.bulkEnable");
+            AbstractButton off = button("ui.main.bulkDisable");
+
+            return on.isEnabled() + " " + on.getToolTipText() + ", " + off.isEnabled() + " " + off.getToolTipText();
+        });
+    }
+
+    /**
      * Bulk Enable, given part of a name, arms exactly the routes with a sensor whose names contain it.
      */
     @Test
@@ -2044,12 +2080,16 @@ public class testTheRouteListShowsWhatRuns
      * The main window's tooltips come from the bundle and name keys as Ctrl (OB-789).  The page list's and the page tabs'
      * were English in every language, and the bulk buttons did not say what they turn on.
      *
-     * MUTATION: in the `TrainControlUI` constructor, drop the line that sets one of the four tooltips, or the one that
-     * replaces "Control" in the function buttons', and this fails.
+     * MUTATION: in the `TrainControlUI` constructor, drop the line that sets one of the first two tooltips, or the one
+     * that replaces "Control" in the function buttons', and this fails.
      */
     @Test
     public void testTheMainWindowsTooltipsComeFromTheBundle() throws Exception
     {
+        // With no routes the bulk buttons say that instead
+        aRoute(PREFIX + "tooltips", 0, false, turning(248));
+        Components.drain(2);
+
         String[][] tips =
         {
             { "LayoutList", "ui.main.tooltip.pageMinusPlus" }, { "locKeyTabs", "ui.main.tooltip.locPageKeys" },

@@ -13,6 +13,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
+import javax.swing.UIManager;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.model.StartUpScreen;
@@ -153,7 +154,8 @@ public final class Startup implements StartUpScreen
         Object[] options = {
             I18n.t("ui.ok"),
             I18n.t("ui.cancel"),
-            I18n.t("ui.autoDetect")
+            I18n.t("ui.autoDetect"),
+            I18n.t("ui.tryWithoutCentralStation")
         };
 
         Object[] message = {
@@ -162,6 +164,8 @@ public final class Startup implements StartUpScreen
             ipField
         };
 
+        // Each button as wide as its text: as wide as the longest, the four would double the question's width
+        UIManager.put("OptionPane.sameSizeButtons", false);
         JOptionPane optionPane = new JOptionPane(
             message,
             JOptionPane.PLAIN_MESSAGE,
@@ -170,6 +174,7 @@ public final class Startup implements StartUpScreen
             options,
             options[0]
         );
+        UIManager.put("OptionPane.sameSizeButtons", null);
 
         JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
         // On top, so it is never left behind another program's window (OB-480)

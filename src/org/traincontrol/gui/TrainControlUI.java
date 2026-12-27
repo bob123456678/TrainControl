@@ -606,15 +606,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             maximumLatency, minDelay, preArrivalSpeedReduction, simulate, toggleSpecifiedRoutes,
             turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture));
         this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
-            importRoutesMenuItem), CustomTableRenderer::new);
+            importRoutesMenuItem), CustomTableRenderer::new, this::grayTheBulkButtons);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
 
         // Tooltips the form does not have, or holds as English text
         LayoutList.setToolTipText(I18n.t("ui.main.tooltip.pageMinusPlus"));
         locKeyTabs.setToolTipText(I18n.t("ui.main.tooltip.locPageKeys"));
-        BulkEnable.setToolTipText(I18n.t("ui.main.tooltip.bulkEnable"));
-        BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
         for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
         {
             held.setToolTipText(held.getToolTipText().replace("Control", ControlHints.control()));
@@ -4845,6 +4843,72 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Show window - this is now called externally once this call returns        
     }
     
+    /** Bulk Enable and Bulk Disable are gray with no routes, and say why. */
+    private void grayTheBulkButtons(boolean anyRoutes)
+    {
+        BulkEnable.setEnabled(anyRoutes);
+        BulkEnable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkEnable" : "route.ui.tooltipNoRoutes"));
+        BulkDisable.setEnabled(anyRoutes);
+        BulkDisable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkDisable" : "route.ui.tooltipNoRoutes"));
+    }
+
+    /** The size of all but the title bar and its menus where it does not scroll (OB-801). */
+    private Dimension wholeContent;
+
+    /** Puts the content behind scroll bars on a screen too small for the window, and back on a larger one (OB-801). */
+    private void fitTheScreen()
+    {
+        if (!isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
+
+        final Container shown = getContentPane();
+        if (wholeContent == null) wholeContent = shown.getSize();
+
+        final Rectangle screen = usableScreen();
+        final int width = getWidth() - shown.getWidth() + wholeContent.width;
+        final int height = getHeight() - shown.getHeight() + wholeContent.height;
+        // The frame's borders may lie off the screen: Windows shows nothing there
+        final boolean wide = width - getInsets().left - getInsets().right > screen.width;
+        final boolean high = height - getInsets().bottom > screen.height;
+        final boolean scrolls = shown instanceof JScrollPane;
+
+        // Each bar takes its width from the other direction
+        final int bar = UIManager.getInt("ScrollBar.width");
+        final Dimension size = !wide && !high ? new Dimension(width, height)
+            : new Dimension(Math.min(width + (high ? bar : 0), screen.width),
+                Math.min(height + (wide ? bar : 0), screen.height));
+        if (size.equals(getSize())) return;
+
+        final Component focused = getFocusOwner();
+
+        if (scrolls && !wide && !high) setContentPane((Container) ((JScrollPane) shown).getViewport().getView());
+        else if (!scrolls && (wide || high)) setContentPane(scrolling(shown));
+
+        setMinimumSize(size);
+        setPreferredSize(size);
+        setSize(size);
+        keepOnTheScreen();
+        validate();
+        if (focused != null) focused.requestFocusInWindow();
+    }
+
+    private JScrollPane scrolling(Container content)
+    {
+        content.setPreferredSize(wholeContent);
+
+        final JScrollPane scrolling = new JScrollPane(content);
+        scrolling.setBorder(null);
+        // No key and no focus for the bars: the arrows drive trains
+        scrolling.setInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, null);
+
+        for (JScrollBar bar : new JScrollBar[] {scrolling.getVerticalScrollBar(), scrolling.getHorizontalScrollBar()})
+        {
+            bar.setFocusable(false);
+            bar.setUnitIncrement(20);
+        }
+
+        return scrolling;
+    }
+
     /** Nowhere remembered, as on a first run, the window opens in the middle of the screen, not its corner. */
     @Override
     protected void loadWindowBounds()
@@ -4883,6 +4947,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Dynamically set this to prevent bug where the UI shrinks after computer sleeps
         setMinimumSize(new Dimension(this.getSize().width, this.getSize().height));
         setPreferredSize(new Dimension(this.getSize().width, this.getSize().height));
+        fitTheScreen();
         
         // What start-up did, not the preference as later changed: the picture's tools read it (powerIsOn)
         poweredOnAtStartUp = this.powerOnStartup.isSelected();
@@ -4916,6 +4981,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         letTheWholeWindowDriveTrains();
 
         saveIfTheSessionEnds(true);
+
+        // Asked again once a move has rested, as it may have ended on another screen
+        addComponentListener(new java.awt.event.ComponentAdapter()
+        {
+            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
+
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e)
+            {
+                rested.setRepeats(false);
+                rested.restart();
+            }
+        });
     }
 
     /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
@@ -14297,6 +14375,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 setDiagramTabEnabled(false);
 
                 final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
+                final boolean folderOpen = isLocalLayout();
                 LayoutFileActions.layoutFolderIs("");
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
@@ -14307,7 +14386,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.editorWindows.updateLayoutLoaded();
 
-                fetchTheStationsPages(putBack, tabWas);
+                fetchTheStationsPages(putBack, folderOpen, tabWas);
             }
             catch (Exception e)
             {
@@ -14322,19 +14401,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A sync that
-     * did not run or failed runs `putBack` and reads the layout folder left again, its pages, page windows and the tab
-     * `tabWas` kept, as Open Layout does (FR-265); a failed one then offers Retry, which presses the switch again, so
-     * Close keeps the folder (OB-624).
+     * did not run or failed, or found no page while a folder was open (FR-348), runs `putBack` and reads the layout
+     * folder left again, its pages, page windows and the tab `tabWas` kept, as Open Layout does (FR-265); a failed one
+     * then offers Retry, which presses the switch again, so Close keeps the folder (OB-624).
      */
-    private void fetchTheStationsPages(Runnable putBack, int tabWas)
+    private void fetchTheStationsPages(Runnable putBack, boolean folderOpen, int tabWas)
     {
         final int synced = this.syncNow();
         final boolean turnedAway = syncTurnedAway(synced);
-        final Runnable say = () -> saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        final boolean none = synced >= 0 && folderOpen && this.model.getLayoutList().isEmpty();
+        final Runnable say = () ->
+        {
+            if (none) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNoLayoutFromCentralStation"));
+            else saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        };
 
-        if (synced < 0) putBack.run();
+        if (synced < 0 || none) putBack.run();
 
-        if (turnedAway || synced < 0 && !Preference.LAYOUT_FOLDER.text().isEmpty())
+        if (turnedAway || (synced < 0 || none) && !Preference.LAYOUT_FOLDER.text().isEmpty())
         {
             if (turnedAway) say.run();
             // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread.
