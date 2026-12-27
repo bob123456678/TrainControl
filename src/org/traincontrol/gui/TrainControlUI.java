@@ -3441,6 +3441,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         editorWindows.autonomyEditorClosedFromTheEditor(then);
     }
+
+    @Override
+    public void closedUntouchedFromTheEditor()
+    {
+        editorWindows.closedUntouchedFromTheEditor();
+    }
     
     @Override
     public void openCarryingTheClick(boolean clicked, String findingFilter, Runnable open)

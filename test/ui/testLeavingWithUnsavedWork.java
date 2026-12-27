@@ -53,6 +53,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.traincontrol.automation.Edge;
@@ -1591,6 +1592,125 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
             return parts;
         });
+    }
+
+    /** The setup's files, dated so that a later write shows. */
+    private List<File> datedSetupFiles()
+    {
+        final List<File> files = Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
+            file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
+
+        for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
+
+        return files;
+    }
+
+    /** Opens the editor on the main page and closes it, by its Save button or its close box. */
+    private void visit(boolean autonomy, boolean save) throws Exception
+    {
+        final Watched editor = editPage(MAIN, autonomy);
+
+        if (save) saveAndClose(editor);
+        else cancel(editor);
+
+        assertTrue(Components.waitFor(() -> ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000),
+            "Edit did not come back");
+        Components.settle();
+    }
+
+    @DataProvider
+    public Object[][] visits()
+    {
+        return new Object[][] {{false, false}, {false, true}, {true, false}, {true, true}};
+    }
+
+    /**
+     * An editor opened and closed with nothing changed writes no file of the setup, and reads no page and builds no
+     * railway again; but Save in the track editor writes its page and reads it (OB-828).  A file that another program
+     * changed or removed meanwhile is written as before.
+     *
+     * MUTATION: in `AutonomyCompanionStore.writeJson`, write always; in `LayoutEditor.isAsOpened`, answer false.
+     */
+    @Test(dataProvider = "visits", timeOut = 200000)
+    public void testAnEditorClosedUntouchedWritesAndReadsNothing(boolean autonomy, boolean save) throws Exception
+    {
+        aTrainStands(ui.getAutonomySession());
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+
+        // The first visit writes what the copied railway lacks
+        visit(autonomy, save);
+
+        final List<File> files = datedSetupFiles();
+        final LayoutDiagram page = model.getLayout(MAIN);
+        final AutonomySession session = ui.autonomySession();
+        final Object railway = model.getAutoLayoutIfLoaded();
+        final Set<String> trains = setupAndTrains();
+
+        assertTrue(files.size() > 1 && railway != null, "precondition: " + files + ", railway " + railway);
+
+        visit(autonomy, save);
+
+        final List<String> faults = new ArrayList<>();
+
+        for (File file : files) if (file.lastModified() != 1000000) faults.add(file.getName() + " was written");
+        if (autonomy || !save)
+        {
+            if (model.getLayout(MAIN) != page) faults.add("the pages were read again");
+            if (ui.autonomySession() != session) faults.add("the setup was read again");
+            if (model.getAutoLayoutIfLoaded() != railway) faults.add("the railway was built again");
+        }
+
+        assertEquals(faults, java.util.Collections.emptyList());
+        assertFalse(model.getLayout(MAIN).getEdit(), "the page is still in edit mode");
+        assertEquals(setupAndTrains(), trains, "the setup or a train changed");
+
+        final Map<File, String> before = new LinkedHashMap<>();
+
+        for (File file : files) before.put(file, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+
+        Files.write(files.get(0).toPath(), new byte[] {'{', '}'});
+        assertTrue(files.get(1).delete());
+
+        visit(autonomy, save);
+
+        for (File file : files)
+        {
+            assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8), before.get(file),
+                file.getName() + ", which another program changed or removed, was not written");
+        }
+    }
+
+    /**
+     * An editor whose edit was undone is not untouched: closed, the pages are read again (OB-828).  One closed with no
+     * railway running as the setup says builds it.
+     *
+     * MUTATION: in `LayoutEditorUndo.snapshotLayout`, leave out `edited`; in
+     * `EditorWindows.closedUntouchedFromTheEditor`, leave out the rebuild.
+     */
+    @Test(timeOut = 200000)
+    public void testAnUndoneEditIsReadAgainAndAWaitingSetupIsBuilt() throws Exception
+    {
+        final LayoutDiagram page = model.getLayout(MAIN);
+        final Watched editor = editPage(MAIN, false);
+
+        turnASquare(editor);
+        Components.run(editor.window::undo);
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: the turn was not undone");
+        cancel(editor);
+
+        assertTrue(Components.waitFor(() -> model.getLayout(MAIN) != page, 15000), "the pages were not read again");
+        assertTrue(Components.waitFor(() -> ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000),
+            "Edit did not come back");
+        Components.settle();
+
+        final Object railway = model.getAutoLayoutIfLoaded();
+
+        assertNotNull(railway, "precondition: no railway runs");
+        Components.run(() -> ui.setupNewerThanTheRailway(true));
+        visit(true, false);
+
+        assertNotSame(model.getAutoLayoutIfLoaded(), railway, "a setup newer than the railway was not built");
+        assertFalse(ui.isSetupNewerThanTheRunningLayout(), "the setup is still waiting");
     }
 
     /**

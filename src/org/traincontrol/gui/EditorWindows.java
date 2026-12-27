@@ -2,6 +2,7 @@ package org.traincontrol.gui;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
@@ -511,13 +512,39 @@ public final class EditorWindows
      */
     public void autonomyEditorClosedFromTheEditor(final Runnable then)
     {
+        closedFromTheEditor(this::autonomyEditorClosed, then);
+    }
+
+    /**
+     * Either editor closing with nothing changed since it opened: no page is read and no railway built again (OB-828),
+     * except where none runs as the setup says.  Where the trains stand is still folded.
+     */
+    public void closedUntouchedFromTheEditor()
+    {
+        closedFromTheEditor(() ->
+        {
+            handTheWindowBack();
+
+            final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
+
+            if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout())
+            {
+                ui.rebuildRunningLayoutFromSetup();
+            }
+
+            ui.captureRunningLayout();
+        }, null);
+    }
+
+    private void closedFromTheEditor(Runnable closed, Runnable then)
+    {
         ui.countRefresh(1);
 
         SwingUtilities.invokeLater(() ->
         {
             try
             {
-                autonomyEditorClosed();
+                closed.run();
             }
             finally
             {
@@ -529,7 +556,8 @@ public final class EditorWindows
         });
     }
 
-    public void autonomyEditorClosed()
+    /** What an editor took of the main window as it opened, given back, and the diagram drawn again. */
+    private void handTheWindowBack()
     {
         // reapplies the stored preference, which is what the diagram path does here too
         ui.windowAlwaysOnTopAsChosen();
@@ -541,6 +569,11 @@ public final class EditorWindows
         ui.refreshPopupsWhoseCaptionsChanged();
 
         ui.autonomyLifecycle().refreshAutonomyPrompt();
+    }
+
+    public void autonomyEditorClosed()
+    {
+        handTheWindowBack();
 
         // The running graph is rebuilt from the setup, as an edit can change how a square SPLITS; not while trains move
         ui.rebuildRunningLayoutFromSetup();

@@ -1947,7 +1947,8 @@ public class AutonomyCompanionStore
     {
         final byte[] bytes = json.toString(2).getBytes(StandardCharsets.UTF_8);
 
-        Util.writeAtomically(target, new Util.StreamWriter()
+        // Not where the file holds these bytes already (OB-828): read, as another program may have changed or removed it
+        if (!holds(target, bytes)) Util.writeAtomically(target, new Util.StreamWriter()
         {
             @Override
             public void write(java.io.OutputStream out) throws IOException
@@ -1957,6 +1958,18 @@ public class AutonomyCompanionStore
         });
         lacking.known.put(target, Arrays.hashCode(bytes));
         lacking.unsaved.remove(target);
+    }
+
+    private static boolean holds(File file, byte[] bytes)
+    {
+        try
+        {
+            return file.length() == bytes.length && Arrays.equals(Files.readAllBytes(file.toPath()), bytes);
+        }
+        catch (IOException unreadable)
+        {
+            return false;
+        }
     }
 
     // captions
