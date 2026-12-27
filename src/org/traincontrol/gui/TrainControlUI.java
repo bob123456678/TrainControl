@@ -14029,7 +14029,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** Draws the page windows again, when asked, where their page changed (FR-216). */
-    private void updatePopups(boolean doRefresh)
+    void updatePopups(boolean doRefresh)
     {
         if (doRefresh) for (LayoutPopupWindow popup : this.popups) popup.refreshDiagram();
         if (this.model.isDebug()) this.model.logf("layout.ui.infoCurrentlyActivePopups", this.popups.size());

@@ -1731,6 +1731,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         layout.setEdit(false);
 
+        // The track editor opens with its text shown
+        if (!isAutonomyMode()) layout.setEditHideText(false);
+
         // The main window puts back what opening this changed (always-on-top, Edit), which autonomy mode's path skips.
         parent.autonomyEditorClosedFromTheEditor(asOpened, null);
 

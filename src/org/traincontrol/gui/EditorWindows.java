@@ -537,6 +537,9 @@ public final class EditorWindows
     {
         handTheWindowBack();
 
+        // One opened meanwhile has the editor's addresses
+        ui.updatePopups(true);
+
         final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
 
         if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout()) ui.rebuildRunningLayoutFromSetup();

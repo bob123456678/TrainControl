@@ -174,6 +174,37 @@ public class testShowAddressesWithAnEditorOpen
     }
 
     /**
+     * Addresses on and text off in the track editor are gone once it closes with nothing changed, from a page window
+     * opened meanwhile too (OB-828).
+     *
+     * MUTATION: in `EditorWindows.closedAsOpened`, leave out `updatePopups`; in `LayoutEditor.closeUnread`, leave out
+     * `setEditHideText`.
+     */
+    @Test(timeOut = 200000)
+    public void testTheTrackEditorsViewGoesWithIt() throws Exception
+    {
+        LayoutEditor editor = theEditorTheEditButtonOpens(false);
+
+        Components.press(EditorWindow.addressesBox(editor));
+        Components.run(editor::hideTextLabels);
+        Components.settle();
+
+        LayoutPopupWindow window = PageWindow.open(ui);
+
+        Components.settle();
+        assertTrue(addresses(window) > 0, "precondition: the page window shows no addresses");
+        assertTrue(model.getLayout(PAGE).getEditHideText(), "precondition: the text is not hidden");
+
+        EditorWindow.cancel(editor);
+        assertTrue(Components.waitFor(() -> editButton().isEnabled(), 30000), "Edit did not come back");
+        Settle.theDiagram(ui);
+        Components.settle();
+
+        assertEquals(addresses(window), 0, "the page window keeps the editor's addresses");
+        assertFalse(model.getLayout(PAGE).getEditHideText(), "the track editor would open with its text hidden");
+    }
+
+    /**
      * The autonomy editor with its lengths shown, which turns its page's addresses off, and the menu's Show Addresses
      * on: a page picked in the main window leaves the editor's page without addresses, and once the editor closes the
      * page and its windows, old and new, show them again.
