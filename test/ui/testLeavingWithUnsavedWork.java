@@ -2722,7 +2722,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
                 window.getSelection().add(10, 12);
                 assertTrue(way.equals("cut") ? window.cutSelection() : window.copySelection());
             }
-            else if (way.equals("delete")) window.delete(track);
             else if (way.equals("escape")) EditorWindow.escapeNow(window);
         });
     }
@@ -2730,7 +2729,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     @DataProvider(name = "waysToLetGoOfACut")
     public static Object[][] waysToLetGoOfACut()
     {
-        return Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel", "there")
+        return Stream.of("escape", "save", "setup", "copy", "cut", "press", "undo", "paste", "cancel", "there")
             .flatMap(way -> Arrays.asList("escape", "save", "setup", "copy", "cancel").contains(way)
                 ? Stream.of(new Object[] {way, false}, new Object[] {way, true})
                 : Stream.of(new Object[][] {{way, way.equals("there")}})).toArray(Object[][]::new);

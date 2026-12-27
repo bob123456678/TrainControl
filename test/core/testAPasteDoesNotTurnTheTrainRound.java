@@ -631,12 +631,12 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " heading is then the stale reading this branch exists to avoid, pointing the other way"
             + " (SVV-C5)");
 
-        assertTrue(flat.contains("if (this.cutFacing != null && placing == this.cutLocomotive"
-            + " && stillLifted"),
+        assertTrue(flat.contains("CutTrain lifted = stillLifted && this.held != null && placing == this.held.train"
+            + " ? this.held : null;") && flat.contains("if (lifted != null && lifted.facing != null"),
             "the clipboard branch no longer requires all three of a remembered heading, the train"
             + " being the cut one, and that train being off the railway (MT-368, SVV-C5)");
 
-        assertTrue(flat.contains("ui.getAutonomySession().stations().facingsFor(aimed).containsValue(this.cutFacing)"),
+        assertTrue(flat.contains("ui.getAutonomySession().stations().facingsFor(aimed).containsValue(lifted.facing)"),
             "the clipboard heading is no longer checked against what the landing can hold, so a paste"
             + " can leave a train facing a way its new square has no rail for (MT-377: \"as long as"
             + " the direction isnt flipped\")");
