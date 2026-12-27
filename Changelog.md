@@ -2,7 +2,7 @@
 
 What changed in each version, newest first. Back to the [Readme](Readme.md).
 
-* v3.1.8
+* v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
             - Tick `Skip Missed Sensors` under `Preferences` > `Autonomy` to let a train carry on when one sensor misses it and a later one on its route sees it.  A stray trip of a later sensor counts too, so it is off by default.

@@ -91,7 +91,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
      * False in a release commit, true on dev between releases (docs/RELEASE.md); nothing derives it.
      */
-    public static final boolean IS_PRE_RELEASE = true;
+    public static final boolean IS_PRE_RELEASE = false;
 
     /** What a sync answers when an open editor refused it, having said so. */
     public static final int SYNC_REFUSED = -3;
