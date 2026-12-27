@@ -857,11 +857,13 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
-     * The right-click Place and Remove of another train, and its drop in the autonomy editor, leave the train Control+X
-     * took on the clipboard, so Control+V puts the cut train back rather than the active one (FR-331), and empties it.
+     * The right-click Place and Remove of another train, its drop in the autonomy editor and its Delete leave the train
+     * Control+X took on the clipboard, so Control+V puts the cut train back rather than the active one (FR-331), and
+     * empties it.  A cut train put elsewhere since is let go of by a Delete (OB-842).
      *
      * MUTATION: have the menu's Place clear the clipboard, or its Remove fill it as Delete does, and this fails; so when
-     * `dropByPaste` does not put back what was held, or `place` leaves it held.
+     * `dropByPaste` does not put back what was held, `place` leaves it held, or `takeOff` empties it for a Delete whatever
+     * train it holds, or never.
      */
     @Test
     public void testTheMenuLeavesTheCutTrainOnTheClipboard() throws Exception
@@ -885,14 +887,32 @@ public class testThePlaceDoorsKeepTheHeading
 
         assertTrue(Components.onTheEventThread(() -> ui.diagramLocGestures().dropByPaste(model.getLocByName(other), mainA)),
             "precondition: " + other + " was not dropped on BottomMainA");
-        choose(mainA, I18n.f("layout.ui.menuRemoveLocomotive", other));
+        deleteFromMainA(other);
 
         assertEquals(gesture(mainB, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainB was not taken");
 
         assertTrue(standsOn(mainB), "Control+V put " + railway().getPoint("BottomMainB (eastbound)")
             .getCurrentLocomotive() + " on BottomMainB, not the train Control+X took, after the right-click menu"
-            + " placed and removed " + other);
+            + " placed and removed " + other + " and Delete took it off");
         assertNull(MainWindow.cutTrain(ui), "the train pasted is still on the clipboard, so the next Control+V would move it");
+
+        // Cut again, but put back by the menu
+        assertEquals(gesture(mainB, KeyEvent.VK_X), Boolean.TRUE, "the second Control+X over BottomMainB was not taken");
+        choose(mainA, I18n.f("layout.ui.menuPlaceLocomotive", other));
+        makeActive(HIS_TRAIN);
+        choose(mainB, I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN));
+        assertTrue(standsOn(mainB), "precondition: the cut train was not placed on BottomMainB");
+        deleteFromMainA(other);
+
+        assertNull(MainWindow.cutTrain(ui), "a cut train that stands on the railway again is still on the clipboard");
+    }
+
+    /** Delete with the pointer over BottomMainA, which takes this train off the railway. */
+    private static void deleteFromMainA(String name) throws Exception
+    {
+        assertEquals(MainWindow.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
+        Components.drain(1);
+        assertNull(railway().getLocomotiveLocation(model.getLocByName(name)), "precondition: Delete left " + name);
     }
 
     /**

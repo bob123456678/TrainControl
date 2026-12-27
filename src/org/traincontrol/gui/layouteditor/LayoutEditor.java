@@ -2639,7 +2639,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
 
                 // Only when something was edited: a cancel must not disarm the tool.  The re-add above is a no-op then.
-                if (newText != null) this.resetClipboard();
+                if (newText != null) this.selectionOps.letGoUnlessCut(label, !squaresCut().isEmpty());
             }
             catch (IOException ex)
             {
@@ -2712,7 +2712,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                         }
                     }
                     
-                    this.resetClipboard();
+                    this.selectionOps.letGoUnlessCut(label, !squaresCut().isEmpty());
                 }
             }
             catch (Exception ex)

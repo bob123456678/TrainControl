@@ -475,9 +475,14 @@ public final class AutonomyLifecycle
 
         // What the last save could not write is tried once more, else kept as it is now, and said (OB-777): posted twice,
         // to come after what a page edit's refresh posts, its editor's return with it
-        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved()
-            && !run.autonomySession.saveQuietly())
+        try
         {
+            if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved())
+                run.autonomySession.saveWithoutReconciling();
+        }
+        catch (java.io.IOException e)
+        {
+            ui.getModel().log(e);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> warn(ui.openLayoutEditorWindow(),
                 I18n.t("layout.ui.infoSetupKeptUntilSaved"))));
         }

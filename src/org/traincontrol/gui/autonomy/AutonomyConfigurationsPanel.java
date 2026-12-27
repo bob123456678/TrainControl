@@ -471,9 +471,10 @@ public class AutonomyConfigurationsPanel
         }
         catch (IOException e)
         {
-            // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
+            // Only a name collision is reported as one: initialize() also SAVES.
+            ui.getModel().log(e);
             JOptionPane.showMessageDialog(ui.frame(),
-                ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
+                ConfigurationFiles.nameRefused(e, name, I18n.t("layout.ui.infoSetupKeptUntilSaved")));
             return;
         }
 
@@ -1207,15 +1208,12 @@ public class AutonomyConfigurationsPanel
         try
         {
             session().getStore().configurationFiles().deleteConfiguration(name);
-            save();
 
             // A layout with none left cannot go on running the graph built from the one just deleted: nothing could
-            // save into it.
-            if (session().getStore().getConfigurationNames().isEmpty()
-                || (wasRunning && ui.getActiveDiagramConfiguration() != null))
-            {
-                ui.autonomySetupDeleted();
-            }
+            // save into it.  That reset saves again, and says so where it fails.
+            boolean reset = wasRunning || session().getStore().getConfigurationNames().isEmpty();
+            save(reset);
+            if (reset) ui.autonomySetupDeleted();
         }
         catch (IOException e)
         {
@@ -1256,7 +1254,9 @@ public class AutonomyConfigurationsPanel
         }
         catch (IOException e)
         {
-            if (!quietly) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            if (quietly) return false;
+            ui.getModel().log(e);
+            JOptionPane.showMessageDialog(ui.frame(), I18n.t("layout.ui.infoSetupKeptUntilSaved"));
             return false;
         }
     }
