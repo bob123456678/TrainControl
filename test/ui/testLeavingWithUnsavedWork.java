@@ -35,6 +35,7 @@ import java.util.TreeSet;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JMenu;
@@ -1296,6 +1297,50 @@ public class testLeavingWithUnsavedWork extends EditedPages
         if (!train.isAutonomyPaused()) faults.add("the next load set the paused train going");
 
         assertEquals(String.join("; ", faults), "", "Is Active saved in Locomotive Settings with the autonomy editor open");
+    }
+
+    /**
+     * TrainControl ends with the autonomy editor open: the start after it keeps a pause and a going saved in Locomotive
+     * Settings, the routing rule chosen and Clear Timetable, each saved at once by the main window, and undoes a pause
+     * the editor made.
+     *
+     * MUTATION: leave the note out of `keepAPressFromOutside`, or out of `setGlobal`; or write the paused trains there
+     * too.
+     */
+    @Test(timeOut = 180000)
+    public void testACrashKeepsWhatTheMainWindowSavedWhileTheEditorWasOpen() throws Exception
+    {
+        final Locomotive train = trainOn(aTrainStands(ui.getAutonomySession()));
+        final Locomotive other = model.getLocomotives().stream().filter(each -> each != train).findFirst().get();
+        final JComboBox<?> rules = MainWindow.part(ui, "algorithmType");
+
+        for (boolean paused : new boolean[] {true, false})
+        {
+            final Layout railway = model.getAutoLayout();
+            final TimetablePath entry = new TimetablePath(train, Collections.singletonList(railway.getEdges().iterator().next()), 0);
+
+            railway.setTimetable(Collections.singletonList(entry));
+
+            final Watched editor = editPage(MAIN, true);
+
+            pressIsActiveInSettings(train, true);
+            Components.select(rules, rules.getItemAt((rules.getSelectedIndex() + 1) % rules.getItemCount()));
+            changeTheTimetable("clear");
+            Components.run(() -> ui.setLocomotivesActive(ui.getAutonomySession(), Collections.singletonList(other), false));
+            Components.settle();
+
+            final AutonomySession next = theRailwayOnDisk();
+
+            assertTrue(next.edits().revertUnfinishedEdit(), "precondition: no crash note was left");
+            assertEquals(next.fold().getPausedLocomotives(), paused ? Collections.singleton(train.getName())
+                : Collections.emptySet(), "the trains paused after a crash");
+            assertEquals(next.fold().getGlobal("pathPreference"), model.getAutoLayout().getPathPreference().name(),
+                "the routing rule after a crash");
+            assertEquals(next.fold().getGlobal("timetable"), "[]", "the timetable after a crash");
+
+            cancel(editor);
+            Components.settle();
+        }
     }
 
     /**

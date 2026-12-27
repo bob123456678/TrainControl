@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.json.JSONObject;
 import org.traincontrol.util.Util;
@@ -47,6 +48,17 @@ public final class EditNote
     public void updateRecordInTheUnfinishedEditNote(String locomotive, String key, Object value)
     {
         rewriteTheUnfinishedEditNote(note -> SetupRepairs.updateRecordInSetup(note, locomotive, key, value));
+    }
+
+    /** Changes a configuration's settings in the note, for one the main window saved at once: not the editor's work. */
+    void changeSettingsInTheUnfinishedEditNote(String configuration, Consumer<JSONObject> change)
+    {
+        rewriteTheUnfinishedEditNote(note ->
+        {
+            JSONObject copy = note.getJSONObject("configurations").optJSONObject(configuration);
+            if (copy != null) change.accept(AutonomySession.storedGlobals(copy));
+            return copy != null;
+        });
     }
 
     void rewriteTheUnfinishedEditNote(Predicate<JSONObject> change)
