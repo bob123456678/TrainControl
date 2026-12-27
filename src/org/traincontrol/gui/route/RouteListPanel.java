@@ -61,14 +61,18 @@ public final class RouteListPanel
         final javax.swing.JPanel RoutePanel;
         final javax.swing.JTabbedPane KeyboardTab;
         final javax.swing.JMenuItem importRoutesMenuItem;
+        final javax.swing.JButton BulkEnable, BulkDisable;
 
         public Controls(javax.swing.JTable RouteList, javax.swing.JPanel RoutePanel,
-            javax.swing.JTabbedPane KeyboardTab, javax.swing.JMenuItem importRoutesMenuItem)
+            javax.swing.JTabbedPane KeyboardTab, javax.swing.JMenuItem importRoutesMenuItem,
+            javax.swing.JButton BulkEnable, javax.swing.JButton BulkDisable)
         {
             this.RouteList = RouteList;
             this.RoutePanel = RoutePanel;
             this.KeyboardTab = KeyboardTab;
             this.importRoutesMenuItem = importRoutesMenuItem;
+            this.BulkEnable = BulkEnable;
+            this.BulkDisable = BulkDisable;
         }
     }
 
@@ -950,6 +954,13 @@ public final class RouteListPanel
             {
                 this.controls.RouteList.getColumnModel().getColumn(j).setCellRenderer(this.renderers.get());
             }
+
+            // Grayed, each says why
+            boolean any = !names.isEmpty();
+            this.controls.BulkEnable.setEnabled(any);
+            this.controls.BulkEnable.setToolTipText(I18n.t(any ? "ui.main.tooltip.bulkEnable" : "route.ui.tooltipNoRoutes"));
+            this.controls.BulkDisable.setEnabled(any);
+            this.controls.BulkDisable.setToolTipText(I18n.t(any ? "ui.main.tooltip.bulkDisable" : "route.ui.tooltipNoRoutes"));
 
             // Update autonomy route list
             this.ui.updateAutoRouteList();

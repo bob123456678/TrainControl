@@ -606,15 +606,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             maximumLatency, minDelay, preArrivalSpeedReduction, simulate, toggleSpecifiedRoutes,
             turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture));
         this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
-            importRoutesMenuItem), CustomTableRenderer::new);
+            importRoutesMenuItem, BulkEnable, BulkDisable), CustomTableRenderer::new);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
 
         // Tooltips the form does not have, or holds as English text
         LayoutList.setToolTipText(I18n.t("ui.main.tooltip.pageMinusPlus"));
         locKeyTabs.setToolTipText(I18n.t("ui.main.tooltip.locPageKeys"));
-        BulkEnable.setToolTipText(I18n.t("ui.main.tooltip.bulkEnable"));
-        BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
         for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
         {
             held.setToolTipText(held.getToolTipText().replace("Control", "Ctrl"));

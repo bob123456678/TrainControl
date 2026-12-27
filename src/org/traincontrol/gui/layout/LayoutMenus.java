@@ -343,7 +343,7 @@ public final class LayoutMenus
     }
 
     /**
-     * Layouts &gt; Edit/Add Pages...: opens the layout editor as Edit does, or brings the open one forward (FR-146);
+     * Layouts &gt; Edit/Add Pages...: opens the track diagram editor, or brings the open editor forward (FR-146);
      * the page actions are the icons down its left side.  It stands in for the hidden Manage Pages menu.
      */
     public void mountManagePages()
@@ -364,10 +364,10 @@ public final class LayoutMenus
         controls.modifyLocalLayoutMenu.setVisible(false);
     }
 
-    /** Edit's way in. */
+    /** Edit's way in, but never the autonomy editor for having been the last one used. */
     private void openManagePages()
     {
-        ui.openLayoutEditor(null, null, null);
+        ui.openLayoutEditor(null, Boolean.FALSE, null);
     }
 
     /**
