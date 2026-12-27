@@ -3365,12 +3365,6 @@ public class Layout
         return "[" + String.join(" -> ", pieces) + "]";
     }
     
-    /** Whose settings a train's callbacks go by: this railway's or, once it has ended, the loaded one's; null after Unload. */
-    private Layout inUse(Locomotive lc)
-    {
-        return this.isCurrentLayout() ? this : lc.getModel().getAutoLayoutIfLoaded();
-    }
-
     /**
      * Applies a default set of callbacks for the given locomotive.  
      * Will turn on preset functions on departure and disable them on arrival
@@ -3379,8 +3373,9 @@ public class Layout
     {        
         l.setCallback(Layout.CB_ROUTE_START, (lc) -> 
         {
-            // Optionally skip turning on the functions
-            Layout layout = inUse(lc);
+            // Optionally skip turning on the functions.  Asked, not built: this runs on the train's thread, after
+            // Unload too, and asking for the railway would build an empty one.
+            Layout layout = lc.getModel().getAutoLayoutIfLoaded();
             
             if (layout != null && layout.isTurnOnFunctionsOnDeparture())
             {
@@ -3404,8 +3399,8 @@ public class Layout
 
         l.setCallback(Layout.CB_ROUTE_END, (lc) ->
         {
-            // Optionally disable the arrival functions
-            Layout layout = inUse(lc);
+            // Optionally disable the arrival functions.  Asked, not built, as above
+            Layout layout = lc.getModel().getAutoLayoutIfLoaded();
             
             if (layout != null && layout.isTurnOffFunctionsOnArrival())
             {
