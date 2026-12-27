@@ -1716,7 +1716,7 @@ public class Layout
      */
     public boolean configureAndLockPath(List<Edge> path, Locomotive loc)
     {
-        return pathLocks.configureAndLockPath(new Trip(path, null), loc, null);
+        return pathLocks.configureAndLockPath(new Trip(path, null), loc, null, this.stopsOrdered.get());
     }
 
     /**

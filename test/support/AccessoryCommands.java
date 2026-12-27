@@ -11,6 +11,15 @@ public final class AccessoryCommands
     {
     }
 
+    /** An accessory command as its accessory's UID and position, as in `positionsTo`; null for any other message. */
+    public static String spelled(CS2Message m)
+    {
+        byte[] d = m.getData();
+
+        return m.getCommand() != CS2Message.CMD_ACC_SWITCH || m.getResponse() || d.length <= 4 ? null
+            : CS2Message.mergeBytes(new byte[] {d[0], d[1], d[2], d[3]}) + " " + d[4];
+    }
+
     /** The positions sent to one accessory in these messages, in order: 0 turned (red), 1 straight (green). */
     public static List<Integer> positionsTo(List<CS2Message> messages, int uid)
     {

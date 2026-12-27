@@ -260,8 +260,8 @@ and rebuilding the railway after each tick. The Autonomy panel has no Pages dial
 
 **The Yes to "reloading will stop the trains" stops every train where it is.** Graceful Stop lets each journey finish;
 the Yes also counts a stop, which every journey carries from where it was chosen and asks before and after each speed it
-writes, so a journey chosen before it sends nothing, a train still claiming its route is given it back unrun, and one
-reaching its next sensor is not given its speed back. A timetable (Return Home's plan among them) is not started after
+writes, so a journey chosen before it sends nothing, a train still claiming its route is given it back unrun, its
+switches still to come not thrown, and one reaching its next sensor is not given its speed back. A timetable (Return Home's plan among them) is not started after
 it: the Yes and a timetable starting are held apart. A timetable's entries and its own loop count as running until they
 leave, and any stop wakes their pauses, so Start cannot come back into a run it would then join. The Yes waits for no
 lock a journey holds: it is answered on the window's own thread. `core.testATrainIsDispatchedOnce`.

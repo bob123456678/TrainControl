@@ -241,8 +241,14 @@ public final class RunControl
      */
     void giveBackUnrun(Trip mine, Locomotive loc, Point stood, String why)
     {
-        forgetConfirmations(mine.path);
-        owner.journeys().standBack(mine.path, stood, loc, mine);
+        giveBackUnrun(mine, mine.path, loc, stood, why);
+    }
+
+    /** The same, of a route whose setting a stop cut short: only the track it had taken. */
+    void giveBackUnrun(Trip mine, List<Edge> taken, Locomotive loc, Point stood, String why)
+    {
+        forgetConfirmations(taken);
+        owner.journeys().standBack(taken, stood, loc, mine);
 
         if (why != null) owner.routes().notSent(mine, why, loc.getName());
     }
