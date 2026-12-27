@@ -251,6 +251,33 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * A drawing asked for before the start has chosen a key draws nothing and throws nothing (OB-850): a throw on the
+     * event thread fails the claim (`support.FaultWatch`).  The key's own choice draws the locomotive.
+     *
+     * MUTATION: drop the `currentButton` check in `renderActiveLoc` and this goes red.
+     */
+    @Test(timeOut = 60000)
+    public void testADrawingBeforeAnyKeyIsChosenThrowsNothing() throws Exception
+    {
+        // The start's own choice of a key first
+        Components.waitForTheLocRender(ui);
+
+        final Object chosen = Reflect.get(TrainControlUI.class, ui, "currentButton");
+
+        MainWindow.set(ui, "currentButton", null);
+
+        try
+        {
+            Components.run(() -> ui.repaintLoc(true, null));
+            Components.waitForTheLocRender(ui);
+        }
+        finally
+        {
+            MainWindow.set(ui, "currentButton", chosen);
+        }
+    }
+
+    /**
      * A function icon still loading for the locomotive that was active stays off the button of the one chosen since
      * (OB-598): once the late icon arrives, the button still shows its own locomotive's.
      *

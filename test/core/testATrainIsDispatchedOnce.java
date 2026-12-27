@@ -32,6 +32,7 @@ import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -47,6 +48,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -2361,6 +2363,463 @@ public class testATrainIsDispatchedOnce
 
         assertTrue(until(() -> !journey.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
             + " dispatched in the instant the power went off is still under way (RSA63-C1)");
+    }
+
+    /** Every door that sends a train, and the command during which the stop falls. */
+    @DataProvider
+    public static Object[][] doorsAndStops()
+    {
+        List<Object[]> rows = new ArrayList<>();
+
+        for (int during : new int[] {1, 2, 4, 7, 8}) rows.add(new Object[] {"a send by hand", during});
+        for (String door : Arrays.asList("full autonomy", "the timetable", "Return Home")) rows.add(new Object[] {door, 4});
+
+        return rows.toArray(new Object[0][]);
+    }
+
+    /**
+     * A stop ends the setting of switches (OB-805): only the command on its way goes out, the track goes back, the signals
+     * of occupied platforms are red again, a train under way keeps its route, and the next train sent over the same
+     * switches sets every one itself.
+     *
+     * MUTATION: in `PathLocks`, drop any of the four stop checks after the claim (in `configureEdge`: 4; before a guard: 2;
+     * before the delay: 1; the one that gives the route back: 8), or give back `mine.path` instead of the track taken.
+     */
+    @Test(dataProvider = "doorsAndStops")
+    public void testAStopEndsTheSettingOfSwitches(String door, int during) throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        final Layout rail = yard.rail;
+        final List<String> order = yard.order(true);
+        // A run starts only on a railway at rest
+        final boolean byHand = door.equals("a send by hand");
+
+        if (byHand) sendOn(rail, yard.running, "WX", "WY");
+        assertTrue(!byHand || until(() -> isUnderWay(rail, yard.running), 5000), "precondition: no train under way");
+
+        yard.listen(during);
+        TimetablePath entry = null;
+
+        if (byHand) sendOn(rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+        else if (door.equals("full autonomy"))
+        {
+            yard.first.setPreferredSpeed(30);
+            rail.setLocomotivesToRun(Arrays.asList(yard.first));
+            rail.runLocomotives();
+        }
+        else
+        {
+            yard.first.setPreferredSpeed(30);
+            entry = timetable(rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+            rail.setTimetableSequential(door.equals("Return Home"));
+            started("a timetable run", rail::executeTimetable);
+        }
+
+        assertTrue(until(() -> yard.sent.size() >= during, 10000), "precondition: the route's switches were not set");
+
+        final boolean[] tookMore = {false};
+        assertTrue(until(() ->
+        {
+            // The last piece of track, which only a stop during its own switch finds taken
+            tookMore[0] |= during < 8 && rail.getEdge("W3", "WE").isLockHeld(null);
+            return !rail.runs().isAlreadyUnderway(yard.first) && !rail.isAutoRunning();
+        }, 5000), "the stopped train still claims its route");
+
+        // The station's own signals go to red whether or not the route had turned them green
+        List<String> expected = new ArrayList<>(order.subList(0, during));
+        expected.addAll(Arrays.asList(to(yard.guard, 0), to(yard.secondGuard, 0)));
+        if (during > 6) expected.add(to(yard.platform, 0));
+
+        // The give-back's reds are its last commands, sent before the trip reads ended or just after
+        until(() -> yard.sent.size() >= expected.size(), 1000);
+        assertEquals(new ArrayList<>(yard.sent), expected, "the commands of the route, up to the stop, then its signals back");
+        assertFalse(tookMore[0], "track past the stop was taken");
+
+        for (String[] rails : new String[][] {{"WA", "W1"}, {"W1", "W2"}, {"W2", "W3"}, {"W3", "WE"}})
+        {
+            assertFalse(rail.getEdge(rails[0], rails[1]).isLockHeld(null), rails[0] + " to " + rails[1] + " is still held");
+        }
+        for (String point : new String[] {"W1", "W2", "W3", "WE"}) assertFalse(rail.getPoint(point).isOccupied(), point);
+
+        assertEquals(rail.getPoint("WA").getCurrentLocomotive(), yard.first, "the train is not standing where it was");
+        assertEquals(yard.first.getSpeed(), 0, "the stopped train was given a speed");
+        if (entry != null) assertFalse(entry.isExecuted(), "the entry reads as run");
+
+        assertEquals(rail.getActiveLocomotives().containsKey(yard.running), byHand, "the train under way lost its trip");
+        assertEquals(rail.getEdge("WX", "WY").isLockHeld(null), byHand, "the train under way lost its route");
+        assertEquals(rail.getEdge("WC", "WD").isLockHeld(null), byHand, "the crossing it holds was freed");
+
+        yard.listen(0);
+        sendOn(rail, yard.second, "WB", "W1", "W2", "W3", "WE");
+        assertTrue(until(() -> yard.second.getSpeed() > 0, 10000), "the next train over the same switches was not sent");
+        assertEquals(new ArrayList<>(yard.sent), yard.order(false), "the next train's switches");
+    }
+
+    /**
+     * A train waiting for another one's switches when the stop falls sets nothing at all, not even its station's own signal,
+     * and a load waiting for the railway gets it at once, with the first route given back.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, drop the stop check before `isPathClear`.
+     */
+    @Test
+    public void testAStopLeavesATrainWaitingForTheSwitchesUntouched() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        final Layout rail = yard.rail;
+        final List<String> said = tapped();
+
+        yard.listen(0);
+        final Thread first = sendOn(rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+        assertTrue(until(() -> !yard.sent.isEmpty(), 5000), "precondition: the first route was not being set");
+
+        final Thread second = sendOn(rail, yard.second, "WB", "W1", "W2", "W3", "WE");
+        assertTrue(until(() -> second.getState() == Thread.State.BLOCKED, 5000), "precondition: the second train did not wait");
+
+        rail.stopEveryTrainWhereItIs();
+        final int before = yard.sent.size();
+
+        synchronized (rail)
+        {
+            assertFalse(rail.runs().isAlreadyUnderway(yard.first), "a load found the route still claimed");
+            assertTrue(yard.guard.isRed(), "a load found the station's signal green");
+        }
+
+        first.join(5000);
+        second.join(5000);
+
+        List<String> after = new ArrayList<>(yard.sent.subList(before, yard.sent.size()));
+        after.removeAll(Arrays.asList(to(yard.guard, 0), to(yard.secondGuard, 0)));
+
+        assertTrue(after.isEmpty(), "commands after the stop: " + after);
+        assertEquals(rail.getPoint("WB").getCurrentLocomotive(), yard.second, "the waiting train is not where it was");
+
+        for (Locomotive train : new Locomotive[] {yard.first, yard.second})
+        {
+            assertFalse(isSetGoing(rail, train), train + " was set going after the stop");
+            assertEquals(Collections.frequency(said, I18n.f("autolayout.log.notSentAfterTheStop", train.getName())), 1, said.toString());
+        }
+    }
+
+    /**
+     * A stop between a send's first look at the stops and its claim sets nothing either.
+     *
+     * MUTATION: have `PathLocks.configureAndLockPath` count the stops itself instead of taking the dispatch's count.
+     */
+    @Test
+    public void testAStopJustBeforeTheClaimSetsNoSwitch() throws Exception
+    {
+        final Locomotive train = train(5);
+        final Layout[] of = new Layout[1];
+        final Layout rail = aLine(answering(() ->
+        {
+            if (of[0] != null && calledFrom("executePathInternal")) of[0].stopEveryTrainWhereItIs();
+            return false;
+        }), 2131, "WLA", "WLB");
+        final List<String> sent = commandsInto(new CopyOnWriteArrayList<>(), () -> { });
+
+        aSwitchOnEach(TrackPlan.path(rail, "WLA", "WLB"), 247);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
+        rail.getPoint("WLA").setLocomotive(train);
+        of[0] = rail;
+
+        final Thread journey = sendOn(rail, train, "WLA", "WLB");
+        assertTrue(until(() -> !journey.isAlive(), 5000), "the train was sent after the stop");
+        assertTrue(rail.runs().stopsOrdered() > 0, "precondition: no stop fell");
+        assertTrue(sent.isEmpty(), "commands after the stop: " + sent);
+    }
+
+    /**
+     * Stop Gracefully does not end the setting of switches: the train makes this trip, its route set in full.
+     *
+     * MUTATION: in `PathLocks.configureEdge`, ask `owner.gracefulStops` with the stops.
+     */
+    @Test
+    public void testAGracefulStopLetsTheRouteBeSet() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+
+        commandsInto(yard.sent, () ->
+        {
+            if (yard.sent.size() == 4) yard.rail.runs().stopGracefully();
+        });
+        sendOn(yard.rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+
+        assertTrue(until(() -> yard.first.getSpeed() > 0, 10000), "a train whose route was being set was not sent");
+        assertEquals(new ArrayList<>(yard.sent), yard.order(true), "the route's commands");
+    }
+
+    /**
+     * The power going off, as Emergency Stop cuts it, does not end the setting: the rest of the route is still set and
+     * the train is not sent.  Adam's choice (D583).
+     *
+     * MUTATION: in `PathLocks.configureEdge`, end the setting while the power is off as well, and this fails.
+     */
+    @Test
+    public void testPowerOffLetsTheRouteBeSetAndSendsNoTrain() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        final List<String> expected = yard.order(true);
+
+        // Then the give-back's own reds
+        for (MarklinAccessory red : new MarklinAccessory[] {yard.guard, yard.secondGuard, yard.platform}) expected.add(to(red, 0));
+
+        commandsInto(yard.sent, () ->
+        {
+            if (yard.sent.size() == 4) thePowerGoes(false);
+        });
+
+        try
+        {
+            sendOn(yard.rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+
+            assertTrue(until(() -> yard.sent.size() >= expected.size(), 10000), "the rest of the route was not set: " + yard.sent);
+            assertTrue(until(() -> !yard.rail.runs().isAlreadyUnderway(yard.first), 5000), "the train still claims its route");
+            assertEquals(new ArrayList<>(yard.sent), expected, "the route's commands");
+            assertEquals(yard.first.getSpeed(), 0, "the train was sent with the power off");
+        }
+        finally
+        {
+            thePowerGoes(true);
+        }
+    }
+
+    /**
+     * A door that replaces the railway goes on at once when a stop ends the check of a route's switches, its station's
+     * signals red by then, and does not wait for the train under way (OB-849).  The station answers nothing.
+     *
+     * MUTATION: in `RunControl.awaitTheGiveBack`, take out `notifyAll`, or `trip.claimed &&`, and this fails.
+     */
+    @Test
+    public void testADoorGoesOnOnceTheRouteCheckedIsGivenBack() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        sendOn(yard.rail, yard.running, "WX", "WY");
+        assertTrue(until(() -> isUnderWay(yard.rail, yard.running), 5000), "precondition: no train is under way");
+
+        Layout.PATH_INTEGRITY_VALIDATION = true;
+        final Thread journey = sendOn(yard.rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+        assertTrue(until(() -> Trips.isBeingChecked(journey), 10000), "precondition: the switches are not checked");
+        assertFalse(yard.guard.isRed(), "precondition: the station's signal is not green");
+
+        // The check has just looked, so it looks again by itself in a quarter of a second
+        synchronized (Accessory.actuationConfirmedMonitor) { Accessory.actuationConfirmedMonitor.notifyAll(); }
+        assertTrue(until(() -> Trips.isBeingChecked(journey), 5000), "precondition: the check has ended");
+
+        final long yes = System.currentTimeMillis();
+        yard.rail.stopEveryTrainWhereItIs();
+        yard.rail.runs().awaitTheGiveBack();
+        final long waited = System.currentTimeMillis() - yes;
+
+        assertTrue(yard.guard.isRed() && yard.secondGuard.isRed(), "the door went on with the station's signal green");
+        assertFalse(yard.rail.runs().isAlreadyUnderway(yard.first), "the door went on with the route still claimed");
+        assertTrue(waited < 150, "the door waited " + waited + " ms");
+        assertTrue(yard.rail.getActiveLocomotives().containsKey(yard.running), "the train under way lost its trip");
+    }
+
+    @DataProvider
+    public Object[][] beforeATurnedDeparture()
+    {
+        return new Object[][] {{"set"}, {"checked"}};
+    }
+
+    /**
+     * A train that sets off turned, from the turning copy of its square, is back on the copy it stood on, unturned, when a
+     * stop falls while its switch is being set or checked (OB-805).
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, hand `giveBackUnrun` null for `stood`, in either call.
+     */
+    @Test(dataProvider = "beforeATurnedDeparture")
+    public void testAStoppedTrainThatSetsOffTurnedGoesBackToItsOwnCopy(String moment) throws Exception
+    {
+        final Locomotive train = train(5);
+        final Layout rail = whereItSetsOffTurned(train);
+        final Point plain = rail.getPoint("YA"), turning = rail.getPoint("YT");
+
+        final boolean forward = train.goingForward(), checked = moment.equals("checked");
+        final List<String> onTheTurningCopy = new CopyOnWriteArrayList<>();
+        Layout.PATH_INTEGRITY_VALIDATION = checked;
+        commandsInto(new CopyOnWriteArrayList<>(), () ->
+        {
+            if (train.equals(turning.getCurrentLocomotive())) onTheTurningCopy.add(moment);
+            if (!checked) rail.stopEveryTrainWhereItIs();
+        });
+
+        final Thread journey = sendOn(rail, train, "YT", "YB");
+        if (checked)
+        {
+            assertTrue(until(() -> Trips.isBeingChecked(journey), 5000), "precondition: the switch is not checked");
+            rail.stopEveryTrainWhereItIs();
+        }
+
+        assertTrue(until(() -> !journey.isAlive(), 5000), "the send did not end");
+        assertFalse(onTheTurningCopy.isEmpty(), "precondition: it did not set off from the turning copy");
+        assertEquals(plain.getCurrentLocomotive(), train, "the train is not on the copy it stood on");
+        assertEquals(turning.getCurrentLocomotive(), null, "the turning copy");
+        assertEquals(plain.getArrivedFrom(), "W", "the side it came in by");
+        assertEquals(train.goingForward(), forward, "its direction");
+    }
+
+    /** The train stands on YA, and leaves for YB, over a switch, from YT, the turning copy of the same square. */
+    private static Layout whereItSetsOffTurned(Locomotive train) throws Exception
+    {
+        final Layout rail = railway(TrackPlan.on(model, 2181).stations("YA", "YT", "YB").line("YT", "YB"));
+        final Point plain = rail.getPoint("YA"), turning = rail.getPoint("YT");
+        final Point.Allowed any = new Point.Allowed(Collections.emptySet(), false);
+
+        plain.setBlock("Y");
+        turning.setBlock("Y");
+        turning.setReversing(true);
+        plain.setCellsBySide(new JSONObject(), "W", any, new Point.Allowed(Collections.singleton(train), false));
+        turning.setCellsBySide(new JSONObject(), "W", any, any);
+        aSwitchOnEach(TrackPlan.path(rail, "YT", "YB"), 256);
+        plain.setLocomotive(train);
+        plain.setArrivedFrom("W");
+        return rail;
+    }
+
+    /**
+     * A train turned and pausing before it sets off keeps its route at a program's stop, and gives it back at once, its
+     * exit signal red, when a door replaces the railway (OB-849).
+     *
+     * MUTATION: in `RunControl.awaitTheGiveBack`, leave out `replaced = true`, or in `Journeys` the return after the pause,
+     * and this fails; have the pause end at any stop instead, and its first half does.
+     */
+    @Test(timeOut = 60000)
+    public void testATrainPausingBeforeItSetsOffTurnedGivesItsRouteBackToADoor() throws Exception
+    {
+        final Locomotive train = train(5);
+        final Layout rail = whereItSetsOffTurned(train);
+        final MarklinAccessory guard = model.newSignal(291, Accessory.accessoryDecoderType.MM2, false);
+
+        for (String copy : new String[] {"YA", "YT"}) rail.getPoint(copy).setProtectingSignals(Arrays.asList(guard.getName()));
+        rail.setMaxDelay(30);
+        rail.setMinDelay(30);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
+
+        final boolean forward = train.goingForward();
+        final Thread journey = sendOn(rail, train, "YT", "YB");
+        assertTrue(until(() -> threadsIn("pauseUnlessReplaced").contains(journey), 10000), "precondition: it does not pause");
+        assertFalse(train.goingForward() == forward, "precondition: it was not turned");
+        assertFalse(guard.isRed(), "precondition: its exit signal is not green");
+
+        rail.stopEveryTrainWhereItIs();
+        // An answer of the station wakes the pause
+        synchronized (Accessory.actuationConfirmedMonitor) { Accessory.actuationConfirmedMonitor.notifyAll(); }
+        journey.join(500);
+        assertTrue(journey.isAlive() && rail.runs().isAlreadyUnderway(train), "a stop alone took the route");
+
+        rail.runs().awaitTheGiveBack();
+        assertTrue(guard.isRed(), "the door went on with the exit signal green");
+        assertFalse(rail.runs().isAlreadyUnderway(train), "the door went on with the route still claimed");
+        assertEquals(rail.getPoint("YT").getCurrentLocomotive(), train, "where it stands, facing the way it now drives");
+
+        journey.join(5000);
+        assertFalse(journey.isAlive(), "the send did not end");
+        assertEquals(train.getSpeed(), 0, "the train was sent");
+    }
+
+    /**
+     * WA, with two exit guards, and WB, with one, meet at W1 for W2, W3 and WE; a train stands at WQ, whose signal the route
+     * turns green; WX to WY is a road of its own, which holds the same crossing as W3 to WE.
+     */
+    private static final class StoppedYard
+    {
+        final Locomotive first = train(5), second = train(6), running = train(7);
+        final List<String> sent = new CopyOnWriteArrayList<>();
+        final Layout rail = railway(TrackPlan.on(model, 2151).stations("WA", "WB", "WQ").plain("W1", "W2", "W3")
+            .stations("WE", "WX", "WY").unsensed("WC", "WD").line("WA", "W1", "W2", "W3", "WE").rail("WB", "W1")
+            .rail("WX", "WY").rail("WC", "WD"));
+
+        final MarklinAccessory guard = signal(291), secondGuard = signal(292), otherGuard = signal(293), entry = signal(294),
+            platform = signal(295);
+        final MarklinAccessory outOfA = points(241), released = points(242), thrown = points(243), intoE = points(244),
+            outOfB = points(245), runningOver = points(246);
+
+        StoppedYard() throws Exception
+        {
+            Layout.PATH_INTEGRITY_VALIDATION = false;
+
+            sets("WA", "W1", outOfA, Accessory.accessorySetting.TURN);
+            sets("WB", "W1", outOfB, Accessory.accessorySetting.TURN);
+            sets("W1", "W2", released, Accessory.accessorySetting.STRAIGHT);
+            sets("W1", "W2", thrown, Accessory.accessorySetting.TURN);
+            sets("W2", "W3", entry, Accessory.accessorySetting.GREEN);
+            sets("W2", "W3", platform, Accessory.accessorySetting.GREEN);
+            sets("W3", "WE", intoE, Accessory.accessorySetting.TURN);
+            sets("WX", "WY", runningOver, Accessory.accessorySetting.TURN);
+
+            rail.getEdge("W3", "WE").addLockEdge(rail.getEdge("WC", "WD"));
+            rail.getEdge("WX", "WY").addLockEdge(rail.getEdge("WC", "WD"));
+
+            rail.getPoint("WA").setProtectingSignals(Arrays.asList(guard.getName(), secondGuard.getName()));
+            rail.getPoint("WB").setProtectingSignals(Arrays.asList(otherGuard.getName()));
+            rail.getPoint("WQ").setProtectingSignals(Arrays.asList(platform.getName()));
+            rail.getPoint("WE").setEntrySignals(Arrays.asList(entry.getName()));
+
+            rail.getPoint("WA").setLocomotive(first);
+            rail.getPoint("WB").setLocomotive(second);
+            rail.getPoint("WQ").setLocomotive(train(8));
+            rail.getPoint("WX").setLocomotive(running);
+
+            for (MarklinAccessory red : new MarklinAccessory[] {guard, secondGuard, entry, platform}) red.setSwitched(true);
+            otherGuard.setSwitched(false);
+        }
+
+        private static MarklinAccessory signal(int address)
+        {
+            return model.newSignal(address, Accessory.accessoryDecoderType.MM2, false);
+        }
+
+        private static MarklinAccessory points(int address)
+        {
+            return model.newSwitch(address, Accessory.accessoryDecoderType.MM2, false);
+        }
+
+        private void sets(String from, String to, MarklinAccessory what, Accessory.accessorySetting how)
+        {
+            rail.getEdge(from, to).addConfigCommand(what.getName(), how);
+        }
+
+        /** Hears the accessory commands from here on, the trains being stopped during the one counted `during`. */
+        void listen(int during)
+        {
+            sent.clear();
+            commandsInto(sent, () ->
+            {
+                if (sent.size() == during) rail.stopEveryTrainWhereItIs();
+            });
+        }
+
+        /** What a whole route sets, from WA or from WB. */
+        List<String> order(boolean fromA)
+        {
+            List<String> all = new ArrayList<>(fromA ? Arrays.asList(to(outOfA, 0), to(guard, 1), to(secondGuard, 1))
+                : Arrays.asList(to(outOfB, 0), to(otherGuard, 1)));
+            all.addAll(Arrays.asList(to(released, 1), to(thrown, 0), to(entry, 1), to(platform, 1), to(intoE, 0)));
+
+            return all;
+        }
+    }
+
+    /** The accessory's command to this position, as `AccessoryCommands.spelled` has it: 0 turned or red. */
+    private static String to(MarklinAccessory accessory, int position)
+    {
+        return accessory.getUID() + " " + position;
+    }
+
+    /** Adds every accessory command sent from here to the end of the claim, doing this as each goes out. */
+    private static List<String> commandsInto(List<String> sent, Runnable during)
+    {
+        model.setSentMessageObserver(m ->
+        {
+            String command = AccessoryCommands.spelled(m);
+            if (command == null) return;
+
+            sent.add(command);
+            during.run();
+        });
+
+        return sent;
     }
 
     /** The names of nine points in a line. */

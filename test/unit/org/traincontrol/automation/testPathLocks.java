@@ -76,7 +76,8 @@ public class testPathLocks
      * A preview of a route that turns a switch and then sets it straight notes the conflict, and commands nothing.
      *
      * MUTATION: drop `preConfigure.configIsValid = false;` under "An opposite configuration" in PathLocks.configureEdge
-     * and this fails: the route looks settable.
+     * and this fails: the route looks settable.  Or drop `preConfigure == null &&` from its stop check: so it does after a
+     * stop (OB-805).
      */
     @Test
     public void testAPreviewNotesTwoSettingsOfOneSwitch() throws Exception
@@ -97,6 +98,11 @@ public class testPathLocks
         assertFalse(preview.configIsValid, "the second edge asks the switch the other way");
         assertEquals(preview.invalidConfigs.size(), 1, "the conflicting command is noted once: " + preview.invalidConfigs);
         assertFalse(accessories.get("Switch 1").isSwitched(), "a preview commands no accessory");
+
+        layout.stopEveryTrainWhereItIs();
+        PathLocks.EdgeConfigurationState later = layout.locks().new EdgeConfigurationState();
+        for (Edge e : layout.getEdges()) layout.locks().configureEdge(e, later);
+        assertFalse(later.configIsValid, "after a stop the conflict is no longer seen");
     }
 
     /**
@@ -145,7 +151,7 @@ public class testPathLocks
 
         try
         {
-            layout.locks().configureAndLockPath(trip, train, stood);
+            layout.locks().configureAndLockPath(trip, train, stood, 0);
             fail("precondition: the lock did not fail");
         }
         catch (IllegalStateException thrown)
