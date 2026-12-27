@@ -53,6 +53,7 @@ import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
 import support.Reflect;
+import support.Settle;
 import support.SourceOf;
 import support.TestStation;
 import support.TrackPlan;
@@ -3249,19 +3250,6 @@ public class testATrainIsDispatchedOnce
         return false;
     }
 
-    /** Waits for the latch up to the seconds given; an interrupt ends the wait and is kept. */
-    private static void awaitQuietly(CountDownLatch latch, int seconds)
-    {
-        try
-        {
-            latch.await(seconds, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
-    }
-
     /** Holds the monitor on a thread of its own, from now until `release` or the seconds pass. */
     private static void holdTheMonitorOf(Object monitor, CountDownLatch release, int seconds, String name, String otherwise)
         throws Exception
@@ -3273,7 +3261,7 @@ public class testATrainIsDispatchedOnce
             synchronized (monitor)
             {
                 held.countDown();
-                awaitQuietly(release, seconds);
+                Settle.await(release, seconds, TimeUnit.SECONDS);
             }
         });
 
@@ -3403,7 +3391,7 @@ public class testATrainIsDispatchedOnce
 
                 atItsEnd.countDown();
 
-                awaitQuietly(release, 10);
+                Settle.await(release, 10, TimeUnit.SECONDS);
             }
 
             @Override

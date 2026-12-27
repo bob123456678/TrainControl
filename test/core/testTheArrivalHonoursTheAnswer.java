@@ -582,14 +582,7 @@ public class testTheArrivalHonoursTheAnswer
             {
                 atTheEnd.countDown();
 
-                try
-                {
-                    letGo.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(letGo, 10, TimeUnit.SECONDS);
             });
 
             send(rail, Trips.answering(false, turning), "ICFS", "ICFT");

@@ -92,6 +92,7 @@ import support.Reflect;
 import support.SavedData;
 import support.Scenario;
 import support.SettingsWindow;
+import support.Settle;
 import support.StandingTrain;
 
 /**
@@ -827,11 +828,11 @@ public class testLeavingWithUnsavedWork extends EditedPages
             if (!reads.add(Thread.currentThread())) return;
 
             // The first read's end is posted behind this, so it runs only once the second read is held
-            if (reads.size() == 1) SwingUtilities.invokeLater(() -> await(held));
+            if (reads.size() == 1) SwingUtilities.invokeLater(() -> Settle.await(held, 15, TimeUnit.SECONDS));
             else
             {
                 held.countDown();
-                await(letGo);
+                Settle.await(letGo, 15, TimeUnit.SECONDS);
             }
         };
 
@@ -890,19 +891,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
             letGo.countDown();
 
             log.removeHandler(tap);
-        }
-    }
-
-    /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */
-    private static void await(CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(15, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException stopped)
-        {
-            Thread.currentThread().interrupt();
         }
     }
 

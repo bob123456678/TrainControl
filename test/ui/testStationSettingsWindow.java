@@ -160,6 +160,7 @@ import support.Questions;
 import support.Railway;
 import support.Reflect;
 import support.RunningRoute;
+import support.Settle;
 import support.SourceOf;
 import support.StandingTrain;
 import support.StationDoors;
@@ -3236,14 +3237,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         AutonomyPanel.<ExecutorService>part(panel, "WhyRenderer").execute(() ->
         {
-            try
-            {
-                held.await(60, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(held, 60, TimeUnit.SECONDS);
         });
 
         return held;

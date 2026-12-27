@@ -259,14 +259,7 @@ public class testTheKeyMapReachesTheWholeWindow
 
             Components.run(() -> BusyDialog.runBeside(ui, "working", () -> false, () -> true, () ->
             {
-                try
-                {
-                    letGo.await(60, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException stop)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(letGo, 60, TimeUnit.SECONDS);
             }, done::countDown));
 
             assertTrue(Components.waitFor(() -> Arrays.stream(Window.getWindows()).anyMatch(w -> w instanceof BusyDialog && w.isShowing()),

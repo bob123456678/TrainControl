@@ -1972,14 +1972,7 @@ public class testNoSetupEditDuringARun
         final boolean[] seen = new boolean[2];
         final Runnable waitForLet = () ->
         {
-            try
-            {
-                let.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(let, 30, TimeUnit.SECONDS);
         };
 
         takeUpTheGap(waitForLet);
@@ -2123,14 +2116,7 @@ public class testNoSetupEditDuringARun
         {
             takeUpTheGap(() ->
             {
-                try
-                {
-                    stopped.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(stopped, 10, TimeUnit.SECONDS);
             });
 
             try (Answering answering = sayingYesPastTheRoutes(ui))

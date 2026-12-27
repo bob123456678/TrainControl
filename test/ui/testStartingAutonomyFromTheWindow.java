@@ -719,14 +719,7 @@ public class testStartingAutonomyFromTheWindow
 
         SwingUtilities.invokeLater(() ->
         {
-            try
-            {
-                release.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(release, 30, TimeUnit.SECONDS);
         });
 
         try

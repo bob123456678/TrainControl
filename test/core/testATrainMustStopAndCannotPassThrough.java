@@ -673,14 +673,7 @@ public class testATrainMustStopAndCannotPassThrough
             {
                 dispatch();
 
-                try
-                {
-                    assertTrue(this.legMarked.await(10, TimeUnit.SECONDS), "the leg never marked");
-                }
-                catch (InterruptedException e)
-                {
-                    throw new AssertionError(e);
-                }
+                assertTrue(Settle.await(this.legMarked, 10, TimeUnit.SECONDS), "the leg never marked");
             }
 
             return added;

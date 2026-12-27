@@ -1443,14 +1443,7 @@ public class testBothProtectingSignalsAreThrown
                 {
                     refreshIsReading.countDown();
 
-                    try
-                    {
-                        letTheRefreshGo.await(RACE_BOUND_MS, TimeUnit.MILLISECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
+                    Settle.await(letTheRefreshGo, RACE_BOUND_MS, TimeUnit.MILLISECONDS);
                 }
 
                 return super.getConfigCommands();
