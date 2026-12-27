@@ -1567,6 +1567,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private final java.util.Set<String> sweepsHeldBackByARun =
         java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
 
+    /** The lines of steps left out of a CS3's routes already in the log: each is said once a session, not at every sync. */
+    private final java.util.Set<String> stepsLeftOutSaid = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** How many of a railway's points hold a train, so a sweep can tell whether it took one off (OB-303). */
     private static int trainsStandingOn(Layout layout)
     {
@@ -1959,6 +1962,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 if (!fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
             }
             
+            for (String line : fileParser.getStepsLeftOut()) if (this.stepsLeftOutSaid.add(line)) this.log(line);
+
             // Import routes, one step each - see adoptCentralStationRoute
             for (MarklinRoute r : parsedRoutes == null ? Collections.<MarklinRoute>emptyList() : parsedRoutes)
             {

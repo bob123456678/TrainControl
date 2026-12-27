@@ -1524,6 +1524,14 @@ public final class CS2File
         return new ArrayList<>(this.unreadableRouteIds);
     }
 
+    private final List<String> stepsLeftOut = new ArrayList<>();
+
+    /** A line for each route of the last CS3 parse that lacks steps: how many of each kind were left out (OB-831). */
+    public List<String> getStepsLeftOut()
+    {
+        return new ArrayList<>(this.stepsLeftOut);
+    }
+
     // Whether a route of the last parse that would not read has no id to keep it by, and how many skipped records of
     // routes and locomotives the start-up warns of
     private volatile boolean unreadableRouteWithoutId;
@@ -1594,6 +1602,7 @@ public final class CS2File
     public List<MarklinRoute> parseRoutesCS3(JSONArray routeList, JSONArray mags, JSONArray locs)
     {
         this.cs3Mags = mags;
+        this.stepsLeftOut.clear();
         this.unreadableRouteIds.clear();
         this.unreadableRouteWithoutId = false;
 
@@ -1627,6 +1636,7 @@ public final class CS2File
                     MarklinRoute r = new MarklinRoute(control, route.getString("name"), route.getInt("id"));
 
                     JSONArray items = route.getJSONArray("items");
+                    int functions = 0, unlisted = 0, unknown = 0;
 
                     for (int j = 0; j < items.length(); j++)
                     {
@@ -1669,7 +1679,8 @@ public final class CS2File
 
                             if (accessory == null && magHeldBack != null) throw magHeldBack;
 
-                            if (accessory != null)
+                            if (accessory == null) unlisted++;
+                            else
                             {
                                 // System.out.println(accessory);
                                 int address = accessory.getInt("address");
@@ -1768,7 +1779,8 @@ public final class CS2File
                                     }
                                 }
 
-                                if (item.has("sekunde") && lastForItem != null)
+                                if (lastForItem == null) unknown++;
+                                else if (item.has("sekunde"))
                                 {
                                     lastForItem.setDelay(
                                         Float.valueOf(item.getFloat("sekunde") * 1000).intValue());
@@ -1811,6 +1823,8 @@ public final class CS2File
                                 logMessage(I18n.f("route.warningIgnoringExtraS88InRoute", item.toString(), r.getName()));
                             }
                         }
+                        else if ("func".equals(item.opt("typ"))) functions++;
+                        else unknown++;
 
                         // System.out.println("---");   
                     }
@@ -1820,6 +1834,12 @@ public final class CS2File
                     // System.out.println("======");
 
                     out.add(r);
+
+                    if (functions + unlisted + unknown > 0)
+                    {
+                        this.stepsLeftOut.add(I18n.f("route.warningCs3StepsLeftOut", r.getName(), String.valueOf(r.getId()),
+                            functions + unlisted + unknown, functions, unlisted, unknown));
+                    }
                 }
                 catch (NumberFormatException | JSONException | ClassCastException e)
                 {
