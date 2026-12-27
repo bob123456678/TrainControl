@@ -16,6 +16,8 @@ final class Trip
 
     // Until the hand-over
     volatile boolean claimed = true;
+    // Given up or over, its signals back
+    volatile boolean ended;
     // Null till then
     volatile List<Point> milestones;
 

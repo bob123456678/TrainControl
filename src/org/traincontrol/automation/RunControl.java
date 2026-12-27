@@ -61,6 +61,29 @@ public final class RunControl
         owner.stopsEnded = owner.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
+    /** For the window's doors that replace the railway after a stop: returns once each route still being set or checked is
+     * given back and its signals are red, which a railway replaced can no longer do, or after half a second (OB-849). */
+    public void awaitTheGiveBack()
+    {
+        final List<Trip> trips = new java.util.ArrayList<>(owner.trips.values());
+        final long until = System.currentTimeMillis() + 500;
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            // The check looks for a stop when woken
+            Accessory.actuationConfirmedMonitor.notifyAll();
+            try
+            {
+                while (trips.stream().anyMatch(trip -> trip.claimed && !trip.ended) && System.currentTimeMillis() < until)
+                {
+                    Accessory.actuationConfirmedMonitor.wait(10);
+                }
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
     /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
     public void endTheRunNow()
     {

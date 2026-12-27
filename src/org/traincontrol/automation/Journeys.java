@@ -540,6 +540,7 @@ public final class Journeys
             // One it set may protect a station elsewhere (OB-662).
             owner.locks().refreshSignals(on.getConfigCommands().keySet(), true);
         }
+        mine.ended = true;
         return wasIts;
     }
 

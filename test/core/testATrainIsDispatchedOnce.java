@@ -2584,6 +2584,92 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
+     * A door that replaces the railway goes on at once when a stop ends the check of a route's switches, its station's
+     * signals red by then, and does not wait for the train under way (OB-849).  The station answers nothing.
+     *
+     * MUTATION: in `RunControl.awaitTheGiveBack`, take out `notifyAll`, or `trip.claimed &&`, and this fails.
+     */
+    @Test
+    public void testADoorGoesOnOnceTheRouteCheckedIsGivenBack() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        sendOn(yard.rail, yard.running, "WX", "WY");
+        assertTrue(until(() -> isUnderWay(yard.rail, yard.running), 5000), "precondition: no train is under way");
+
+        Layout.PATH_INTEGRITY_VALIDATION = true;
+        final Thread journey = sendOn(yard.rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+        assertTrue(until(() -> Trips.isBeingChecked(journey), 10000), "precondition: the switches are not checked");
+        assertFalse(yard.guard.isRed(), "precondition: the station's signal is not green");
+
+        // The check has just looked, so it looks again by itself in a quarter of a second
+        synchronized (Accessory.actuationConfirmedMonitor) { Accessory.actuationConfirmedMonitor.notifyAll(); }
+        assertTrue(until(() -> Trips.isBeingChecked(journey), 5000), "precondition: the check has ended");
+
+        final long yes = System.currentTimeMillis();
+        yard.rail.stopEveryTrainWhereItIs();
+        yard.rail.runs().awaitTheGiveBack();
+        final long waited = System.currentTimeMillis() - yes;
+
+        assertTrue(yard.guard.isRed() && yard.secondGuard.isRed(), "the door went on with the station's signal green");
+        assertFalse(yard.rail.runs().isAlreadyUnderway(yard.first), "the door went on with the route still claimed");
+        assertTrue(waited < 150, "the door waited " + waited + " ms");
+        assertTrue(yard.rail.getActiveLocomotives().containsKey(yard.running), "the train under way lost its trip");
+    }
+
+    @DataProvider
+    public Object[][] beforeATurnedDeparture()
+    {
+        return new Object[][] {{"set"}, {"checked"}};
+    }
+
+    /**
+     * A train that sets off turned, from the turning copy of its square, is back on the copy it stood on, unturned, when a
+     * stop falls while its switch is being set or checked (OB-805).
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, hand `giveBackUnrun` null for `stood`, in either call.
+     */
+    @Test(dataProvider = "beforeATurnedDeparture")
+    public void testAStoppedTrainThatSetsOffTurnedGoesBackToItsOwnCopy(String moment) throws Exception
+    {
+        final Locomotive train = train(5);
+        final Layout rail = railway(TrackPlan.on(model, 2181).stations("YA", "YT", "YB").line("YT", "YB"));
+        final Point plain = rail.getPoint("YA"), turning = rail.getPoint("YT");
+        final Point.Allowed any = new Point.Allowed(Collections.emptySet(), false);
+
+        plain.setBlock("Y");
+        turning.setBlock("Y");
+        turning.setReversing(true);
+        plain.setCellsBySide(new JSONObject(), "W", any, new Point.Allowed(Collections.singleton(train), false));
+        turning.setCellsBySide(new JSONObject(), "W", any, any);
+        aSwitchOnEach(TrackPlan.path(rail, "YT", "YB"), 256);
+        plain.setLocomotive(train);
+        plain.setArrivedFrom("W");
+
+        final boolean forward = train.goingForward(), checked = moment.equals("checked");
+        final List<String> onTheTurningCopy = new CopyOnWriteArrayList<>();
+        Layout.PATH_INTEGRITY_VALIDATION = checked;
+        commandsInto(new CopyOnWriteArrayList<>(), () ->
+        {
+            if (train.equals(turning.getCurrentLocomotive())) onTheTurningCopy.add(moment);
+            if (!checked) rail.stopEveryTrainWhereItIs();
+        });
+
+        final Thread journey = sendOn(rail, train, "YT", "YB");
+        if (checked)
+        {
+            assertTrue(until(() -> Trips.isBeingChecked(journey), 5000), "precondition: the switch is not checked");
+            rail.stopEveryTrainWhereItIs();
+        }
+
+        assertTrue(until(() -> !journey.isAlive(), 5000), "the send did not end");
+        assertFalse(onTheTurningCopy.isEmpty(), "precondition: it did not set off from the turning copy");
+        assertEquals(plain.getCurrentLocomotive(), train, "the train is not on the copy it stood on");
+        assertEquals(turning.getCurrentLocomotive(), null, "the turning copy");
+        assertEquals(plain.getArrivedFrom(), "W", "the side it came in by");
+        assertEquals(train.goingForward(), forward, "its direction");
+    }
+
+    /**
      * WA, with two exit guards, and WB, with one, meet at W1 for W2, W3 and WE; a train stands at WQ, whose signal the route
      * turns green; WX to WY is a road of its own, which holds the same crossing as W3 to WE.
      */
