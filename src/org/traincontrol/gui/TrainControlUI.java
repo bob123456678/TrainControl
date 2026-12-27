@@ -13469,15 +13469,21 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             System.exit(0);
         }
 
-        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357)
-        if ((autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
-                && !this.model.getAutoLayout().isRunning())
-            this.model.getAutoLayout().runs().stopGracefully();
+        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357);
+        // where TrainControl stays open after all, that is said (OB-844)
+        final boolean startDropped = (autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
+                && !this.model.getAutoLayout().isRunning();
+        if (startDropped) this.model.getAutoLayout().runs().stopGracefully();
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
         // writes the discarded work, as a Save does not clear `canUndo()`.  Cancel cancels the exit.
-        if (!editorWindows.everyOpenWindowMaySettle()) return;
+        if (!editorWindows.everyOpenWindowMaySettle())
+        {
+            if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
+
+            return;
+        }
 
         // Trains first, and not conditional on the autosave setting: a guard that stops a railway must not be one
         // hidden checkbox away from not running.
@@ -13544,6 +13550,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 JOptionPane.showMessageDialog(this, I18n.f("ui.update.errorCannotStart",
                     String.valueOf(e.getMessage()), update.download.getName()));
+
+                if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
 
                 return;
             }
