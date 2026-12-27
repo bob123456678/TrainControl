@@ -856,7 +856,7 @@ public final class Journeys
             return owner.routes().notSent(mine, "autolayout.log.notSentReconnecting", loc.getName());
         }
 
-        if (!owner.locks().configureAndLockPath(mine, loc, stood))
+        if (!owner.locks().configureAndLockPath(mine, loc, stood, stopsAtDispatch))
         {
             // Every refusal inside it dropped its own claim.
             return false;
