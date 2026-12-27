@@ -466,6 +466,8 @@ public class testAHeldFileKeepsThePagesSettings
             assertEquals(refreshed(() ->
             {
                 ui().getAutonomySession().getStore().configurationFiles().createConfiguration("Day", "Main");
+                // A held file that has everything already needs no write, and the save would go on
+                ui().getAutonomySession().getStore().setTileLength(new TileKey(PAGE, 2, 1), 7);
                 assertFalse(ui().getAutonomySession().saveQuietly(), "precondition: the held setup was saved");
             }), KEPT, "what was said");
 
