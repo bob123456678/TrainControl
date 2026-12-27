@@ -113,7 +113,6 @@ import javax.swing.ListModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.MatteBorder;
-import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
@@ -4181,23 +4180,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
          
         if (this.numLocMappings > 1)
         {
-            if (this.locMappingNumber == 1)
-            {
-                this.PrevLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.PrevLocMapping.setEnabled(true);
-            }
-
-            if (this.locMappingNumber == this.numLocMappings)
-            {
-                this.NextLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.NextLocMapping.setEnabled(true);
-            }
+            this.PrevLocMapping.setEnabled(this.locMappingNumber != 1);
+            this.NextLocMapping.setEnabled(this.locMappingNumber != this.numLocMappings);
             
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
@@ -17185,21 +17169,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             Preference.LAST_USED_FOLDER.text()
         );
         
-        if ("json".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.jsonFile"), "json");
-            fc.setFileFilter(filter);
-        }
-        else if ("csv".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.csvFile"), "csv");
-            fc.setFileFilter(filter);
-        }
-        else if ("txt".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.textFile"), "txt");
-            fc.setFileFilter(filter);
-        }
+        String kind = "json".equals(extension) ? "ui.jsonFile" : "csv".equals(extension) ? "ui.csvFile"
+            : "txt".equals(extension) ? "ui.textFile" : null;
+
+        if (kind != null) fc.setFileFilter(new FileNameExtensionFilter(I18n.t(kind), extension));
         
         return fc;        
     }
