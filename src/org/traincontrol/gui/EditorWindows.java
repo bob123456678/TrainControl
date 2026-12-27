@@ -290,7 +290,7 @@ public final class EditorWindows
 
         // Folds where the trains are into the setup before the editor snapshots it (OB-144), and before the settle
         // below, whose typing a fold of the railway not yet rebuilt would undo.  A no-op with no session or a run going.
-        ui.captureRunningLayout();
+        foldWhatChanged();
 
         // Every door settles the track diagram's Station Settings first, and the editor closes it once open
         if (ui.liveSetupMenus.panel() != null && !ui.liveSetupMenus.panel().stationSettingsLetGo()) return;
@@ -541,7 +541,26 @@ public final class EditorWindows
 
         if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout()) ui.rebuildRunningLayoutFromSetup();
 
-        ui.captureRunningLayout();
+        foldWhatChanged();
+    }
+
+    /** Folds the railway into the setup as an editor opens or closes untouched, writing only the files that differ. */
+    private void foldWhatChanged()
+    {
+        final AutonomySession session = ui.autonomySession();
+
+        if (session == null) return;
+
+        session.getStore().sparing = true;
+
+        try
+        {
+            ui.captureRunningLayout();
+        }
+        finally
+        {
+            session.getStore().sparing = false;
+        }
     }
 
     /** What an editor took of the main window as it opened, given back, and the diagram drawn again. */

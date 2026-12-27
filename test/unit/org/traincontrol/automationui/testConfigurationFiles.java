@@ -89,14 +89,14 @@ public class testConfigurationFiles
     }
 
     /**
-     * A save leaves a file alone that holds what it would write, and writes one that another program changed or removed
-     * since, or whose configuration changed (OB-828).
+     * A sparing save leaves a file alone that holds what it would write, and writes one that another program changed or
+     * removed since, or whose configuration changed (OB-828); any other save writes them all (OB-537).
      *
-     * MUTATION: in `AutonomyCompanionStore.writeJson`, write always; or compare with the bytes last written instead of
+     * MUTATION: in `AutonomyCompanionStore.writeJson`, write always; or never ask `sparing`; or compare with the bytes last written instead of
      * the file's.
      */
     @Test
-    public void testASaveWritesOnlyWhatTheDiskLacks() throws IOException
+    public void testASparingSaveWritesOnlyWhatTheDiskLacks() throws IOException
     {
         File main = store.configurationFile("Main"), spare = store.configurationFile("Spare");
         String saved = new String(Files.readAllBytes(main.toPath()), StandardCharsets.UTF_8);
@@ -104,6 +104,7 @@ public class testConfigurationFiles
 
         for (File file : all) assertTrue(file.setLastModified(1000000), "precondition: a file could not be dated");
 
+        store.sparing = true;
         store.save();
         for (File file : all) assertEquals(file.lastModified(), 1000000, file.getName() + " was written again");
 
@@ -121,6 +122,12 @@ public class testConfigurationFiles
         store.save();
         assertTrue(new String(Files.readAllBytes(main.toPath()), StandardCharsets.UTF_8).contains("note"),
             "a change was not written");
+
+        for (File file : all) assertTrue(file.setLastModified(1000000), "precondition: a file could not be dated");
+
+        store.sparing = false;
+        store.save();
+        for (File file : all) assertTrue(file.lastModified() > 1000000, file.getName() + " was not written");
     }
 
     /**

@@ -291,9 +291,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         int edited = longestTrainAt(station);
 
-        // The rebuild wrote the edit above, and a file that holds everything already needs no write
-        editThePriority(station, 3);
-
         List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), SAVE);
 
         assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
@@ -1629,10 +1626,10 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
     /**
      * An editor opened and closed with nothing changed writes no file of the setup, and reads no page and builds no
-     * railway again; but Save in the track editor writes its page and reads it (OB-828).  A file that another program
-     * changed or removed meanwhile is written as before.
+     * railway again; but Save writes the setup, and in the track editor its page, which is read (OB-828).  A file that
+     * another program changed or removed meanwhile is written as before.
      *
-     * MUTATION: in `AutonomyCompanionStore.writeJson`, write always; in `LayoutEditor.isAsOpened`, answer false.
+     * MUTATION: in `EditorWindows.foldWhatChanged`, leave out `sparing`; in `LayoutEditor.isAsOpened`, answer false.
      */
     @Test(dataProvider = "visits", timeOut = 200000)
     public void testAnEditorClosedUntouchedWritesAndReadsNothing(boolean autonomy, boolean save) throws Exception
@@ -1655,7 +1652,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         final List<String> faults = new ArrayList<>();
 
-        for (File file : files) if (file.lastModified() != 1000000) faults.add(file.getName() + " was written");
+        for (File file : files) if (file.lastModified() != 1000000 != save) faults.add(file.getName() + ": written " + !save);
         if (autonomy || !save)
         {
             if (model.getLayout(MAIN) != page) faults.add("the pages were read again");
