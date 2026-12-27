@@ -3,7 +3,14 @@ package ui;
 import java.awt.Component;
 import java.awt.Container;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -17,6 +24,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
@@ -38,6 +46,7 @@ import org.traincontrol.util.I18n;
 import support.Components;
 import support.DiskState;
 import support.LanguageFit;
+import support.LogTap;
 import support.MainWindow;
 import support.Mouse;
 import support.Railway;
@@ -459,6 +468,19 @@ public class testTheFacingInLocomotiveSettings
 
         SettingsWindow.press(button());
 
+        JPopupMenu list = list();
+
+        assertEquals(list.getComponentCount(), ways.size(), "the list is not the ways the train can face");
+
+        Mouse.choose((JMenuItem) Components.withText(list, I18n.t("autosetup.ui.facing" + ways.get(1).name())));
+        Components.settle();
+
+        assertEquals(session.trains().getFacing(square), ways.get(1), "the way chosen was not recorded");
+    }
+
+    /** The list the button opened. */
+    private static JPopupMenu list()
+    {
         JPopupMenu list = Components.onTheEventThread(() ->
         {
             for (javax.swing.MenuElement at : javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
@@ -470,12 +492,235 @@ public class testTheFacingInLocomotiveSettings
         });
 
         assertNotNull(list, "the button opened no list");
-        assertEquals(list.getComponentCount(), ways.size(), "the list is not the ways the train can face");
 
-        Mouse.choose((JMenuItem) Components.withText(list, I18n.t("autosetup.ui.facing" + ways.get(1).name())));
+        return list;
+    }
+
+    @DataProvider(name = "meanwhile")
+    public Object[][] meanwhile()
+    {
+        return new Object[][] {{"a run began"}, {"the train was taken off"}};
+    }
+
+    /**
+     * A way chosen from a list left open turns nothing once a run holds the setup, which is said, or once the train is
+     * no longer where the list was opened for it.
+     *
+     * MUTATION: leave `refusedWhileRunning` out of `AutonomyEditorPanel.faceTrain`, or the square's comparison out of
+     * the list's items in `AutonomyTab.turn`, and its row fails.
+     */
+    @Test(dataProvider = "meanwhile", timeOut = 180000)
+    public void testAListLeftOpenTurnsNothing(String meanwhile) throws Exception
+    {
+        final boolean run = "a run began".equals(meanwhile);
+
+        onTheSetupAlone(() -> session.trains().setFacing(square, null));
+        open(train);
+        SettingsWindow.press(button());
+
+        final JMenuItem way = (JMenuItem) list().getComponent(1);
+
+        try
+        {
+            if (run) RunningRoute.aRouteRuns(ui, true);
+            else Components.run(() -> session.trains().placeLocomotive(square, null));
+
+            SettingsWindow.tick();
+
+            if (run)
+            {
+                assertEquals(SettingsWindow.asked(() -> Mouse.choose(way)).toString().replaceAll("\\s+", " "),
+                    "[" + I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) + "]");
+            }
+            else Mouse.choose(way);
+
+            Components.settle();
+
+            assertNull(session.trains().getFacing(square), "the train was turned after " + meanwhile);
+        }
+        finally
+        {
+            if (run) RunningRoute.aRouteRuns(ui, false);
+        }
+    }
+
+    /**
+     * The row names the station the railway has the train at, not the one the setup still has it at.  A press on the row
+     * drawn before the train came there only draws it again.
+     *
+     * MUTATION: leave the railway out of `SetupTrains.squareOfTrain`, or the square's comparison out of
+     * `AutonomyTab.turn`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAPressAfterTheTrainMovedOnlyDrawsTheRow() throws Exception
+    {
+        final Side was = onTheRailway(square);
+        TileKey to = null;
+        String copy = null;
+
+        for (TileKey at : session.getStore().getNamedTiles())
+        {
+            if (to != null || at.equals(square) || !session.getStore().isStation(at)
+                || session.trains().trainStanding(at) != null || session.trains().facingChoices(at).size() != 2) continue;
+
+            for (Map.Entry<String, Side> each : session.stations().facingsFor(at).entrySet())
+            {
+                if (each.getValue() != was || model.getAutoLayout().getPoint(each.getKey()) == null) continue;
+
+                to = at;
+                copy = each.getKey();
+            }
+        }
+
+        assertNotNull(to, "precondition: no other free station lets a train face " + was + " and turn");
+
+        final TileKey now = to;
+        final String point = copy;
+
+        open(train);
+        Components.run(() -> assertTrue(model.getAutoLayout().moveLocomotive(train, point, true)));
+
+        assertEquals(says(), facing(was, square), "precondition: the window looked by itself");
+        assertEquals(session.trains().getLocomotiveNameAt(square), train, "precondition: the setup followed the railway");
+
+        SettingsWindow.press(button());
+
+        assertEquals(onTheRailway(now), was, "a press on an old row turned the train at its new station");
+        assertEquals(says(), facing(was, now), "the row does not name the station the railway has the train at");
+    }
+
+    /**
+     * While the setup cannot be read, the open window's looks read it no more: the log stays as still as without it.
+     *
+     * MUTATION: ask `getAutonomySession()`, which reads the setup when there is none, in `AutonomyTab.followFacing`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testADamagedSetupIsNotReadAtEveryLook() throws Exception
+    {
+        final File setup = new File(ui.localLayoutPath(), "config/autonomy/setup.json");
+        final byte[] whole = Files.readAllBytes(setup.toPath());
+        final List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
+        final Handler tap = LogTap.messagesInto(logged);
+
+        try
+        {
+            Files.write(setup.toPath(), "{ broken".getBytes(StandardCharsets.UTF_8));
+            Components.run(() -> MainWindow.setSession(ui, null));
+            log.addHandler(tap);
+
+            assertNull(ui.getAutonomySession(), "precondition: the damaged setup was read");
+            assertFalse(logged.isEmpty(), "precondition: a setup that cannot be read is not logged");
+
+            open(train);
+            logged.clear();
+
+            for (int look = 0; look < 5; look++) SettingsWindow.tick();
+
+            settle();
+
+            assertEquals(logged.toString(), "[]", "the window's looks filled the log");
+        }
+        finally
+        {
+            log.removeHandler(tap);
+            SettingsWindow.closeIfOpen();
+            Files.write(setup.toPath(), whole);
+            Components.run(() -> MainWindow.setSession(ui, session));
+        }
+    }
+
+    private static final String LONG_NAME = "Hauptbahnhof Gleis 12 Richtung Norden (Abstellgruppe Osthof)";
+
+    @DataProvider(name = "tooNarrow")
+    public Object[][] tooNarrow()
+    {
+        return new Object[][] {{"the name arrives"}, {"the window is narrowed"}};
+    }
+
+    /**
+     * A station name too long for the line is cut, with the whole text as its tooltip; button and mark stay whole, right
+     * after it, and no other row moves.  Where there is room again, the text is whole and has no tooltip.
+     *
+     * MUTATION: in `AutonomyTab.facingRow`, leave out the panel's `fill`, or have the text ask for its whole width,
+     * and this fails; so does a tooltip that does not follow the text's width.
+     */
+    @Test(dataProvider = "tooNarrow", timeOut = 180000)
+    public void testALongStationNameIsCutOnItsLine(String how) throws Exception
+    {
+        final boolean arrives = "the name arrives".equals(how);
+        final Runnable named = () -> Components.run(() ->
+        {
+            session.stations().setPointName(square, LONG_NAME);
+            ui.rebuildRunningLayoutFromSetup();
+        });
+
+        assertEquals(LONG_NAME.length(), 60);
+
+        if (!arrives) named.run();
+
+        settle();
+        open(train);
+
+        final java.awt.Dimension opened = Components.onTheEventThread(() -> SettingsWindow.showing().getSize());
+        final String others = arrives ? otherRows() : null;
+
+        if (arrives)
+        {
+            named.run();
+            settle();
+            SettingsWindow.tick();
+        }
+        else resize(SettingsWindow.showing().getMinimumSize().width, opened.height);
+
+        assertCut(true);
+
+        if (arrives) assertEquals(otherRows(), others, "the long name moved another row");
+
+        resize(opened.width + 600, opened.height);
+        assertCut(false);
+        resize(opened.width, opened.height);
+        assertCut(true);
+    }
+
+    private static void resize(int width, int height)
+    {
+        Components.run(() ->
+        {
+            SettingsWindow.showing().setSize(width, height);
+            SettingsWindow.showing().validate();
+        });
         Components.settle();
+    }
 
-        assertEquals(session.trains().getFacing(square), ways.get(1), "the way chosen was not recorded");
+    /** Where the rows around it stand. */
+    private static String otherRows()
+    {
+        return SettingsWindow.boundsOf(SettingsWindow.part("autonomy.length", JSpinner.class)) + " "
+            + SettingsWindow.boundsOf(SettingsWindow.part("autonomy.departure", JComboBox.class));
+    }
+
+    /** The facing with the long name is cut or whole; its button and mark are whole and on the line, right after it. */
+    private void assertCut(boolean cut)
+    {
+        assertEquals(says(), facing(onTheRailway(square), square), "precondition: the row does not say the long name");
+
+        Components.run(() ->
+        {
+            JLabel text = SettingsWindow.part("autonomy.facing", JLabel.class);
+            Container line = button().getParent();
+            JLabel mark = Components.all(line, JLabel.class, l -> l.getIcon() != null).get(0);
+            int wanted = text.getPreferredSize().width;
+
+            assertTrue(cut ? text.getWidth() > 150 && text.getWidth() < wanted : text.getWidth() == wanted,
+                "the text has " + text.getWidth() + " of " + wanted);
+            assertEquals(plain(String.valueOf(text.getToolTipText())), cut ? text.getText() : "null", "the text's tooltip");
+            assertEquals(button().getX(), text.getX() + text.getWidth() + 12, "the button is not right after the text");
+            assertEquals(button().getWidth(), button().getPreferredSize().width, "the button is cut");
+            assertEquals(mark.getWidth(), mark.getPreferredSize().width, "the mark is cut");
+            assertTrue(left(mark, line.getParent()) + mark.getWidth() <= line.getParent().getWidth(), "the mark is off the tab");
+        });
     }
 
     @DataProvider(name = "languages")

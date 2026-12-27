@@ -131,6 +131,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void applyTrainLength(Locomotive l, int units);
         boolean anEditorIsOpenOrOnItsWay();
         void faceTrain(Component over, TileKey tile, Side facing);
+        /** The setup as it is now, never built here: null until built, and while it cannot be read. */
+        AutonomySession autonomySession();
         boolean isAlwaysOnTop();
         Locomotive getCopyTarget();
         ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
@@ -1743,7 +1745,14 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         final JComboBox<String> arrival = functionChoices(loadedArrival);
 
         /** Which way the train faces and where, and the button that turns it at once: no part of Save (FR-366). */
-        private final JLabel facing = UiStyle.plain(new JLabel());
+        private final JLabel facing = UiStyle.plain(new JLabel()
+        {
+            @Override
+            public String getToolTipText()
+            {
+                return getWidth() < getPreferredSize().width ? super.getToolTipText() : null;
+            }
+        });
         private final JButton turn = UiStyle.button(new JButton(I18n.t("autosetup.ui.menuChangeDirectionUnknown")));
         private TileKey square;
         private FacingFacts facts;
@@ -1839,7 +1848,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return y + 1;
         }
 
-        /** The facing, its button and its mark on one line, whose width moves no other row's mark. */
+        /** The facing, cut where it is too long, its button and its mark on one line, whose width moves no other row's mark. */
         private int facingRow(GridBagConstraints gbc, int y)
         {
             JPanel line = new JPanel();
@@ -1848,8 +1857,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             line.setOpaque(false);
             line.setLayout(group);
+            // The text asks for 1 and grows to its own width: a long name widens nothing, and 0 would give it no baseline
             group.setHorizontalGroup(group.createSequentialGroup()
-                .addComponent(facing, 0, GroupLayout.PREFERRED_SIZE, GroupLayout.PREFERRED_SIZE)
+                .addComponent(facing, 0, 1, GroupLayout.DEFAULT_SIZE)
                 .addGap(12).addComponent(turn).addGap(10).addComponent(mark));
             group.setVerticalGroup(group.createParallelGroup(GroupLayout.Alignment.BASELINE)
                 .addComponent(facing).addComponent(turn).addComponent(mark, GroupLayout.Alignment.CENTER));
@@ -1861,7 +1871,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             gbc.gridx = 1;
             gbc.gridwidth = GridBagConstraints.REMAINDER;
             gbc.insets = new Insets(4, 4, 4, 6);
+            gbc.fill = GridBagConstraints.HORIZONTAL;
             add(line, gbc);
+            gbc.fill = GridBagConstraints.NONE;
             gbc.gridwidth = 1;
 
             return y + 1;
@@ -1870,7 +1882,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         /** Shows which way the train faces now, the railway's answer first, and grays the button with its reason. */
         void followFacing()
         {
-            AutonomySession setup = main.getAutonomySession();
+            // Asked every second, so never `getAutonomySession`, which reads a setup it could not read again each time
+            AutonomySession setup = main.autonomySession();
 
             square = setup == null ? null : setup.trains().squareOfTrain(loc.getName());
             facts = square == null ? null : setup.trains().facingFacts(square);
@@ -1886,6 +1899,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             facing.setText(facts == null ? I18n.t("autolayout.ui.locNotOnGraph") : I18n.f("loc.ui.settingsFacingAt",
                 I18n.t(now == null ? "autosetup.ui.tailCrossedNotKnown" : "autosetup.ui.facing" + now.name()),
                 setup.stations().describeTile(square)));
+            facing.setToolTipText(TooltipText.wrappedIfLong(facing.getText()));
             turn.setEnabled(why == null);
             turn.setToolTipText(TooltipText.wrapped(I18n.t(why == null ? "autosetup.ui.hintFacing" : why)));
         }
@@ -1914,7 +1928,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             {
                 JMenuItem item = new JRadioButtonMenuItem(I18n.t("autosetup.ui.facing" + side.name()), facts.isTicked(side));
 
-                item.addActionListener(e -> face(side));
+                item.addActionListener(e ->
+                {
+                    if (shownOn.equals(square)) face(side);
+                });
                 list.add(item);
             }
 
