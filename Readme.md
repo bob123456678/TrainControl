@@ -370,7 +370,7 @@ Tab icons provided by Freepik.
 
 The two latest versions in short. The [full changelog](Changelog.md) lists every change, and all earlier versions.
 
-* v3.1.8
+* v3.1.8 [12/26/2026]
     - New Features
         - TrainControl is now available in Czech.
         - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if you show the pages as tabs.
@@ -379,7 +379,7 @@ The two latest versions in short. The [full changelog](Changelog.md) lists every
         - On an s88 double curve, only the curve with the sensor contact is now a station. If a train was placed on the other curve, place it again before you start autonomy.
     - Bug Fixes (more than 100, mainly these)
         - Autonomy: the track under a standing train's last cars is kept clear in more situations, and routes that would move a switch under a train's own cars are no longer offered.
-        - Central Station: trains no longer set off too soon, or into an occupied station, when the connection to a CS3 drops.
+        - Central Station: trains no longer set off too soon, or into an occupied station, when the connection to a CS3 drops. Routes from a CS3 no longer leave out the switch at address 1.
         - Timetable: a train no longer loses its place, its home or its entries when an error ends its trip, and captured journeys get the right delay.
         - Track diagram editor: stations keep their names, settings and trains when you cut, paste, rotate or undo.
         - Locomotive keyboard: a locomotive you cut stays available until you paste it, and keys show the right pictures.

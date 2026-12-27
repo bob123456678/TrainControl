@@ -14,6 +14,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -28,6 +29,7 @@ import support.Answering;
 import support.Components;
 import support.Display;
 import support.Mouse;
+import support.Reflect;
 
 /**
  * A click on a turnout or signal on the main window's track diagram, and the two questions it can ask first: "the
@@ -258,6 +260,67 @@ public class testADiagramClickAsksFirst
 
         assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
             "the turnout's command was not sent");
+    }
+
+    // ---------------------------------------------------------------- a route under way
+
+    /**
+     * A click on a turnout on the route of a train under way asks, in the words the switch keyboard uses; Cancel and a
+     * closed question send nothing, and OK throws it.
+     *
+     * MUTATION: in `TrackPower.askDuringARun`, take any answer but Cancel as a yes, or answer false whatever is pressed,
+     * or swap its two texts.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testATurnoutOnATrainsRouteAsksAndOnlyOkThrowsIt() throws Exception
+    {
+        Accessory turnout = tile(SWITCH_X, SWITCH_Y).getComponent().getAccessory();
+        Layout layout = model.getAutoLayout();
+
+        layout.createPoint("Click_A", false, null);
+        layout.createPoint("Click_B", false, null);
+
+        Edge route = layout.createEdge("Click_A", "Click_B");
+        route.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
+
+        Reflect.field(Edge.class, "occupancy").setInt(route, 1);
+        ((java.util.Map<Locomotive, List<Edge>>) Reflect.get(Layout.class, layout, "activeLocomotives"))
+            .put(model.getLocByName(model.getLocList().get(0)), Collections.singletonList(route));
+
+        try
+        {
+            assertTrue(model.isAutonomyRunning() && layout.getActiveAccs().contains(turnout),
+                "precondition: the turnout is not on the route of a train under way");
+
+            boolean was = turnout.isSwitched();
+
+            for (String answer : new String[] {I18n.t("ui.cancel"), "no such button", I18n.t("ui.ok")})
+            {
+                int mark = sent.size();
+
+                try (Answering answering = Answering.start(message -> Answering.press(answer)))
+                {
+                    Mouse.click(tile(SWITCH_X, SWITCH_Y));
+
+                    assertTrue(answering.awaitAsked(1, PATIENCE_MS), "a turnout on a train's route asked nothing");
+                    assertEquals(answering.asked().get(0), I18n.t("layout.ui.confirmAccessoryActiveRoute"));
+                }
+
+                settleTheSwitching();
+
+                if (answer.equals(I18n.t("ui.ok")))
+                {
+                    assertTrue(Components.waitFor(() -> turnout.isSwitched() != was, PATIENCE_MS), "OK threw nothing");
+                }
+                else assertEquals(accessoryCommandsSince(mark), 0, answer + " sent " + sent.subList(mark, sent.size()));
+            }
+        }
+        finally
+        {
+            ((java.util.Map<?, ?>) Reflect.get(Layout.class, layout, "activeLocomotives")).clear();
+            Reflect.field(Edge.class, "occupancy").setInt(route, 0);
+        }
     }
 
     // ---------------------------------------------------------------- the protecting signal

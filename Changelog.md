@@ -6,19 +6,25 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
     - New Features
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
+        - Routes
+            - The log now says which commands of a Central Station 3 route could not be imported.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where a first autonomy setup that could not be saved was lost when the layout was read again.
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
+            - Fixed a bug where a signal could be set to green in front of a train that had just arrived when switching it from the keyboard with the power off during autonomy.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
+            - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
+        - Routes
+            - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
-* v3.1.8
+* v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
             - Tick `Skip Missed Sensors` under `Preferences` > `Autonomy` to let a train carry on when one sensor misses it and a later one on its route sees it.  A stray trip of a later sensor counts too, so it is off by default.

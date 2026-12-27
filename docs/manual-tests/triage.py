@@ -880,6 +880,25 @@ def project_jars():
     return jars
 
 
+# "Launch from" when it is to follow the builds: the jar last built into Downloads\\TrainControl-<version>-<commit>
+NEWEST_JAR = "newest"
+
+
+def newest_jar():
+    """The path of the jar last built into Downloads\\TrainControl-<version>-<commit>, or None."""
+
+    return max(glob.glob(os.path.join(os.path.expanduser("~"), "Downloads", "TrainControl-*", "TrainControl.jar")),
+               key=os.path.getmtime, default=None)
+
+
+def jar_build(jar):
+    """The <version>-<commit> its folder names, or None."""
+
+    named = re.search(r"TrainControl-([\d.]+-[0-9a-f]{7,})$", os.path.dirname(jar))
+
+    return named.group(1) if named else None
+
+
 def launch_plan(language=None, regular=False, java21=False, scale=None, chosen_jar=None):
     """What would be run, and how fresh it is.
 
@@ -1255,7 +1274,7 @@ class Triage(tk.Tk):
         self.state_ = State()
         self.conn = triagedb.connect()
         self.doc = TestsDoc(self.conn)
-        self.build = git_build()
+        self.build = None            # what was launched from here; nothing yet
 
         self.process = None
         self.log_path = None
@@ -1335,7 +1354,7 @@ class Triage(tk.Tk):
         # The Java, its scale and what is run, beside the language and remembered with it (Adam, 2026-11-17).
         self.java_var = tk.StringVar(value=self.state_.data.get("java", "Java 8"))
         self.scale_var = tk.StringVar(value=self.state_.data.get("scale", SCALES[0][0]))
-        self.jar_var = tk.StringVar(value=self.state_.data.get("jar", ""))
+        self.jar_var = tk.StringVar(value=self.state_.data.get("jar", NEWEST_JAR))
 
         if self.java_var.get() not in ("Java 8", "Java 21"):
             self.java_var.set("Java 8")
@@ -1424,7 +1443,10 @@ class Triage(tk.Tk):
         for name, _ in SCALES:
             scales.add_radiobutton(label=name, value=name, variable=self.scale_var, command=self._on_launch_choice)
 
-        # A jar when a test needs the built one - its manifest, or the folder it is run from.
+        # The newest jar runs in the project's folder, on its locomotives and settings; one chosen by hand runs in its
+        # own, for a test of that (its manifest, or the folder it is run from).
+        source.add_radiobutton(label="Newest jar in Downloads", value=NEWEST_JAR, variable=self.jar_var,
+                               command=self._on_launch_choice)
         source.add_radiobutton(label="Compiled classes (build\\classes)", value="", variable=self.jar_var,
                                command=self._on_launch_choice)
         source.add_command(label="A jar…", command=self._choose_jar)
@@ -2671,6 +2693,11 @@ class Triage(tk.Tk):
                   % ("in regular mode - no simulation, no debug, connected to the Central Station"
                      if self.regular_var.get() else "in simulation, with debug"))
 
+    def _jar(self):
+        """The jar Launch runs, or None for the compiled classes."""
+
+        return (newest_jar() if self.jar_var.get() == NEWEST_JAR else self.jar_var.get()) or None
+
     def _show_launch_choice(self):
         """Grays the scale on Java 8, which follows Windows' own and has no setting for another, and has the Launch
         button say when it runs a jar or Java 21."""
@@ -2679,7 +2706,8 @@ class Triage(tk.Tk):
 
         self.tools_menu.entryconfig(self.scale_entry, state=tk.NORMAL if java21 else tk.DISABLED)
 
-        what = "jar" if self.jar_var.get() else "" if java21 else "TrainControl"
+        jar = self._jar()
+        what = jar_build(jar) or "jar" if jar else "" if java21 else "TrainControl"
 
         self.launch_button.configure(text="▶  Launch " + " ".join(filter(None, [what, "on Java 21" * java21])))
 
@@ -2695,13 +2723,13 @@ class Triage(tk.Tk):
         java21 = self.java_var.get() == "Java 21"
 
         self._say("Launch will run %s on %s%s." % (
-            self.jar_var.get() or "build\\classes", self.java_var.get(),
+            self._jar() or "build\\classes", self.java_var.get(),
             " at %s" % self.scale_var.get() if java21 else ", at Windows' own scale (Java 8 has no other)"))
 
     def _choose_jar(self):
         chosen = filedialog.askopenfilename(
             parent=self, title="The jar to launch", filetypes=[("Java archive", "*.jar")],
-            initialdir=os.path.dirname(self.jar_var.get()) or os.path.join(os.path.expanduser("~"), "Downloads"))
+            initialdir=os.path.dirname(self._jar() or "") or os.path.join(os.path.expanduser("~"), "Downloads"))
 
         if chosen:
             self.jar_var.set(os.path.normpath(chosen))
@@ -2728,7 +2756,14 @@ class Triage(tk.Tk):
             return
 
         java21 = self.java_var.get() == "Java 21"
-        jar = self.jar_var.get() or None
+        jar = self._jar()
+
+        if self.jar_var.get() == NEWEST_JAR and not jar:
+            messagebox.showerror("Cannot launch", "There is no TrainControl-<version>-<commit>\\TrainControl.jar in "
+                                 "Downloads.  Choose another source under Tools, Launch from.", parent=self)
+            return
+
+        self._show_launch_choice()
 
         command, note = launch_plan(self._language(), bool(self.regular_var.get()), java21,
                                     dict(SCALES)[self.scale_var.get()], jar)
@@ -2760,7 +2795,8 @@ class Triage(tk.Tk):
 
         try:
             self.process = subprocess.Popen(
-                command, cwd=os.path.dirname(jar) if jar else ROOT, stdout=handle, stderr=subprocess.STDOUT)
+                command, cwd=ROOT if self.jar_var.get() in ("", NEWEST_JAR) else os.path.dirname(jar),
+                stdout=handle, stderr=subprocess.STDOUT)
 
         except Exception as bad:
             handle.close()
@@ -2771,7 +2807,8 @@ class Triage(tk.Tk):
 
         # The commit as of THIS launch: read once when the window opened, it stayed on that commit through every rebuild
         # after it, and a verdict said "Run against commit 4aa7b98d" for a build compiled from a later one (2026-10-03).
-        self.build = git_build()
+        # A jar's is in its folder's name: the project's folder may stand on another.
+        self.build = jar_build(jar) if jar else git_build()
 
         stamp = re.search(r"(?:compiled|built) \d\d \w{3} \d\d:\d\d", note)
 
