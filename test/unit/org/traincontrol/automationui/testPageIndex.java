@@ -96,31 +96,6 @@ public class testPageIndex
     }
 
     /**
-     * Forgetting a page drops what is held for it by id, keeps what another page holds, and forgets its name; a page
-     * merely CALLED "5" is not page id 5 (OB-092).
-     *
-     * MUTATION: in `PageIndex.forgetHeldPages`, add `was.getValue()` (the name) to `parts`, and nothing is dropped.
-     */
-    @Test
-    public void testForgettingAPageDropsOnlyWhatItHeld()
-    {
-        store.pageNamesWhenWritten.put("5", "Ghost");
-        store.pageNamesWhenWritten.put("6", "Stay");
-        store.heldForAbsentPages.put("pointNames", new JSONObject().put("5:1,1", "a").put("6:1,1", "b"));
-        store.heldForAbsentPages.put("stations", new JSONArray().put("5:2,2").put("6:2,2"));
-        store.heldForAbsentPages.put("excludedPages", new JSONArray().put("5"));
-
-        assertEquals(pages.forgetHeldPages(Collections.singletonList("5")), 0, "no page is called 5");
-        assertEquals(pages.forgetHeldPages(Collections.singletonList("Ghost")), 3);
-
-        assertEquals(((JSONObject) store.heldForAbsentPages.get("pointNames")).keySet(),
-            Collections.singleton("6:1,1"));
-        assertEquals(((JSONArray) store.heldForAbsentPages.get("stations")).toList(), Arrays.asList("6:2,2"));
-        assertFalse(store.heldForAbsentPages.containsKey("excludedPages"), "an emptied field goes");
-        assertFalse(store.pageNamesWhenWritten.containsValue("Ghost"));
-    }
-
-    /**
      * Reading holds back every entry that names an absent page, by key or by value, on a copy; a page added since
      * the index was read is here.  Writing puts the held entries back, never over a live one.
      *

@@ -21,8 +21,10 @@ public final class AutonomyRun
 
     // A setup edit a run declined: the file is newer than the running layout until a rebuild replaces it.
     volatile boolean setupEditDeclinedDuringRun;
-    // While the exit's save folds, so its report is logged rather than shown.
+    // While the exit's save folds: its report is logged, not shown.
     boolean savingOnTheWayOut;
+    // Into the one in use, until loaded (OB-843).
+    volatile boolean importing;
     // The configuration a reset forgot while its railway is still loaded.
     String forgottenByTheReset;
 
@@ -84,6 +86,11 @@ public final class AutonomyRun
     public void setSetupEditDeclined(boolean declined)
     {
         setupEditDeclinedDuringRun = declined;
+    }
+
+    public boolean isImporting()
+    {
+        return importing;
     }
 
     public void setSavingOnTheWayOut(boolean saving)

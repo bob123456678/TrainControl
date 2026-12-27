@@ -133,7 +133,7 @@ final class ConditionTable extends HandledTable
     @Override
     boolean handlesWork()
     {
-        return !window.locked && window.conditionsEditable;
+        return !window.locked;
     }
 
     @Override
@@ -310,8 +310,8 @@ final class ConditionTable extends HandledTable
             int at = rowOf(line);
 
             if (at < 0 || column == HANDLE) return "";
-            if (column == TRASH) return window.conditionsEditable ? DELETE_ROW : "";
-            if (column == COPY) return window.conditionsEditable ? COPY_ROW : "";
+            if (column == TRASH) return window.locked ? "" : DELETE_ROW;
+            if (column == COPY) return window.locked ? "" : COPY_ROW;
 
             ConditionOutline.Row row = rows.get(at);
             CommandRow term = window.asShown(CommandRow.of(row.getCommand()));
@@ -337,7 +337,7 @@ final class ConditionTable extends HandledTable
         {
             int at = rowOf(line);
 
-            if (!window.conditionsEditable || at < 0 || column == HANDLE || isMark(column)) return false;
+            if (window.locked || at < 0 || column == HANDLE || isMark(column)) return false;
 
             // As shown, not stored (asShown): a cell whose editability is decided from another kind than the one on
             // screen argues with itself.
@@ -674,8 +674,8 @@ final class ConditionTable extends HandledTable
         ConditionOutline.Problem problem = problemOf(group);
 
         caption.setText(captionText(wordOf(group)));
-        caption.setEnabled(window.conditionsEditable);
-        caption.setForeground(problem != null ? WRONG : window.conditionsEditable ? Color.BLACK : Color.GRAY);
+        caption.setEnabled(!window.locked);
+        caption.setForeground(problem != null ? WRONG : window.locked ? Color.GRAY : Color.BLACK);
         caption.setIcon(problem == null ? null : RowIcons.warning(14));
         caption.setToolTipText(problem == null ? null : "<html><p style='width:300px'>" + marked(I18n.t(problem == ConditionOutline.Problem.DISAGREES
                 ? "route.ui.conditionWordDisagrees" : "route.ui.conditionWordJoinsNothing")) + "</p></html>");
@@ -900,7 +900,7 @@ final class ConditionTable extends HandledTable
      */
     void dropInto(Set<Integer> moving, ConditionOutline.Group group, int at)
     {
-        if (window.locked || !window.conditionsEditable) return;
+        if (window.locked) return;
 
         List<ConditionOutline.Row> before = new ArrayList<>(rows);
         List<RouteCommand> moved = commandsOf(moving);
@@ -961,7 +961,7 @@ final class ConditionTable extends HandledTable
      */
     void reword(ConditionOutline.Group group, ConditionOutline.Joiner word)
     {
-        if (window.locked || !window.conditionsEditable) return;
+        if (window.locked) return;
 
         List<ConditionOutline.Row> before = new ArrayList<>(rows);
         List<RouteCommand> inside = commandsOf(group.getConditions());
@@ -991,13 +991,13 @@ final class ConditionTable extends HandledTable
     /** Whether Group Selected applies (OB-396); `ConditionOutline.canGroup` holds the rule. */
     boolean canGroupSelected()
     {
-        return !window.locked && window.conditionsEditable && ConditionOutline.canGroup(rows, chosenRows());
+        return !window.locked && ConditionOutline.canGroup(rows, chosenRows());
     }
 
     /** Whether Ungroup applies (OB-396): a selected condition is inside a nested group. */
     boolean canUngroupSelected()
     {
-        return !window.locked && window.conditionsEditable && !ConditionOutline.ungroupables(rows, chosenRows()).isEmpty();
+        return !window.locked && !ConditionOutline.ungroupables(rows, chosenRows()).isEmpty();
     }
 
     void groupSelected()
@@ -1013,7 +1013,7 @@ final class ConditionTable extends HandledTable
     /** Whether Split Here applies (OB-396); `ConditionOutline.canSplit` holds the rule. */
     boolean canSplitHere()
     {
-        return !window.locked && window.conditionsEditable && ConditionOutline.canSplit(rows, chosenRows());
+        return !window.locked && ConditionOutline.canSplit(rows, chosenRows());
     }
 
     /** Split Here (OB-396): the selected condition's group cut just above it, the condition kept selected. */
@@ -1128,7 +1128,7 @@ final class ConditionTable extends HandledTable
     @Override
     void duplicateRows(SortedSet<Integer> chosen)
     {
-        if (window.locked || !window.conditionsEditable) return;
+        if (window.locked) return;
 
         List<ConditionOutline.Row> before = new ArrayList<>(rows);
         List<RouteCommand> copies = new ArrayList<>();
@@ -1296,7 +1296,7 @@ final class ConditionTable extends HandledTable
     @Override
     boolean canShiftChosen(int by)
     {
-        return !window.locked && window.conditionsEditable && ConditionOutline.movedTogether(rows, chosenRows(), by) != null;
+        return !window.locked && ConditionOutline.movedTogether(rows, chosenRows(), by) != null;
     }
 
     /** The outline before each edit, for Undo (FR-161). */

@@ -4,13 +4,14 @@ import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.ConditionOutline;
 import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.ThreeWaySwitch;
 
 /**
- * The two cases tested rather than run by hand, MT-003 and MT-004: a route surviving the trip through the editor
- * (rendered to text on the way in, parsed back on the way out) in two shapes that got lost on that trip before.
+ * The two cases tested rather than run by hand, MT-003 and MT-004: a route surviving the trip through the editor (a
+ * condition as an outline and back) in two shapes that got lost on that trip before.
  * `testRouteRoundTrip` covers the trip in general; these two shapes are not in it.
  *
  * @author Adam
@@ -21,67 +22,40 @@ public class testRouteEditorRoundTripCases
 
     /**
      * A condition that BEGINS with a bracket comes back whole (MT-003), not as its first part alone.
+     *
+     * MUTATION: in `ConditionOutline.toExpression`, read from the first row's depth, and everything after the bracket
+     * is dropped.
      */
     @Test
-    public void testAConditionStartingWithABracketSurvives() throws Exception
+    public void testAConditionStartingWithABracketSurvives()
     {
-        // Built from objects and rendered, not hand-written: the text form is the editor's business, and inventing it
-        // here would pin a spelling rather than its behavior.
-        NodeExpression bracketed = new org.traincontrol.base.NodeGroup(java.util.Collections.<NodeExpression>singletonList(
-            new org.traincontrol.base.NodeOr(feedback(1, true), feedback(2, true))));
-
-        NodeExpression whole = new org.traincontrol.base.NodeAnd(bracketed, feedback(3, false));
-
-        String text = NodeExpression.toTextRepresentation(whole, null);
-
-        assertTrue(text.trim().startsWith("("),
-            "this test is about a condition that BEGINS with a bracket, and the rendered form does "
-            + "not: " + text);
-
-        NodeExpression parsed = NodeExpression.fromTextRepresentation(text, null);
-
-        assertNotNull(parsed, "the condition did not parse at all: " + text);
-
-        List<RouteCommand> parts = NodeExpression.toList(parsed);
-
-        assertEquals(parts.size(), 3,
-            "a bracketed pair AND a third term is three conditions - getting fewer is the MT-003 "
-            + "defect, where everything after the closing bracket was dropped. Got: " + parts);
-
-        // And back out again, the half that runs when the editor saves
-        String again = NodeExpression.toTextRepresentation(parsed, null);
-
-        NodeExpression reparsed = NodeExpression.fromTextRepresentation(again, null);
-
-        assertNotNull(reparsed, "what the editor writes back does not parse: " + again);
-
-        assertEquals(NodeExpression.toList(reparsed).size(), parts.size(),
-            "the condition lost a term on the way back out. Wrote: " + again);
+        comesBackWhole(new org.traincontrol.base.NodeAnd(eitherOf(1, 2), feedback(3, false)));
     }
 
     /**
      * And the same condition with the bracket in the MIDDLE, which always worked: here so that a failure above can be
-     * read (both fail, the parser is broken generally; only the one above fails, it is the leading bracket).
+     * read (both fail, the outline is broken generally; only the one above fails, it is the leading bracket).
      */
     @Test
-    public void testABracketInTheMiddleAlsoSurvives() throws Exception
+    public void testABracketInTheMiddleAlsoSurvives()
     {
-        NodeExpression bracketed = new org.traincontrol.base.NodeGroup(java.util.Collections.<NodeExpression>singletonList(
-            new org.traincontrol.base.NodeOr(feedback(1, true), feedback(2, true))));
+        comesBackWhole(new org.traincontrol.base.NodeAnd(feedback(3, false), eitherOf(1, 2)));
+    }
 
-        NodeExpression whole = new org.traincontrol.base.NodeAnd(feedback(3, false), bracketed);
+    /** Through the editor's own rows and back, as opening and saving a route does. */
+    private static void comesBackWhole(NodeExpression condition)
+    {
+        assertEquals(ConditionOutline.toExpression(ConditionOutline.of(condition)), condition);
+    }
 
-        String text = NodeExpression.toTextRepresentation(whole, null);
-
-        NodeExpression parsed = NodeExpression.fromTextRepresentation(text, null);
-
-        assertNotNull(parsed, "the condition did not parse: " + text);
-
-        assertEquals(NodeExpression.toList(parsed).size(), 3, "three conditions: " + text);
+    private static NodeExpression eitherOf(int one, int other)
+    {
+        return new org.traincontrol.base.NodeGroup(java.util.Collections.<NodeExpression>singletonList(
+            new org.traincontrol.base.NodeOr(feedback(one, true), feedback(other, true))));
     }
 
     /** One feedback condition, as the editor would build it. */
-    private NodeExpression feedback(int address, boolean occupied)
+    private static NodeExpression feedback(int address, boolean occupied)
     {
         return new org.traincontrol.base.NodeRouteCommand(
             RouteCommand.RouteCommandFeedback(address, occupied));

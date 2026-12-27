@@ -3262,7 +3262,7 @@ public class testTheImportDoorReadsAnOldFile
                     assertFalse(said.stream().anyMatch(message -> message.startsWith(opening)), "an import that was not"
                         + " saved said it was made: " + said);
 
-                    assertEquals(said.stream().filter(message -> message.contains(setup.getName())).count(), 1L,
+                    assertEquals(said.stream().filter(I18n.t("layout.ui.infoSetupKeptUntilSaved")::equals).count(), 1L,
                         "the failed save was not said once: " + said);
 
                     assertTrue(ui.getAutonomySession().getStore().getConfigurationNames().contains(name), "the import"

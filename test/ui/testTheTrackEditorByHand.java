@@ -1365,7 +1365,8 @@ public class testTheTrackEditorByHand
      * undone fails; one place per square, and the one built over
      * twice does.  In `LayoutEditorSelection.delete`, always let go, and those deleting another fail (OB-829); never, and
      * "itself deleted" and "a copy" do; keep a group whether or not it was cut, and "a group copied" does; keep
-     * one whose cut was pasted, and "a group cut and pasted" does.
+     * one whose cut was pasted, and "a group cut and pasted" does.  Let go in `editText` or `editAddress` whatever is held,
+     * and those editing another fail (OB-842); in `letGoUnlessCut` keep every cut piece, and "its own text edited" does.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
     public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
@@ -1385,8 +1386,10 @@ public class testTheTrackEditorByHand
 
             play(editor, Arrays.copyOf(each, each.length - 1));
 
-            // A shift up or left takes away what stood on the line it was asked on, a delete elsewhere its piece
-            if (steps.startsWith("cut 7,3, shiftLeft") || steps.contains("delete 0,3") || steps.contains("pick 0,3")) all = pieces(editor);
+            // A shift up or left takes away what stood on the line it was asked on, a delete elsewhere its piece; an address
+            // edited is another piece here
+            if (steps.startsWith("cut 7,3, shiftLeft") || steps.contains("delete 0,3") || steps.contains("pick 0,3")
+                || steps.contains("address")) all = pieces(editor);
 
             play(editor, each[each.length - 1]);
 
@@ -1437,17 +1440,23 @@ public class testTheTrackEditorByHand
             rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
         }
 
-        // A Delete elsewhere (OB-829)
-        for (String[] row : new String[][] {{"another deleted", "cut 7,3, delete 0,3, paste 12,9"},
-            {"another deleted, undone and redone", "cut 7,3, delete 0,3, undo, redo, paste 12,9"},
-            {"others picked and deleted", "cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9"},
-            {"a copy, another deleted: let go", "cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9"},
-            {"a group copied and deleted: let go", "cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9"},
-            {"a group cut and pasted, another deleted: let go", "pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8"}})
+        // A Delete elsewhere (OB-829), and a text or an address edited elsewhere (OB-842)
+        for (String row : new String[] {"another deleted / cut 7,3, delete 0,3, paste 12,9",
+            "another deleted, undone and redone / cut 7,3, delete 0,3, undo, redo, paste 12,9",
+            "others picked and deleted / cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9",
+            "a copy, another deleted: let go / cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9",
+            "a group copied and deleted: let go / cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9",
+            "a group cut and pasted, another deleted: let go / pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8",
+            "another's text edited / cut 7,3, text 4,3, paste 12,9",
+            "another's address edited / cut 7,3, address 5,3 51, paste 12,9",
+            "a group, another's text edited / pick 7,3, pick 8,3, cut, text 4,3, paste 12,9",
+            "a copy, another's text edited: let go / cut 7,3, paste 12,9, copy 5,3, text 4,3, paste 10,9",
+            "a group cut and pasted, another's text edited: let go / pick 7,3, pick 8,3, cut, paste 12,9, text 4,3, paste 10,8"})
         {
-            rows.add(new Object[] {row[0], 12, 9, row[1]});
+            rows.add(new Object[] {row.split(" / ")[0], 12, 9, row.split(" / ")[1]});
         }
         rows.add(new Object[] {"itself deleted, undone: let go", 7, 3, "cut 7,3, delete 7,3, undo, paste 13,10"});
+        rows.add(new Object[] {"its own text edited: let go", 7, 3, "cut 7,3, text 7,3, paste 13,10"});
 
         return rows.toArray(new Object[0][]);
     }
@@ -2115,7 +2124,8 @@ public class testTheTrackEditorByHand
 
     /**
      * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
-     * delete, escape), a click, a shift-click (pick), a drag, + or -, or one of the four shifts from a square's menu.
+     * delete, escape), a click, a shift-click (pick), a drag, + or -, one of the four shifts from a square's menu, a text
+     * typed after Control+T, or an address from the square's menu.
      */
     private static void play(LayoutEditor editor, String... steps) throws Exception
     {
@@ -2132,6 +2142,20 @@ public class testTheTrackEditorByHand
             }
             else if (words[0].equals("+") || words[0].equals("-")) Components.press(Components.withText(editor, words[0]));
             else if (words[0].equals("fill")) Components.onTheEventThread(editor::fillSelection);
+            else if (words[0].equals("address"))
+            {
+                editAddress(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), words[2], null);
+            }
+            else if (words[0].equals("text"))
+            {
+                Mouse.enter(on);
+
+                try (Answering answering = Answering.start(asked -> Answering.type("Up Line")))
+                {
+                    key(editor, KeyEvent.VK_T, true);
+                    assertTrue(answering.awaitAsked(1, 10000), "Control+T asked nothing");
+                }
+            }
             else if (words[0].equals("click")) Mouse.click(on);
             else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
             else if (words[0].equals("drag"))

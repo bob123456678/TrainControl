@@ -113,7 +113,6 @@ import javax.swing.ListModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.MatteBorder;
-import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
@@ -2447,10 +2446,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void autonomyLoadedFromDiagram(String name, boolean resumed)
     {
-        // Which configuration the running railway's state belongs to, for exit and the findings; first, as the railway
-        // already runs it whatever below throws (OB-510).
-        autonomyLifecycle.run().setActiveConfiguration(name);
-
         this.routeListPanel.refreshRouteList();
 
         // Interactive loads only: the stop is for choosing a different railway, not for an edit to the running setup,
@@ -4193,23 +4188,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
          
         if (this.numLocMappings > 1)
         {
-            if (this.locMappingNumber == 1)
-            {
-                this.PrevLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.PrevLocMapping.setEnabled(true);
-            }
-
-            if (this.locMappingNumber == this.numLocMappings)
-            {
-                this.NextLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.NextLocMapping.setEnabled(true);
-            }
+            this.PrevLocMapping.setEnabled(this.locMappingNumber != 1);
+            this.NextLocMapping.setEnabled(this.locMappingNumber != this.numLocMappings);
             
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
@@ -4940,6 +4920,74 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.connectingNotice.takeTheKeyboard();
 
         letTheWholeWindowDriveTrains();
+
+        saveIfTheSessionEnds(true);
+    }
+
+    /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
+    private volatile Thread sessionEnd;
+
+    /** Whether the session's end saves what a close does (OB-843); not once a restore writes. */
+    @Override
+    public void saveIfTheSessionEnds(boolean saves)
+    {
+        final Thread was = this.sessionEnd;
+
+        this.sessionEnd = saves && !this.model.isSimulation() ? new Thread(this::saveAsTheSessionEnds) : null;
+
+        try
+        {
+            if (was != null) Runtime.getRuntime().removeShutdownHook(was);
+            if (this.sessionEnd != null) Runtime.getRuntime().addShutdownHook(this.sessionEnd);
+        }
+        catch (IllegalStateException theHookRuns)
+        {
+            // It asks `sessionEnd` itself
+        }
+    }
+
+    /** Saves what closing the window does, asking nothing, 3 seconds at most; a running railway as Unload folds it. */
+    private void saveAsTheSessionEnds()
+    {
+        final java.util.concurrent.FutureTask<Void> save = new java.util.concurrent.FutureTask<>(() ->
+        {
+            if (this.sessionEnd == null) return;
+
+            final boolean databaseSaved = this.model.saveState(false) == null;
+
+            saveState(false, false);
+
+            // The setup stays as it is on disk under an open editor, with its note, and as an import saved it
+            if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0 || autonomyLifecycle.run().isImporting()) return;
+
+            autonomyLifecycle.run().setSavingOnTheWayOut(true);
+            captureRunningLayout(true);
+            autonomyLifecycle.writeRenamesBeforeExit(null, databaseSaved);
+        }, null);
+
+        SwingUtilities.invokeLater(save);
+
+        try
+        {
+            try
+            {
+                save.get(1, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (java.util.concurrent.TimeoutException unanswered)
+            {
+                // Java takes its windows down meanwhile, and an event thread caught in a paint never comes back.  A task
+                // the event thread has begun is not run twice.
+                final Thread here = new Thread(save);
+
+                here.setDaemon(true);
+                here.start();
+                save.get(2, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        }
+        catch (Exception e)
+        {
+            this.model.log(e);
+        }
     }
 
     /** The hourglass an empty diagram shows while the build waits for its pictures (OB-467).  Event thread only. */
@@ -6948,12 +6996,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 this.Forward.setSelected(false);
                             }
 
-                            for (int i = 0; i < this.activeLoc.getNumF(); i++)
-                            {
-                                this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
-                            }
-
-                            for (int i = this.activeLoc.getNumF(); i < NUM_FN; i++)
+                            for (int i = 0; i < NUM_FN; i++)
                             {
                                 this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
                             }
@@ -13482,15 +13525,21 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             System.exit(0);
         }
 
-        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357)
-        if ((autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
-                && !this.model.getAutoLayout().isRunning())
-            this.model.getAutoLayout().runs().stopGracefully();
+        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357);
+        // where TrainControl stays open after all, that is said (OB-844)
+        final boolean startDropped = (autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
+                && !this.model.getAutoLayout().isRunning();
+        if (startDropped) this.model.getAutoLayout().runs().stopGracefully();
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
         // writes the discarded work, as a Save does not clear `canUndo()`.  Cancel cancels the exit.
-        if (!editorWindows.everyOpenWindowMaySettle()) return;
+        if (!editorWindows.everyOpenWindowMaySettle())
+        {
+            if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
+
+            return;
+        }
 
         // Trains first, and not conditional on the autosave setting: a guard that stops a railway must not be one
         // hidden checkbox away from not running.
@@ -13557,6 +13606,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 JOptionPane.showMessageDialog(this, I18n.f("ui.update.errorCannotStart",
                     String.valueOf(e.getMessage()), update.download.getName()));
+
+                if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
 
                 return;
             }
@@ -16189,6 +16240,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void dispose()
     {
         this.disposed = true;
+        saveIfTheSessionEnds(false);
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
         if (selector != null) selector.dispose();
@@ -17197,21 +17249,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             Preference.LAST_USED_FOLDER.text()
         );
         
-        if ("json".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.jsonFile"), "json");
-            fc.setFileFilter(filter);
-        }
-        else if ("csv".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.csvFile"), "csv");
-            fc.setFileFilter(filter);
-        }
-        else if ("txt".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.textFile"), "txt");
-            fc.setFileFilter(filter);
-        }
+        String kind = "json".equals(extension) ? "ui.jsonFile" : "csv".equals(extension) ? "ui.csvFile"
+            : "txt".equals(extension) ? "ui.textFile" : null;
+
+        if (kind != null) fc.setFileFilter(new FileNameExtensionFilter(I18n.t(kind), extension));
         
         return fc;        
     }

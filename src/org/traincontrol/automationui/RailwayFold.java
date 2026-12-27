@@ -142,7 +142,7 @@ public final class RailwayFold
                 if (lifted.contains(AutonomySession.nameOfPlacedLocomotive(extras.opt("loc"))))
                     for (String key : PLACEMENT_KEYS) extras.remove(key);
                 // The facing: the copy's own where the railway says, else the naming's.
-                TilePorts.Side facing = SessionEdits.sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
+                TilePorts.Side facing = AutonomySession.sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
 
                 if (facing == null && tile.equals(tilesByName.get(point.optString("name"))))
                 {

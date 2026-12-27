@@ -781,6 +781,7 @@
         <test-one-class class="testAHeldFileKeepsThePagesSettings"/>
         <test-one-class class="testTheLogDuringARun"/>
         <test-one-class class="testStartingWithThePowerOff"/>
+        <test-one-class class="testTheSessionsEndSavesWhatAClosingDoes"/>
         <test-one-class class="testTheDiagramDoesItsWorkOnce"/>
         <test-one-class class="testTheFacingInLocomotiveSettings"/>
     </target>

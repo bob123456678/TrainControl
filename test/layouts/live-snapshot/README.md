@@ -200,5 +200,6 @@ not fix it. Name the square.
 - `ui.testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont`
 - `ui.testTheDiagramMenuOpensAtOnce`
 - `ui.testAHeldFileKeepsThePagesSettings`
+- `ui.testTheSessionsEndSavesWhatAClosingDoes`
 - `ui.testTheDiagramDoesItsWorkOnce`
 - `ui.testTheFacingInLocomotiveSettings`

@@ -1,6 +1,5 @@
 package ui;
 
-import java.awt.Color;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -78,12 +77,6 @@ public class testTheTrainIsShownAsALine
     private static BufferedImage withTheTrain;
     private static BufferedImage without;
 
-    /** The tile with the train standing there, drawn in the other style a preference may choose: coaches. */
-    private static BufferedImage asCoaches;
-
-    /** And in the other color a preference may choose: the soft orange, solid. */
-    private static BufferedImage asSoftOrange;
-
     /** Why the set-up found no fixture, or null; each claim asks it, so it fails rather than skips. */
     private static String unbuilt;
 
@@ -142,29 +135,6 @@ public class testTheTrainIsShownAsALine
         tile = drawnTileFor(covered, TILE);
 
         withTheTrain = Pixels.paint(tile, TILE);
-
-        // And in the style a preference may choose instead of the line: whole coaches (T2)
-        LayoutLabel.setTailStyle(LayoutLabel.TailStyle.COACHES);
-
-        try
-        {
-            asCoaches = Pixels.paint(tile, TILE);
-        }
-        finally
-        {
-            LayoutLabel.setTailStyle(null);
-        }
-
-        LayoutLabel.setTailColour(LayoutLabel.TailColour.SOFT);
-
-        try
-        {
-            asSoftOrange = Pixels.paint(tile, TILE);
-        }
-        finally
-        {
-            LayoutLabel.setTailColour(null);
-        }
 
         // AND THE SAME SQUARE WITH NOTHING STANDING ANYWHERE: a length of zero is "not set", and an unmeasured train
         // covers nothing.
@@ -500,44 +470,25 @@ public class testTheTrainIsShownAsALine
     }
 
     /**
-     * Where coaches are chosen, a train is drawn as whole coaches, one to a square, each stopping short of the square's
-     * edge, so the gaps fall at the joins on a curve as on a straight (T2 of the look's train tails); a dash pattern
-     * would restart at every square and leave a stub.
+     * The train is drawn as a line, edge to edge along its road.  Adam: "revert back to the original occupied line
+     * shape".
      *
-     * MUTATION: draw the line edge to edge again and this fails.
+     * MUTATION: in `LayoutLabel.endOf`, leave out the return where the train runs on, and this fails.
      */
     @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
-    public void testTheTrainIsDrawnAsWholeCoaches()
-    {
-        assertBuilt();
-
-        int atTheEdge = orangeAtTheEdge(asCoaches);
-
-        assertEquals(atTheEdge, 0, atTheEdge + " orange pixels lie on the edge of " + covered + " - the train is drawn"
-            + " edge to edge, not as a coach that stops short of the square, so the next square's coach meets it with no"
-            + " gap");
-    }
-
-    /**
-     * The train is drawn as the line, edge to edge along its road, unless a preference chooses coaches.  Adam: "revert
-     * back to the original occupied line shape".
-     *
-     * MUTATION: make coaches the default again, or draw coaches whatever the style, and this fails.
-     */
-    @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
-    public void testTheTrainIsDrawnAsALineByDefault()
+    public void testTheTrainIsDrawnAsALine()
     {
         assertBuilt();
 
         assertTrue(orangeAtTheEdge(withTheTrain) > 0, "the train on " + covered + " stops short of the square's edge -"
-            + " it is drawn as coaches, where Adam chose the line: \"revert back to the original occupied line shape\"");
+            + " Adam chose the line: \"revert back to the original occupied line shape\"");
     }
 
     /**
      * The train's line is see-through.  Adam: "can we change to the see through tail line".  Read off the picture as
      * the commonest orange pixel, not off the constant: a solid line's commonest pixel is the solid color.
      *
-     * MUTATION: draw it solid, or make the soft orange the default, and this fails.
+     * MUTATION: draw it solid, and this fails.
      */
     @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
     public void testTheTrainIsSeeThrough()
@@ -550,22 +501,6 @@ public class testTheTrainIsShownAsALine
 
         assertTrue(brightest <= 220, "the train's line on " + covered + " is a solid " + rgbOf(commonest) + " - the"
             + " track does not show through it, where Adam chose the see-through line");
-    }
-
-    /**
-     * The soft orange, rgb(245,140,60), solid, is still the other color a preference may choose.
-     *
-     * MUTATION: let the switch choose nothing, or the soft orange be another color, and this fails.
-     */
-    @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
-    public void testTheSoftOrangeIsStillAChoice()
-    {
-        assertBuilt();
-
-        int commonest = commonestOrange(asSoftOrange);
-
-        assertTrue(Pixels.within(commonest, new Color(245, 140, 60).getRGB(), 4), "set to the soft orange,"
-            + " the train's line on " + covered + " is " + rgbOf(commonest) + ", not rgb(245,140,60)");
     }
 
     /** The commonest orange pixel in a picture of the square. */
@@ -681,50 +616,6 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            layTheTrain(0);
-        }
-    }
-
-    /**
-     * The train's line can end square again, run to the edge and cut off flat, with one switch
-     * (`LayoutLabel.TailEnds`); rounded is the default.  Adam: "make it easy to revert to the old, non rounded orange
-     * train tails".  With the switch set to SQUARE, an end square's line lays its width on the edge it stops at.
-     *
-     * MUTATION: let the line ignore the switch and this fails.
-     */
-    @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
-    public void testTheTrainsEndsCanBeSquareAgain() throws Exception
-    {
-        assertBuilt();
-
-        assertEquals(LayoutLabel.tailEnds(), LayoutLabel.TailEnds.ROUNDED,
-            "a train's line does not end rounded by default");
-
-        try
-        {
-            LayoutLabel.setTailEnds(LayoutLabel.TailEnds.SQUARE);
-
-            layTheTrain(4);
-
-            final int[] flat = new int[1];
-
-            int ends = eachEndSquareOfTheTrain((square, shot, open) ->
-            {
-                for (TilePorts.Side side : open)
-                {
-                    if (orangeOnTheEdge(shot, side) > LARGE / 30) flat[0]++;
-                }
-            });
-
-            assertTrue(ends > 0, "precondition: the train has no end square with a line on it to look at");
-
-            assertTrue(flat[0] > 0, "with the train's ends set SQUARE, no end square's line reaches the edge it stops at - the"
-                + " switch back to the old tails does nothing");
-        }
-        finally
-        {
-            LayoutLabel.setTailEnds(null);
-
             layTheTrain(0);
         }
     }

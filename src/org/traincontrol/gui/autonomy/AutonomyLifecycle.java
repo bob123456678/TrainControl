@@ -475,9 +475,14 @@ public final class AutonomyLifecycle
 
         // What the last save could not write is tried once more, else kept as it is now, and said (OB-777): posted twice,
         // to come after what a page edit's refresh posts, its editor's return with it
-        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved()
-            && !run.autonomySession.saveQuietly())
+        try
         {
+            if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved())
+                run.autonomySession.saveWithoutReconciling();
+        }
+        catch (java.io.IOException e)
+        {
+            ui.getModel().log(e);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> warn(ui.openLayoutEditorWindow(),
                 I18n.t("layout.ui.infoSetupKeptUntilSaved"))));
         }
@@ -853,7 +858,7 @@ public final class AutonomyLifecycle
         return I18n.f(quoted.size() == 1 ? "autosetup.ui.setupNamed" : "autosetup.ui.setupsNamed",
             I18n.andJoined(quoted));
     }
-    /** At exit, writes once more what is still unwritten of the setups; while some is, asks Retry or Exit Anyway. */
+    /** At exit, writes what the setups owe; while some is left, asks Retry or Exit Anyway, or logs it (c null). */
     public void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
         String path = ui.localLayoutPath();
@@ -884,7 +889,7 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
-            sayWhoseFilesWon();
+            if (c != null) sayWhoseFilesWon();
             Map<File, String> left = SetupRepairs.renamesLacking(lacking, WrappingOptionPaneUI::names);
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
@@ -892,6 +897,11 @@ public final class AutonomyLifecycle
             // And the files a save could not write (OB-777)
             List<File> pages = SetupRepairs.unsavedFiles(lacking);
             if (left.isEmpty() && routes.isEmpty() && pages.isEmpty()) return;
+            if (c == null)
+            {
+                logDroppedAtExit(routes);
+                return;
+            }
             // Each kind's advice, said once when they share it: gone only when none of its files is there
             boolean gone = left.keySet().stream().noneMatch(File::exists);
             List<String> files = new ArrayList<>(routes);

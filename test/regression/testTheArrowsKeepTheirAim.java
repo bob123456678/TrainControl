@@ -11,14 +11,13 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
-import support.Trees;
 
 /**
  * An arrow on the diagram points at the same page after the page list changes.  A link tile holds a POSITION in the
  * name-sorted page list (Adam: "let's make artikel be the sorted index of the page"), so adding, renaming,
  * duplicating, deleting or combining a page changes what every arrow means, and
- * `LayoutDiagram.writeIndexAndKeepLinksAimed` re-aims them.  Four of the five gestures hand over a list that is not
- * sorted, so it is driven at `writeIndexAndKeepLinksAimed` directly.
+ * `LayoutDiagram.repointLinksForNewOrder` re-aims them.  Four of the five gestures hand over a list that is not sorted,
+ * so it is driven at `repointLinksForNewOrder` directly.
  */
 public class testTheArrowsKeepTheirAim
 {
@@ -164,54 +163,40 @@ public class testTheArrowsKeepTheirAim
     private static Aimed repoint(List<String> was, List<String> now, Map<String, String> renamed,
         int pointsAt) throws Exception
     {
-        File folder = java.nio.file.Files.createTempDirectory("tc-arrows").toFile();
+        List<LayoutDiagram> pages = new ArrayList<>();
 
-        try
+        for (String name : was)
         {
-            File config = new File(folder, "config");
-
-            assertTrue(config.mkdirs(), "precondition: the config folder has to be made");
-
-            List<LayoutDiagram> pages = new ArrayList<>();
-
-            for (String name : was)
-            {
-                pages.add(new LayoutDiagram(name, 4, 4, null, null));
-            }
-
-            // The arrow goes on the FIRST page, and points where the caller said.
-            LayoutDiagram main = pages.get(0);
-
-            main.addComponent(LayoutDiagramComponent.componentType.LINK, 1, 1, 0, 0,
-                Math.max(pointsAt, 0), pointsAt, null, null);
-
-            LayoutDiagramComponent tile = main.getComponent(1, 1);
-
-            tile.setLinkedPageIndex(pointsAt);
-
-            assertEquals(tile.getRawAddress(), pointsAt, "precondition: the arrow starts where it says");
-
-            LayoutDiagram.writeIndexAndKeepLinksAimed(folder.getAbsolutePath(), now, renamed, 0, null,
-                pages);
-
-            Aimed out = new Aimed();
-
-            out.tile = tile;
-            out.raw = tile.getRawAddress();
-
-            // Resolved through the list a link's number actually indexes into, which is the sorted one.
-            List<String> sorted = new ArrayList<>(now);
-
-            java.util.Collections.sort(sorted);
-
-            out.destination = out.raw >= 0 && out.raw < sorted.size() ? sorted.get(out.raw) : "(nothing)";
-
-            return out;
+            pages.add(new LayoutDiagram(name, 4, 4, null, null));
         }
-        finally
-        {
-            Trees.delete(folder);
-        }
+
+        // The arrow goes on the FIRST page, and points where the caller said.
+        LayoutDiagram main = pages.get(0);
+
+        main.addComponent(LayoutDiagramComponent.componentType.LINK, 1, 1, 0, 0,
+            Math.max(pointsAt, 0), pointsAt, null, null);
+
+        LayoutDiagramComponent tile = main.getComponent(1, 1);
+
+        tile.setLinkedPageIndex(pointsAt);
+
+        assertEquals(tile.getRawAddress(), pointsAt, "precondition: the arrow starts where it says");
+
+        LayoutDiagram.repointLinksForNewOrder(pages, now, renamed);
+
+        Aimed out = new Aimed();
+
+        out.tile = tile;
+        out.raw = tile.getRawAddress();
+
+        // Resolved through the list a link's number actually indexes into, which is the sorted one.
+        List<String> sorted = new ArrayList<>(now);
+
+        java.util.Collections.sort(sorted);
+
+        out.destination = out.raw >= 0 && out.raw < sorted.size() ? sorted.get(out.raw) : "(nothing)";
+
+        return out;
     }
 
     /**

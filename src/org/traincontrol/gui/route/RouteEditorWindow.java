@@ -126,10 +126,8 @@ public class RouteEditorWindow extends JFrame
     private final CommandTable commands = new CommandTable(this);
     private final ConditionTable conditions = new ConditionTable(this);
 
-    /** The condition expression as loaded, kept when the rows cannot express it. */
+    /** The condition expression as loaded, which a locked route is read and tested by. */
     private NodeExpression conditionsAsFound;
-
-    boolean conditionsEditable = true;
 
     /** Whether this route came from the Central Station, and so may be read but not changed. */
     boolean locked = false;
@@ -1155,7 +1153,7 @@ public class RouteEditorWindow extends JFrame
     {
         if (addConditionButton == null) return;
 
-        refreshActions(conditionActions, !locked && conditionsEditable, addConditionButton, undoButton, redoButton,
+        refreshActions(conditionActions, !locked, addConditionButton, undoButton, redoButton,
             conditions);
         groupButton.setEnabled(conditions.canGroupSelected());
         ungroupButton.setEnabled(conditions.canUngroupSelected());
@@ -1514,9 +1512,6 @@ public class RouteEditorWindow extends JFrame
 
         if (capturingIntoConditions())
         {
-            // A bracketed condition list is read-only, and Save would throw an append away.
-            if (!conditionsEditable) return;
-
             // Joined by the word of the last condition's level, as Add Condition joins one
             conditions.append(parsed);
 
@@ -1770,7 +1765,7 @@ public class RouteEditorWindow extends JFrame
         readsAs.setText(readingOfTheConditions());
 
         // Shown for one condition or more; with none, the table sits right under the heading
-        boolean reading = !conditionsEditable || conditionCount() > 0;
+        boolean reading = locked || conditionCount() > 0;
 
         if (readsAs.isVisible() != reading)
         {
@@ -1781,7 +1776,7 @@ public class RouteEditorWindow extends JFrame
 
         // Checked only when the route fires itself; a route run by hand ignores its conditions.
         unasked.setVisible(!enabledBox.isSelected()
-            && (conditionsEditable ? conditionCount() > 0 : conditionsAsFound != null));
+            && (locked ? conditionsAsFound != null : conditionCount() > 0));
     }
 
     /** Whether the conditions' warning is showing: there are conditions and Automatically Fire is off. */
@@ -1793,7 +1788,7 @@ public class RouteEditorWindow extends JFrame
     /** How the conditions read, in words, as `updateReadsAs` shows them above the warning when there is one. */
     private String readingOfTheConditions()
     {
-        if (!conditionsEditable)
+        if (locked)
         {
             String text = conditionsAsFound == null ? ""
                 : NodeExpression.toTextRepresentation(conditionsAsFound,
@@ -2198,7 +2193,7 @@ public class RouteEditorWindow extends JFrame
         if (locked) return;
 
         if (table == commands) commands.addRow();
-        else if (conditionsEditable) conditions.addRow();
+        else conditions.addRow();
     }
 
     /**
@@ -2239,9 +2234,6 @@ public class RouteEditorWindow extends JFrame
 
         commands.setEnabled(false);
         conditions.setEnabled(false);
-
-        // The marks in the rows go with it: a trash can that declines reads as a fault rather than a rule.
-        conditionsEditable = false;
 
         if (saveButton != null) saveButton.setEnabled(false);
 
@@ -2417,7 +2409,7 @@ public class RouteEditorWindow extends JFrame
         // A level that disagrees with itself means two things at once; saving would pick one quietly.
         if (conditions.hasProblems()) wrong.add(I18n.t("route.ui.frameLogicDisagrees"));
 
-        if (conditionsEditable)
+        if (!locked)
         {
             int line = 0;
 
@@ -2777,8 +2769,7 @@ public class RouteEditorWindow extends JFrame
         // trace.
         try
         {
-            conditions = conditionsEditable
-                ? ConditionOutline.toExpression(this.conditions.rows) : conditionsAsFound;
+            conditions = locked ? conditionsAsFound : ConditionOutline.toExpression(this.conditions.rows);
         }
         catch (RuntimeException e)
         {

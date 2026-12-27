@@ -378,10 +378,13 @@ public final class DiagramTrainKeys
         {
             // Remembered before the move, which clears the square.  Its facing is read from the railway, which alone
             // knows where a run left the trains (MT-368).
-            this.held = !cut ? null : new CutTrain(point.getCurrentLocomotive(), point.getName(),
+            if (cut) this.held = new CutTrain(point.getCurrentLocomotive(), point.getName(),
                 ui.getAutonomySession() == null ? null
                     : ui.getAutonomySession().facingOf(point.getCurrentLocomotive().getName(),
                         ui.getModel() == null ? null : ui.getModel().getAutoLayout()));
+            // A Delete lets go of a cut train only where that one stands on the railway again (OB-842)
+            else if (this.held != null && ui.getModel().getAutoLayout().getLocomotiveLocation(this.held.train) != null)
+                this.held = null;
 
             // AND THE HEADING FROM THE LAST DRAG GOES WITH IT.  This branch clears a square rather than filling one, so
             // it leaves no heading behind, and a leftover value would be read as this placement's.

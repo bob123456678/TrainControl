@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.ConditionOutline;
 import org.traincontrol.base.NodeAnd;
 import org.traincontrol.base.NodeExpression;
@@ -49,6 +50,19 @@ public class testConditionOutline
 
         assertEquals(count(filled, ')'), 1,
             "a group renders one closing bracket, not one per child: " + filled);
+    }
+
+    /**
+     * A program may show a route without a main window: a switch in its condition is then written by its address.
+     *
+     * MUTATION: in `toTextRepresentationHelper`, ask for the accessory without looking for the station first.
+     */
+    @Test
+    public void testASwitchIsWrittenWithoutAStation()
+    {
+        final RouteCommand thrown = RouteCommand.RouteCommandAccessory(7, Accessory.accessoryDecoderType.MM2, true);
+
+        assertEquals(NodeExpression.toTextRepresentation(new NodeRouteCommand(thrown), null), "7,1");
     }
 
     /** How many times a character appears. */
