@@ -4953,10 +4953,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
-    /**
-     * What closing the window saves, asking nothing, 3 seconds at most; a railway that runs as Stop Using Autonomy
-     * writes it.  An open editor keeps the setup as it is on disk, with its note.
-     */
+    /** Saves what closing the window does, asking nothing, 3 seconds at most; a running railway as Unload folds it. */
     private void saveAsTheSessionEnds()
     {
         final java.util.concurrent.FutureTask<Void> save = new java.util.concurrent.FutureTask<>(() ->
@@ -4967,6 +4964,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             saveState(false, false);
 
+            // The setup stays as it is on disk under an open editor, with its note
             if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0) return;
 
             autonomyLifecycle.run().setSavingOnTheWayOut(true);

@@ -853,8 +853,7 @@ public final class AutonomyLifecycle
         return I18n.f(quoted.size() == 1 ? "autosetup.ui.setupNamed" : "autosetup.ui.setupsNamed",
             I18n.andJoined(quoted));
     }
-    /** At exit, writes once more what is still unwritten of the setups; while some is, asks Retry or Exit Anyway, over c;
-     * with c null (OB-843), logs it. */
+    /** At exit, writes what the setups owe; while some is left, asks Retry or Exit Anyway, or logs it (c null). */
     public void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
         String path = ui.localLayoutPath();
