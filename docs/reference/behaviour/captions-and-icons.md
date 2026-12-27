@@ -37,7 +37,7 @@ drawn on both. Two captions beside it on one page are two names, and the setup c
 naming the station and those squares, filed on the first of them. What counts is what the diagram draws: a caption on a
 page left out of autonomy, or on a page that is gone, neither counts toward the duplicate check nor makes a station's own
 caption give way, but it still counts as the station being shown, so the unlabeled-station error stays quiet. A station
-that is unnamed and switched off is drawn nowhere and not reported; a station the railway built no Point for is drawn
+that is unnamed and out of service is drawn nowhere and not reported; a station the railway built no Point for is drawn
 all the same, and is.
 
 **A caption may sit on blank space, and over your own text it hides it.** The text on that square is not shown, though
