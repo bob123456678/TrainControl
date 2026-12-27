@@ -102,9 +102,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public static final Integer MAX_LOC_NAME_DATABASE = 30;
 
     /** What the window and its tabs ask of the main window (FR-259). */
-    public interface Main extends LocomotiveEditRule.Main
+    public interface Main extends LocomotiveEditRule.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        org.traincontrol.automationui.AutonomySession getAutonomySession();
         boolean isCentralStationConnected();
         java.util.concurrent.ExecutorService getImageLoader();
         ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
@@ -115,7 +114,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void pressFromWindow(java.awt.Window from, Runnable handler);
         void recordInTheSetup(Locomotive l, Map<String, Object> values);
         void recordPresetSpeedInTheSetup(Locomotive l);
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);

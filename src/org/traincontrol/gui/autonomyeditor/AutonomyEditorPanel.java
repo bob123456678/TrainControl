@@ -115,22 +115,19 @@ import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 public class AutonomyEditorPanel extends JPanel implements LayoutEditor.AutonomyMode
 {
     /** What the editor and its windows ask of the main window, each documented where `TrainControlUI` implements it. */
-    public interface Main extends DiagramHighlights.Diagrams, TailCrossedPrompt.Main
+    public interface Main extends DiagramHighlights.Diagrams, TailCrossedPrompt.Main,
+        org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         void applyTrainLength(Locomotive l, int units);
         boolean canTrainLandOn(String locomotive, TileKey to);
         boolean dropTrainByPaste(String locomotive, TileKey to);
         void flashSquare(TileKey tile);
-        java.awt.Frame frame();
         Locomotive getActiveLoc();
         boolean isActivePausesAlone();
-        boolean isAutonomyBusy();
         void openAutonomyEditor(TileKey station, Consumer<AutonomyEditorPanel> then);
         void openLocomotiveAutonomySettings(Locomotive l);
         void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
         void rebuildRunningLayoutFromSetup(boolean sayIfDeclined, Set<String> placementsJustEdited);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen(Window asked);
         void setLocomotivesActive(AutonomySession setup, Collection<Locomotive> trains, boolean active);
         LayoutLabel squareAtRest(LayoutDiagramComponent c, java.awt.Container parent, int size);

@@ -49,11 +49,10 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     private final JScrollPane autoLocScroll;
 
     /** What a locomotive's card asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         AutonomySession autonomySession();
         Locomotive getActiveLoc();
-        ViewListener getModel();
         void mapLocToCurrentButton(String s);
         void pauseTrainAlone(Locomotive train, boolean paused);
         void sendATrainByHand(Layout railway, List<Edge> path, Locomotive train);

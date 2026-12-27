@@ -784,15 +784,22 @@ public final class SessionEdits
         }
     }
 
-    /** A pause or going saved in Locomotive Settings: the train's, not the open editor's, whose Cancel keeps it (OB-655). */
+    /**
+     * A pause or going saved in Locomotive Settings: the train's, not the open editor's, whose Cancel (OB-655) and crash
+     * note keep it.
+     */
     public void keepAPressFromOutside(Locomotive train)
     {
         String inUse = owner.store.getActiveConfiguration();
 
         if (pausesTakenFromTheRailway == null || inUse == null) return;
 
-        pausesTakenFromTheRailway.computeIfAbsent(inUse, name -> new TreeMap<>())
-            .put(train.getName(), train.isAutonomyPaused());
+        boolean paused = train.isAutonomyPaused();
+        Set<String> name = Collections.singleton(train.getName()), none = Collections.emptySet();
+
+        pausesTakenFromTheRailway.computeIfAbsent(inUse, configuration -> new TreeMap<>()).put(train.getName(), paused);
+        owner.store.editNote().changeSettingsInTheUnfinishedEditNote(inUse,
+            globals -> applyPauses(globals, paused ? name : none, paused ? none : name));
     }
 
     /**

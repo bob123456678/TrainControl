@@ -22,10 +22,8 @@ import org.traincontrol.util.Util;
 public final class BackupAction
 {
     /** What a backup asks of the main window. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         BackupOutcome backupData();
         Exception foldForABackup();
         boolean isCentralStationConnected();

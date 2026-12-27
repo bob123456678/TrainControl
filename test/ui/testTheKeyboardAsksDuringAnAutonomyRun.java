@@ -14,6 +14,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
@@ -152,8 +153,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
      * On a path a train holds, a click on the half NOT lit asks; Cancel and a closed question both send nothing and leave
      * the key as it was.
      *
-     * MUTATION: `if (!protecting) return true;` for `if (!onAPath && !protecting) return true;` in
-     * `keyboardAutonomyAllows`, and nothing is asked.
+     * MUTATION: drop `!onAPath &&` from the answer of `keyboardAutonomyAllows`, and nothing is asked.
      */
     @Test
     public void testAnAccessoryOnAPathAsksAndNoLeavesTheKeyAsItWas() throws Exception
@@ -176,7 +176,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     /**
      * OK on the same question sends the color clicked, and the key shows it.
      *
-     * MUTATION: `return false;` for `return true;` after `if (choice == 0)` in `keyboardAutonomyAllows`, and this fails.
+     * MUTATION: answer false whatever is pressed in `TrackPower.askDuringARun`, and this fails.
      */
     @Test
     public void testOkSendsTheColorClicked() throws Exception
@@ -256,10 +256,88 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     }
 
     /**
+     * With the power off, a green click told to turn it on is not sent when a train reaches the platform the signal
+     * protects meanwhile: the key goes back to red and the log says why, as for a square of the diagram (OB-825).  The
+     * train comes in with the power-on command, which is before the click's own, as one passing through: its signal is not
+     * commanded for it, so nothing else lights the key again.  Without a train the click is sent.
+     *
+     * MUTATION: drop the second question in `keyboardKeyClicked`'s worker, and the signal is set green; or leave out its
+     * `repaintSwitches`, and the key stays green.
+     */
+    @Test
+    public void testATrainThatComesWhileThePowerDoesKeepsItsSignalRed() throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+        List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.lang.reflect.Field holding = Reflect.field(Point.class, "currentLoc");
+
+        log.addHandler(tap);
+
+        try
+        {
+            for (boolean comes : new boolean[] {true, false})
+            {
+                layout.runLocomotives();
+                settleAt(PROTECTING, true);
+                model.stop();
+
+                assertTrue(model.waitForPowerState(false, WAIT) && model.isAutonomyRunning(),
+                    "precondition: autonomy running with the power off");
+
+                int mark = sent.size();
+
+                model.setSentMessageObserver(message ->
+                {
+                    sent.add(message);
+
+                    if (comes && message.getCommand() == CS2Message.CMD_SYSTEM
+                        && message.getSubCommand() == CS2Message.CMD_SYSSUB_GO)
+                    {
+                        try
+                        {
+                            holding.set(layout.getPoint(PLATFORM), train);
+                        }
+                        catch (IllegalAccessException e)
+                        {
+                            throw new AssertionError(e);
+                        }
+                    }
+                });
+
+                asks(PROTECTING, false, I18n.t("layout.ui.optionTurnPowerOnAndProceed"),
+                    I18n.t("layout.ui.confirmAccessorySwitchPowerOff"));
+
+                if (comes)
+                {
+                    assertTrue(Components.waitFor(() -> logged.contains(I18n.f("layout.warnProtectionArrived", PROTECTING)),
+                        WAIT), "the log does not say why the signal was not switched: " + logged);
+                    assertTrue(Components.waitFor(() -> lit(PROTECTING, true), WAIT), "the key does not show red again");
+                    assertEquals(commandsTo(PROTECTING, mark), Collections.emptyList(), "the signal of an occupied platform");
+                }
+                else
+                {
+                    assertTrue(Components.waitFor(() -> commandsTo(PROTECTING, mark).equals(Collections.singletonList(1)),
+                        WAIT), "with no train the click was not sent: " + commandsTo(PROTECTING, mark));
+                }
+
+                // The observer first: the power-on below would bring the train back
+                model.setSentMessageObserver(sent::add);
+                putTheRailwayBack();
+            }
+        }
+        finally
+        {
+            log.removeHandler(tap);
+            model.setSentMessageObserver(sent::add);
+        }
+    }
+
+    /**
      * An accessory on no path that protects nothing asks nothing, whichever half is clicked: the control for the above.
      *
-     * MUTATION: `if (!onAPath && !protecting) return true;` for `if (false) return true;` in `keyboardAutonomyAllows`,
-     * and a question is asked.
+     * MUTATION: drop `!onAPath && !protecting ||` from the answer of `keyboardAutonomyAllows`, and a question is asked.
      */
     @Test
     public void testAnAccessoryOnNoPathAsksNothing() throws Exception

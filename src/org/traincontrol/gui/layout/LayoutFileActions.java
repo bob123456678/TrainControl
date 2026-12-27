@@ -51,25 +51,21 @@ public final class LayoutFileActions
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
     public static final String RESOURCE_PATH = "resources/";
     /** What the layout file actions ask of the main window; the widgets they read on the window itself (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         AutonomySession autonomySession();
         void captureRunningLayout();
         void createAndApplyEmptyLayout(String folderName, boolean verify);
-        org.traincontrol.model.ViewListener getModel();
         boolean isLocalLayout();
         void layoutEditingComplete(Runnable after);
         JFileChooser layoutFolderChooser(boolean selectIt);
         String localLayoutPath();
         boolean openLayoutFolder(File folder, String notSwitched);
         int pageIdFloor();
-        java.awt.Frame frame();
         void countRefresh(int by);
         Object shownPage();
         void showPage(Object page);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
-        void repaintLayout();
         Collection<String> settleTheAbsentPages(List<String> layoutList, Map<String, String> renamedFromTo,
             Collection<String> deliberatelyRemoved, Component over);
         void showLayoutTab();
@@ -211,19 +207,19 @@ public final class LayoutFileActions
         try
         {
             String from = RESOURCE_PATH + DEMO_LAYOUT_ZIP;
-            File to = new File(DEMO_LAYOUT_ZIP);
-
-            copyResource(from, to);
-
-            this.ui.getModel().logf(
-                "layout.ui.infoAttemptingExtractDemoLayout",
-                to.getAbsolutePath()
-            );
-
+            // Not in the working folder, which may be read-only
+            File to = File.createTempFile("sample_layout", ".zip");
             File outputFolder = new File(folderName);
 
             try
             {
+                copyResource(from, to);
+
+                this.ui.getModel().logf(
+                    "layout.ui.infoAttemptingExtractDemoLayout",
+                    to.getAbsolutePath()
+                );
+
                 this.unzipFile(Paths.get(to.getPath()), outputFolder.getAbsolutePath());
             }
             finally
@@ -771,8 +767,30 @@ public final class LayoutFileActions
         File[] pages = new File(config, "gleisbilder").listFiles((at, name) -> name.endsWith(".cs2")
             && (name.equals(own) || new File(at, name).canWrite()));
         if (pages != null) Collections.addAll(written, pages);
-        if (this.ui.autonomySession() != null) written.addAll(this.ui.autonomySession().getStore().repairs().files());
+        written.addAll(setupFiles());
+        return refusedOver(over, written);
+    }
 
+    /**
+     * The same before the track editor's Save, which writes this page and the setup alone (FR-361).  A setup that is
+     * write-protected does not stop the track: it is kept for a later save.
+     */
+    public boolean refusedToSaveOverAHeldFile(Component over, String page)
+    {
+        List<File> written = setupFiles();
+        written.removeIf(file -> !file.canWrite());
+        written.add(0, new File(this.ui.localLayoutPath(), "config/gleisbilder/" + Util.sanitizeFilename(page) + ".cs2"));
+        return refusedOver(over, written);
+    }
+
+    private List<File> setupFiles()
+    {
+        return this.ui.autonomySession() == null ? new ArrayList<>()
+            : this.ui.autonomySession().getStore().repairs().files();
+    }
+
+    private boolean refusedOver(Component over, List<File> written)
+    {
         File held = Util.notReplaceable(written, HELD_FILE_MS);
         if (held == null) return false;
         Dialogs.option(over, this.ui.frame(), held.canWrite() ? I18n.f("layout.ui.errorFileInUse", held.getName())
@@ -1029,10 +1047,11 @@ public final class LayoutFileActions
                 {
                     this.ui.showLayoutTab();
 
-                    JOptionPane.showMessageDialog(
-                        this.ui.frame(),
-                        I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath())
-                    );
+                    // With the pages that became one, which only their names on the station can put right (OB-826)
+                    List<String> said = CS2File.pagesInOneFile(path, this.ui.getModel().getLayoutList());
+                    said.add(0, I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath()));
+
+                    JOptionPane.showMessageDialog(this.ui.frame(), String.join("\n\n", said));
                 }
             }
         });

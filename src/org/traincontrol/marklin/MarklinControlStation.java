@@ -451,7 +451,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.logf("app.uititle", I18n.f("app.title", MarklinControlStation.versionForDisplay()));
         this.logf("log.restoring");
 
-        // Restore state
+        // Restore state, the window's too, once a file a killed save took away is back
+        Util.sweepStaleStaging(new File(Util.dataPath("")).getAbsoluteFile());
+
         for (MarklinSimpleComponent c : this.restoreState(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)))
         {            
             if (c.getLocType() != null)
@@ -600,6 +602,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
                 try
                 {
+                    for (String saved : new String[] {"config", "config/gleisbilder", "config/autonomy"})
+                    {
+                        Util.sweepStaleStaging(new File(overrideLayoutPath, saved));
+                    }
+
                     // syncLayouts replaces the pages in use itself, once it has read others
                     payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();
@@ -1567,6 +1574,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private final java.util.Set<String> sweepsHeldBackByARun =
         java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
 
+    /** The lines of steps left out of a CS3's routes already in the log: each is said once a session, not at every sync. */
+    private final java.util.Set<String> stepsLeftOutSaid = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** How many of a railway's points hold a train, so a sweep can tell whether it took one off (OB-303). */
     private static int trainsStandingOn(Layout layout)
     {
@@ -1952,13 +1962,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // Unlock all routes in case they have been deleted; one the Central Station has but that would not read stays
             // as it is
             // With a route that would not read and has no id to keep it by, none can be told from a deleted one
-            boolean canTellDeleted = !this.isCS3 || !fileParser.hasUnreadableRouteWithoutId();
+            boolean canTellDeleted = !fileParser.hasUnreadableRouteWithoutId();
 
             for (MarklinRoute r : parsedRoutes == null || !canTellDeleted ? Collections.<MarklinRoute>emptyList() : this.getRoutes())
             {
-                if (!this.isCS3 || !fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
+                if (!fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
             }
             
+            for (String line : fileParser.getStepsLeftOut()) if (this.stepsLeftOutSaid.add(line)) this.log(line);
+
             // Import routes, one step each - see adoptCentralStationRoute
             for (MarklinRoute r : parsedRoutes == null ? Collections.<MarklinRoute>emptyList() : parsedRoutes)
             {

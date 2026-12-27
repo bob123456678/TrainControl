@@ -951,7 +951,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
     public void testTheOtherDoorsKeepTheLateAnswerRules() throws Exception
     {
         String[][] doors = {
-            {PASTE_DOOR, "session.trains().setFacing(tile,", "if (!setupStands) return;"}};
+            {PASTE_DOOR, "session.trains().setFacing(tile,", "if (setupStands)"}};
 
         // At each door: the facing before the question, and the door's own save guarded.
         for (String[] door : doors)
@@ -967,7 +967,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
             assertTrue(facing > 0 && facing < asked, door[0] + " writes the facing after the tail question, where a"
                 + " dropped answer takes it with it (TDU3-C1)");
 
-            int save = source.indexOf("session.save()", asked);
+            int save = source.indexOf("session.saveOrLog(", asked);
             int guard = source.lastIndexOf(door[2], save);
 
             assertTrue(save > 0 && guard > asked, door[0] + " saves a setup the window let go in the wait (TDU4-C2)");

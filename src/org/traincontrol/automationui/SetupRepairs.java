@@ -12,7 +12,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -360,13 +362,34 @@ public final class SetupRepairs
     /** The same over a setup in snapshotSetup's shape: an editor's Cancel snapshot, the pre-edit note. */
     public static boolean renumberRouteInSetup(JSONObject setup, int from, int to)
     {
+        return inEachConfiguration(setup, configuration -> renumberRouteIn(configuration, from, to));
+    }
+
+    /** Makes a change to each configuration of a setup in snapshotSetup's shape; true where any says it changed. */
+    private static boolean inEachConfiguration(JSONObject setup, Predicate<JSONObject> change)
+    {
         JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
-        boolean named = false;
+        boolean changed = false;
+
         for (String name : copies == null ? Collections.<String>emptySet() : copies.keySet())
         {
-            named |= renumberRouteIn(copies.optJSONObject(name), from, to);
+            JSONObject configuration = copies.optJSONObject(name);
+            if (configuration != null) changed |= change.test(configuration);
         }
-        return named;
+
+        return changed;
+    }
+
+    /** The same over the points a page snapshot (what snapshotPage returns and the editor's undo holds) keeps. */
+    private static void inEachConfigurationsPoints(Map<String, Object> snapshot, Consumer<JSONObject> change)
+    {
+        Object configurations = snapshot == null ? null : snapshot.get("configurations");
+        if (!(configurations instanceof Map)) return;
+
+        for (Object points : ((Map<?, ?>) configurations).values())
+        {
+            if (points instanceof JSONObject) change.accept((JSONObject) points);
+        }
     }
 
     /** One list; an entry already naming `to` names a deleted route (the database refused a taken id) and goes. */
@@ -392,54 +415,27 @@ public final class SetupRepairs
      */
     public static void repairLocomotiveInSetup(JSONObject setup, String from, String to)
     {
-        if (setup == null || from == null || from.equals(to)) return;
+        if (from == null || from.equals(to)) return;
 
-        JSONObject copies = setup.optJSONObject("configurations");
-
-        if (copies == null) return;
-
-        for (String name : copies.keySet())
+        inEachConfiguration(setup, configuration ->
         {
-            JSONObject configuration = copies.optJSONObject(name);
-
-            if (configuration != null) repairLocomotiveIn(configuration, from, to);
-        }
+            repairLocomotiveIn(configuration, from, to);
+            return true;
+        });
     }
 
     /** `SetupStations.updateStoredRecord`'s write on a snapshotSetup-shaped snapshot, in place; true if changed. */
     public static boolean updateRecordInSetup(JSONObject setup, String locomotive, String key, Object value)
     {
-        JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
-
-        if (copies == null) return false;
-
-        boolean changed = false;
-
-        for (String name : copies.keySet())
-        {
-            JSONObject configuration = copies.optJSONObject(name);
-
-            if (configuration == null) continue;
-
-            changed |= updateRecordInPoints(configuration.optJSONObject("points"), locomotive, key, value);
-        }
-
-        return changed;
+        return inEachConfiguration(setup,
+            configuration -> updateRecordInPoints(configuration.optJSONObject("points"), locomotive, key, value));
     }
 
     /** The same over a page snapshot (what snapshotPage returns and the editor's undo holds), changed in place. */
-    @SuppressWarnings("unchecked")
     public static void updateRecordInPageSnapshot(Map<String, Object> snapshot, String locomotive, String key,
         Object value)
     {
-        Object configurations = snapshot == null ? null : snapshot.get("configurations");
-
-        if (!(configurations instanceof Map)) return;
-
-        for (Object points : ((Map<String, JSONObject>) configurations).values())
-        {
-            if (points instanceof JSONObject) updateRecordInPoints((JSONObject) points, locomotive, key, value);
-        }
+        inEachConfigurationsPoints(snapshot, points -> updateRecordInPoints(points, locomotive, key, value));
     }
 
     /**
@@ -562,20 +558,12 @@ public final class SetupRepairs
     }
 
     /** Follows a rename into a page snapshot (the editor's undo): the holder that reaches DISK, as Ctrl+Z saves. */
-    @SuppressWarnings("unchecked")
     public static void repairLocomotiveInPageSnapshot(Map<String, Object> snapshot, String from,
         String to)
     {
-        if (snapshot == null || from == null || from.equals(to)) return;
+        if (from == null || from.equals(to)) return;
 
-        Object configurations = snapshot.get("configurations");
-
-        if (!(configurations instanceof Map)) return;
-
-        for (Object points : ((Map<String, JSONObject>) configurations).values())
-        {
-            if (points instanceof JSONObject) repairLocomotiveInPoints((JSONObject) points, from, to);
-        }
+        inEachConfigurationsPoints(snapshot, points -> repairLocomotiveInPoints(points, from, to));
     }
 
     /** One square-keyed set of point properties: the placements, homes and exclusion lists in it. */

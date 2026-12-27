@@ -23,12 +23,11 @@ import org.traincontrol.gui.layout.StationCaption;
 public final class StationCaptionText
 {
     /** What the caption text asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         String getActiveDiagramConfiguration();
         AutonomySession getAutonomySession();
         java.util.Set<JLabel> getLayoutStations(TileGraph.TileKey station);
-        org.traincontrol.model.ViewListener getModel();
     }
 
     private final Main ui;
@@ -40,15 +39,17 @@ public final class StationCaptionText
 
     /**
      * The station whose caption is drawn on a square, asked of the setup rather than read off the label; null when
-     * none.
+     * none.  For a page's squares together, as a setup that cannot be read is read again each time it is asked for.
      */
-    public TileGraph.TileKey autonomyCaptionAt(
-        TileGraph.TileKey where)
+    public java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions()
     {
-        AutonomySession session = this.ui.getAutonomySession();
+        final AutonomySession session = this.ui.getAutonomySession();
 
-        if (session == null) return null;
+        return where -> session == null ? null : captionAt(session, where);
+    }
 
+    private static TileGraph.TileKey captionAt(AutonomySession session, TileGraph.TileKey where)
+    {
         TileGraph.TileKey caption = session.captions().getCaptionTarget(where);
 
         // No label on a square that is both empty and shut; the setup check leaves it alone too (OB-341).

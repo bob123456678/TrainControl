@@ -1338,8 +1338,8 @@ public class NetworkProxy
         @Override
         public void run()
         {
-            // Create a read buffer based on the protocol message length
-            byte[] buffer = model.initMessageBuffer();
+            // One byte more than a frame, or a longer datagram would arrive cut to a frame's length
+            byte[] buffer = new byte[model.initMessageBuffer().length + 1];
 
             // Create a packet to receive the data
             DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
@@ -1362,7 +1362,10 @@ public class NetworkProxy
 
                         // Only a datagram of the right length is parsed: the buffer is reused, so a short one would
                         // re-apply a stale command.
-                        if (packet.getLength() == buffer.length) deliverUdp(buffer, packet.getAddress());
+                        if (packet.getLength() == buffer.length - 1)
+                        {
+                            deliverUdp(java.util.Arrays.copyOf(buffer, packet.getLength()), packet.getAddress());
+                        }
                         else if (packet.getLength() == 1) caughtUp.countDown();
 
                         // Reset the length of the packet just in case

@@ -18,9 +18,8 @@ import org.traincontrol.util.I18n;
 public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 {    
     /** What the keyboard's buttons, their menu and their drag and drop reach of the main window. */
-    public interface Main extends LocomotiveMenuItems.Main
+    public interface Main extends LocomotiveMenuItems.Main, org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         int getLocMappingNumber();
         void selectLocomotiveActivated(JButton button);
         boolean offersTheIconTools();

@@ -222,7 +222,8 @@ release_all_slots()
 }
 
 # THE "WAITING FOR EVERY SLOT" MARKER.  One file per waiting runner and scratch directory, beside the slots:
-# "$SLOT_BASE.waiting.<key>", holding the waiter's pid and the time (seconds since 1970) it last asked.  The key is
+# "$SLOT_BASE.waiting.<key>", holding the refused run's pid, the time (seconds since 1970) it last
+# asked and the pid of the wait-for-slot.sh loop that asks for it, if there is one.  The key is
 # the scratch directory and the runner's name, so the retries of one caller write one file over and over - the run
 # that refused has exited by the time its caller tries again - and a battery and a one.sh of the same session do
 # not share one.  Written whole through a temp file and a move, so a reader never sees half of it.
@@ -240,7 +241,7 @@ leave_waiting_marker()
 {
     m=$(waiting_marker_file)
 
-    if printf "%s %s\n" "$SLOT_PID" "$(date +%s)" > "$m.tmp.$$" 2>/dev/null
+    if printf "%s %s%s\n" "$SLOT_PID" "$(date +%s)" "${TC_WAITER:+ $TC_WAITER}" > "$m.tmp.$$" 2>/dev/null
     then
         mv -f "$m.tmp.$$" "$m" 2>/dev/null || rm -f "$m.tmp.$$"
     fi
@@ -258,7 +259,7 @@ clear_waiting_marker()
 
 # Whether any marker is fresh; returns 0 with WAITING_PID and WAITING_AGE set to the freshest, or 1.
 #
-# STALE, and so ignored: older than WAITING_TTL with no live pid behind it - or older than six times that whatever the
+# STALE, and so ignored: its asking loop is gone (it gave up or was stopped, OB-846); or older than WAITING_TTL with no live pid behind it - or older than six times that whatever the
 # pid says, because a recycled pid must never hold every single-slot run off for good (a guard needs a way past).  An
 # unreadable marker is stale.  A stale marker is deleted on the way, which touches no slot or lock file.
 waiting_marker_fresh()
@@ -276,12 +277,20 @@ waiting_marker_fresh()
 
         w_pid=""
         w_time=""
+        w_loop=""
 
-        read -r w_pid w_time < "$m" 2>/dev/null
+        read -r w_pid w_time w_loop < "$m" 2>/dev/null
 
         case "${w_time:-}" in
             ''|*[!0-9]*) rm -f "$m"; continue;;
         esac
+
+        if [ -n "$w_loop" ] && [ "$(lock_holder_state "$w_loop")" = "no" ]
+        then
+            rm -f "$m"
+
+            continue
+        fi
 
         age=$((now - w_time))
 

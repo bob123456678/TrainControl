@@ -2,6 +2,7 @@ package org.traincontrol.gui;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
@@ -22,20 +23,15 @@ public final class EditorWindows
 {
     private final TrainControlUI ui;
     /** What the editors ask of the main window; its widgets and editor fields they read there itself (FR-259). */
-    interface Main
+    interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         AutonomyLifecycle autonomyLifecycle();
         void captureRunningLayout();
         void editorGone();
-        AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         boolean isLocalLayout();
         void rebuildRunningLayoutFromSetup();
         void refreshPopupsWhoseCaptionsChanged();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
-        void repaintLayout();
         String whyTheSetupCannotBeRead();
         void windowAlwaysOnTopAsChosen();
     }
@@ -294,7 +290,7 @@ public final class EditorWindows
 
         // Folds where the trains are into the setup before the editor snapshots it (OB-144), and before the settle
         // below, whose typing a fold of the railway not yet rebuilt would undo.  A no-op with no session or a run going.
-        ui.captureRunningLayout();
+        foldWhatChanged();
 
         // Every door settles the track diagram's Station Settings first, and the editor closes it once open
         if (ui.liveSetupMenus.panel() != null && !ui.liveSetupMenus.panel().stationSettingsLetGo()) return;
@@ -511,10 +507,11 @@ public final class EditorWindows
     }
 
     /**
-     * An autonomy editor closing: the refresh is counted before its window goes and taken over by the posted
-     * `autonomyEditorClosed`.  @param then runs after it on the event thread, or null.
+     * An autonomy editor closing, or either one with nothing changed (`asOpened`): the refresh is counted before its
+     * window goes and taken over by the posted `autonomyEditorClosed`.  @param then runs after it on the event thread,
+     * or null.
      */
-    public void autonomyEditorClosedFromTheEditor(final Runnable then)
+    public void autonomyEditorClosedFromTheEditor(final boolean asOpened, final Runnable then)
     {
         ui.countRefresh(1);
 
@@ -522,7 +519,8 @@ public final class EditorWindows
         {
             try
             {
-                autonomyEditorClosed();
+                if (asOpened) closedAsOpened();
+                else autonomyEditorClosed();
             }
             finally
             {
@@ -534,7 +532,42 @@ public final class EditorWindows
         });
     }
 
-    public void autonomyEditorClosed()
+    /** As `autonomyEditorClosed`, but the railway is built again only where none runs as the setup says (OB-828). */
+    private void closedAsOpened()
+    {
+        handTheWindowBack();
+
+        // One opened meanwhile has the editor's addresses
+        ui.updatePopups(true);
+
+        final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
+
+        if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout()) ui.rebuildRunningLayoutFromSetup();
+
+        foldWhatChanged();
+    }
+
+    /** Folds the railway into the setup as an editor opens or closes untouched, writing only the files that differ. */
+    private void foldWhatChanged()
+    {
+        final AutonomySession session = ui.autonomySession();
+
+        if (session == null) return;
+
+        session.getStore().sparing = true;
+
+        try
+        {
+            ui.captureRunningLayout();
+        }
+        finally
+        {
+            session.getStore().sparing = false;
+        }
+    }
+
+    /** What an editor took of the main window as it opened, given back, and the diagram drawn again. */
+    private void handTheWindowBack()
     {
         // reapplies the stored preference, which is what the diagram path does here too
         ui.windowAlwaysOnTopAsChosen();
@@ -546,6 +579,11 @@ public final class EditorWindows
         ui.refreshPopupsWhoseCaptionsChanged();
 
         ui.autonomyLifecycle().refreshAutonomyPrompt();
+    }
+
+    public void autonomyEditorClosed()
+    {
+        handTheWindowBack();
 
         // The running graph is rebuilt from the setup, as an edit can change how a square SPLITS; not while trains move
         ui.rebuildRunningLayoutFromSetup();

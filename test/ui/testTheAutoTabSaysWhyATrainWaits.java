@@ -519,6 +519,8 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             Settle.simulate(layout);
 
+            MainWindow.showTheCards(ui);
+
             // The window enables Start once the setup is loaded, which can follow the railway; `doClick` on a grayed button
             // does nothing (OB-388).
             final JButton start = MainWindow.part(ui, "startAutonomy");

@@ -1077,7 +1077,7 @@ public class testCancelUndoesAutonomyEdits extends FrozenWindowTest
                 });
                 // CANCEL'S TAIL once "exit without saving" is answered: mayLeave's discard, then the close
                 said[0] = EditorWindow.call(editor, "discardAutonomyWork");
-                EditorWindow.call(editor, "closeAutonomyMode");
+                EditorWindow.call(editor, "closeUnread", false);
             });
             Components.drain(8);
             assertNull(said[0], "precondition: the discard failed: " + said[0]);

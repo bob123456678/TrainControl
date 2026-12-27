@@ -259,22 +259,46 @@ public final class MainWindow
     /** Puts this train on the diagram's clipboard as Control+X leaves it, with the way it faced (null: not known). */
     public static void setCutTrain(TrainControlUI ui, Locomotive train, Side facing)
     {
-        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive", train));
+        Components.run(() ->
+        {
+            Class<?> type = Reflect.field(DiagramTrainKeys.class, "held").getType();
+            Object held = Reflect.unconstructed(type);
 
-        setCutFacing(ui, facing);
+            Reflect.set(type, held, "train", train);
+            Reflect.set(type, held, "facing", facing);
+            Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "held", held);
+        });
     }
 
     /** The way the train on the diagram's clipboard faced as it was cut, which a paste keeps where it can. */
     public static void setCutFacing(TrainControlUI ui, Side facing)
     {
-        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutFacing", facing));
+        Components.run(() ->
+        {
+            Object held = Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "held");
+            Reflect.set(held.getClass(), held, "facing", facing);
+        });
     }
 
     /** The train on the diagram's clipboard, or null. */
     public static Locomotive cutTrain(TrainControlUI ui)
     {
-        return (Locomotive) Components.onTheEventThread(() -> Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(),
-            "cutLocomotive"));
+        return (Locomotive) ofTheCut(ui, "train");
+    }
+
+    /** The way that train faced as it was cut, or null. */
+    public static Side cutFacing(TrainControlUI ui)
+    {
+        return (Side) ofTheCut(ui, "facing");
+    }
+
+    private static Object ofTheCut(TrainControlUI ui, String what)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Object held = Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "held");
+            return held == null ? null : Reflect.get(held.getClass(), held, what);
+        });
     }
 
     /**
@@ -419,6 +443,16 @@ public final class MainWindow
         }
 
         return null;
+    }
+
+    /** Shows the Auto tab's cards: in a run they are drawn only on screen. */
+    public static void showTheCards(TrainControlUI ui)
+    {
+        Components.run(() ->
+        {
+            MainWindow.<JTabbedPane>part(ui, "locCommandPanels").setSelectedComponent(part(ui, "locCommandTab"));
+            keyboard(ui).setSelectedComponent(part(ui, "autoPanel"));
+        });
     }
 
     /** The keyboard, whose key map a key pressed on it reaches. */

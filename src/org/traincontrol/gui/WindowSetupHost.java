@@ -15,11 +15,10 @@ import org.traincontrol.util.I18n;
 final class WindowSetupHost implements AutonomySetup.Window
 {
     /** What the host asks of the main window. */
-    interface Main extends RunGates.Main
+    interface Main extends RunGates.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         String whyEditingHoldsARun();
         String whyNonAtomicRoutesAreRefused();
-        boolean isAutonomyBusy();
         String settingsAtRest(Object railway);
         void foldTheRailwaysSettings(Object railway, String settings);
         void rebuildRunningLayoutFromSetup(boolean sayIfDeclined, Set<String> placementsJustEdited);
@@ -28,7 +27,6 @@ final class WindowSetupHost implements AutonomySetup.Window
         void autonomySetupRenamed(String from, String to);
         void autonomySetupDeleted();
         boolean loadConfiguration(String name);
-        void repaintLayout();
         void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
         AutonomySession autonomySession();
         String whyTheSetupCannotBeRead();

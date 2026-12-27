@@ -430,7 +430,7 @@ row share, or one another train stands on). `testASensorTwoPointsShareIsNotProof
 too**, up to that sensor's square, and the edges behind are given back by the same proof. So a press only counts where it
 cannot be the train's own cars or a sensor that was occupied all along:
 
-- **The change from clear to occupied counts, each held 201 ms** while the run watches; a short gap between two wagons
+- **The change from clear to occupied counts, each held 201 ms** (`SensorReading`) while the run watches; a short gap between two wagons
   is not clear, and a blip is no press. Each sensor is followed on its own, for the whole journey.
 - **Never a sensor the train may lie over** (`LaterSensors`): the start's own and those behind it on every road, as far
   back as the train's length reaches on measured track, and each one it has passed since. A second

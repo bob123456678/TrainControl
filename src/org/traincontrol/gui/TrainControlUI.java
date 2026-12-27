@@ -558,16 +558,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             session.getStore().editNote().updateRecordInTheUnfinishedEditNote(l.getName(), each.getKey(), each.getValue());
         }
 
-        if (!changed) return;
-
-        try
-        {
-            session.saveWithoutReconciling(unsaved);
-        }
-        catch (IOException e)
-        {
-            this.model.log(e);
-        }
+        if (changed) session.saveOrLog(unsaved, this.model);
     }
 
     /** Closes the Locomotive Settings window if it is showing this locomotive, which has left the database. */
@@ -663,6 +654,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Sorted when opened (FR-126): active first, then inactive, then those on inactive stations; coming to the Auto
         // tab is `KeyboardTabStateChanged`.  A card's pause button sorts nothing, so the card stays under the pointer.
         this.locCommandPanels.addChangeListener(change -> sortTheCommandsTabIfShown());
+        this.autoLocPanel.addHierarchyListener(change -> drawTheOldCards());
 
         // The Log tab shows `logView` in the generated scroll pane's place (FR-190).
         ((javax.swing.GroupLayout) this.logPanel.getLayout()).replace(this.jScrollPane3, this.logView);
@@ -1811,9 +1803,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * The fold a backup takes first, answering what kept it from being written, or null.  Skipped while an editor holds
-     * the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from the setup is
-     * under way (it would fold the railway from before the edit over it; the rebuild folds after).
+     * The fold a backup and the end of a run take, answering what kept it from being written, or null.  Skipped while an
+     * editor holds the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from
+     * the setup is under way (it would fold the railway from before the edit over it; the rebuild folds after).
      */
     public Exception foldForABackup()
     {
@@ -2904,9 +2896,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.stationCaptions;
     }
 
-    public TileGraph.TileKey autonomyCaptionAt(TileGraph.TileKey where)
+    public java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions()
     {
-        return this.stationCaptions.autonomyCaptionAt(where);
+        return this.stationCaptions.autonomyCaptions();
     }
 
     public String autonomyStationNameAt(TileGraph.TileKey station)
@@ -3422,9 +3414,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     @Override
-    public void autonomyEditorClosedFromTheEditor(Runnable then)
+    public void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then)
     {
-        editorWindows.autonomyEditorClosedFromTheEditor(then);
+        editorWindows.autonomyEditorClosedFromTheEditor(asOpened, then);
     }
     
     @Override
@@ -3463,6 +3455,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         layoutFileActions.sortPagesByName(from);
     }
     
+    @Override
+    public boolean refusedToSaveOverAHeldFile(Component over, String page)
+    {
+        return layoutFileActions.refusedToSaveOverAHeldFile(over, page);
+    }
+
     @Override
     public void movePage(int by, DiagramEditing from)
     {
@@ -6626,18 +6624,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("autosetup.infoFacingFollowedDirection", name, String.valueOf(moved));
 
         // The train's, not the open editor's work: its Cancel, its undo and the crash note keep it (`turnedSince`)
-        if (this.editorWindows.anEditorWindow() != null)
-        {
-            // Saved, as a preset speed is, or the open editor would ask about it at Cancel
-            try
-            {
-                session.saveWithoutReconciling(unsaved);
-            }
-            catch (IOException e)
-            {
-                this.model.log(e);
-            }
-        }
+        // Saved, as a preset speed is, or the open editor would ask about it at Cancel
+        if (this.editorWindows.anEditorWindow() != null) session.saveOrLog(unsaved, this.model);
 
         autonomySetupChanged();
 
@@ -14041,7 +14029,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** Draws the page windows again, when asked, where their page changed (FR-216). */
-    private void updatePopups(boolean doRefresh)
+    void updatePopups(boolean doRefresh)
     {
         if (doRefresh) for (LayoutPopupWindow popup : this.popups) popup.refreshDiagram();
         if (this.model.isDebug()) this.model.logf("layout.ui.infoCurrentlyActivePopups", this.popups.size());
@@ -14464,6 +14452,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         REFUSED
     }
 
+    /** Whether the last key clicked was asked about a protected platform, so its yes is not refused below; event thread. */
+    private boolean keyboardAskedAboutProtection;
+
     /** The two autonomy questions the diagram tile and the route door both ask; true lets the command through. */
     private boolean keyboardAutonomyAllows(int address, boolean red)
     {
@@ -14481,24 +14472,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         boolean onAPath = layout.getActiveAccs().contains(accessory);
 
         boolean protecting = layout.locks().clearsProtection(accessory, !red);
+        this.keyboardAskedAboutProtection = protecting;
 
-        if (!onAPath && !protecting) return true;
-
-        Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
-
-        int choice = javax.swing.JOptionPane.showOptionDialog(this,
-            protecting
-                ? I18n.t("layout.ui.confirmAccessoryProtecting")
-                : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
-            I18n.t("layout.ui.dialogPleaseConfirm"),
-            javax.swing.JOptionPane.YES_NO_CANCEL_OPTION,
-            javax.swing.JOptionPane.QUESTION_MESSAGE,
-            null, options, options[0]);
-
-        if (choice == 0) return true;
-
-        // Anything but OK is a no, Escape and the close box included: -1 must not fall through to "proceed".
-        return false;
+        return !onAPath && !protecting || TrackPower.askDuringARun(this, this, protecting);
     }
 
     /** The name of the thread that sends a keyboard key's command, for tests that wait for it to finish. */
@@ -14513,7 +14489,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final Accessory.accessoryDecoderType protocol = keyboardProtocolFor(address);
 
         // Asked before the key is repainted: a refusal has to leave it as it was (MT-261).
+        this.keyboardAskedAboutProtection = false;
         final KeyboardSwitch allowed = keyboardSwitchAllowed(address, red);
+        final boolean askedAboutProtection = this.keyboardAskedAboutProtection;
 
         if (allowed == KeyboardSwitch.REFUSED) return;
 
@@ -14532,6 +14510,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         new Thread(() ->
             {
                 if (allowed == KeyboardSwitch.POWER_ON_THEN_PROCEED) TrackPower.turnOnToSwitch(this.model, switchId);
+
+                // Asked again where the command goes, as on the diagram: a train may have come while the power did (OB-825)
+                org.traincontrol.automation.Layout running = this.model.getAutoLayoutIfLoaded();
+
+                if (!askedAboutProtection && running != null && this.model.isAutonomyRunning() && running.locks()
+                    .clearsProtection(this.model.getAccessoryByAddressIfPresent(switchId, protocol), !red))
+                {
+                    this.model.logf("layout.warnProtectionArrived", switchId);
+                    repaintSwitches();
+                    return;
+                }
 
                 this.model.setAccessoryState(switchId, protocol, red);
             }, KEYBOARD_SWITCH_THREAD).start();
@@ -15167,6 +15156,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         showSomethingRuns(busy);
 
+        if (somethingRan && !busy) SwingUtilities.invokeLater(this::saveWhereTheTrainsStopped);
+        somethingRan = busy;
+
         // The diagram's arrows follow the same gate as the spinner (MT-686).
         arrowsFollowTheRun();
 
@@ -15182,6 +15174,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         ControlHints.greyWhileTheTrainsRun(this.executeTimetable, busy, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+    }
+
+    /** Whether the trains ran when `refreshWhatWaitsForTheTrains` last asked.  Event thread. */
+    private boolean somethingRan;
+
+    /** Saves where a run left the trains (OB-795); what a held file keeps out waits for the next save, unasked. */
+    private void saveWhereTheTrainsStopped()
+    {
+        // A program's writes wait for its own save: saving them builds a new railway under the one it sends trains on
+        if (this.autonomySession() != null && this.autonomySession().holdsAProgramsWrites()) return;
+
+        final Exception failed = foldForABackup();
+
+        if (failed != null) this.model.log(failed);
     }
 
     /**
@@ -17405,19 +17411,49 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // on the last arrival alone.
             refreshWhatWaitsForTheTrains();
 
-            // The panel list is read here, on the EDT, because the component list belongs to Swing.
-            final java.util.List<AutonomyLocomotiveStatus> panels = new java.util.ArrayList<>();
+            // Hidden in a run, the cards are only noted as old, and drawn as they come on screen (OB-819).  Standing by
+            // they wait for a search, which would fill their lists only after the tab shows.
+            final Layout railway = this.model.getAutoLayoutIfLoaded();
 
-            for (Object o : this.autoLocPanel.getComponents())
-            {
-                panels.add((AutonomyLocomotiveStatus) o);
-            }
+            this.cardsAreOld = railway != null && railway.isAutoRunning() && !this.autoLocPanel.isShowing();
+
+            if (this.cardsAreOld) return;
+
+            // The panel list is read here, on the EDT, because the component list belongs to Swing.
+            final java.util.List<AutonomyLocomotiveStatus> panels = theCards();
 
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
             searchThenDraw(panels, false, true);
         });
+    }
+
+    /** Whether the Auto tab's cards were left as they were while hidden in a run. */
+    private boolean cardsAreOld;
+
+    /** Draws the cards left while hidden, before they are painted; one that would search now is searched. */
+    private void drawTheOldCards()
+    {
+        if (!this.cardsAreOld || !this.autoLocPanel.isShowing()) return;
+
+        this.cardsAreOld = false;
+
+        final java.util.List<AutonomyLocomotiveStatus> cards = theCards();
+
+        cards.removeIf(card -> !card.updateState(null, null, card.getRunningLayout()));
+
+        if (!cards.isEmpty()) searchThenDraw(cards, false, true);
+    }
+
+    /** The Auto tab's cards.  Event thread. */
+    private java.util.List<AutonomyLocomotiveStatus> theCards()
+    {
+        final java.util.List<AutonomyLocomotiveStatus> cards = new java.util.ArrayList<>();
+
+        for (Component card : this.autoLocPanel.getComponents()) cards.add((AutonomyLocomotiveStatus) card);
+
+        return cards;
     }
 
     /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */

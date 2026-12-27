@@ -23,17 +23,10 @@ final class LaterSensors
     private final Set<String> under = new HashSet<>();
     /** The sensors looked at, and where on the route. */
     final Map<String, Integer> ahead = new LinkedHashMap<>();
-    private final Map<String, Reading> readings = new HashMap<>();
+    private final Map<String, SensorReading> readings = new HashMap<>();
     /** The furthest point whose press held, whether another has begun, and whether one ended the wait. */
     private int counted = NEXT;
     private boolean pressed = false, seen = false;
-
-    /** A sensor as it last settled, occupied until known clear, and since when it has read otherwise, or -1. */
-    private static final class Reading
-    {
-        private boolean occupied = true;
-        private long since = -1;
-    }
 
     /** @param out the rail it leaves by: cars on that side, as after a turn, are ahead, and a press of theirs is true */
     LaterSensors(Layout rail, Edge out, Locomotive loc, Integer length)
@@ -94,27 +87,19 @@ final class LaterSensors
             if (later.hasS88() && !under.contains(later.getS88())) ahead.putIfAbsent(later.getS88(), j + 1);
         }
     }
-    /** Reads the sensors ahead: a change counts once held; a clear begins again where not `watched` since the last. */
+    /** Reads the sensors ahead; a clear begins again where not `watched` since the last. */
     void look(boolean watched)
     {
         long now = clock.getAsLong();
         pressed = false;
         for (Map.Entry<String, Integer> each : ahead.entrySet())
         {
-            Reading r = readings.computeIfAbsent(each.getKey(), s88 -> new Reading());
+            SensorReading r = readings.get(each.getKey());
             boolean occupied = isOccupied(each.getKey());
-            if (r.occupied && !watched) r.since = -1;
-
-            // With the option off a press is none, and none later either once the option is on
-            if (occupied && !Layout.COUNT_LATER_SENSORS) r.occupied = true;
-            else if (r.since >= 0 && now - r.since >= Locomotive.FEEDBACK_DURATION_THRESHOLD && (r.occupied || occupied))
-            {
-                r.occupied = !r.occupied;
-                r.since = -1;
-                if (r.occupied) counted = Math.max(counted, each.getValue());
-            }
-            if (occupied == r.occupied) r.since = -1;
-            else if (r.since < 0) r.since = now;
+            // With the option off a press is none, nor later once it is on
+            if (r == null || r.occupied && !watched || occupied && !Layout.COUNT_LATER_SENSORS)
+                readings.put(each.getKey(), r = new SensorReading());
+            if (r.isPress(now, occupied)) counted = Math.max(counted, each.getValue());
             pressed |= occupied && !r.occupied;
         }
     }
@@ -129,21 +114,16 @@ final class LaterSensors
     {
         if (!seen) return NEXT;
         seen = false;
-        for (long since = -1; !over.getAsBoolean(); loc.delay(10))
+        SensorReading own = new SensorReading();
+        own.occupied = false;
+        for (; !over.getAsBoolean(); loc.delay(10))
         {
             look(true);
             int point = counted;
             counted = NEXT;
             if (point >= 0) return point;
-
-            long now = clock.getAsLong();
-            if (!isOccupied(next))
-            {
-                if (!pressed) return NONE;
-                since = -1;
-            }
-            else if (since < 0) since = now;
-            else if (now - since >= Locomotive.FEEDBACK_DURATION_THRESHOLD) return NEXT;
+            if (own.isPress(clock.getAsLong(), isOccupied(next))) return NEXT;
+            if (own.since < 0 && !pressed) return NONE;
         }
         return NEXT;
     }

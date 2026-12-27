@@ -20,9 +20,8 @@ import org.traincontrol.util.I18n;
 public final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
     /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main extends ReturnHomeMenuItem.Main
+    public interface Main extends ReturnHomeMenuItem.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);
         boolean anEditorIsOpenOrOnItsWay();
         AutonomyOverlayToggle autonomyOverlayToggle();
@@ -33,8 +32,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         java.awt.Window dialogParent();
         void editRoute(String name);
         Locomotive getActiveLoc();
-        org.traincontrol.automationui.AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyLoaded();
         void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
         void jumpToAutonomyLocTab();

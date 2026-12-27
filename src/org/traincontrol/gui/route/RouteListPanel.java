@@ -38,9 +38,8 @@ import org.traincontrol.util.Util;
 public final class RouteListPanel
 {
     /** What the list asks of the main window (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
         void redrawRouteSquaresOrRebuild(LayoutDiagram before);
         void repaintLoc();
@@ -48,7 +47,6 @@ public final class RouteListPanel
         int syncAfterAnEdit();
         void updateAutoRouteList();
         void windowAlwaysOnTopAsChosen();
-        java.awt.Frame frame();
         void setAlwaysOnTop(boolean alwaysOnTop);
         /** The route editor while it shows, else null. */
         RouteEditorWindow routeEditorOpen();

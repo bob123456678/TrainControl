@@ -20,13 +20,11 @@ import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.border.Border;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
@@ -393,16 +391,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                         if (choice != TrackPower.TURN_ON && choice != TrackPower.WITHOUT) return;
                                         powerOnFirst = choice == TrackPower.TURN_ON;
                                     }
-                                    // Asked after either yes too; remembered so the worker below does not refuse a click
-                                    // already accepted.
+                                    // Remembered, so the worker below does not refuse a click already accepted
                                     boolean askedAboutProtection = false;
 
                                     if (tcUI.getModel().hasAutoLayout() && tcUI.getModel().isAutonomyRunning())
                                     {
                                         Collection<Accessory> activeAccs = tcUI.getModel().getAutoLayout().getActiveAccs();
-                                        // A platform's protecting signal, usually driven by occupancy: green is refused
-                                        // to a route, so to a click too (one answer with `MarklinRoute.heldReason`).
-                                        // Tested on the command, as a three-way bypasses `Accessory.doSwitch()`.
+                                        // One answer with `MarklinRoute.heldReason`, on the command, as a three-way
+                                        // bypasses `Accessory.doSwitch()`
                                         boolean protecting =
                                             aboutToClearProtection(tcUI, component.getAccessory())
                                             || aboutToClearProtection(tcUI, component.getAccessory2());
@@ -412,39 +408,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                     && activeAccs.contains(component.getAccessory2()))
                                                 || protecting)
                                         {
-                                            Object[] options = {
-                                                I18n.t("ui.ok"),
-                                                I18n.t("ui.cancel")
-                                            };
+                                            if (!TrackPower.askDuringARun(asked, tcUI.frame(), protecting)) return;
 
-                                            int choice = Dialogs.option(
-                                                asked, tcUI.frame(),
-                                                protecting
-                                                    ? I18n.t("layout.ui.confirmAccessoryProtecting")
-                                                    : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
-                                                I18n.t("layout.ui.dialogPleaseConfirm"),
-                                                JOptionPane.YES_NO_CANCEL_OPTION,
-                                                JOptionPane.QUESTION_MESSAGE,
-                                                options,
-                                                options[0]
-                                            );
-                                            // As above: Escape must not throw a turnout under a running route.
-                                            switch (choice)
-                                            {
-                                                case 0: // ok
-                                                    break;
-                                                default: // cancel, Escape, or the close box
-                                                    return;
-                                            }
-
-                                            // Only when the protection question was the one answered: agreeing to throw
-                                            // an accessory on an active route says nothing about a platform.
+                                            // A yes about an active route says nothing about a platform
                                             askedAboutProtection = protecting;
                                         }                                
                                     }
 
-                                    // The same for a route tile, which has no accessory of its own; only a MarklinRoute
-                                    // knows the autonomy graph.
+                                    // A route tile has no accessory of its own; only a MarklinRoute knows the autonomy graph
                                     final org.traincontrol.marklin.MarklinRoute onTile =
                                         component.isRoute()
                                             && component.getRoute() instanceof org.traincontrol.marklin.MarklinRoute
@@ -876,8 +847,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                 this.setToolTipText(this.component.toSimpleString());
                             //}
                             
-                            // Change the cursor to indicate the component is clickable
-                            this.setCursor(HandPointer.cursor());
+                            // Change the cursor to indicate the component is clickable.  Only once: Windows looks up
+                            // the pointer each time it is set (OB-820)
+                            if (!isCursorSet() || !HandPointer.isHand(getCursor())) this.setCursor(HandPointer.cursor());
                         }
                     }
                     catch (IOException ex)
@@ -1872,27 +1844,22 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * Whether clicking this accessory would turn protection off at a platform somebody stands at.  Both halves, as
-     * either alone is the wrong question: `protectsAnOccupiedSquare` knows nothing of the signal's direction, the
-     * aspect nothing of who stands where; `MarklinRoute.heldReason` asks both.
+     * Whether clicking this accessory would turn protection off at a platform somebody stands at: the switch keyboard's
+     * question too, by `PathLocks.clearsProtection`.
      */
     private static boolean aboutToClearProtection(DiagramHost tcUI, Accessory accessory)
     {
         if (accessory == null || tcUI == null || tcUI.getModel() == null) return false;
 
-        // Asked once, not built: this is the switching thread, and Unload can clear the model between asking whether
-        // there is a railway and asking for it
+        // Asked once, not built: Unload can clear it between two questions
         final org.traincontrol.automation.Layout running = tcUI.getModel().getAutoLayoutIfLoaded();
 
         if (running == null) return false;
 
-        // And only while autonomy runs, as the authorizing dialog asks: idle, no dialog could be shown,
-        // `warnedAboutProtection` would stay false, and the worker would refuse every click that sets a protecting
-        // signal green over a square the model believes occupied.
+        // Only while autonomy runs, as the question is: idle, none is asked, and the worker would refuse every such click
         if (!tcUI.getModel().isAutonomyRunning()) return false;
 
-        // A tile toggles, so the click is about to command green exactly when the accessory is not straight now.  The
-        // rest of the question lives on `PathLocks.clearsProtection`, which the switch keyboard asks too.
+        // A tile toggles: it commands green exactly when the accessory is not straight now
         return running.locks().clearsProtection(accessory, !accessory.isStraight());
     }
 }
