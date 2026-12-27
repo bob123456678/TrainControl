@@ -15,7 +15,7 @@ public final class ControlHints
     /** What a door that edits says while a run holds the setup. */
     public static final String NO_EDITS_WHILE_RUNNING = "ui.main.errorNoEditsWhileRunning";
 
-    /** The Control key as the tooltips in the bundles name it: German keyboards say Strg. */
+    /** Control as the bundles' tooltips name it. */
     public static String control()
     {
         return "de".equals(I18n.getLocale().getLanguage()) ? "Strg" : "Ctrl";
