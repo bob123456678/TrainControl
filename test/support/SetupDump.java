@@ -787,16 +787,16 @@ public final class SetupDump
         counts.put("routes offered", offered);
     }
 
-    /** Which destinations are offered and which refused; the reasons go to `words`. */
+    /** Which destinations are offered and which refused, in the order given, autonomy's own; the reasons go to `words`. */
     private static String decisions(Map<String, String> reasons, PrintWriter words)
     {
         words.println("  " + reasons);
 
-        TreeSet<String> offered = new TreeSet<>(reasons.keySet());
+        List<String> offered = new ArrayList<>(reasons.keySet());
 
         offered.removeIf(name -> reasons.get(name) != null);
 
-        TreeSet<String> refused = new TreeSet<>(reasons.keySet());
+        List<String> refused = new ArrayList<>(reasons.keySet());
 
         refused.removeAll(offered);
 
