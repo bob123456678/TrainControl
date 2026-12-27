@@ -10,6 +10,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - The log now says which commands of a Central Station 3 route could not be imported.
     - Bug Fixes
         - Autonomy
+            - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
             - Fixed a bug where a first autonomy setup that could not be saved was lost when the layout was read again.
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
