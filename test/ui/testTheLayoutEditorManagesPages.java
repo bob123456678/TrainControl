@@ -402,7 +402,10 @@ public class testTheLayoutEditorManagesPages extends EditedPages
             assertTrue(Components.waitFor(() -> editors().isEmpty(), 15000), "Save did not close the editor, and asked "
                 + answering.asked());
             Components.settle();
-            assertEquals(answering.asked(), Collections.emptyList(), "what Save said with another page's file held");
+            // The setup, if a claim before left something of it to save, is kept, and that is said
+            List<String> said = new ArrayList<>(answering.asked());
+            said.remove(I18n.t("layout.ui.infoSetupKeptUntilSaved"));
+            assertEquals(said, Collections.emptyList(), "what Save said with another page's file held: " + said);
         }
         finally
         {
