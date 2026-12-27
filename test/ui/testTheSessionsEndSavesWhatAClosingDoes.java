@@ -294,6 +294,50 @@ public class testTheSessionsEndSavesWhatAClosingDoes
         }
     }
 
+    /**
+     * A file imported under another name, ended under "Imported.": the configuration in use has its trains saved.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.importConfiguration`, set `importing` for every import.
+     */
+    @Test
+    public void testTheOneInUseIsSavedUnderAnotherImportsMessage() throws Exception
+    {
+        final File exported = File.createTempFile("exported", ".json");
+        final AtomicReference<Set<String>> wrote = new AtomicReference<>();
+
+        try
+        {
+            Components.run(() -> Files.write(exported.toPath(), ui().getAutonomySession().getStore().bundles()
+                .exportBundle("Main").toString().getBytes("UTF-8")));
+            StandingTrain.aTrainAwayFromHome(ui());
+
+            final Map<String, String> places = trains();
+
+            assertFalse(places.equals(trainsOnDisk()), "precondition: the file has the trains where they stand");
+
+            try (Answering answering = Answering.start(message ->
+            {
+                if (message.equals(I18n.t("autosetup.ui.promptImportName"))) return Answering.type("Other");
+
+                if (LogTap.says(message, "autosetup.ui.infoImported")) wrote.set(writtenByTheHook());
+
+                return Answering.pressAt(0);
+            }).choosing(exported))
+            {
+                SwingUtilities.invokeAndWait(() -> ui().getAutonomyViewerPanel().importConfiguration());
+
+                assertNotNull(wrote.get(), "precondition: the import did not say it was done: " + answering.asked());
+            }
+
+            assertTrue(wrote.get().contains(PLACES), "the session's end wrote " + wrote.get());
+            assertEquals(trainsOnDisk(), places, "the trains' places in Main's file");
+        }
+        finally
+        {
+            exported.delete();
+        }
+    }
+
     private Set<String> writtenByTheHook()
     {
         try

@@ -627,7 +627,7 @@ public class AutonomyConfigurationsPanel
             if (replace != 0) return;
         }
 
-        ui.autonomyLifecycle().run().importing = true;
+        ui.autonomyLifecycle().run().importing = intoTheOneInUse;
 
         try
         {

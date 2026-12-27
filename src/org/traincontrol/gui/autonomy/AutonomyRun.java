@@ -23,7 +23,7 @@ public final class AutonomyRun
     volatile boolean setupEditDeclinedDuringRun;
     // While the exit's save folds: its report is logged, not shown.
     boolean savingOnTheWayOut;
-    // Until an import is loaded (OB-843).
+    // Into the one in use, until loaded (OB-843).
     volatile boolean importing;
     // The configuration a reset forgot while its railway is still loaded.
     String forgottenByTheReset;
