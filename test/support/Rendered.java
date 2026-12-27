@@ -322,7 +322,7 @@ public final class Rendered
 
     /**
      * Whether this tile is drawing the mark that says a train is lying across it (MT-309), asked by painting the tile.
-     * By hue rather than against `LayoutLabel.TRAIN_MARK`, which would agree with any value it was changed to.
+     * By hue rather than against `DiagramColours.TRAIN_SEE_THROUGH`, which would agree with any value it was changed to.
      */
     public static boolean showsTheTrainMark(final Component tile) throws Exception
     {

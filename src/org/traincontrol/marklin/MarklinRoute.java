@@ -6,7 +6,6 @@ import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -110,11 +109,9 @@ public class MarklinRoute extends Route
         this.triggerType = triggerType != null ? triggerType : s88Triggers.CLEAR_THEN_OCCUPIED;
         this.enabled = enabled;
         
-        // Every door that builds conditions passes through here - text (already right-nested, a
-        // no-op), hand-written JSON (normalized again, idempotent), and the locomotive database,
-        // which Java-serializes the tree and restores it WITHOUT running any parser: a bare
-        // cross-operator tree imported before normalization existed would come back through that
-        // door unrepaired forever.
+        // Every door that builds conditions passes through here: hand-written JSON (normalized already, idempotent) and
+        // the locomotive database, which Java-serializes the tree and restores it as it is, so a bare cross-operator
+        // tree imported before normalization existed is repaired here.
         this.conditions = NodeExpression.normalize(conditions);
                 
         // Starts the execution of the automated route
@@ -242,18 +239,8 @@ public class MarklinRoute extends Route
      * Deletes tiles that are no longer visible (e.g., from closed windows)
      */
     public void updateTiles()
-    {        
-        Iterator<DeviceTile> i = this.tiles.iterator();
-        while (i.hasNext())
-        {
-            DeviceTile nxtTile = i.next();
-            nxtTile.updateImage(false);
-
-            if (!nxtTile.isParentVisible())
-            {
-                i.remove();
-            }
-        }
+    {
+        DeviceTile.updateAll(this.tiles, false);
     }
     
     /**
@@ -325,8 +312,6 @@ public class MarklinRoute extends Route
      * Whether this route cuts the power: an emergency stop anywhere in its commands, or a route it fires that is one
      * (`cutsThePowerAt`).  It is never asked about a conflict, since Cancel would call off a power cut the question
      * never mentioned.
-     *
-     * @return true when this route, or a route it fires, stops the railway
      */
     public boolean hasEmergencyStop()
     {

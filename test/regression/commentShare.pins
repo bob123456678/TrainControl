@@ -77,7 +77,7 @@ src/org/traincontrol/gui/autonomy/ReturnHomeMenuItem.java	465	1
 src/org/traincontrol/gui/widgets/InfoMark.java	261	0
 src/org/traincontrol/gui/layout/LayoutFileActions.java	304	7
 src/org/traincontrol/gui/layout/LayoutGrid.java	261	5
-src/org/traincontrol/gui/layout/LayoutLabel.java	334	19
+src/org/traincontrol/gui/layout/LayoutLabel.java	334	18
 src/org/traincontrol/gui/layout/LayoutMenus.java	-	6
 src/org/traincontrol/gui/layout/LayoutPopupWindow.java	338	3
 src/org/traincontrol/gui/autonomy/DiagramAutonomyContextMenu.java	403	15

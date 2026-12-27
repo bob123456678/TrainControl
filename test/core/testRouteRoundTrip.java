@@ -188,10 +188,8 @@ public class testRouteRoundTrip
         assertEquals(NodeExpression.toList(reread.get(0).getConditions()), Arrays.asList(notAt),
             "the route's saved JSON lost the not");
 
-        // The condition CSV, read back the way a condition's text is parsed
-        NodeExpression text = NodeExpression.fromTextRepresentation(route.getConditionCSV(), model);
-
-        assertEquals(NodeExpression.toList(text), Arrays.asList(notAt),
+        // The condition CSV, one line for one condition
+        assertEquals(RouteCommand.fromLine(route.getConditionCSV(), false), notAt,
             "the condition CSV lost the not: " + route.getConditionCSV());
 
         // The locomotive database keeps a route's conditions by Java serialization
@@ -302,53 +300,7 @@ public class testRouteRoundTrip
     }
 
     /**
-     * A three-way written as a condition can actually be saved.
-     *
-     * A condition is an expression, not a sequence.  The old editor's wizard emitted the pair's two
-     * lines joined by a bare newline - the AND it inserts goes between whole entries, never inside
-     * one - and NodeExpression rejects two adjacent operands, so the first conditional three-way a
-     * user added made the entire condition unsaveable.
-     *
-     * The wizard is gone with the editor it belonged to, and ThreeWaySwitch owns the shape now.  The
-     * test stays, rewritten against it, because what it is really about is the FORMAT: two accessory
-     * lines are a route when a newline separates them and are nothing at all unless an AND does.
-     * That is a property of the two writers agreeing, and it outlived the wizard.
-     */
-    @Test
-    public void testAConditionalThreeWayCanBeParsed() throws Exception
-    {
-        List<RouteCommand> pair = org.traincontrol.base.ThreeWaySwitch.expand(5,
-            org.traincontrol.base.Accessory.accessoryDecoderType.MM2,
-            org.traincontrol.base.ThreeWaySwitch.Position.LEFT,
-            org.traincontrol.base.ThreeWaySwitch.SETTLE);
-
-        assertEquals(pair.size(), 2, "a three-way is two commands");
-
-        // As a route: one line each, and the order is the whole point
-        String asARoute = pair.get(0).toLine(null) + pair.get(1).toLine(null);
-
-        try
-        {
-            NodeExpression.fromTextRepresentation(asARoute, null);
-            fail("two operands with no operator between them must not parse: " + asARoute);
-        }
-        catch (Exception expected)
-        {
-            // the reason the separator has to differ between a route and a condition
-        }
-
-        // As a condition: the same two lines with an AND between them
-        String asACondition = pair.get(0).toLine(null).trim() + "\nAND "
-            + pair.get(1).toLine(null).trim();
-
-        NodeExpression parsed = NodeExpression.fromTextRepresentation(asACondition, null);
-
-        assertNotNull(parsed, "the condition must parse");
-        assertEquals(NodeExpression.toList(parsed).size(), 2, "both drives belong to the condition");
-    }
-
-    /**
-     * And the route form of the same pair still must NOT carry an operator - it is a sequence.
+     * The route form of a three-way carries no operator: it is a sequence.
      */
     @Test
     public void testTheRouteFormOfAPairHasNoOperator()

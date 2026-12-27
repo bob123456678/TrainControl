@@ -36,7 +36,11 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import static org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD;
 import static org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD;
+import org.traincontrol.base.NodeAnd;
 import org.traincontrol.base.NodeExpression;
+import org.traincontrol.base.NodeGroup;
+import org.traincontrol.base.NodeOr;
+import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCapture;
 import org.traincontrol.base.RouteCommand;
@@ -70,8 +74,6 @@ import support.TestStation;
 public class testRoutes
 {
     public static MarklinControlStation model;
-
-    private static final int MAX_NUM_COMMANDS = 10;
 
     /**
      * The seed every `Random` in this class is built from: one constant rather than a seed at each site, so a failing
@@ -244,17 +246,6 @@ public class testRoutes
         return RouteCommand.RouteCommandAccessory(address, MM2, true);
     }
 
-    /** The route line that names the MM2 switch at this setting. */
-    private static String switchLine(int address, boolean turned) throws Exception
-    {
-        return RouteCommand.RouteCommandAccessory(address, MM2, turned).toLine(model.getAccessoryByAddress(address, MM2));
-    }
-
-    private static String sensorLine(int address, boolean occupied)
-    {
-        return RouteCommand.RouteCommandFeedback(address, occupied).toLine(null);
-    }
-
     /** Whether the condition "this locomotive is at this sensor" holds now. */
     private static boolean isAt(String loc, int s88)
     {
@@ -344,80 +335,78 @@ public class testRoutes
         model.getAccessoryByAddress(50, MM2).setSwitched(true);
         model.getAccessoryByAddress(65, MM2).setSwitched(true);
 
-        // Generate command strings
-        String command1 = switchLine(60, true);
-        String command2 = sensorLine(10, true);
-        String command3 = sensorLine(6, false);
-        String command4 = switchLine(55, false);
-        String command5 = sensorLine(4, true);
-        String command6 = switchLine(50, true);
-        String command7 = switchLine(65, true);
-        String commandOpposite1 = switchLine(60, false);
-        String commandOpposite2 = sensorLine(10, false); // False feedback
-        String commandOpposite3 = sensorLine(6, true); // False feedback
-        String commandOpposite4 = switchLine(55, true);
-        String commandOpposite6 = switchLine(50, false);
+        NodeExpression command1 = term(RouteCommand.RouteCommandAccessory(60, MM2, true));
+        NodeExpression command2 = term(RouteCommand.RouteCommandFeedback(10, true));
+        NodeExpression command3 = term(RouteCommand.RouteCommandFeedback(6, false));
+        NodeExpression command4 = term(RouteCommand.RouteCommandAccessory(55, MM2, false));
+        NodeExpression command5 = term(RouteCommand.RouteCommandFeedback(4, true));
+        NodeExpression command6 = term(RouteCommand.RouteCommandAccessory(50, MM2, true));
+        NodeExpression command7 = term(RouteCommand.RouteCommandAccessory(65, MM2, true));
+        NodeExpression commandOpposite1 = term(RouteCommand.RouteCommandAccessory(60, MM2, false));
+        NodeExpression commandOpposite2 = term(RouteCommand.RouteCommandFeedback(10, false)); // False feedback
+        NodeExpression commandOpposite3 = term(RouteCommand.RouteCommandFeedback(6, true)); // False feedback
+        NodeExpression commandOpposite4 = term(RouteCommand.RouteCommandAccessory(55, MM2, true));
+        NodeExpression commandOpposite6 = term(RouteCommand.RouteCommandAccessory(50, MM2, false));
 
         // Test 1: (Switch 60,turn Feedback 10,1) OR Feedback 10,0
-        assertTrue(holds("(" + command1 + "\nAND\n" + command2 + ")\nOR\n" + commandOpposite2));
+        assertTrue(or(group(and(command1, command2)), commandOpposite2).evaluate(model));
 
         // Test 2: (Switch 60,turn Feedback 10,1)
-        assertTrue(holds("(" + command1 + "\nAND\n" + command2 + ")"));
+        assertTrue(group(and(command1, command2)).evaluate(model));
 
         // Test 3: Switch 60,turn Feedback 6,0
-        assertTrue(holds(command1 + "\nAND\n" + command3));
+        assertTrue(and(command1, command3).evaluate(model));
 
         // Test 4: Switch 60,turn OR (Feedback 6,0 Switch 55,straight)
-        assertTrue(holds(command1 + "\nOR\n(" + command3 + "\nAND\n" + command4 + ")"));
+        assertTrue(or(command1, group(and(command3, command4))).evaluate(model));
 
         // Test 5: (Switch 60,turn Feedback 10,1 Feedback 6,0 Switch 55,straight) should be true
-        assertTrue(holds("(" + command1 + " AND " + command2 + " AND " + command3 + " AND " + command4 + ")"));
+        assertTrue(group(and(command1, and(command2, and(command3, command4)))).evaluate(model));
 
         // Test 6: (Switch 60,turn) OR (Feedback 10,1 Switch 55,straight) should be true
-        assertTrue(holds("(" + command1 + ")\nOR\n(" + command2 + "\nAND\n" + command4 + ")"));
+        assertTrue(or(group(command1), group(and(command2, command4))).evaluate(model));
 
         // Test 7: (Feedback 10,1 Switch 55,straight) OR (Feedback 6,0) should be true
-        assertTrue(holds("(" + command2 + "\nAND\n" + command4 + ")\nOR\n(" + commandOpposite3 + ")"));
+        assertTrue(or(group(and(command2, command4)), group(commandOpposite3)).evaluate(model));
 
         // Test 7a: (Feedback 10,1 Switch 55,turn) OR (Feedback 6,0) should be false
-        assertFalse(holds("(" + command2 + "\nAND\n" + commandOpposite4 + ")\nOR\n(" + commandOpposite3 + ")"));
+        assertFalse(or(group(and(command2, commandOpposite4)), group(commandOpposite3)).evaluate(model));
 
         // Test 8: Feedback 10,1 (Feedback 6,0 OR Switch 55,straight) should be true
-        assertTrue(holds(command2 + "\nAND \n(" + command3 + "\nOR\n" + command4 + ")"));
+        assertTrue(and(command2, group(or(command3, command4))).evaluate(model));
 
         // Test 8a: Feedback 10,0 (Feedback 6,1 OR Switch 55,turn) should be false
-        assertFalse(holds(commandOpposite2 + " \n AND \n(" + commandOpposite3 + "\nOR\n" + commandOpposite4 + ")"));
+        assertFalse(and(commandOpposite2, group(or(commandOpposite3, commandOpposite4))).evaluate(model));
 
         // Test 9: Switch 60,turn Switch 60,straight should be false
-        assertFalse(holds(command1 + " AND " + commandOpposite1));
+        assertFalse(and(command1, commandOpposite1).evaluate(model));
 
         // Test 10: (Feedback 10,1 Feedback 4,1) OR Switch 55,straight should be true
-        assertTrue(holds("(" + command2 + " AND " + command5 + ")\nOR\n" + command4));
+        assertTrue(or(group(and(command2, command5)), command4).evaluate(model));
 
         // Test 11: (Feedback 10,1 Feedback 4,1) (Switch 60,straight) should be false
-        assertFalse(holds("(" + command2 + " AND \n" + command5 + ") AND \n" + commandOpposite1));
+        assertFalse(and(group(and(command2, command5)), commandOpposite1).evaluate(model));
 
         // Test 12: (Switch 50,turn) (Switch 55,straight) should be true
-        assertTrue(holds("(" + command6 + ") AND \n" + command4));
+        assertTrue(and(group(command6), command4).evaluate(model));
 
         // Test 13: (Switch 50,turn) (Switch 50,straight) should be false
-        assertFalse(holds("(" + command6 + ") AND \n" + commandOpposite6));
+        assertFalse(and(group(command6), commandOpposite6).evaluate(model));
 
         // Test 14: Feedback 10,1 AND (Switch 50,turn OR Switch 55,straight) should be true
-        assertTrue(holds(command2 + " AND \n(" + command6 + "\nOR\n" + command4 + ")"));
+        assertTrue(and(command2, group(or(command6, command4))).evaluate(model));
 
         // Test 15: Feedback 10,1 AND (Switch 50,straight OR Switch 55,turn) should be false
-        assertFalse(holds(command2 + " AND \n(" + commandOpposite6 + "\nOR\n" + commandOpposite4 + ")"));
+        assertFalse(and(command2, group(or(commandOpposite6, commandOpposite4))).evaluate(model));
 
         // Test 16: (Switch 50,turn Feedback 4,1) AND (Switch 60,turn Feedback 10,1) should be true
-        assertTrue(holds("(" + command6 + " AND \n" + command5 + ") AND \n(" + command1 + " AND \n" + command2 + ")"));
+        assertTrue(and(group(and(command6, command5)), group(and(command1, command2))).evaluate(model));
 
         // Test 17: (Switch 50,turn Feedback 4,0) AND (Switch 60,turn Feedback 10,1) should be false
-        assertFalse(holds("(" + command6 + " AND \n" + commandOpposite3 + ") AND \n(" + command1 + " AND \n" + command2
-            + ")"));
+        assertFalse(and(group(and(command6, commandOpposite3)), group(and(command1, command2))).evaluate(model));
 
         // Test 18: (Switch 50,turn) AND (Switch 65,turn) should be true
-        assertTrue(holds("(" + command6 + ") AND \n" + command7));
+        assertTrue(and(group(command6), command7).evaluate(model));
     }
 
     /**
@@ -956,90 +945,6 @@ public class testRoutes
         }
     }
 
-    @Test
-    public void testExpressions() throws Exception
-    {
-        // Generate random expressions and verify consistency
-        for (int i = 0; i < 20; i++)
-        {
-            String randomExpr = generateRandomExpression();
-            System.out.println("---");
-            System.out.println(randomExpr);
-            System.out.println("---");
-            NodeExpression node = NodeExpression.fromTextRepresentation(randomExpr, model);
-            String textRepresentation = NodeExpression.toTextRepresentation(node, model);
-            NodeExpression parsedNode = NodeExpression.fromTextRepresentation(textRepresentation, model);
-            assertEquals(node, parsedNode);
-        }
-    }
-
-    private String generateRandomExpression() throws Exception
-    {
-        return generateRandomExpression(RANDOM.nextInt(MAX_NUM_COMMANDS) + 1);
-    }
-
-    private String generateRandomExpression(int remainingCommands) throws Exception
-    {
-        StringBuilder sb = new StringBuilder();
-        int numCommands = remainingCommands > 1 ? RANDOM.nextInt(remainingCommands - 1) + 1 : 1;
-        boolean useParens = RANDOM.nextBoolean();
-        boolean useOr = RANDOM.nextBoolean();
-        boolean useAnd = RANDOM.nextBoolean();
-
-        if (useParens)
-        {
-            sb.append("(");
-        }
-
-        for (int i = 0; i < numCommands; i++)
-        {
-            if (RANDOM.nextBoolean())
-            {
-                int address = 50 + RANDOM.nextInt(10);
-                boolean setting = RANDOM.nextBoolean();
-                String command = switchLine(address, setting);
-                sb.append(command);
-            }
-            else
-            {
-                int address = 5 + RANDOM.nextInt(5);
-                boolean setting = RANDOM.nextBoolean();
-                String command = sensorLine(address, setting);
-                sb.append(command);
-            }
-
-            // 20% likelihood of generating a nested expression
-            if (remainingCommands > 1 && RANDOM.nextInt(100) < 20)
-            {
-                sb.append(" AND ");
-                sb.append(generateRandomExpression(remainingCommands - numCommands));
-            }
-
-            if (i < numCommands - 1)
-            {
-                sb.append(" AND ");
-            }
-        }
-
-        if (useParens)
-        {
-            sb.append(")");
-        }
-
-        if (useOr && RANDOM.nextBoolean())
-        {
-            sb.append("\nOR\n");
-            sb.append(generateRandomExpression(remainingCommands - numCommands));
-        }
-        else if (useAnd && RANDOM.nextBoolean())
-        {
-            sb.append("\nAND\n");
-            sb.append(generateRandomExpression(remainingCommands - numCommands));
-        }
-
-        return sb.toString();
-    }
-
     /**
      * Adding and removing a route from the database
      */
@@ -1484,8 +1389,8 @@ public class testRoutes
     }
 
     /**
-     * A program using the Java API reads the locomotive lines typed in capitals, and an autoloc condition typed in
-     * capitals, in the default language and under Turkish (D387, MT-1184).
+     * A program using the Java API reads the locomotive lines typed in capitals, in the default language and under
+     * Turkish (D387, MT-1184).
      *
      * MUTATION: match `locspeed,` without lowercasing in `RouteCommand.parseLine`, and this fails in the default
      * language.
@@ -1503,8 +1408,6 @@ public class testRoutes
                 assertEquals(RouteCommand.fromLine(typed, false), RouteCommand.fromLine(line, false), typed);
             }
 
-            assertEquals(NodeExpression.toTextRepresentation(NodeExpression.fromTextRepresentation(
-                "AUTOLOC,Big Boy,5,0\nAND\nAutoLoc,Big Boy,6", null), null), "autoloc,Big Boy,5,0\nAND\nautoloc,Big Boy,6");
             return null;
         };
 
@@ -2609,9 +2512,23 @@ public class testRoutes
         }
     }
 
-    /** Whether the condition written as text holds on the model now. */
-    private static boolean holds(String expression) throws Exception
+    private static NodeExpression term(RouteCommand condition)
     {
-        return NodeExpression.fromTextRepresentation(expression, model).evaluate(model);
+        return new NodeRouteCommand(condition);
+    }
+
+    private static NodeExpression and(NodeExpression left, NodeExpression right)
+    {
+        return new NodeAnd(left, right);
+    }
+
+    private static NodeExpression or(NodeExpression left, NodeExpression right)
+    {
+        return new NodeOr(left, right);
+    }
+
+    private static NodeExpression group(NodeExpression inside)
+    {
+        return new NodeGroup(Collections.singletonList(inside));
     }
 }

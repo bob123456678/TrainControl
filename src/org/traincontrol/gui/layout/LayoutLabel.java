@@ -1240,13 +1240,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * The orange a train is drawn in (MT-309): opaque, and the one strongly colored line on a diagram, as green, red
-     * and yellow mean something else; gray where autonomy will not choose the square (MT-492).  The solid one of two
-     * (`TailColour.SOFT`); the line itself is `tailColour()`.
-     */
-    public static final Color TRAIN_MARK = org.traincontrol.automationui.DiagramColours.TRAIN;
-
-    /**
      * How solid a square is drawn while the railway refuses it (MT-278): like `TileAnnotation.IGNORED_ALPHA` (0.62) but
      * lower, as an ignored square is permanent and blocked track a fact about this minute.
      */
@@ -1301,132 +1294,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * One coach of a train along one road of a square (T2), as a center line, or null where the road is too short; ends
-     * trimmed by half a gap so gaps fall at the joins between squares (a dash pattern would restart per square).  `a`
-     * and `b` are the road's ends.
-     */
-    private static java.awt.geom.Line2D coach(int[] a, int[] b, int span)
-    {
-        double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-
-        if (len < 1) return null;
-
-        double ux = dx / len, uy = dy / len;
-
-        // Half a gap at each end, and the round cap's reach inside it, so the drawn coach stops half a gap short
-        float band = Math.max(3f, span / 7f);
-        double trim = COACH_GAP * span / 2.0 + band / 2.0;
-
-        if (len <= 2 * trim) return null;
-
-        return new java.awt.geom.Line2D.Double(a[0] + ux * trim, a[1] + uy * trim, b[0] - ux * trim, b[1] - uy * trim);
-    }
-
-    /** The gap between two coaches, as a share of a square. */
-    public static final double COACH_GAP = 0.16;
-
-    /** How a train's body is drawn along the track it lies on. */
-    public enum TailStyle
-    {
-        /** A line edge to edge along each road, as since MT-309 and FR-106. */
-        LINE,
-
-        /** Whole coaches, one to a square, the gaps at the joins (T2) - see `coach`. */
-        COACHES
-    }
-
-    /** The style trains are drawn in: the line by default; the coaches are only ever a choice. */
-    private static volatile TailStyle tailStyle = TailStyle.LINE;
-
-    /** The style trains are drawn in, asked in one place so a preference can choose it later. */
-    public static TailStyle tailStyle()
-    {
-        return tailStyle;
-    }
-
-    /** Chooses how trains are drawn from now on - for that preference, and for a test; null is the default. */
-    public static void setTailStyle(TailStyle style)
-    {
-        tailStyle = style == null ? TailStyle.LINE : style;
-    }
-
-    /** How a train's line ends where the train ends. */
-    public enum TailEnds
-    {
-        /** Rounded, stopped short of the square's edge so the round cap lies inside it. */
-        ROUNDED,
-
-        /** Run to the square's edge and cut off flat there. */
-        SQUARE
-    }
-
-    /** How a train's line ends: rounded.  `TailEnds.SQUARE` is the line cut off flat on the square's edge. */
-    private static volatile TailEnds tailEnds = TailEnds.ROUNDED;
-
-    /** How a train's line ends, asked in ONE place as `tailStyle` and `tailColour` are. */
-    public static TailEnds tailEnds()
-    {
-        return tailEnds;
-    }
-
-    /** Chooses how a train's line ends from now on - for a preference, and for a test; null is the default. */
-    public static void setTailEnds(TailEnds ends)
-    {
-        tailEnds = ends == null ? TailEnds.ROUNDED : ends;
-    }
-
-    /** The color a train's body is drawn in. */
-    public enum TailColour
-    {
-        /**
-         * The old orange at 55%, the track showing through (`DiagramColours.TRAIN_SEE_THROUGH`); over a running train's
-         * own dark gray line, the orange that comes out the same (`DiagramColours.TRAIN_OVER_RUN`).
-         */
-        SEE_THROUGH(org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH,
-            org.traincontrol.automationui.DiagramColours.TRAIN_OVER_RUN),
-
-        /** A soft orange, solid (`DiagramColours.TRAIN`), the same over a run line. */
-        SOFT(org.traincontrol.automationui.DiagramColours.TRAIN, org.traincontrol.automationui.DiagramColours.TRAIN);
-
-        private final Color colour;
-
-        private final Color overTheRun;
-
-        TailColour(Color colour, Color overTheRun)
-        {
-            this.colour = colour;
-            this.overTheRun = overTheRun;
-        }
-
-        /** @return the color itself */
-        public Color colour()
-        {
-            return colour;
-        }
-
-        /** @return the color over a running train's own run line, which it comes out as `colour` does over track */
-        public Color overTheRun()
-        {
-            return overTheRun;
-        }
-    }
-
-    /** The color trains are drawn in: see-through by default, and easy to switch. */
-    private static volatile TailColour tailColour = TailColour.SEE_THROUGH;
-
-    /** The color trains are drawn in, asked in ONE place so a preference can choose it later, as `tailStyle` is. */
-    public static TailColour tailColour()
-    {
-        return tailColour;
-    }
-
-    /** Chooses the color trains are drawn in from now on - for that preference, and for a test; null is the default. */
-    public static void setTailColour(TailColour colour)
-    {
-        tailColour = colour == null ? TailColour.SEE_THROUGH : colour;
-    }
-
-    /**
      * Draws what a standing train has done to this square: the gray it has blocked (the wash, under the line) and the
      * orange it is lying on.  One line along each covered road, not a wash of the square (confusing on double curves),
      * and none where the window names no road.  The viewer only.
@@ -1437,8 +1304,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * Draws the train's line, as `paintCoveredMark(g)` does, or over a run line in the color that comes out there as
-     * the line does over track.
+     * Draws the train's line see-through, as `paintCoveredMark(g)` does, or over a run line in the color that comes out
+     * there as the line does over track.
      */
     private void paintCoveredMark(java.awt.Graphics2D g, boolean overTheRun)
     {
@@ -1458,7 +1325,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
         g.setStroke(new java.awt.BasicStroke(width, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
 
-        g.setColor(overTheRun ? tailColour().overTheRun() : tailColour().colour());
+        g.setColor(overTheRun ? org.traincontrol.automationui.DiagramColours.TRAIN_OVER_RUN
+            : org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH);
 
         // One shape for all of the square's roads, drawn once: a see-through color drawn road by road lays itself twice
         // where two roads meet and comes out darker there.
@@ -1471,26 +1339,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
             if (a == null || b == null) continue;
 
-            // A coach or a line edge to edge, whichever the diagram is set to draw - see `tailStyle`
-            if (tailStyle() == TailStyle.COACHES)
-            {
-                java.awt.geom.Line2D coach = coach(a, b, span);
+            // Rounded where the train ends: the square clips what it draws, so a round cap at the last side would be cut
+            // flat.  At a side the train goes no further than, the line stops short by what its cap needs; between
+            // squares it runs to the edge (two see-through caps would show).
+            double[] from = endOf(a, b, road.getA(), width / 2);
+            double[] to = endOf(b, a, road.getB(), width / 2);
 
-                if (coach != null) body.append(coach, false);
-            }
-            else
-            {
-                // Rounded where the train ends: the square clips what it draws, so a round cap at the last side would
-                // be cut flat.  At a side the train goes no further than, the line stops short by what its cap needs;
-                // between squares it runs to the edge (two see-through caps would show).  Square, edge to edge, where
-                // `tailEnds` says.
-                boolean round = tailEnds() == TailEnds.ROUNDED;
-
-                double[] from = round ? endOf(a, b, road.getA(), width / 2) : new double[] {a[0], a[1]};
-                double[] to = round ? endOf(b, a, road.getB(), width / 2) : new double[] {b[0], b[1]};
-
-                body.append(new java.awt.geom.Line2D.Double(from[0], from[1], to[0], to[1]), false);
-            }
+            body.append(new java.awt.geom.Line2D.Double(from[0], from[1], to[0], to[1]), false);
         }
 
         g.draw(body);

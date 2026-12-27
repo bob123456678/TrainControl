@@ -149,6 +149,26 @@ public class testAtomicWrite
     }
 
     /**
+     * Small writes are collected: a database written object by object goes to the disk in blocks (OB-843).
+     *
+     * MUTATION: in `Util.writeAtomically`, hand the body the file's own stream, and the first byte is on the disk at once.
+     */
+    @Test
+    public void testSmallWritesAreCollected() throws Exception
+    {
+        final long[] onDisk = {-1};
+
+        Util.writeAtomically(target, out ->
+        {
+            out.write('n');
+            onDisk[0] = dir.toFile().listFiles((folder, name) -> name.startsWith("state.dat.tmp"))[0].length();
+        });
+
+        assertEquals(onDisk[0], 0, "bytes on the disk after a write of one");
+        assertEquals(contents(), "n", "the file once written");
+    }
+
+    /**
      * A write that throws part way leaves the previous file untouched.
      */
     @Test

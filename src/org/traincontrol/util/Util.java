@@ -361,8 +361,7 @@ public class Util
         {
             writeAtomically(zip, staged ->
             {
-                try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(
-                    new java.io.BufferedOutputStream(staged)))
+                try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(staged))
                 {
                     for (java.util.Map.Entry<String, File> source : sources.entrySet())
                     {
@@ -469,7 +468,8 @@ public class Util
 
         try
         {
-            try (FileOutputStream out = new FileOutputStream(staging))
+            // Buffered: a database went out in 29,000 writes, too slow for the session's end on a busy computer (OB-843)
+            try (OutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(staging)))
             {
                 body.write(out);
 

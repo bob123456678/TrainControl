@@ -120,14 +120,13 @@ public class testCommentsStayLean
     };
 
     /** The same two counts in `test/`, pinned apart from `src/` so a trim in one cannot pay for growth in the other. */
-    private static final int TEST_HISTORY_ALLOWED = 42;
+    private static final int TEST_HISTORY_ALLOWED = 41;
 
     private static final String[] TEST_HISTORY_BY_FILE = {
         "test/core/testAPastedTrainKeepsItsDirection.java (4)",
         "test/core/testATrainCoversTheTrackBehindIt.java (1)",
         "test/core/testATrainTooLongIsRefusedTheBerth.java (3)",
         "test/core/testAccessory.java (1)",
-        "test/core/testAdvancedRoutes.java (1)",
         "test/core/testAtomicWrite.java (1)",
         "test/core/testAutonomyDiagramReducer.java (2)",
         "test/core/testAutonomyPathValidation.java (1)",

@@ -250,6 +250,44 @@ public class testRestoreFromBackup
     }
 
     /**
+     * Windows ends the session while the end of a restore is on the screen: nothing is saved over the restored files
+     * (OB-843).
+     *
+     * MUTATION: in `RestoreAction.restoreFromBackup`, leave out `saveIfTheSessionEnds(false)`.
+     */
+    @Test
+    public void testTheSessionsEndSavesNothingOverARestore() throws Exception
+    {
+        final Thread sessionEnds = MainWindow.shownAsWithAStation(ui);
+        final File archive = backUp();
+        final Map<String, byte[]> held = DiskState.entriesOf(archive);
+        final String end = startOf("ui.infoRestoreComplete");
+        final boolean[] ended = {false};
+
+        model.newMM2Locomotive("OB843 added since", 78);
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.startsWith(end))
+            {
+                sessionEnds.run();
+                ended[0] = true;
+            }
+
+            return message.contains("\u2022") ? Answering.press(RESTORE) : Answering.pressAt(0);
+        }).choosing(archive))
+        {
+            pressInTheFileMenu("restoreData");
+            assertTrue(Components.waitFor(() -> guard.exits().contains(0), 120000), "no end: " + answering.asked());
+            Components.settle();
+            FaultWatch.takeExpected("no exit in a test");
+        }
+
+        assertTrue(ended[0], "precondition: the session did not end under the restore's last message");
+        assertRestored(held);
+    }
+
+    /**
      * An archive that is not a whole, readable TrainControl backup is refused with the reason before anything is asked or
      * written: no backup is taken, the data files stay as they are, and the station's own unreadable-database mark is
      * left as it was.
@@ -502,13 +540,14 @@ public class testRestoreFromBackup
      * TrainControl does not close.
      *
      * MUTATION: in `RestoreAction.restoreFromBackup`, go on when the backup taken first is incomplete, and the restore
-     * runs and closes TrainControl.
+     * runs and closes TrainControl; or leave out `saveIfTheSessionEnds(true)`, and the session's end saves nothing more.
      */
     @Test(timeOut = 180000)
     public void testARestoreWithoutACompleteBackupOfWhatItReplacesWritesNothing() throws Exception
     {
         File archive = backUp();
 
+        MainWindow.shownAsWithAStation(ui);
         noteTypedInTheSettingsWindow();
 
         byte[] windowState = onDisk(WINDOW_STATE);
@@ -526,6 +565,7 @@ public class testRestoreFromBackup
         assertTrue(Arrays.equals(onDisk(WINDOW_STATE), windowState), "the restore changed the window state");
         assertTrue(guard.exits().isEmpty() && Components.onTheEventThread(ui::isDisplayable),
             "TrainControl closed after a restore that wrote nothing");
+        assertNotNull(MainWindow.sessionHook(ui), "the end of the Windows session saves nothing after it (OB-843)");
     }
 
     /**

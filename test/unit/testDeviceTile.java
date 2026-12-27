@@ -8,7 +8,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.DeviceTile;
 
 /**
- * `DeviceTile.forgetReplaced` on its own, with fake tiles: the arriving tile decides what it replaces.  The integration
+ * `DeviceTile.forgetReplaced` and `DeviceTile.updateAll` on their own, with fake tiles: the arriving tile decides what it replaces.  The integration
  * test, with the track diagram's own labels, is `core.testLayoutTiles.testARebuiltSquareDropsTheLabelItReplaces`.
  */
 public class testDeviceTile
@@ -17,6 +17,18 @@ public class testDeviceTile
     private static final class Fake implements DeviceTile
     {
         private final Set<DeviceTile> replaced = new HashSet<>();
+        private final boolean open;
+        private String drawn = "";
+
+        Fake()
+        {
+            this(true);
+        }
+
+        Fake(boolean open)
+        {
+            this.open = open;
+        }
 
         Fake replacing(DeviceTile... older)
         {
@@ -27,12 +39,13 @@ public class testDeviceTile
         @Override
         public void updateImage(boolean highlight)
         {
+            drawn += highlight ? "!" : ".";
         }
 
         @Override
         public boolean isParentVisible()
         {
-            return true;
+            return open;
         }
 
         @Override
@@ -107,5 +120,27 @@ public class testDeviceTile
         DeviceTile.forgetReplaced(tiles, null);
 
         assertEquals(tiles, registered(kept), "a null arrival changed the set");
+    }
+
+    /**
+     * An update redraws every tile, as highlighted as it is told, and drops those whose window is closed.
+     *
+     * MUTATION: in `DeviceTile.updateAll`, leave out the `i.remove()`, or the `updateImage`, or hand on `false`, and
+     * this fails.
+     */
+    @Test
+    public void testAnUpdateRedrawsAllAndDropsTheClosed()
+    {
+        Fake open = new Fake();
+        Fake closed = new Fake(false);
+        Set<DeviceTile> tiles = registered(open, closed);
+
+        DeviceTile.updateAll(tiles, false);
+
+        assertEquals(tiles, registered(open), "the closed window's tile goes, the other stays");
+
+        DeviceTile.updateAll(tiles, true);
+
+        assertEquals(open.drawn + " " + closed.drawn, ".! .");
     }
 }

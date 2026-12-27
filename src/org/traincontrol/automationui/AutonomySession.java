@@ -488,7 +488,7 @@ public class AutonomySession
     /** One diagram edit: what moved (vacated square to destination), and what was built over; either may be null. */
     public boolean moveTiles(Map<TileKey, TileKey> moves, Collection<TileKey> builtOver)
     {
-        boolean any = builtOver != null && !builtOver.isEmpty();
+        boolean moved = false;
 
         if (moves != null)
         {
@@ -497,31 +497,18 @@ public class AutonomySession
                 if (move.getKey() != null && move.getValue() != null
                     && !move.getKey().equals(move.getValue()))
                 {
-                    any = true;
+                    moved = true;
                 }
             }
         }
 
-        if (!any) return false;
+        if (!moved && (builtOver == null || builtOver.isEmpty())) return false;
 
         // Whether the store changed: callers read "something was forgotten, so write the setup"
         boolean changed = store.moveTiles(moves, builtOver);
 
         // No fold of a railway built before the move (`squaresMoved`)
-        boolean moved = false;
-
-        for (Map.Entry<TileKey, TileKey> move : moves == null ? Collections.<TileKey, TileKey>emptyMap().entrySet()
-            : moves.entrySet())
-        {
-            if (move.getKey() != null && move.getValue() != null && !move.getKey().equals(move.getValue()))
-            {
-                moved = true;
-            }
-        }
-
-        if (moved) squaresMoved = true;
-
-        if (builtOver != null && !builtOver.isEmpty()) squaresMoved = true;
+        squaresMoved = true;
 
         // The railway's squares and the carry's memory move with the setup's (`SessionEdits.Remembered`)
         if (moved)
@@ -899,7 +886,7 @@ public class AutonomySession
             Locomotive loc = point.getCurrentLocomotive();
 
             TileKey square = point.getSquare() == null ? null : AutonomyCompanionStore.parseTileKey(point.getSquare());
-            Side facing = SessionEdits.sideNamed(point.getCopyFacing());
+            Side facing = sideNamed(point.getCopyFacing());
 
             if (square == null) square = edits().squareOfNameNow.get(point.getName());
             if (facing == null) facing = edits().facingOfNameNow.get(point.getName());
@@ -957,14 +944,9 @@ public class AutonomySession
     }
 
     /**
-     * Whether a train standing anywhere on this square could move at all.
-     *
-     * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
+     * Whether a train standing anywhere on this square could move at all: whether at least one copy of it has somewhere
+     * to go.  About the SQUARE, not one copy: a dead copy beside a live one must not decide it
      * (`DiagramTrainKeys.place` asks it).
-     *
-     * @param running the layout
-     * @param tile the square
-     * @return true when at least one copy of it has somewhere to go
      */
     public boolean canDepartFrom(Layout running, TileKey tile)
     {

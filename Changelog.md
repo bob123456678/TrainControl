@@ -1,6 +1,56 @@
 # TrainControl changelog
 
-What changed in each version, newest first. Back to the [Readme](Readme.md).
+What changed in each version, newest first: the main additions, then every change. Back to the [Readme](Readme.md).
+
+## The main additions, by version
+
+* **3.1** (since November 2026)
+    - `Station Settings` puts everything about a station in one window: which trains may stop there, where they arrive and depart, its guard signals and the train standing there.  `Mass Edit...` changes several stations at once.
+    - `Locomotive Settings` does the same for a locomotive: address, functions, notes, multi-unit and autonomy.  `Import from CSV...` adds or updates many at once.
+    - The track diagram shows the real state of a CS3's sensors from the start, and the main window shows how quickly the Central Station answers.
+    - The accessory keyboard covers 128 addresses on each tab and counts how often each accessory is switched.
+    - The log can be searched, filtered and exported.
+    - TrainControl also runs on Java 21, and is available in Swedish and Czech.
+    - Your own programs can read and change station settings, guard signals and whole autonomy setups.
+* **3.0** (October 2026)
+    - Autonomy is set up directly on your track diagram, without a separate graph or file, and the setup is checked before trains run.
+    - Right-click a train to see where it can go and send it there.  The route of a running train is drawn on the track, and autonomy pauses and resumes with the track power.
+    - Stations can have guard signals, take trains from one side only, or allow only the locomotives you choose.
+    - A new route editor builds routes from lists.  You can drag commands and conditions into place, group conditions, and undo.
+    - The track diagram editor moves, copies, rotates or deletes many squares at once, linked pages can be combined into one, and a page can be saved as a picture.
+    - Backups are a single archive that `Restore from Backup` can bring back, and `Download Update` can install a new version for you.
+* **2.8** (August 2026)
+    - French, Italian, Spanish, Dutch and Polish.
+    - `Return Home` sends every train back to its home station, and trains can wait until the Central Station confirms their switches and signals.
+* **2.7** (May 2026)
+    - Compatibility with CS3 firmware 2.6.0 and higher (released in March 2026), and drag and drop of locomotive buttons.
+    - Autonomy can be started and stopped from the track diagram.
+* **2.6** (November 2025)
+    - Danish and German, and drag and drop in the track diagram editor.
+* **2.5** (April 2025)
+    - A built-in track diagram editor that also works on Mac and Linux, and DCC switches and signals up to address 2048.
+    - Routes can trigger other routes, and locomotives can be exported to a CSV file.
+* **2.4** (December 2024)
+    - Any locomotive can be made into a multi-unit, and route conditions can combine AND and OR.
+* **2.3** (November 2024)
+    - A modern look with a menu bar and icon tabs, and the Central Station is found automatically.
+* **2.2** (June 2024)
+    - Routes and track diagrams can be imported from a CS3, and locomotives can have notes.
+* **2.1** (April 2024)
+    - Timetables record the trips your trains make and play them back in order.
+* **2.0** (November 2023)
+    - A few important features to make TrainControl an all-in-one layout controller: a track diagram editor for Windows, custom locomotive and function icons, and usage statistics.  Also numerous stability enhancements.
+* **1.3 to 1.10** (up to October 2023)
+    - 1.10: reversing points for one-click parking, and station priority.
+    - 1.9: full UI for editing autonomy graphs.
+    - 1.8: autonomous operation.
+    - 1.7: advanced routes.
+    - 1.6: CS3 and DCC support.
+    - 1.5: better CS2 compatibility.
+    - 1.4: easier layout control.
+    - 1.3: first public release.
+
+## Every change
 
 * v3.1.9
     - New Features
@@ -18,9 +68,12 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
             - Fixed a bug where a signal could be set to green in front of a train that had just arrived when switching it from the keyboard with the power off during autonomy.
+            - Fixed a bug where a technical message was shown when a configuration was changed in the `Autonomy` menu while another program was using the autonomy setup's file.
+            - Fixed a bug where nothing said that no train was started when closing TrainControl was canceled while a start or `Return Home` was being prepared.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
-            - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
+            - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
+            - Fixed a bug where a train cut with `Control+X` could no longer be pasted when another train was deleted in between on the track diagram.
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
             - Fixed a bug where the log filled with the same message when a track diagram was shown whose autonomy setup could not be read.
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
@@ -28,7 +81,11 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
+            - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+        - Automation API
+            - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
+            - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.
 * v3.1.8 [12/26/2026]
     - New Features
         - Autonomy

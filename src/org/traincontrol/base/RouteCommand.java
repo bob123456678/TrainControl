@@ -698,9 +698,9 @@ public class RouteCommand implements java.io.Serializable
      * Parses a simple string representation of the route (equivalent to Route.toCSV).
      *
      * Any malformed line is reported as a checked Exception carrying the friendly error.invalidLine message, which is
-     * what callers (the route editor, the autonomy edge parser and NodeExpression.parseLine) expect and display.  The
-     * unchecked ArrayIndexOutOfBounds/NumberFormatException that splitting and parsing user text can raise are
-     * converted here, which covers every branch including any added later.
+     * what callers (the route editor and the autonomy edge parser) expect and display.  The unchecked
+     * ArrayIndexOutOfBounds/NumberFormatException that splitting and parsing user text can raise are converted here,
+     * which covers every branch including any added later.
      *
      * @throws java.lang.Exception
      */

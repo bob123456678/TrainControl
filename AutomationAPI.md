@@ -483,7 +483,7 @@ data.getLocByName("140 024-1 DB AG").setCallback(Layout.CB_ROUTE_PROG, (lc) ->
 
 A callback runs on the train's own thread.  A standing train leaves once it is done, but a moving train rolls on, and TrainControl only looks for its next sensor after the callback.  So keep `CB_ROUTE_PROG` and `CB_PRE_ARRIVAL` short.
 
-Setting a callback replaces the one before.  To take one off, set one that does nothing, `(loc) -> {}`, and not `null`.
+Setting a callback replaces the one before, and `null` takes it off.
 
 `layout.applyDefaultLocCallbacks(loc)` sets callbacks that turn on the locomotive's departure and arrival functions for a moment.  To switch the functions preset in the TrainControl UI, use these instead:
 

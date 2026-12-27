@@ -939,6 +939,29 @@ public class testWhyStuck
         assertTrue(said.toString().contains("WSR One"), "not the way by name first: " + said);
     }
 
+    /**
+     * A station with its direct way occupied is somewhere to go at every ask, by a way that joins that one a square later on
+     * track that names no switch settings, and is told the same reason at every ask once that way is occupied too (OB-802).
+     *
+     * MUTATION: as `testRouteSearch.testAWayAroundIsFoundAtEveryAsk`.
+     */
+    @Test
+    public void testAWayThatJoinsAnotherIsKnownAtEveryAsk() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47810).stations("WSJ A", "WSJ B").plain("WSJ One", "WSJ Two")
+            .line("WSJ A", "WSJ One", "WSJ B").line("WSJ A", "WSJ Two", "WSJ One").layout();
+        standAt(layout, "WSJ A");
+        layout.getEdge("WSJ A", "WSJ One").setOccupied();
+
+        Set<String> said = new java.util.HashSet<>();
+        for (int ask = 0; ask < 400; ask++) said.add(layout.explainDestinations(train(), true).get("WSJ B"));
+        assertEquals(said, java.util.Collections.singleton(null), "why it cannot go by the free way");
+
+        layout.getEdge("WSJ A", "WSJ Two").setOccupied();
+        assertEquals(reasonsFor(layout, "WSJ B", false).toString(),
+            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSJ A -> WSJ One") + "]", "of two occupied ways");
+    }
+
     @DataProvider
     public static Object[][] whatClosesAWayForGood()
     {
