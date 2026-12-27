@@ -684,6 +684,140 @@ public class testAtomicWrite
     }
 
     /**
+     * What a kill between the two moves of a save leaves, at the next sweep (OB-811): the file is back with the newest
+     * contents there are; a file that is there is never touched; and what is not needed goes once a minute old.  Old
+     * contents alone are a finished save's that a scanner held: a file deleted on purpose since then stays deleted.
+     *
+     * MUTATION: in `Util.sweepStaleStaging`, drop the sort, `putBack`, or its test that the target is gone, or either of
+     * its tests for the pair.
+     */
+    @Test
+    public void testAFileAKilledSaveTookAwayIsPutBack() throws Exception
+    {
+        // The old contents aside, the new ones not yet in place
+        leave(0, "state.dat.tmp1.part.old", "old", 50);
+        leave(0, "state.dat.tmp1.part", "new", 40);
+        assertSwept("new", "state.dat");
+
+        // Replaced, then deleted on purpose
+        leave(0, "state.dat.tmp2.part.old", "old", 50);
+        // And a save killed before its moves, perhaps half written
+        leave(0, "state.dat.tmp4.part", "ha", 50);
+        Util.sweepStaleStaging(dir.toFile());
+        assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp2.part.old"), "a file deleted on purpose");
+
+        // Two killed saves
+        leave(0, "state.dat.tmp3.part.old", "oldest", 60);
+        leave(0, "state.dat.tmp3.part", "older", 50);
+        leave(0, "state.dat.tmp4.part.old", "older", 50);
+        leave(0, "state.dat.tmp4.part", "newer", 40);
+        assertSwept("newer", "state.dat");
+
+        // A save since then
+        leave(1, "state.dat.tmp5.part.old", "old", 50);
+        leave(1, "state.dat.tmp6.part.old", "left just now", 0);
+        assertSwept("newer", "state.dat", "state.dat.tmp6.part.old");
+
+        // The next save's own sweep: it fails, and the file is there all the same
+        leave(0, "state.dat.tmp6.part", "left just now", 0);
+        whyNotSavedBecause("no disk");
+        assertEquals(contents(), "left just now", "a save that failed over a killed one");
+    }
+
+    /**
+     * A save between its two moves, this program's or another TrainControl's, is not disturbed: its file is absent for an
+     * instant and is not put back under it, or the save would fail (OB-811).
+     *
+     * MUTATION: in `Util.sweepStaleStaging`, drop the `stagingInProgress` check; in `Util.putBack`, drop the wait.
+     */
+    @Test
+    public void testASaveBetweenItsTwoMovesIsNotDisturbed() throws Exception
+    {
+        Util.writeAtomically(target, out ->
+        {
+            File mine = dir.toFile().listFiles((at, name) -> name.endsWith(Util.PARTIAL_DOWNLOAD_SUFFIX))[0];
+            File aside = new File(mine.getPath() + ".old");
+
+            Files.move(target.toPath(), aside.toPath());
+            Util.sweepStaleStaging(dir.toFile());
+
+            assertFalse(target.exists(), "the save under way had its file put back under it");
+            assertTrue(aside.delete(), "the old contents are not where the save left them");
+            out.write("saved".getBytes(StandardCharsets.UTF_8));
+        });
+        assertEquals(contents(), "saved");
+
+        // Another program's: only its files say so.  Again where this machine was too slow to finish within the wait
+        boolean undisturbed = false;
+
+        for (int turn = 10; turn < 20 && !undisturbed; turn++)
+        {
+            leave(0, "state.dat.tmp" + turn + ".part.old", "saved", 0);
+            leave(1, "state.dat.tmp" + turn + ".part", "theirs", 0);
+
+            Thread sweeping = new Thread(() -> Util.sweepStaleStaging(dir.toFile()));
+
+            sweeping.start();
+            support.Components.waitFor(() -> sweeping.getState() == Thread.State.TIMED_WAITING || !sweeping.isAlive(), 5000);
+
+            try
+            {
+                Files.move(new File(dir.toFile(), "state.dat.tmp" + turn + ".part").toPath(), target.toPath());
+                undisturbed = true;
+            }
+            catch (IOException takenFirst)
+            {
+                // The sweep was faster
+            }
+
+            sweeping.join();
+            assertEquals(contents(), "theirs");
+        }
+
+        assertTrue(undisturbed, "the sweep took another program's file from under it every time");
+    }
+
+    /** Leaves a file with these contents, so old; `keep` 0 takes the target away first. */
+    private void leave(int keep, String name, String contents, int minutes) throws IOException
+    {
+        if (keep == 0) Files.deleteIfExists(target.toPath());
+
+        File left = new File(dir.toFile(), name);
+
+        Files.write(left.toPath(), contents.getBytes(StandardCharsets.UTF_8));
+        assertTrue(left.setLastModified(System.currentTimeMillis() - minutes * 60_000L), "cannot age " + left);
+    }
+
+    /** Sweeps twice, as a later one takes what this one leaves, and says what the file and the folder hold. */
+    private void assertSwept(String holds, String... files) throws Exception
+    {
+        Util.sweepStaleStaging(dir.toFile());
+        Util.sweepStaleStaging(dir.toFile());
+
+        assertTrue(target.exists(), "the file a killed save took away is still missing: " + Arrays.asList(dir.toFile().list()));
+        assertEquals(contents(), holds, "the file a killed save took away");
+        assertEquals(new java.util.TreeSet<>(Arrays.asList(dir.toFile().list())), new java.util.TreeSet<>(Arrays.asList(files)));
+    }
+
+    /** A save of the target that fails before it writes anything. */
+    private void whyNotSavedBecause(String reason)
+    {
+        try
+        {
+            Util.writeAtomically(target, out ->
+            {
+                throw new IOException(reason);
+            });
+
+            fail("the save went through");
+        }
+        catch (IOException expected)
+        {
+            assertEquals(expected.getMessage(), reason);
+        }
+    }
+
+    /**
      * A write under way keeps its staging file however old it is: a second write of the same target, started inside
      * the first after the first's file has aged, leaves it alone, and both finish.  The body closes its stream, so the
      * file is not held open (an open file cannot be deleted on Windows).
