@@ -3361,7 +3361,7 @@ public class Layout
     {        
         l.setCallback(Layout.CB_ROUTE_START, (lc) -> 
         {
-            // Optionally skip turning on the functions.  After Unload, getAutoLayout() would build an empty railway.
+            // Functions may be left off.  After Unload, getAutoLayout() would build an empty railway.
             Layout layout = lc.getModel().getAutoLayoutIfLoaded();
             
             if (layout != null && layout.isTurnOnFunctionsOnDeparture())
