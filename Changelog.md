@@ -69,6 +69,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
             - Fixed a bug where a signal could be set to green in front of a train that had just arrived when switching it from the keyboard with the power off during autonomy.
             - Fixed a bug where a technical message was shown when a configuration was changed in the `Autonomy` menu while another program was using the autonomy setup's file.
+            - Fixed a bug where nothing said that no train was started when closing TrainControl was canceled while a start or `Return Home` was being prepared.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
@@ -80,6 +81,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
+            - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
