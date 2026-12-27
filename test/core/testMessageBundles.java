@@ -1282,7 +1282,8 @@ public class testMessageBundles
             { "autolayout.ui.confirmCannotBeHomeHere", "autosetup.ui.stationWhich" },
             { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
             { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
-            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
+            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" },
+            { "ui.noIpEnteredShutdown", "ui.tryWithoutCentralStation" }
         };
         List<String> wrong = new ArrayList<>();
 
