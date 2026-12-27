@@ -743,10 +743,7 @@ final class LayoutEditorSelection
                     forgetBuiltOver(Collections.singletonList(square(this.editor.getX(label), this.editor.getY(label))));
                 }
 
-                // What is cut stays held for its paste (OB-829), but for a single piece that this was
-                LayoutEditor.HeldGroup held = this.editor.groupClipboard;
-                if (held != null ? !waits : this.editor.toolFlag != LayoutEditor.tool.MOVE
-                    || this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY) == null) this.editor.resetClipboard();
+                letGoUnlessCut(label, waits);
             }
             catch (IOException ex)
             {
@@ -756,6 +753,17 @@ final class LayoutEditorSelection
 
             this.editor.refreshGrid();
         }
+    }
+
+    /**
+     * After an edit of this square: what is cut stays held for its paste (OB-829), but for a single piece that this was;
+     * `waits` says whether the group held is a cut not yet pasted, asked before the edit.
+     */
+    void letGoUnlessCut(LayoutLabel label, boolean waits)
+    {
+        if (this.editor.groupClipboard != null ? !waits : this.editor.toolFlag != LayoutEditor.tool.MOVE
+            || this.editor.getX(label) == this.editor.lastX && this.editor.getY(label) == this.editor.lastY)
+            this.editor.resetClipboard();
     }
 
     /** Rotates the specified label. */
