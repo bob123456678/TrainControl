@@ -62,6 +62,8 @@ What changed in each version, newest first: the main additions, then every chang
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
         - Routes
             - The log now says which commands of a Central Station 3 route could not be imported.
+        - Interface
+            - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
