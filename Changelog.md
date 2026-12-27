@@ -6,6 +6,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
     - New Features
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
+            - The track diagram editor and the autonomy editor close faster when nothing was changed.
         - Routes
             - The log now says which commands of a Central Station 3 route could not be imported.
     - Bug Fixes
@@ -19,6 +20,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
+            - Fixed a bug where the log filled with the same message when a track diagram was shown whose autonomy setup could not be read.
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
         - Routes
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
