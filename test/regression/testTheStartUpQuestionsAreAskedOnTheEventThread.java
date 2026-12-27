@@ -160,8 +160,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * window opens, sends to this computer alone and saves nothing at the session's end; closed, it leaves no address
      * and only the files and preferences a session with a station leaves; and the next start asks again.
      *
-     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the button, or in
-     * `LayoutMenus.mountDebugMenu` the question about the echo, and this fails.
+     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the button; or in
+     * `LayoutMenus.mountDebugMenu`, the question about the echo; or in `Startup.theAddress`, `sameSizeButtons`.
      */
     @Test(timeOut = 240000)
     public void testTryWithoutAStationIsASimulationThatTheNextStartForgets() throws Exception
@@ -186,9 +186,12 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             System.setProperty(Util.DATA_DIR_PROPERTY, new File(folder, "data").getPath());
 
             MarklinControlStation started = null;
+            final List<Integer> widths = Collections.synchronizedList(new ArrayList<>());
 
             try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("ui.enterCentralStationIp"))
-                ? Answering.press(I18n.t("ui.tryWithoutCentralStation")) : null))
+                ? Answering.press(I18n.t("ui.tryWithoutCentralStation")) : null).looking(question ->
+                    widths.addAll(Arrays.asList(Components.withText(question, I18n.t("ui.ok")).getWidth(),
+                        Components.withText(question, I18n.t("ui.tryWithoutCentralStation")).getWidth()))))
             {
                 started = MarklinControlStation.init(null, false, true, false, false);
 
@@ -199,6 +202,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
                 assertEquals(asked.buttons, Arrays.asList(I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect"),
                     I18n.t("ui.tryWithoutCentralStation")), "the question's buttons");
                 assertEquals(asked.startsOn, I18n.t("ui.ok"), "Enter's button");
+                assertTrue(widths.get(0) < widths.get(1), "OK is as wide as the longest button: " + widths);
                 assertTrue(started.isSimulation() && started.isDebug(), "no simulation started");
                 assertTrue(((InetAddress) Reflect.get(NetworkProxy.class, wire, "transmitIP")).isLoopbackAddress(),
                     "the session sends to another computer");
