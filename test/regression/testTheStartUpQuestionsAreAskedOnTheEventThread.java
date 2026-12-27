@@ -164,8 +164,9 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     }
 
     /**
-     * The link under the address starts a simulation as `simulate` does (FR-348): the window opens, sends to this computer alone and saves nothing at the session's end; closed, it leaves no address
-     * and only the files and preferences a session with a station leaves; and the next start asks again.
+     * The link under the address starts a simulation as `simulate` does (FR-348): the window opens, sends to this
+     * computer alone and saves nothing at the session's end; closed, it leaves no address and only the files and
+     * preferences a session with a station leaves; and the next start asks again.
      *
      * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the link; or in
      * `LayoutMenus.mountDebugMenu`, the question about the echo.
@@ -244,8 +245,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * The question under the user's hands (FR-348): it opens in the field, where Enter is OK; Tab goes on to the link,
      * which shows it, and which a click, Enter and Space press.
      *
-     * MUTATION: in `Startup.theAddress`, a link that does nothing; or its border without `hasFocus`; or a fourth option;
-     * or no `requestFocusInWindow`; or in `ChoiceTable.link`, Enter bound to "none".
+     * MUTATION: in `Startup.theAddress`, a link that does nothing; or its border without `hasFocus`, or a font of
+     * its own; or a fourth option; or no `requestFocusInWindow`; or in `ChoiceTable.link`, Enter bound to "none".
      */
     @Test(timeOut = 120000)
     public void testTheLinkUnderTheAddressWorksByMouseAndKeys() throws Exception
@@ -263,6 +264,9 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             assertEquals(pane.getOptions(), new Object[] {I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect")},
                 "the question's buttons");
             assertEquals(link.getAccessibleContext().getAccessibleName(), link.getText(), "what a screen reader says");
+            assertEquals(link.getFont().getSize(),
+                Components.find(question, JLabel.class, each -> I18n.t("ui.hintCentralStationIp").equals(each.getText()))
+                    .getFont().getSize(), "the link's size");
             Components.run(() ->
             {
                 assertEquals(SwingUtilities.convertPoint(link, 0, 0, question).x,

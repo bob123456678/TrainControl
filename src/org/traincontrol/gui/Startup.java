@@ -21,7 +21,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import javax.swing.border.LineBorder;
-import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.ChoiceTable;
@@ -167,10 +166,11 @@ public final class Startup implements StartUpScreen
             I18n.t("ui.autoDetect")
         };
 
+        JLabel hint = whereTheAddressIs();
         Box underTheField = Box.createHorizontalBox();
         Object[] message = {
             I18n.t("ui.enterCentralStationIp"),
-            whereTheAddressIs(),
+            hint,
             ipField,
             underTheField
         };
@@ -184,9 +184,9 @@ public final class Startup implements StartUpScreen
             options[0]
         );
 
-        // About's look, underlined, and an outline while it has the focus; it closes the question as a button does
+        // About's color, the hint's size, and an outline while it has the focus; it closes the question as a button does
         JButton simulate = ChoiceTable.link(I18n.t("ui.linkTrySimulation"), () -> optionPane.setValue(3));
-        simulate.setFont(UiStyle.TEXT_FONT.deriveFont(Collections.singletonMap(TextAttribute.UNDERLINE,
+        simulate.setFont(hint.getFont().deriveFont(Collections.singletonMap(TextAttribute.UNDERLINE,
             TextAttribute.UNDERLINE_ON)));
         simulate.setForeground(new Color(0, 0, 115));
         simulate.setBorder(new LineBorder(simulate.getForeground())
