@@ -1,6 +1,7 @@
 package regression;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import java.awt.AWTEvent;
@@ -50,7 +51,9 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.Startup;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CSDetect;
 import org.traincontrol.marklin.udp.NetworkProxy;
@@ -246,7 +249,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * which shows it, and which a click, Enter and Space press.
      *
      * MUTATION: in `Startup.theAddress`, a link that does nothing; or its border without `hasFocus`, or a font of
-     * its own; or a fourth option; or no `requestFocusInWindow`; or in `ChoiceTable.link`, Enter bound to "none".
+     * its own; or another text in the (i) mark; or a fourth option; or no `requestFocusInWindow`; or in
+     * `ChoiceTable.link`, Enter bound to "none".
      */
     @Test(timeOut = 120000)
     public void testTheLinkUnderTheAddressWorksByMouseAndKeys() throws Exception
@@ -267,6 +271,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             assertEquals(link.getFont().getSize(),
                 Components.find(question, JLabel.class, each -> I18n.t("ui.hintCentralStationIp").equals(each.getText()))
                     .getFont().getSize(), "the link's size");
+            assertNotNull(Components.find(question, JLabel.class, each -> each.getIcon() == InfoMark.icon()
+                && TooltipText.wrapped(I18n.t("ui.infoTrySimulation")).equals(each.getToolTipText())), "the (i) mark");
             Components.run(() ->
             {
                 assertEquals(SwingUtilities.convertPoint(link, 0, 0, question).x,
