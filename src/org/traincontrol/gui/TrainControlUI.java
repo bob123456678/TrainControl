@@ -4927,6 +4927,64 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.connectingNotice.takeTheKeyboard();
 
         letTheWholeWindowDriveTrains();
+
+        saveIfTheSessionEnds(true);
+    }
+
+    /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
+    private Thread sessionEnd;
+
+    /** Whether the session's end saves what a close does (OB-843); not once a restore writes. */
+    @Override
+    public void saveIfTheSessionEnds(boolean saves)
+    {
+        final Thread was = this.sessionEnd;
+
+        this.sessionEnd = saves && !this.model.isSimulation() ? new Thread(this::saveAsTheSessionEnds) : null;
+
+        try
+        {
+            if (was != null) Runtime.getRuntime().removeShutdownHook(was);
+            if (this.sessionEnd != null) Runtime.getRuntime().addShutdownHook(this.sessionEnd);
+        }
+        catch (IllegalStateException theHookRuns)
+        {
+            // It asks `sessionEnd` on the event thread
+        }
+    }
+
+    /**
+     * What closing the window saves, asking nothing, a railway that runs as Stop Using Autonomy writes it.  All on the
+     * event thread, dialogs included; one that does not answer in 3 seconds saves nothing more.  An open editor keeps
+     * the setup as it is on disk, with its note.
+     */
+    private void saveAsTheSessionEnds()
+    {
+        final java.util.concurrent.FutureTask<Void> save = new java.util.concurrent.FutureTask<>(() ->
+        {
+            if (this.sessionEnd == null) return;
+
+            final boolean databaseSaved = this.model.saveState(false) == null;
+
+            saveState(false, false);
+
+            if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0) return;
+
+            autonomyLifecycle.run().setSavingOnTheWayOut(true);
+            captureRunningLayout(true);
+            autonomyLifecycle.writeRenamesBeforeExit(null, databaseSaved);
+        }, null);
+
+        SwingUtilities.invokeLater(save);
+
+        try
+        {
+            save.get(3, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        catch (Exception e)
+        {
+            this.model.log(e);
+        }
     }
 
     /** The hourglass an empty diagram shows while the build waits for its pictures (OB-467).  Event thread only. */
@@ -16184,6 +16242,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void dispose()
     {
         this.disposed = true;
+        saveIfTheSessionEnds(false);
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
         if (selector != null) selector.dispose();

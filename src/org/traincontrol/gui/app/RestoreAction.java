@@ -54,6 +54,7 @@ public final class RestoreAction
         void dispose();
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         boolean refuseWhileASyncRuns();
+        void saveIfTheSessionEnds(boolean saves);
     }
     private final Main ui;
 
@@ -115,6 +116,9 @@ public final class RestoreAction
         // Whether anything was written, and whether all of it was
         final boolean[] wrote = new boolean[2];
 
+        // Nor may the end of the Windows session save over it; the backup saves first
+        this.ui.saveIfTheSessionEnds(false);
+
         BusyDialog.run(this.ui.frame(), I18n.t("ui.busyRestoring"), () ->
         {
             BackupAction.BackupOutcome shadow = this.ui.backupData(false);
@@ -155,6 +159,8 @@ public final class RestoreAction
         },
         () ->
         {
+            if (!wrote[0]) this.ui.saveIfTheSessionEnds(true);
+
             JOptionPane.showMessageDialog(this.ui.frame(), said[0], title,
                 wrote[1] ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
 

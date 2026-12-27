@@ -897,4 +897,23 @@ public final class MainWindow
 
         return open;
     }
+
+    /**
+     * Shows the window as with a station from now on, as a simulation's saves nothing when Windows ends the session
+     * (OB-843); the shutdown hook it then has.
+     */
+    public static Thread shownAsWithAStation(TrainControlUI ui) throws Exception
+    {
+        Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, ui.getModel(), "simulation", false);
+        Components.run(ui::display);
+        Components.settle();
+
+        return sessionHook(ui);
+    }
+
+    /** What saves when Windows ends the session, or null. */
+    public static Thread sessionHook(TrainControlUI ui)
+    {
+        return part(ui, "sessionEnd");
+    }
 }
