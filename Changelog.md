@@ -18,9 +18,11 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
             - Fixed a bug where a signal could be set to green in front of a train that had just arrived when switching it from the keyboard with the power off during autonomy.
+            - Fixed a bug where a technical message was shown when a configuration was changed in the `Autonomy` menu while another program was using the autonomy setup's file.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
-            - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
+            - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
+            - Fixed a bug where a train cut with `Control+X` could no longer be pasted when another train was deleted in between on the track diagram.
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
             - Fixed a bug where the log filled with the same message when a track diagram was shown whose autonomy setup could not be read.
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
@@ -31,6 +33,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
+            - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.
 * v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
