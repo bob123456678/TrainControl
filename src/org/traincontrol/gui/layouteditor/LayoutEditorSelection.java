@@ -625,6 +625,9 @@ final class LayoutEditorSelection
         // held across the loop reports -1,-1 and the edit lands on the wrong square or none.
         List<TileGraph.TileKey> emptied = new ArrayList<>();
 
+        // What the setup says of a cut's empty squares is its paste's; asked first, as the delete empties others (OB-829)
+        Set<TileGraph.TileKey> cut = emptyCutOrigins().keySet();
+
         try
         {
             for (TileSelection.At at : this.editor.selection.all())
@@ -633,7 +636,8 @@ final class LayoutEditorSelection
 
                 if (label == null) continue;
 
-                emptied.add(new TileGraph.TileKey(this.editor.layout.getName(), at.getX(), at.getY()));
+                TileGraph.TileKey square = square(at.getX(), at.getY());
+                if (!cut.contains(square)) emptied.add(square);
 
                 this.editor.delete(label, false);
             }
@@ -737,7 +741,10 @@ final class LayoutEditorSelection
                     forgetBuiltOver(Collections.singletonList(square(this.editor.getX(label), this.editor.getY(label))));
                 }
 
-                this.editor.resetClipboard();
+                // What is cut stays held for its paste (OB-829), but for a single piece that this was
+                LayoutEditor.HeldGroup held = this.editor.groupClipboard;
+                if (held != null ? !held.cut : this.editor.toolFlag != LayoutEditor.tool.MOVE
+                    || this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY) == null) this.editor.resetClipboard();
             }
             catch (IOException ex)
             {
