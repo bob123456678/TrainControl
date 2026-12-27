@@ -291,6 +291,9 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         int edited = longestTrainAt(station);
 
+        // The rebuild wrote the edit above, and a file that holds everything already needs no write
+        editThePriority(station, 3);
+
         List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), SAVE);
 
         assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
