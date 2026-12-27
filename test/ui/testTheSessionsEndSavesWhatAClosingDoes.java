@@ -255,8 +255,7 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
             final JOptionPane said = Questions.awaitPane(null, 30000);
 
-            assertTrue(said != null && String.valueOf(said.getMessage()).contains(SETUP), "precondition: no message about "
-                + SETUP + ": " + (said == null ? null : said.getMessage()));
+            assertEquals(said == null ? null : said.getMessage(), I18n.t("layout.ui.infoSetupKeptUntilSaved"), "precondition");
         }
 
         hook.run();
