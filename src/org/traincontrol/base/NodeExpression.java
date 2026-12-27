@@ -3,9 +3,7 @@ package org.traincontrol.base;
 import org.traincontrol.model.ViewListener;
 import java.io.Serializable; 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Stack;
 import org.json.JSONObject;
 import org.traincontrol.util.I18n;
 
@@ -67,11 +65,9 @@ public abstract class NodeExpression implements Serializable
     public abstract JSONObject toJSON() throws Exception;
 
     /**
-     * Wraps every bare cross-operator LEFT child in a group, recursively.  The text parser applies stacked operators
-     * LIFO, so text-origin trees are right-nested and this is a no-op for them (testExpressions pins that).  Bare left
-     * children come only from hand-written structural JSON and from the locomotive database, which restores serialized
-     * trees without a parse; rendered bare, "a AND b OR c" would reparse right-nested and change meaning.  Idempotent,
-     * and null-safe because routes without conditions carry null.
+     * Wraps every bare cross-operator LEFT child in a group, recursively, or the text of the condition, "a AND b OR c",
+     * would not say how it nests.  Such children come from hand-written structural JSON and from the locomotive database,
+     * which restores serialized trees.  Idempotent, and null-safe because routes without conditions carry null.
      */
     public static NodeExpression normalize(NodeExpression expr)
     {
@@ -107,8 +103,7 @@ public abstract class NodeExpression implements Serializable
             case "NodeRouteCommand":
                 return NodeRouteCommand.fromJSON(jsonObject);
             case "NodeAnd":
-                // normalize: see its javadoc - hand-written JSON is one of the two doors that can
-                // build shapes the text parser cannot
+                // Hand-written JSON can hold a bare left child: see normalize
                 return normalize(NodeAnd.fromJSON(jsonObject));
             case "NodeGroup":
                 return normalize(NodeGroup.fromJSON(jsonObject));
@@ -122,7 +117,7 @@ public abstract class NodeExpression implements Serializable
     }
     
     /**
-     * Converts this expression to a parseable text representation
+     * Converts this expression to text, as the route editor shows a condition it does not edit
      */
     public static String toTextRepresentation(NodeExpression expression, ViewListener network)
     {
@@ -178,111 +173,5 @@ public abstract class NodeExpression implements Serializable
 
             sb.append(")");
         }
-    }
-
-    /**
-     * Converts a text representation into a complete expression
-     * @throws Exception 
-     */
-    public static NodeExpression fromTextRepresentation(String text, ViewListener network) throws Exception 
-    {
-        List<String> lines = preprocessText(text);
-        Stack<NodeExpression> stack = new Stack<>();
-        Stack<String> operators = new Stack<>();
-
-        for (int i = 0; i < lines.size(); i++)
-        {
-            String line = lines.get(i).trim();
-
-            if (line.equals("OR")) 
-            {
-                operators.push("OR");
-            } 
-            else if (line.equals("AND")) 
-            {
-                operators.push("AND");
-            } 
-            else if (line.equals("(")) 
-            {
-                operators.push("(");
-            } 
-            else if (line.equals(")")) 
-            {
-                while (!operators.isEmpty() && !operators.peek().equals("(")) 
-                {
-                    reduce(stack, operators);
-                }
-                operators.pop(); // Remove the '('
-                NodeExpression group = stack.pop();
-                stack.push(new NodeGroup(Arrays.asList(group)));
-            } 
-            else 
-            {
-                if (!line.isEmpty()) 
-                {
-                    stack.push(parseLine(line));
-                }
-            }
-        }
-
-        while (!operators.isEmpty()) 
-        {
-            reduce(stack, operators);
-        }
-
-        if (stack.size() != 1) 
-        {
-            throw new Exception(
-                I18n.f("error.invalidExpressionMismatchedOperatorsOrParentheses")
-            );
-        }
-
-        return stack.pop();
-    }
-
-    /** Pops one operator and its two operands, pushing the node they make. */
-    private static void reduce(Stack<NodeExpression> stack, Stack<String> operators)
-    {
-        String op = operators.pop();
-        NodeExpression right = stack.pop();
-        NodeExpression left = stack.pop();
-
-        if (op.equals("AND")) stack.push(new NodeAnd(left, right));
-        else if (op.equals("OR")) stack.push(new NodeOr(left, right));
-    }
-
-    private static List<String> preprocessText(String text)
-    {
-        // \b so that AND and OR are only split out when they stand alone.  Without it these were plain
-        // substring replacements, so a locomotive name in an autoloc condition containing them - NORD,
-        // MOTOR, ORIENT, GRAND - was cut in half and the expression failed to parse.
-        text = text.replaceAll("\\(", "\n(\n").replaceAll("\\)", "\n)\n")
-                   .replaceAll("\\bAND\\b", "\nAND\n").replaceAll("\\bOR\\b", "\nOR\n");
-        List<String> lines = Arrays.asList(text.split("\n"));
-        List<String> filteredLines = new ArrayList<>();
-
-        for (String line : lines)
-        {
-            if (!line.trim().isEmpty())
-            {
-                filteredLines.add(line);
-            }
-        }
-
-        return filteredLines;
-    }
-
-    private static NodeExpression parseLine(String line) throws Exception
-    {
-        RouteCommand rc = RouteCommand.fromLine(line, false);
-        
-        if (!rc.isConditionCommand())
-        {
-            throw new Exception(
-                I18n.f("error.invalidCondition")
-            );
-        }
-        
-        return new NodeRouteCommand(rc);
     }
 }

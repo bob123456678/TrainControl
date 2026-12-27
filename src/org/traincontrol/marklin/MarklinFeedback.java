@@ -3,7 +3,6 @@ package org.traincontrol.marklin;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.RemoteDevice;
-import java.util.Iterator;
 import java.util.Set;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
@@ -61,22 +60,7 @@ public class MarklinFeedback extends Feedback
      */
     public void updateTiles()
     {
-        // No thread: updateImage already marshals its Swing work to the EDT, so this is cheap and
-        // non-blocking.  Spawning one per call - potentially per feedback event - only widened the
-        // window for concurrent iteration, which is what made the plain HashSet blow up.  The other
-        // device classes have always done this inline.
-        Iterator<DeviceTile> i = this.tiles.iterator();
-
-        while (i.hasNext())
-        {
-            DeviceTile nxtTile = i.next();
-            nxtTile.updateImage(false);
-
-            if (!nxtTile.isParentVisible())
-            {
-                i.remove();
-            }
-        }
+        DeviceTile.updateAll(this.tiles, false);
     }
         
     @Override

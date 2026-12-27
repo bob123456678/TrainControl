@@ -452,7 +452,7 @@ public class TilePorts
         List<String> out = new ArrayList<>();
         for (String name : sides.split(","))
         {
-            Side side = SessionEdits.sideNamed(name.trim());
+            Side side = AutonomySession.sideNamed(name);
             out.add(side == null ? name : side.rotateClockwise(quarters).name());
         }
 

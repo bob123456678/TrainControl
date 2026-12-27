@@ -123,7 +123,7 @@ public final class SessionEdits
             turned.forEach((copy, by) ->
             {
                 if (by % 4 != 0 && copy.getCopyFacing() != null && String.valueOf(square).equals(copy.getSquare()))
-                    copies.put(copy.getName(), sideNamed(copy.getCopyFacing()));
+                    copies.put(copy.getName(), AutonomySession.sideNamed(copy.getCopyFacing()));
             });
         }
 
@@ -241,7 +241,7 @@ public final class SessionEdits
             if (at.equals(squareOfNameNow.get(same))) return same;
         }
 
-        Side way = sideNamed(facing);
+        Side way = AutonomySession.sideNamed(facing);
 
         if (way == null) way = facingOfNameSeen.get(name);
 
@@ -270,16 +270,6 @@ public final class SessionEdits
         if (copies == 1 && facingOfNameNow.get(only) == null) return only;
 
         // No copy faces its way: none, since the copy is the direction; the check reports the train as an error
-        return null;
-    }
-
-    static Side sideNamed(String name)
-    {
-        for (Side side : Side.values())
-        {
-            if (side.name().equals(name)) return side;
-        }
-
         return null;
     }
 
