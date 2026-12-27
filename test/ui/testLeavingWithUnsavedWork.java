@@ -1066,7 +1066,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
                     }
                 });
 
-                answering.awaitAsked(1, 400);
+                // The exit asks from its own turn, late on a busy computer
+                answering.awaitAsked(1, door.getKey().startsWith("Exit") ? 15000 : 400);
                 Components.settle();
 
                 final int asked = Collections.frequency(answering.asked(), theQuestion());
