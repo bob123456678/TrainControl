@@ -886,7 +886,7 @@ public class AutonomySession
             Locomotive loc = point.getCurrentLocomotive();
 
             TileKey square = point.getSquare() == null ? null : AutonomyCompanionStore.parseTileKey(point.getSquare());
-            Side facing = SessionEdits.sideNamed(point.getCopyFacing());
+            Side facing = sideNamed(point.getCopyFacing());
 
             if (square == null) square = edits().squareOfNameNow.get(point.getName());
             if (facing == null) facing = edits().facingOfNameNow.get(point.getName());
