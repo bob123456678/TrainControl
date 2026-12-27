@@ -121,6 +121,26 @@ public class testTheMainWindowScrollsOnASmallScreen
     }
 
     /**
+     * A screen too small in one direction only gets the one bar: the other direction makes room for its width.
+     *
+     * MUTATION: in `fitTheScreen`, take `UIManager.getInt("ScrollBar.width")` for the bar's width, which is less than it is.
+     */
+    @Test
+    public void testOneDirectionTooSmallGetsOneBar() throws Exception
+    {
+        for (Rectangle small : new Rectangle[] {new Rectangle(0, 0, 900, 2000), new Rectangle(0, 0, 2000, 500)})
+        {
+            shownOn(small);
+
+            final JScrollPane bars = (JScrollPane) ui.getContentPane();
+            final boolean narrow = small.width < small.height;
+
+            assertEquals(bars.getHorizontalScrollBar().isShowing(), narrow, "the bar below on " + small);
+            assertEquals(bars.getVerticalScrollBar().isShowing(), !narrow, "the bar at the side on " + small);
+        }
+    }
+
+    /**
      * Scrolled to the far end, the keys drive trains as ever and scroll nothing: Escape cuts the power, the arrows set
      * the speed.  The bars never take the focus.
      *

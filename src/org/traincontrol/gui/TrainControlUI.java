@@ -4872,7 +4872,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final boolean scrolls = shown instanceof JScrollPane;
 
         // Each bar takes its width from the other direction
-        final int bar = UIManager.getInt("ScrollBar.width");
+        final int bar = new JScrollBar().getPreferredSize().width;
         final Dimension size = !wide && !high ? new Dimension(width, height)
             : new Dimension(Math.min(width + (high ? bar : 0), screen.width),
                 Math.min(height + (wide ? bar : 0), screen.height));
