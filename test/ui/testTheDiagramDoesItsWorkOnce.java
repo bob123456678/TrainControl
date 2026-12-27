@@ -1,19 +1,26 @@
 package ui;
 
+import java.awt.peer.ComponentPeer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
+import javax.swing.JFrame;
 import javax.swing.JPanel;
 import static org.testng.Assert.*;
+import org.testng.SkipException;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.LogTap;
@@ -90,5 +97,69 @@ public class testTheDiagramDoesItsWorkOnce extends WindowPerClaimTest
         Map<?, ?> captions = (Map<?, ?>) Reflect.get(LayoutGrid.class, grid, "captionsAsBuilt");
 
         return (int) captions.values().stream().filter(java.util.Objects::nonNull).count();
+    }
+
+    /**
+     * A tile whose picture changes keeps the hand it has and does not set it again, which has Windows look up the
+     * pointer (OB-820).
+     *
+     * MUTATION: in `LayoutLabel.setImageOnEDT`, set the pointer whatever the tile has, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATileThatChangesPictureKeepsItsPointer() throws Exception
+    {
+        final AtomicInteger lookups = new AtomicInteger();
+        final LayoutDiagramComponent signal = model.getLayout(PAGE).getAll().stream()
+            .filter(each -> each.isSwitch() || each.isSignal()).findFirst().orElseThrow(AssertionError::new);
+        final LayoutLabel[] tile = new LayoutLabel[1];
+        final JFrame frame = Components.onTheEventThread(() ->
+        {
+            // Java 8 asks the window it is drawn on for each lookup
+            JFrame asked = new JFrame()
+            {
+                @Override
+                @SuppressWarnings("deprecation")
+                public ComponentPeer getPeer()
+                {
+                    for (StackTraceElement caller : new Throwable().getStackTrace())
+                    {
+                        if (caller.getMethodName().equals("updateCursorImmediately")) lookups.incrementAndGet();
+                    }
+
+                    return super.getPeer();
+                }
+            };
+
+            tile[0] = new LayoutLabel(signal, asked, 30, ui, false);
+            asked.add(tile[0]);
+            asked.pack();
+
+            return asked;
+        });
+
+        try
+        {
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> tile[0].isCursorSet()), PATIENCE_MS),
+                "the tile has no pointer of its own");
+            assertTrue(HandPointer.isHand(tile[0].getCursor()), "the tile does not invite a click");
+
+            Components.run(() -> tile[0].setCursor(HandPointer.cursor()));
+
+            if (lookups.getAndSet(0) == 0) throw new SkipException("this Java does not ask the window");
+
+            final int drawn = LayoutLabel.COUNT_APPLIED.get();
+
+            Components.run(() -> tile[0].updateImage(true));
+            assertTrue(Components.waitFor(() -> LayoutLabel.COUNT_APPLIED.get() > drawn, PATIENCE_MS), "precondition: the"
+                + " tile was not drawn again");
+            Components.settle();
+
+            assertEquals(lookups.get(), 0, "lookups of the pointer for a new picture");
+            assertTrue(HandPointer.isHand(tile[0].getCursor()), "the tile lost its hand");
+        }
+        finally
+        {
+            Components.run(frame::dispose);
+        }
     }
 }

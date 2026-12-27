@@ -876,8 +876,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                 this.setToolTipText(this.component.toSimpleString());
                             //}
                             
-                            // Change the cursor to indicate the component is clickable
-                            this.setCursor(HandPointer.cursor());
+                            // Change the cursor to indicate the component is clickable.  Only once: Windows looks up
+                            // the pointer each time it is set (OB-820)
+                            if (!isCursorSet() || !HandPointer.isHand(getCursor())) this.setCursor(HandPointer.cursor());
                         }
                     }
                     catch (IOException ex)
