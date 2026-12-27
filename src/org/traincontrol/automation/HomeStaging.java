@@ -55,7 +55,7 @@ public final class HomeStaging
 
     /**
      * Route work one plan may spend (`spent`), shared between the passes (OB-230).  Work, not time, so a plan is the
-     * same on any machine (OB-413); 5 to 15 s on the owner's machine.  No solution says NO_PLAN_FOUND within it.
+     * same on any machine (OB-413); about 10 s on the owner's machine.  No solution says NO_PLAN_FOUND within it.
      */
     private static final long SEARCH_BUDGET = 175000000L;
 

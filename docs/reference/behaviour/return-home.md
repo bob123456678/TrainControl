@@ -44,10 +44,11 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   the moves made (halves, fewest then any, when the first pass moved nobody). On Adam's measured layout, six trains each
   with a way home need the second kind of search. `core.testReturnHomeFindsAPlanOnAFullRailway`.
 - **The same setup gets the same plan every time** (OB-413): the budget counts route work, not time, so a slow or busy
-  machine takes longer but finds what a fast one finds. The worst case is about 15 s on Adam's machine, and the same
-  plan comes out on any machine: under 3 s on most setups, and 14.5 to 15.6 s where the whole budget is spent, with four to seven trains (a unit of work is 0.08 to 0.09 us there
-  whatever the train count). When the budget runs out the log says a shorter plan, or one where none was found, may
-  exist. `core.testReturnHomeIsTheSameEveryTime`.
+  machine takes longer but finds what a fast one finds. On Adam's machine, busy with other work, a plan mostly takes
+  under a second with five trains; where the whole budget is spent it takes about 9 s with five trains and 16 s with
+  seven (a unit of work is 0.05 to 0.09 us there). A route is asked for the train's own cars only where its last edge
+  comes back to a place it or the cars lie on, but is charged as if it always were. When the budget runs out the log says
+  a shorter plan, or one where none was found, may exist. `core.testReturnHomeIsTheSameEveryTime`.
 - **A train that cannot reverse is turned on the way only to go home** (Adam: *"this should
   only be allowed if the train is going to reverse into its berth on the next turn"*). Every leg ends with the train
   turned if it stops at a terminus or a reversing point, so a plan may stop such a train on one only when its next move
