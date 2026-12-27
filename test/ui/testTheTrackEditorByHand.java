@@ -1440,27 +1440,22 @@ public class testTheTrackEditorByHand
             rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
         }
 
-        // A Delete elsewhere (OB-829)
-        for (String[] row : new String[][] {{"another deleted", "cut 7,3, delete 0,3, paste 12,9"},
-            {"another deleted, undone and redone", "cut 7,3, delete 0,3, undo, redo, paste 12,9"},
-            {"others picked and deleted", "cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9"},
-            {"a copy, another deleted: let go", "cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9"},
-            {"a group copied and deleted: let go", "cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9"},
-            {"a group cut and pasted, another deleted: let go", "pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8"}})
+        // A Delete elsewhere (OB-829), and a text or an address edited elsewhere (OB-842)
+        for (String row : new String[] {"another deleted / cut 7,3, delete 0,3, paste 12,9",
+            "another deleted, undone and redone / cut 7,3, delete 0,3, undo, redo, paste 12,9",
+            "others picked and deleted / cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9",
+            "a copy, another deleted: let go / cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9",
+            "a group copied and deleted: let go / cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9",
+            "a group cut and pasted, another deleted: let go / pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8",
+            "another's text edited / cut 7,3, text 4,3, paste 12,9",
+            "another's address edited / cut 7,3, address 5,3 51, paste 12,9",
+            "a group, another's text edited / pick 7,3, pick 8,3, cut, text 4,3, paste 12,9",
+            "a copy, another's text edited: let go / cut 7,3, paste 12,9, copy 5,3, text 4,3, paste 10,9",
+            "a group cut and pasted, another's text edited: let go / pick 7,3, pick 8,3, cut, paste 12,9, text 4,3, paste 10,8"})
         {
-            rows.add(new Object[] {row[0], 12, 9, row[1]});
+            rows.add(new Object[] {row.split(" / ")[0], 12, 9, row.split(" / ")[1]});
         }
         rows.add(new Object[] {"itself deleted, undone: let go", 7, 3, "cut 7,3, delete 7,3, undo, paste 13,10"});
-
-        // A text or an address edited elsewhere (OB-842)
-        for (String[] row : new String[][] {{"another's text edited", "cut 7,3, text 4,3, paste 12,9"},
-            {"another's address edited", "cut 7,3, address 5,3 51, paste 12,9"},
-            {"a group, another's text edited", "pick 7,3, pick 8,3, cut, text 4,3, paste 12,9"},
-            {"a copy, another's text edited: let go", "cut 7,3, paste 12,9, copy 5,3, text 4,3, paste 10,9"},
-            {"a group cut and pasted, another's text edited: let go", "pick 7,3, pick 8,3, cut, paste 12,9, text 4,3, paste 10,8"}})
-        {
-            rows.add(new Object[] {row[0], 12, 9, row[1]});
-        }
         rows.add(new Object[] {"its own text edited: let go", 7, 3, "cut 7,3, text 7,3, paste 13,10"});
 
         return rows.toArray(new Object[0][]);

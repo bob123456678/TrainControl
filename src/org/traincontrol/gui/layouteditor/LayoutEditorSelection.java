@@ -755,10 +755,7 @@ final class LayoutEditorSelection
         }
     }
 
-    /**
-     * After an edit of this square: what is cut stays held for its paste (OB-829), but for a single piece that this was;
-     * `waits` says whether the group held is a cut not yet pasted, asked before the edit.
-     */
+    /** After an edit of this square: what is cut (`waits`: a group not yet pasted) stays held, but not this piece (OB-829). */
     void letGoUnlessCut(LayoutLabel label, boolean waits)
     {
         if (this.editor.groupClipboard != null ? !waits : this.editor.toolFlag != LayoutEditor.tool.MOVE
