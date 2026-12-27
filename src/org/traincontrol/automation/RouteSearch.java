@@ -720,8 +720,10 @@ public final class RouteSearch
     /** bfs by square and the switch settings on the way; see the note in bfs. */
     private List<Edge> bfsBySettings(Point start, Point end, List<List<Edge>> excludePaths, boolean throughStopOnly)
     {
-        // Marked when taken off the queue, as in bfs, so excluded routes of equal length still lead on.
+        // Marked once every step of that length is taken, so excluded routes still lead on, and so does a way that joins
+        // another a square later, whichever of the two squares the shuffled railway gives first (OB-802).
         Map<String, List<Map<String, Accessory.accessorySetting>>> seen = new HashMap<>();
+        List<SettingsStep> taken = new ArrayList<>();
         Set<Point> left = new HashSet<>();
         Queue<SettingsStep> queue = new LinkedList<>();
 
@@ -733,10 +735,16 @@ public final class RouteSearch
 
             left.add(current.at);
 
-            if (current.commands != null && !HomeStaging.alreadyReached(seen, current.at.getUniqueId(), current.commands))
+            if (!taken.isEmpty() && taken.get(0).path.size() < current.path.size())
             {
-                seen.computeIfAbsent(current.at.getUniqueId(), k -> new ArrayList<>()).add(current.commands);
+                for (SettingsStep step : taken)
+                {
+                    if (!HomeStaging.alreadyReached(seen, step.at.getUniqueId(), step.commands))
+                        seen.computeIfAbsent(step.at.getUniqueId(), k -> new ArrayList<>()).add(step.commands);
+                }
+                taken.clear();
             }
+            if (current.commands != null) taken.add(current);
 
             for (Edge next : owner.getNeighbors(current.at))
             {

@@ -121,6 +121,33 @@ public class testRouteSearch
     }
 
     /**
+     * With no switch settings named, a way that joins the direct one a square later is found at every ask, whichever
+     * square the search takes first (OB-802).
+     *
+     * MUTATION: in RouteSearch.bfsBySettings, note each step as reached when it is taken, and about half the asks miss it.
+     */
+    @Test
+    public void testAWayAroundIsFoundAtEveryAsk() throws Exception
+    {
+        Layout layout = threeInARow(false);
+        layout.createPoint("Siding", false, null);
+        layout.createEdge("North", "Siding");
+        layout.createEdge("Siding", "Middle");
+
+        List<Edge> around = Arrays.asList(layout.getEdge("North", "Siding"), layout.getEdge("Siding", "Middle"),
+            layout.getEdge("Middle", "South"));
+        int missed = 0;
+
+        for (int ask = 0; ask < 400; ask++)
+        {
+            if (!around.equals(layout.bfs(layout.getPoint("North"), layout.getPoint("South"),
+                Collections.singletonList(northToSouth(layout))))) missed++;
+        }
+
+        assertEquals(missed, 0, "of 400 asks missed the way around");
+    }
+
+    /**
      * Autonomy's search stops at a stop-only station; Return Home's and the track question go through it.
      *
      * MUTATION: pass false for throughStopOnly in RouteSearch.bfsGoingHome and this fails.
