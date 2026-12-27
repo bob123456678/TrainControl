@@ -12,6 +12,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
+            - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
 * v3.1.8
     - New Features
         - Autonomy
