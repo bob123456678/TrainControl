@@ -4932,7 +4932,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
-    private Thread sessionEnd;
+    private volatile Thread sessionEnd;
 
     /** Whether the session's end saves what a close does (OB-843); not once a restore writes. */
     @Override
@@ -4949,14 +4949,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         catch (IllegalStateException theHookRuns)
         {
-            // It asks `sessionEnd` on the event thread
+            // It asks `sessionEnd` itself
         }
     }
 
     /**
-     * What closing the window saves, asking nothing, a railway that runs as Stop Using Autonomy writes it.  All on the
-     * event thread, dialogs included; one that does not answer in 3 seconds saves nothing more.  An open editor keeps
-     * the setup as it is on disk, with its note.
+     * What closing the window saves, asking nothing, 3 seconds at most; a railway that runs as Stop Using Autonomy
+     * writes it.  An open editor keeps the setup as it is on disk, with its note.
      */
     private void saveAsTheSessionEnds()
     {
@@ -4979,7 +4978,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         try
         {
-            save.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            try
+            {
+                save.get(1, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (java.util.concurrent.TimeoutException unanswered)
+            {
+                // Java takes its windows down meanwhile, and an event thread caught in a paint never comes back.  A task
+                // the event thread has begun is not run twice.
+                final Thread here = new Thread(save);
+
+                here.setDaemon(true);
+                here.start();
+                save.get(2, java.util.concurrent.TimeUnit.SECONDS);
+            }
         }
         catch (Exception e)
         {

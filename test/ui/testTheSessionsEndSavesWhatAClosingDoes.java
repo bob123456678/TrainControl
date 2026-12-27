@@ -59,11 +59,14 @@ public class testTheSessionsEndSavesWhatAClosingDoes
     private static final String PLACES = "configuration-Main.json";
     private static final String SETUP = "setup.json";
 
-    /** What the hook gives the event thread, and some for a busy computer. */
+    /** The hook's own limit, and some for a busy computer. */
     private static final long LIMIT_MS = 6000;
 
     private Restart restart;
     private Thread hook;
+
+    /** The hook the window had as a simulation's, before it was shown as with a station. */
+    private Thread ofTheSimulation;
 
     @BeforeMethod
     public void start() throws Exception
@@ -72,12 +75,10 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
         restart = Restart.open(support.Scenario.folderFor("live-snapshot"));
 
-        assertNull(MainWindow.sessionHook(ui()), "a simulation's window saves at the session's end");
-
+        ofTheSimulation = MainWindow.sessionHook(ui());
         hook = MainWindow.shownAsWithAStation(ui());
         // Its switches answer as a simulation's again
         Reflect.set(MarklinControlStation.class, model(), "simulation", true);
-        assertNotNull(hook, "the window shown put no hook in");
     }
 
     @AfterMethod(alwaysRun = true)
@@ -126,14 +127,16 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
     /**
      * Java knows the hook from the window's first showing until it closes, and it then saves nothing: an exit is a
-     * session's end too, and the closing has saved.
+     * session's end too, and the closing has saved.  A simulation's window has none.
      *
      * MUTATION: in `dispose`, leave out `saveIfTheSessionEnds(false)`; or in `saveIfTheSessionEnds`, leave out either
-     * `Runtime` call, or the question about a simulation.
+     * `Runtime` call, or the question about a simulation; or in `display`, put none in.
      */
     @Test
     public void testAClosedWindowSavesNoMore() throws Exception
     {
+        assertNull(ofTheSimulation, "a simulation's window saves at the session's end");
+        assertNotNull(hook, "the window shown put no hook in");
         assertTrue(Runtime.getRuntime().removeShutdownHook(hook), "Java does not know the hook");
         Runtime.getRuntime().addShutdownHook(hook);
 
@@ -244,26 +247,26 @@ public class testTheSessionsEndSavesWhatAClosingDoes
         changeEverything();
         LogTap.listen();
 
-        final long began = System.nanoTime();
+        final List<String> asked = new ArrayList<>();
 
         try (RandomAccessFile holding = new RandomAccessFile(at(file), "r"))
         {
-            assertEquals(theSessionEnds(), Collections.emptyList(), "asked at the session's end");
+            assertTrue(millis(() -> asked.addAll(theSessionEnds())) < LIMIT_MS, "it waited for " + file);
         }
 
-        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) < LIMIT_MS, "it waited for " + file);
+        assertEquals(asked, Collections.emptyList(), "asked at the session's end");
         assertEquals(changed(before, files()), others, "the files written while " + file + " is held");
         assertTrue(LogTap.logged().contains(file), "the log does not name " + file + ": " + LogTap.logged());
     }
 
     /**
-     * An event thread that does not answer is given up on after the limit, with nothing written; a question on the screen
-     * does not keep it from answering.
+     * An event thread that does not answer, as one Java's own end caught in a paint, keeps nothing from being saved; nor
+     * does a question on the screen.
      *
-     * MUTATION: in `saveAsTheSessionEnds`, wait with no limit, and the end never comes.
+     * MUTATION: in `saveAsTheSessionEnds`, give up once the event thread has not answered.
      */
-    @Test(timeOut = 120000)
-    public void testAnEventThreadThatDoesNotAnswerIsGivenUpOn() throws Exception
+    @Test
+    public void testABusyEventThreadKeepsNothingFromBeingSaved() throws Exception
     {
         final Map<String, String> before = files();
 
@@ -271,26 +274,12 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
         final CountDownLatch busy = new CountDownLatch(1);
 
-        SwingUtilities.invokeLater(() ->
-        {
-            try
-            {
-                busy.await(60, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-        });
+        SwingUtilities.invokeLater(() -> await(busy));
 
         try
         {
-            final long began = System.nanoTime();
-
-            hook.run();
-
-            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) < LIMIT_MS, "the end waited for it");
-            assertEquals(changed(before, files()), names(), "written past a busy event thread");
+            assertTrue(millis(hook) < LIMIT_MS, "the end waited for it");
+            assertEquals(changed(before, files()), names(DATABASE, WINDOW, PLACES), "written past a busy event thread");
         }
         finally
         {
@@ -306,6 +295,68 @@ public class testTheSessionsEndSavesWhatAClosingDoes
         assertNotNull(Questions.awaitPane(null, 10000), "precondition: no question on the screen");
         hook.run();
         assertEquals(changed(then, files()), names(DATABASE), "written behind a question");
+    }
+
+    /**
+     * A railway a dispatch holds for long is given up on at the limit: the trains' places stay as they were, the rest is
+     * saved.
+     *
+     * MUTATION: in `saveAsTheSessionEnds`, wait for the save with no limit.
+     */
+    @Test
+    public void testTheEndIsNotHeldPastTheLimit() throws Exception
+    {
+        final Map<String, String> before = files();
+
+        changeEverything();
+
+        final Layout railway = model().getAutoLayout();
+        final CountDownLatch held = new CountDownLatch(1), over = new CountDownLatch(1);
+        final Thread holder = new Thread(() ->
+        {
+            synchronized (railway)
+            {
+                held.countDown();
+                await(over);
+            }
+        });
+
+        holder.start();
+        await(held);
+
+        try
+        {
+            assertTrue(millis(hook) < LIMIT_MS, "the end waited for the railway");
+            assertEquals(changed(before, files()), names(DATABASE, WINDOW), "written while the railway is held");
+        }
+        finally
+        {
+            over.countDown();
+            holder.join(10000);
+        }
+    }
+
+    /** Waits, a while at most. */
+    private static void await(CountDownLatch latch)
+    {
+        try
+        {
+            latch.await(20, TimeUnit.SECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** How long this took, run here. */
+    private static long millis(Runnable run)
+    {
+        final long began = System.nanoTime();
+
+        run.run();
+
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began);
     }
 
     /** A new locomotive, another name for a page of keys, and a train on another station. */
