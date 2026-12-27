@@ -124,6 +124,12 @@ public class testTheFacingInLocomotiveSettings
     private static void rebuild()
     {
         Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+        settle();
+    }
+
+    /** Lets the program's own follow-up of a turn run; a rebuild asked for here would do it for the program. */
+    private static void settle()
+    {
         Components.settle();
         Components.settle();
     }
@@ -196,7 +202,7 @@ public class testTheFacingInLocomotiveSettings
 
             Mouse.choose(change);
             Mouse.closeMenus();
-            rebuild();
+            settle();
 
             if (now == was) byTheMenu = left();
         }
@@ -214,7 +220,7 @@ public class testTheFacingInLocomotiveSettings
         assertEquals(session.trains().getFacing(square), other, "the train was not turned in the setup");
         assertEquals(says(), facing(other, square), "the row still says the old facing");
 
-        rebuild();
+        settle();
 
         assertEquals(left(), byTheMenu, "the button leaves something else than the station menu does");
     }
@@ -348,6 +354,20 @@ public class testTheFacingInLocomotiveSettings
         return tooltip.replaceAll("<br>", " ").replaceAll("<[^>]+>", "").replaceAll("\\s+", " ");
     }
 
+    /** Takes the train off the railway, then changes the setup, which alone answers for it from here. */
+    private void onTheSetupAlone(Runnable change)
+    {
+        Components.run(() ->
+        {
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (point.isOccupied() && train.equals(point.getCurrentLocomotive().getName())) point.setLocomotive(null);
+            }
+
+            change.run();
+        });
+    }
+
     private static TileKey squareWithOneFacing()
     {
         for (TileKey at : session.getStore().getNamedTiles())
@@ -386,13 +406,7 @@ public class testTheFacingInLocomotiveSettings
 
         assertEquals(says(), facing(was, square), "the row did not follow the turn");
 
-        Components.run(() ->
-        {
-            model.getAutoLayout().getPoints().stream().filter(p -> p.getCurrentLocomotive() != null
-                && p.getCurrentLocomotive().getName().equals(train))
-                .forEach(p -> model.getAutoLayout().moveLocomotive(null, p.getName(), true));
-            session.trains().placeLocomotive(square, null);
-        });
+        onTheSetupAlone(() -> session.trains().placeLocomotive(square, null));
         SettingsWindow.tick();
 
         assertEquals(says(), I18n.t("autolayout.ui.locNotOnGraph"), "the row did not follow the train off the railway");
@@ -437,13 +451,7 @@ public class testTheFacingInLocomotiveSettings
         final List<Side> ways = session.trains().facingChoices(square);
 
         // In the setup alone, as before its railway is loaded
-        Components.run(() ->
-        {
-            model.getAutoLayout().getPoints().stream().filter(p -> p.getCurrentLocomotive() != null
-                && p.getCurrentLocomotive().getName().equals(train))
-                .forEach(p -> model.getAutoLayout().moveLocomotive(null, p.getName(), true));
-            session.trains().setFacing(square, null);
-        });
+        onTheSetupAlone(() -> session.trains().setFacing(square, null));
         open(train);
 
         assertEquals(says(), I18n.f("loc.ui.settingsFacingAt", I18n.t("autosetup.ui.tailCrossedNotKnown"),
@@ -506,6 +514,13 @@ public class testTheFacingInLocomotiveSettings
                 assertTrue(button().getParent().getHeight() <= Math.max(length.getHeight(), functions.getHeight()),
                     "the row is " + button().getParent().getHeight() + " high, its neighbors " + length.getHeight()
                     + " and " + functions.getHeight());
+
+                JComponent active = SettingsWindow.part("autonomy.active", JCheckBox.class);
+                JLabel mark = Components.all(tab, JLabel.class, l -> l.getIcon() != null
+                    && Math.abs(l.getY() + l.getHeight() / 2 - active.getY() - active.getHeight() / 2) < 3).get(0);
+
+                assertTrue(mark.getX() - active.getX() - active.getWidth() < 20, "the row above has its mark pushed to "
+                    + mark.getX());
                 assertTrue(button().getWidth() >= button().getPreferredSize().width
                     && text.getWidth() >= text.getPreferredSize().width, "the row is cut");
             });
