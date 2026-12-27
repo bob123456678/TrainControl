@@ -70,7 +70,7 @@ public class testTranslationsKeepTheirShape
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
         + "autosetup.ui.findingOnPage = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
-        + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
+        + "autosetup.ui.presetTerminus = fr; autosetup.ui.facingWordW = nl; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
