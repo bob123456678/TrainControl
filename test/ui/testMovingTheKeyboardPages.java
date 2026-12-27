@@ -243,7 +243,7 @@ public class testMovingTheKeyboardPages
      * MUTATION: in `KeyboardPageDrag.mouseDragged`, leave out the distance test, and the slip moves the page; in
      * `dispatchKeyEvent`, leave out `end()`, or answer true and the power stays on; in `placeAt`, leave out the
      * `contains` test, and a release outside moves it; in `end`, leave out `layer.remove(mark)`, and the bar stays, or
-     * `setCursor(null)`, and the cursor does; set the cursor in `showWhere`, and only where the page would move, and it
+     * `setCursor(null)`, and the cursor does; in `showWhere`, set the cursor only where the page would move, and it
      * comes late.
      */
     @Test

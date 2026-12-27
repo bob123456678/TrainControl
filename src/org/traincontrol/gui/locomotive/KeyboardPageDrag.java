@@ -78,7 +78,6 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
 
             // The press chose the page; the tab at its point may have scrolled since
             from = tabs.getSelectedIndex() + 1;
-            tabs.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
             JRootPane root = SwingUtilities.getRootPane(tabs);
             if (root != null) root.getLayeredPane().add(mark, JLayeredPane.DRAG_LAYER);
             KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this);
@@ -138,6 +137,8 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
     {
         int to = placeAt(pointer);
         mark.setVisible(to != from);
+        // Each time: the pointer may be back from beside the tabs, with the arrow
+        tabs.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
         if (to == from || mark.getParent() == null) return;
 
         Rectangle tab = tabs.getBoundsAt(to - 1);
