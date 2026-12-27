@@ -259,6 +259,9 @@ public class testTheFunctionButtonsFollowTheConsist
     @Test(timeOut = 60000)
     public void testADrawingBeforeAnyKeyIsChosenThrowsNothing() throws Exception
     {
+        // The start's own choice of a key first
+        Components.waitForTheLocRender(ui);
+
         final Object chosen = Reflect.get(TrainControlUI.class, ui, "currentButton");
 
         MainWindow.set(ui, "currentButton", null);
