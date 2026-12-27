@@ -483,15 +483,9 @@ data.getLocByName("140 024-1 DB AG").setCallback(Layout.CB_ROUTE_PROG, (lc) ->
 
 A callback runs on the train's own thread.  A standing train leaves once it is done, but a moving train rolls on, and TrainControl only looks for its next sensor after the callback.  So keep `CB_ROUTE_PROG` and `CB_PRE_ARRIVAL` short.
 
-Setting a callback replaces the one before.  To take one off, set one that does nothing, `(loc) -> {}`, and not `null`.
+Setting a callback replaces the one before, and `null` takes it off.
 
-`layout.applyDefaultLocCallbacks(loc)` sets callbacks that turn on the locomotive's departure and arrival functions for a moment.  To switch the functions preset in the TrainControl UI, use these instead:
-
-```java
-Locomotive train = data.getLocByName("SNCF 422365");
-train.setCallback(Layout.CB_ROUTE_START, (loc) -> {loc.applyPreferredFunctions().delay(1, 3);});
-train.setCallback(Layout.CB_ROUTE_END, (loc) -> {loc.delay(1, 3).functionsOff();});
-```
+`layout.applyDefaultLocCallbacks(loc)` sets the callbacks a train has in the TrainControl window, in place of your own.  They switch on the functions preset in the window as the train leaves, and turn on its departure and arrival functions for a moment.  `layout.setTurnOnFunctionsOnDeparture(false)` leaves the preset functions off, and `layout.setTurnOffFunctionsOnArrival(true)` switches all functions off on arrival.
 
 When the code in `FullAutonomyExample.java` is executed, the following things will happen:
 * For both locomotives, the graph will try to pick a path to an unoccupied destination station, as long as that path is not blocked by other trains.
@@ -535,7 +529,7 @@ Do this for every crossing on your layout.
 
 ### Settings and JSON
 
-`layout.toJSON()` writes the railway to JSON, and `Layout.fromJSON(json, data)` reads it back.  The format is the one [v2.8.2 and older](#autonomy-in-v282-and-older) used, and its keys and settings still apply here.  Only `maxLatency`, `activateRoutes`, `activateRouteIDs`, `turnOnFunctionsOnDeparture` and `turnOffFunctionsOnArrival` do nothing on a railway in code.  Since v3.0.0 there are some more keys:
+`layout.toJSON()` writes the railway to JSON, and `Layout.fromJSON(json, data)` reads it back.  The format is the one [v2.8.2 and older](#autonomy-in-v282-and-older) used, and its keys and settings still apply here.  Only `maxLatency`, `activateRoutes` and `activateRouteIDs` do nothing on a railway in code.  Since v3.0.0 there are some more keys:
 
 | JSON key | Where | What it sets |
 | --- | --- | --- |
