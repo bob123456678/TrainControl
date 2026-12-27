@@ -155,10 +155,10 @@ public class ReactToEvents
         return found;
     }
 
-    /** A sensor must hold its state for a moment to count, so the example holds each one a little longer than that. */
+    /** A state counts once it has held for a fifth of a second, and the example may count one twice: held well longer. */
     private static void holdForAWhile() throws InterruptedException
     {
-        Thread.sleep(450);
+        Thread.sleep(900);
     }
 
     public static void main(String[] args) throws Exception
