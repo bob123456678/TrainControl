@@ -2688,6 +2688,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return liveSetupMenus.addFacingItems(menu, tile);
     }
 
+    @Override
+    public void faceTrain(Component over, TileGraph.TileKey tile, TilePorts.Side facing)
+    {
+        liveSetupMenus.faceTrain(over, tile, facing);
+    }
+
     public JMenuItem stationSettingsItem(TileGraph.TileKey tile)
     {
         return liveSetupMenus.stationSettingsItem(tile);
