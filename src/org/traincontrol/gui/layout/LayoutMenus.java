@@ -302,7 +302,8 @@ public final class LayoutMenus
         if (controls.interfaceMenu == null) return;
 
         // On in every simulation: otherwise it answers nothing it sends and autonomy cannot run; the item stays grayed.
-        if (!ui.unattended())
+        // Try Without a Central Station has turned it on, to say and save nothing (FR-348).
+        if (!ui.unattended() && !MarklinControlStation.DEBUG_SIMULATE_PACKETS)
         {
             boolean wasOn = Preference.ECHO_COMMANDS.flag();
 

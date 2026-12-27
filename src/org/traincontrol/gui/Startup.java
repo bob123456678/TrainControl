@@ -153,7 +153,8 @@ public final class Startup implements StartUpScreen
         Object[] options = {
             I18n.t("ui.ok"),
             I18n.t("ui.cancel"),
-            I18n.t("ui.autoDetect")
+            I18n.t("ui.autoDetect"),
+            I18n.t("ui.tryWithoutCentralStation")
         };
 
         Object[] message = {
