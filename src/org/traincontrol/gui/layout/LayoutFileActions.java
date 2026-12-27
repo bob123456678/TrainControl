@@ -1047,10 +1047,11 @@ public final class LayoutFileActions
                 {
                     this.ui.showLayoutTab();
 
-                    JOptionPane.showMessageDialog(
-                        this.ui.frame(),
-                        I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath())
-                    );
+                    // With the pages that became one, which only their names on the station can put right (OB-826)
+                    List<String> said = CS2File.pagesInOneFile(path, this.ui.getModel().getLayoutList());
+                    said.add(0, I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath()));
+
+                    JOptionPane.showMessageDialog(this.ui.frame(), String.join("\n\n", said));
                 }
             }
         });

@@ -2214,6 +2214,37 @@ public final class CS2File
         return out;
     }
     
+    /** A line for each page of the layout in `folder` that is in one file with a page before it, as their names come to it. */
+    public static List<String> pagesInOneFile(File folder, List<String> names)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (int i = 1; i < names.size(); i++)
+        {
+            for (String before : names.subList(0, i))
+            {
+                File one = new File(folder, "config/gleisbilder/" + sanitizeFilename(before) + ".cs2");
+                File other = new File(folder, "config/gleisbilder/" + sanitizeFilename(names.get(i)) + ".cs2");
+
+                try
+                {
+                    // Of the disk, which may tell upper from lower case or not
+                    if (!one.getName().equalsIgnoreCase(other.getName())
+                        || !Files.isSameFile(one.toPath(), other.toPath())) continue;
+                }
+                catch (IOException noFile)
+                {
+                    continue;
+                }
+
+                out.add(I18n.f("layout.warningPagesInOneFile", before, names.get(i)));
+                break;
+            }
+        }
+
+        return out;
+    }
+
     /** Download the remote CS2 layout to the filesystem */
     public void downloadCS2Layout(File localPath) throws Exception
     {
@@ -2315,6 +2346,9 @@ public final class CS2File
 
             org.traincontrol.base.LayoutDiagram.markLinksByPageId(localPath.getAbsolutePath());
         }
+
+        pagesInOneFile(localPath, index.stream().map(page -> page.get("name")).collect(Collectors.toList()))
+            .forEach(this::logMessage);
         
         // And the routes (FR-021): tolerated when absent, unlike the three above, since a station with no routes
         // defined is ordinary.
