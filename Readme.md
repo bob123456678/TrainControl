@@ -60,7 +60,7 @@ We recommend that you set a fixed (static) IP address on the Central Station, an
 
 TrainControl stays in front of your other windows, such as the browser with this page. To turn this off, untick `Preferences` > `Window Always on Top`.
 
-<a id="try-without-a-central-station"></a>**No Central Station at hand?** Press `Try Without a Central Station` when asked for the address, and skip step 4. Nothing is sent to your trains or switches, so what you do shows only on the screen. TrainControl asks for the address again the next time you start it.
+<a id="try-without-a-central-station"></a>**No Central Station at hand?** When asked for the address, click `Try a simulation` under it, and skip step 4. Nothing is sent to your trains or switches, so what you do shows only on the screen. The simulation ends when you close TrainControl.
 
 **4. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
 

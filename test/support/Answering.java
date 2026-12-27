@@ -484,9 +484,13 @@ public final class Answering implements AutoCloseable
         return out;
     }
 
-    /** The button an answer presses. */
+    /** The button an answer presses; one in the message, such as a link, only by its text. */
     private static AbstractButton pressed(JOptionPane pane, Answer answer)
     {
+        AbstractButton named = answer == null || answer.button == null ? null
+            : Components.withText(pane, answer.button);
+        if (named != null) return named;
+
         return pressed(buttonsOf(pane), answer, textOf(pane.getMessage()));
     }
 
@@ -546,7 +550,8 @@ public final class Answering implements AutoCloseable
     /** The dialog's own buttons, in order: not those in its message, nor a list's or a combo box's arrows. */
     private static List<JButton> buttonsOf(JOptionPane pane)
     {
-        Object message = pane.getMessage();
+        Object[] message = pane.getMessage() instanceof Object[] ? (Object[]) pane.getMessage()
+            : new Object[] {pane.getMessage()};
 
         List<JButton> buttons = new ArrayList<>();
 
@@ -554,7 +559,8 @@ public final class Answering implements AutoCloseable
         {
             if (!(c instanceof JButton)) continue;
 
-            if (message instanceof Component && SwingUtilities.isDescendingFrom(c, (Component) message)) continue;
+            if (java.util.Arrays.stream(message).anyMatch(part -> part instanceof Component
+                && SwingUtilities.isDescendingFrom(c, (Component) part))) continue;
 
             if (SwingUtilities.getAncestorOfClass(JComboBox.class, c) != null
                 || SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, c) != null) continue;

@@ -10,7 +10,9 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.net.InetAddress;
@@ -26,9 +28,11 @@ import java.util.Scanner;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.prefs.PreferenceChangeListener;
@@ -36,6 +40,7 @@ import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -56,9 +61,12 @@ import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.Display;
+import support.Keys;
 import support.LayoutSandbox;
 import support.MainWindow;
+import support.Mouse;
 import support.NoExit;
+import support.Pixels;
 import support.Reflect;
 import support.SourceOf;
 import support.StandInStation;
@@ -156,12 +164,11 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     }
 
     /**
-     * Try Without a Central Station, the question's last button, starts a simulation as `simulate` does (FR-348): the
-     * window opens, sends to this computer alone and saves nothing at the session's end; closed, it leaves no address
+     * The link under the address starts a simulation as `simulate` does (FR-348): the window opens, sends to this computer alone and saves nothing at the session's end; closed, it leaves no address
      * and only the files and preferences a session with a station leaves; and the next start asks again.
      *
-     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the button; or in
-     * `LayoutMenus.mountDebugMenu`, the question about the echo; or in `Startup.theAddress`, `sameSizeButtons`.
+     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the link; or in
+     * `LayoutMenus.mountDebugMenu`, the question about the echo.
      */
     @Test(timeOut = 240000)
     public void testTryWithoutAStationIsASimulationThatTheNextStartForgets() throws Exception
@@ -186,23 +193,15 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             System.setProperty(Util.DATA_DIR_PROPERTY, new File(folder, "data").getPath());
 
             MarklinControlStation started = null;
-            final List<Integer> widths = Collections.synchronizedList(new ArrayList<>());
 
             try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("ui.enterCentralStationIp"))
-                ? Answering.press(I18n.t("ui.tryWithoutCentralStation")) : null).looking(question ->
-                    widths.addAll(Arrays.asList(Components.withText(question, I18n.t("ui.ok")).getWidth(),
-                        Components.withText(question, I18n.t("ui.tryWithoutCentralStation")).getWidth()))))
+                ? Answering.press(I18n.t("ui.linkTrySimulation")) : null))
             {
                 started = MarklinControlStation.init(null, false, true, false, false);
 
                 final TrainControlUI ui = (TrainControlUI) started.getGUI();
                 final Object wire = Reflect.get(MarklinControlStation.class, started, "NetworkInterface");
-                final Answering.Question asked = answering.questions().get(0);
 
-                assertEquals(asked.buttons, Arrays.asList(I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect"),
-                    I18n.t("ui.tryWithoutCentralStation")), "the question's buttons");
-                assertEquals(asked.startsOn, I18n.t("ui.ok"), "Enter's button");
-                assertTrue(widths.get(0) < widths.get(1), "OK is as wide as the longest button: " + widths);
                 assertTrue(started.isSimulation() && started.isDebug(), "no simulation started");
                 assertTrue(((InetAddress) Reflect.get(NetworkProxy.class, wire, "transmitIP")).isLoopbackAddress(),
                     "the session sends to another computer");
@@ -238,6 +237,92 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
             assertEquals(answering.questions().get(0).title, I18n.t("ui.ipAddressInputTitle"),
                 "the next start did not ask: " + answering.asked());
+        }
+    }
+
+    /**
+     * The question under the user's hands (FR-348): it opens in the field, where Enter is OK; Tab goes on to the link,
+     * which shows it, and which a click, Enter and Space press.
+     *
+     * MUTATION: in `Startup.theAddress`, `ChoiceTable.link` without its Enter; or the link's border without `hasFocus`;
+     * or the link as a fourth option.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLinkUnderTheAddressWorksByMouseAndKeys() throws Exception
+    {
+        assertEquals(answered((field, link) -> Keys.press(field, KeyEvent.VK_ENTER)), "0 " + NOBODY, "Enter in the field");
+        assertEquals(answered((field, link) -> Mouse.click(link)), "3 " + NOBODY, "a click on the link");
+        assertEquals(answered((field, link) -> Keys.press(link, KeyEvent.VK_ENTER)), "3 " + NOBODY, "Enter on the link");
+        assertEquals(answered((field, link) -> Keys.press(link, KeyEvent.VK_SPACE)), "3 " + NOBODY, "Space on the link");
+        assertEquals(answered((field, link) ->
+        {
+            final JOptionPane pane = (JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, field);
+            final Window question = SwingUtilities.getWindowAncestor(field);
+
+            assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(question) == field, 10000), "opens outside the field");
+            assertEquals(pane.getOptions(), new Object[] {I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect")},
+                "the question's buttons");
+            assertEquals(link.getAccessibleContext().getAccessibleName(), link.getText(), "what a screen reader says");
+            Components.run(() ->
+            {
+                assertEquals(SwingUtilities.convertPoint(link, 0, 0, question).x,
+                    SwingUtilities.convertPoint(field, 0, 0, question).x, "the link's left edge");
+                assertEquals(question.getFocusTraversalPolicy().getComponentAfter(question, field), link, "Tab's next stop");
+                assertEquals(Pixels.drawn(outline(link, false)), 0, "an outline without the focus");
+                assertTrue(Pixels.drawn(outline(link, true)) > 0, "nothing shows the focus");
+            });
+            Keys.press(link, KeyEvent.VK_ESCAPE);
+        }), "-1 " + NOBODY, "Escape on the link");
+    }
+
+    /** The link's border as it is painted while the link has the focus, or has not. */
+    private static BufferedImage outline(AbstractButton link, boolean focused)
+    {
+        final BufferedImage painted = new BufferedImage(40, 20, BufferedImage.TYPE_INT_ARGB);
+
+        link.getBorder().paintBorder(new JLabel()
+        {
+            @Override
+            public boolean hasFocus()
+            {
+                return focused;
+            }
+        }, painted.createGraphics(), 0, 0, 40, 20);
+
+        return painted;
+    }
+
+    /** What the question for an address answers, the button and the text, once `hands` are done with field and link. */
+    private static String answered(BiConsumer<JTextField, AbstractButton> hands) throws Exception
+    {
+        final FutureTask<Map.Entry<Integer, String>> asking = new FutureTask<>(() -> new Startup().askForTheAddress(NOBODY));
+        final AbstractButton[] link = new AbstractButton[1];
+
+        new Thread(asking, "the address question").start();
+        assertTrue(Components.waitFor(() ->
+        {
+            for (Window each : Window.getWindows())
+            {
+                if (each.isShowing()) link[0] = Components.withText(each, I18n.t("ui.linkTrySimulation"));
+                if (link[0] != null) return true;
+            }
+
+            return false;
+        }, 20000), "the question has no link");
+        Components.settle();
+
+        final Window question = SwingUtilities.getWindowAncestor(link[0]);
+
+        try
+        {
+            hands.accept(Components.find(question, JTextField.class, null), link[0]);
+            Map.Entry<Integer, String> answer = asking.get(10, TimeUnit.SECONDS);
+
+            return answer.getKey() + " " + answer.getValue();
+        }
+        finally
+        {
+            Components.run(question::dispose);
         }
     }
 

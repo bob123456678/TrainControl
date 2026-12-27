@@ -1283,7 +1283,7 @@ public class testMessageBundles
             { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
             { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
             { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" },
-            { "ui.noIpEnteredShutdown", "ui.tryWithoutCentralStation" }
+            { "ui.noIpEnteredShutdown", "ui.linkTrySimulation" }
         };
         List<String> wrong = new ArrayList<>();
 
@@ -1293,7 +1293,8 @@ public class testMessageBundles
 
             for (String[] sentence : named) for (String control : Arrays.copyOfRange(sentence, 1, sentence.length))
             {
-                String label = values.getProperty(control).replaceAll("([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
+                // A link is named by what follows its question
+                String label = values.getProperty(control).replaceAll("^.*\\? |([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
                 if (!values.getProperty(sentence[0]).toLowerCase(Locale.ROOT).contains(label.toLowerCase(Locale.ROOT)))
                 {
                     wrong.add(bundle.getName() + " " + sentence[0] + " does not name \"" + label + "\"");
