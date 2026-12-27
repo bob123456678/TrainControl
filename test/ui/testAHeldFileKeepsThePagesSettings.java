@@ -532,8 +532,8 @@ public class testAHeldFileKeepsThePagesSettings
     @DataProvider
     public Object[][] menuActions()
     {
-        return new Object[][] {{"new", "[Day, Main]"}, {"rename", "[Day]"}, {"delete another", "[Main]"},
-            {"delete the one in use", "[Day]"}, {"load", "[Main]"}, {"import", "[Day, Main]"}};
+        return java.util.stream.Stream.of("new/[Day, Main]", "rename/[Day]", "delete another/[Main]",
+            "delete the one in use/[Day]", "load/[Main]", "import/[Day, Main]").map(row -> row.split("/")).toArray(Object[][]::new);
     }
 
     /**

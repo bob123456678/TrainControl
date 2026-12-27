@@ -471,7 +471,7 @@ public class AutonomyConfigurationsPanel
         }
         catch (IOException e)
         {
-            // Only a name collision is reported as one: initialize() also SAVES, and what it could not is kept.
+            // Only a name collision is reported as one: initialize() also SAVES.
             ui.getModel().log(e);
             JOptionPane.showMessageDialog(ui.frame(),
                 ConfigurationFiles.nameRefused(e, name, I18n.t("layout.ui.infoSetupKeptUntilSaved")));
@@ -1210,7 +1210,7 @@ public class AutonomyConfigurationsPanel
             session().getStore().configurationFiles().deleteConfiguration(name);
 
             // A layout with none left cannot go on running the graph built from the one just deleted: nothing could
-            // save into it.  The reset that takes it down tries the save again, and says it where that fails too.
+            // save into it.  That reset saves again, and says so where it fails.
             boolean reset = wasRunning || session().getStore().getConfigurationNames().isEmpty();
             save(reset);
             if (reset) ui.autonomySetupDeleted();
@@ -1255,7 +1255,6 @@ public class AutonomyConfigurationsPanel
         catch (IOException e)
         {
             if (quietly) return false;
-            // Kept, and written later (OB-777); the log names the file
             ui.getModel().log(e);
             JOptionPane.showMessageDialog(ui.frame(), I18n.t("layout.ui.infoSetupKeptUntilSaved"));
             return false;
