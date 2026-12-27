@@ -868,7 +868,7 @@ public class testTheFacingInLocomotiveSettings
      * The Location's mark says where the location is changed, in the words of the track diagram's own right-click menu:
      * the item that puts another train on a free station, and the one that takes this train off its own.
      *
-     * MUTATION: name another item in the Location's row, and this fails.
+     * MUTATION: name another item in the Location's row, or the two the other way round, and this fails.
      */
     @Test(dataProvider = "languages", timeOut = 180000)
     public void testTheLocationsMarkNamesTheMenusItems(String language) throws Exception
@@ -883,8 +883,8 @@ public class testTheFacingInLocomotiveSettings
 
             final String says = plain(Components.onTheEventThread(() -> markLabels().get(4).getToolTipText()));
 
-            assertTrue(says.contains(itemOf(free, "autosetup.ui.menuPlaceAnotherHere")), says);
-            assertTrue(says.contains(itemOf(square, "layout.ui.menuRemoveLocomotive")), says);
+            assertEquals(says, I18n.f("loc.ui.settingsLocationHint", itemOf(free, "autosetup.ui.menuPlaceAnotherHere"),
+                itemOf(square, "layout.ui.menuRemoveLocomotive")));
         }
         finally
         {
