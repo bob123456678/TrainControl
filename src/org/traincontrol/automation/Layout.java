@@ -1701,7 +1701,7 @@ public class Layout
         fireCallbacks(new LinkedList<>(this.getEdges()), null, false);
     }
 
-    /** Fires every repaint callback, one after the other (`RunControl.fireCallback`). */
+    /** Fires every repaint callback. */
     void fireCallbacks(List<Edge> edges, Locomotive loc, boolean flag)
     {
         for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
@@ -2172,17 +2172,13 @@ public class Layout
             this.barred = barred;
         }
 
-        /**
-         * @return point name to the reason it is unavailable, null where it is available
-         */
+        /** @return point name to the reason it is unavailable, null where it is available */
         public java.util.Map<String, String> getReasons()
         {
             return reasons;
         }
 
-        /**
-         * @return the point names autonomy will never choose, whatever is happening on the railway
-         */
+        /** @return the point names autonomy will never choose */
         public java.util.Set<String> getBarred()
         {
             return barred;
@@ -2220,9 +2216,7 @@ public class Layout
             }
         }
 
-        /**
-         * @return point name to the route the train would take there, for each point it may go to
-         */
+        /** @return point name to the route the train would take there, for each point it may go to */
         public java.util.Map<String, List<Edge>> getRoutes()
         {
             return routes;
@@ -2919,10 +2913,8 @@ public class Layout
     }
 
     /**
-     * Tells whoever is watching that the last locomotive thread has gone.
-     * Nothing reads isRunning() on a timer, so without this the buttons would stay grayed after a Stop.
-     *
-     * An empty edge list rather than null, because the registered callback walks it.
+     * Tells whoever is watching that the last locomotive thread has gone, or the buttons would stay grayed after a Stop.
+     * An empty edge list rather than null: the registered callback walks it.
      */
     void announceRunFinished()
     {

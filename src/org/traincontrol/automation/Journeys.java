@@ -42,17 +42,15 @@ public final class Journeys
         for (Point p : owner.getPoints()) p.listedLocRenamed(from, to);
     }
 
-    /** What the turned-on-arrival record holds for this train, for tests: the square it was turned at, or null. */
+    /** For tests: the square this train was turned at, or null. */
     public String turnedOnArrivalAt(String name)
     {
         return name == null ? null : owner.reversedOnArrival.get(name);
     }
     /**
      * The locomotives turned around at their destination since this was last asked, each against the Point it stood on;
-     * drained, so the caller puts back what it could not write.  Removed by key and value, so a turn recorded
-     * meanwhile survives.
-     *
-     * @return the names against the Points they turned at, possibly empty, never null
+     * drained, so the caller puts back what it could not write.  Removed by key and value: a turn made meanwhile
+     * survives.
      */
     public java.util.Map<String, String> takeReversalsOnArrival()
     {
