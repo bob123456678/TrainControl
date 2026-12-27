@@ -2,6 +2,7 @@ package org.traincontrol.gui.autonomy;
 
 import java.awt.event.KeyEvent;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import javax.swing.JOptionPane;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -223,6 +224,60 @@ public final class DiagramTrainKeys
         return takeOff(point, aimed, cut, false);
     }
 
+    /** What Locomotive Settings' Save adds to the placement it is making (FR-366), else null; event thread only. */
+    private Save saving;
+
+    private static final class Save
+    {
+        /** The length the same Save writes, which the question about the tail goes by. */
+        private final int length;
+        private final BooleanSupplier stillMay;
+        private TailCrossedPrompt.Answer tail;
+        private boolean moved;
+
+        private Save(int length, BooleanSupplier stillMay)
+        {
+            this.length = length;
+            this.stillMay = stillMay;
+        }
+    }
+
+    /**
+     * Locomotive Settings' Save (FR-366): places the train as Control+V does, or takes it off as Delete does where `to` is
+     * null.  Every question comes before the move, over the window whose door this is, and closing one changes nothing;
+     * `stillMay` is asked before them and again in one turn with the move.
+     *
+     * @return whether the train was moved
+     */
+    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, BooleanSupplier stillMay)
+    {
+        if (!stillMay.getAsBoolean()) return false;
+
+        if (to == null)
+        {
+            Point from = ui.getModel().getAutoLayout().getLocomotiveLocation(train);
+
+            takeOff(from, ui.getAutonomySession().getStationIndex().squareOf(from), false, false);
+
+            return from.getCurrentLocomotive() == null;
+        }
+
+        final Save save = new Save(length, stillMay);
+
+        this.saving = save;
+
+        try
+        {
+            place(train, to, ui.stationCaptions().getAutonomyPointForTile(to), false);
+        }
+        finally
+        {
+            this.saving = null;
+        }
+
+        return save.moved;
+    }
+
     /** The diagram's one placement: Control+V, a drag, the right-click Place; `keepHeading` asks no facing (MT-581). */
     public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
     {
@@ -355,13 +410,23 @@ public final class DiagramTrainKeys
             || ui.getAutonomySession().getStationIndex() == null
             ? null : ui.getAutonomySession().getStationIndex().squareOf(wasOn);
 
+        if (this.saving != null)
+        {
+            this.saving.tail = TailCrossedPrompt.askAfterPlacement(ui.getModel().getAutoLayout(), point, this.tailAtTheLanding,
+                this.saving.length, placing.getName(), ui.dialogParent(), onto.stations()::baseNameOf, this.roadBeforeTheLanding);
+
+            if (this.saving.tail.wasDismissed() || !this.saving.stillMay.getAsBoolean()) return true;
+        }
+
         if (!ui.getModel().getAutoLayout().moveLocomotive(placing.getName(), point.getName(), false, true))
         {
             // The clipboard still holds it, so the next square accepts the same paste.
             return true;
         }
 
-        if (!keepHeading) this.held = null;
+        if (this.saving != null) this.saving.moved = true;
+
+        if (!keepHeading) forgetCut(placing);
 
         return remembered(point, aimed, keepHeading);
     }
@@ -601,7 +666,7 @@ public final class DiagramTrainKeys
 
             setupStands = TailCrossedPrompt.recordTheTail(session, tile, ui.getModel().getAutoLayout(),
                 point, tail, point.getCurrentLocomotive().getName(), roadBefore, sameSquareAsBefore, sideBefore, ui,
-                ui.frame(), saved -> early[0] = saved);
+                ui.frame(), saved -> early[0] = saved, this.saving == null ? null : this.saving.tail);
 
             report.accept(early[0]);
         }

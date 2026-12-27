@@ -210,8 +210,12 @@ public class TailCrossedPrompt
 
         boolean editorOpened = !editorWasOpen && parent instanceof Main && ((Main) parent).isLayoutEditorOpen();
 
-        return new Answer(reply.answered, reply.answered && reply.choice != null ? reply.choice.getRoad() : null,
+        Answer answer = new Answer(reply.answered, reply.answered && reply.choice != null ? reply.choice.getRoad() : null,
             editorOpened);
+
+        answer.dismissed = reply == DISMISSAL;
+
+        return answer;
     }
 
     /**
@@ -235,11 +239,13 @@ public class TailCrossedPrompt
      * (the walk that blocks track reads the live Point; the setup survives a restart), the save before the question
      * waits, the question, and its road written only where the placement still stands, else a dropped answer logged.
      * Answers whether the setup written to is still the window's, so the door may save it.
+     *
+     * @param given the answer a door that must ask before the move already has (FR-366), or null to ask here
      */
     public static boolean recordTheTail(AutonomySession session,
         TileGraph.TileKey tile, Layout layout, Point point, String tail, String train,
         List<Edge> roadBefore, boolean sameSquareAsBefore, String sideBefore, Main ui, Component asker,
-        Consumer<AutonomyCompanionStore.Reconciliation> savedEarly)
+        Consumer<AutonomyCompanionStore.Reconciliation> savedEarly, Answer given)
     {
         session.setArrivedFrom(tile, tail);
 
@@ -249,12 +255,12 @@ public class TailCrossedPrompt
         final Locomotive placed = point.getCurrentLocomotive();
         final List<Edge> roadAtTheQuestion = point.getArrivedAlong();
 
-        AutonomyCompanionStore.Reconciliation saved =
+        AutonomyCompanionStore.Reconciliation saved = given != null ? null :
             TailCrossedPrompt.saveBeforeAsking(session, layout, point, tail, lengthOf(point), ui);
 
         if (savedEarly != null) savedEarly.accept(saved);
 
-        Answer answer = askAfterPlacement(layout, point, tail, lengthOf(point), train, asker,
+        Answer answer = given != null ? given : askAfterPlacement(layout, point, tail, lengthOf(point), train, asker,
             session.stations()::baseNameOf, roadBefore);
 
         boolean setupStands = sameSetup(session, ui.getAutonomySession()) && !answer.anEditorOpenedInTheWait();
@@ -350,6 +356,7 @@ public class TailCrossedPrompt
         private final boolean answered;
         private final List<Edge> road;
         private final boolean editorOpened;
+        private boolean dismissed;
 
         private Answer(boolean answered, List<Edge> road)
         {
@@ -372,6 +379,12 @@ public class TailCrossedPrompt
         public boolean anEditorOpenedInTheWait()
         {
             return editorOpened;
+        }
+
+        /** Whether the list was closed or canceled; false for OK with no sensor chosen. */
+        public boolean wasDismissed()
+        {
+            return dismissed;
         }
 
         /** @return whether the operator answered - a sensor, or Not Known */
@@ -421,6 +434,9 @@ public class TailCrossedPrompt
         }
     }
 
+    /** The list closed or canceled. */
+    private static final Reply DISMISSAL = new Reply(false, null);
+
     /**
      * The dialog, telling Not Known (an answer) from a closed dialog (none).
      */
@@ -433,7 +449,7 @@ public class TailCrossedPrompt
 
         if (answeredByATest != null)
         {
-            if (DISMISSED.equals(answeredByATest)) return new Reply(false, null);
+            if (DISMISSED.equals(answeredByATest)) return DISMISSAL;
 
             for (Choice choice : choices)
             {
@@ -448,6 +464,7 @@ public class TailCrossedPrompt
 
         final Choice[] answer = {null};
         final boolean[] answered = {false};
+        final boolean[] ok = {false};
 
         try
         {
@@ -475,8 +492,10 @@ public class TailCrossedPrompt
                 int chose = JOptionPane.showOptionDialog(parent, panel, I18n.t("autolayout.ui.askArrivalSideTitle"),
                     JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
 
+                ok[0] = chose == 0;
+
                 // OK with a sensor chosen is that sensor.  Anything else is no answer.
-                if (chose == 0 && list.getSelectedIndex() >= 0)
+                if (ok[0] && list.getSelectedIndex() >= 0)
                 {
                     answered[0] = true;
                     answer[0] = choices.get(list.getSelectedIndex());
@@ -491,7 +510,7 @@ public class TailCrossedPrompt
             // Nothing, and no answer stands: the road the train has, if any, is left as it was.
         }
 
-        return new Reply(answered[0], answer[0]);
+        return ok[0] ? new Reply(answered[0], answer[0]) : DISMISSAL;
     }
 
     /**

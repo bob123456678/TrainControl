@@ -853,7 +853,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                     else MainWindow.setEditorOnItsWay(ui, true);
 
                     assertEquals(Components.<Object>onTheEventThread(() -> Reflect.call(LocomotiveActions.class,
-                        ui.locomotiveActions(), "writeNameAndAddress", ui, loc, old + " new", "", loc.getDecoderType())),
+                        ui.locomotiveActions(), "writeNameAndAddress", ui, loc, old + " new", "", loc.getDecoderType(),
+                        (java.util.function.BooleanSupplier) () -> true)),
                         Boolean.FALSE, "Save was not refused" + where);
 
                     List<String> said = answering.asked();

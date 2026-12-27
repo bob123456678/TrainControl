@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
@@ -110,10 +111,10 @@ public final class LocomotiveActions
      * is asked first (OB-301), so a refusal returns before anything has changed.  A route that drives the locomotive is
      * asked again here, before anything is written, because it can start while a window is open.  A null name or an
      * empty address keeps the old one; true when the write went through, false when something was refused or failed
-     * (and said so).
+     * (and said so).  `move` runs after the last refusal and before the first write, and its false writes nothing.
      */
     boolean writeNameAndAddress(Component source, Locomotive l, String newName, String newAddress,
-        decoderType newDecoderType)
+        decoderType newDecoderType, BooleanSupplier move)
     {
         try
         {
@@ -159,10 +160,10 @@ public final class LocomotiveActions
 
             if (this.ui.refuseWhileARouteDrivesIt(source, l.getName())) return false;
 
+            Integer proposedAddress = null;
+
             if (newAddress != null && !"".equals(newAddress.trim()))
             {
-                Integer proposedAddress;
-
                 try
                 {
                     proposedAddress = Conversion.parseTypedAddress(newAddress, newDecoderType == decoderType.MFX);
@@ -173,7 +174,8 @@ public final class LocomotiveActions
                     return false;
                 }
 
-                if (proposedAddress != l.getAddress() || newDecoderType != l.getDecoderType())
+                if (proposedAddress == l.getAddress() && newDecoderType == l.getDecoderType()) proposedAddress = null;
+                else
                 {
                     if (this.ui.refuseALinkOrSyncWhileEditorOpen(source)) return false;
 
@@ -191,10 +193,12 @@ public final class LocomotiveActions
                         JOptionPane.showMessageDialog(source, problem);
                         return false;
                     }
-
-                    this.ui.getModel().changeLocAddress(l.getName(), proposedAddress, newDecoderType);
                 }
             }
+
+            if (!move.getAsBoolean()) return false;
+
+            if (proposedAddress != null) this.ui.getModel().changeLocAddress(l.getName(), proposedAddress, newDecoderType);
 
             if (renaming) this.ui.getModel().renameLoc(l.getName(), newName);
 

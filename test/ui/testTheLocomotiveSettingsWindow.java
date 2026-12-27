@@ -1586,7 +1586,8 @@ public class testTheLocomotiveSettingsWindow
         try
         {
             List<String> said = SettingsWindow.asked(() -> Components.run(() -> Reflect.call(actions.getClass(), actions,
-                "writeNameAndAddress", ui, loc, "LS renamed", "", Locomotive.decoderType.MFX)));
+                "writeNameAndAddress", ui, loc, "LS renamed", "", Locomotive.decoderType.MFX,
+                (java.util.function.BooleanSupplier) () -> true)));
 
             assertEquals(said, Arrays.asList(I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning")));
 
