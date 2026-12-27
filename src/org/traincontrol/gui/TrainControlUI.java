@@ -6920,12 +6920,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 this.Forward.setSelected(false);
                             }
 
-                            for (int i = 0; i < this.activeLoc.getNumF(); i++)
-                            {
-                                this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
-                            }
-
-                            for (int i = this.activeLoc.getNumF(); i < NUM_FN; i++)
+                            for (int i = 0; i < NUM_FN; i++)
                             {
                                 this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
                             }
