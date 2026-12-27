@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import javax.swing.JButton;
@@ -58,9 +60,9 @@ import support.Teardown;
 import support.WireRecorder;
 
 /**
- * The Facing row on the Autonomy tab of Locomotive Settings (FR-366): which way the train faces on the railway and at
- * which station, and Change Direction, which turns it at once as the station menu's does.  On the frozen copy of
- * Adam's railway, with a train standing where the track allows two facings.
+ * The rows Facing and Location on the Autonomy tab of Locomotive Settings (FR-366): which way the train faces on the
+ * railway, Change Direction, which turns it at once as the station menu's does, and the station it stands at.  On the
+ * frozen copy of Adam's railway, with a train standing where the track allows two facings.
  */
 public class testTheFacingInLocomotiveSettings
 {
@@ -156,16 +158,30 @@ public class testTheFacingInLocomotiveSettings
         return SettingsWindow.part("autonomy.turn", JButton.class);
     }
 
-    /** What the row says of the facing. */
-    private static String says()
+    private static JLabel location()
     {
-        return Components.onTheEventThread(SettingsWindow.part("autonomy.facing", JLabel.class)::getText);
+        return SettingsWindow.part("autonomy.location", JLabel.class);
     }
 
-    /** What it says of a train facing this way on a square. */
+    /** What the two rows say: the facing, nothing where the row holds the button alone, then the location. */
+    private static String says()
+    {
+        final JLabel facing = SettingsWindow.part("autonomy.facing", JLabel.class);
+
+        return Components.onTheEventThread(() -> (facing.isVisible() ? facing.getText() : "") + " at " + location().getText());
+    }
+
+    /** What they say of a train facing this way, null where that is not known, on a square. */
     private static String facing(Side side, TileKey at)
     {
-        return I18n.f("loc.ui.settingsFacingAt", I18n.t("autosetup.ui.facing" + side.name()), session.stations().describeTile(at));
+        return I18n.t(side == null ? "autosetup.ui.tailCrossedNotKnown" : "autosetup.ui.facingWord" + side.name()) + " at "
+            + session.stations().describeTile(at);
+    }
+
+    /** What they say of a train that stands nowhere. */
+    private static String nowhere()
+    {
+        return " at " + I18n.t("loc.ui.settingsNotOnDiagram");
     }
 
     private static Side onTheRailway(TileKey at)
@@ -340,7 +356,7 @@ public class testTheFacingInLocomotiveSettings
             assertFalse(Components.onTheEventThread(button()::isEnabled), "Change Direction is live with " + state);
             assertTrue(plain(Components.onTheEventThread(button()::getToolTipText)).contains(I18n.t(reason)),
                 "with " + state + " it says: " + button().getToolTipText());
-            assertEquals(says(), "nowhere".equals(state) ? I18n.t("autolayout.ui.locNotOnGraph")
+            assertEquals(says(), "nowhere".equals(state) ? nowhere()
                 : facing(session.trains().facingFacts(at).current(), at));
         }
         finally
@@ -418,7 +434,7 @@ public class testTheFacingInLocomotiveSettings
         onTheSetupAlone(() -> session.trains().placeLocomotive(square, null));
         SettingsWindow.tick();
 
-        assertEquals(says(), I18n.t("autolayout.ui.locNotOnGraph"), "the row did not follow the train off the railway");
+        assertEquals(says(), nowhere(), "the row did not follow the train off the railway");
     }
 
     /**
@@ -437,7 +453,7 @@ public class testTheFacingInLocomotiveSettings
         {
             Components.run(() -> MainWindow.setSession(ui, null));
             SettingsWindow.tick();
-            assertEquals(says(), I18n.t("autolayout.ui.locNotOnGraph"), "without a setup");
+            assertEquals(says(), nowhere(), "without a setup");
         }
         finally
         {
@@ -490,8 +506,7 @@ public class testTheFacingInLocomotiveSettings
         onTheSetupAlone(() -> session.trains().setFacing(square, null));
         open(train);
 
-        assertEquals(says(), I18n.f("loc.ui.settingsFacingAt", I18n.t("autosetup.ui.tailCrossedNotKnown"),
-            session.stations().describeTile(square)));
+        assertEquals(says(), facing(null, square));
 
         SettingsWindow.press(button());
 
@@ -660,108 +675,241 @@ public class testTheFacingInLocomotiveSettings
 
     private static final String LONG_NAME = "Hauptbahnhof Gleis 12 Richtung Norden (Abstellgruppe Osthof)";
 
-    @DataProvider(name = "tooNarrow")
-    public Object[][] tooNarrow()
-    {
-        return new Object[][] {{"the name arrives"}, {"the window is narrowed"}};
-    }
-
     /**
-     * A station name too long for the line is cut, with the whole text as its tooltip; button and mark stay whole, right
-     * after it, and no other row moves.  Where there is room again, the text is whole and has no tooltip.
+     * A station name too long for its row is cut before the row's mark, with the whole name as its tooltip, whether it
+     * comes under the open window or the window opens on it, and no other row moves.  A short name is whole, without one.
      *
-     * MUTATION: in `AutonomyTab.facingRow`, leave out the panel's `fill`, or have the text ask for its whole width,
-     * and this fails; so does a tooltip that does not follow the text's width.
+     * MUTATION: in `AutonomyTab`, leave the location its own preferred width, or leave out the `fill` of its row, or show
+     * its tooltip always, and this fails.
      */
-    @Test(dataProvider = "tooNarrow", timeOut = 180000)
-    public void testALongStationNameIsCutOnItsLine(String how) throws Exception
+    @Test(timeOut = 180000)
+    public void testALongStationNameIsCutOnItsRow() throws Exception
     {
-        final boolean arrives = "the name arrives".equals(how);
-        final Runnable named = () -> Components.run(() ->
-        {
-            session.stations().setPointName(square, LONG_NAME);
-            ui.rebuildRunningLayoutFromSetup();
-        });
+        final String was = session.stations().describeTile(square);
 
-        assertEquals(LONG_NAME.length(), 60);
-
-        if (!arrives) named.run();
-
-        settle();
         open(train);
 
-        final java.awt.Dimension opened = Components.onTheEventThread(() -> SettingsWindow.showing().getSize());
-        final String others = arrives ? otherRows() : null;
+        final String others = otherRows();
 
-        if (arrives)
-        {
-            named.run();
-            settle();
-            SettingsWindow.tick();
-        }
-        else resize(SettingsWindow.showing().getMinimumSize().width, opened.height);
+        assertCut(was, false);
+        named(LONG_NAME);
+        SettingsWindow.tick();
+        assertCut(LONG_NAME, true);
+        assertEquals(otherRows(), others, "the long name moved another row");
 
-        assertCut(true);
+        SettingsWindow.closeIfOpen();
+        open(train);
+        assertCut(LONG_NAME, true);
+        assertEquals(otherRows(), others, "opened on the long name, another row stands elsewhere");
 
-        if (arrives) assertEquals(otherRows(), others, "the long name moved another row");
-
-        resize(opened.width + 600, opened.height);
-        assertCut(false);
-        resize(opened.width, opened.height);
-        assertCut(true);
+        named(was);
+        SettingsWindow.tick();
+        assertCut(was, false);
     }
 
-    private static void resize(int width, int height)
+    private void named(String name)
     {
         Components.run(() ->
         {
-            SettingsWindow.showing().setSize(width, height);
-            SettingsWindow.showing().validate();
+            session.stations().setPointName(square, name);
+            ui.rebuildRunningLayoutFromSetup();
         });
-        Components.settle();
+        settle();
     }
 
-    /** Where the rows around it stand. */
+    /** Where the other rows and the marks stand. */
     private static String otherRows()
     {
         return SettingsWindow.boundsOf(SettingsWindow.part("autonomy.length", JSpinner.class)) + " "
-            + SettingsWindow.boundsOf(SettingsWindow.part("autonomy.departure", JComboBox.class));
+            + SettingsWindow.boundsOf(SettingsWindow.part("autonomy.departure", JComboBox.class)) + " "
+            + SettingsWindow.boundsOf(button()) + " " + marks();
     }
 
-    /** The facing with the long name is cut or whole; its button and mark are whole and on the line, right after it. */
-    private void assertCut(boolean cut)
+    private static void assertCut(String name, boolean cut)
     {
-        assertEquals(says(), facing(onTheRailway(square), square), "precondition: the row does not say the long name");
-
         Components.run(() ->
         {
-            JLabel text = SettingsWindow.part("autonomy.facing", JLabel.class);
-            Container line = button().getParent();
-            JLabel mark = Components.all(line, JLabel.class, l -> l.getIcon() != null).get(0);
-            int wanted = text.getPreferredSize().width;
+            JLabel text = location();
+            int wanted = text.getUI().getPreferredSize(text).width;
 
-            assertTrue(cut ? text.getWidth() > 150 && text.getWidth() < wanted : text.getWidth() == wanted,
-                "the text has " + text.getWidth() + " of " + wanted);
-            assertEquals(plain(String.valueOf(text.getToolTipText())), cut ? text.getText() : "null", "the text's tooltip");
-            assertEquals(button().getX(), text.getX() + text.getWidth() + 12, "the button is not right after the text");
-            assertEquals(button().getWidth(), button().getPreferredSize().width, "the button is cut");
-            assertEquals(mark.getWidth(), mark.getPreferredSize().width, "the mark is cut");
-            assertTrue(left(mark, line.getParent()) + mark.getWidth() <= line.getParent().getWidth(), "the mark is off the tab");
+            assertEquals(text.getText(), name);
+            assertTrue(cut ? text.getWidth() < wanted : text.getWidth() >= wanted,
+                "the name has " + text.getWidth() + " of " + wanted);
+            assertEquals(plain(String.valueOf(text.getToolTipText())), cut ? name : "null", "the name's tooltip");
+
+            int gap = marks().iterator().next() - text.getX() - text.getWidth();
+
+            assertTrue(gap >= 0 && gap < 20, "the name's room ends " + gap + " px before its mark");
         });
+    }
+
+    /** The tab's (i) marks, from the top. */
+    private static List<JLabel> markLabels()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<JLabel> out = Components.all(tab(), JLabel.class, l -> l.getIcon() != null);
+
+            out.sort(java.util.Comparator.comparing(JLabel::getY));
+
+            assertEquals(out.size(), 7, "the tab's marks");
+
+            return out;
+        });
+    }
+
+    /** The marks' left edges, each place once. */
+    private static Set<Integer> marks()
+    {
+        Set<Integer> out = new TreeSet<>();
+
+        for (JLabel mark : markLabels()) out.add(mark.getX());
+
+        return out;
+    }
+
+    private static Container tab()
+    {
+        return location().getParent();
     }
 
     @DataProvider(name = "languages")
     public Object[][] languages()
     {
-        return new Object[][] {{"en"}, {"de"}, {"pl"}};
+        Object[][] out = new Object[LanguageFit.LANGUAGES.length][];
+
+        for (int i = 0; i < out.length; i++) out[i] = new Object[] {LanguageFit.LANGUAGES[i]};
+
+        return out;
     }
 
     /**
-     * Label, text and button stand on one baseline, the text at the left edge of the fields above, and the row is no
-     * taller than its neighbors, nor moves their marks.
+     * Change Direction has one place whichever way a train on the railway faces, or where that is not known, and the word
+     * before it is whole.  With the train taken off, the button alone stands at the fields' left edge and the location's
+     * words are whole.  The marks are one column, which never moves.
      *
-     * MUTATION: center the button in `AutonomyTab.facingRow` a pixel off, or give the row's panel one column, and this
-     * fails.
+     * MUTATION: in `AutonomyTab.facingLine`, leave out the width of the facing, or of the line, or the null among the words
+     * measured, or `setVisible` out of `followFacing`, and this fails.
+     */
+    @Test(dataProvider = "languages", timeOut = 180000)
+    public void testTheButtonStaysInItsPlace(String language) throws Exception
+    {
+        LanguageFit.speak(language);
+
+        try
+        {
+            open(train);
+
+            final Set<Integer> column = marks();
+            final int fields = SettingsWindow.part("autonomy.length", JSpinner.class).getX();
+            final int place = Components.onTheEventThread(() -> left(button(), tab()));
+
+            assertEquals(column.size(), 1, "the marks stand at " + column);
+            assertTrue(place > fields + 12, "the button is at " + place + ", the facing's left edge at " + fields);
+
+            for (Side side : new Side[] {Side.E, Side.N, null, Side.S, Side.W})
+            {
+                final TileKey stand = side == null ? square : squareFacing(side);
+
+                onTheSetupAlone(() ->
+                {
+                    session.trains().placeLocomotive(stand, train);
+                    session.trains().setFacing(stand, side);
+                });
+                SettingsWindow.tick();
+
+                assertEquals(says(), facing(side, stand), "precondition: the train does not stand so");
+                assertEquals(Components.onTheEventThread(() -> left(button(), tab())), Integer.valueOf(place),
+                    "the button moved with " + side);
+                assertEquals(marks(), column, "the marks moved with " + side);
+                assertWhole(SettingsWindow.part("autonomy.facing", JLabel.class), 12);
+            }
+
+            onTheSetupAlone(() -> session.trains().placeLocomotive(session.trains().squareOfTrain(train), null));
+            SettingsWindow.tick();
+
+            assertEquals(says(), nowhere(), "precondition: the train still stands somewhere");
+            assertWhole(location(), 0);
+            assertEquals(Components.onTheEventThread(() -> left(button(), tab())), Integer.valueOf(fields),
+                "the lone button's left edge and the fields'");
+            assertEquals(marks(), column, "the marks moved with the train off the railway");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+            LanguageFit.speak("en");
+        }
+    }
+
+    /** The words are whole, with a gap after them, and so is Change Direction. */
+    private static void assertWhole(JLabel words, int gap)
+    {
+        Components.run(() ->
+        {
+            assertTrue(words.getWidth() >= words.getUI().getPreferredSize(words).width + gap, "cut: " + words.getText());
+            assertEquals(button().getWidth(), button().getPreferredSize().width, "the button's width");
+        });
+    }
+
+    /** A free station where a train can face this way, or the train's own. */
+    private TileKey squareFacing(Side side)
+    {
+        for (TileKey at : session.getStore().getNamedTiles())
+        {
+            if (session.getStore().isStation(at) && session.trains().facingChoices(at).size() == 2
+                && session.trains().facingChoices(at).contains(side)
+                && (at.equals(square) || session.trains().trainStanding(at) == null)) return at;
+        }
+
+        throw new AssertionError("precondition: no free station lets a train face " + side);
+    }
+
+    /**
+     * The Location's mark says where the location is changed, in the words of the track diagram's own right-click menu:
+     * the item that puts another train on a free station, and the one that takes this train off its own.
+     *
+     * MUTATION: name another item in the Location's row, and this fails.
+     */
+    @Test(dataProvider = "languages", timeOut = 180000)
+    public void testTheLocationsMarkNamesTheMenusItems(String language) throws Exception
+    {
+        final TileKey free = squareFacing(Side.E).equals(square) ? squareFacing(Side.N) : squareFacing(Side.E);
+
+        LanguageFit.speak(language);
+
+        try
+        {
+            open(train);
+
+            final String says = plain(Components.onTheEventThread(() -> markLabels().get(4).getToolTipText()));
+
+            assertTrue(says.contains(itemOf(free, "autosetup.ui.menuPlaceAnotherHere")), says);
+            assertTrue(says.contains(itemOf(square, "layout.ui.menuRemoveLocomotive")), says);
+        }
+        finally
+        {
+            Mouse.closeMenus();
+            SettingsWindow.closeIfOpen();
+            LanguageFit.speak("en");
+        }
+    }
+
+    /** The words of this item as the track diagram's menu on a square shows it. */
+    private String itemOf(TileKey at, String key) throws Exception
+    {
+        JMenuItem item = (JMenuItem) Components.withText(StationDoors.diagramMenu(ui, at), I18n.f(key, train));
+
+        assertNotNull(item, "precondition: the menu has no " + I18n.f(key, train));
+
+        return item.getText();
+    }
+
+    /**
+     * Facing comes after Active and Location last under its heading.  Label, text and button of the Facing row stand on one
+     * baseline, as do Location's label and text, both texts at the left edge of the fields above; the Facing row is no
+     * taller than its neighbors.
+     *
+     * MUTATION: put the button in `AutonomyTab.facingLine` a pixel off, or Location before Facing, and this fails.
      */
     @Test(dataProvider = "languages", timeOut = 180000)
     public void testTheRowIsInLine(String language) throws Exception
@@ -777,24 +925,23 @@ public class testTheFacingInLocomotiveSettings
                 JLabel text = SettingsWindow.part("autonomy.facing", JLabel.class);
                 JComponent length = SettingsWindow.part("autonomy.length", JSpinner.class);
                 JComponent functions = SettingsWindow.part("autonomy.departure", JComboBox.class);
-                Container tab = button().getParent().getParent();
-                JLabel name = Components.all(tab, JLabel.class, l -> I18n.t("autosetup.ui.trainFacing").equals(l.getText())).get(0);
+                Container tab = tab();
+                JComponent name = named(tab, "autosetup.ui.trainFacing");
+                JComponent above = SettingsWindow.part("autonomy.active", JCheckBox.class);
+                JComponent below = named(tab, "loc.ui.settingsAutonomyFunctionsHeading");
+
+                assertTrue(above.getY() < name.getY() && name.getY() < location().getY() && location().getY() < below.getY(),
+                    "the rows stand at " + above.getY() + ", " + name.getY() + ", " + location().getY() + ", " + below.getY());
 
                 assertEquals(baseline(button(), tab), baseline(text, tab), "the button's label and the facing");
                 assertEquals(baseline(name, tab), baseline(text, tab), "the row's name and the facing");
+                assertEquals(baseline(named(tab, "loc.ui.settingsLocation"), tab), baseline(location(), tab),
+                    "the location's name and the location");
                 assertEquals(left(text, tab), left(length, tab), "the facing's left edge and the length's");
+                assertEquals(location().getX(), left(length, tab), "the location's left edge and the length's");
                 assertTrue(button().getParent().getHeight() <= Math.max(length.getHeight(), functions.getHeight()),
                     "the row is " + button().getParent().getHeight() + " high, its neighbors " + length.getHeight()
                     + " and " + functions.getHeight());
-
-                JComponent active = SettingsWindow.part("autonomy.active", JCheckBox.class);
-                JLabel mark = Components.all(tab, JLabel.class, l -> l.getIcon() != null
-                    && Math.abs(l.getY() + l.getHeight() / 2 - active.getY() - active.getHeight() / 2) < 3).get(0);
-
-                assertTrue(mark.getX() - active.getX() - active.getWidth() < 20, "the row above has its mark pushed to "
-                    + mark.getX());
-                assertTrue(button().getWidth() >= button().getPreferredSize().width
-                    && text.getWidth() >= text.getPreferredSize().width, "the row is cut");
             });
         }
         finally
@@ -802,6 +949,11 @@ public class testTheFacingInLocomotiveSettings
             SettingsWindow.closeIfOpen();
             LanguageFit.speak("en");
         }
+    }
+
+    private static JComponent named(Container tab, String key)
+    {
+        return Components.all(tab, JLabel.class, l -> I18n.t(key).equals(l.getText())).get(0);
     }
 
     private static int baseline(JComponent part, Component in)

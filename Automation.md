@@ -318,11 +318,11 @@ A warning triangle marks a setting on which the stations differ. Each keeps its 
 | `Tail lies` | The last sensor the tail has passed |
 | `Locomotive Settings...` | Opens the `Autonomy` tab of the locomotive's `Locomotive Settings`, shown below |
 
-![The Autonomy tab of BR 218's Locomotive Settings: Train Length, Reversible, Active, Facing with the Change Direction button, and the Departure Function and Arrival Function](assets/automation/16-locomotive-autonomy.png)
+![The Autonomy tab of BR 218's Locomotive Settings: Train Length, Reversible, Active, Facing with the Change Direction button, Location, and the Departure Function and Arrival Function](assets/automation/16-locomotive-autonomy.png)
 
 When you put a train on a station, TrainControl may ask which side it came in by. If you are not sure, take the suggestion.
 
-`Train Length` is the length of the whole train, in the same unit as your track. Tick `Can change direction` if the train can run in both directions. `Facing` shows which way the train points and at which station. If that is wrong, click `Change Direction`: it changes at once, without `Save`, and nothing is sent to the locomotive. The button is grayed, with the reason in its tooltip, where the track allows only one way, while trains are running, and while the editor is open. `Departure Function` and `Arrival Function` are switched as the train sets off and arrives.
+`Train Length` is the length of the whole train, in the same unit as your track. Tick `Can change direction` if the train can run in both directions. `Facing` shows which way the train points. If that is wrong, click `Change Direction`: it changes at once, without `Save`, and nothing is sent to the locomotive. The button is grayed, with the reason in its tooltip, where the track allows only one way, while trains are running, and while the editor is open. `Location` shows the station where the train stands. `Departure Function` and `Arrival Function` are switched as the train sets off and arrives.
 
 ---
 

@@ -25,7 +25,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.GroupLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -1744,16 +1743,17 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         final JComboBox<String> departure = functionChoices(loadedDeparture);
         final JComboBox<String> arrival = functionChoices(loadedArrival);
 
-        /** Which way the train faces and where, and the button that turns it at once: no part of Save (FR-366). */
-        private final JLabel facing = UiStyle.plain(new JLabel()
+        /** Which way the train faces, the button that turns it at once, and where it stands: no part of Save (FR-366). */
+        private final JLabel facing = new JLabel();
+        private final JButton turn = UiStyle.button(new JButton(I18n.t("autosetup.ui.menuChangeDirectionUnknown")));
+        private final JLabel location = UiStyle.plain(new JLabel(I18n.t("loc.ui.settingsNotOnDiagram"))
         {
             @Override
             public String getToolTipText()
             {
-                return getWidth() < getPreferredSize().width ? super.getToolTipText() : null;
+                return getWidth() < getUI().getPreferredSize(this).width ? super.getToolTipText() : null;
             }
         });
-        private final JButton turn = UiStyle.button(new JButton(I18n.t("autosetup.ui.menuChangeDirectionUnknown")));
         private TileKey square;
         private FacingFacts facts;
 
@@ -1791,7 +1791,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             facing.setName("autonomy.facing");
             turn.setName("autonomy.turn");
             turn.addActionListener(e -> turn());
-            followFacing();
+            location.setFont(regular);
+            location.setName("autonomy.location");
+            // As wide as its own text asks, as a longer name is cut and moves nothing, and as high as the button's row
+            location.setPreferredSize(new Dimension(location.getPreferredSize().width, turn.getPreferredSize().height));
 
             length.addChangeListener(e -> changed());
             reversible.addItemListener(e -> changed());
@@ -1808,7 +1811,14 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             y = row(gbc, y, "autolayout.ui.trainLength", length, "loc.ui.settingsTrainLengthHint");
             y = row(gbc, y, "autolayout.ui.reversible", reversible, "loc.ui.settingsReversibleHint");
             y = row(gbc, y, "autosetup.ui.trainActive", active, "autolayout.ui.hintLocomotiveActive");
-            y = facingRow(gbc, y);
+            y = row(gbc, y, "autosetup.ui.trainFacing", facingLine(), "loc.ui.settingsFacingHint");
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.anchor = GridBagConstraints.BASELINE_LEADING;
+            y = row(gbc, y, "loc.ui.settingsLocation", location, "loc.ui.settingsLocationHint",
+                I18n.t("autosetup.ui.menuPlaceAnotherHere"), I18n.f("layout.ui.menuRemoveLocomotive", loc.getName()));
+            gbc.fill = GridBagConstraints.NONE;
+            gbc.anchor = GridBagConstraints.WEST;
+            followFacing();
             y = heading(gbc, y, "loc.ui.settingsAutonomyFunctionsHeading");
             y = row(gbc, y, "autolayout.ui.departureFunction", departure, "loc.ui.settingsDepartureHint");
             y = row(gbc, y, "autolayout.ui.arrivalFunction", arrival, "loc.ui.settingsArrivalHint");
@@ -1833,7 +1843,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return y + 1;
         }
 
-        private int row(GridBagConstraints gbc, int y, String label, JComponent field, String hint)
+        private int row(GridBagConstraints gbc, int y, String label, JComponent field, String hint, Object... named)
         {
             gbc.gridy = y;
             gbc.gridx = 0;
@@ -1843,43 +1853,42 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             gbc.insets = new Insets(4, 4, 4, 6);
             add(field, gbc);
             gbc.gridx = 2;
-            add(InfoMark.label(I18n.t(hint)), gbc);
+            add(InfoMark.label(I18n.f(hint, named)), gbc);
 
             return y + 1;
         }
 
-        /** The facing, cut where it is too long, its button and its mark on one line, whose width moves no other row's mark. */
-        private int facingRow(GridBagConstraints gbc, int y)
+        /** The facing and its button, which stands in one place whichever way the train faces. */
+        private JPanel facingLine()
         {
-            JPanel line = new JPanel();
-            JLabel mark = InfoMark.label(I18n.t("loc.ui.settingsFacingHint"));
-            GroupLayout group = new GroupLayout(line);
+            FlowLayout row = new FlowLayout(FlowLayout.LEFT, 0, 0);
+            JPanel line = new JPanel(row);
+            int widest = 0;
 
+            row.setAlignOnBaseline(true);
+
+            for (Side side : new Side[] {Side.N, Side.E, Side.S, Side.W, null})
+            {
+                facing.setText(facingWord(side));
+                widest = Math.max(widest, facing.getPreferredSize().width);
+            }
+
+            facing.setPreferredSize(new Dimension(widest + 12, facing.getPreferredSize().height));
             line.setOpaque(false);
-            line.setLayout(group);
-            // The text asks for 1 and grows to its own width: a long name widens nothing, and 0 would give it no baseline
-            group.setHorizontalGroup(group.createSequentialGroup()
-                .addComponent(facing, 0, 1, GroupLayout.DEFAULT_SIZE)
-                .addGap(12).addComponent(turn).addGap(10).addComponent(mark));
-            group.setVerticalGroup(group.createParallelGroup(GroupLayout.Alignment.BASELINE)
-                .addComponent(facing).addComponent(turn).addComponent(mark, GroupLayout.Alignment.CENTER));
+            line.add(facing);
+            line.add(turn);
+            // Kept while the facing is hidden, or the marks would move
+            line.setPreferredSize(line.getPreferredSize());
 
-            gbc.gridy = y;
-            gbc.gridx = 0;
-            gbc.insets = new Insets(4, 4, 4, 12);
-            add(label(I18n.t("autosetup.ui.trainFacing")), gbc);
-            gbc.gridx = 1;
-            gbc.gridwidth = GridBagConstraints.REMAINDER;
-            gbc.insets = new Insets(4, 4, 4, 6);
-            gbc.fill = GridBagConstraints.HORIZONTAL;
-            add(line, gbc);
-            gbc.fill = GridBagConstraints.NONE;
-            gbc.gridwidth = 1;
-
-            return y + 1;
+            return line;
         }
 
-        /** Shows which way the train faces now, the railway's answer first, and grays the button with its reason. */
+        private String facingWord(Side side)
+        {
+            return I18n.t(side == null ? "autosetup.ui.tailCrossedNotKnown" : "autosetup.ui.facingWord" + side.name());
+        }
+
+        /** Shows where the train stands and faces now, the railway's answer first, and grays the button with its reason. */
         void followFacing()
         {
             // Asked every second, so never `getAutonomySession`, which reads a setup it could not read again each time
@@ -1894,12 +1903,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                 : main.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING
                 : main.anEditorIsOpenOrOnItsWay() ? "autosetup.ui.menuEditorOpen" : null;
 
-            Side now = facts == null ? null : facts.current();
-
-            facing.setText(facts == null ? I18n.t("autolayout.ui.locNotOnGraph") : I18n.f("loc.ui.settingsFacingAt",
-                I18n.t(now == null ? "autosetup.ui.tailCrossedNotKnown" : "autosetup.ui.facing" + now.name()),
-                setup.stations().describeTile(square)));
-            facing.setToolTipText(TooltipText.wrappedIfLong(facing.getText()));
+            facing.setVisible(facts != null);
+            facing.setText(facts == null ? "" : facingWord(facts.current()));
+            location.setText(facts == null ? I18n.t("loc.ui.settingsNotOnDiagram") : setup.stations().describeTile(square));
+            location.setToolTipText(TooltipText.wrappedIfLong(location.getText()));
             turn.setEnabled(why == null);
             turn.setToolTipText(TooltipText.wrapped(I18n.t(why == null ? "autosetup.ui.hintFacing" : why)));
         }
