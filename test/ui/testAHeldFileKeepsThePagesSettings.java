@@ -24,6 +24,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -527,11 +528,81 @@ public class testAHeldFileKeepsThePagesSettings
         assertTrue(configurations().contains("Day"), "gone after a restart: " + configurations());
     }
 
+    /** Each action of the Autonomy menu that saves, and the configurations it leaves. */
+    @DataProvider
+    public Object[][] menuActions()
+    {
+        return new Object[][] {{"new", "[Day, Main]"}, {"rename", "[Day]"}, {"delete another", "[Main]"},
+            {"delete the one in use", "[Day]"}, {"load", "[Main]"}, {"import", "[Day, Main]"}};
+    }
+
     /**
-     * A layout's first setup, its folder blocked: there once the setup is read again; the exit asks, and its Retry, the
-     * folder free, writes it for the next start (OB-817).
+     * An action of the Autonomy menu while the setup's file is held: told once, in the program's words, that the change is
+     * kept, and it is there once the setup is read again (OB-804).
      *
-     * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, and it is gone.
+     * MUTATION: in `AutonomyConfigurationsPanel.save`, show the exception's own message, and all fail; say it in `delete`
+     * for the one in use too, and that is told twice.
+     */
+    @Test(dataProvider = "menuActions")
+    public void testAMenuActionWhileHeldSaysTheChangeIsKept(String action, String left) throws Exception
+    {
+        final AutonomyConfigurationsPanel menu = Components.onTheEventThread(() -> ui().getAutonomyViewerPanel());
+        final File exported = File.createTempFile("exported", ".json");
+        final List<String> said = Collections.synchronizedList(new java.util.ArrayList<>());
+
+        Components.run(() ->
+        {
+            Files.write(exported.toPath(), ui().getAutonomySession().getStore().bundles().exportBundle("Main").toString()
+                .getBytes("UTF-8"));
+
+            if (!action.startsWith("delete")) return;
+            ui().getAutonomySession().getStore().configurationFiles().createConfiguration("Day", "Main");
+            assertTrue(ui().getAutonomySession().saveQuietly(), "precondition: the second configuration was not saved");
+        });
+
+        final String deleted = action.equals("delete another") ? "Day" : "Main";
+        final Map<String, Answering.Answer> answers = new TreeMap<>();
+        answers.put(I18n.t("autosetup.ui.promptConfigurationName"), Answering.type("Day"));
+        answers.put(I18n.t("autosetup.ui.promptImportName"), Answering.type("Day"));
+        answers.put(I18n.t("autosetup.ui.promptWhichConfigurationToDelete"), Answering.type(deleted));
+        answers.put(I18n.f("autosetup.ui.confirmDeleteConfiguration", deleted), Answering.press(I18n.t("ui.yes")));
+
+        try (RandomAccessFile held = new RandomAccessFile(inTheSetup(SETUP), "r"))
+        {
+            try (Answering answering = Answering.start(message ->
+            {
+                if (!answers.containsKey(message)) said.add(message);
+                return answers.getOrDefault(message, Answering.press(I18n.t("ui.ok")));
+            }).choosing(exported))
+            {
+                Components.run(() ->
+                {
+                    if (action.equals("new")) menu.newConfiguration();
+                    else if (action.equals("rename")) menu.rename();
+                    else if (action.equals("load")) menu.load("Main", true);
+                    else if (action.equals("import")) menu.importConfiguration();
+                    else menu.delete();
+                });
+                Components.settle();
+                Questions.awaitAnswered();
+            }
+
+            assertEquals(said, KEPT, "what was said");
+            refreshed(() -> { });
+            assertEquals(configurations().toString(), left, "once the setup was read again");
+        }
+        finally
+        {
+            exported.delete();
+        }
+    }
+
+    /**
+     * A layout's first setup, its folder blocked: said to be kept (OB-804), and there once the setup is read again; the
+     * exit asks, and its Retry, the folder free, writes it for the next start (OB-817).
+     *
+     * MUTATION: in `AutonomyCompanionStore.exists`, ask for the file alone, and it is gone; in
+     * `AutonomyConfigurationsPanel.initialize`, show the exception's own message, and what was said fails.
      */
     @Test
     public void testAFirstSetupThatCouldNotBeSavedStays() throws Exception
@@ -546,19 +617,12 @@ public class testAHeldFileKeepsThePagesSettings
         });
         assertEquals(configurations(), Collections.emptySet(), "precondition: the layout has a setup");
 
-        assertEquals(refreshed(() ->
-        {
-            try
-            {
-                ui().getAutonomySession().initialize("First");
-                throw new AssertionError("precondition: the setup was saved");
-            }
-            catch (java.io.IOException blocked)
-            {
-                // As the menu's door, which says so and leaves the configuration
-            }
-        }), KEPT, "what was said");
-        assertEquals(configurations(), Collections.singleton("First"), "once the setup was read again");
+        // The name offered is taken
+        final String first = I18n.f("autosetup.ui.defaultConfigurationName", 1);
+
+        assertEquals(refreshed(() -> ui().getAutonomyViewerPanel().initialize()), java.util.Arrays.asList(
+            I18n.t("autosetup.ui.promptConfigurationName"), KEPT.get(0), KEPT.get(0)), "what was said, there and once read again");
+        assertEquals(configurations(), Collections.singleton(first), "once the setup was read again");
 
         final int[] asked = new int[1];
 
@@ -578,7 +642,7 @@ public class testAHeldFileKeepsThePagesSettings
         org.traincontrol.automationui.AutonomyCompanionStore next
             = new org.traincontrol.automationui.AutonomyCompanionStore(restart.getFolder());
         next.load();
-        assertEquals(next.getConfigurationNames().toString(), "[First]", "what the exit wrote");
+        assertEquals(next.getConfigurationNames(), Collections.singletonList(first), "what the exit wrote");
     }
 
     /**
