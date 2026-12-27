@@ -3367,7 +3367,8 @@ public class Layout
     
     /**
      * Applies a default set of callbacks for the given locomotive.  
-     * Will turn on preset functions on departure and disable them on arrival
+     * Will turn on preset functions on departure and disable them on arrival, by the settings of the railway loaded in
+     * the station: with none loaded, as for a railway built in code, both are left alone (D576)
      */
     public void applyDefaultLocCallbacks(Locomotive l)
     {        
