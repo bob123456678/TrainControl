@@ -137,6 +137,8 @@ public final class EditNote
     public Note forgetTheNote()
     {
         File was = beforeEditFile();
+        // What a cut-off save left goes too
+        Util.sweepStaleStaging(was.getParentFile());
         if (!was.isFile() || was.delete()) return Note.GONE;
         // Left, it would undo the saved work: rewritten in place, as writeAtomically's move needs the failed DELETE
         try (FileOutputStream out = new FileOutputStream(was))
