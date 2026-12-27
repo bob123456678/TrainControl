@@ -645,6 +645,8 @@ A route cannot throw a switch under a running train, or turn a signal green at a
 
 In simulation, trains move on the diagram and nothing is sent to a Central Station. It is a good way to check your setup before you power up the layout.
 
+If TrainControl asks for the Central Station's address when it starts, press `Try Without a Central Station` and go on with step 3. If it already knows an address, start it with a command:
+
 1. Open the folder where you keep `TrainControl.jar`. On Windows, click the address bar of the File Explorer window, type `cmd` and press Enter.
 2. Run `java -jar TrainControl.jar 0 debug simulate`. All 3 words at the end are needed. If `java` is not recognized, install Java first ([What you need](Readme.md#requirements)).
 3. Press `Simulate Autonomous Operation`, above the track diagram.
