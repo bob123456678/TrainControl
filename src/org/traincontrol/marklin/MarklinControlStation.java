@@ -85,7 +85,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.8";
+    public static final String RAW_VERSION = "3.1.9";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
