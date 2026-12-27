@@ -2688,6 +2688,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return liveSetupMenus.addFacingItems(menu, tile);
     }
 
+    @Override
+    public void faceTrain(Component over, TileGraph.TileKey tile, TilePorts.Side facing)
+    {
+        liveSetupMenus.faceTrain(over, tile, facing);
+    }
+
     public JMenuItem stationSettingsItem(TileGraph.TileKey tile)
     {
         return liveSetupMenus.stationSettingsItem(tile);
@@ -6816,6 +6822,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                   try
                   {
+                    // At the start: the key's own choice draws it
+                    if (this.currentButton == null) return;
+
                     if (this.activeLoc != null 
                             && this.model.getLocByName(this.activeLoc.getName()) != null // If this loc no longer exists, don't display it
                     )

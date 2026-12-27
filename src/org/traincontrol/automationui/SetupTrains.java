@@ -345,6 +345,26 @@ public final class SetupTrains
         return null;
     }
 
+    /** The square a train stands on, the railway's answer before the setup's (FR-366); under way, the last it reached. */
+    public TileKey squareOfTrain(String locomotive)
+    {
+        Layout running = running();
+        List<Point> holding = running == null ? Collections.<Point>emptyList() : pointsHolding(locomotive, running);
+
+        if (!holding.isEmpty())
+        {
+            return owner.getStationIndex().squareOf(
+                running.standingTrains().whereTheTrainIs(holding.get(0).getCurrentLocomotive()));
+        }
+
+        for (Map.Entry<TileKey, String> placed : owner.placedLocomotives().entrySet())
+        {
+            if (locomotive.equals(placed.getValue()) && locomotive.equals(trainStanding(placed.getKey()))) return placed.getKey();
+        }
+
+        return null;
+    }
+
     /** Writes a turn the railway made, which is no edit for the editor to announce (FR-345). */
     private void recordTheTurn(TileKey tile, Side facing)
     {
@@ -409,7 +429,7 @@ public final class SetupTrains
         if (leaving == null || leaving.equals(AutonomySession.nameOfPlacedLocomotive(now)) || owner.graph == null) return;
 
         // The railway's copy first, as it IS the train's facing
-        Side heading = facingOfTheTrainOn(square, leaving, owner.runningLayout == null ? null : owner.runningLayout.get());
+        Side heading = facingOfTheTrainOn(square, leaving, running());
 
         if (heading == null) heading = getFacing(square);
 
@@ -1171,6 +1191,81 @@ public final class SetupTrains
         return value == null ? null : value.toString();
     }
 
+    private Layout running()
+    {
+        return owner.runningLayout == null ? null : owner.runningLayout.get();
+    }
+
+    /**
+     * The train the railway has standing here, and only then the setup's, which after a run names the one before it
+     * (behaviour/editing-while-running.md 6a).
+     */
+    public String trainStanding(final TileKey target)
+    {
+        if (target == null) return null;
+
+        String onTheRailway = trainOnTheRailway(target, running());
+
+        return onTheRailway != null ? onTheRailway : getLocomotiveNameAt(target);
+    }
+
+    /** A square's facing question: the train it is about, what is offered, what is ticked. */
+    public static final class FacingFacts
+    {
+        public final String standing;
+        public final List<Side> facings;
+        public final Side recorded;
+
+        FacingFacts(String standing, List<Side> facings, Side recorded)
+        {
+            this.standing = standing;
+            this.facings = facings;
+            this.recorded = recorded;
+        }
+
+        public boolean isTicked(Side facing)
+        {
+            return facing == current();
+        }
+
+        public Side current()
+        {
+            return recorded != null ? recorded : facings.size() == 1 ? facings.get(0) : null;
+        }
+
+        /** The one other facing a click turns the train to; null where there is none, or a choice to make. */
+        public Side other()
+        {
+            return otherOf(facings, current());
+        }
+    }
+
+    /** What the facing question offers here, or null unless a locomotive is standing there. */
+    public FacingFacts facingFacts(final TileKey target)
+    {
+        final String standing = trainStanding(target);
+
+        if (standing == null) return null;
+
+        // One way out: the train can only leave that way, so it is ticked, as the caption and icon point (OB-510)
+        final Side only = owner.getStationIndex().onlyWayOutAt(target);
+        if (only != null) return new FacingFacts(standing, Collections.singletonList(only), only);
+
+        final List<Side> facings = new ArrayList<>(facingChoices(target));
+
+        // The railway first (OB-181), as the station label; then the file, not a way the track does not run (OB-348)
+        Side facingOnTheRailway = facingOnTheRailway(target, running());
+
+        final Side recorded =
+            facingOnTheRailway != null ? facingOnTheRailway : recordedFacingAlongTheTrack(target);
+
+        // And what is recorded, even when this square cannot hold it (OB-177), or the train would read as having no facing;
+        // not where no track leads out (OB-348).
+        if (recorded != null && !facings.isEmpty() && !facings.contains(recorded)) facings.add(recorded);
+
+        return new FacingFacts(standing, facings, recorded);
+    }
+
     /**
      * Which way the train on this square faces according to the RAILWAY: the copy it is on IS its direction.  The label
      * and the facing menu both read it (OB-181).  Null when no copy holds a train; the caller falls back to the setup.
@@ -1340,7 +1435,7 @@ public final class SetupTrains
         String standing = loc instanceof JSONObject ? ((JSONObject) loc).optString("name", null) : null;
 
         // The railway first, as `facingOf` reads it: after a run the setup's facing is the way it set off.
-        Layout running = owner.runningLayout == null ? null : owner.runningLayout.get();
+        Layout running = running();
 
         boolean onTheRailway = false;
 

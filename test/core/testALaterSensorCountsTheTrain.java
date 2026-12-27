@@ -184,23 +184,16 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
-     * On, with P2 a turn: no progress for P2 occupied a moment, shorter than a press must last, for a sensor off the
-     * route or behind the train, nor for P4, pressed before the turn and so occupied as the wait for P3 begins, until it
-     * reads clear and is pressed again.
+     * On, with P2 a turn: no progress for a sensor off the route or behind the train, nor for P4, pressed before the turn
+     * and so occupied as the wait for P3 begins, until it reads clear and is pressed again.
      *
-     * MUTATION: count a sensor already occupied as the wait begins, and P4 moves the train; or count a press without
-     * its hold, and P2's moment moves it.
+     * MUTATION: count a sensor already occupied as the wait begins, and P4 moves the train.
      */
     @Test
     public void testOnOnlyAPressOnTheRouteAheadCounts() throws Exception
     {
         try (Run run = new Run(23400, 5, true, false, 2).start())
         {
-            // A flicker, well short of the 201 ms a press must hold
-            run.press(2);
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 2, 40), "P2 occupied a moment moved the train");
-            run.release(2);
-
             run.press(6);
             run.press(4);
 
@@ -307,6 +300,9 @@ public class testALaterSensorCountsTheTrain
 
             // MUTATION: ask whether the journey was ended before the hold only
             {"a journey ended during P5's check has not arrived", true, -1, "012345", "+5 80 end 900", "ended"},
+
+            // MUTATION: count a press without its hold
+            {"P2 occupied for 40 ms, shorter than a press, moves nothing", true, 2, "012345", "+2 40 -2 900", "P0"},
 
             // MUTATION: take one clear reading for clear
             {"P4 clear for 30 ms, as between two wagons, moves nothing", true, 2, "012345", "+4 +2 700 -4 30 +4 900", "P0 P1 P2, 1 freed"},
@@ -470,10 +466,24 @@ public class testALaterSensorCountsTheTrain
      * Sends the next train over P0 to P5, each on the sensor `at` gives, and does each step while it runs: "+3" occupies
      * sensor 3, "-3" clears it, "500" lets the run go on for so many ms, "on" and "off" turn the option, "callback" gives
      * the train one of 500 ms at each point, "end" ends its journey stopped.  Says where the train then is, and how many
-     * rails are freed behind it.
+     * rails are freed behind it.  A busy computer can stretch a pause meant to be shorter than a press past the 201 ms
+     * one takes: such a run says nothing and is played again.
      */
     private static String play(boolean on, int turnAt, String at, String steps) throws Exception
     {
+        for (int go = 0; go < 5; go++)
+        {
+            String left = playOnce(on, turnAt, at, steps);
+            if (left != null) return left;
+        }
+
+        throw new AssertionError("precondition: this computer stretched a short pause of \"" + steps + "\" five times");
+    }
+
+    /** The same, once: null when a pause was stretched. */
+    private static String playOnce(boolean on, int turnAt, String at, String steps) throws Exception
+    {
+        boolean stretched = false;
         Locomotive train = model.getLocByName(model.getLocList().get(20 + ++played));
 
         try (Run run = new Run(26000 + 100 * played, train, on, false, turnAt, at.chars().map(c -> c - '0').toArray()).start())
@@ -493,10 +503,16 @@ public class testALaterSensorCountsTheTrain
 
                         if (step.startsWith("+")) run.press(n);
                         else if (n < 0) run.release(-n);
-                        else Components.waitFor(() -> !run.driving.isAlive(), n);
+                        else
+                        {
+                            long from = System.nanoTime();
+                            Components.waitFor(() -> !run.driving.isAlive(), n);
+                            stretched |= n <= Locomotive.FEEDBACK_DURATION_THRESHOLD && System.nanoTime() - from > (n + 60) * 1000000L;
+                        }
                 }
             }
 
+            if (stretched) return null;
             if (!run.driving.isAlive()) return train.getNumPaths() > before ? "arrived" : "ended";
 
             int freed = run.rail.releasedBehind(run.loc).size();

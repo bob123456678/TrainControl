@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JToggleButton;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
@@ -165,7 +166,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     {
         TileKey tile = window.tile;
 
-        String standing = editor.tileMenus.trainStanding(tile);
+        String standing = editor.session.trains().trainStanding(tile);
 
         // A train is put only on a station; one left standing elsewhere can be taken off
         boolean station = editor.session.getStore().isStation(tile);
@@ -241,7 +242,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** Whether the railway moved under what the tab shows, which edits alone do not say. */
     boolean stale()
     {
-        String standing = editor.tileMenus.trainStanding(window.tile);
+        String standing = editor.session.trains().trainStanding(window.tile);
 
         return !signature(standing, train(standing)).equals(shown);
     }
@@ -250,7 +251,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     {
         ButtonGroup group = emptied(facing);
 
-        EditorTileMenus.FacingFacts facts = standing == null ? null : editor.tileMenus.facingFacts(window.tile);
+        SetupTrains.FacingFacts facts = standing == null ? null : editor.session.trains().facingFacts(window.tile);
 
         if (facts != null && !facts.facings.isEmpty())
         {
@@ -378,7 +379,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         final int at = train.getSelectedIndex();
         final String chosen = (String) train.getSelectedItem();
 
-        final String standing = editor.tileMenus.trainStanding(window.tile);
+        final String standing = editor.session.trains().trainStanding(window.tile);
 
         if (at <= 0)
         {
@@ -410,7 +411,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     {
         AutonomyEditorPanel.Main main = editor.parentWindow();
 
-        Locomotive model = train(editor.tileMenus.trainStanding(window.tile));
+        Locomotive model = train(editor.session.trains().trainStanding(window.tile));
 
         if (main == null || model == null) return;
 
@@ -421,7 +422,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     {
         if (window.reading) return;
 
-        final String standing = editor.tileMenus.trainStanding(window.tile);
+        final String standing = editor.session.trains().trainStanding(window.tile);
         final Locomotive model = train(standing);
         final boolean on = active.isSelected();
 
