@@ -23,7 +23,7 @@ public final class AutonomyRun
     volatile boolean setupEditDeclinedDuringRun;
     // While the exit's save folds, so its report is logged rather than shown.
     boolean savingOnTheWayOut;
-    // From an import's first change to the end of its load: a fold at the session's end would undo it (OB-843).
+    // Until an import is loaded: a fold would undo it (OB-843).
     volatile boolean importing;
     // The configuration a reset forgot while its railway is still loaded.
     String forgottenByTheReset;
