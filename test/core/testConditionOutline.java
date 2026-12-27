@@ -62,7 +62,7 @@ public class testConditionOutline
     {
         final RouteCommand thrown = RouteCommand.RouteCommandAccessory(7, Accessory.accessoryDecoderType.MM2, true);
 
-        assertEquals(NodeExpression.toTextRepresentation(new NodeRouteCommand(thrown), null), thrown.toLine(null));
+        assertEquals(NodeExpression.toTextRepresentation(new NodeRouteCommand(thrown), null), "7,1");
     }
 
     /** How many times a character appears. */
