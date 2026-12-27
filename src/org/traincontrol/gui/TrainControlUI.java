@@ -617,7 +617,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
         for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
         {
-            held.setToolTipText(held.getToolTipText().replace("Control", "Ctrl"));
+            held.setToolTipText(held.getToolTipText().replace("Control", ControlHints.control()));
         }
 
         this.locMappingPages = new LocomotiveKeyboardPages(this, new LocomotiveKeyboardPages.Controls(
@@ -710,7 +710,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.rFunctionMapping.put(i, functions[i]);
 
             String keys = functions[i].getToolTipText();
-            if (keys != null) functions[i].setToolTipText(keys.replace("Control", "Ctrl").replace('-', '+'));
+            if (keys != null) functions[i].setToolTipText(keys.replace("Control", ControlHints.control()).replace('-', '+'));
         }
 
         // Each letter's key code, and its speed slider both ways

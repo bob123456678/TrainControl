@@ -72,8 +72,8 @@ send's to a purple one. Rows run by answer, then stations before berths (FR-080)
 hand the reasons are the ones the right-click menu meets: autonomy's standing bars (not to be chosen, a reversing square
 on the way or at the end) are not reasons there. **What the menu itself leaves out is still a reason by hand**: a
 station that excludes the train, and a terminus autonomy may choose for a train that cannot reverse (OB-205), asked
-through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A switched-off station is still
-refused by hand and says it is switched off. Of several refused routes to a station the reason of one is told, the same
+through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A station out of service is still
+refused by hand and says so. Of several refused routes to a station the reason of one is told, the same
 each time (OB-786, `LayoutExplanations.rankOf`): a route only the traffic closes before one this train can never take,
 one that reverses after both, then the one with the fewest stretches, then by name. So *"Every route there runs through a
 reversing point."* is said only where every route does. `core.testWhyStuck`. Where only autonomy will not start the train (paused, say), the answer says
