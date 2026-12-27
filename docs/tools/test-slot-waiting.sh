@@ -14,7 +14,7 @@
 #      refused BECAUSE OF THE MARKER though a slot is free; the holder (never stopped) is released; the waiter gets
 #      every slot and takes its marker down; single-slot runs are admitted again.
 #   2. the stale marker: old with a dead pid is ignored and deleted; fresh with a dead pid counts (the waiting run has
-#      exited between its retries); old with a live pid counts; older than six times the limit is ignored whatever.
+#      exited between its retries) unless the loop that retries is dead too; old with a live pid counts; older than six times the limit is ignored whatever.
 #   3. two runs that both need every slot: neither is refused because of the other's marker.
 #
 # Exits 0 when every check passes, 1 otherwise.
@@ -203,7 +203,7 @@ check "marker gone" "$([ "$(markers)" = 0 ] && echo yes || echo no)"
 
 echo "=== 2. the stale marker"
 
-# A marker written by hand, in the format the script writes: "<pid> <seconds since 1970>".
+# A marker written by hand, in the format the script writes: "<pid> <seconds since 1970> <pid of the asking loop>".
 # 999999 is a pid no process has; $$ here is a live MSYS shell, and its winpid is what a run would write.
 LIVE=$(cat /proc/$$/winpid 2>/dev/null | tr -d '\r\n ')
 [ -z "$LIVE" ] && LIVE="msys:$$"
@@ -211,7 +211,7 @@ LIVE=$(cat /proc/$$/winpid 2>/dev/null | tr -d '\r\n ')
 put()
 {
     rm -f "$TC_LOCK".waiting.*
-    printf '%s %s\n' "$1" "$(( $(now) - $2 ))" > "$TC_LOCK.waiting.fake"
+    printf '%s %s %s\n' "$1" "$(( $(now) - $2 ))" "${3:-}" > "$TC_LOCK.waiting.fake"
 }
 
 echo "--- 11 minutes old, its pid dead: stale, ignored, deleted"
@@ -225,6 +225,17 @@ put 999999 30
 run c single
 check "single-slot run holds off" "$(contains "$OUT" "A RUN IS WAITING FOR EVERY TEST SLOT")"
 check "the marker stays" "$([ "$(markers)" = 1 ] && echo yes || echo no)"
+
+echo "--- 30 s old, the loop that asks for it dead (stopped by timeout, or it gave up): stale (OB-846)"
+put 999999 30 999999
+run c single
+check "single-slot run is admitted" "$(contains "$OUT" "single-slot run got slot 1")"
+check "the marker was deleted" "$([ "$(markers)" = 0 ] && echo yes || echo no)"
+
+echo "--- 30 s old, the loop that asks for it live: fresh, counts"
+put 999999 30 "$LIVE"
+run c single
+check "single-slot run holds off" "$(contains "$OUT" "A RUN IS WAITING FOR EVERY TEST SLOT")"
 
 echo "--- 11 minutes old, its pid live: not stale, counts"
 put "$LIVE" 660
