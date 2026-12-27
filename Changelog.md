@@ -70,6 +70,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where a signal could be set to green in front of a train that had just arrived when switching it from the keyboard with the power off during autonomy.
             - Fixed a bug where a technical message was shown when a configuration was changed in the `Autonomy` menu while another program was using the autonomy setup's file.
             - Fixed a bug where nothing said that no train was started when closing TrainControl was canceled while a start or `Return Home` was being prepared.
+            - Fixed a bug where the window stood still for several seconds when an autonomy configuration was loaded or unloaded right after sending trains.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
