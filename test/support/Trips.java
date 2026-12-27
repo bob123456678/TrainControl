@@ -1,6 +1,7 @@
 package support;
 
 import java.lang.reflect.Constructor;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +75,13 @@ public final class Trips
         {
             throw new AssertionError(e);
         }
+    }
+
+    /** Whether this send waits for the station to confirm the switches of its route. */
+    public static boolean isBeingChecked(Thread send)
+    {
+        return send.getState() == Thread.State.TIMED_WAITING
+            && Arrays.stream(send.getStackTrace()).anyMatch(at -> "validatePathActuation".equals(at.getMethodName()));
     }
 
     /** The railway's own map of trips. */

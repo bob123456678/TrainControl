@@ -8,6 +8,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.TilePorts;
 
 /** The live setup panel the track diagram's right-click borrows its autonomy items from (FR-129). */
 public final class LiveSetupMenus
@@ -115,6 +116,16 @@ public final class LiveSetupMenus
         wireTheRailwayIntoTheMenus();
 
         return autonomyTileMenus != null && autonomyTileMenus.addFacingItems(menu, tile);
+    }
+
+    /** Turns the train on a square as this menu's Change Direction does (FR-366); nothing while an editor holds the setup. */
+    public void faceTrain(java.awt.Component over, TileGraph.TileKey tile, TilePorts.Side facing)
+    {
+        if (liveSetupPanel() == null) return;
+
+        wireTheRailwayIntoTheMenus();
+
+        autonomyTileMenus.faceTrain(over, tile, facing);
     }
 
     /** Whether the diagram's menu offers Station Settings on this square. */

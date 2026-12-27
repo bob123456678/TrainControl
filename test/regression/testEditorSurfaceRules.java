@@ -1115,7 +1115,7 @@ public class testEditorSurfaceRules
         // Gone, `SourceOf.declaration` fails: label and menu would each be working it out again.
         SourceOf.declaration("public Side facingOnTheRailway(TileKey square,");
 
-        String panel = SourceOf.codeOf("    FacingFacts facingFacts(final TileKey target)")
+        String panel = SourceOf.codeOf("    public FacingFacts facingFacts(final TileKey target)")
             + SourceOf.codeOf("    void chooseFacing(final TileKey target,");
 
         assertTrue(SourceOf.codeOf("    boolean addFacingItems(javax.swing.JPopupMenu menu, final TileKey target)")
@@ -1123,7 +1123,7 @@ public class testEditorSurfaceRules
             && SourceOf.codeOf("final class TrainTab extends StationWindowBase.RoomyPanel")
                 .contains("facingFacts(window.tile)"), "the facing menu or the train window works out the facing itself again");
 
-        assertTrue(panel.contains("session.trains().facingOnTheRailway(target, showing)"),
+        assertTrue(panel.contains("facingOnTheRailway(target, running())"),
             "the facing menu reads the stored value again rather than the railway, so it disagrees with"
             + " the station label for every train that has moved since it was placed (OB-181)");
 

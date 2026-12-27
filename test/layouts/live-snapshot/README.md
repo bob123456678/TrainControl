@@ -203,3 +203,4 @@ not fix it. Name the square.
 - `ui.testTheSessionsEndSavesWhatAClosingDoes`
 - `ui.testTheDiagramDoesItsWorkOnce`
 - `ui.testTheMainWindowScrollsOnASmallScreen`
+- `ui.testTheFacingInLocomotiveSettings`
