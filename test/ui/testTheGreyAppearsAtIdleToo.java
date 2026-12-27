@@ -1112,7 +1112,11 @@ public class testTheGreyAppearsAtIdleToo
             + " claim), so the claim below cannot tell");
 
         // LOADED THROUGH THE DOOR, and nobody asking after it
-        Components.run(() -> ui.autonomyLoadedFromDiagram(was, false));
+        Components.run(() ->
+        {
+            ui.autonomyLifecycle().run().setActiveConfiguration(was);
+            ui.autonomyLoadedFromDiagram(was, false);
+        });
 
         CoveredMarks.settle(ui);
 

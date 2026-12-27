@@ -408,6 +408,9 @@ public class AutonomyConfigurationsPanel
         {
             ui.getModel().parseAuto(session().buildConfiguration());
 
+            // For the folds: before the save's messages, under which Windows may end the session (OB-843, OB-510)
+            ui.autonomyLifecycle().run().setActiveConfiguration(name);
+
             // The program's writes are built now, and a save the fold was refused with is too
             session().programsWritesBuilt();
             if (folding && ui.isSetupNewerThanTheRunningLayout()) ui.setupNewerThanTheRailway(false);
@@ -422,8 +425,7 @@ public class AutonomyConfigurationsPanel
             // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
             save(saveFailureSaid || !interactive && session().getStore().repairs().hasUnsaved());
 
-            // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
-            // jump to the diagram - in one place, shared with the startup resume
+            // everything that follows success, in one place, shared with the startup resume
             ui.autonomyLoadedFromDiagram(name, !interactive);
         }
         catch (RuntimeException e)
@@ -626,6 +628,8 @@ public class AutonomyConfigurationsPanel
             if (replace != 0) return;
         }
 
+        ui.autonomyLifecycle().run().importing = intoTheOneInUse;
+
         try
         {
             if (format == SessionImport.ImportFormat.LEGACY_GRAPH)
@@ -673,6 +677,10 @@ public class AutonomyConfigurationsPanel
             // import can hit is a name sharing another configuration's file; say that.
             JOptionPane.showMessageDialog(ui.frame(), ConfigurationFiles.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
+        }
+        finally
+        {
+            ui.autonomyLifecycle().run().importing = false;
         }
     }
 

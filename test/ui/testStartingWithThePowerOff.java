@@ -22,6 +22,9 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
@@ -732,9 +735,9 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
 
     /**
      * The main window closed during the wait, over an exit that stops to say something: no train sets off behind it, nor
-     * once the window stays open.
+     * once the window stays open, which is said (OB-844).
      *
-     * MUTATION: in `WindowClosed`, leave the pending start as it is.
+     * MUTATION: in `WindowClosed`, leave the pending start as it is; or leave out the message after the updater's.
      */
     @Test
     public void testTheWindowClosingDuringTheWaitStartsNothing() throws Exception
@@ -764,6 +767,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
             assertTrue(Components.waitForThreadsNamed(WAIT, PATIENCE_MS), "the wait did not end");
             Components.settle();
             assertFalse(railway().isRunning(), "trains set off behind the exit's message");
+            assertSaysNoTrainWasStarted(JOptionPane.OK_OPTION);
         }
         finally
         {
@@ -779,9 +783,10 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
     }
 
     /**
-     * The same behind the question about an unsaved route, the first thing the exit asks.
+     * The same behind the question about an unsaved route, the first thing the exit asks: its No keeps TrainControl open,
+     * and says that no train was started (OB-844).
      *
-     * MUTATION: in `WindowClosed`, stop the pending start after `everyOpenWindowMaySettle`.
+     * MUTATION: in `WindowClosed`, stop the pending start after `everyOpenWindowMaySettle`; or say nothing after its No.
      */
     @Test
     public void testNoTrainSetsOffBehindTheExitsFirstQuestion() throws Exception
@@ -797,7 +802,18 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
         {
             theStationAnswers();
             assertTrue(Components.waitForThreadsNamed(WAIT, PATIENCE_MS), "the wait did not end");
-        });
+        }, true);
+    }
+
+    /**
+     * An exit called off with no start pending has nothing to say.
+     *
+     * MUTATION: in `WindowClosed`, say it after every No.
+     */
+    @Test
+    public void testAnExitCalledOffWithNothingPendingSaysNothing() throws Exception
+    {
+        behindTheExitsFirstQuestion(() -> { }, () -> { }, false);
     }
 
     /**
@@ -836,7 +852,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
                 planned.countDown();
                 assertTrue(Components.waitFor(() -> !run.isStaging() || railway.isRunning(), PATIENCE_MS),
                     "the plan did not end");
-            });
+            }, true);
         }
         finally
         {
@@ -845,7 +861,8 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
         }
     }
 
-    private static void behindTheExitsFirstQuestion(Runnable press, Runnable goesOn) throws Exception
+    /** `press`, the window closed, `goesOn` behind its first question, then No: told that no train was started, or not. */
+    private static void behindTheExitsFirstQuestion(Runnable press, Runnable goesOn, boolean told) throws Exception
     {
         final RouteEditorWindow editor = Components.onTheEventThread(() -> new RouteEditorWindow(ui, null, null));
         final Object was = MainWindow.part(ui, "routeEditor");
@@ -863,6 +880,13 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
             goesOn.run();
             Components.settle();
             assertFalse(railway().isRunning(), "trains set off behind the exit's question");
+            if (told) assertSaysNoTrainWasStarted(Questions.NO);
+            else
+            {
+                close(Questions.awaitPane(null, PATIENCE_MS), Questions.NO);
+                Components.settle();
+                assertNull(Questions.awaitPane(null, 1000), "said after the No");
+            }
         }
         finally
         {
@@ -873,6 +897,27 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
             System.setSecurityManager(null);
         }
         assertTrue(Components.waitFor(() -> grayed().isEmpty(), PATIENCE_MS), "doors left grayed: " + grayed());
+    }
+
+    /** Presses this button of what the exit asks or says, and reads that no train was started, once. */
+    private static void assertSaysNoTrainWasStarted(Object button) throws Exception
+    {
+        final JOptionPane asked = Questions.awaitPane(null, PATIENCE_MS);
+        close(asked, button);
+
+        final JOptionPane said = Questions.awaitPane(asked, PATIENCE_MS);
+        assertNotNull(said, "nothing said that no train was started");
+        assertEquals(said.getMessage(), I18n.t("autolayout.ui.infoStartDroppedAtExit"));
+        assertSame(SwingUtilities.getWindowAncestor(said).getOwner(), ui, "said over");
+        close(said, JOptionPane.OK_OPTION);
+        Components.settle();
+        assertNull(Questions.awaitPane(said, 1000), "said more");
+        assertFalse(railway().isRunning(), "trains set off after all");
+    }
+
+    private static void close(JOptionPane pane, Object button)
+    {
+        Components.run(() -> pane.setValue(button));
     }
 
     /** The thread that waits for the station, by name. */
