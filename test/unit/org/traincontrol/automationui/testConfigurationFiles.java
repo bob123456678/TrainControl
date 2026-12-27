@@ -89,6 +89,48 @@ public class testConfigurationFiles
     }
 
     /**
+     * A sparing save leaves a file alone that holds what it would write, and writes one that another program changed or
+     * removed since, or whose configuration changed (OB-828); any other save writes them all (OB-537).
+     *
+     * MUTATION: in `AutonomyCompanionStore.writeJson`, write always; or never ask `sparing`; or compare with the bytes last written instead of
+     * the file's.
+     */
+    @Test
+    public void testASparingSaveWritesOnlyWhatTheDiskLacks() throws IOException
+    {
+        File main = store.configurationFile("Main"), spare = store.configurationFile("Spare");
+        String saved = new String(Files.readAllBytes(main.toPath()), StandardCharsets.UTF_8);
+        File[] all = {store.setupFile(), main, spare};
+
+        for (File file : all) assertTrue(file.setLastModified(1000000), "precondition: a file could not be dated");
+
+        store.sparing = true;
+        store.save();
+        for (File file : all) assertEquals(file.lastModified(), 1000000, file.getName() + " was written again");
+
+        // As long as before, so the length alone does not tell
+        Files.write(main.toPath(), saved.replace("ICE", "TGV").getBytes(StandardCharsets.UTF_8));
+        assertTrue(spare.delete());
+        store.save();
+
+        assertEquals(new String(Files.readAllBytes(main.toPath()), StandardCharsets.UTF_8), saved,
+            "a file changed by another program was left so");
+        assertEquals(nameOnDisk("Spare"), "Spare", "a file removed by another program was not written");
+        assertEquals(store.setupFile().lastModified(), 1000000, "a file nobody changed was written");
+
+        store.getConfiguration("Main").put("note", "new");
+        store.save();
+        assertTrue(new String(Files.readAllBytes(main.toPath()), StandardCharsets.UTF_8).contains("note"),
+            "a change was not written");
+
+        for (File file : all) assertTrue(file.setLastModified(1000000), "precondition: a file could not be dated");
+
+        store.sparing = false;
+        store.save();
+        for (File file : all) assertTrue(file.lastModified() > 1000000, file.getName() + " was not written");
+    }
+
+    /**
      * A copy is a copy, with everything or without the trains, and the original keeps its own.
      *
      * MUTATION: in `ConfigurationFiles.createConfiguration`, copy `source` itself instead of its text, or leave out

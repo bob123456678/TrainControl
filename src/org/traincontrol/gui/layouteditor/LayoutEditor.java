@@ -139,7 +139,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         AutonomySession editableAutonomySession();
         void editorWindowClosed();
         void autonomyEditorClosed();
-        void autonomyEditorClosedFromTheEditor(Runnable then);
+        void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then);
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
@@ -1723,15 +1723,19 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * Closes an autonomy-mode editor and puts the shared diagram back: render() set edit mode on the LayoutDiagram the
-     * main window paints too, and the window's always-on-top state.
+     * Closes an autonomy-mode editor, or either one with nothing changed (`asOpened`, OB-828), the pages not read again,
+     * and puts the shared diagram back: render() set edit mode on the LayoutDiagram the main window paints too, and the
+     * window's always-on-top state.
      */
-    private void closeAutonomyMode()
+    private void closeUnread(boolean asOpened)
     {
         layout.setEdit(false);
 
+        // The track editor opens with its text shown
+        if (!isAutonomyMode()) layout.setEditHideText(false);
+
         // The main window puts back what opening this changed (always-on-top, Edit), which autonomy mode's path skips.
-        parent.autonomyEditorClosedFromTheEditor(null);
+        parent.autonomyEditorClosedFromTheEditor(asOpened, null);
 
         dispose();
     }
@@ -3778,7 +3782,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         final boolean clicked = squareClicked;
         final String typed = currentFindingFilter();
 
-        parent.autonomyEditorClosedFromTheEditor(
+        parent.autonomyEditorClosedFromTheEditor(false,
             () -> parent.openCarryingTheClick(clicked, typed, open));
 
         dispose();
@@ -4129,6 +4133,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             this.previousLayoutComponents.clear();
             this.previousLayoutComponentsRedo.clear();
             this.undoOps.stepLetGo = false;
+            this.undoOps.edited = false;
 
             this.layout = arriving;
 
@@ -4314,14 +4319,24 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return true;
     }
 
+    /** Whether nothing was changed since the page was read, in either mode; what was saved since counts as changed. */
+    private boolean isAsOpened()
+    {
+        return !changingPage && !undoOps.edited && !undoPoint.setupChangedSince()
+            && !(isAutonomyMode() && autonomyPanel.isDirty());
+    }
+
     /** If there are unsaved changes, checks with the user prior to closing the window. */
     private void confirmExit()
     {
+        // Before the question, as a discard changes things too
+        final boolean asOpened = isAsOpened();
+
         if (!mayLeave()) return;
 
-        if (isAutonomyMode())
+        if (asOpened || isAutonomyMode())
         {
-            closeAutonomyMode();
+            closeUnread(asOpened);
             return;
         }
         
@@ -5397,8 +5412,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // In autonomy mode Save means the setup, the only thing edited.
             if (isAutonomyMode())
             {
-                // Closed only on a save that happened, or it would contradict the failure dialog.
-                if (autonomyPanel.save()) closeAutonomyMode();
+                // Closed only on a save that happened, or it would contradict the failure dialog; asked after it, as a
+                // save tidies the setup.
+                if (autonomyPanel.save()) closeUnread(isAsOpened());
 
                 return;
             }

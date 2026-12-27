@@ -39,15 +39,17 @@ public final class StationCaptionText
 
     /**
      * The station whose caption is drawn on a square, asked of the setup rather than read off the label; null when
-     * none.
+     * none.  For a page's squares together, as a setup that cannot be read is read again each time it is asked for.
      */
-    public TileGraph.TileKey autonomyCaptionAt(
-        TileGraph.TileKey where)
+    public java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions()
     {
-        AutonomySession session = this.ui.getAutonomySession();
+        final AutonomySession session = this.ui.getAutonomySession();
 
-        if (session == null) return null;
+        return where -> session == null ? null : captionAt(session, where);
+    }
 
+    private static TileGraph.TileKey captionAt(AutonomySession session, TileGraph.TileKey where)
+    {
         TileGraph.TileKey caption = session.captions().getCaptionTarget(where);
 
         // No label on a square that is both empty and shut; the setup check leaves it alone too (OB-341).

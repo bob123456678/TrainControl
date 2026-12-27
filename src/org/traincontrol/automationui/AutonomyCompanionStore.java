@@ -1947,7 +1947,7 @@ public class AutonomyCompanionStore
     {
         final byte[] bytes = json.toString(2).getBytes(StandardCharsets.UTF_8);
 
-        Util.writeAtomically(target, new Util.StreamWriter()
+        if (!sparing || !holds(target, bytes)) Util.writeAtomically(target, new Util.StreamWriter()
         {
             @Override
             public void write(java.io.OutputStream out) throws IOException
@@ -1957,6 +1957,25 @@ public class AutonomyCompanionStore
         });
         lacking.known.put(target, Arrays.hashCode(bytes));
         lacking.unsaved.remove(target);
+    }
+
+    /**
+     * Whether a save leaves a file that holds its bytes already (OB-828): only around an editor's own fold.  Any other
+     * save writes every file, which is how a door finds out whether the setup can be written (OB-537).
+     */
+    public boolean sparing;
+
+    /** Read, not remembered: another program may have changed or removed the file. */
+    private static boolean holds(File file, byte[] bytes)
+    {
+        try
+        {
+            return file.length() == bytes.length && Arrays.equals(Files.readAllBytes(file.toPath()), bytes);
+        }
+        catch (IOException unreadable)
+        {
+            return false;
+        }
     }
 
     // captions
