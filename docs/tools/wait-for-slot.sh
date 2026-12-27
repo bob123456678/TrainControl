@@ -11,6 +11,10 @@ then
     TC_IN_WAIT=1
     export TC_IN_WAIT
 
+    # Written into the waiting marker (slots.sh): once this pid is gone nothing will ask again, and the marker goes
+    TC_WAITER=$(cat /proc/$$/winpid 2>/dev/null | tr -d '\r\n ')
+    export TC_WAITER
+
     waited=0
     told=""
     had_scratch=""

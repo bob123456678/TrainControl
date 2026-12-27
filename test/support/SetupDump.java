@@ -34,7 +34,8 @@ import org.traincontrol.marklin.MarklinControlStation;
  * build too, so it may ask only what every build since 3.0.8 has.
  *
  * One folder per fixture: `settings.txt` (what was loaded), `graph.txt` (what it built), `paths.txt` (every route
- * between stations for the locomotives sampled, whether it is clear and why not), `offers.txt` (each tier's answer),
+ * between stations for the locomotives sampled, and whether it is clear), `offers.txt` (each tier's answer),
+ * `wording.txt` (the sentences that explain those two, apart because a build may word them anew),
  * `runs.txt` (simulated trips picked by a fixed seed), `homes.txt` (Return Home, as set and for homes chosen by the seed:
  * the outcome, the parity audit, and where each train ended with its direction), `home-plans.txt` (those plans' moves,
  * apart because a planner from before OB-413, 3.0.8's included, picks among plans by its wall clock; line one says
@@ -212,7 +213,8 @@ public final class SetupDump
         counts.put("locomotives", sampled.size());
         counts.put("locomotives known", model.getLocomotives().size());
 
-        writeAnswers(railway, sampled, sample, new File(out, "paths.txt"), new File(out, "offers.txt"), counts);
+        writeAnswers(railway, sampled, sample, new File(out, "paths.txt"), new File(out, "offers.txt"),
+            new File(out, "wording.txt"), counts);
 
         writeRuns(railway, sampled, sample, new File(out, "runs.txt"), counts);
 
@@ -677,7 +679,7 @@ public final class SetupDump
 
     /** Every pair of stations, every route the search gives up to the sample's limit, for each locomotive sampled. */
     private static void writeAnswers(Layout railway, List<Locomotive> sampled, Sample sample, File paths, File offers,
-        Map<String, Integer> counts) throws Exception
+        File wording, Map<String, Integer> counts) throws Exception
     {
         List<Point> stations = new ArrayList<>();
 
@@ -691,7 +693,8 @@ public final class SetupDump
         int answers = 0;
         int offered = 0;
 
-        try (PrintWriter pathLines = writer(paths); PrintWriter offerLines = writer(offers))
+        try (PrintWriter pathLines = writer(paths); PrintWriter offerLines = writer(offers);
+            PrintWriter words = writer(wording))
         {
             // The routes are the track's, whichever train asks
             Map<String, List<List<Edge>>> routes = new TreeMap<>();
@@ -724,11 +727,17 @@ public final class SetupDump
 
                     seed(loc.getName() + from.getName());
 
-                    offerLines.println(loc.getName() + " at " + from.getName() + " cannot start: "
-                        + railway.explainCannotStart(loc) + " / by hand " + railway.explanations().explainCannotStart(loc, true));
+                    String cannot = railway.explainCannotStart(loc);
+                    String cannotByHand = railway.explanations().explainCannotStart(loc, true);
 
-                    offerLines.println("  autonomy " + railway.explainDestinations(loc, false));
-                    offerLines.println("  by hand " + railway.explainDestinations(loc, true));
+                    offerLines.println(loc.getName() + " at " + from.getName() + " can start: " + (cannot == null)
+                        + " / by hand " + (cannotByHand == null));
+
+                    words.println(loc.getName() + " at " + from.getName() + " cannot start: " + cannot + " / by hand "
+                        + cannotByHand);
+
+                    offerLines.println("  autonomy " + decisions(railway.explainDestinations(loc, false), words));
+                    offerLines.println("  by hand " + decisions(railway.explainDestinations(loc, true), words));
                     offerLines.println("  barred " + new TreeSet<>(railway.destinationsBarredFromAutonomy(loc)));
 
                     List<String> offeredHere = new ArrayList<>();
@@ -750,8 +759,9 @@ public final class SetupDump
                             boolean clear = railway.isPathClear(path, loc, false);
 
                             pathLines.println(loc.getName() + "|" + from.getName() + "|" + to.getName() + "|"
-                                + (alternative++) + "|" + namesOf(path) + "|" + clear + "|"
-                                + (clear ? "" : Layout.getLastError()));
+                                + (alternative++) + "|" + namesOf(path) + "|" + clear);
+
+                            if (!clear) words.println("  " + to.getName() + "|" + Layout.getLastError());
 
                             answers++;
                         }
@@ -775,6 +785,22 @@ public final class SetupDump
         counts.put("station pairs", pairs);
         counts.put("path answers", answers);
         counts.put("routes offered", offered);
+    }
+
+    /** Which destinations are offered and which refused; the reasons go to `words`. */
+    private static String decisions(Map<String, String> reasons, PrintWriter words)
+    {
+        words.println("  " + reasons);
+
+        TreeSet<String> offered = new TreeSet<>(reasons.keySet());
+
+        offered.removeIf(name -> reasons.get(name) != null);
+
+        TreeSet<String> refused = new TreeSet<>(reasons.keySet());
+
+        refused.removeAll(offered);
+
+        return "offers " + offered + " refuses " + refused;
     }
 
     private static List<List<Edge>> routesBetween(Layout railway, Point from, Point to, Sample sample) throws Exception

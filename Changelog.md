@@ -10,6 +10,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
             - The log now says which commands of a Central Station 3 route could not be imported.
     - Bug Fixes
         - Autonomy
+            - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
             - Fixed a bug where a first autonomy setup that could not be saved was lost when the layout was read again.
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
             - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
@@ -24,7 +25,7 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
-* v3.1.8
+* v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
             - Tick `Skip Missed Sensors` under `Preferences` > `Autonomy` to let a train carry on when one sensor misses it and a later one on its route sees it.  A stray trip of a later sensor counts too, so it is off by default.

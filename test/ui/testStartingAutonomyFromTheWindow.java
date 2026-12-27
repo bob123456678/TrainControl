@@ -64,6 +64,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
@@ -83,6 +84,7 @@ import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -97,6 +99,7 @@ import support.Railway;
 import support.Reflect;
 import support.RouteListDoors;
 import support.Settle;
+import support.StandingTrain;
 import support.StationDoors;
 import support.Teardown;
 
@@ -435,6 +438,162 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(Reflect.run(ui).stopRequested(), "Graceful Stop's press is not on the run's state");
 
         assertRestsWithNothingHeld(layout, "Graceful Stop");
+    }
+
+    @DataProvider
+    public Object[][] runs()
+    {
+        return new Object[][] {{"Start, then Graceful Stop"}, {"a train sent by hand"}};
+    }
+
+    /**
+     * Where a run left the trains is in the setup's file as soon as it is over, with no close, and not before: a train
+     * under way has no place to write yet (OB-795).
+     *
+     * MUTATION: in `refreshWhatWaitsForTheTrains`, post no save, and the file has the trains where they set off; save at
+     * every refresh (`captureRunningLayout(true)`), and it is written in the middle of the run.
+     */
+    @Test(dataProvider = "runs")
+    public void testWhereARunLeftTheTrainsIsSavedAtItsEnd(String run) throws Exception
+    {
+        Components.run(ui::captureRunningLayout);
+
+        final Layout layout = model.getAutoLayout();
+        final Map<String, String> before = trainsOnDisk();
+
+        assertEquals(before, trainsNow(), "precondition: the setup's file before the run");
+
+        if (run.startsWith("Start"))
+        {
+            final Locomotive train = startTheRun().getActiveLocomotives().keySet().iterator().next();
+
+            assertTrue(Settle.journeys(train, train.getNumPaths() + 1, Settle.PATIENCE_MS), "precondition: no train arrived");
+            Components.settle();
+            assertTrue(layout.isAutoRunning(), "precondition: the run is over");
+            assertEquals(trainsOnDisk(), before, "the setup's file in the middle of the run");
+            press(gracefulStop());
+        }
+        else
+        {
+            final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+
+            Components.run(() -> ui.sendATrainByHand(layout, path, path.get(0).getStart().getCurrentLocomotive()));
+        }
+
+        assertTrue(Settle.until(() -> !ui.aRunHoldsTheSetup(), Settle.PATIENCE_MS), "precondition: the run is not over: " + run);
+        Components.settle();
+
+        assertFalse(trainsNow().equals(before), "precondition: no train is anywhere else after " + run);
+        assertEquals(trainsOnDisk(), trainsNow(), "the setup's file after " + run);
+    }
+
+    /**
+     * A program's run that ends with the autonomy editor open writes none of the editor's unsaved work, which stays
+     * unsaved; the editor's Save writes both (OB-795).
+     *
+     * MUTATION: have `saveWhereTheTrainsStopped` fold without asking for an editor
+     * (`runningLayoutSync.captureRunningLayout(false)`), and the edit is in the file.
+     */
+    @Test
+    public void testARunsEndLeavesTheOpenEditorsWorkUnsaved() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final TileKey station = aStationWithATrain();
+        final LayoutEditor editor = openTheAutonomyEditor();
+        final Map<String, String> files = DiskState.setup(sandbox.getFolder());
+
+        Components.run(() -> ui.getAutonomySession().stations().setPointNumber(station, "priority", 77, 0));
+
+        final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+        final Locomotive train = path.get(0).getStart().getCurrentLocomotive();
+
+        // Long enough for the window to see it run
+        layout.setMaxDelay(1);
+        layout.setMinDelay(1);
+        assertTrue(Settle.drive(layout, train, path, Settle.PATIENCE_MS), "precondition: the train was not sent");
+        assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the run did not come to rest");
+        Components.settle();
+
+        assertEquals(DiskState.setup(sandbox.getFolder()), files, "the setup's files after a run under the editor");
+        assertTrue(ui.getAutonomySession().isDirty(), "the editor's work is no longer marked unsaved");
+
+        press(Components.withText(editor, I18n.t("layout.ui.saveChanges")));
+        assertTrue(Settle.until(() -> !editor.isDisplayable(), 30000), "precondition: Save left the editor open");
+        Components.settle();
+        assertEquals(trainsOnDisk(), trainsNow(), "the setup's file after the editor's Save");
+    }
+
+    /**
+     * A Java program that has not saved its setup writes yet sends one train after another on the railway it holds: the
+     * end of the first trip saves nothing and leaves that railway in place (OB-795).
+     *
+     * MUTATION: drop the question about a program's writes in `saveWhereTheTrainsStopped`, and the railway is another.
+     */
+    @Test
+    public void testARunsEndLeavesAProgramItsUnsavedWritesAndItsRailway() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+        final Locomotive train = path.get(0).getStart().getCurrentLocomotive();
+        final Map<String, String> files = DiskState.setup(sandbox.getFolder());
+
+        // As the program's own start leaves it: the station knows its window
+        Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+        try
+        {
+            final AutonomySetup.Station station = model.getAutonomySetup().station(path.get(0).getStart().getName());
+
+            station.setPriority(station.getPriority() + 6);
+            assertTrue(session.holdsAProgramsWrites(), "precondition: the write is not the window's to hold");
+
+            // Long enough for the window to see it run
+            layout.setMaxDelay(1);
+            layout.setMinDelay(1);
+            assertTrue(Settle.drive(layout, train, path, Settle.PATIENCE_MS), "precondition: the train was not sent");
+            assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the run did not come to rest");
+            Components.settle();
+
+            assertSame(model.getAutoLayout(), layout, "the end of a program's trip replaced the railway it holds");
+            assertEquals(DiskState.setup(sandbox.getFolder()), files, "the setup's files before the program's save");
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", null);
+        }
+    }
+
+    /** Each train on the railway, with the square it stands on. */
+    private static Map<String, String> trainsNow()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Map<String, String> trains = new TreeMap<>();
+
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (point.getCurrentLocomotive() != null) trains.put(point.getCurrentLocomotive().getName(), point.getSquare());
+            }
+
+            return trains;
+        });
+    }
+
+    /** The same, as the setup's file has them. */
+    private static Map<String, String> trainsOnDisk() throws Exception
+    {
+        JSONObject points = DiskState.json(new java.io.File(sandbox.getFolder(), "config/autonomy/configuration-"
+            + session.getStore().getActiveConfiguration() + ".json")).getJSONObject("points");
+        Map<String, String> trains = new TreeMap<>();
+
+        for (String square : points.keySet())
+        {
+            JSONObject point = points.getJSONObject(square);
+
+            if (point.has("loc")) trains.put(point.getJSONObject("loc").getString("name"), square);
+        }
+
+        return trains;
     }
 
     /**
