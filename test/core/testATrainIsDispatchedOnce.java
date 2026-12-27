@@ -2549,6 +2549,41 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
+     * The power going off, as Emergency Stop cuts it, does not end the setting: the rest of the route is still set and
+     * the train is not sent.  Adam's choice (D583).
+     *
+     * MUTATION: in `PathLocks.configureEdge`, end the setting while the power is off as well, and this fails.
+     */
+    @Test
+    public void testPowerOffLetsTheRouteBeSetAndSendsNoTrain() throws Exception
+    {
+        final StoppedYard yard = new StoppedYard();
+        final List<String> expected = yard.order(true);
+
+        // Then the give-back's own reds
+        for (MarklinAccessory red : new MarklinAccessory[] {yard.guard, yard.secondGuard, yard.platform}) expected.add(to(red, 0));
+
+        commandsInto(yard.sent, () ->
+        {
+            if (yard.sent.size() == 4) thePowerGoes(false);
+        });
+
+        try
+        {
+            sendOn(yard.rail, yard.first, "WA", "W1", "W2", "W3", "WE");
+
+            assertTrue(until(() -> yard.sent.size() >= expected.size(), 10000), "the rest of the route was not set: " + yard.sent);
+            assertTrue(until(() -> !yard.rail.runs().isAlreadyUnderway(yard.first), 5000), "the train still claims its route");
+            assertEquals(new ArrayList<>(yard.sent), expected, "the route's commands");
+            assertEquals(yard.first.getSpeed(), 0, "the train was sent with the power off");
+        }
+        finally
+        {
+            thePowerGoes(true);
+        }
+    }
+
+    /**
      * WA, with two exit guards, and WB, with one, meet at W1 for W2, W3 and WE; a train stands at WQ, whose signal the route
      * turns green; WX to WY is a road of its own, which holds the same crossing as W3 to WE.
      */

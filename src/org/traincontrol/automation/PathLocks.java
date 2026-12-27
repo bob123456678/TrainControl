@@ -361,7 +361,7 @@ public final class PathLocks
                 lockFailure = e;
             }
 
-            // In this monitor, so a load finds the train standing and its signals red before it replaces the railway.
+            // In this monitor, for a load that waits on it: the train stands and its signals are red by then.
             if (lockFailure == null && !configureFailed && owner.stopsOrdered.get() != stops)
             {
                 owner.runs().giveBackUnrun(mine, path.subList(0, edgesLocked), loc, stood, "autolayout.log.notSentAfterTheStop");
