@@ -1952,11 +1952,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // Unlock all routes in case they have been deleted; one the Central Station has but that would not read stays
             // as it is
             // With a route that would not read and has no id to keep it by, none can be told from a deleted one
-            boolean canTellDeleted = !this.isCS3 || !fileParser.hasUnreadableRouteWithoutId();
+            boolean canTellDeleted = !fileParser.hasUnreadableRouteWithoutId();
 
             for (MarklinRoute r : parsedRoutes == null || !canTellDeleted ? Collections.<MarklinRoute>emptyList() : this.getRoutes())
             {
-                if (!this.isCS3 || !fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
+                if (!fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
             }
             
             // Import routes, one step each - see adoptCentralStationRoute
