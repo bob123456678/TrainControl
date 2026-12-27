@@ -3367,14 +3367,14 @@ public class Layout
     
     /**
      * Applies a default set of callbacks for the given locomotive.  
-     * Will turn on preset functions on departure and disable them on arrival
+     * Will turn on preset functions on departure and disable them on arrival, if the railway loaded in the station says
+     * so: not on one built in code (D576)
      */
     public void applyDefaultLocCallbacks(Locomotive l)
     {        
         l.setCallback(Layout.CB_ROUTE_START, (lc) -> 
         {
-            // Optionally skip turning on the functions.  Asked, not built: this runs on the train's thread, after
-            // Unload too, and asking for the railway would build an empty one.
+            // Optionally skip turning on the functions.  After Unload, getAutoLayout() would build an empty railway.
             Layout layout = lc.getModel().getAutoLayoutIfLoaded();
             
             if (layout != null && layout.isTurnOnFunctionsOnDeparture())

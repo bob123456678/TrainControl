@@ -716,6 +716,39 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * Nor round a loop shorter than the train, where the route crosses its own track and not the train's cars: over the
+     * crossing twice in one stretch, and in two with a station on the loop.  It plans what the railway lets go.
+     *
+     * MUTATION: in `HomeStaging.firstClearRoute` leave an edge's places out of `been`, or do not count an edge's own
+     * `cardinality`, or never let it `comesBack`, and this fails.
+     */
+    @Test
+    public void testReturnHomePlansNoLoopShorterThanTheTrain() throws Exception
+    {
+        for (String onTheLoop : new String[] {"STRAIGHT 5 1 0", "D 5 1"})
+        {
+            Layout loop = drawn("S 2 3, STRAIGHT 3 3 0, CROSSING 4 3 0, STRAIGHT 5 3 0, CURVE 6 3 2, STRAIGHT 6 2 1, CURVE 6 1 3, "
+                + onTheLoop + ", CURVE 4 1 0, STRAIGHT 4 2 1, CURVE 4 4 1, E 5 4, STRAIGHT 6 4 0, CURVE 7 4 3, CURVE 7 5 2, "
+                + "STRAIGHT 6 5 0, STRAIGHT 5 5 0, R 4 5, STRAIGHT 3 5 0, STRAIGHT 2 5 0, CURVE 1 5 1, STRAIGHT 1 4 1, "
+                + "CURVE 1 3 0");
+            List<Edge> round = way(loop, null, onTheLoop.startsWith("D") ? "E,D,S" : "E,S");
+            assertNotNull(round, "precondition: no way from E round to S in " + loop.getEdges());
+            Point from = round.get(0).getStart();
+            from.setLocomotive(train);
+            // The other way to S, past no loop, is closed
+            for (Point p : loop.getPoints()) if (p.getName().startsWith("R")) p.setActive(false);
+
+            for (int length = 6; length <= 9; length++)
+            {
+                train.setTrainLength(length);
+                String which = "a train of " + length + " round a loop of 7 over " + onTheLoop;
+                assertEquals(loop.routes().whyItWouldMeetItsOwnTail(round, train) == null, length <= 7, which + ", asked of the railway");
+                assertEquals(plansAWay(loop, from, round.get(round.size() - 1).getEnd()), length <= 7, which + ", planned by Return Home");
+            }
+        }
+    }
+
     /** The same of its own move from ParkingTrack12 to LowerFront, turned there: on over the switch at 10,14 for a train of 1 only. */
     @Test
     @SuppressWarnings("unchecked")

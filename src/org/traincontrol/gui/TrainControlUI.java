@@ -779,7 +779,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // shown as a Point).  Loading is not running: starting trains is a separate press.
         this.AutoLoadAutonomyMenuItem.setSelected(Preference.LOAD_AUTONOMY.flag());
         this.enhancedPathValidationMenuItemCheckbox.setSelected(Preference.PATH_VALIDATION.flag());
-        Layout.PATH_INTEGRITY_VALIDATION = this.enhancedPathValidationMenuItemCheckbox.isSelected();
+        applyRunSettings();
         this.menuItemShowLayoutAddresses.setSelected(Preference.DIAGRAM_ADDRESSES.flag());
         this.showPageTabsPreference.setSelected(Preference.PAGE_TABS.flag());
 
@@ -3954,20 +3954,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.interfaceMenu.add(this.startupToolbarMenu,
             this.interfaceMenu.getPopupMenu().getComponentIndex(this.autonomyToolbarMenu) + 1);
 
-        // Under Path Integrity Validation, and like it applied to every run from here (FR-320).
+        // Under Path Integrity Validation (FR-320)
         JCheckBoxMenuItem countLater = new JCheckBoxMenuItem(I18n.t("autolayout.ui.tabAutonomyCountLaterSensors"),
             Preference.COUNT_LATER_SENSORS.flag());
         countLater.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.countLaterSensors")));
         countLater.addActionListener(e ->
         {
-            Layout.COUNT_LATER_SENSORS = countLater.isSelected();
             getPrefs().putBoolean(Preference.COUNT_LATER_SENSORS.key, countLater.isSelected());
+            applyRunSettings();
         });
-        Layout.COUNT_LATER_SENSORS = countLater.isSelected();
         this.autonomyToolbarMenu.insert(countLater,
             this.autonomyToolbarMenu.getPopupMenu().getComponentIndex(this.enhancedPathValidationMenuItemCheckbox) + 1);
 
         arrangeHelpMenu();
+    }
+
+    /** Hands every railway the stored run settings, at the start and when one is changed: a new one goes here (FR-365). */
+    private static void applyRunSettings()
+    {
+        Layout.PATH_INTEGRITY_VALIDATION = Preference.PATH_VALIDATION.flag();
+        Layout.COUNT_LATER_SENSORS = Preference.COUNT_LATER_SENSORS.flag();
     }
 
     /** Shows a shortcut table row's keys on a menu item without binding them: the table alone acts on keys. */
@@ -16442,8 +16448,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_InnerLayoutPanelMouseClicked
 
     private void enhancedPathValidationMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_enhancedPathValidationMenuItemActionPerformed
-        Layout.PATH_INTEGRITY_VALIDATION = this.enhancedPathValidationMenuItemCheckbox.isSelected();
         getPrefs().putBoolean(ENHANCED_PATH_VALIDATION, this.enhancedPathValidationMenuItemCheckbox.isSelected());
+        applyRunSettings();
     }//GEN-LAST:event_enhancedPathValidationMenuItemActionPerformed
 
     private void locCommandPanelsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_locCommandPanelsMouseClicked

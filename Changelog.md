@@ -4,6 +4,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
 
 * v3.1.9
     - New Features
+        - Autonomy
+            - `Return Home` works out its plan faster on crowded layouts.
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
@@ -27,6 +29,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+        - Automation API
+            - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
 * v3.1.8 [12/26/2026]
     - New Features
         - Autonomy

@@ -147,7 +147,8 @@ Only what the code or its comments say.
   uses it (D446 A).
 - **Preferences:** `util.Preference` is the defaults registry, every key with its default; nodes come from
   `Util.preferencesFor`, and a test run gets its own node under `traincontrol-test-runs`.  Guards:
-  `regression.testTheDefaultsAgree`, `regression.testTheSandboxPutsThePreferenceBack`.
+  `regression.testTheDefaultsAgree`, `regression.testTheSandboxPutsThePreferenceBack`.  A new run setting (one that every
+  railway obeys, like `Layout.COUNT_LATER_SENSORS`) goes in `TrainControlUI.applyRunSettings` (FR-365).
 
 ## 5. Where to start
 
