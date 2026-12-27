@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.json.JSONObject;
@@ -36,6 +37,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
@@ -261,6 +263,51 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
         assertEquals(trainsOnDisk(PLACES), inMain, "the trains' places in Main's file");
         assertEquals(trainsOnDisk("configuration-Other.json"), inOther, "the trains' places in Other's file");
+    }
+
+    /**
+     * An old autonomy.json imported into the configuration in use, ended under the import's summary: the setup stays as
+     * the import saved it, not as the railway from before it.
+     *
+     * MUTATION: in `saveAsTheSessionEnds`, leave out the question about `isImporting`.
+     */
+    @Test
+    public void testAnImportIsNotUndoneUnderItsSummary() throws Exception
+    {
+        final String imported = I18n.f("autosetup.ui.infoLegacyImportedInto", "Main");
+        final AtomicReference<Set<String>> wrote = new AtomicReference<>();
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.equals(I18n.t("autosetup.ui.promptImportName"))) return Answering.type("Main");
+
+            if (message.contains(imported)) wrote.set(writtenByTheHook());
+
+            return Answering.pressAt(0);
+        }).choosing(new File("test/autonomy_formats/autonomy-2.7.4c.json")))
+        {
+            SwingUtilities.invokeAndWait(() -> ui().getAutonomyViewerPanel().importConfiguration());
+
+            assertNotNull(wrote.get(), "precondition: the import did not say what it did: " + answering.asked());
+            assertTrue(Collections.disjoint(wrote.get(), names(PLACES, SETUP)), "the session's end wrote " + wrote.get());
+            assertFalse(ui().getAutonomyViewerPanel().isImporting(), "an import still under way after its load");
+        }
+    }
+
+    private Set<String> writtenByTheHook()
+    {
+        try
+        {
+            final Map<String, String> before = files();
+
+            hook.run();
+
+            return changed(before, files());
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

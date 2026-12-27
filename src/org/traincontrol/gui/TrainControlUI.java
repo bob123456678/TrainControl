@@ -4961,8 +4961,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             saveState(false, false);
 
-            // The setup stays as it is on disk under an open editor, with its note
-            if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0) return;
+            // The setup stays as it is on disk under an open editor, with its note, and as an import saved it
+            if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0
+                || getAutonomyViewerPanel() != null && getAutonomyViewerPanel().isImporting()) return;
 
             autonomyLifecycle.run().setSavingOnTheWayOut(true);
             captureRunningLayout(true);
