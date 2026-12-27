@@ -2632,18 +2632,8 @@ public class testATrainIsDispatchedOnce
     public void testAStoppedTrainThatSetsOffTurnedGoesBackToItsOwnCopy(String moment) throws Exception
     {
         final Locomotive train = train(5);
-        final Layout rail = railway(TrackPlan.on(model, 2181).stations("YA", "YT", "YB").line("YT", "YB"));
+        final Layout rail = whereItSetsOffTurned(train);
         final Point plain = rail.getPoint("YA"), turning = rail.getPoint("YT");
-        final Point.Allowed any = new Point.Allowed(Collections.emptySet(), false);
-
-        plain.setBlock("Y");
-        turning.setBlock("Y");
-        turning.setReversing(true);
-        plain.setCellsBySide(new JSONObject(), "W", any, new Point.Allowed(Collections.singleton(train), false));
-        turning.setCellsBySide(new JSONObject(), "W", any, any);
-        aSwitchOnEach(TrackPlan.path(rail, "YT", "YB"), 256);
-        plain.setLocomotive(train);
-        plain.setArrivedFrom("W");
 
         final boolean forward = train.goingForward(), checked = moment.equals("checked");
         final List<String> onTheTurningCopy = new CopyOnWriteArrayList<>();
@@ -2667,6 +2657,65 @@ public class testATrainIsDispatchedOnce
         assertEquals(turning.getCurrentLocomotive(), null, "the turning copy");
         assertEquals(plain.getArrivedFrom(), "W", "the side it came in by");
         assertEquals(train.goingForward(), forward, "its direction");
+    }
+
+    /** The train stands on YA, and leaves for YB, over a switch, from YT, the turning copy of the same square. */
+    private static Layout whereItSetsOffTurned(Locomotive train) throws Exception
+    {
+        final Layout rail = railway(TrackPlan.on(model, 2181).stations("YA", "YT", "YB").line("YT", "YB"));
+        final Point plain = rail.getPoint("YA"), turning = rail.getPoint("YT");
+        final Point.Allowed any = new Point.Allowed(Collections.emptySet(), false);
+
+        plain.setBlock("Y");
+        turning.setBlock("Y");
+        turning.setReversing(true);
+        plain.setCellsBySide(new JSONObject(), "W", any, new Point.Allowed(Collections.singleton(train), false));
+        turning.setCellsBySide(new JSONObject(), "W", any, any);
+        aSwitchOnEach(TrackPlan.path(rail, "YT", "YB"), 256);
+        plain.setLocomotive(train);
+        plain.setArrivedFrom("W");
+        return rail;
+    }
+
+    /**
+     * A train turned and pausing before it sets off keeps its route at a program's stop, and gives it back at once, its
+     * exit signal red, when a door replaces the railway (OB-849).
+     *
+     * MUTATION: in `RunControl.awaitTheGiveBack`, leave out `replaced = true`, or in `Journeys` the return after the pause,
+     * and this fails; have the pause end at any stop instead, and its first half does.
+     */
+    @Test(timeOut = 60000)
+    public void testATrainPausingBeforeItSetsOffTurnedGivesItsRouteBackToADoor() throws Exception
+    {
+        final Locomotive train = train(5);
+        final Layout rail = whereItSetsOffTurned(train);
+        final MarklinAccessory guard = model.newSignal(291, Accessory.accessoryDecoderType.MM2, false);
+
+        for (String copy : new String[] {"YA", "YT"}) rail.getPoint(copy).setProtectingSignals(Arrays.asList(guard.getName()));
+        rail.setMaxDelay(30);
+        rail.setMinDelay(30);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
+
+        final boolean forward = train.goingForward();
+        final Thread journey = sendOn(rail, train, "YT", "YB");
+        assertTrue(until(() -> threadsIn("pauseUnlessReplaced").contains(journey), 10000), "precondition: it does not pause");
+        assertFalse(train.goingForward() == forward, "precondition: it was not turned");
+        assertFalse(guard.isRed(), "precondition: its exit signal is not green");
+
+        rail.stopEveryTrainWhereItIs();
+        // An answer of the station wakes the pause
+        synchronized (Accessory.actuationConfirmedMonitor) { Accessory.actuationConfirmedMonitor.notifyAll(); }
+        journey.join(500);
+        assertTrue(journey.isAlive() && rail.runs().isAlreadyUnderway(train), "a stop alone took the route");
+
+        rail.runs().awaitTheGiveBack();
+        assertTrue(guard.isRed(), "the door went on with the exit signal green");
+        assertFalse(rail.runs().isAlreadyUnderway(train), "the door went on with the route still claimed");
+        assertEquals(rail.getPoint("YT").getCurrentLocomotive(), train, "where it stands, facing the way it now drives");
+
+        journey.join(5000);
+        assertFalse(journey.isAlive(), "the send did not end");
+        assertEquals(train.getSpeed(), 0, "the train was sent");
     }
 
     /**

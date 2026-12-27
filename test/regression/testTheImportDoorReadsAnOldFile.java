@@ -1935,9 +1935,10 @@ public class testTheImportDoorReadsAnOldFile
             final Locomotive sent = train;
             final Accessory exit = ui.getModel().getAccessoryByName(route.get(0).getStart().getProtectingSignals().get(0));
 
+            // Before the command: a simulated answer still on its way turned the signal red after the route's green
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
             exit.setState(Accessory.accessorySetting.RED);
             railway.setSimulate(false);
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
             if (door.endsWith("waiting")) anEditIsDeclined(ui, true);
 
             final Thread send = new Thread(() -> railway.executePath(route, sent, 30, null), "dispatched by the claim");
