@@ -720,8 +720,7 @@ public final class RouteSearch
     /** bfs by square and the switch settings on the way; see the note in bfs. */
     private List<Edge> bfsBySettings(Point start, Point end, List<List<Edge>> excludePaths, boolean throughStopOnly)
     {
-        // Marked once every step of that length is taken, so excluded routes still lead on, and so does a way that joins
-        // another a square later, whichever of the two squares the shuffled railway gives first (OB-802).
+        // Marked once all steps of a length are taken, so what is found is not left to the shuffle (OB-802).
         Map<String, List<Map<String, Accessory.accessorySetting>>> seen = new HashMap<>();
         List<SettingsStep> taken = new ArrayList<>();
         Set<Point> left = new HashSet<>();
@@ -761,8 +760,8 @@ public final class RouteSearch
                     continue;
                 }
 
-                // Never through a terminus that is not the end (OB-229), nor round onto another copy of either end
-                if (next.getEnd().isTerminus() || next.getEnd().isSamePlaceAs(start)
+                // Never through a terminus that is not the end (OB-229), nor round onto a copy of either end or itself
+                if (next.getEnd().isTerminus() || next.getEnd() == current.at || next.getEnd().isSamePlaceAs(start)
                     || next.getEnd().isSamePlaceAs(end)) continue;
 
                 // Nor through a stop-only station (FR-111), the rule of stopOnlyStationRunThrough, step by step
