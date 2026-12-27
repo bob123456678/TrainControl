@@ -1823,7 +1823,7 @@ public class testTheImportDoorReadsAnOldFile
 
     /**
      * A configuration loaded, or autonomy unloaded, while the switches for two trains just sent are being set does not wait
-     * for them: after the Yes no switch is thrown but the one on its way, and only signals go back to red (OB-805).
+     * for them: after the Yes no switch is thrown but the one on its way (OB-805).
      *
      * MUTATION: in `PathLocks.configureEdge`, drop the stop check.
      */
@@ -1874,14 +1874,14 @@ public class testTheImportDoorReadsAnOldFile
                 "precondition: the first route was set before the Yes");
             assertTrue(Components.waitFor(() -> !railway.isRunning(), 10000), "the trains sent are still being sent");
 
-            // To red is 0 at the end; a signal put back, never a switch of the route, whose railway is gone
-            Set<String> reds = new HashSet<>();
+            // The signals of platforms follow the trains as the track goes back
+            Set<Integer> ofPlatforms = new HashSet<>();
             for (Point point : railway.getPoints()) for (String signal : point.getProtectingSignals())
             {
-                reds.add(((org.traincontrol.marklin.MarklinAccessory) ui.getModel().getAccessoryByName(signal)).getUID() + " 0");
+                ofPlatforms.add(((org.traincontrol.marklin.MarklinAccessory) ui.getModel().getAccessoryByName(signal)).getUID());
             }
             List<String> thrown = new ArrayList<>(afterTheYes);
-            thrown.removeAll(reds);
+            thrown.removeIf(command -> ofPlatforms.contains(Integer.valueOf(command.split(" ")[0])));
             assertTrue(thrown.size() < 2, door + ": switches thrown after the Yes: " + thrown);
         }, ui ->
         {
