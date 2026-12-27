@@ -685,7 +685,7 @@ final class EditorTileMenus
         }
     }
 
-    /** The one door of a facing chosen by hand, from the menu or Station Settings' Train tab. */
+    /** The one door of a facing chosen by hand: the menu's, Station Settings' Train tab's and Locomotive Settings'. */
     void chooseFacing(final TileKey target, final TilePorts.Side facing)
     {
         editor.session.setFacingAndMove(target, facing);
@@ -741,10 +741,10 @@ final class EditorTileMenus
             return grayed(label, facings.isEmpty() ? "autosetup.ui.hintFacingNoWayOut" : "autosetup.ui.hintFacingOnlyOne");
         }
 
-        if (now != null && facings.size() == 2)
-        {
-            final TilePorts.Side other = facings.get(facings.get(0) == now ? 1 : 0);
+        final TilePorts.Side other = facts.other();
 
+        if (other != null)
+        {
             // The railway too, not only the setup: `setFacingAndMove` stands the train on the copy facing the new way.
             return editor.radio(null, label, "autosetup.ui.hintFacing", false, () -> chooseFacing(target, other));
         }

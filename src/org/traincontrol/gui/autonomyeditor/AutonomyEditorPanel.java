@@ -2542,6 +2542,12 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         return menuItem;
     }
 
+    /** Turns the train on a square as its menu does, for Locomotive Settings (FR-366); refused over that window. */
+    void faceTrain(Component over, TileKey tile, TilePorts.Side facing)
+    {
+        if (!refusedWhileRunning(over) && !gesture(() -> tileMenus.chooseFacing(tile, facing))) placementChanged(null);
+    }
+
     /** Applies the turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
     void setTurning(TileKey tile, boolean may, boolean must)
     {

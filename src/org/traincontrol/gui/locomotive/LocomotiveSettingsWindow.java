@@ -25,14 +25,18 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.GroupLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
@@ -47,8 +51,13 @@ import javax.swing.text.DefaultFormatter;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupTrains.FacingFacts;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.OnTextEdit;
@@ -120,6 +129,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void syncAndFollow();
         void syncLocomotiveFrom(Locomotive l, java.awt.Component asked, Runnable after);
         void applyTrainLength(Locomotive l, int units);
+        boolean anEditorIsOpenOrOnItsWay();
+        void faceTrain(Component over, TileKey tile, Side facing);
         boolean isAlwaysOnTop();
         Locomotive getCopyTarget();
         ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
@@ -588,6 +599,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         locomotiveTab.refreshPicture();
         functionsTab.setBlocked(blocked);
         functionsTab.refresh();
+        autonomyTab.followFacing();
         if (multiUnitTab.members != null) multiUnitTab.members.refreshNames();
 
         // The strip takes its room from the tabs, laid out first so the least height counts it at once: the window is
@@ -1730,6 +1742,12 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         final JComboBox<String> departure = functionChoices(loadedDeparture);
         final JComboBox<String> arrival = functionChoices(loadedArrival);
 
+        /** Which way the train faces and where, and the button that turns it at once: no part of Save (FR-366). */
+        private final JLabel facing = UiStyle.plain(new JLabel());
+        private final JButton turn = UiStyle.button(new JButton(I18n.t("autosetup.ui.menuChangeDirectionUnknown")));
+        private TileKey square;
+        private FacingFacts facts;
+
         AutonomyTab()
         {
             super(new GridBagLayout());
@@ -1760,6 +1778,11 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             reversible.setFont(regular);
             active.setFont(regular);
+            facing.setFont(regular);
+            facing.setName("autonomy.facing");
+            turn.setName("autonomy.turn");
+            turn.addActionListener(e -> turn());
+            followFacing();
 
             length.addChangeListener(e -> changed());
             reversible.addItemListener(e -> changed());
@@ -1776,6 +1799,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             y = row(gbc, y, "autolayout.ui.trainLength", length, "loc.ui.settingsTrainLengthHint");
             y = row(gbc, y, "autolayout.ui.reversible", reversible, "loc.ui.settingsReversibleHint");
             y = row(gbc, y, "autosetup.ui.trainActive", active, "autolayout.ui.hintLocomotiveActive");
+            y = facingRow(gbc, y);
             y = heading(gbc, y, "loc.ui.settingsAutonomyFunctionsHeading");
             y = row(gbc, y, "autolayout.ui.departureFunction", departure, "loc.ui.settingsDepartureHint");
             y = row(gbc, y, "autolayout.ui.arrivalFunction", arrival, "loc.ui.settingsArrivalHint");
@@ -1813,6 +1837,94 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             add(InfoMark.label(I18n.t(hint)), gbc);
 
             return y + 1;
+        }
+
+        /** The facing, its button and its mark on one line, whose width moves no other row's mark. */
+        private int facingRow(GridBagConstraints gbc, int y)
+        {
+            JPanel line = new JPanel();
+            JLabel mark = InfoMark.label(I18n.t("loc.ui.settingsFacingHint"));
+            GroupLayout group = new GroupLayout(line);
+
+            line.setOpaque(false);
+            line.setLayout(group);
+            group.setHorizontalGroup(group.createSequentialGroup()
+                .addComponent(facing, 0, GroupLayout.PREFERRED_SIZE, GroupLayout.PREFERRED_SIZE)
+                .addGap(12).addComponent(turn).addGap(10).addComponent(mark));
+            group.setVerticalGroup(group.createParallelGroup(GroupLayout.Alignment.BASELINE)
+                .addComponent(facing).addComponent(turn).addComponent(mark, GroupLayout.Alignment.CENTER));
+
+            gbc.gridy = y;
+            gbc.gridx = 0;
+            gbc.insets = new Insets(4, 4, 4, 12);
+            add(label(I18n.t("autosetup.ui.trainFacing")), gbc);
+            gbc.gridx = 1;
+            gbc.gridwidth = GridBagConstraints.REMAINDER;
+            gbc.insets = new Insets(4, 4, 4, 6);
+            add(line, gbc);
+            gbc.gridwidth = 1;
+
+            return y + 1;
+        }
+
+        /** Shows which way the train faces now, the railway's answer first, and grays the button with its reason. */
+        void followFacing()
+        {
+            AutonomySession setup = main.getAutonomySession();
+
+            square = setup == null ? null : setup.trains().squareOfTrain(loc.getName());
+            facts = square == null ? null : setup.trains().facingFacts(square);
+
+            String why = facts == null ? "autolayout.why.notOnGraph"
+                : facts.facings.isEmpty() ? "autosetup.ui.hintFacingNoWayOut"
+                : facts.facings.size() == 1 ? "autosetup.ui.hintFacingOnlyOne"
+                : main.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING
+                : main.anEditorIsOpenOrOnItsWay() ? "autosetup.ui.menuEditorOpen" : null;
+
+            Side now = facts == null ? null : facts.current();
+
+            facing.setText(facts == null ? I18n.t("autolayout.ui.locNotOnGraph") : I18n.f("loc.ui.settingsFacingAt",
+                I18n.t(now == null ? "autosetup.ui.tailCrossedNotKnown" : "autosetup.ui.facing" + now.name()),
+                setup.stations().describeTile(square)));
+            turn.setEnabled(why == null);
+            turn.setToolTipText(TooltipText.wrapped(I18n.t(why == null ? "autosetup.ui.hintFacing" : why)));
+        }
+
+        /** Turns the train to its one other facing, or offers the list, as its station's menu does. */
+        private void turn()
+        {
+            TileKey shownOn = square;
+            Side shown = facts.current();
+
+            followFacing();
+
+            // The train moved or turned, or a run began, since the row was drawn: it is drawn again, for another press
+            if (!turn.isEnabled() || !square.equals(shownOn) || facts.current() != shown) return;
+
+            if (facts.other() != null)
+            {
+                face(facts.other());
+
+                return;
+            }
+
+            JPopupMenu list = new JPopupMenu();
+
+            for (Side side : facts.facings)
+            {
+                JMenuItem item = new JRadioButtonMenuItem(I18n.t("autosetup.ui.facing" + side.name()), facts.isTicked(side));
+
+                item.addActionListener(e -> face(side));
+                list.add(item);
+            }
+
+            list.show(turn, 0, turn.getHeight());
+        }
+
+        private void face(Side side)
+        {
+            main.faceTrain(this, square, side);
+            followFacing();
         }
 
         /** None, then F0 up to the last function, and to the one set if it lies beyond. */
