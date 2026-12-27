@@ -61,6 +61,51 @@ public final class RunControl
         owner.stopsEnded = owner.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
+    /** For the window's doors that replace the railway after a stop: returns once each route still being set or checked, or
+     * of a train pausing before it sets off turned, is given back and its signals are red, which a railway replaced can no
+     * longer do, or after half a second (OB-849). */
+    public void awaitTheGiveBack()
+    {
+        final List<Trip> trips = new java.util.ArrayList<>(owner.trips.values());
+        final long until = System.currentTimeMillis() + 500;
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            for (Trip trip : trips) trip.replaced = true;
+            // The check and a train's pause look when woken
+            Accessory.actuationConfirmedMonitor.notifyAll();
+            try
+            {
+                while (trips.stream().anyMatch(trip -> trip.claimed && !trip.ended) && System.currentTimeMillis() < until)
+                {
+                    Accessory.actuationConfirmedMonitor.wait(10);
+                }
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+    /** The pause of a train turned to set off: false once its railway is being replaced (OB-849). */
+    boolean pauseUnlessReplaced(Trip mine)
+    {
+        final long until = System.currentTimeMillis() + (owner.getMaxDelay() == 0 ? 0 : pacedWaitMillis());
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            try
+            {
+                for (long left; !mine.replaced && (left = until - System.currentTimeMillis()) > 0;)
+                {
+                    Accessory.actuationConfirmedMonitor.wait(left);
+                }
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return !mine.replaced;
+    }
     /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
     public void endTheRunNow()
     {

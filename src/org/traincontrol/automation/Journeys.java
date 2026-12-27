@@ -540,6 +540,7 @@ public final class Journeys
             // One it set may protect a station elsewhere (OB-662).
             owner.locks().refreshSignals(on.getConfigCommands().keySet(), true);
         }
+        mine.ended = true;
         return wasIts;
     }
 
@@ -777,6 +778,15 @@ public final class Journeys
         }
     }
 
+    /** Given back unrun, the train where it stands, and only once, though the log of it fails: false, for the send. */
+    private boolean givenBack(Trip mine, Locomotive loc, String why)
+    {
+        final Point stands = mine.unrunAt;
+        mine.unrunAt = null;
+        owner.runs().giveBackUnrun(mine, loc, stands, why);
+        return false;
+    }
+
     /**
      * The body of executePath.  Call executePath, which adds the cleanup this cannot do for itself.
      */
@@ -872,13 +882,7 @@ public final class Journeys
                 : owner.control.isReplacingConnection() || owner.control.getReplacementEpoch() != replacementsAtDispatch
                     ? "autolayout.log.notSentReconnecting" : null;
 
-            // Given back unrun, the train standing where it was, and only once, though the log of it fails.
-            if (why != null)
-            {
-                mine.unrunAt = null;
-                owner.runs().giveBackUnrun(mine, loc, stood, why);
-                return false;
-            }
+            if (why != null) return givenBack(mine, loc, why);
 
             // The turn it sets off by, settled before it drives as a turn part-way is.
             if (stood != start)
@@ -893,7 +897,7 @@ public final class Journeys
                     // Turned, though sending it may have failed: it stands on the copy facing the way it now drives.
                     if (loc.goingForward() != forward) mine.unrunAt = start;
                 }
-                loc.delay(owner.getMinDelay(), owner.getMaxDelay());
+                if (!owner.runs().pauseUnlessReplaced(mine)) return givenBack(mine, loc, "autolayout.log.notSentAfterTheStop");
             }
 
             final boolean gone;

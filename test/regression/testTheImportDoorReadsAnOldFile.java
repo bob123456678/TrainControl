@@ -96,6 +96,7 @@ import support.Settle;
 import support.SetupImport;
 import support.StandingTrain;
 import support.StationDoors;
+import support.Trips;
 import support.TurnsOwed;
 
 /**
@@ -1861,15 +1862,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertTrue(Components.waitFor(() -> !beforeTheYes.isEmpty(), 10000), "precondition: no switch was set");
             }
 
-            List<String> asked = Answering.answeringYes(() ->
-            {
-                if (door.equals("a load")) ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), true);
-                else ui.autonomyLifecycle().unloadAutonomy();
-            });
-
-            assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: "
-                + door + " did not ask to stop the trains: " + asked);
-            assertFalse(railway.isCurrentLayout(), "precondition: " + door + " left the railway in use");
+            pressYesAt(ui, door);
             assertTrue(railway.runs().stopsOrdered() > 0 && beforeTheYes.size() < switchesOn(routes.get(sent.get(0))),
                 "precondition: the first route was set before the Yes");
             assertTrue(Components.waitFor(() -> !railway.isRunning(), 10000), "the trains sent are still being sent");
@@ -1888,6 +1881,92 @@ public class testTheImportDoorReadsAnOldFile
             ((org.traincontrol.marklin.MarklinControlStation) ui.getModel()).setSentMessageObserver(null);
             leaveItAtRest(ui);
         });
+    }
+
+    /** The door taken as the user takes it, its question answered Yes. */
+    private static void pressYesAt(TrainControlUI ui, String door) throws Exception
+    {
+        final Layout railway = ui.getModel().getAutoLayout();
+        List<String> asked = Answering.answeringYes(() ->
+        {
+            if (door.startsWith("a load")) ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), true);
+            else ui.autonomyLifecycle().unloadAutonomy();
+        });
+
+        assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: "
+            + door + " did not ask to stop the trains: " + asked);
+        assertFalse(railway.isCurrentLayout(), "precondition: " + door + " left the railway in use");
+    }
+
+    @DataProvider
+    public Object[][] stopsBeforeATrainSetsOff()
+    {
+        return new Object[][] {{"a load", false}, {"a load", true}, {"a load with an edit waiting", false},
+            {"a load with an edit waiting", true}, {"Unload Autonomy", false}, {"Unload Autonomy", true}};
+    }
+
+    /**
+     * A load or Unload while a train's switches are being set, or checked by a station that answers nothing, leaves the
+     * train's exit signal red, not green before the standing train (OB-849).
+     *
+     * MUTATION: in `AutonomyLifecycle.prepareAutonomyReload`, take out `awaitTheGiveBack`: the four rows of the check and
+     * of the edit fail; the other two hold through the capture alone.
+     */
+    @Test(dataProvider = "stopsBeforeATrainSetsOff")
+    public void testTheYesLeavesTheExitSignalRed(String door, boolean checked) throws Exception
+    {
+        SandboxedWindow.onAPoweredWindow(ui ->
+        {
+            final Layout railway = ui.getModel().getAutoLayout();
+
+            // The shortest route of six switches or more out of a platform with an exit signal
+            List<Edge> path = null;
+            Locomotive train = null;
+            for (Locomotive one : railway.getLocomotivesToRun()) for (List<Edge> way : railway.getPossiblePaths(one, true))
+            {
+                if (way.get(0).getStart().getProtectingSignals().isEmpty() || switchesOn(way) < 6
+                    || path != null && switchesOn(way) >= switchesOn(path)) continue;
+                path = way;
+                train = one;
+            }
+            assertNotNull(path, "precondition: no train stands behind an exit signal");
+
+            final List<Edge> route = path;
+            final Locomotive sent = train;
+            final Accessory exit = ui.getModel().getAccessoryByName(route.get(0).getStart().getProtectingSignals().get(0));
+
+            // Before the command: a simulated answer still on its way turned the signal red after the route's green
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+            exit.setState(Accessory.accessorySetting.RED);
+            railway.setSimulate(false);
+            if (door.endsWith("waiting")) anEditIsDeclined(ui, true);
+
+            final Thread send = new Thread(() -> railway.executePath(route, sent, 30, null), "dispatched by the claim");
+            send.setDaemon(true);
+            send.start();
+            assertTrue(Components.waitFor(() -> checked ? Trips.isBeingChecked(send) : !exit.isRed(), 30000),
+                "precondition: the switches are not being " + (checked ? "checked" : "set"));
+            assertFalse(exit.isRed(), "precondition: the exit signal is not green");
+
+            // Other answers of the station keep the check waiting up to the Yes, so its next look is a quarter second off
+            final Thread answers = new Thread(() ->
+            {
+                while (railway.runs().stopsOrdered() == 0 && send.isAlive())
+                {
+                    synchronized (Accessory.actuationConfirmedMonitor) { Accessory.actuationConfirmedMonitor.notifyAll(); }
+                    Components.waitFor(() -> railway.runs().stopsOrdered() > 0, 20);
+                }
+            });
+            answers.setDaemon(true);
+            answers.start();
+
+            pressYesAt(ui, door);
+            send.join(10000);
+
+            assertFalse(send.isAlive(), "the send did not end");
+            assertTrue(exit.isRed(), door + " left the exit signal green before the standing " + sent.getName());
+            assertEquals(sent.getSpeed(), 0, "the train was sent");
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
     }
 
     private static int switchesOn(List<Edge> path)

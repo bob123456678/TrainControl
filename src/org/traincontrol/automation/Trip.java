@@ -16,6 +16,10 @@ final class Trip
 
     // Until the hand-over
     volatile boolean claimed = true;
+    // Its signals back
+    volatile boolean ended;
+    // Its railway goes
+    volatile boolean replaced;
     // Null till then
     volatile List<Point> milestones;
 
