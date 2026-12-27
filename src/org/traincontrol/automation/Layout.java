@@ -1698,12 +1698,15 @@ public class Layout
      */
     public void refreshUI()
     {
+        fireCallbacks(new LinkedList<>(this.getEdges()), null, false);
+    }
+
+    /** Fires every repaint callback, one after the other (`RunControl.fireCallback`). */
+    void fireCallbacks(List<Edge> edges, Locomotive loc, boolean flag)
+    {
         for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
         {
-            if (callback != null)
-            {
-                runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), null, false);
-            }
+            runControl.fireCallback(callback, edges, loc, flag);
         }
     }
         
@@ -2887,13 +2890,8 @@ public class Layout
         if (result)
         {
             // Fire callbacks to repaint UI
-            for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
-            {
-                if (callback != null)
-                {
-                    runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), locomotive == null ? null : this.control.getLocByName(locomotive), false);
-                }
-            }
+            fireCallbacks(new LinkedList<>(this.getEdges()),
+                locomotive == null ? null : this.control.getLocByName(locomotive), false);
         }
         
         return result; 
@@ -2928,10 +2926,7 @@ public class Layout
      */
     void announceRunFinished()
     {
-        for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
-        {
-            runControl.fireCallback(callback, new LinkedList<Edge>(), null, false);
-        }
+        fireCallbacks(new LinkedList<Edge>(), null, false);
     }
 
     /**

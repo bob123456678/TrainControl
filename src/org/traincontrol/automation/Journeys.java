@@ -917,10 +917,7 @@ public final class Journeys
                 else
                 {
                     mine.unrunAt = null;
-                    for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-                    {
-                        owner.runs().fireCallback(callback, path, loc, true);
-                    }
+                    owner.fireCallbacks(path, loc, true);
                 }
             }
 
@@ -1059,10 +1056,7 @@ public final class Journeys
                     // ends.
                     synchronized (owner.activeLocomotives)
                     {
-                        for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-                        {
-                            owner.runs().fireCallback(callback, path, loc, true);
-                        }
+                        owner.fireCallbacks(path, loc, true);
                     }
 
                     owner.logStep(
