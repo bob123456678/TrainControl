@@ -16,6 +16,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.util.I18n;
 import support.StandInStation;
 import support.StationRig;
 
@@ -163,6 +164,46 @@ public class testACS3SyncTakesWhatItTookBefore
                 assertNotNull(route, "the route is imported, case " + c);
                 assertEquals(new ArrayList<>(route.getRoute()), commands, "with the items it can read, case " + c);
                 assertFalse(rig.model.wasLastSyncPartial(), "and nothing is said of it at start-up, case " + c);
+            }
+        }
+    }
+
+    /**
+     * The commands left out of a route are said in the log, one line a route with how many and why: a locomotive function,
+     * a switch that is not in the station's list, an item of an unknown kind and a position no switch has (OB-831).  It is
+     * said once, not again at each sync, until what is left out changes; the other probe route, imported whole, is not named.
+     *
+     * MUTATION: drop one of the four counts in CS2File.parseRoutesCS3, or log the line whatever `stepsLeftOutSaid` holds.
+     */
+    @Test
+    public void testTheItemsLeftOutOfARouteAreSaidOnce() throws Exception
+    {
+        JSONArray given = routes();
+        JSONObject probe = named(given, PROBE);
+        String id = String.valueOf(probe.getInt("id"));
+
+        probe.getJSONArray("items").put(new JSONObject().put("typ", "mag").put("magnetartikel", "987654"))
+            .put(new JSONObject().put("typ", "mag").put("magnetartikel", "2").put("stellung", "9"))
+            .put(new JSONObject().put("typ", "lamp"));
+
+        String before = I18n.f("route.warningCs3StepsLeftOut", PROBE, id, 1, 1, 0, 0);
+        String now = I18n.f("route.warningCs3StepsLeftOut", PROBE, id, 4, 1, 1, 2);
+        String anyRoute = before.substring(0, before.indexOf(PROBE));
+
+        try (StationRig rig = rig(ROUTES, routes()))
+        {
+            for (String[] sync : new String[][] {{before}, {}, {now}, {}})
+            {
+                if (sync.length > 0 && sync[0].equals(now))
+                {
+                    rig.station.instead.put(ROUTES, given.toString().getBytes(StandardCharsets.UTF_8));
+                }
+
+                rig.takeLog();
+                assertTrue(rig.model.syncWithCS2() >= 0, "the sync failed: " + rig.model.getLastSyncError());
+
+                assertEquals(rig.takeLog().stream().filter(line -> line.startsWith(anyRoute + "PROBE"))
+                    .collect(java.util.stream.Collectors.toList()), java.util.Arrays.asList(sync), "what the log says is left out");
             }
         }
     }
