@@ -6,18 +6,18 @@ What changed in each version, newest first: the main additions, then every chang
 
 * **3.1** (since November 2026)
     - `Station Settings` puts everything about a station in one window: which trains may stop there, where they arrive and depart, its guard signals and the train standing there.  `Mass Edit...` changes several stations at once.
-    - `Locomotive Settings` does the same for a locomotive: address, functions, notes, multi-unit and autonomy.
-    - A CS3 is connected over TCP, the track diagram shows the real state of its sensors from the start, and the main window shows how quickly the Central Station answers.
+    - `Locomotive Settings` does the same for a locomotive: address, functions, notes, multi-unit and autonomy.  `Import from CSV...` adds or updates many at once.
+    - The track diagram shows the real state of a CS3's sensors from the start, and the main window shows how quickly the Central Station answers.
     - The accessory keyboard covers 128 addresses on each tab and counts how often each accessory is switched.
     - The log can be searched, filtered and exported.
     - TrainControl also runs on Java 21, and is available in Swedish and Czech.
     - Your own programs can read and change station settings, guard signals and whole autonomy setups.
 * **3.0** (October 2026)
     - Autonomy is set up directly on your track diagram, without a separate graph or file, and the setup is checked before trains run.
-    - Right-click a train to see where it can go and send it there.  The route of a running train is drawn on the track.
+    - Right-click a train to see where it can go and send it there.  The route of a running train is drawn on the track, and trains pause when the track power goes off.
     - Stations can have guard signals, take trains from one side only, or allow only the locomotives you choose.
     - A new route editor builds routes from lists.  You can drag commands and conditions into place, group conditions, and undo.
-    - The track diagram editor moves, copies, rotates or deletes many squares at once, and pages can be combined or saved as a picture.
+    - The track diagram editor moves, copies, rotates or deletes many squares at once, linked pages can be combined into one, and a page can be saved as a picture.
     - Backups are a single archive that `Restore from Backup` can bring back, and `Download Update` can install a new version for you.
 * **2.8** (August 2026)
     - French, Italian, Spanish, Dutch and Polish.
@@ -39,7 +39,7 @@ What changed in each version, newest first: the main additions, then every chang
 * **2.1** (April 2024)
     - Timetables record the trips your trains make and play them back in order.
 * **2.0** (November 2023)
-    - Custom locomotive and function icons, usage statistics, and the first track diagram editor.
+    - Custom locomotive and function icons, usage statistics, and a track diagram editor for Windows.
 * **1.3 to 1.10** (up to October 2023)
     - Trains that drive themselves between stations, routes that fire from S88 sensors, support for the CS3 and DCC, multi-unit locomotives, and track diagrams in several windows.
 
