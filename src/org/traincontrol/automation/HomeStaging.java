@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import org.traincontrol.base.Accessory;
 
 import java.util.ArrayDeque;
+import java.util.BitSet;
 import java.util.Deque;
 import java.util.Collection;
 import java.util.Collections;
@@ -54,7 +55,7 @@ public final class HomeStaging
 
     /**
      * Route work one plan may spend (`spent`), shared between the passes (OB-230).  Work, not time, so a plan is the
-     * same on any machine (OB-413); about 15 s on the owner's machine.  No solution says NO_PLAN_FOUND within it.
+     * same on any machine (OB-413); 5 to 15 s on the owner's machine.  No solution says NO_PLAN_FOUND within it.
      */
     private static final long SEARCH_BUDGET = 175000000L;
 
@@ -103,6 +104,10 @@ public final class HomeStaging
 
     /** A train's body at a square, by the square, the train and the road the plan moved it along (OB-294). */
     private final Map<List<Object>, TrainFit.Body> bodies = new HashMap<>();
+
+    /** The places of an edge as numbers, so a route is checked from its last edge on. */
+    private final Map<String, Integer> placeNumbers = new HashMap<>();
+    private final Map<Edge, BitSet> placesOf = new IdentityHashMap<>();
 
     /** The last refusal by the train's own cars, and whether the search passes them, to tell if they alone hold it (OB-771). */
     private String heldByItsCars;
@@ -967,8 +972,13 @@ public final class HomeStaging
         //
         // From the copy it turns on where it may not carry on and may turn there (FR-260), as getPossiblePaths sets off
         final Point setOff = this.layout == null ? from : this.layout.journeys().setsOffFrom(from, loc);
+
+        // Where its body lies, by whichever way it came in
+        BitSet lies = numbersOf(ownBody.reach.keySet());
+        for (TrainFit.Body way : ownBody.ways) lies.or(numbersOf(way.legs.keySet()));
+
         queue.add(new Candidate(setOff, new LinkedList<Edge>(),
-            new HashMap<String, Accessory.accessorySetting>(), setOff.isReversing(), 0));
+            new HashMap<String, Accessory.accessorySetting>(), setOff.isReversing(), 0, lies));
 
         // The own-tail walk below returns at once for a train with no length, and costs nothing then.
         boolean walksItsBody = loc.getTrainLength() != null && loc.getTrainLength() > 0;
@@ -1025,11 +1035,15 @@ public final class HomeStaging
 
                 int places = current.places + e.getPlaceIds().size();
 
-                // The walk of its own body along it below visits every place of the route: most of a search's time.
+                // The walk of its own body below, charged whether or not it is needed: another charge, another plan (OB-413).
                 if (walksItsBody) this.spent += places;
 
-                // And not round a loop into its own tail (OB-294), as `Layout.isPathClear` asks; prefix-closed.
-                String ownTail = this.passesItsCars ? null : TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody);
+                // And not round a loop into its own tail (OB-294), as `Layout.isPathClear` asks; prefix-closed, and
+                // the route passed without this edge, so asked only where the edge comes back to the route or the body.
+                BitSet rail = this.placesOf.computeIfAbsent(e, r -> numbersOf(r.getPlaceIds()));
+                boolean comesBack = current.been.intersects(rail) || rail.cardinality() < e.getPlaceIds().size();
+                String ownTail = !comesBack || this.passesItsCars ? null
+                    : TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody);
                 if (ownTail != null)
                 {
                     this.heldByItsCars = ownTail;
@@ -1082,7 +1096,11 @@ public final class HomeStaging
                 }
 
                 // A terminus may be arrived at but not driven through, so it is never expanded
-                if (!next.isTerminus()) queue.add(new Candidate(next, route, commands, turned, places));
+                if (next.isTerminus()) continue;
+
+                BitSet been = (BitSet) current.been.clone();
+                been.or(rail);
+                queue.add(new Candidate(next, route, commands, turned, places, been));
             }
         }
 
@@ -1119,15 +1137,27 @@ public final class HomeStaging
         /** The places along `route`, which is what walking it costs (OB-413). */
         private final int places;
 
+        /** Those places and the ones the train's body lay on, as numbers. */
+        private final BitSet been;
+
         private Candidate(Point at, List<Edge> route, Map<String, Accessory.accessorySetting> commands,
-            boolean turned, int places)
+            boolean turned, int places, BitSet been)
         {
             this.at = at;
             this.route = route;
             this.commands = commands;
             this.turned = turned;
             this.places = places;
+            this.been = been;
         }
+    }
+
+    /** These places as numbers, the same for a place every time. */
+    private BitSet numbersOf(Collection<String> places)
+    {
+        BitSet numbers = new BitSet();
+        for (String place : places) numbers.set(this.placeNumbers.computeIfAbsent(place, p -> this.placeNumbers.size()));
+        return numbers;
     }
 
     /**
