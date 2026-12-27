@@ -140,9 +140,7 @@ public class testLayoutFolderRobustness
 
         try
         {
-            AutonomySession session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page("main")));
+            AutonomySession session = support.LayoutSandbox.sessionOn(folder, Arrays.asList(page("main")));
 
             session.getStore().setStation(new TileKey("main", 1, 1), true);
             session.getStore().setPointName(new TileKey("main", 1, 1), "Platform 3");
@@ -559,9 +557,7 @@ public class testLayoutFolderRobustness
 
         try
         {
-            AutonomySession session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page("main")));
+            AutonomySession session = support.LayoutSandbox.sessionOn(folder, Arrays.asList(page("main")));
 
             session.getStore().setStation(new TileKey("main", 1, 1), true);
             session.getStore().save();

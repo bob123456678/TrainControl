@@ -61,6 +61,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import static support.Fixtures.underTurkish;
+import support.AccessoryCommands;
 import support.LogTap;
 import support.Packets;
 import support.RouteEditing;
@@ -238,12 +239,6 @@ public class testRoutes
     {
         return new MarklinRoute(model, name, id, new ArrayList<>(Arrays.asList(commands)), s88, ON_OCCUPIED, armed,
             condition == null ? null : NodeExpression.fromList(Collections.singletonList(condition)));
-    }
-
-    /** The command that throws the MM2 switch at the address. */
-    private static RouteCommand turn(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, MM2, true);
     }
 
     /** Whether the condition "this locomotive is at this sensor" holds now. */
@@ -552,7 +547,7 @@ public class testRoutes
             "precondition: the locomotive is not on the graph, so the condition is unsatisfied");
 
         MarklinRoute route = aRoute("A4 monitor survival route", 9801, 8812, true,
-            RouteCommand.RouteCommandAutoLocomotive(locName, 8811), turn(286));
+            RouteCommand.RouteCommandAutoLocomotive(locName, 8811), AccessoryCommands.turn(286));
 
         try
         {
@@ -603,7 +598,7 @@ public class testRoutes
         newClearFeedbacks(8831);
 
         MarklinRoute route = aRoute("X8B6 manual route", 9803, 0, false,
-            RouteCommand.RouteCommandFeedback(8831, true), turn(288));
+            RouteCommand.RouteCommandFeedback(8831, true), AccessoryCommands.turn(288));
 
         try
         {
@@ -688,7 +683,7 @@ public class testRoutes
         acc.setSwitched(false);
 
         // Built unarmed, so nothing is armed by building the fixture itself.
-        JSONObject valid = aRoute("A1 orphan probe", 9811, sensor, false, null, turn(turnout)).toJSON();
+        JSONObject valid = aRoute("A1 orphan probe", 9811, sensor, false, null, AccessoryCommands.turn(turnout)).toJSON();
 
         valid.put("auto", true);
 
@@ -742,7 +737,7 @@ public class testRoutes
 
         acc.setSwitched(false);
 
-        MarklinRoute route = aRoute("A1 release probe", 9812, sensor, true, null, turn(turnout));
+        MarklinRoute route = aRoute("A1 release probe", 9812, sensor, true, null, AccessoryCommands.turn(turnout));
 
         try
         {
@@ -817,7 +812,7 @@ public class testRoutes
     public void testARouteReadFromAFileArrivesDisabled() throws Exception
     {
         // Built unarmed so the fixture itself arms nothing; the FILE then asks for auto.
-        JSONObject asked = aRoute("A1 arrival probe", 9813, 8861, false, null, turn(293)).toJSON().put("auto", true);
+        JSONObject asked = aRoute("A1 arrival probe", 9813, 8861, false, null, AccessoryCommands.turn(293)).toJSON().put("auto", true);
 
         assertTrue(asked.getBoolean("auto"), "precondition: the file asks for an enabled route");
 
@@ -852,7 +847,7 @@ public class testRoutes
 
         // Built disarmed so that building the FIXTURE arms nothing, then exported as active - which is
         // the state an operator's own automatic route is in.
-        MarklinRoute fixture = aRoute("MT352 active route", 9831, sensor, false, null, turn(301));
+        MarklinRoute fixture = aRoute("MT352 active route", 9831, sensor, false, null, AccessoryCommands.turn(301));
 
         assertTrue(model.newRoute(fixture), "could not register the route this test needs");
 
@@ -926,7 +921,7 @@ public class testRoutes
     {
         newClearFeedbacks(8821);
 
-        MarklinRoute route = aRoute("A6 single monitor route", 9802, 8821, true, null, turn(287));
+        MarklinRoute route = aRoute("A6 single monitor route", 9802, 8821, true, null, AccessoryCommands.turn(287));
 
         try
         {
@@ -991,7 +986,7 @@ public class testRoutes
         // The locomotive does not need to exist - only the command's shape matters here
         MarklinRoute route = aRoute("Mixed delay route", 9701, 0, false, null,
             RouteCommand.RouteCommandLocomotiveSpeed("Delay Test Loc", 40),
-            RouteCommand.RouteCommandLocomotiveDirection("Delay Test Loc", DIR_FORWARD), turn(5));
+            RouteCommand.RouteCommandLocomotiveDirection("Delay Test Loc", DIR_FORWARD), AccessoryCommands.turn(5));
 
         route.setDelay(5, 1500);
 

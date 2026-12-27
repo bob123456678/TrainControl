@@ -528,9 +528,8 @@ public class testLocomotiveExclusions
         Diagrams.row(page, 1, 1, "FSFSFSF", first, first + 1, first + 2, first + 3);
         page.setPageId("1");
 
-        AutonomySession s = new AutonomySession(Files.createTempDirectory("rsa65-" + tag).toFile());
-
-        s.open(Arrays.asList(page));
+        AutonomySession s = LayoutSandbox.sessionOn(Files.createTempDirectory("rsa65-" + tag).toFile(),
+            Arrays.asList(page));
         s.initialize(tag);
 
         TileGraph.TileKey alpha = new TileGraph.TileKey("main", 1, 1),

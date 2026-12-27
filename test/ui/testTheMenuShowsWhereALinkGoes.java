@@ -9,6 +9,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import support.Diagrams;
 import support.Display;
+import support.LayoutSandbox;
 import support.Trees;
 
 /**
@@ -125,9 +126,7 @@ public class testTheMenuShowsWhereALinkGoes
 
             for (String name : pageNames) pages.add(aPageWithTwoTunnels(name));
 
-            AutonomySession session = new AutonomySession(layout);
-
-            session.open(pages);
+            AutonomySession session = LayoutSandbox.sessionOn(layout, pages);
 
             claim.run(session);
         }

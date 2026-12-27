@@ -348,8 +348,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
             org.traincontrol.marklin.file.CS2File parser = new org.traincontrol.marklin.file.CS2File(path, model);
             parser.setLayoutDataLoc(path);
 
-            session = new org.traincontrol.automationui.AutonomySession(sandbox.getFolder());
-            session.open(support.LayoutSandbox.wired(model, parser));
+            session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wired(model, parser));
 
             java.util.Map<String, TileKey> squareOf = session.builder(null).tilesByName();
             org.traincontrol.automationui.BuiltReach reach = org.traincontrol.automationui.BuiltReach.of(

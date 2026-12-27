@@ -499,4 +499,15 @@ public final class LayoutSandbox
             }
         });
     }
+
+    /** The setup in this folder, opened on these pages as the application opens it: a session of its own. */
+    public static org.traincontrol.automationui.AutonomySession sessionOn(File folder,
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws IOException
+    {
+        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+
+        session.open(pages);
+
+        return session;
+    }
 }

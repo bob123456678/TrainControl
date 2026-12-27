@@ -68,8 +68,7 @@ public class testFacingFollowsTheTrack
 
         temp.deleteOnExit();
 
-        session = new AutonomySession(temp);
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(temp, pages);
     }
 
     /**

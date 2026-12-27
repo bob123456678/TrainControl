@@ -24,6 +24,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.DiskState;
+import support.LayoutSandbox;
 import support.SetupPages;
 import support.SourceOf;
 import support.Trees;
@@ -376,8 +377,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         try
         {
-            AutonomySession fresh = new AutonomySession(second);
-            fresh.open(Arrays.asList(page));
+            AutonomySession fresh = LayoutSandbox.sessionOn(second, Arrays.asList(page));
 
             fresh.imports().importBundle("Adam 1", new JSONObject(bundle.toString()));
             fresh.getStore().setActiveConfiguration("Adam 1");
@@ -665,9 +665,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         try
         {
-            AutonomySession source = new AutonomySession(folder);
-
-            source.open(Arrays.asList(page));
+            AutonomySession source = LayoutSandbox.sessionOn(folder, Arrays.asList(page));
             making.accept(source);
             source.getStore().configurationFiles().createConfiguration("Adam 1", null);
 

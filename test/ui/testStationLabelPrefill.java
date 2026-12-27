@@ -9,6 +9,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import support.Diagrams;
+import support.LayoutSandbox;
 import support.Reflect;
 import support.SourceOf;
 import support.Trees;
@@ -170,9 +171,7 @@ public class testStationLabelPrefill
 
             page.setPageId("1");
 
-            AutonomySession session = new AutonomySession(layout);
-
-            session.open(Arrays.asList(page));
+            AutonomySession session = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
             TileKey nearStation = new TileKey("main", 1, 1);
             TileKey excluded = new TileKey("main", 5, 1);

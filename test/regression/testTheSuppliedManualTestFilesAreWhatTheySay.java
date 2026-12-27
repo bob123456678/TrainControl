@@ -13,6 +13,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.SourceOf;
 import support.Teardown;
 
 /**
@@ -221,7 +222,7 @@ public class testTheSuppliedManualTestFilesAreWhatTheySay
         String index = text("MT-380-one-page-layout" + File.separator + "layout" + File.separator
             + "config" + File.separator + "gleisbild.cs2");
 
-        assertEquals(count(index, ".name="), 1,
+        assertEquals(SourceOf.count(index, ".name="), 1,
             "MT-380's layout index still names several pages, so the arrows on the page it kept index"
             + " into a list that is not there.  The index and the folder must agree");
 
@@ -231,7 +232,7 @@ public class testTheSuppliedManualTestFilesAreWhatTheySay
         String only = text("MT-380-one-page-layout" + File.separator + "layout" + File.separator
             + "config" + File.separator + "gleisbilder" + File.separator + drawn.get(0));
 
-        assertEquals(count(only, ".typ=pfeil"), 0,
+        assertEquals(SourceOf.count(only, ".typ=pfeil"), 0,
             "MT-380's one page still carries page-link tiles, which point at pages this layout has not"
             + " got - a sample file shipping the defect behaviour.md section 8 is about");
 
@@ -254,19 +255,6 @@ public class testTheSuppliedManualTestFilesAreWhatTheySay
     private static String entries() throws Exception
     {
         return support.Store.text("tests", "comments", "issues");
-    }
-
-    /** How many times the needle occurs in the text. */
-    private static int count(String text, String needle)
-    {
-        int n = 0;
-
-        for (int at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length()))
-        {
-            n++;
-        }
-
-        return n;
     }
 
     /** Reads one of the shipped configurations as a Layout. */

@@ -80,9 +80,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
             throw new AssertionError("no route is enabled at all, so nothing here could be switched off");
         }
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");

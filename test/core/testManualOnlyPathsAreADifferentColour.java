@@ -87,8 +87,7 @@ public class testManualOnlyPathsAreADifferentColour
 
         List<LayoutDiagram> pages = LayoutSandbox.wired(model, parser);
 
-        session = new AutonomySession(folder);
-        session.open(pages);
+        session = LayoutSandbox.sessionOn(folder, pages);
 
         graph = session.getGraph();
         reducer = session.getReducer();

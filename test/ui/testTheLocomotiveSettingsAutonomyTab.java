@@ -56,6 +56,7 @@ import support.Answering;
 import support.Components;
 import support.DiskState;
 import support.EditorWindow;
+import support.HeldState;
 import support.LogTap;
 import support.MainWindow;
 import support.Questions;
@@ -331,12 +332,6 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
     }
 
-    /** The whole setup, as an edit would keep it to put back. */
-    private static String setup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
-    }
-
     /**
      * Nothing is written until Save: Cancel leaves the train and the setup as they were.
      *
@@ -347,7 +342,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         startFrom(4, false, null, null);
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         openTheTab();
         setTheTab(9, true, 2, 2, false);
@@ -359,7 +354,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         assertTrue(SettingsWindow.closes(8000), "Cancel did not close the window");
         assertEquals(values(), "4 false null null", "Cancel wrote the tab onto the train");
         assertFalse(train.isAutonomyPaused(), "Cancel paused the train");
-        assertEquals(setup(), before, "Cancel wrote the setup");
+        assertEquals(HeldState.setup(session), before, "Cancel wrote the setup");
     }
 
     /**

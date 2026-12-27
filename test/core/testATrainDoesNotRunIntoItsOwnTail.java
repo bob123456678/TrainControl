@@ -71,9 +71,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         assertNotNull(train, "could not create this class's train");
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
         session.rebuild();
 
         layout = support.LayoutSandbox.builtWithNoTrains(model, session);

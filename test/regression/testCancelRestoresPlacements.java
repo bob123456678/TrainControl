@@ -13,6 +13,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import support.Diagrams;
+import support.LayoutSandbox;
 import static support.Trees.delete;
 
 /**
@@ -112,9 +113,7 @@ public class testCancelRestoresPlacements
         // Cancel
         session.edits().restoreSetup(asOpened);
 
-        AutonomySession reloaded = new AutonomySession(layout);
-
-        reloaded.open(Arrays.asList(pageOnDisk()));
+        AutonomySession reloaded = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertTrue(reloaded.getStore().isStation(sensor),
             "the station did not survive Cancel with the session holding the emptied page");
@@ -148,9 +147,7 @@ public class testCancelRestoresPlacements
             "the edit did not take, so this test is not exercising the case");
 
         // The crash: no Save, no Cancel, nothing.  A restart is a new session on the same folder.
-        AutonomySession afterTheCrash = new AutonomySession(layout);
-
-        afterTheCrash.open(Arrays.asList(pageOnDisk()));
+        AutonomySession afterTheCrash = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertTrue(afterTheCrash.edits().revertUnfinishedEdit(),
             "the unfinished edit was not noticed, so the setup would be left describing squares the "
@@ -163,9 +160,7 @@ public class testCancelRestoresPlacements
             "the station did not come back after a crash mid-edit");
 
         // And it is spent: a second start finds nothing to do, or every later start would drag the setup back again.
-        AutonomySession startedAgain = new AutonomySession(layout);
-
-        startedAgain.open(Arrays.asList(pageOnDisk()));
+        AutonomySession startedAgain = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertFalse(startedAgain.edits().revertUnfinishedEdit(),
             "the note outlived the revert, so every subsequent start would undo the user again");
@@ -194,9 +189,7 @@ public class testCancelRestoresPlacements
         session.getStore().save();
 
         // The crash: no Save, no Cancel.  A restart is a new session on the same folder.
-        AutonomySession afterTheCrash = new AutonomySession(layout);
-
-        afterTheCrash.open(Arrays.asList(pageOnDisk()));
+        AutonomySession afterTheCrash = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertTrue(afterTheCrash.edits().revertUnfinishedEdit(),
             "the unfinished edit was not noticed, so this test is not exercising the case");
@@ -263,9 +256,7 @@ public class testCancelRestoresPlacements
         session.saveWithoutReconciling();
         session.edits().endEditSession();
 
-        AutonomySession afterSave = new AutonomySession(layout);
-
-        afterSave.open(Arrays.asList(pageOnDisk()));
+        AutonomySession afterSave = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertFalse(afterSave.edits().revertUnfinishedEdit(),
             "a saved edit was treated as unfinished, so the next start would undo what the user just "
@@ -283,9 +274,7 @@ public class testCancelRestoresPlacements
         afterSave.edits().restoreSetup(asOpened);
         afterSave.edits().endEditSession();
 
-        AutonomySession afterCancel = new AutonomySession(layout);
-
-        afterCancel.open(Arrays.asList(pageOnDisk()));
+        AutonomySession afterCancel = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertFalse(afterCancel.edits().revertUnfinishedEdit(),
             "a cancelled edit was treated as unfinished.  Cancel has already put the setup back, so a "
@@ -328,9 +317,7 @@ public class testCancelRestoresPlacements
             java.nio.file.Files.write(note.toPath(),
                 bad.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-            AutonomySession restarted = new AutonomySession(layout);
-
-            restarted.open(Arrays.asList(pageOnDisk()));
+            AutonomySession restarted = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
             assertFalse(restarted.edits().revertUnfinishedEdit(),
                 "a note this build cannot use was applied anyway: " + bad);
@@ -368,9 +355,7 @@ public class testCancelRestoresPlacements
         session.saveWithoutReconciling();
 
         // The precondition, stated rather than assumed: every assertion below says something is GONE.
-        AutonomySession beforehand = new AutonomySession(layout);
-
-        beforehand.open(Arrays.asList(pageOnDisk()));
+        AutonomySession beforehand = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertEquals(beforehand.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the fixture did not reach the disk, so this test would pass without deleting anything");
@@ -379,9 +364,7 @@ public class testCancelRestoresPlacements
 
         session.getStore().configurationFiles().deleteEverything();
 
-        AutonomySession restarted = new AutonomySession(layout);
-
-        restarted.open(Arrays.asList(pageOnDisk()));
+        AutonomySession restarted = LayoutSandbox.sessionOn(layout, Arrays.asList(pageOnDisk()));
 
         assertFalse(restarted.edits().revertUnfinishedEdit(),
             "a deleted setup was put back by the note the editor left behind");

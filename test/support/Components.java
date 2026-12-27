@@ -447,4 +447,11 @@ public final class Components
             for (Component child : ((Container) c).getComponents()) walk(child, type, which, found);
         }
     }
+
+    /** These, in the order given. */
+    @SafeVarargs
+    public static <T> java.util.Set<T> setOf(T... members)
+    {
+        return new java.util.LinkedHashSet<>(java.util.Arrays.asList(members));
+    }
 }

@@ -19,6 +19,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
 import static support.LayoutSandbox.pagesIn;
+import support.LayoutSandbox;
+import support.StandingTrain;
 import support.Teardown;
 import support.TestStation;
 import support.Trees;
@@ -54,11 +56,11 @@ public class testRenameRoundTripThroughTheUIPath
     @Test
     public void testAPageSurvivesBeingRenamedAndRenamedBack() throws Exception
     {
-        File folder = aWorkingCopy();
+        File folder = Trees.sampleLayout("tc-rename");
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = open(folder, pages);
+        AutonomySession session = LayoutSandbox.sessionOn(folder, pages);
         String page = aPageWithSettings(session, pages);
 
         // What the setup holds for that page, before anything happens to it.
@@ -135,11 +137,11 @@ public class testRenameRoundTripThroughTheUIPath
     @Test
     public void testTheRenameLeavesOnePageFileNotTwo() throws Exception
     {
-        File folder = aWorkingCopy();
+        File folder = Trees.sampleLayout("tc-rename");
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = open(folder, pages);
+        AutonomySession session = LayoutSandbox.sessionOn(folder, pages);
         String page = aPageWithSettings(session, pages);
 
         int filesBefore = pagesIn(model, folder).size();
@@ -165,11 +167,11 @@ public class testRenameRoundTripThroughTheUIPath
     @Test
     public void testARenameDoesNotLeaveLocomotivesInTwoPlaces() throws Exception
     {
-        File folder = aWorkingCopy();
+        File folder = Trees.sampleLayout("tc-rename");
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = open(folder, pages);
+        AutonomySession session = LayoutSandbox.sessionOn(folder, pages);
         String page = aPageWithSettings(session, pages);
         String renamed = page + "2";
 
@@ -178,7 +180,7 @@ public class testRenameRoundTripThroughTheUIPath
         assertNotNull(active, "the sample setup has no active configuration to capture into");
 
         int errorsBefore = session.checks().errorCount();
-        int placedBefore = placements(session).size();
+        int placedBefore = StandingTrain.placements(session).size();
 
         assertTrue(placedBefore > 0,
             "no locomotives are placed in this configuration, so a test about placements being "
@@ -200,7 +202,7 @@ public class testRenameRoundTripThroughTheUIPath
         // THE LOAD.
         AutonomySession after = reopened(folder);
         int errorsAfter = after.checks().errorCount();
-        Map<String, String> placedAfter = placements(after);
+        Map<String, String> placedAfter = StandingTrain.placements(after);
 
         assertEquals(placedAfter.size(), placedBefore,
             "the rename changed how many locomotives are placed, from " + placedBefore + " to "
@@ -219,39 +221,6 @@ public class testRenameRoundTripThroughTheUIPath
     }
 
     // what the setup holds
-
-    /** tile -> locomotive, out of the active configuration, which is where placements live. */
-    private static Map<String, String> placements(AutonomySession session)
-    {
-        Map<String, String> out = new LinkedHashMap<>();
-
-        String active = session.getStore().getActiveConfiguration();
-
-        if (active == null) return out;
-
-        JSONObject configuration = session.getStore().getConfiguration(active);
-
-        if (configuration == null || !configuration.has("points")) return out;
-
-        JSONObject points = configuration.getJSONObject("points");
-
-        for (String key : points.keySet())
-        {
-            JSONObject extras = points.optJSONObject(key);
-
-            if (extras == null) continue;
-
-            JSONObject standing = extras.optJSONObject("loc");
-
-            if (standing == null) continue;
-
-            String name = standing.optString("name", "");
-
-            if (!name.trim().isEmpty()) out.put(key, name);
-        }
-
-        return out;
-    }
 
     /**
      * Any locomotive standing on more than one square, named with its squares, or "" if none is: text, so a failure
@@ -506,18 +475,10 @@ public class testRenameRoundTripThroughTheUIPath
 
     // fixtures
 
-    private static AutonomySession open(File folder, List<LayoutDiagram> pages) throws Exception
-    {
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
-        return session;
-    }
-
     /** The folder as a restart would read it. */
     private static AutonomySession reopened(File folder) throws Exception
     {
-        return open(folder, pagesIn(model, folder));
+        return LayoutSandbox.sessionOn(folder, pagesIn(model, folder));
     }
 
     /** Renames a page through the call the menu makes. */
@@ -526,23 +487,5 @@ public class testRenameRoundTripThroughTheUIPath
     {
         LayoutPageEdit.renameOrDuplicate(namesOf(pages), diagram(pages, page), folder.getAbsolutePath(), page, renamed, true,
             false, false, session, model);
-    }
-
-    /** A whole copy of the sample layout (diagram files, index and setup), because these tests write. */
-    private static File aWorkingCopy() throws Exception
-    {
-        File from = new File(System.getProperty("user.dir"), "test/test_layout");
-
-        assertTrue(from.isDirectory(), "sample layout not found at " + from.getAbsolutePath());
-
-        File temp = File.createTempFile("tc-rename", "");
-
-        assertTrue(temp.delete(), "making room for a directory of the same name");
-
-        Trees.copyForTheRun(from, temp);
-
-        temp.deleteOnExit();
-
-        return temp;
     }
 }

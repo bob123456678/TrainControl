@@ -614,11 +614,8 @@ public class testTheAutonomyEditorsBulkDoors
     /** The setup read back from the files, as a restart reads it. */
     private static AutonomySession readBack() throws Exception
     {
-        AutonomySession reread = new AutonomySession(frozen.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(frozen.model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(frozen.sandbox.getFolder(),
+            LayoutSandbox.wiredPages(frozen.model));
     }
 
     // ---------------------------------------------------------------- the menus

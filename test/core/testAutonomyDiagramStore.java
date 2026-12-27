@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
@@ -29,6 +28,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.util.I18n;
+import support.Components;
 import support.DiskState;
 import support.Narrowed;
 import support.Reflect;
@@ -856,7 +856,7 @@ public class testAutonomyDiagramStore
         store.setTileLength(removed, 8);
         store.setTileDirection(removed, new RouteId(0, 0), Direction.NONE);
 
-        AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
+        AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertEquals(store.getTileLength(kept), 3, "a tile still on the diagram keeps everything");
         assertEquals(store.getTileLength(removed), 0);
@@ -933,7 +933,7 @@ public class testAutonomyDiagramStore
         store.setLinkName(removed, "To nowhere");
         store.setPortalDisabled(removed, true);
 
-        AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
+        AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertEquals(store.getLinkName(kept), "To the yard", "a tile still on the diagram keeps its name");
 
@@ -965,7 +965,7 @@ public class testAutonomyDiagramStore
         store.setPointName(removed, "Was a station once");
         store.setStation(removed, true);
 
-        AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
+        AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertNull(store.getPointName(removed), "nothing referred to it, so it goes");
         assertFalse(store.isStation(removed));
@@ -990,7 +990,7 @@ public class testAutonomyDiagramStore
                 new org.json.JSONObject().put("parking", true)).put("1 - Main:9,9", new org.json.JSONObject().put("maxTrainLength", 4)));
         }
 
-        store.reconcile(only(new TileKey("1 - Main", 1, 1)));
+        store.reconcile(Components.setOf(new TileKey("1 - Main", 1, 1)));
 
         for (String name : new String[] {"Day", "Evening"}) assertEquals(store.getConfiguration(name).getJSONObject("points").keySet(),
             java.util.Collections.singleton("1 - Main:1,1"), name);
@@ -1012,7 +1012,7 @@ public class testAutonomyDiagramStore
         store.getConfiguration("Evening").put("timetable",
             new JSONArray().put(new JSONObject().put("point", "Yard throat")));
 
-        AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
+        AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertEquals(store.getPointName(removed), "Yard throat", "something still refers to it");
 
@@ -1034,7 +1034,7 @@ public class testAutonomyDiagramStore
 
         store.pairPortals(kept, removed);
 
-        AutonomyCompanionStore.Reconciliation report = store.reconcile(only(kept));
+        AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertNull(store.getPortalPartner(kept), "half a pairing is released, not left dangling");
         assertFalse(report.getDroppedTileProperties().isEmpty());
@@ -1051,7 +1051,7 @@ public class testAutonomyDiagramStore
         store.setTileLength(tile, 4);
         store.setPointName(tile, "Platform 1");
 
-        assertTrue(store.reconcile(only(tile)).isClean());
+        assertTrue(store.reconcile(Components.setOf(tile)).isClean());
         assertEquals(store.getTileLength(tile), 4);
         assertEquals(store.getPointName(tile), "Platform 1");
     }
@@ -1130,11 +1130,6 @@ public class testAutonomyDiagramStore
         reloaded.load();
 
         return reloaded;
-    }
-
-    private static Set<TileKey> only(TileKey... tiles)
-    {
-        return new LinkedHashSet<>(Arrays.asList(tiles));
     }
 
     /** An empty store under another layout's folder, with the pages of `onePage`; the folder goes after the claim. */
@@ -1344,7 +1339,7 @@ public class testAutonomyDiagramStore
         assertEquals(store.getCaptionTarget(caption), station, "the fixture did not set the caption");
 
         // the sensor is deleted from the diagram, its caption square is not
-        store.reconcile(only(caption));
+        store.reconcile(Components.setOf(caption));
 
         assertNull(store.getCaptionTarget(caption),
             "a caption about track that is gone is a caption about nothing");
@@ -1355,7 +1350,7 @@ public class testAutonomyDiagramStore
         //
         // The sensor stays and the square the text sat on is emptied.  The caption stays: it is allowed to sit on blank
         // space, the most readable place for one, so "no component on that square" cannot mean "no caption".
-        store.reconcile(only(station));
+        store.reconcile(Components.setOf(station));
 
         assertEquals(store.getCaptionTarget(caption), station,
             "a caption on a square with nothing on it is where captions are supposed to go");
@@ -1957,7 +1952,7 @@ public class testAutonomyDiagramStore
         store.setPointName(named, "Still here");
 
         AutonomyCompanionStore.Reconciliation report = store.reconcile(
-            only(named, unnamedButPresent));
+            Components.setOf(named, unnamedButPresent));
 
         assertFalse(store.isStation(unnamed),
             "an unnamed station outlived its tile. It sits in setup.json for good, so a sensor drawn "
@@ -1998,7 +1993,7 @@ public class testAutonomyDiagramStore
         store.setPointName(station, "Guarded");
         store.setProtectingSignals(station, Arrays.asList(stays, deleted));
 
-        store.reconcile(only(station, stays));
+        store.reconcile(Components.setOf(station, stays));
 
         assertEquals(store.getProtectingSignals(station), Arrays.asList(stays),
             "the pairing with the deleted signal survived. Draw anything with an address at those "
@@ -2028,7 +2023,7 @@ public class testAutonomyDiagramStore
         store.setPointName(station, "Entry guarded");
         store.setEntrySignals(station, Arrays.asList(stays, deleted));
 
-        store.reconcile(only(station, stays));
+        store.reconcile(Components.setOf(station, stays));
 
         assertEquals(store.getEntrySignals(station), Arrays.asList(stays),
             "the entry-guard pairing with the deleted signal survived - autonomy would throw an accessory nobody paired");
@@ -2052,7 +2047,7 @@ public class testAutonomyDiagramStore
         store.setProtectingSignals(station, Arrays.asList(deleted));
         store.setEntrySignals(station, Arrays.asList(new TileKey("1 - Main", 5, 8)));
 
-        List<String> dropped = store.reconcile(only(station))
+        List<String> dropped = store.reconcile(Components.setOf(station))
             .getDroppedTileProperties();
 
         assertTrue(store.getProtectingSignals(station).isEmpty(),

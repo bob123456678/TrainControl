@@ -266,8 +266,8 @@ public class testTheLoaderReadsEveryFileAsBefore
             model.newMM2Locomotive(ONE, 72);
             model.newMM2Locomotive(TWO, 73);
 
-            AutonomySession session = new AutonomySession(sandbox.getFolder());
-            session.open(support.LayoutSandbox.wiredPages(model));
+            AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+                support.LayoutSandbox.wiredPages(model));
             String built = session.buildConfiguration();
 
             logger.addHandler(tap);

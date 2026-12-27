@@ -153,11 +153,7 @@ public class testConfirmedGoodState
 
         List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
 
-        AutonomySession session = new AutonomySession(LAYOUT);
-
-        session.open(pages);
-
-        return session;
+        return support.LayoutSandbox.sessionOn(LAYOUT, pages);
     }
 
     /**

@@ -14,6 +14,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.LayoutSandbox;
 import support.SetupPages;
 
 /**
@@ -52,8 +53,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         page.addComponent(componentType.TEXT, 1, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "Bahnhof");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(page));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertEquals(reopened.captions().getCaptionTarget(caption), station,
             "the fixture did not migrate, so the rest of this test means nothing");
@@ -95,8 +95,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         page.addComponent(componentType.TEXT, 3, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "GhostSiding");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(page));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "the pages should have been written: " + reopened.migration().getMigrationFailures());
@@ -145,8 +144,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         page.addComponent(componentType.TEXT, 1, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "Bahnhof");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(page));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "precondition: the page should have been written: " + reopened.migration().getMigrationFailures());
@@ -186,8 +184,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         page.addComponent(componentType.TEXT, 3, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "GhostSiding");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(page));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "precondition: the page has to have been rewritten for there to be anything to report: "
@@ -270,8 +267,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         assertEquals(session.captions().getCaptionTarget(caption), station,
             "saving deleted a caption because its square carries no track");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(page));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertEquals(reopened.captions().getCaptionTarget(caption), station, "and it is gone from disk too");
     }
@@ -327,8 +323,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         page.addComponent(componentType.TEXT, 3, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "GhostSiding");
 
-        AutonomySession opened = new AutonomySession(layout);
-        opened.open(Arrays.asList(page));
+        AutonomySession opened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertNull(opened.captions().getCaptionTarget(new TileKey("main", 3, 2)),
             "a label naming nothing is not drawn as a caption");
@@ -355,8 +350,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         byte[] before = Files.readAllBytes(pageFile.toPath());
 
-        AutonomySession opened = new AutonomySession(layout);
-        opened.open(Arrays.asList(page));
+        AutonomySession opened = LayoutSandbox.sessionOn(layout, Arrays.asList(page));
 
         assertEquals(Files.readAllBytes(pageFile.toPath()), before,
             "the page was rewritten even though nothing on it could become a caption");
@@ -746,8 +740,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         session.getStore().setStation(station, false);
         session.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(SetupPages.run(pageFileUrl())));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(SetupPages.run(pageFileUrl())));
 
         assertNull(reopened.captions().getCaptionTarget(caption), "a caption kept for a square that is not a station is drawn");
 

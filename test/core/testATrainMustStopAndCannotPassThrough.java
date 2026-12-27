@@ -41,6 +41,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.LayoutSandbox;
 import support.LogTap;
 import support.Reflect;
 import support.Scenario;
@@ -879,9 +880,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         session.save();
 
-        AutonomySession reopened = new AutonomySession(scenario.getFolder());
-
-        reopened.open(scenario.getPages());
+        AutonomySession reopened = LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
 
         assertTrue(reopened.stations().isStopOnly(approach), "the setting did not survive a save and a reopen");
 

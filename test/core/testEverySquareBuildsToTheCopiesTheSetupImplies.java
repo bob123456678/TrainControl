@@ -85,8 +85,7 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
         // reduction falls from 128 edges to 18 and the census reports one split square.
         List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
 
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         edgesAtOpen = session.getReducer().getEdges().size();
     }

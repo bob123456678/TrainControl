@@ -190,9 +190,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         try
         {
-            AutonomySession loop = new AutonomySession(folder);
-
-            loop.open(Arrays.asList(passingLoop()));
+            AutonomySession loop = support.LayoutSandbox.sessionOn(folder, Arrays.asList(passingLoop()));
             loop.initialize("OB-239");
 
             // The upper road east only and the lower west only, set by the two switches' arms (OB-351): the west switch

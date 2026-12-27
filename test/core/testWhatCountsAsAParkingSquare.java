@@ -61,8 +61,7 @@ public class testWhatCountsAsAParkingSquare
 
         List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
 
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         model.parseAuto(session.buildConfiguration());
 

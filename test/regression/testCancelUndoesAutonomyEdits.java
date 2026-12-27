@@ -1013,11 +1013,7 @@ public class testCancelUndoesAutonomyEdits extends FrozenWindowTest
     /** The setup as the file holds it, read by a session of its own. */
     private static AutonomySession fromDisk() throws Exception
     {
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** A click on a square with no tool armed, through the panel's own door. */

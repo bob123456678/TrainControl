@@ -34,6 +34,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.LogTap;
 import support.Reflect;
 import static support.Settle.until;
@@ -200,18 +201,12 @@ public class testAdvancedRoutes
         return RouteCommand.RouteCommandFunction(loc.getName(), FUNCTION, true);
     }
 
-    /** The command that throws the MM2 switch at the address. */
-    private static RouteCommand turn(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
-    }
-
     /** One `turn` for each of `count` switches from `first` on. */
     private static List<RouteCommand> turnEach(int first, int count)
     {
         List<RouteCommand> turns = new ArrayList<>();
 
-        for (int i = 0; i < count; i++) turns.add(turn(first + i));
+        for (int i = 0; i < count; i++) turns.add(AccessoryCommands.turn(first + i));
 
         return turns;
     }
@@ -909,7 +904,7 @@ public class testAdvancedRoutes
 
         aFunctionRouteOnALocomotive(loc, 62, inner);
 
-        RouteCommand waits = turn(94);
+        RouteCommand waits = AccessoryCommands.turn(94);
 
         // THE WINDOW.  A command's pause is taken AFTER the command it sits on, so these are the four
         // seconds during which the outer route is executing and the inner one has not been started.
@@ -1098,8 +1093,8 @@ public class testAdvancedRoutes
         final String called = "ProbeGSR4 called";
         final String caller = "ProbeGSR4 caller";
 
-        addRoute(called, commands(turn(93)));
-        addRoute(caller, commands(turn(95), RouteCommand.RouteCommandRoute(called)));
+        addRoute(called, commands(AccessoryCommands.turn(93)));
+        addRoute(caller, commands(AccessoryCommands.turn(95), RouteCommand.RouteCommandRoute(called)));
 
         try
         {
@@ -1111,7 +1106,7 @@ public class testAdvancedRoutes
             assertNull(model.getRoute(called), "precondition: the route was not deleted");
 
             // A NEW ROUTE OF THAT NAME
-            addRoute(called, commands(turn(96)));
+            addRoute(called, commands(AccessoryCommands.turn(96)));
 
             for (RouteCommand rc : model.getRoute(caller).getRoute())
             {
@@ -1172,7 +1167,7 @@ public class testAdvancedRoutes
         final int id = 7702;
         final String name = "Tile route";
 
-        model.newRoute(name, id, commands(turn(91)), 0, ON_OCCUPIED, false, null);
+        model.newRoute(name, id, commands(AccessoryCommands.turn(91)), 0, ON_OCCUPIED, false, null);
 
         LayoutDiagram page = new LayoutDiagram("tiles", 4, 4, null, null);
 
@@ -1200,7 +1195,7 @@ public class testAdvancedRoutes
             assertSame(tile.getRoute(), model.getRoute(id), "precondition: the tile holds some other route");
 
             // WHAT AN EDIT DOES: delete and re-add, which is a new object under the same id.
-            assertTrue(model.editRoute(name, name, commands(turn(92)), 0, ON_OCCUPIED, false, null),
+            assertTrue(model.editRoute(name, name, commands(AccessoryCommands.turn(92)), 0, ON_OCCUPIED, false, null),
                 "precondition: the edit was refused");
 
             assertSame(tile.getRoute(), model.getRoute(id),
@@ -1505,7 +1500,7 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        MarklinRoute route = functionRoute("AR held back", 9886, loc, trigger, occupied(sensor), turn(281));
+        MarklinRoute route = functionRoute("AR held back", 9886, loc, trigger, occupied(sensor), AccessoryCommands.turn(281));
 
         try
         {
@@ -1543,7 +1538,7 @@ public class testAdvancedRoutes
         // GROUPS INSIDE A GROUP: ((sensor OR other) AND (281 OR 283))
         NodeExpression nested = new NodeGroup(Arrays.asList(new NodeAnd(
             new NodeGroup(Arrays.asList(new NodeOr(new NodeRouteCommand(occupied(sensor)), new NodeRouteCommand(occupied(other))))),
-            new NodeGroup(Arrays.asList(new NodeOr(new NodeRouteCommand(turn(281)), new NodeRouteCommand(turn(283))))))));
+            new NodeGroup(Arrays.asList(new NodeOr(new NodeRouteCommand(AccessoryCommands.turn(281)), new NodeRouteCommand(AccessoryCommands.turn(283))))))));
 
         boolean[][] cases = {
             // sensor, other, 281, 283, expected

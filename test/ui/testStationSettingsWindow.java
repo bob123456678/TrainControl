@@ -148,6 +148,7 @@ import support.Display;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.HeldState;
 import support.Keys;
 import support.LayoutSandbox;
 import support.MainWindow;
@@ -273,7 +274,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertFalse(panel.isDirty(), "precondition: the editor opened dirty");
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Map<String, Long> files = filesWritten();
 
         StationSettingsWindow window = StationDoors.open(panel, square);
@@ -282,7 +283,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "looking at a station changed the setup");
+        assertEquals(HeldState.setup(session), before, "looking at a station changed the setup");
 
         assertFalse(panel.isDirty(), "looking at a station dirtied the setup");
 
@@ -311,7 +312,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             int key = Components.onTheEventThread(() -> list.getSelectedIndex() < list.getItemCount() - 1)
                 ? KeyEvent.VK_DOWN : KeyEvent.VK_UP;
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             try (Answering answering = Answering.start(message -> null))
             {
@@ -320,7 +321,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 assertNotEquals(Components.onTheEventThread(list::getSelectedItem), was, "precondition: the arrow did not step "
                     + name);
                 assertEquals(answering.asked(), Collections.emptyList(), "an arrow in " + name + " asked");
-                assertEquals(setup(), before, "an arrow in " + name + " changed the setup");
+                assertEquals(HeldState.setup(session), before, "an arrow in " + name + " changed the setup");
 
                 Keys.press(list, KeyEvent.VK_ESCAPE);
             }
@@ -329,7 +330,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertTrue(Components.onTheEventThread(window::isShowing), "Escape on a stepped " + name + " closed the window");
         }
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Object was = stepHome(window);
 
         try (Answering answering = Answering.start(message -> null))
@@ -338,7 +339,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 KeyEvent.VK_ENTER);
         }
 
-        assertNotEquals(setup(), before, "Enter on Home changed nothing");
+        assertNotEquals(HeldState.setup(session), before, "Enter on Home changed nothing");
         assertNotEquals(homeShows(window), was, "Enter on Home did not keep the choice");
 
         StationDoors.close(window);
@@ -355,10 +356,10 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         StationSettingsWindow window = StationDoors.open(panel, aStation());
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Object was = stepHome(window);
 
-        assertEquals(setup(), before, "precondition: the arrow changed the setup");
+        assertEquals(HeldState.setup(session), before, "precondition: the arrow changed the setup");
 
         StationDoors.toAnotherWindow(window, StationDoors.part(window, "station.home", JComboBox.class));
 
@@ -366,7 +367,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "another window clicked applied the choice shown in Home");
+        assertEquals(HeldState.setup(session), before, "another window clicked applied the choice shown in Home");
     }
 
     /**
@@ -386,7 +387,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertNotEquals(Components.onTheEventThread(stepped::getSelectedItem), was, "precondition: the arrow did not step May depart");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -405,7 +406,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             RunningRoute.aRouteRuns(ui, false);
         }
 
-        assertEquals(setup(), before, "a run starting with May depart stepped wrote the choice");
+        assertEquals(HeldState.setup(session), before, "a run starting with May depart stepped wrote the choice");
 
         StationDoors.close(window);
     }
@@ -434,7 +435,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     @Test(timeOut = 180000)
     public void testNoSquareOnThePageChangesByBeingLookedAt() throws Exception
     {
-        String before = setup();
+        String before = HeldState.setup(session);
 
         int looked = 0;
 
@@ -457,7 +458,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "looking at the sensors of a page changed the setup");
+        assertEquals(HeldState.setup(session), before, "looking at the sensors of a page changed the setup");
 
         assertFalse(panel.isDirty(), "looking at the sensors of a page dirtied the setup");
     }
@@ -486,9 +487,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.pressAndWait(window, "station.fullAutonomy");
 
-        AutonomySession reread = new AutonomySession(frozen.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
+        AutonomySession reread = LayoutSandbox.sessionOn(frozen.sandbox.getFolder(), LayoutSandbox.wiredPages(model));
 
         assertEquals(reread.stations().isAutoDestination(square), !was, "the change from the diagram did not reach the file");
 
@@ -1421,14 +1420,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertTrue(held.isReadOnly(), "precondition: the window is not read-only during a run");
             assertFalse(StationDoors.live(held, "station.runsThrough"), "a box is live during a run");
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(held, "station.runsThrough",
                 AbstractButton.class));
 
             assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)), "a press during a run"
                 + " did not say why: " + said);
-            assertEquals(setup(), before, "a press during a run changed the setup");
+            assertEquals(HeldState.setup(session), before, "a press during a run changed the setup");
 
             StationDoors.close(held);
         }
@@ -1477,7 +1476,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         TileKey square = aNamelessSensor();
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -1491,7 +1490,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertFalse(StationDoors.on(window, "station.stops"), "after Cancel the box stays on");
 
-        assertEquals(setup(), before, "Cancel wrote something");
+        assertEquals(HeldState.setup(session), before, "Cancel wrote something");
     }
 
     // ---------------------------------------------------------------------------------------------------------- fields
@@ -2001,20 +2000,20 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(StationDoors.text(window, "station.maxLength"), "", "lengths that differ show a value");
         assertTrue(visible(window, "station.maxLengthMixed"), "lengths that differ do not say so");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationDoors.typeAndEnter(window, "station.maxLength", "");
         Mouse.press(StationDoors.part(window, "station.several", JLabel.class),
             MouseEvent.BUTTON1);
         StationDoors.current(window);
 
-        assertEquals(setup(), before, "Enter on the blank, or a press away from it, wrote to the stations");
+        assertEquals(HeldState.setup(session), before, "Enter on the blank, or a press away from it, wrote to the stations");
 
         lengthArrow(window, true);
 
         assertEquals(StationDoors.text(window, "station.maxLength"), I18n.t("autosetup.ui.stationLengthAny"),
             "the up arrow from the blank did not step to Any");
-        assertEquals(setup(), before, "a click on an arrow wrote before the box was left");
+        assertEquals(HeldState.setup(session), before, "a click on an arrow wrote before the box was left");
 
         StationDoors.close(window);
 
@@ -2293,12 +2292,12 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertTrue(visible(window, "station.nameProblem"), "precondition: the taken name was not refused");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         stepHome(window);
         StationDoors.close(window);
 
-        assertNotEquals(setup(), before, "closing with a refused name showing dropped the choice stepped in Home");
+        assertNotEquals(HeldState.setup(session), before, "closing with a refused name showing dropped the choice stepped in Home");
     }
 
     /** The name of a named square other than this one. */
@@ -4894,7 +4893,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         restrictAsAFileWould(square, Direction.TOWARD_A);
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         Mouse.click(squareOn(square));
         Components.drain(8);
@@ -4903,7 +4902,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertNotNull(window, "a click on a station with an arrow opened no Station Settings");
         assertEquals(Components.onTheEventThread(window::squareForTest), square, "Station Settings opened on another square");
-        assertEquals(setup(), before, "a click on a station changed its arrows");
+        assertEquals(HeldState.setup(session), before, "a click on a station changed its arrows");
         assertTrue(StationDoors.live(window, "station.depart.0"), "May depart is gray on a station with an old arrow");
         assertEquals(departShows(window), towardA(square), "May depart does not show the station's old arrow");
 
@@ -4922,7 +4921,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         TileKey square = aStation();
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         Mouse.click(squareOn(square), MouseEvent.BUTTON1, 2, 0);
         Components.drain(8);
@@ -4932,7 +4931,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(open.size(), 1, "a double-click opened " + open.size() + " Station Settings windows");
         assertEquals(Components.onTheEventThread(open.get(0)::squareForTest), square,
             "Station Settings opened on another square");
-        assertEquals(setup(), before, "a double-click on a station changed the setup");
+        assertEquals(HeldState.setup(session), before, "a double-click on a station changed the setup");
 
         StationDoors.close(open.get(0));
     }
@@ -4993,7 +4992,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         {
             aRunHolds(true);
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             Mouse.click(squareOn(square));
             Components.drain(8);
@@ -5007,7 +5006,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             {
                 assertFalse(StationDoors.live(window, part), part + " is live during a run");
             }
-            assertEquals(setup(), before, "a click during a run changed the setup");
+            assertEquals(HeldState.setup(session), before, "a click during a run changed the setup");
 
             StationDoors.close(window);
         }
@@ -6548,7 +6547,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertFalse(StationDoors.live(window, "station.depart.0"), "precondition: May depart is live at a track end");
 
             Object shown = departShows(window);
-            String before = setup();
+            String before = HeldState.setup(session);
             String[] hover = new String[3];
 
             routedClick(window, "DEPART", hover);
@@ -6556,7 +6555,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             StationDoors.current(window);
 
             assertEquals(departShows(window), shown, "a click stepped a grayed May depart");
-            assertEquals(setup(), before, "a click on a station with May depart grayed changed the setup");
+            assertEquals(HeldState.setup(session), before, "a click on a station with May depart grayed changed the setup");
             assertTrue(hover[2] != null && hover[2].contains(I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side"
                 + end))), "the tooltip does not say why: " + hover[2]);
         }
@@ -7705,7 +7704,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         Components.settle();
 
         Set<String> before = armsInForce(found[1]);
-        String setupBefore = setup();
+        String setupBefore = HeldState.setup(session);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -7724,7 +7723,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             Components.settle();
 
             assertEquals(armsInForce(found[1]), before, "a click as a run began changed the run's direction");
-            assertEquals(setup(), setupBefore, "a click as a run began changed the setup");
+            assertEquals(HeldState.setup(session), setupBefore, "a click as a run began changed the setup");
         }
         finally
         {
@@ -8154,7 +8153,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 if (!Components.onTheEventThread(() -> window.pictureMarksForTest().containsKey(key))) continue;
 
                 Set<String> before = Components.onTheEventThread(window::pictureStateForTest);
-                String setupBefore = setup();
+                String setupBefore = HeldState.setup(session);
 
                 String[] hover = new String[3];
 
@@ -8164,7 +8163,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 if (!"block".equals(hover[0])) wrong.add(name + " " + key + ": the pointer is over " + hover[0]);
                 else if (hover[2] == null || !hover[2].equals(hover[1])) wrong.add(name + " " + key + ": the tooltip is " + hover[1]);
 
-                if (!before.equals(Components.onTheEventThread(window::pictureStateForTest)) || !setupBefore.equals(setup())) done[2]++;
+                if (!before.equals(Components.onTheEventThread(window::pictureStateForTest)) || !setupBefore.equals(HeldState.setup(session))) done[2]++;
                 else if (!refusal(hover[2], key))
                 {
                     wrong.add(name + " " + key + ": the click changed nothing, the tip says " + hover[2]);
@@ -8746,11 +8745,6 @@ public class testStationSettingsWindow extends FrozenWindowTest
             .stream().map(key -> String.valueOf(session.stations().getPointProperty(square, key))).collect(Collectors.joining("; ")));
     }
 
-    private static String setup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
-    }
-
     /** Every file in the sandbox and when it last changed. */
     private static Map<String, Long> filesWritten() throws Exception
     {
@@ -8984,7 +8978,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         TileKey square = aStation();
         StationSettingsWindow window = atTheDefaults(square);
         String train = awayFromTheDefaults(window, square);
-        String before = setup();
+        String before = HeldState.setup(session);
         String[] asks = {I18n.f("autosetup.ui.stationClearExitGuard", StationDoors.text(window, "station.exitGuard")),
             I18n.f("autosetup.ui.stationClearEntryGuard", StationDoors.text(window, "station.entryGuard")),
             I18n.f("autosetup.ui.stationResetAsk", I18n.t("autosetup.ui.stationWhich"),
@@ -8999,7 +8993,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 RESETS[i][1] + "'s question");
             assertEquals(asked.startsOn, I18n.t("ui.no"), RESETS[i][1] + "'s question does not start on No");
             assertSame(asked.owner, window, RESETS[i][1] + "'s question does not hang off the window");
-            assertEquals(setup(), before, "No at " + RESETS[i][1] + " changed the setup");
+            assertEquals(HeldState.setup(session), before, "No at " + RESETS[i][1] + " changed the setup");
             assertTrue(StationDoors.shows(window, RESETS[i][1]), "No at " + RESETS[i][1] + " hid it");
         }
 
@@ -9087,7 +9081,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertEquals(StationDoors.text(window, each), I18n.t("autosetup.ui.labelNone"), each + " after its reset");
         }
 
-        String never = setup();
+        String never = HeldState.setup(session);
 
         cellsSet(window, square);
 
@@ -9098,7 +9092,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(asked.message, I18n.f("autosetup.ui.stationWhichOneList", Components.onTheEventThread(() ->
             AutonomyPanel.<String>call(panel, "describeTile", square)), I18n.t("autosetup.ui.stationWhichAll")), "the line's X asks otherwise");
         assertEquals(asked.startsOn, I18n.t("ui.no"), "the line's X does not start on No");
-        assertEquals(setup(), never, "the line's X did not store what a square never set has");
+        assertEquals(HeldState.setup(session), never, "the line's X did not store what a square never set has");
         assertFalse(StationDoors.on(window, "station.whichPerSide"), "Different per side stays ticked after the line's X");
         assertFalse(StationDoors.shows(window, "station.whichSidesReset"), "the line's X still shows after its reset");
 
@@ -9119,12 +9113,12 @@ public class testStationSettingsWindow extends FrozenWindowTest
         String side = Components.onTheEventThread(() -> session.stations().arrivalSides(square).get(0).name());
         String train = model.getLocList().get(0);
         String before = trainsOf(square);
-        String unticked = setup();
+        String unticked = HeldState.setup(session);
 
         StationDoors.undoPoint(editor);
         StationDoors.press(window, "station.whichPerSide");
 
-        assertEquals(setup(), unticked, "ticking Different per side wrote");
+        assertEquals(HeldState.setup(session), unticked, "ticking Different per side wrote");
 
         StationDoors.pickAndAnswer(window, "station.which." + side + ".through", I18n.t("autosetup.ui.stationWhichWhite"),
             message -> StationDoors.choosing(train));

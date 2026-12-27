@@ -97,9 +97,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // A FRESH CONFIGURATION, as the entry's steps say: the import gap-fills, so importing over the setup this
         // snapshot already carries would skip every square that is already named and test nothing.

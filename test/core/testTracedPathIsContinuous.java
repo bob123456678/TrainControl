@@ -46,8 +46,7 @@ public class testTracedPathIsContinuous
 
         List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
 
-        session = new AutonomySession(folder);
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(folder, pages);
 
         graph = session.getGraph();
         reducer = session.getReducer();

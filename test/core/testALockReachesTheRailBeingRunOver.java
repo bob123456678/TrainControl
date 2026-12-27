@@ -48,9 +48,8 @@ public class testALockReachesTheRailBeingRunOver
 
         model = support.TestStation.simulated();
 
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+            support.LayoutSandbox.wiredPages(model));
 
         session.rebuild();
 

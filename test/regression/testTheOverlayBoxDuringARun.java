@@ -1,9 +1,7 @@
 package regression;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.CountDownLatch;
@@ -24,7 +22,6 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -123,7 +120,7 @@ public class testTheOverlayBoxDuringARun
             ui.getDiagramMonitorDriver().start();
         });
 
-        for (TileKey square : everyTile())
+        for (TileKey square : TileLengths.everyTile(session))
         {
             LayoutDiagramComponent art = session.getGraph().getTiles().get(square);
 
@@ -171,7 +168,7 @@ public class testTheOverlayBoxDuringARun
         tick(true);
         CoveredMarks.refresh(ui);
 
-        List<LayoutLabel> covered = tilesOn(square -> covered(square));
+        List<LayoutLabel> covered = tilesOn(square -> CoveredMarks.covers(ui, square));
 
         assertFalse(covered.isEmpty(), "precondition: the train lies on no square");
 
@@ -213,7 +210,7 @@ public class testTheOverlayBoxDuringARun
             tick(true);
             CoveredMarks.refresh(ui);
 
-            List<LayoutLabel> held = tilesOn(square -> covered(square) || ui.isTrackBlocked(square));
+            List<LayoutLabel> held = tilesOn(square -> CoveredMarks.covers(ui, square) || ui.isTrackBlocked(square));
 
             assertTrue(!unmarked(held).isEmpty(), "precondition: every square a train holds wears an autonomy mark");
 
@@ -241,7 +238,7 @@ public class testTheOverlayBoxDuringARun
                 CoveredMarks.refresh(ui);
 
                 List<LayoutLabel> beyond =
-                    unmarked(tilesOn(square -> !covered(square) && ui.isTrackBlocked(square)));
+                    unmarked(tilesOn(square -> !CoveredMarks.covers(ui, square) && ui.isTrackBlocked(square)));
 
                 assertFalse(beyond.isEmpty(), "precondition: no plain square is held by the train beyond its line");
 
@@ -327,7 +324,7 @@ public class testTheOverlayBoxDuringARun
         {
             tick(false);
 
-            for (TileKey square : everyTile())
+            for (TileKey square : TileLengths.everyTile(session))
             {
                 if (!ui.isTrackBlocked(square)) continue;
 
@@ -432,7 +429,7 @@ public class testTheOverlayBoxDuringARun
                 + " it stands, " + to.getName());
         }
 
-        if (!covered(before))
+        if (!CoveredMarks.covers(ui, before))
         {
             for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(before))
             {
@@ -591,7 +588,7 @@ public class testTheOverlayBoxDuringARun
     /** A square the diagram draws a train on, or null. */
     private static TileKey trainSquare()
     {
-        for (TileKey square : everyTile())
+        for (TileKey square : TileLengths.everyTile(session))
         {
             TileOverlay drawn = ui.getDiagramTileRegistry().overlayAt(square);
 
@@ -617,32 +614,11 @@ public class testTheOverlayBoxDuringARun
     {
         List<LayoutLabel> out = new ArrayList<>();
 
-        for (TileKey square : everyTile())
+        for (TileKey square : TileLengths.everyTile(session))
         {
             if (which.test(square)) out.addAll(ui.getDiagramTileRegistry().labelsFor(square));
         }
 
         return out;
-    }
-
-    private static Set<TileKey> everyTile()
-    {
-        Set<TileKey> out = new LinkedHashSet<>(session.getReducer().getPoints().keySet());
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            for (GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-        }
-
-        return out;
-    }
-
-    /** Whether the window draws a standing train across `square`. */
-    private static boolean covered(TileKey square)
-    {
-        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
     }
 }

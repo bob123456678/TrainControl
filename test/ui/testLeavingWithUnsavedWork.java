@@ -1122,11 +1122,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     /** The setup read from its files with the pages, as a start reads it. */
     private AutonomySession theRailwayOnDisk() throws Exception
     {
-        AutonomySession disk = new AutonomySession(sandbox.getFolder());
-
-        disk.open(LayoutSandbox.wiredPages(model));
-
-        return disk;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** The active configuration as its file has it. */
@@ -2625,9 +2621,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
         // The program ends with the cut held: the next start's save tells it
         if (pieces.isEmpty() && box == WITH_A_LINK)
         {
-            final AutonomySession next = new AutonomySession(sandbox.getFolder());
-
-            next.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
+            final AutonomySession next = LayoutSandbox.sessionOn(sandbox.getFolder(),
+                model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
             assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
             return;
         }

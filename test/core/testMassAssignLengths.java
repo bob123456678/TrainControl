@@ -1073,9 +1073,7 @@ public class testMassAssignLengths
     {
         onACopyOf("live-snapshot", (model, copy) ->
         {
-            session = new AutonomySession(copy.getFolder());
-
-            session.open(LayoutSandbox.wiredPages(model));
+            session = LayoutSandbox.sessionOn(copy.getFolder(), LayoutSandbox.wiredPages(model));
 
             claim.run(model, copy);
         });
@@ -1568,9 +1566,7 @@ public class testMassAssignLengths
     {
         onACopyOf("unfolded-route-tiles", (model, copy) ->
         {
-            AutonomySession his = new AutonomySession(copy.getFolder());
-
-            his.open(LayoutSandbox.wiredPages(model));
+            AutonomySession his = LayoutSandbox.sessionOn(copy.getFolder(), LayoutSandbox.wiredPages(model));
 
             Set<TileKey> expected = new LinkedHashSet<>(Arrays.asList(
                 new TileKey("2 - Bottom", 19, 3), new TileKey("2 - Bottom", 4, 11), new TileKey("1 - Main", 6, 7),

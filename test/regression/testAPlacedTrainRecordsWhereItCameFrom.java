@@ -71,8 +71,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
         // The model's own pages, wired to their accessories (`LayoutSandbox.wiredPages`): a second parse gives a
         // railway of five edges with most points isolated.
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // A station with two ways in, made in this copy: on Adam's railway his one-way track and barred sides close the
         // second way into every square a train may stop at.  RampDown's barred south side is lifted here, in the

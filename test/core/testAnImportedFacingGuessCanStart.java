@@ -432,9 +432,7 @@ public class testAnImportedFacingGuessCanStart
     /** The railway in this folder opened, with a new configuration of this name active. */
     private static AutonomySession openedWith(String configuration, File folder) throws Exception
     {
-        AutonomySession session = new AutonomySession(folder);
-
-        session.open(LayoutSandbox.wiredPages(model));
+        AutonomySession session = LayoutSandbox.sessionOn(folder, LayoutSandbox.wiredPages(model));
         session.getStore().configurationFiles().createConfiguration(configuration, null);
         session.getStore().setActiveConfiguration(configuration);
         session.rebuild();

@@ -83,8 +83,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         wireAccessories(pages);
 
-        session = new AutonomySession(folder);
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(folder, pages);
 
         assertNotNull(session.getReducer(), "the diagram did not reduce, so there is nothing to check");
 

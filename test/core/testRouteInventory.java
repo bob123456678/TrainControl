@@ -190,10 +190,7 @@ public class testRouteInventory
         List<LayoutDiagram> pages = new ArrayList<>();
         for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
-        return session;
+        return LayoutSandbox.sessionOn(folder, pages);
     }
 
     /** A folder with no autonomy setup in it, so an imported bundle has nothing to merge against. */

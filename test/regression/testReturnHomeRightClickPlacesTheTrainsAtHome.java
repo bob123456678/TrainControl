@@ -473,9 +473,8 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertHomed(session.trains().placementsAutonomyWillWrite(), homes, stray, "the live setup");
 
             // AND THE FILE A RELOAD READS
-            AutonomySession reloaded = new AutonomySession(sandboxed.sandbox().getFolder());
-
-            reloaded.open(LayoutSandbox.wiredPages((MarklinControlStation) ui.getModel()));
+            AutonomySession reloaded = LayoutSandbox.sessionOn(sandboxed.sandbox().getFolder(),
+                LayoutSandbox.wiredPages((MarklinControlStation) ui.getModel()));
 
             assertHomed(reloaded.trains().placementsAutonomyWillWrite(), homes, stray, "the setup read back from disk");
 

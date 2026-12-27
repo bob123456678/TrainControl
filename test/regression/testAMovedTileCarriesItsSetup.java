@@ -7,7 +7,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -20,6 +19,8 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import static support.LayoutSandbox.pagesIn;
+import support.LayoutSandbox;
+import support.StandingTrain;
 import support.Teardown;
 import support.TestStation;
 import support.Trees;
@@ -72,13 +73,13 @@ public class testAMovedTileCarriesItsSetup
     /** Isolated: move to an empty corner; otherwise nudge one square onto occupied track. */
     private void roundTrip(boolean isolated) throws Exception
     {
-        File folder = aWorkingCopy();
+        File folder = Trees.sampleLayout("tc-move");
 
         List<LayoutDiagram> pages = pagesIn(model, folder);
 
-        AutonomySession session = open(folder, pages);
+        AutonomySession session = LayoutSandbox.sessionOn(folder, pages);
 
-        Map<String, String> placed = placements(session);
+        Map<String, String> placed = StandingTrain.placements(session);
 
         assertFalse(placed.isEmpty(),
             "no locomotive is placed in the sample setup, so this test cannot show one travelling");
@@ -113,14 +114,14 @@ public class testAMovedTileCarriesItsSetup
 
         assertEquals(session.getStore().getPointName(to), name, "the station's name did not travel");
 
-        assertEquals(placements(session).get(to.toString()), locomotive,
+        assertEquals(StandingTrain.placements(session).get(to.toString()), locomotive,
             "the locomotive did not travel with the tile it was standing on.  Got: "
-            + placements(session));
+            + StandingTrain.placements(session));
 
         foldAndSave(session, page);
 
         // THE LOAD.
-        AutonomySession after = open(folder, pagesIn(model, folder));
+        AutonomySession after = LayoutSandbox.sessionOn(folder, pagesIn(model, folder));
 
         assertTrue(after.getStore().isStation(to),
             "the station did not survive the save and reload at its new square");
@@ -128,9 +129,9 @@ public class testAMovedTileCarriesItsSetup
         assertEquals(after.getStore().getPointName(to), name,
             "the station lost its name across the save");
 
-        assertEquals(placements(after).get(to.toString()), locomotive,
+        assertEquals(StandingTrain.placements(after).get(to.toString()), locomotive,
             "the locomotive is not on the moved tile after a save and reload.  Got: "
-            + placements(after));
+            + StandingTrain.placements(after));
 
         assertFalse(after.getStore().isStation(from),
             "the station is recorded at BOTH squares, so the move copied rather than moved - which is "
@@ -160,22 +161,22 @@ public class testAMovedTileCarriesItsSetup
 
         LayoutDiagram samePage = diagram(now, from.getPage());
 
-        AutonomySession back = open(folder, now);
+        AutonomySession back = LayoutSandbox.sessionOn(folder, now);
 
         moveTheTile(back, samePage, to, from);
         foldAndSave(back, samePage);
 
-        AutonomySession finished = open(folder, pagesIn(model, folder));
+        AutonomySession finished = LayoutSandbox.sessionOn(folder, pagesIn(model, folder));
 
         assertTrue(finished.getStore().isStation(from), "the station did not come back");
 
         assertEquals(finished.getStore().getPointName(from), name,
             "the station came back without its name");
 
-        assertEquals(placements(finished).get(from.toString()), locomotive,
+        assertEquals(StandingTrain.placements(finished).get(from.toString()), locomotive,
             "the locomotive did not come back with the tile.  Adam, MT-171: \"they vanish until the "
             + "tile is moved back, at which point the loc is vanished\".  Got: "
-            + placements(finished));
+            + StandingTrain.placements(finished));
 
         if (isolated)
         {
@@ -253,38 +254,6 @@ public class testAMovedTileCarriesItsSetup
         page.saveChanges(null, false);
     }
 
-    private static Map<String, String> placements(AutonomySession session)
-    {
-        Map<String, String> out = new LinkedHashMap<>();
-
-        String active = session.getStore().getActiveConfiguration();
-
-        if (active == null) return out;
-
-        JSONObject configuration = session.getStore().getConfiguration(active);
-
-        if (configuration == null || !configuration.has("points")) return out;
-
-        JSONObject points = configuration.getJSONObject("points");
-
-        for (String key : points.keySet())
-        {
-            JSONObject extras = points.optJSONObject(key);
-
-            if (extras == null) continue;
-
-            JSONObject standing = extras.optJSONObject("loc");
-
-            if (standing == null) continue;
-
-            String name = standing.optString("name", "");
-
-            if (!name.trim().isEmpty()) out.put(key, name);
-        }
-
-        return out;
-    }
-
     private static LayoutDiagram diagram(List<LayoutDiagram> pages, String name)
     {
         for (LayoutDiagram one : pages)
@@ -295,31 +264,5 @@ public class testAMovedTileCarriesItsSetup
         fail("no page called " + name);
 
         return null;
-    }
-
-    private static AutonomySession open(File folder, List<LayoutDiagram> pages) throws Exception
-    {
-        AutonomySession session = new AutonomySession(folder);
-
-        session.open(pages);
-
-        return session;
-    }
-
-    private static File aWorkingCopy() throws Exception
-    {
-        File from = new File(System.getProperty("user.dir"), "test/test_layout");
-
-        assertTrue(from.isDirectory(), "sample layout not found at " + from.getAbsolutePath());
-
-        File temp = File.createTempFile("tc-move", "");
-
-        assertTrue(temp.delete(), "making room for a directory of the same name");
-
-        Trees.copyForTheRun(from, temp);
-
-        temp.deleteOnExit();
-
-        return temp;
     }
 }
